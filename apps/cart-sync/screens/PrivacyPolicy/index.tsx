@@ -1,12 +1,11 @@
 import React from 'react';
+
 import {
-  View,
-  Text,
-  ScrollView,
-  StatusBar,
-} from 'react-native';
-import { SettingsFlowHeader } from '../../components/SettingsFlowHeader';
-import { styles } from './styles';
+  SettingsFlowBodyText,
+  SettingsFlowContentCard,
+  SettingsFlowFigmaScreen,
+  useSettingsFlowLayout,
+} from '../components/SettingsFlowFigmaScreen';
 
 const PRIVACY_SECTIONS: { title: string; body: string | string[] }[] = [
   {
@@ -79,58 +78,26 @@ const PRIVACY_SECTIONS: { title: string; body: string | string[] }[] = [
 ];
 
 const PrivacyPolicyScreen = () => {
-  const renderBody = (body: string | string[]) => {
-    if (typeof body === 'string') {
-      return body.split('\n\n').map((para, i) => (
-        <Text key={i} style={[styles.cardBody, i > 0 && { marginTop: 10 }]}>
-          {para}
-        </Text>
-      ));
-    }
-    return (
-      <View>
-        {body.map((line, index) => {
-          const isIntro =
-            index === 0 &&
-            (line.endsWith(':') || (line.endsWith('.') && line.length > 60));
-          const displayLine = line.match(/^[•\-]\s*/)
-            ? line
-            : isIntro
-              ? line
-              : `• ${line}`;
-          return (
-            <View key={index} style={index > 0 ? styles.bulletRow : undefined}>
-              <Text style={styles.cardBody}>{displayLine}</Text>
-            </View>
-          );
-        })}
-      </View>
-    );
-  };
+  const { sx, contentW, cardGap } = useSettingsFlowLayout();
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
-
-      <SettingsFlowHeader title="Privacy Policy" subtitle="Your data protection" />
-
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Legal</Text>
-          {PRIVACY_SECTIONS.map((section, index) => (
-            <View key={index} style={styles.card}>
-              <Text style={styles.cardTitle}>{section.title}</Text>
-              {renderBody(section.body)}
-            </View>
-          ))}
-        </View>
-        <View style={styles.bottomSpacer} />
-      </ScrollView>
-    </View>
+    <SettingsFlowFigmaScreen
+      title="Privacy Policy"
+      subtitle="Your data protection"
+      sectionKicker="LINK STORES - LEGAL"
+    >
+      {PRIVACY_SECTIONS.map((section, index) => (
+        <SettingsFlowContentCard
+          key={index}
+          sx={sx}
+          contentW={contentW}
+          title={section.title}
+          style={index > 0 ? { marginTop: cardGap } : undefined}
+        >
+          <SettingsFlowBodyText sx={sx} body={section.body} />
+        </SettingsFlowContentCard>
+      ))}
+    </SettingsFlowFigmaScreen>
   );
 };
 

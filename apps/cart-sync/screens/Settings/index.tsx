@@ -1,230 +1,17 @@
-// import React, { useState } from 'react';
-// import {
-//   View,
-//   Text,
-//   ScrollView,
-//   TouchableOpacity,
-//   StatusBar,
-//   Switch,
-// } from 'react-native';
-// import {
-//   ChevronLeft,
-//   ChevronRight,
-//   User,
-//   Bell,
-//   HelpCircle,
-//   MessageCircle,
-//   Star,
-//   FileText,
-//   Shield,
-//   LogOut,
-//   Check,
-//   Store,
-//   MapPin,
-//   Clock,
-//   CreditCard,
-// } from 'lucide-react-native';
-// import { useNavigation } from '@react-navigation/native';
-// import {styles} from "./styles"
-
-// const SettingsScreen = () => {
-//   const navigation = useNavigation();
-//   const [pushNotifications, setPushNotifications] = useState(true);
-
-//   const SettingsSection = ({ title, children }) => (
-//     <View style={styles.section}>
-//       <Text style={styles.sectionTitle}>{title}</Text>
-//       <View style={styles.sectionContent}>{children}</View>
-//     </View>
-//   );
-
-//   const SettingsItem = ({ IconComponent, title, subtitle, onPress, rightElement }) => (
-//     <TouchableOpacity
-//       style={styles.settingsItem}
-//       onPress={onPress}
-//       activeOpacity={0.7}>
-//       <View style={styles.itemLeft}>
-//         <View style={styles.iconContainer}>
-//           <IconComponent size={22} color="#166534" strokeWidth={2} />
-//         </View>
-//         <View style={styles.itemTextContainer}>
-//           <Text style={styles.itemTitle}>{title}</Text>
-//           {subtitle && <Text style={styles.itemSubtitle}>{subtitle}</Text>}
-//         </View>
-//       </View>
-//       {rightElement || (
-//         <ChevronRight size={20} color="#C7C7CC" strokeWidth={2} />
-//       )}
-//     </TouchableOpacity>
-//   );
-
-//   const ToggleItem = ({ IconComponent, title, subtitle, value, onValueChange }) => (
-//     <View style={styles.settingsItem}>
-//       <View style={styles.itemLeft}>
-//         <View style={styles.iconContainer}>
-//           <IconComponent size={22} color="#166534" strokeWidth={2} />
-//         </View>
-//         <View style={styles.itemTextContainer}>
-//           <Text style={styles.itemTitle}>{title}</Text>
-//           {subtitle && <Text style={styles.itemSubtitle}>{subtitle}</Text>}
-//         </View>
-//       </View>
-//       <Switch
-//         value={value}
-//         onValueChange={onValueChange}
-//         trackColor={{ false: '#E0E0E0', true: '#15803d' }}
-//         thumbColor={value ? '#FFFFFF' : '#F4F4F4'}
-//         ios_backgroundColor="#E0E0E0"
-//       />
-//     </View>
-//   );
-
-//   return (
-//     <View style={styles.container}>
-//       <StatusBar barStyle="light-content" backgroundColor="#166534" />
-
-//       {/* Header */}
-//       <View style={styles.header}>
-//         <TouchableOpacity 
-//           style={styles.backButton}
-//           onPress={() => navigation.goBack()}>
-//           <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
-//         </TouchableOpacity>
-//         <Text style={styles.headerTitle}>Settings</Text>
-//         <View style={styles.placeholder} />
-//       </View>
-
-//       <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
-//         {/* Profile Section */}
-//         <SettingsSection title="Profile">
-//           <TouchableOpacity style={styles.profileCard} activeOpacity={0.8}>
-//             <View style={styles.avatarContainer}>
-//               <View style={styles.avatar}>
-//                 <User size={32} color="#FFFFFF" strokeWidth={2} />
-//               </View>
-//               <View style={styles.onlineBadge}>
-//                 <Check size={10} color="#FFFFFF" strokeWidth={3} />
-//               </View>
-//             </View>
-//             <View style={styles.profileInfo}>
-//               <Text style={styles.profileName}>John Doe</Text>
-//               <Text style={styles.profileEmail}>john.doe@email.com</Text>
-//             </View>
-//             <ChevronRight size={20} color="#C7C7CC" strokeWidth={2} />
-//           </TouchableOpacity>
-//         </SettingsSection>
-
-//         {/* Store Setup */}
-//         <SettingsSection title="Store Setup">
-//           <SettingsItem
-//             IconComponent={Store}
-//             title="Manage Store"
-//             subtitle="Setup store info, location, hours & payments"
-//             onPress={() => navigation.navigate("store-setup")}
-//           />
-//         </SettingsSection>
-
-//         {/* App Preferences */}
-//         <SettingsSection title="App Preferences">
-//           <ToggleItem
-//             IconComponent={Bell}
-//             title="Push Notifications"
-//             subtitle="Get notified about updates"
-//             value={pushNotifications}
-//             onValueChange={setPushNotifications}
-//           />
-//         </SettingsSection>
-
-//         {/* Support */}
-//         <SettingsSection title="Support">
-//           <SettingsItem
-//             IconComponent={HelpCircle}
-//             title="Help Center"
-//             subtitle="FAQs and guides"
-//             onPress={() => {}}
-//           />
-//           <SettingsItem
-//             IconComponent={MessageCircle}
-//             title="Contact Support"
-//             subtitle="Get help from our team"
-//             onPress={() => {}}
-//           />
-//           <SettingsItem
-//             IconComponent={Star}
-//             title="Rate App"
-//             subtitle="Share your feedback"
-//             onPress={() => {}}
-//           />
-//           <SettingsItem
-//             IconComponent={Shield}
-//             title="Privacy Policy"
-//             onPress={() => {}}
-//           />
-//           <SettingsItem
-//             IconComponent={FileText}
-//             title="Terms of Service"
-//             onPress={() => {}}
-//           />
-//         </SettingsSection>
-
-//         {/* Logout Button */}
-//         <View style={styles.section}>
-//           <TouchableOpacity style={styles.logoutButton} activeOpacity={0.8}>
-//             <LogOut size={20} color="#FF3B30" strokeWidth={2} />
-//             <Text style={styles.logoutText}>Logout</Text>
-//           </TouchableOpacity>
-//         </View>
-
-//         {/* App Version */}
-//         <Text style={styles.versionText}>Version 1.2.0 (Build 45)</Text>
-
-//         <View style={styles.bottomSpacer} />
-//       </ScrollView>
-//     </View>
-//   );
-// };
-
-// export default SettingsScreen;
-
-import React, { useState, ReactNode, useRef, Children } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
-  ScrollView,
   TouchableOpacity,
   StatusBar,
-  Switch,
   Modal,
   TextInput,
   KeyboardAvoidingView,
   Platform,
-  Dimensions,
-  StyleSheet,
+  ScrollView,
 } from 'react-native';
-import {
-  ChevronLeft,
-  ChevronRight,
-  User,
-  Bell,
-  HelpCircle,
-  MessageCircle,
-  Star,
-  FileText,
-  Shield,
-  LogOut,
-  Check,
-  Store,
-  Trash2,
-  X,
-  Coffee,
-  Mail,
-  Lock,
-  Eye,
-  EyeOff,
-  Sparkles,
-} from 'lucide-react-native';
+import { Trash2, X, Mail } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { styles } from './styles';
 import { useAuth } from '../../hooks/useAuth';
 import { session } from '../../services/utils';
@@ -232,41 +19,16 @@ import { useSession } from '../../contexts/SessionContext';
 import { Alert, ActivityIndicator } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
-import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { ModalDimmedBackdrop } from '../../components/ModalDimmedBackdrop';
-import { UserRole } from '@adipeli/shared-types/src/user';
 import {
   getPushNotificationsEnabled,
   pushNotificationService,
   setPushNotificationsEnabled,
 } from '../../services/pushNotification';
-
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const isSmallScreen = SCREEN_WIDTH < 375;
-
-// ----------------------
-// ✅ Type Definitions
-// ----------------------
-interface SettingsSectionProps {
-  title: string;
-  children: ReactNode;
-}
-
-interface SettingsItemProps {
-  IconComponent: React.ComponentType<any>;
-  title: string;
-  subtitle?: string;
-  onPress?: () => void;
-  rightElement?: ReactNode;
-}
-
-interface ToggleItemProps {
-  IconComponent: React.ComponentType<any>;
-  title: string;
-  subtitle?: string;
-  value: boolean;
-  onValueChange: (val: boolean) => void;
-}
+import SettingsFigmaView from './SettingsFigmaView';
+import AccountModal from './AccountModal';
+import ChangeEmailModal from './ChangeEmailModal';
+import ChangePasswordModal from './ChangePasswordModal';
 
 // ----------------------
 // Component
@@ -865,6 +627,11 @@ const SettingsScreen = () => {
     setChangeEmailCountdown(0);
   };
 
+  const handleChangeEmailModalClose = () => {
+    handleCloseChangeEmailModal();
+    setShowProfileActionModal(true);
+  };
+
   const handleSendChangeEmailOtp = async () => {
     const email = newEmailInput.trim().toLowerCase();
     if (!email) {
@@ -975,489 +742,94 @@ const SettingsScreen = () => {
     setChangeEmailOtp(['', '', '', '', '', '']);
   };
 
-  const SettingsSection = ({ title, children }: SettingsSectionProps) => {
-    const rows = Children.toArray(children).filter((c) => c != null && c !== false);
-    return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <View style={styles.sectionContent}>
-          {rows.map((child, index) => (
-            <React.Fragment key={index}>
-              {child}
-              {index < rows.length - 1 ? <View style={styles.rowSeparator} /> : null}
-            </React.Fragment>
-          ))}
-        </View>
-      </View>
-    );
-  };
-
-  const SettingsItem = ({
-    IconComponent,
-    title,
-    subtitle,
-    onPress,
-    rightElement,
-  }: SettingsItemProps) => (
-    <TouchableOpacity
-      style={styles.settingsItem}
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
-      <View style={styles.itemLeft}>
-        <View style={styles.iconContainer}>
-          <IconComponent size={isSmallScreen ? 20 : 22} color="#166534" strokeWidth={2} />
-        </View>
-        <View style={styles.itemTextContainer}>
-          <Text style={styles.itemTitle}>{title}</Text>
-          {subtitle && <Text style={styles.itemSubtitle}>{subtitle}</Text>}
-        </View>
-      </View>
-      {rightElement || (
-        <ChevronRight size={isSmallScreen ? 18 : 20} color="#CBD5E1" strokeWidth={2.2} />
-      )}
-    </TouchableOpacity>
-  );
-
-  const ToggleItem = ({
-    IconComponent,
-    title,
-    subtitle,
-    value,
-    onValueChange,
-  }: ToggleItemProps) => (
-    <View style={styles.settingsItem}>
-      <View style={styles.itemLeft}>
-        <View style={styles.iconContainer}>
-          <IconComponent size={isSmallScreen ? 20 : 22} color="#166534" strokeWidth={2} />
-        </View>
-        <View style={styles.itemTextContainer}>
-          <Text style={styles.itemTitle}>{title}</Text>
-          {subtitle && <Text style={styles.itemSubtitle}>{subtitle}</Text>}
-        </View>
-      </View>
-      <Switch
-        value={value}
-        onValueChange={onValueChange}
-        disabled={isUpdatingPushNotifications}
-        trackColor={{ false: '#E5E7EB', true: '#15803d' }}
-        thumbColor={value ? '#FFFFFF' : '#F9FAFB'}
-        ios_backgroundColor="#E5E7EB"
-      />
-    </View>
-  );
-
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+    <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
 
-      {/* Header — gradient + pattern aligned with Store Setup / tabs */}
-      <View style={styles.header}>
-        <LinearGradient
-          colors={['#15803d', '#166534', '#14532d']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.headerGradient}
-        />
-        <View style={styles.headerPattern} pointerEvents="none">
-          <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-          <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-          <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-        </View>
-        <View style={styles.headerContent}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => navigation.goBack()}
-            activeOpacity={0.75}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-          >
-            <ChevronLeft size={isSmallScreen ? 22 : 24} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>Settings</Text>
-            <Text style={styles.headerSubtitle}>Account, store & preferences</Text>
-          </View>
-          <View style={styles.placeholder} />
-        </View>
-      </View>
+      <SettingsFigmaView
+        authLoading={authLoading}
+        userName={user?.name || user?.email || 'User'}
+        userEmail={user?.email || 'No email available'}
+        pushEnabled={pushNotifications}
+        isUpdatingPush={isUpdatingPushNotifications}
+        isLoggingOut={isLoggingOut}
+        isDeletingAccount={isDeletingAccount}
+        isUpdatingEmail={isUpdatingEmail}
+        onBack={() => navigation.goBack()}
+        onAccountPress={handleOpenProfileActionModal}
+        onManageStore={() => navigation.navigate('store-setup')}
+        onCoffeeStreak={() => navigation.navigate('CoffeeStreakProgram')}
+        onSpecialDeals={() => navigation.navigate('StoreAdCreator')}
+        onNotifications={() => navigation.navigate('AppTabs', { screen: 'alerts' })}
+        onPushToggle={handlePushNotificationsToggle}
+        onHelpCenter={() => navigation.navigate('HelpCenter')}
+        onContactSupport={() => navigation.navigate('ContactSupport')}
+        onRateApp={() => {}}
+        onPrivacyPolicy={() => navigation.navigate('PrivacyPolicy')}
+        onTermsOfService={() => navigation.navigate('TermsService')}
+        onDeleteAccount={handleDeleteAccount}
+        onLogout={handleLogout}
+      />
 
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        {authLoading ? (
-          <View style={{ paddingHorizontal: 18, paddingTop: 24 }}>
-            <Skeleton width={60} height={14} borderRadius={4} style={{ marginBottom: 12 }} />
-            <SkeletonCard
-              style={StyleSheet.flatten([
-                styles.profileCard,
-                { flexDirection: 'row', alignItems: 'center' },
-              ])}
-            >
-              <Skeleton width={56} height={56} borderRadius={28} />
-              <View style={{ flex: 1, marginLeft: 14 }}>
-                <Skeleton width={120} height={16} borderRadius={4} />
-                <Skeleton width={160} height={12} borderRadius={4} style={{ marginTop: 6 }} />
-              </View>
-            </SkeletonCard>
-            <Skeleton width={90} height={14} borderRadius={4} style={{ marginTop: 24, marginBottom: 12 }} />
-            {[1, 2].map((i) => (
-              <SkeletonCard
-                key={i}
-                style={StyleSheet.flatten([
-                  styles.settingsItem,
-                  { flexDirection: 'row', alignItems: 'center' },
-                ])}
-              >
-                <Skeleton width={40} height={40} borderRadius={12} />
-                <View style={{ flex: 1, marginLeft: 14 }}>
-                  <Skeleton width={100} height={16} borderRadius={4} />
-                  <Skeleton width={140} height={12} borderRadius={4} style={{ marginTop: 4 }} />
-                </View>
-              </SkeletonCard>
-            ))}
-          </View>
-        ) : (
-          <>
-            <SettingsSection title="Profile">
-              <TouchableOpacity
-                style={styles.profileCard}
-                activeOpacity={0.8}
-                onPress={handleOpenProfileActionModal}
-                disabled={isUpdatingEmail || isUpdatingPassword}
-              >
-                <View style={styles.avatarContainer}>
-                  <View style={styles.avatar}>
-                    <User size={isSmallScreen ? 28 : 32} color="#FFFFFF" strokeWidth={2} />
-                  </View>
-                  {/* Verified badge - same for owner and store manager */}
-                  <View style={styles.onlineBadge}>
-                    <Check size={isSmallScreen ? 8 : 10} color="#FFFFFF" strokeWidth={3} />
-                  </View>
-                </View>
-                <View style={styles.profileInfo}>
-                  <Text style={styles.profileName} numberOfLines={1}>
-                    {user?.name || user?.email || 'User'}
-                  </Text>
-                  <Text style={styles.profileEmail} numberOfLines={1}>
-                    {user?.email || 'No email available'}
-                  </Text>
-                </View>
-                <ChevronRight size={isSmallScreen ? 18 : 20} color="#CBD5E1" strokeWidth={2.2} />
-              </TouchableOpacity>
-            </SettingsSection>
-
-            {/* Store */}
-            <SettingsSection title="Store Setup">
-              <SettingsItem
-                IconComponent={Store}
-                title="Manage Store"
-                subtitle="Setup store info, location, hours & payments"
-                onPress={() => navigation.navigate('store-setup')}
-              />
-              <SettingsItem
-                IconComponent={Coffee}
-                title="Coffee Streak Program"
-                subtitle="Manage store loyalty streaks and free coffee rewards"
-                onPress={() => navigation.navigate('CoffeeStreakProgram')}
-              />
-              <SettingsItem
-                IconComponent={Sparkles}
-                title="Special deals"
-                subtitle="Banners in Find — photo or AI"
-                onPress={() => navigation.navigate('StoreAdCreator')}
-              />
-            </SettingsSection>
-
-            {/* App Preferences */}
-            <SettingsSection title="App Preferences">
-              <SettingsItem
-                IconComponent={Bell}
-                title="Notifications"
-                subtitle="View all alerts and updates"
-                onPress={() => navigation.navigate("AppTabs", { screen: "alerts" })}
-              />
-              <ToggleItem
-                IconComponent={Bell}
-                title="Push Notifications"
-                subtitle="Get notified about updates"
-                value={pushNotifications}
-                onValueChange={handlePushNotificationsToggle}
-              />
-            </SettingsSection>
-
-            {/* Support */}
-            <SettingsSection title="Support">
-              <SettingsItem
-                IconComponent={HelpCircle}
-                title="Help Center"
-                subtitle="FAQs and guides"
-                onPress={() => navigation.navigate('HelpCenter')}
-              />
-              <SettingsItem
-                IconComponent={MessageCircle}
-                title="Contact Support"
-                subtitle="Get help from our team"
-                onPress={() => navigation.navigate('ContactSupport')}
-              />
-              <SettingsItem
-                IconComponent={Star}
-                title="Rate App"
-                subtitle="Share your feedback"
-              />
-              <SettingsItem
-                IconComponent={Shield}
-                title="Privacy Policy"
-                subtitle="How we protect your data"
-                onPress={() => navigation.navigate('PrivacyPolicy')}
-              />
-              <SettingsItem
-                IconComponent={FileText}
-                title="Terms of Service"
-                subtitle="Terms and conditions"
-                onPress={() => navigation.navigate('TermsService')}
-              />
-            </SettingsSection>
-
-            {/* Account Actions */}
-            <View style={styles.accountActionsSection}>
-              <Text style={styles.accountActionsLabel}>Session & data</Text>
-              <TouchableOpacity
-                style={[styles.logoutButton, (isLoggingOut || isDeletingAccount) && styles.buttonDisabled]}
-                activeOpacity={0.85}
-                onPress={handleLogout}
-                disabled={isLoggingOut || isDeletingAccount}
-              >
-                <View style={styles.buttonIconContainer}>
-                  <LogOut size={isSmallScreen ? 18 : 20} color="#475569" strokeWidth={2.5} />
-                </View>
-                <Text style={styles.logoutText}>
-                  {isLoggingOut ? 'Logging out...' : 'Logout'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.deleteAccountButton, (isLoggingOut || isDeletingAccount || isUpdatingEmail) && styles.buttonDisabled]}
-                activeOpacity={0.85}
-                onPress={handleDeleteAccount}
-                disabled={isLoggingOut || isDeletingAccount || isUpdatingEmail}
-              >
-                <View style={styles.deleteButtonIconContainer}>
-                  <Trash2 size={isSmallScreen ? 18 : 20} color="#DC2626" strokeWidth={2.5} />
-                </View>
-                <Text style={styles.deleteAccountText}>
-                  {isDeletingAccount ? 'Deleting account...' : 'Delete Account'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <Text style={styles.versionText}>Version 1.2.0 (Build 45)</Text>
-            <View style={styles.bottomSpacer} />
-          </>
-        )}
-      </ScrollView>
-
-      {/* Profile action modal: Change Email or Change Password */}
-      <Modal
+      <AccountModal
         visible={showProfileActionModal}
-        transparent
-        animationType="slide"
         onRequestClose={handleCloseProfileActionModal}
-      >
-        <ModalDimmedBackdrop
-          onRequestClose={handleCloseProfileActionModal}
-          contentLayout="bottom"
-          contentContainerStyle={styles.profileActionSheetContainer}
-        >
-          <View style={styles.profileActionSheet}>
-            <View style={styles.profileActionSheetHandle} />
-            <View style={styles.profileActionSheetInner}>
-              <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
-                <TouchableOpacity onPress={handleCloseProfileActionModal} style={{ padding: 6 }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-                  <X size={22} color="#9CA3AF" strokeWidth={2} />
-                </TouchableOpacity>
-              </View>
-              <View style={styles.changeEmailModalHeader}>
-                <View style={styles.changeEmailModalIconWrap}>
-                  <Sparkles size={26} color="#166534" strokeWidth={2.1} />
-                </View>
-                <Text style={styles.changeEmailModalTitle}>Account</Text>
-                <Text style={styles.changeEmailModalSubtitle}>
-                  Update your email or password
-                </Text>
-              </View>
-              <TouchableOpacity
-                style={styles.profileActionOption}
-                onPress={handleChooseChangeEmail}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.profileActionOptionIcon, styles.profileActionOptionIconEmail]}>
-                  <Mail size={20} color="#166534" strokeWidth={2.1} />
-                </View>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.profileActionOptionTitle}>Change Email</Text>
-                  <Text style={styles.profileActionOptionSubtitle}>Update your account email with OTP verification</Text>
-                </View>
-                <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.profileActionOption}
-                onPress={handleChooseChangePassword}
-                activeOpacity={0.85}
-              >
-                <View style={[styles.profileActionOptionIcon, styles.profileActionOptionIconPassword]}>
-                  <Shield size={20} color="#1E40AF" strokeWidth={2.1} />
-                </View>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.profileActionOptionTitle}>Change Password</Text>
-                  <Text style={styles.profileActionOptionSubtitle}>Set a new password using your current password</Text>
-                </View>
-                <ChevronRight size={20} color="#9CA3AF" strokeWidth={2} />
-              </TouchableOpacity>
-            </View>
-          </View>
-        </ModalDimmedBackdrop>
-      </Modal>
+        onChangeEmailPress={handleChooseChangeEmail}
+        onChangePasswordPress={handleChooseChangePassword}
+      />
 
-      {/* Change Password Modal */}
-      <Modal
+      <ChangeEmailModal
+        visible={showChangeEmailModal}
+        step={changeEmailStep}
+        email={newEmailInput}
+        onEmailChange={(t) => {
+          setNewEmailInput(t);
+          setChangeEmailError('');
+        }}
+        otp={changeEmailOtp}
+        onOtpChange={handleChangeEmailOtpChange}
+        onOtpKeyPress={handleChangeEmailOtpKeyPress}
+        otpRefs={changeEmailOtpRefs}
+        error={changeEmailError}
+        countdown={changeEmailCountdown}
+        isSending={isSendingChangeEmailOtp}
+        onRequestClose={handleChangeEmailModalClose}
+        onSendCode={handleSendChangeEmailOtp}
+        onVerify={handleChangeEmailVerify}
+        onResend={handleSendChangeEmailOtp}
+      />
+
+      <ChangePasswordModal
         visible={showChangePasswordModal}
-        transparent
-        animationType="fade"
-        onRequestClose={handleCloseChangePasswordModal}
-        statusBarTranslucent
-      >
-        <ModalDimmedBackdrop onRequestClose={handleCloseChangePasswordModal}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={{ width: '100%' }}
-            keyboardVerticalOffset={0}
-            pointerEvents="box-none"
-          >
-            <View style={styles.changeEmailModalContent}>
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
-              >
-                <View style={styles.changeEmailModalInner}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
-                    <TouchableOpacity onPress={handleCloseChangePasswordModal} style={{ padding: 6 }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-                      <X size={22} color="#9CA3AF" strokeWidth={2} />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.changeEmailModalHeader}>
-                    <View style={[styles.changeEmailModalIconWrap, { backgroundColor: '#DBEAFE' }]}>
-                      <Lock size={28} color="#2563EB" strokeWidth={2} />
-                    </View>
-                    <Text style={styles.changeEmailModalTitle}>Change Password</Text>
-                    <Text style={styles.changeEmailModalSubtitle}>
-                      Enter your current password and choose a new one.
-                    </Text>
-                  </View>
-                  <View style={styles.changeEmailInputWrap}>
-                    <Lock size={20} color="#9CA3AF" strokeWidth={2} style={{ marginRight: 10 }} />
-                    <TextInput
-                      style={styles.changeEmailInput}
-                      placeholder="Current password"
-                      placeholderTextColor="#9CA3AF"
-                      value={oldPassword}
-                      onChangeText={(t) => { setOldPassword(t); setChangePasswordError(''); }}
-                      secureTextEntry={!showCurrentPassword}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                    <TouchableOpacity
-                      style={styles.passwordToggleButton}
-                      onPress={() => setShowCurrentPassword((prev) => !prev)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      {showCurrentPassword ? (
-                        <EyeOff size={18} color="#6B7280" strokeWidth={2} />
-                      ) : (
-                        <Eye size={18} color="#6B7280" strokeWidth={2} />
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.changeEmailInputWrap}>
-                    <Lock size={20} color="#9CA3AF" strokeWidth={2} style={{ marginRight: 10 }} />
-                    <TextInput
-                      style={styles.changeEmailInput}
-                      placeholder="New password (min 6 characters)"
-                      placeholderTextColor="#9CA3AF"
-                      value={newPassword}
-                      onChangeText={(t) => { setNewPassword(t); setChangePasswordError(''); }}
-                      secureTextEntry={!showNewPassword}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                    <TouchableOpacity
-                      style={styles.passwordToggleButton}
-                      onPress={() => setShowNewPassword((prev) => !prev)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      {showNewPassword ? (
-                        <EyeOff size={18} color="#6B7280" strokeWidth={2} />
-                      ) : (
-                        <Eye size={18} color="#6B7280" strokeWidth={2} />
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.changeEmailInputWrap}>
-                    <Lock size={20} color="#9CA3AF" strokeWidth={2} style={{ marginRight: 10 }} />
-                    <TextInput
-                      style={styles.changeEmailInput}
-                      placeholder="Confirm new password"
-                      placeholderTextColor="#9CA3AF"
-                      value={confirmPassword}
-                      onChangeText={(t) => { setConfirmPassword(t); setChangePasswordError(''); }}
-                      secureTextEntry={!showConfirmPassword}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                    <TouchableOpacity
-                      style={styles.passwordToggleButton}
-                      onPress={() => setShowConfirmPassword((prev) => !prev)}
-                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    >
-                      {showConfirmPassword ? (
-                        <EyeOff size={18} color="#6B7280" strokeWidth={2} />
-                      ) : (
-                        <Eye size={18} color="#6B7280" strokeWidth={2} />
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                  {changePasswordError ? (
-                    <Text style={styles.changeEmailErrorText}>{changePasswordError}</Text>
-                  ) : null}
-                  <View style={styles.changeEmailModalActions}>
-                    <TouchableOpacity
-                      style={[styles.modalButton, styles.modalButtonCancel]}
-                      onPress={handleCloseChangePasswordModal}
-                      disabled={isUpdatingPassword}
-                    >
-                      <Text style={styles.modalButtonCancelText}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.modalButton, styles.modalButtonConfirmChangeEmail]}
-                      onPress={handleUpdatePassword}
-                      disabled={isUpdatingPassword}
-                    >
-                      {isUpdatingPassword ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.modalButtonConfirmText}>Update</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
-        </ModalDimmedBackdrop>
-      </Modal>
+        currentPassword={oldPassword}
+        newPassword={newPassword}
+        confirmPassword={confirmPassword}
+        onCurrentPasswordChange={(t) => {
+          setOldPassword(t);
+          setChangePasswordError('');
+        }}
+        onNewPasswordChange={(t) => {
+          setNewPassword(t);
+          setChangePasswordError('');
+        }}
+        onConfirmPasswordChange={(t) => {
+          setConfirmPassword(t);
+          setChangePasswordError('');
+        }}
+        showCurrent={showCurrentPassword}
+        showNew={showNewPassword}
+        showConfirm={showConfirmPassword}
+        onToggleShowCurrent={() => setShowCurrentPassword((p) => !p)}
+        onToggleShowNew={() => setShowNewPassword((p) => !p)}
+        onToggleShowConfirm={() => setShowConfirmPassword((p) => !p)}
+        error={changePasswordError}
+        isUpdating={isUpdatingPassword}
+        onRequestClose={() => {
+          handleCloseChangePasswordModal();
+          setShowProfileActionModal(true);
+        }}
+        onUpdate={handleUpdatePassword}
+      />
 
       {/* Delete Account – OTP Verification Modal */}
       <Modal
@@ -1560,157 +932,6 @@ const SettingsScreen = () => {
                       )}
                     </TouchableOpacity>
                   </View>
-                </View>
-              </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
-        </ModalDimmedBackdrop>
-      </Modal>
-
-      {/* Change Email Modal (new email + OTP) */}
-      <Modal
-        visible={showChangeEmailModal}
-        transparent
-        animationType="fade"
-        onRequestClose={handleCloseChangeEmailModal}
-        statusBarTranslucent
-      >
-        <ModalDimmedBackdrop onRequestClose={handleCloseChangeEmailModal}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={{ width: '100%' }}
-            keyboardVerticalOffset={0}
-            pointerEvents="box-none"
-          >
-            <View style={styles.changeEmailModalContent}>
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
-              >
-                <View style={styles.changeEmailModalInner}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
-                    <TouchableOpacity onPress={handleCloseChangeEmailModal} style={{ padding: 6 }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-                      <X size={22} color="#9CA3AF" strokeWidth={2} />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.changeEmailModalHeader}>
-                    <View style={styles.changeEmailModalIconWrap}>
-                      <Mail size={28} color="#166534" strokeWidth={2} />
-                    </View>
-                    <Text style={styles.changeEmailModalTitle}>
-                      {changeEmailStep === 'email' ? 'Change Email' : 'Verify New Email'}
-                    </Text>
-                    <Text style={styles.changeEmailModalSubtitle}>
-                      {changeEmailStep === 'email'
-                        ? "Enter your new email and we'll send a verification code to confirm."
-                        : `We sent a 6-digit code to ${newEmailInput.trim()}. Enter it below.`}
-                    </Text>
-                  </View>
-
-                  {changeEmailStep === 'email' ? (
-                    <>
-                      <View style={styles.changeEmailInputWrap}>
-                        <View style={styles.changeEmailInputIcon}>
-                          <Mail size={20} color="#9CA3AF" strokeWidth={2} />
-                        </View>
-                        <TextInput
-                          style={styles.changeEmailInput}
-                          placeholder="name@example.com"
-                          placeholderTextColor="#9CA3AF"
-                          value={newEmailInput}
-                          onChangeText={(t) => { setNewEmailInput(t); setChangeEmailError(''); }}
-                          keyboardType="email-address"
-                          autoCapitalize="none"
-                          autoCorrect={false}
-                        />
-                      </View>
-                      {changeEmailError ? (
-                        <Text style={styles.changeEmailErrorText}>{changeEmailError}</Text>
-                      ) : null}
-                      <View style={styles.changeEmailModalActions}>
-                        <TouchableOpacity
-                          style={[styles.modalButton, styles.modalButtonCancel]}
-                          onPress={handleCloseChangeEmailModal}
-                          disabled={isSendingChangeEmailOtp}
-                        >
-                          <Text style={styles.modalButtonCancelText}>Cancel</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.modalButton, styles.modalButtonConfirmChangeEmail]}
-                          onPress={handleSendChangeEmailOtp}
-                          disabled={isSendingChangeEmailOtp}
-                        >
-                          {isSendingChangeEmailOtp ? (
-                            <ActivityIndicator size="small" color="#FFFFFF" />
-                          ) : (
-                            <Text style={styles.modalButtonConfirmText}>Send code</Text>
-                          )}
-                        </TouchableOpacity>
-                      </View>
-                    </>
-                  ) : (
-                    <>
-                      <View style={styles.changeEmailOtpRow}>
-                        {changeEmailOtp.map((digit, index) => (
-                          <View
-                            key={index}
-                            style={[
-                              styles.changeEmailOtpBox,
-                              digit ? styles.changeEmailOtpBoxFilled : null,
-                              changeEmailError ? styles.changeEmailOtpBoxError : null,
-                            ]}
-                          >
-                            <TextInput
-                              ref={changeEmailOtpRefs[index]}
-                              style={styles.changeEmailOtpInput}
-                              value={digit}
-                              onChangeText={(v) => handleChangeEmailOtpChange(index, v)}
-                              onKeyPress={({ nativeEvent }) => handleChangeEmailOtpKeyPress(index, nativeEvent.key)}
-                              keyboardType="number-pad"
-                              maxLength={1}
-                              selectTextOnFocus
-                              placeholder=""
-                            />
-                          </View>
-                        ))}
-                      </View>
-                      {changeEmailError ? (
-                        <Text style={[styles.changeEmailErrorText, { textAlign: 'center' }]}>{changeEmailError}</Text>
-                      ) : null}
-                      <View style={styles.changeEmailResendRow}>
-                        <Text style={styles.changeEmailResendText}>Didn't receive the code?</Text>
-                        <TouchableOpacity
-                          onPress={handleSendChangeEmailOtp}
-                          disabled={changeEmailCountdown > 0 || isSendingChangeEmailOtp}
-                          style={{ opacity: changeEmailCountdown > 0 || isSendingChangeEmailOtp ? 0.5 : 1 }}
-                        >
-                          <Text style={styles.changeEmailResendLink}>
-                            {changeEmailCountdown > 0 ? `Resend in ${changeEmailCountdown}s` : isSendingChangeEmailOtp ? 'Sending...' : 'Resend code'}
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                      <View style={styles.changeEmailModalActions}>
-                        <TouchableOpacity
-                          style={[styles.modalButton, styles.modalButtonCancel]}
-                          onPress={handleCloseChangeEmailModal}
-                        >
-                          <Text style={styles.modalButtonCancelText}>Cancel</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[
-                            styles.modalButton,
-                            styles.modalButtonConfirmChangeEmail,
-                            (changeEmailOtp.some((d) => !d) && styles.modalButtonDisabled),
-                          ]}
-                          onPress={handleChangeEmailVerify}
-                          disabled={changeEmailOtp.some((d) => !d)}
-                        >
-                          <Text style={styles.modalButtonConfirmText}>Verify</Text>
-                        </TouchableOpacity>
-                      </View>
-                    </>
-                  )}
                 </View>
               </ScrollView>
             </View>

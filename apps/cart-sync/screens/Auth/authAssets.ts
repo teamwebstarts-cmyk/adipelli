@@ -13,4 +13,9 @@ export const AUTH_ASSETS = {
   headerEllipseDeco: require('../../assets/images/auth/header-ellipse-deco.png'),
   headerAccentFill: require('../../assets/images/auth/header-accent-fill.png'),
   bodyGradientFill: require('../../assets/images/auth/body-gradient-fill.png'),
+  resetSuccessMaskTop: require('../../assets/images/auth/reset-success-mask-top.png'),
+  resetSuccessCheckmark: require('../../assets/images/auth/reset-success-checkmark.png'),
+  resetSuccessBackVector: require('../../assets/images/auth/reset-success-back-vector.png'),
+  resetSuccessEllipseTr: require('../../assets/images/auth/reset-success-ellipse-tr.png'),
+  resetSuccessEllipseBr: require('../../assets/images/auth/reset-success-ellipse-br.png'),
 };

@@ -27,6 +27,8 @@ export type RootStackParamList = {
   "verify-otp": { email: string };
   /** Password reset: set new password (OTP from verify-otp). */
   "create-new-password": { email: string; otp: string };
+  /** Password reset success (after create-new-password). */
+  "password-changed-success": undefined;
   "AgeVerification": undefined;
   "InterestSelection": undefined;
   AppTabs: {

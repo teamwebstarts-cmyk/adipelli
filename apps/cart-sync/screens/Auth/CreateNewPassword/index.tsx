@@ -65,10 +65,7 @@ export default function CreateNewPassword() {
         otp,
         newPassword,
       });
-      feedback.success("Password reset successfully!");
-      setTimeout(() => {
-        navigation.navigate("sign-in");
-      }, 800);
+      navigation.replace("password-changed-success");
     } catch (err: any) {
       const msg = err?.response?.data?.message || err?.message || "Failed to reset password";
       feedback.error(msg);

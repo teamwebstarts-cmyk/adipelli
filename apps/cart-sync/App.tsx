@@ -3,12 +3,14 @@ import { LogBox } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import SplashScreen from "./components/SplashScreen";
 import { useFonts } from "expo-font";
+import { Inter_400Regular } from "@expo-google-fonts/inter";
 import {
   Parkinsans_400Regular,
   Parkinsans_500Medium,
   Parkinsans_600SemiBold,
   Parkinsans_700Bold,
 } from "@expo-google-fonts/parkinsans";
+import { Waterfall_400Regular } from "@expo-google-fonts/waterfall";
 import { ONBOARDING_COMPLETE_KEY } from "./constants/storageKeys";
 import {
   NavigationContainer,
@@ -23,6 +25,7 @@ import ForgetPassword from "./screens/Auth/ForgotPassword";
 import EmailVerification from "./screens/Auth/EmailVerification";
 import VerifyOtp from "./screens/Auth/VerifyOtp";
 import CreateNewPassword from "./screens/Auth/CreateNewPassword";
+import PasswordChangedSuccess from "./screens/Auth/PasswordChangedSuccess";
 import CoffeeStreakProgramScreen from "./screens/CoffeeStreakProgram";
 import CoffeeStreakHistoryScreen from "./screens/CoffeeStreakHistory";
 import StreakRewardScannerScreen from "./screens/StreakRewardScanner";
@@ -290,6 +293,11 @@ function AppContent() {
             <Stack.Screen name="forget-password" component={ForgetPassword} />
             <Stack.Screen name="verify-otp" component={VerifyOtp} />
             <Stack.Screen name="create-new-password" component={CreateNewPassword} />
+            <Stack.Screen
+              name="password-changed-success"
+              component={PasswordChangedSuccess}
+              options={{ gestureEnabled: false }}
+            />
             {/* App screens - disable gesture on AppTabs to prevent swipe back to auth screens */}
             <Stack.Screen
               name="AppTabs"
@@ -317,6 +325,8 @@ export default function App() {
     Parkinsans_500Medium,
     Parkinsans_600SemiBold,
     Parkinsans_700Bold,
+    Inter_400Regular,
+    Waterfall_400Regular,
   });
 
   if (!fontsLoaded) {

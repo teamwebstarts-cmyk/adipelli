@@ -33,7 +33,19 @@ importers:
 
   apps/cart-sync:
     dependencies:
+      '@expo-google-fonts/bai-jamjuree':
+        specifier: ^0.4.1
+        version: 0.4.1
+      '@expo-google-fonts/barlow':
+        specifier: ^0.4.1
+        version: 0.4.1
+      '@expo-google-fonts/inter':
+        specifier: ^0.4.2
+        version: 0.4.2
       '@expo-google-fonts/parkinsans':
+        specifier: ^0.4.2
+        version: 0.4.2
+      '@expo-google-fonts/waterfall':
         specifier: ^0.4.2
         version: 0.4.2
       '@expo/vector-icons':
@@ -1449,8 +1461,20 @@ packages:
     resolution: {integrity: sha512-43/qtrDUokr7LJqoF2c3+RInu/t4zfrpYdoSDfYyhg52rwLV6TnOvdG4fXm7IkSB3wErkcmJS9iEhjVtOSEjjA==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
 
+  '@expo-google-fonts/bai-jamjuree@0.4.1':
+    resolution: {integrity: sha512-fKDcWm8yPLnnNwIe1i2e4U4Ys+k1VYWiMzpaEdqGnlZQRU82O7ZfZKj0wjSpwM9SDMqVy4hWKfvgm24OZv/lgA==}
+
+  '@expo-google-fonts/barlow@0.4.1':
+    resolution: {integrity: sha512-ARAwBvQFGxOt2dfoQRVDRZghaStrXTIyI7oBD6/J4z2Iyr+0ME2HJq13RFhTuagCFrT4iapzuKHwOR3iLrNJrA==}
+
+  '@expo-google-fonts/inter@0.4.2':
+    resolution: {integrity: sha512-syfiImMaDmq7cFi0of+waE2M4uSCyd16zgyWxdPOY7fN2VBmSLKEzkfbZgeOjJq61kSqPBNNtXjggiQiSD6gMQ==}
+
   '@expo-google-fonts/parkinsans@0.4.2':
     resolution: {integrity: sha512-P+ljJdhG0fRGdWgLiXnKoS7+2SzpIMMxyKuWVDRnDQqXxajosRARZM8ZZo49PuSI7bDDdMiTn9F5b9Qzs6+waw==}
+
+  '@expo-google-fonts/waterfall@0.4.2':
+    resolution: {integrity: sha512-78qVVizaqSiitl6RJkypJgbIbrZSqD/6dusez6ol/722eRermGUpzrset6/z1vpMg4X12iGvkf66593hlncZeA==}
 
   '@expo/apple-utils@2.1.13':
     resolution: {integrity: sha512-nt3efiJhAWTHl9ikKYrHEuv3dhqCdicsHFRE9LmvtcVsPhXl9bAsm0gbACoLPr7ClP8664H/S6SdVJOD/tw0jg==}
@@ -8027,7 +8051,15 @@ snapshots:
       '@eslint/core': 0.17.0
       levn: 0.4.1
 
+  '@expo-google-fonts/bai-jamjuree@0.4.1': {}
+
+  '@expo-google-fonts/barlow@0.4.1': {}
+
+  '@expo-google-fonts/inter@0.4.2': {}
+
   '@expo-google-fonts/parkinsans@0.4.2': {}
+
+  '@expo-google-fonts/waterfall@0.4.2': {}
 
   '@expo/apple-utils@2.1.13': {}
 

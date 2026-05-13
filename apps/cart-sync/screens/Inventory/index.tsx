@@ -102,6 +102,7 @@ import PendingReviewModal from './PendingReviewModal';
 import QuickStockUpdateModal from './QuickStockUpdateModal';
 import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
 import AddNewProductsScreen from './AddNewProductsScreen';
+import ProductDetailsFigmaView from './ProductDetailsFigmaView';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BAND_SCALE,
@@ -4045,96 +4046,79 @@ const InventoryManagement = () => {
     }
 
     const hasInventoryInfo = !!(selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId));
+    const detailDisplayPrice = (() => {
+      const raw = detailProductPrice.trim() || String(selectedProduct.price ?? '');
+      const num = parseFloat(raw.replace(/,/g, ''));
+      if (!Number.isFinite(num)) return '$0.00';
+      return `$${num.toFixed(2)}`;
+    })();
+
+    const handleDetailBack = () => {
+      if (cameFromDashboard) {
+        setCurrentScreen('list');
+        setSelectedProduct(null);
+        setCameFromDashboard(false);
+        const shouldOpenModal = cameFromModal;
+        setCameFromModal(false);
+        (navigation as any).navigate('home', { openNewProductsModal: shouldOpenModal });
+      } else {
+        setCurrentScreen('list');
+      }
+    };
 
     return (
       <View style={styles.app}>
         <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#166534" />
+          <StatusBar barStyle="light-content" backgroundColor="#083b30" />
 
-          <View style={styles.detailHeader}>
-            {/* Decorative Pattern Circles */}
-            <View style={styles.headerPattern}>
-              <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-              <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-              <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-            </View>
-            <TouchableOpacity
-              onPress={() => {
-                if (cameFromDashboard) {
-                  setCurrentScreen('list');
-                  setSelectedProduct(null);
-                  setCameFromDashboard(false);
-                  const shouldOpenModal = cameFromModal;
-                  setCameFromModal(false);
-                  (navigation as any).navigate('home', { openNewProductsModal: shouldOpenModal });
-                } else {
-                  setCurrentScreen('list');
-                }
-              }}
-              style={styles.backButton}
-            >
-              <ChevronLeft color="#FFFFFF" size={28} />
-            </TouchableOpacity>
-            <Text style={styles.detailHeaderTitle}>Product Details</Text>
-            <View style={styles.detailHeaderActions}>
-              <TouchableOpacity
-                style={styles.headerActionButton}
-                onPress={() => setReportIssueVisible(true)}
-                accessibilityLabel="Report issue"
-              >
-                <Flag color="#FFFFFF" size={20} />
-              </TouchableOpacity>
-              {hasInventoryInfo ? (
-                <>
-                  <TouchableOpacity
-                    style={styles.headerActionButton}
-                    onPress={() => handleDeleteProduct(selectedProduct.inventoryId || '', selectedProduct.productInventoryId || selectedProduct.productId)}
-                  >
-                    <Trash2 color="#FFFFFF" size={20} />
-                  </TouchableOpacity>
-                </>
-              ) : null}
-            </View>
-          </View>
-
-          <ScrollView
-            style={styles.detailScroll}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.detailScrollContent}
+          <ProductDetailsFigmaView
+            onBack={handleDetailBack}
+            onFlag={() => setReportIssueVisible(true)}
+            product={{
+              name: selectedProduct.name,
+              category: selectedProduct.category,
+              price: detailDisplayPrice,
+              brand: selectedProduct.brand,
+              upc: selectedProduct.upc,
+              imageUri:
+                selectedProduct.images &&
+                Array.isArray(selectedProduct.images) &&
+                selectedProduct.images.length > 0
+                  ? selectedProduct.images[0]
+                  : null,
+              imageEmoji: selectedProduct.image,
+            }}
           >
-            <View style={styles.detailImageCard}>
-              {selectedProduct.images && Array.isArray(selectedProduct.images) && selectedProduct.images.length > 0 && selectedProduct.images[0] ? (
-                <Image
-                  source={{ uri: selectedProduct.images[0] }}
-                  style={styles.detailProductImage}
-                  resizeMode="contain"
-                />
-              ) : (
-                <Text style={styles.detailEmoji}>{selectedProduct.image}</Text>
-              )}
-            </View>
-
-            <View style={styles.detailCard}>
-              <View style={styles.detailTitleRow}>
-                <View style={styles.detailTitleContainer}>
-                  <Text style={styles.detailProductName}>{selectedProduct.name}</Text>
-                  <Text style={styles.detailProductCategory}>{selectedProduct.category.replace(/_/g, ' ')}</Text>
-                </View>
-                {hasInventoryInfo && (
-                  <View style={[styles.statusBadge, styles.detailStatusBadge,
-                  selectedProduct.status === 'In Stock' && styles.statusInStock,
-                  selectedProduct.status === 'Low Stock' && styles.statusLowStock,
-                  selectedProduct.status === 'Out of Stock' && styles.statusOutStock
-                  ]}>
-                    <View style={[styles.statusDot,
-                    selectedProduct.status === 'In Stock' && styles.dotInStock,
-                    selectedProduct.status === 'Low Stock' && styles.dotLowStock,
-                    selectedProduct.status === 'Out of Stock' && styles.dotOutStock
-                    ]} />
-                    <Text style={styles.statusText}>{selectedProduct.status}</Text>
+              {hasInventoryInfo && (
+                <View style={styles.detailCard}>
+                  <View style={styles.detailTitleRow}>
+                    <View style={[styles.statusBadge, styles.detailStatusBadge,
+                    selectedProduct.status === 'In Stock' && styles.statusInStock,
+                    selectedProduct.status === 'Low Stock' && styles.statusLowStock,
+                    selectedProduct.status === 'Out of Stock' && styles.statusOutStock
+                    ]}>
+                      <View style={[styles.statusDot,
+                      selectedProduct.status === 'In Stock' && styles.dotInStock,
+                      selectedProduct.status === 'Low Stock' && styles.dotLowStock,
+                      selectedProduct.status === 'Out of Stock' && styles.dotOutStock
+                      ]} />
+                      <Text style={styles.statusText}>{selectedProduct.status}</Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.headerActionButton}
+                      onPress={() =>
+                        handleDeleteProduct(
+                          selectedProduct.inventoryId || '',
+                          selectedProduct.productInventoryId || selectedProduct.productId,
+                        )
+                      }
+                      accessibilityLabel="Delete product"
+                    >
+                      <Trash2 color="#EF4444" size={20} />
+                    </TouchableOpacity>
                   </View>
-                )}
-              </View>
+                </View>
+              )}
 
               {hasInventoryInfo && (
                 <>
@@ -4413,33 +4397,6 @@ const InventoryManagement = () => {
                   </View>
                 </>
               )}
-            </View>
-
-            <View style={styles.detailCard}>
-              <Text style={styles.sectionTitle}>Product Information</Text>
-
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Brand</Text>
-                <Text style={styles.infoValue}>{selectedProduct.brand}</Text>
-              </View>
-
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>Category</Text>
-                <Text style={styles.infoValue}>{selectedProduct.category.replace(/_/g, ' ')}</Text>
-              </View>
-
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>UPC</Text>
-                <Text style={styles.infoValue}>
-                  {selectedProduct.upc || '—'}
-                </Text>
-              </View>
-
-              {/* <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Price</Text>
-              <Text style={styles.infoValue}>${selectedProduct.price}</Text>
-            </View> */}
-            </View>
 
             {hasInventoryInfo && (
               <View style={styles.detailCard}>
@@ -4451,7 +4408,7 @@ const InventoryManagement = () => {
                 )}
               </View>
             )}
-          </ScrollView>
+          </ProductDetailsFigmaView>
 
           <ReportIssueModal
             visible={reportIssueVisible}

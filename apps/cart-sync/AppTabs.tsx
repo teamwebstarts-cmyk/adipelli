@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from "react";
+import { View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { useNavigation, useRoute } from "@react-navigation/native";
 import { useAuth } from "./hooks/useAuth";
 import { runPrefetch } from "./utils/prefetch";
+import { resolvePostLoginTab } from "./utils/postLoginNavigation";
 
 import HomeScreen from "./screens/Dashboard";
 import InventoryScreen from "./screens/Inventory";
@@ -17,9 +18,6 @@ const Tab = createBottomTabNavigator();
 
 export default function AppTabs() {
   const { user, isLoading, store } = useAuth();
-  const navigation = useNavigation();
-  const route = useRoute();
-  const hasNavigatedRef = useRef(false);
   const hasPrefetchedRef = useRef(false);
 
   // Prefetch Cart + Inventory as soon as auth is ready (data ready before user navigates)
@@ -29,20 +27,11 @@ export default function AppTabs() {
     runPrefetch(store._id, user._id, user.role);
   }, [isLoading, user?._id, store?._id]);
 
-  // Get the screen param from parent navigator (currently unused to avoid nested navigation loops)
-  // const screenParam = (route.params as any)?.screen;
+  if (isLoading) {
+    return <View style={{ flex: 1, backgroundColor: "#ffffff" }} />;
+  }
 
-  // NOTE: Deep-link based tab switching is temporarily disabled here because
-  // navigating to "AppTabs" from inside AppTabs caused a maximum update depth loop
-  // in some navigation setups. If we re-enable this, we should navigate directly
-  // to the inner tab route (e.g. navigation.navigate(screenParam)) or call it
-  // from a parent navigator instead of this component.
-  useEffect(() => {
-    hasNavigatedRef.current = true;
-  }, []);
-
-  // Store managers have same tab access as owner; only "Manage Store" (store-setup) is restricted
-  const initialRoute = "home";
+  const initialRoute = resolvePostLoginTab(store);
 
   return (
     <Tab.Navigator

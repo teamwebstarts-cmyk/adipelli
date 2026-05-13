@@ -316,7 +316,7 @@ const SignUp = () => {
           setTimeout(() => {
             navigation.reset({
               index: 0,
-              routes: [{ name: "AppTabs", params: { screen: "home" } }],
+              routes: [{ name: "AppTabs" }],
             });
           }, 1000);
           return;
@@ -406,14 +406,14 @@ const SignUp = () => {
             try {
               navigation.reset({
                 index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                routes: [{ name: "AppTabs" }],
               });
             } catch (navError: any) {
               // Silently handle navigation errors - don't show on UI
               console.log('[SignUp] Navigation error handled silently:', navError);
               // Try alternative navigation
               try {
-                navigation.navigate("AppTabs", { screen: "home" } as any);
+                navigation.navigate("AppTabs" as any);
               } catch (altNavError: any) {
                 console.log('[SignUp] Alternative navigation also failed:', altNavError);
               }

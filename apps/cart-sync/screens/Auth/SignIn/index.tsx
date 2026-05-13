@@ -221,7 +221,7 @@ const SignIn = () => {
         try {
           navigation.reset({
             index: 0,
-            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+            routes: [{ name: "AppTabs" }],
           });
           setTimeout(() => setShowSuccessScreen(false), 400);
         } catch (navError) {
@@ -327,7 +327,7 @@ const SignIn = () => {
         try {
           navigation.reset({
             index: 0,
-            routes: [{ name: "AppTabs", params: { screen: "home" } }],
+            routes: [{ name: "AppTabs" }],
           });
           setTimeout(() => setShowSuccessScreen(false), 400);
         } catch (navError) {
@@ -376,7 +376,7 @@ const SignIn = () => {
             try {
               navigation.reset({
                 index: 0,
-                routes: [{ name: "AppTabs", params: { screen: "home" } }],
+                routes: [{ name: "AppTabs" }],
               });
               setTimeout(() => setShowSuccessScreen(false), 400);
             } catch (navError) {

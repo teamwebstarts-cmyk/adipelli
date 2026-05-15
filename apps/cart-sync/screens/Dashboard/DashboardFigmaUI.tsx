@@ -28,6 +28,13 @@ import {
   u,
 } from './dashboardFigmaConstants';
 import { dashboardFigmaImages } from '../../components/dashboardFigmaImages';
+import { DiceBearAvatarCircle } from '../../components/DiceBearAvatar';
+
+import LowStockSvg from '../../assets/images/dashboard/low stock icons.svg';
+import OutOfStockSvg from '../../assets/images/dashboard/out of stuck icons.svg';
+import ProductCartSvg from '../../assets/images/dashboard/prodct cart icons.svg';
+import ProductAddSvg from '../../assets/images/dashboard/proect add ions of deadhin.svg';
+import TotalInventorySvg from '../../assets/images/dashboard/total invernety icons.svg';
 
 const HEADER_BG = dashboardFigmaImages.headerBg;
 const BODY_GRAD = dashboardFigmaImages.bodyGradientBg;
@@ -36,11 +43,6 @@ const BODY_CURVE = dashboardFigmaImages.bodyHeaderCurve;
 const BULK_BANNER = dashboardFigmaImages.bulkOrdersBanner;
 const BELL_IMG = dashboardFigmaImages.bellNotification;
 const AVATAR_INNER = dashboardFigmaImages.avatarRingInner;
-const STAT_INV = dashboardFigmaImages.statIconInventory;
-const STAT_OUT = dashboardFigmaImages.statIconOutStock;
-const STAT_LOW = dashboardFigmaImages.statIconLowStock;
-const CART_PLUS_LAYER = dashboardFigmaImages.productCartPlusLayer;
-const CART_BADGE_IMG = dashboardFigmaImages.productCartBadge;
 
 const FIGMA_HEADER_GRAD_H = 346.784;
 const FIGMA_CURVE_TOP_BEFORE_HEADER_END = 21.295;
@@ -58,6 +60,9 @@ type BannerItem = { id: string; imageUrl: string; link?: string };
 export type DashboardFigmaMainProps = {
   greetingHi: string;
   greetingSub: string;
+  /** Full user name — used as DiceBear seed for the avatar. */
+  userName?: string;
+  /** @deprecated use userName instead — kept for backward compat */
   userInitial?: string;
   unreadNotificationCount: number;
   onPressNotifications: () => void;
@@ -83,6 +88,8 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const {
     greetingHi,
     greetingSub,
+    userName,
+    userInitial,
     unreadNotificationCount,
     onPressNotifications,
     adBanners,
@@ -134,8 +141,10 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const statPadTop = u(14, sx);
   const statValueToLabel = u(4, sx);
   const statPadBottom = u(11, sx);
-  const cartPlus = u(26, sx);
-  const cartBadge = u(21, sx);
+  const cartIconW = u(19.94, sx);
+  const cartIconH = u(17.31, sx);
+  const boxIconW = u(21.17, sx);
+  const boxIconH = u(21.16, sx);
   const pagerH = u(FIGMA_PAGER_H, sx);
   const pagerGap = u(FIGMA_PAGER_GAP, sx);
   const pagerBarW = u(FIGMA_PAGER_BAR_W, sx);
@@ -242,7 +251,10 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                       },
                     ]}
                   >
-                    <Image source={AVATAR_INNER} style={{ width: '100%', height: '100%' }} resizeMode="contain" accessibilityIgnoresInvertColors />
+                    <DiceBearAvatarCircle
+                      seed={userName || userInitial || 'User'}
+                      size={avatarPhotoD}
+                    />
                   </View>
                 </View>
 
@@ -284,19 +296,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                   { marginTop: bannerAfterGreeting, marginBottom: bannerBeforePager, width: bannerW, alignSelf: 'center' },
                 ]}
               >
-                <View
-                  pointerEvents="none"
-                  style={[
-                    styles.bannerBottomShadow,
-                    {
-                      left: u(8, sx),
-                      right: u(8, sx),
-                      height: u(20, sx),
-                      bottom: -u(10, sx),
-                      borderRadius: u(22, sx),
-                    },
-                  ]}
-                />
+
                 {adBanners.length > 0 ? (
                   <>
                     <ScrollView
@@ -307,18 +307,38 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                       snapToInterval={bannerSnap}
                       snapToAlignment="start"
                       decelerationRate="fast"
-                      contentContainerStyle={{ paddingHorizontal: 0 }}
+                      contentContainerStyle={{ paddingHorizontal: 0, paddingBottom: u(15, sx) }}
+                      style={{ overflow: 'visible', marginBottom: -u(15, sx) }}
                       onScroll={onBannerScroll}
                       scrollEventThrottle={16}
                     >
                       {adBanners.map((b) => {
                         const uri = b.imageUrl.startsWith('http') ? b.imageUrl : b.imageUrl;
                         const inner = (
-                          <Image
-                            source={{ uri }}
-                            style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
-                            resizeMode="cover"
-                          />
+                          <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
+                            <LinearGradient
+                              colors={['#ffffff', '#ffc50b']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              pointerEvents="none"
+                              style={{
+                                position: 'absolute',
+                                width: u(345, sx),
+                                height: u(165, sx),
+                                borderRadius: u(15, sx),
+                                opacity: 0.2,
+                                bottom: -u(10, sx),
+                                alignSelf: 'center',
+                                zIndex: 0,
+                                elevation: 0,
+                              }}
+                            />
+                            <Image
+                              source={{ uri }}
+                              style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
+                              resizeMode="cover"
+                            />
+                          </View>
                         );
                         return (
                           <View key={b.id} style={{ width: bannerSnap, paddingRight: u(16, sx) }}>
@@ -338,12 +358,31 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                     </ScrollView>
                   </>
                 ) : (
-                  <Image
-                    source={BULK_BANNER}
-                    style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                  />
+                  <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
+                    <LinearGradient
+                      colors={['#ffffff', '#ffc50b']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      pointerEvents="none"
+                      style={{
+                        position: 'absolute',
+                        width: u(345, sx),
+                        height: u(165, sx),
+                        borderRadius: u(15, sx),
+                        opacity: 0.2,
+                        bottom: -u(10, sx),
+                        alignSelf: 'center',
+                        zIndex: 0,
+                        elevation: 0,
+                      }}
+                    />
+                    <Image
+                      source={BULK_BANNER}
+                      style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
+                      resizeMode="cover"
+                      accessibilityIgnoresInvertColors
+                    />
+                  </View>
                 )}
               </View>
             </View>
@@ -427,7 +466,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
               gradientColors={['#ffffff', '#e3f8e6']}
               value={totalInventoryValue}
               label="Total Inventory"
-              icon={<Image source={STAT_INV} style={{ width: statGlyph, height: statGlyph }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+              icon={<TotalInventorySvg width={statGlyph} height={statGlyph} />}
             />
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onPressOutOfStock}>
@@ -444,7 +483,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
               gradientColors={['#ffffff', '#fff5cd']}
               value={String(outOfStock)}
               label="Out of Stock"
-              icon={<Image source={STAT_OUT} style={{ width: statGlyph, height: statGlyph }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+              icon={<OutOfStockSvg width={statGlyph} height={statGlyph} />}
             />
           </Pressable>
           <Pressable accessibilityRole="button" onPress={onPressLowStock}>
@@ -461,7 +500,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
               gradientColors={['#ffffff', '#ffdecd']}
               value={String(lowStock)}
               label="Low Stock"
-              icon={<Image source={STAT_LOW} style={{ width: statGlyph, height: statGlyph }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+              icon={<LowStockSvg width={statGlyph} height={statGlyph} />}
             />
           </Pressable>
         </View>
@@ -511,8 +550,10 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                   imageWellW={imageWellW}
                   imageWellH={imageWellH}
                   thumbSize={thumbSize}
-                  cartPlusSize={cartPlus}
-                  cartBadgeSize={cartBadge}
+                  cartIconW={cartIconW}
+                  cartIconH={cartIconH}
+                  boxIconW={boxIconW}
+                  boxIconH={boxIconH}
                   onPress={() => onPressProduct(product)}
                   onAddToInventory={() => onAddToInventory(product)}
                   onAddToCart={() => onAddToCart(product)}
@@ -586,8 +627,10 @@ const FigmaProductCard = memo(function FigmaProductCard({
   imageWellW,
   imageWellH,
   thumbSize,
-  cartPlusSize,
-  cartBadgeSize,
+  cartIconW,
+  cartIconH,
+  boxIconW,
+  boxIconH,
   onPress,
   onAddToInventory,
   onAddToCart,
@@ -631,7 +674,7 @@ const FigmaProductCard = memo(function FigmaProductCard({
           }}
         >
           <Feather name="star" size={9} color="#FFFFFF" />
-          <Text style={{ color: '#fff', fontSize: 8, fontWeight: '900', letterSpacing: 0.5 }}>NEW</Text>
+          <Text style={{ color: '#fff', fontSize: 8, fontFamily: 'Parkinsans_700Bold', fontWeight: '700', letterSpacing: 0.5 }}>NEW</Text>
         </View>
       ) : null}
       <View style={{ alignSelf: 'center', marginTop: u(10, sx), position: 'relative' }}>
@@ -666,30 +709,39 @@ const FigmaProductCard = memo(function FigmaProductCard({
         <TouchableOpacity
           onPress={onAddToCart}
           disabled={disabled}
-          style={{ position: 'absolute', right: u(5, sx), top: u(4, sx), width: cartPlusSize, height: cartPlusSize, justifyContent: 'center', alignItems: 'center' }}
+          style={{ position: 'absolute', right: u(5, sx), top: u(4, sx), width: u(32, sx), height: u(32, sx), justifyContent: 'center', alignItems: 'center' }}
           hitSlop={8}
           accessibilityLabel="Add to cart"
         >
-          <Image source={CART_PLUS_LAYER} style={{ width: cartPlusSize, height: cartPlusSize }} resizeMode="contain" accessibilityIgnoresInvertColors />
+          <ProductCartSvg width={cartIconW} height={cartIconH} />
         </TouchableOpacity>
       </View>
-      <View style={{ marginTop: u(16, sx), paddingHorizontal: u(10, sx), paddingBottom: u(10, sx) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text
-            style={[styles.productCategory, { flex: 1, fontSize: u(12, sx), lineHeight: u(20, sx), paddingRight: u(8, sx) }]}
-            numberOfLines={1}
+      <View style={{ marginTop: u(16, sx), paddingHorizontal: u(10, sx), paddingBottom: u(18, sx) }}>
+        <Text
+          style={[styles.productCategory, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}
+          numberOfLines={1}
+        >
+          {cat}
+        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: u(2, sx) }}>
+          <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ flex: 1, maxWidth: u(125, sx), height: u(40, sx), marginBottom: u(8, sx) }}>
+            <Text
+              style={[styles.productTitle, { fontSize: u(13, sx), lineHeight: u(18, sx) }]}
+              numberOfLines={2}
+            >
+              {name}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={onAddToInventory}
+            disabled={disabled}
+            hitSlop={8}
+            accessibilityLabel="Add to inventory"
+            style={{ marginLeft: u(4, sx), marginBottom: u(8, sx) }}
           >
-            {cat}
-          </Text>
-          <TouchableOpacity onPress={onAddToInventory} disabled={disabled} hitSlop={8} accessibilityLabel="Add to inventory">
-            <Image source={CART_BADGE_IMG} style={{ width: cartBadgeSize, height: cartBadgeSize }} resizeMode="contain" accessibilityIgnoresInvertColors />
+            <ProductAddSvg width={u(22.17, sx)} height={u(21.16, sx)} />
           </TouchableOpacity>
         </View>
-        <TouchableOpacity onPress={onPress} activeOpacity={0.85}>
-          <Text style={[styles.productTitle, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(2, sx), minHeight: u(40, sx) }]} numberOfLines={2}>
-            {name}
-          </Text>
-        </TouchableOpacity>
       </View>
     </View>
   );
@@ -877,7 +929,7 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
                   height={countsTileH}
                   borderColor={C.statBorderInv}
                   gradientColors={['#ffffff', '#e3f8e6']}
-                  icon={<Image source={STAT_INV} style={{ width: u(26, sx), height: u(26, sx) }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+                  icon={<TotalInventorySvg width={u(26, sx)} height={u(26, sx)} />}
                   value={p.totalSku}
                   label="Total SKU"
                 />
@@ -888,7 +940,7 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
                   borderColor={C.statBorderStock}
                   gradientColors={['#ffffff', '#fff5cd']}
                   iconBorderColor={C.accentYellow}
-                  icon={<Image source={STAT_OUT} style={{ width: u(26, sx), height: u(26, sx) }} resizeMode="contain" accessibilityIgnoresInvertColors />}
+                  icon={<OutOfStockSvg width={u(26, sx)} height={u(26, sx)} />}
                   value={p.totalUnits}
                   label="Total Units"
                 />
@@ -958,8 +1010,8 @@ function CountsTile({
           {icon}
         </View>
         <View style={{ marginLeft: u(10, sx), justifyContent: 'center', flex: 1 }}>
-          <Text style={{ fontSize: u(23, sx), lineHeight: u(23, sx), color: '#1a2624', fontWeight: '700' }}>{value}</Text>
-          <Text style={{ fontSize: u(14, sx), lineHeight: u(23, sx), marginTop: u(4, sx), color: '#1a2624' }}>{label}</Text>
+          <Text style={{ fontSize: u(23, sx), lineHeight: u(23, sx), color: C.primaryText, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600' }}>{value}</Text>
+          <Text style={{ fontSize: u(14, sx), lineHeight: u(23, sx), marginTop: u(4, sx), color: C.bodyMuted, fontFamily: 'Parkinsans_400Regular' }}>{label}</Text>
         </View>
       </View>
     </View>
@@ -976,8 +1028,8 @@ const styles = StyleSheet.create({
   avatarRingWrap: { backgroundColor: C.accentYellow, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
   avatarPhotoClip: { overflow: 'hidden', backgroundColor: 'rgba(8, 59, 48, 0.65)', alignItems: 'center', justifyContent: 'center' },
   greetingTextCol: { justifyContent: 'center' },
-  hiLine: { color: '#ffffff', fontWeight: '700', textTransform: 'capitalize' },
-  subHi: { color: 'rgba(255,255,255,0.7)', fontWeight: '400', textTransform: 'capitalize' },
+  hiLine: { color: '#ffffff', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
+  subHi: { color: 'rgba(255,255,255,0.7)', fontFamily: 'Parkinsans_400Regular', fontWeight: '400', textTransform: 'capitalize' },
   bannerWrap: {
     position: 'relative',
     overflow: 'visible',
@@ -1001,18 +1053,18 @@ const styles = StyleSheet.create({
   pagerBar: { backgroundColor: '#ffffff' },
   pagerDot: { backgroundColor: 'rgba(255,255,255,0.52)' },
   statRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', flexWrap: 'nowrap' },
-  statValue: { color: C.primaryText, fontWeight: '700', textTransform: 'capitalize' },
-  statLabel: { color: C.bodyMuted, fontWeight: '400', textTransform: 'capitalize' },
+  statValue: { color: C.primaryText, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
+  statLabel: { color: C.bodyMuted, fontFamily: 'Parkinsans_400Regular', fontWeight: '400', textTransform: 'capitalize' },
   newProductsHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   newTitleRow: { flexDirection: 'row', alignItems: 'center' },
-  newProductsTitle: { color: '#000000', fontWeight: '700', textTransform: 'capitalize' },
+  newProductsTitle: { color: '#000000', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
   newPill: { backgroundColor: C.accentYellow, borderRadius: 100, alignItems: 'center', justifyContent: 'center' },
-  newPillText: { color: C.bodyText, fontWeight: '500' },
-  viewAll: { color: C.linkGreen, fontWeight: '600', textTransform: 'capitalize' },
+  newPillText: { color: C.bodyText, fontFamily: 'Parkinsans_500Medium', fontWeight: '500' },
+  viewAll: { color: C.linkGreen, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
   imageWellPhoto: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: C.imageWellBorder, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imageWellNoPhoto: { overflow: 'hidden', borderWidth: 0 },
-  productCategory: { color: C.linkGreen, fontWeight: '600', textTransform: 'capitalize' },
-  productTitle: { color: C.primaryText, fontWeight: '600', textTransform: 'capitalize' },
+  productCategory: { color: C.linkGreen, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
+  productTitle: { color: C.primaryText, fontFamily: 'Parkinsans_500Medium', fontWeight: '500', textTransform: 'capitalize' },
   bellBadge: {
     position: 'absolute',
     top: -4,
@@ -1027,7 +1079,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: C.headerGreen,
   },
-  bellBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
+  bellBadgeText: { color: '#fff', fontSize: 9, fontFamily: 'Parkinsans_700Bold', fontWeight: '700' },
 });
 
 const mStyles = StyleSheet.create({
@@ -1043,9 +1095,9 @@ const mStyles = StyleSheet.create({
   headerOverlayColumn: { width: '100%' },
   headerTitleRow: { flexDirection: 'row', alignItems: 'baseline', width: '100%' },
   backHit: { alignSelf: 'flex-start', paddingVertical: 2, paddingRight: 12 },
-  heroTitle: { color: '#ffffff', fontWeight: '800', textTransform: 'capitalize' },
-  subtitleNeue: { fontWeight: '400' },
-  sectionTitle: { color: '#070606', fontWeight: '700', textTransform: 'capitalize' },
+  heroTitle: { color: '#ffffff', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
+  subtitleNeue: { fontFamily: 'Parkinsans_400Regular', fontWeight: '400' },
+  sectionTitle: { color: '#070606', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
   glanceCard: { backgroundColor: '#ffffff', borderWidth: 1 },
   iconWellGreen: { backgroundColor: 'rgba(4, 193, 41, 0.06)', borderWidth: 1, borderColor: 'rgba(4, 193, 41, 0.08)', alignItems: 'center', justifyContent: 'center' },
   iconWellMuted: { backgroundColor: 'rgba(255, 255, 255, 0.06)', borderWidth: 1, borderColor: 'rgba(118, 118, 118, 0.08)', alignItems: 'center', justifyContent: 'center' },

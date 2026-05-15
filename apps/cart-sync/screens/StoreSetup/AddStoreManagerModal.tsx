@@ -14,14 +14,14 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
+  FIGMA_ASSETS_SVG,
   MODAL_SHEET_EDGE_INSET_PT,
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
-} from "../constants/modalSheetLayout";
+} from "./storeSetupFigmaTheme";
 
 const FIGMA_W = 428;
 
@@ -93,26 +93,43 @@ export default function AddStoreManagerModal({
   const contentW = sheetW - insetX * 2;
 
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [validationErrors, setValidationErrors] = useState<{name?: string; email?: string; password?: string}>({});
   const scrollRef = useRef<ScrollView | null>(null);
 
   useEffect(() => {
     if (visible) {
       setPasswordVisible(false);
-      setKeyboardHeight(0);
+      setValidationErrors({});
     }
   }, [visible]);
 
-  useEffect(() => {
-    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const showSub = Keyboard.addListener(showEvent, (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
+  const handleSubmit = () => {
+    const errors: {name?: string; email?: string; password?: string} = {};
+    if (!name.trim()) errors.name = "You need to fill the name";
+    if (!email.trim()) errors.email = "You need to fill the email address";
+    if (!password) errors.password = "You need to fill the password";
+    
+    setValidationErrors(errors);
+    
+    if (Object.keys(errors).length === 0) {
+      onSubmit();
+    }
+  };
+
+  const handleChangeName = (text: string) => {
+    if (validationErrors.name) setValidationErrors((prev) => ({ ...prev, name: undefined }));
+    onChangeName(text);
+  };
+
+  const handleChangeEmail = (text: string) => {
+    if (validationErrors.email) setValidationErrors((prev) => ({ ...prev, email: undefined }));
+    onChangeEmail(text);
+  };
+
+  const handleChangePassword = (text: string) => {
+    if (validationErrors.password) setValidationErrors((prev) => ({ ...prev, password: undefined }));
+    onChangePassword(text);
+  };
 
   const scrollFieldIntoView = (offsetY: number) => {
     setTimeout(() => {
@@ -121,10 +138,7 @@ export default function AddStoreManagerModal({
   };
 
   const defaultSheetH = Math.min(screenH * 0.72, Math.max(u(560, sx), screenH * 0.58));
-  const sheetMaxH =
-    keyboardHeight > 0
-      ? Math.min(defaultSheetH, screenH - keyboardHeight - insets.top - u(12, sx))
-      : defaultSheetH;
+  const sheetMaxH = defaultSheetH;
 
   const btnGap = u(15, sx);
   const btnW = (contentW - btnGap) / 2;
@@ -160,7 +174,7 @@ export default function AddStoreManagerModal({
                 style={styles.sheetScroll}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
-                  paddingBottom: scrollBottomPad + (Platform.OS === "android" ? keyboardHeight : 0),
+                  paddingBottom: scrollBottomPad,
                 }}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode="on-drag"
@@ -184,20 +198,21 @@ export default function AddStoreManagerModal({
                 </Text>
 
                 <View style={{ paddingTop: u(20, sx) }}>
-                  <Label sx={sx}>
+                  <Label sx={sx} style={validationErrors.name ? { color: M.asterisk } : undefined}>
                     Full Name<Text style={styles.asterisk}>*</Text>
                   </Label>
                   <View
                     style={[
                       styles.inputRow,
                       { width: contentW, height: u(55, sx), marginTop: u(8, sx), borderRadius: u(10, sx), paddingHorizontal: u(14, sx) },
+                      validationErrors.name ? { borderColor: M.asterisk } : {},
                       fieldShadow(),
                     ]}
                   >
-                    <Ionicons name="person-outline" size={iconBox} color={M.accentIcon} />
+                    <FIGMA_ASSETS_SVG.PersonIcon width={iconBox} height={iconBox} />
                     <TextInput
                       value={name}
-                      onChangeText={onChangeName}
+                      onChangeText={handleChangeName}
                       placeholder="enter name"
                       placeholderTextColor={M.placeholder}
                       autoCapitalize="words"
@@ -209,21 +224,27 @@ export default function AddStoreManagerModal({
                       {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
                     />
                   </View>
+                  {validationErrors.name && (
+                    <Text style={{ color: M.asterisk, fontSize: u(12, sx), marginTop: u(6, sx), fontFamily: "Inter_400Regular" }}>
+                      {validationErrors.name}
+                    </Text>
+                  )}
 
-                  <Label sx={sx} style={{ marginTop: u(22, sx) }}>
+                  <Label sx={sx} style={[{ marginTop: u(22, sx) }, validationErrors.email ? { color: M.asterisk } : undefined]}>
                     Email Address<Text style={styles.asterisk}>*</Text>
                   </Label>
                   <View
                     style={[
                       styles.inputRow,
                       { width: contentW, height: u(55, sx), marginTop: u(8, sx), borderRadius: u(10, sx), paddingHorizontal: u(14, sx) },
+                      validationErrors.email ? { borderColor: M.asterisk } : {},
                       fieldShadow(),
                     ]}
                   >
-                    <Ionicons name="mail-outline" size={iconBox} color={M.green} />
+                    <FIGMA_ASSETS_SVG.GmailIcon width={iconBox} height={iconBox} />
                     <TextInput
                       value={email}
-                      onChangeText={onChangeEmail}
+                      onChangeText={handleChangeEmail}
                       placeholder="email"
                       placeholderTextColor={M.placeholder}
                       keyboardType="email-address"
@@ -243,21 +264,27 @@ export default function AddStoreManagerModal({
                       {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
                     />
                   </View>
+                  {validationErrors.email && (
+                    <Text style={{ color: M.asterisk, fontSize: u(12, sx), marginTop: u(6, sx), fontFamily: "Inter_400Regular" }}>
+                      {validationErrors.email}
+                    </Text>
+                  )}
 
-                  <Label sx={sx} style={{ marginTop: u(22, sx) }}>
+                  <Label sx={sx} style={[{ marginTop: u(22, sx) }, validationErrors.password ? { color: M.asterisk } : undefined]}>
                     Password<Text style={styles.asterisk}>*</Text>
                   </Label>
                   <View
                     style={[
                       styles.inputRow,
                       { width: contentW, height: u(55, sx), marginTop: u(8, sx), borderRadius: u(10, sx), paddingHorizontal: u(14, sx) },
+                      validationErrors.password ? { borderColor: M.asterisk } : {},
                       fieldShadow(),
                     ]}
                   >
-                    <Ionicons name="lock-closed-outline" size={iconBox} color={M.green} />
+                    <FIGMA_ASSETS_SVG.PasswordLockIcon width={iconBox} height={iconBox} />
                     <TextInput
                       value={password}
-                      onChangeText={onChangePassword}
+                      onChangeText={handleChangePassword}
                       placeholder="enter password"
                       placeholderTextColor={M.placeholder}
                       secureTextEntry={!passwordVisible}
@@ -275,9 +302,18 @@ export default function AddStoreManagerModal({
                       onPress={() => setPasswordVisible((v) => !v)}
                       style={{ padding: u(4, sx) }}
                     >
-                      <Ionicons name={passwordVisible ? "eye-off-outline" : "eye-outline"} size={iconBox} color={M.green} />
+                      <FIGMA_ASSETS_SVG.EyeIcon
+                        width={iconBox}
+                        height={iconBox}
+                        opacity={passwordVisible ? 1 : 0.4}
+                      />
                     </Pressable>
                   </View>
+                  {validationErrors.password && (
+                    <Text style={{ color: M.asterisk, fontSize: u(12, sx), marginTop: u(6, sx), fontFamily: "Inter_400Regular" }}>
+                      {validationErrors.password}
+                    </Text>
+                  )}
                 </View>
 
                 <View
@@ -304,7 +340,7 @@ export default function AddStoreManagerModal({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Add manager"
-                    onPress={onSubmit}
+                    onPress={handleSubmit}
                     disabled={isSubmitting}
                     style={[
                       styles.primaryShell,

@@ -39,6 +39,8 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const { user, store } = useAuth();
   const userStoreRef = useRef<{ userId?: string; storeId?: string }>({});
 
+  const { options } = descriptors[state.routes[state.index].key];
+
   // Update ref when user/store changes
   useEffect(() => {
     userStoreRef.current = {
@@ -232,6 +234,10 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
       ]).start();
     });
   };
+
+  if (options.tabBarStyle?.display === "none") {
+    return null;
+  }
 
   return (
     <>

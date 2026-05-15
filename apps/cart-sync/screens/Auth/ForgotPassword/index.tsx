@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   Platform,
-  StatusBar,
   useWindowDimensions,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
@@ -29,6 +28,7 @@ type NavProp = NativeStackNavigationProp<RootStackParamList>;
 const ForgetPassword = () => {
   const [email, setEmail] = React.useState("");
   const [isLoading, setIsLoading] = React.useState(false);
+  const [emailFocused, setEmailFocused] = React.useState(false);
   const navigation = useNavigation<NavProp>();
   const feedback = useFeedback();
   const { width: screenW } = useWindowDimensions();
@@ -68,23 +68,23 @@ const ForgetPassword = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
-      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <View style={styles.flex1}>
         <AuthLayout
           title="Forgot Password"
           subtitle="Enter your email and we will send a reset code."
           onBack={() => navigation.goBack()}
-          headerBandPt={208}
           titleFontSizePt={30}
           subtitleLineHeightPt={25}
         >
           <Text style={[figmaAuthStyles.label, { marginBottom: u(8, sx) }]}>
             Email Address
           </Text>
-          <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope}>
+          <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope} isActive={emailFocused || !!email} disableIconTint={true}>
             <TextInput
               value={email}
               onChangeText={setEmail}
+              onFocus={() => setEmailFocused(true)}
+              onBlur={() => setEmailFocused(false)}
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}

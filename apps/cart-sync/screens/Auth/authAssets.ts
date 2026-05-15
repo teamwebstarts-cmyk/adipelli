@@ -2,15 +2,23 @@
  * Figma Webstart auth — raster PNGs (428pt glyphs).
  */
 
+import BackChevron from '../../assets/images/auth/backe arrow icons.svg';
+import IconPerson from '../../assets/images/auth/persone icons ofr name or information .svg';
+import IconEnvelope from '../../assets/images/auth/gmail input icon.svg';
+import IconLock from '../../assets/images/auth/input lock pasword icon.svg';
+import IconEye from '../../assets/images/auth/icon Eye.svg';
+import IconGoogle from '../../assets/images/auth/googel icon.svg';
+import HeaderEllipseDeco from '../../assets/images/auth/Mask group top left side icons.svg';
+
 export const AUTH_ASSETS = {
-  backChevron: require('../../assets/images/auth/back-chevron.png'),
-  iconPerson: require('../../assets/images/auth/icon-person.png'),
-  iconEnvelope: require('../../assets/images/auth/icon-envelope.png'),
-  iconLock: require('../../assets/images/auth/icon-lock.png'),
-  iconEye: require('../../assets/images/auth/icon-eye.png'),
-  iconGoogle: require('../../assets/images/auth/icon-google.png'),
+  backChevron: BackChevron,
+  iconPerson: IconPerson,
+  iconEnvelope: IconEnvelope,
+  iconLock: IconLock,
+  iconEye: IconEye,
+  iconGoogle: IconGoogle,
   lineOrDivider: require('../../assets/images/auth/line-or-divider.png'),
-  headerEllipseDeco: require('../../assets/images/auth/header-ellipse-deco.png'),
+  headerEllipseDeco: HeaderEllipseDeco,
   headerAccentFill: require('../../assets/images/auth/header-accent-fill.png'),
   bodyGradientFill: require('../../assets/images/auth/body-gradient-fill.png'),
   resetSuccessMaskTop: require('../../assets/images/auth/reset-success-mask-top.png'),

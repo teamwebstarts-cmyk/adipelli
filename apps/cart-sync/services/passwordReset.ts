@@ -11,6 +11,17 @@ export interface ForgotPasswordResponse {
   expiresIn: number;
 }
 
+export interface VerifyOtpRequest {
+  email: string;
+  username: string;
+  otp: string;
+}
+
+export interface VerifyOtpResponse {
+  message: string;
+  verified: boolean;
+}
+
 export interface ResetPasswordRequest {
   email: string;
   username: string;
@@ -30,7 +41,11 @@ export class PasswordReset {
     return await apiWithoutAuth.post(`${this.mountPath}/forgot-password`, request);
   }
 
+  async verifyOTP(request: VerifyOtpRequest): Promise<VerifyOtpResponse> {
+    return await apiWithoutAuth.post(`${this.mountPath}/verify-otp`, request);
+  }
+
   async resetPassword(request: ResetPasswordRequest): Promise<ResetPasswordResponse> {
     return await apiWithoutAuth.post(`${this.mountPath}/reset-password`, request);
   }
-} 
+}

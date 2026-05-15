@@ -19,7 +19,7 @@ export const figmaStyles = StyleSheet.create({
   stickyHeaderWrap: {
     zIndex: 10,
     elevation: 10,
-    backgroundColor: "#ffffff",
+    backgroundColor: "transparent",
   },
   scroll: {
     flex: 1,

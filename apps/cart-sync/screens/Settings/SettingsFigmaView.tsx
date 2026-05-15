@@ -17,6 +17,7 @@ import { bottomNavContentInset } from '../constants/bottomNav';
 import { HEADER_BAND_PT, HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
+import { DiceBearAvatarSquare } from '../../components/DiceBearAvatar';
 
 /** Figma: frame "setting_profile" 101:13773 — Settings / Profile hub. */
 const FIGMA_W = 428;
@@ -251,28 +252,11 @@ export default function SettingsFigmaView({
                 },
               ]}
             >
-              <View
-                style={[
-                  styles.avatarSquare,
-                  {
-                    width: u(60, sx),
-                    height: u(60, sx),
-                    borderRadius: u(10, sx),
-                    flexShrink: 0,
-                  },
-                ]}
-              >
-                <Image
-                  source={ASSETS.avatarManager}
-                  style={{
-                    width: u(60, sx),
-                    height: u(60, sx),
-                    borderRadius: u(10, sx),
-                  }}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
+              <DiceBearAvatarSquare
+                seed={userName || userEmail || 'User'}
+                size={u(60, sx)}
+                borderRadius={u(10, sx)}
+              />
               <View style={{ flex: 1, marginLeft: u(12, sx), justifyContent: 'center' }}>
                 <View style={styles.nameRow}>
                   <Text

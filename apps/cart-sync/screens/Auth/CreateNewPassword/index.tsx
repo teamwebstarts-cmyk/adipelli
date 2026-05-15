@@ -4,7 +4,6 @@ import {
   Text,
   TextInput,
   Platform,
-  StatusBar,
   useWindowDimensions,
 } from "react-native";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
@@ -42,6 +41,8 @@ export default function CreateNewPassword() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [newPasswordFocused, setNewPasswordFocused] = useState(false);
+  const [confirmPasswordFocused, setConfirmPasswordFocused] = useState(false);
 
   const handleResetPassword = async () => {
     if (!newPassword || newPassword.length < 6) {
@@ -76,26 +77,27 @@ export default function CreateNewPassword() {
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
-      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <View style={styles.flex1}>
         <AuthLayout
-          title="Create New Password"
-          subtitle="Enter a new password to secure your account."
+          title="New Password"
+          subtitle="Set a strong password to secure your account."
           onBack={() => navigation.goBack()}
-          headerBandPt={224}
           titleFontSizePt={30}
-          subtitleLineHeightPt={27}
+          subtitleLineHeightPt={25}
           scrollBottomPad={56}
         >
           <Text style={[figmaAuthStyles.label, { marginBottom: u(8, sx) }]}>New Password</Text>
           <AuthFieldRow
             sx={sx}
             icon={AUTH_ASSETS.iconLock}
-            suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} />}
+            isActive={newPasswordFocused || !!newPassword}
+            suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} active={showPassword} />}
           >
             <TextInput
               value={newPassword}
               onChangeText={setNewPassword}
+              onFocus={() => setNewPasswordFocused(true)}
+              onBlur={() => setNewPasswordFocused(false)}
               placeholder="enter password"
               placeholderTextColor={AUTH_FIGMA.placeholder}
               secureTextEntry={!showPassword}
@@ -111,13 +113,16 @@ export default function CreateNewPassword() {
           <AuthFieldRow
             sx={sx}
             icon={AUTH_ASSETS.iconLock}
+            isActive={confirmPasswordFocused || !!confirmPassword}
             suffix={
-              <EyeToggle sx={sx} onPress={() => setShowConfirmPassword(!showConfirmPassword)} />
+              <EyeToggle sx={sx} onPress={() => setShowConfirmPassword(!showConfirmPassword)} active={showConfirmPassword} />
             }
           >
             <TextInput
               value={confirmPassword}
               onChangeText={setConfirmPassword}
+              onFocus={() => setConfirmPasswordFocused(true)}
+              onBlur={() => setConfirmPasswordFocused(false)}
               placeholder="enter password"
               placeholderTextColor={AUTH_FIGMA.placeholder}
               secureTextEntry={!showConfirmPassword}

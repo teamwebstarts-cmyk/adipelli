@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   Platform,
-  StatusBar,
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
@@ -40,6 +39,7 @@ export default function VerifyOtp() {
   const email = route.params?.email?.trim().toLowerCase() ?? "";
   const [otp, setOtp] = useState<string[]>(() => Array(OTP_LENGTH).fill(""));
   const [isResending, setIsResending] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
   const [timerSec, setTimerSec] = useState(58);
   const otpRefs = useRef<(TextInput | null)[]>([]);
 
@@ -51,24 +51,49 @@ export default function VerifyOtp() {
   }, []);
 
   const setOtpDigit = (i: number, char: string) => {
+    // Handle paste or multi-character input
     const digitsOnly = char.replace(/\D/g, "");
+    
     if (digitsOnly.length > 1) {
-      const next = Array.from({ length: OTP_LENGTH }, (_, k) => digitsOnly[k] ?? "");
-      setOtp(next);
-      const last = Math.min(Math.max(digitsOnly.length - 1, 0), OTP_LENGTH - 1);
-      requestAnimationFrame(() => otpRefs.current[last]?.focus());
+      // Replace entire OTP with pasted content
+      const newOtp = Array(OTP_LENGTH).fill("");
+      for (let j = 0; j < OTP_LENGTH; j++) {
+        if (digitsOnly[j]) {
+          newOtp[j] = digitsOnly[j];
+        }
+      }
+      setOtp(newOtp);
+      
+      // Focus the last filled box or the last box
+      const lastIndex = Math.min(digitsOnly.length - 1, OTP_LENGTH - 1);
+      requestAnimationFrame(() => otpRefs.current[lastIndex]?.focus());
       return;
     }
+
+    // Normal single digit input
     const d = digitsOnly.slice(-1);
     const next = [...otp];
     next[i] = d;
     setOtp(next);
+
     if (d && i < OTP_LENGTH - 1) {
       otpRefs.current[i + 1]?.focus();
     }
   };
 
-  const handleVerify = () => {
+  const handleKeyPress = (i: number, e: any) => {
+    if (e.nativeEvent.key === "Backspace") {
+      if (otp[i] === "" && i > 0) {
+        // Move to previous box and clear it
+        const next = [...otp];
+        next[i - 1] = "";
+        setOtp(next);
+        otpRefs.current[i - 1]?.focus();
+      }
+    }
+  };
+
+  const handleVerify = async () => {
     const code = otp.join("").replace(/\D/g, "");
     if (code.length !== OTP_LENGTH) {
       feedback.error("Please enter the complete 6-digit code");
@@ -78,7 +103,30 @@ export default function VerifyOtp() {
       feedback.error("Email is required");
       return;
     }
-    navigation.navigate("create-new-password", { email, otp: code });
+    setIsVerifying(true);
+    try {
+      await passwordResetService.verifyOTP({ email, username: email, otp: code });
+      navigation.navigate("create-new-password", { email, otp: code });
+    } catch (err: any) {
+      let msg = "Invalid or expired code. Please try again.";
+      
+      const status = err?.response?.status;
+      const serverMsg = err?.response?.data?.message;
+
+      if (status === 401 || status === 403) {
+        msg = "The OTP you entered is incorrect. Please check and try again.";
+      } else if (status === 404) {
+        msg = "User not found. Please go back and enter your email again.";
+      } else if (status === 429) {
+        msg = "Too many attempts. Please wait a moment before trying again.";
+      } else if (serverMsg && !serverMsg.includes("401") && !serverMsg.includes("Error")) {
+        msg = serverMsg;
+      }
+      
+      feedback.error(msg);
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   const handleResendCode = async () => {
@@ -95,7 +143,7 @@ export default function VerifyOtp() {
       setOtp(Array(OTP_LENGTH).fill(""));
       otpRefs.current[0]?.focus();
     } catch (err: any) {
-      const msg = err?.response?.data?.message || err?.message || "Failed to send verification code";
+      const msg = err?.response?.data?.message || "Failed to send verification code. Please check your connection.";
       feedback.error(msg);
     } finally {
       setIsResending(false);
@@ -107,21 +155,17 @@ export default function VerifyOtp() {
       ? { textContentType: "oneTimeCode" as const }
       : { autoComplete: "sms-otp" as const };
 
-  const subtitle = email
-    ? `Please enter 6 digit code sent to your email. (${email})`
-    : "Please enter 6 digit code sent to your email.";
+  const subtitle = "Enter the 6-digit code sent to your email.";
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
-      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <View style={styles.flex1}>
         <AuthLayout
           title="Verify OTP"
           subtitle={subtitle}
           onBack={() => navigation.goBack()}
-          headerBandPt={224}
           titleFontSizePt={30}
-          subtitleLineHeightPt={27}
+          subtitleLineHeightPt={25}
           scrollBottomPad={72}
         >
           <Text style={[figmaAuthStyles.label, { marginBottom: u(10, sx) }]}>OTP</Text>
@@ -134,8 +178,9 @@ export default function VerifyOtp() {
                 }}
                 value={digit}
                 onChangeText={(t) => setOtpDigit(i, t)}
+                onKeyPress={(e) => handleKeyPress(i, e)}
                 keyboardType="number-pad"
-                maxLength={i === 0 ? 32 : 1}
+                maxLength={OTP_LENGTH}
                 selectTextOnFocus
                 autoFocus={i === 0}
                 style={[
@@ -155,7 +200,7 @@ export default function VerifyOtp() {
             ))}
           </View>
 
-          <PrimaryCta sx={sx} label="VERIFY" onPress={handleVerify} />
+          <PrimaryCta sx={sx} label="VERIFY" onPress={handleVerify} loading={isVerifying} />
 
           <Text
             style={[figmaAuthStyles.timerText, { marginTop: u(16, sx), fontSize: u(14, sx) }]}

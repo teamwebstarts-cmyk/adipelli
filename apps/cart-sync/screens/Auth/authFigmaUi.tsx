@@ -44,11 +44,18 @@ export function formatOtpTimer(sec: number) {
 
 export function AuthFieldRow(props: {
   sx: number;
-  icon: ImageSourcePropType;
+  icon: ImageSourcePropType | React.ComponentType<any>;
   suffix?: React.ReactNode;
   children: React.ReactNode;
+  isActive?: boolean;
+  disableIconTint?: boolean;
 }) {
-  const { sx, icon, suffix, children } = props;
+  const { sx, icon, suffix, children, isActive, disableIconTint } = props;
+  const isSvg = typeof icon === 'function' || (typeof icon === 'object' && icon !== null && 'render' in icon) || typeof icon === 'string' && icon.endsWith('.svg');
+  const IconComponent = icon as React.ComponentType<any>;
+  
+  const iconColor = isActive ? '#000000' : '#C8C8C8';
+
   return (
     <View
       style={[
@@ -58,19 +65,27 @@ export function AuthFieldRow(props: {
           height: u(55, sx),
           borderRadius: u(10, sx),
           paddingRight: suffix ? u(12, sx) : u(14, sx),
+          borderColor: isActive ? '#000000' : '#dddddd',
         },
       ]}
     >
-      <Image
-        source={icon}
-        style={{
-          width: u(24, sx),
-          height: u(24, sx),
-          marginLeft: u(15, sx),
-        }}
-        resizeMode="contain"
-        accessibilityIgnoresInvertColors
-      />
+      {typeof icon === 'function' || (typeof icon === 'object' && 'render' in icon) ? (
+        <View style={{ marginLeft: u(15, sx), width: u(24, sx), height: u(24, sx), justifyContent: 'center', alignItems: 'center' }}>
+          <IconComponent width="100%" height="100%" fill={disableIconTint ? "none" : iconColor} />
+        </View>
+      ) : (
+        <Image
+          source={icon as ImageSourcePropType}
+          style={{
+            width: u(24, sx),
+            height: u(24, sx),
+            marginLeft: u(15, sx),
+            tintColor: (disableIconTint || !isActive) ? undefined : '#000000',
+          }}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+        />
+      )}
       <View style={{ flex: 1, marginLeft: u(10, sx), justifyContent: 'center' }}>
         {children}
       </View>
@@ -185,12 +200,9 @@ export function GoogleCta({
         <ActivityIndicator color={AUTH_FIGMA.link} />
       ) : (
         <>
-          <Image
-            source={AUTH_ASSETS.iconGoogle}
-            style={{ width: u(24, sx), height: u(24, sx), marginRight: u(10, sx) }}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
+          <View style={{ width: u(24, sx), height: u(24, sx), marginRight: u(10, sx), justifyContent: 'center', alignItems: 'center' }}>
+            <AUTH_ASSETS.iconGoogle width="100%" height="100%" />
+          </View>
           <Text style={[figmaAuthStyles.googleLabel, { fontSize: u(16, sx) }]}>
             Continue with Google
           </Text>
@@ -203,9 +215,11 @@ export function GoogleCta({
 export function EyeToggle({
   sx,
   onPress,
+  active,
 }: {
   sx: number;
   onPress: () => void;
+  active?: boolean;
 }) {
   return (
     <Pressable
@@ -214,15 +228,24 @@ export function EyeToggle({
       accessibilityRole="button"
       accessibilityLabel="Toggle password visibility"
     >
-      <Image
-        source={AUTH_ASSETS.iconEye}
-        style={{ width: u(24, sx), height: u(24, sx) }}
-        resizeMode="contain"
-        accessibilityIgnoresInvertColors
-      />
+      <View style={{ width: u(24, sx), height: u(24, sx), justifyContent: 'center', alignItems: 'center' }}>
+        <AUTH_ASSETS.iconEye width="100%" height="100%" fill={active ? "#000000" : "#C8C8C8"} />
+        {!active && (
+          <View 
+            style={{ 
+              position: 'absolute', 
+              width: u(20, sx), 
+              height: u(1.5, sx), 
+              backgroundColor: '#C8C8C8', 
+              transform: [{ rotate: '45deg' }] 
+            }} 
+          />
+        )}
+      </View>
     </Pressable>
   );
 }
+
 
 export const figmaAuthStyles = StyleSheet.create({
   label: {

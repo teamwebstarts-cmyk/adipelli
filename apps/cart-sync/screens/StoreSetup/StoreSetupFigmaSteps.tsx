@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useState } from "react";
+import React, { memo, useLayoutEffect, useMemo, useState } from "react";
+
 import {
   ActivityIndicator,
   FlatList,
@@ -11,8 +12,8 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { FileText, MapPin, Upload, X } from "lucide-react-native";
-import { FIGMA_ASSETS, FIGMA_COLORS as C, figmaCardShadow, figmaInnerSegmentShadow, u } from "./storeSetupFigmaTheme";
+import { MapPin, Upload, X } from "lucide-react-native";
+import { FIGMA_ASSETS, FIGMA_ASSETS_SVG, FIGMA_COLORS as C, figmaCardShadow, figmaInnerSegmentShadow, u } from "./storeSetupFigmaTheme";
 import { figmaStyles } from "./storeSetupFigmaStyles";
 import { HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
 
@@ -49,10 +50,14 @@ export type FigmaFormSlice = {
 type ValErr = {
   storeName?: string;
   companyId?: string;
+  categories?: string;
   addressLine1?: string;
   city?: string;
   state?: string;
   zipCode?: string;
+  storePhotos?: string;
+  gstDocument?: string;
+  licenseDocument?: string;
 };
 
 function NeueBody({ sx, style, children }: { sx: number; style?: object; children: React.ReactNode }) {
@@ -206,7 +211,7 @@ export function StoreSetupFigmaStep1(props: {
         ]}
       >
         <View style={[figmaStyles.storeIconWrap, { width: iconBox, height: iconBox, borderRadius: u(14, sx), flexShrink: 0, overflow: "hidden" }]}>
-          <Image source={FIGMA_ASSETS.storeInformationIconFigma} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+          <FIGMA_ASSETS_SVG.HeaderStore width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />
         </View>
         <View style={[figmaStyles.introTextCol, { marginLeft: u(80.625 - 20.75244140625 - 50, sx), flex: 1, minWidth: 0 }]}>
           <Text style={[figmaStyles.storeInfoTitle, { fontSize: u(22, sx), lineHeight: u(33, sx) }]}>Store Information</Text>
@@ -218,26 +223,44 @@ export function StoreSetupFigmaStep1(props: {
 
       <View style={{ marginTop: u(324.02001953125 - (268.4931640625 + 25), sx), paddingHorizontal: contentInsetX }}>
         <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>Store Name*</Text>
-        <TextInput
-          value={formData.storeName}
-          onChangeText={(t) => updateField("storeName", t)}
-          placeholder="enter your store name"
-          placeholderTextColor={C.placeholder}
-          style={[
-            figmaStyles.input,
-            {
-              width: contentW,
-              height: u(55, sx),
-              marginTop: u(352.02001953125 - 324.02001953125 - 22, sx),
-              paddingLeft: u(44.365234375 - 21.25, sx),
-              paddingRight: u(16, sx),
-              fontSize: u(16, sx),
-              borderRadius: u(10, sx),
-              borderColor: validationErrors.storeName ? "#ef4444" : C.border,
-            },
-            figmaCardShadow(),
-          ]}
-        />
+        <View style={{ position: "relative" }}>
+          <TextInput
+            value={formData.storeName}
+            onChangeText={(t) => updateField("storeName", t)}
+            placeholder="enter your store name"
+            placeholderTextColor={C.placeholder}
+            style={[
+              figmaStyles.input,
+              {
+                width: contentW,
+                height: u(55, sx),
+                marginTop: u(352.02001953125 - 324.02001953125 - 22, sx),
+                paddingLeft: u(44.365234375 - 21.25, sx),
+                paddingRight: u(44, sx),
+                fontSize: u(16, sx),
+                borderRadius: u(10, sx),
+                borderColor: validationErrors.storeName ? "#ef4444" : C.border,
+              },
+              figmaCardShadow(),
+            ]}
+          />
+          {formData.storeName ? (
+            <Pressable
+              style={{
+                position: "absolute",
+                right: 0,
+                top: u(352.02001953125 - 324.02001953125 - 22, sx),
+                height: u(55, sx),
+                width: u(44, sx),
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+              onPress={() => updateField("storeName", "")}
+            >
+              <X size={u(18, sx)} color={C.placeholder} />
+            </Pressable>
+          ) : null}
+        </View>
         {validationErrors.storeName ? (
           <Text style={{ marginTop: 4, fontSize: u(12, sx), color: "#ef4444", fontFamily: "Parkinsans_400Regular" }}>{validationErrors.storeName}</Text>
         ) : null}
@@ -285,6 +308,11 @@ export function StoreSetupFigmaStep1(props: {
           })}
         </ScrollView>
       )}
+      {validationErrors.categories ? (
+        <View style={{ paddingHorizontal: contentInsetX, marginTop: u(8, sx) }}>
+          <Text style={{ fontSize: u(12, sx), color: "#ef4444", fontFamily: "Parkinsans_400Regular" }}>{validationErrors.categories}</Text>
+        </View>
+      ) : null}
 
       {formData.categories?.some(isGasStationCategory) && (
         <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
@@ -404,17 +432,15 @@ export function StoreSetupFigmaStep1(props: {
               >
                 {selectedCompany?.name ?? "Search or select company"}
               </Text>
-              <Image
-                source={FIGMA_ASSETS.dropdown}
+              <FIGMA_ASSETS_SVG.DropdownArrow
+                width={u(15.098100096276994, sx)}
+                height={u(8.870000545517996, sx)}
                 style={{
-                  width: u(15.098100096276994, sx),
-                  height: u(8.870000545517996, sx),
                   position: "absolute",
                   right: u(14, sx),
                   top: "50%",
                   marginTop: u(-4.435000272758998, sx),
                 }}
-                resizeMode="contain"
               />
             </Pressable>
             {companyMenuOpen ? (
@@ -546,7 +572,7 @@ export function StoreSetupFigmaStep1(props: {
               figmaCardShadow(),
             ]}
           >
-            <Image source={FIGMA_ASSETS.check} style={{ width: u(15.7, sx), height: u(15.7, sx) }} resizeMode="contain" />
+            <FIGMA_ASSETS_SVG.Check width={u(15.7, sx)} height={u(15.7, sx)} preserveAspectRatio="xMidYMid meet" />
             <Text style={[figmaStyles.noticeText, { flex: 1, fontSize: u(14, sx), lineHeight: u(18, sx), paddingTop: u(1, sx) }]}>
               Open 24 hours, every day of the week
             </Text>
@@ -636,7 +662,39 @@ export function StoreSetupFigmaStep1(props: {
                       </Pressable>
                     </View>
                   ) : (
-                    <View style={{ flex: 1 }} />
+                    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
+                      <View
+                        style={{
+                          paddingHorizontal: u(8, sx),
+                          paddingVertical: u(6, sx),
+                          borderRadius: u(8, sx),
+                          borderWidth: 1,
+                          borderColor: "#e5e7eb",
+                          backgroundColor: "#f9fafb",
+                          opacity: 0.5,
+                        }}
+                      >
+                        <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: "#9ca3af" }}>
+                          9:00 am
+                        </Text>
+                      </View>
+                      <Text style={{ color: "#d1d5db" }}>–</Text>
+                      <View
+                        style={{
+                          paddingHorizontal: u(8, sx),
+                          paddingVertical: u(6, sx),
+                          borderRadius: u(8, sx),
+                          borderWidth: 1,
+                          borderColor: "#e5e7eb",
+                          backgroundColor: "#f9fafb",
+                          opacity: 0.5,
+                        }}
+                      >
+                        <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: "#9ca3af" }}>
+                          6:00 pm
+                        </Text>
+                      </View>
+                    </View>
                   )}
                 </View>
               );
@@ -710,7 +768,7 @@ export function StoreSetupFigmaStep2(props: {
         ]}
       >
         <View style={[figmaStyles.storeIconWrap, { width: iconBox, height: iconBox, borderRadius: u(14, sx), flexShrink: 0, overflow: "hidden" }]}>
-          <Image source={FIGMA_ASSETS.addressLocationIconFigma} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+          <FIGMA_ASSETS_SVG.Step2AddressHeader width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />
         </View>
         <View style={[figmaStyles.introTextCol, { marginLeft: u(80.625 - 20.75244140625 - 50, sx), flex: 1, minWidth: 0 }]}>
           <Text style={[figmaStyles.storeInfoTitle, { fontSize: u(22, sx), lineHeight: u(33, sx) }]} numberOfLines={2}>
@@ -722,28 +780,46 @@ export function StoreSetupFigmaStep2(props: {
 
       <View style={{ marginTop: u(324.02001953125 - (268.4931640625 + 25), sx), paddingHorizontal: contentInsetX }}>
         <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>Address*</Text>
-        <TextInput
-          value={formData.addressLine1}
-          onChangeText={(t) => updateField("addressLine1", t)}
-          onFocus={onAddressFocus}
-          onBlur={onAddressBlur}
-          placeholder="start typing address for suggestions"
-          placeholderTextColor={C.placeholder}
-          style={[
-            figmaStyles.input,
-            figmaStyles.inputStep2,
-            {
-              width: contentW,
-              height: u(55, sx),
-              marginTop: u(352.02001953125 - 324.02001953125 - 22, sx),
-              paddingLeft: u(46.63 - 21.38, sx),
-              paddingRight: u(16, sx),
-              fontSize: u(16, sx),
-              borderRadius: u(10, sx),
-              borderColor: validationErrors.addressLine1 ? "#ef4444" : C.border,
-            },
-          ]}
-        />
+        <View style={{ position: "relative" }}>
+          <TextInput
+            value={formData.addressLine1}
+            onChangeText={(t) => updateField("addressLine1", t)}
+            onFocus={onAddressFocus}
+            onBlur={onAddressBlur}
+            placeholder="start typing address for suggestions"
+            placeholderTextColor={C.placeholder}
+            style={[
+              figmaStyles.input,
+              figmaStyles.inputStep2,
+              {
+                width: contentW,
+                height: u(55, sx),
+                marginTop: u(352.02001953125 - 324.02001953125 - 22, sx),
+                paddingLeft: u(46.63 - 21.38, sx),
+                paddingRight: u(44, sx),
+                fontSize: u(16, sx),
+                borderRadius: u(10, sx),
+                borderColor: validationErrors.addressLine1 ? "#ef4444" : C.border,
+              },
+            ]}
+          />
+          {formData.addressLine1 ? (
+            <Pressable
+              style={{
+                position: "absolute",
+                right: 0,
+                top: u(352.02001953125 - 324.02001953125 - 22, sx),
+                height: u(55, sx),
+                width: u(44, sx),
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+              onPress={() => updateField("addressLine1", "")}
+            >
+              <X size={u(18, sx)} color={C.placeholder} />
+            </Pressable>
+          ) : null}
+        </View>
         {showAddressSuggestions && (addressSuggestions.length > 0 || isLoadingAddressSuggestions) ? (
           <View style={figmaStyles.addressSuggestionsPanelFigma}>
             <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
@@ -755,7 +831,6 @@ export function StoreSetupFigmaStep2(props: {
               ) : (
                 addressSuggestions.map((s, index) => (
                   <Pressable key={`${s.placeId}-${index}`} style={figmaStyles.addressSuggestionRow} onPress={() => onSelectAddressSuggestion(s)}>
-                    <MapPin size={16} color="#6B7280" />
                     <Text style={figmaStyles.addressSuggestionText} numberOfLines={2}>
                       {s.description}
                     </Text>
@@ -771,48 +846,84 @@ export function StoreSetupFigmaStep2(props: {
       </View>
 
       <View style={{ marginTop: u(12.48, sx), paddingHorizontal: contentInsetX }}>
-        <TextInput
-          value={formData.addressLine2}
-          onChangeText={(t) => updateField("addressLine2", t)}
-          placeholder="c/o, apartment, floor"
-          placeholderTextColor={C.placeholder}
-          style={[
-            figmaStyles.input,
-            figmaStyles.inputStep2,
-            {
-              width: contentW,
-              height: u(55, sx),
-              paddingLeft: u(46.63 - 21.38, sx),
-              paddingRight: u(16, sx),
-              fontSize: u(16, sx),
-              borderRadius: u(10, sx),
-            },
-          ]}
-        />
+        <View style={{ position: "relative" }}>
+          <TextInput
+            value={formData.addressLine2}
+            onChangeText={(t) => updateField("addressLine2", t)}
+            placeholder="c/o, apartment, floor"
+            placeholderTextColor={C.placeholder}
+            style={[
+              figmaStyles.input,
+              figmaStyles.inputStep2,
+              {
+                width: contentW,
+                height: u(55, sx),
+                paddingLeft: u(46.63 - 21.38, sx),
+                paddingRight: u(44, sx),
+                fontSize: u(16, sx),
+                borderRadius: u(10, sx),
+              },
+            ]}
+          />
+          {formData.addressLine2 ? (
+            <Pressable
+              style={{
+                position: "absolute",
+                right: 0,
+                top: 0,
+                height: u(55, sx),
+                width: u(44, sx),
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+              onPress={() => updateField("addressLine2", "")}
+            >
+              <X size={u(18, sx)} color={C.placeholder} />
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <View style={{ marginTop: u(20.76, sx), paddingHorizontal: contentInsetX }}>
         <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>City*</Text>
-        <TextInput
-          value={formData.city}
-          onChangeText={(t) => updateField("city", t)}
-          placeholder="enter city"
-          placeholderTextColor={C.placeholder}
-          style={[
-            figmaStyles.input,
-            figmaStyles.inputStep2,
-            {
-              width: contentW,
-              height: u(55, sx),
-              marginTop: u(8, sx),
-              paddingLeft: u(46.63 - 21.38, sx),
-              paddingRight: u(16, sx),
-              fontSize: u(16, sx),
-              borderRadius: u(10, sx),
-              borderColor: validationErrors.city ? "#ef4444" : C.border,
-            },
-          ]}
-        />
+        <View style={{ position: "relative" }}>
+          <TextInput
+            value={formData.city}
+            onChangeText={(t) => updateField("city", t)}
+            placeholder="enter city"
+            placeholderTextColor={C.placeholder}
+            style={[
+              figmaStyles.input,
+              figmaStyles.inputStep2,
+              {
+                width: contentW,
+                height: u(55, sx),
+                marginTop: u(8, sx),
+                paddingLeft: u(46.63 - 21.38, sx),
+                paddingRight: u(44, sx),
+                fontSize: u(16, sx),
+                borderRadius: u(10, sx),
+                borderColor: validationErrors.city ? "#ef4444" : C.border,
+              },
+            ]}
+          />
+          {formData.city ? (
+            <Pressable
+              style={{
+                position: "absolute",
+                right: 0,
+                top: u(8, sx),
+                height: u(55, sx),
+                width: u(44, sx),
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+              onPress={() => updateField("city", "")}
+            >
+              <X size={u(18, sx)} color={C.placeholder} />
+            </Pressable>
+          ) : null}
+        </View>
         {validationErrors.city ? (
           <Text style={{ marginTop: 4, fontSize: u(12, sx), color: "#ef4444", fontFamily: "Parkinsans_400Regular" }}>{validationErrors.city}</Text>
         ) : null}
@@ -820,26 +931,44 @@ export function StoreSetupFigmaStep2(props: {
 
       <View style={{ marginTop: u(20.76, sx), paddingHorizontal: contentInsetX }}>
         <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>State*</Text>
-        <TextInput
-          value={formData.state}
-          onChangeText={(t) => updateField("state", t)}
-          placeholder="enter state"
-          placeholderTextColor={C.placeholder}
-          style={[
-            figmaStyles.input,
-            figmaStyles.inputStep2,
-            {
-              width: contentW,
-              height: u(55, sx),
-              marginTop: u(8, sx),
-              paddingLeft: u(46.63 - 21.38, sx),
-              paddingRight: u(16, sx),
-              fontSize: u(16, sx),
-              borderRadius: u(10, sx),
-              borderColor: validationErrors.state ? "#ef4444" : C.border,
-            },
-          ]}
-        />
+        <View style={{ position: "relative" }}>
+          <TextInput
+            value={formData.state}
+            onChangeText={(t) => updateField("state", t)}
+            placeholder="enter state"
+            placeholderTextColor={C.placeholder}
+            style={[
+              figmaStyles.input,
+              figmaStyles.inputStep2,
+              {
+                width: contentW,
+                height: u(55, sx),
+                marginTop: u(8, sx),
+                paddingLeft: u(46.63 - 21.38, sx),
+                paddingRight: u(44, sx),
+                fontSize: u(16, sx),
+                borderRadius: u(10, sx),
+                borderColor: validationErrors.state ? "#ef4444" : C.border,
+              },
+            ]}
+          />
+          {formData.state ? (
+            <Pressable
+              style={{
+                position: "absolute",
+                right: 0,
+                top: u(8, sx),
+                height: u(55, sx),
+                width: u(44, sx),
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+              onPress={() => updateField("state", "")}
+            >
+              <X size={u(18, sx)} color={C.placeholder} />
+            </Pressable>
+          ) : null}
+        </View>
         {validationErrors.state ? (
           <Text style={{ marginTop: 4, fontSize: u(12, sx), color: "#ef4444", fontFamily: "Parkinsans_400Regular" }}>{validationErrors.state}</Text>
         ) : null}
@@ -847,27 +976,45 @@ export function StoreSetupFigmaStep2(props: {
 
       <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
         <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>Zip Code*</Text>
-        <TextInput
-          value={formData.zipCode}
-          onChangeText={(t) => updateField("zipCode", t)}
-          placeholder="enter zip code"
-          placeholderTextColor={C.placeholder}
-          keyboardType="numeric"
-          style={[
-            figmaStyles.input,
-            figmaStyles.inputStep2,
-            {
-              width: contentW,
-              height: u(55, sx),
-              marginTop: u(8, sx),
-              paddingLeft: u(46.63 - 21.38, sx),
-              paddingRight: u(16, sx),
-              fontSize: u(16, sx),
-              borderRadius: u(10, sx),
-              borderColor: validationErrors.zipCode ? "#ef4444" : C.border,
-            },
-          ]}
-        />
+        <View style={{ position: "relative" }}>
+          <TextInput
+            value={formData.zipCode}
+            onChangeText={(t) => updateField("zipCode", t)}
+            placeholder="enter zip code"
+            placeholderTextColor={C.placeholder}
+            keyboardType="numeric"
+            style={[
+              figmaStyles.input,
+              figmaStyles.inputStep2,
+              {
+                width: contentW,
+                height: u(55, sx),
+                marginTop: u(8, sx),
+                paddingLeft: u(46.63 - 21.38, sx),
+                paddingRight: u(44, sx),
+                fontSize: u(16, sx),
+                borderRadius: u(10, sx),
+                borderColor: validationErrors.zipCode ? "#ef4444" : C.border,
+              },
+            ]}
+          />
+          {formData.zipCode ? (
+            <Pressable
+              style={{
+                position: "absolute",
+                right: 0,
+                top: u(8, sx),
+                height: u(55, sx),
+                width: u(44, sx),
+                justifyContent: "center",
+                alignItems: "center",
+              }}
+              onPress={() => updateField("zipCode", "")}
+            >
+              <X size={u(18, sx)} color={C.placeholder} />
+            </Pressable>
+          ) : null}
+        </View>
         {validationErrors.zipCode ? (
           <Text style={{ marginTop: 4, fontSize: u(12, sx), color: "#ef4444", fontFamily: "Parkinsans_400Regular" }}>{validationErrors.zipCode}</Text>
         ) : null}
@@ -908,7 +1055,7 @@ export function StoreSetupFigmaStep2(props: {
         {isGettingLocation ? (
           <ActivityIndicator size="small" color={C.headerGreen} />
         ) : (
-          <Image source={FIGMA_ASSETS.locationPinUseCurrentFigma} style={{ width: u(18, sx), height: u(20, sx) }} resizeMode="contain" />
+          <FIGMA_ASSETS_SVG.Location width={u(18, sx)} height={u(20, sx)} preserveAspectRatio="xMidYMid meet" />
         )}
         <Text style={[figmaStyles.locationActionLabel, { fontSize: u(16, sx), color: C.headerGreen }]}>
           {isGettingLocation ? "Getting location…" : "Use Current Location"}
@@ -930,7 +1077,7 @@ export function StoreSetupFigmaStep2(props: {
           },
         ]}
       >
-        <Image source={FIGMA_ASSETS.locationPinSetMapFigma} style={{ width: u(18, sx), height: u(20, sx) }} resizeMode="contain" />
+        <FIGMA_ASSETS_SVG.Location width={u(18, sx)} height={u(20, sx)} preserveAspectRatio="xMidYMid meet" />
         <Text style={[figmaStyles.locationActionLabel, { fontSize: u(16, sx), color: C.headerGreen }]}>Set Location on Map</Text>
       </Pressable>
 
@@ -981,6 +1128,7 @@ export function StoreSetupFigmaStep3(props: {
   onRemoveLicense: () => void;
   onBack: () => void;
   onContinue: () => void;
+  validationErrors?: ValidationErrors;
 }) {
   const {
     sx,
@@ -997,6 +1145,7 @@ export function StoreSetupFigmaStep3(props: {
     onRemoveLicense,
     onBack,
     onContinue,
+    validationErrors = {},
   } = props;
   const iconBox = u(50, sx);
 
@@ -1013,7 +1162,7 @@ export function StoreSetupFigmaStep3(props: {
         ]}
       >
         <View style={[figmaStyles.storeIconWrap, { width: iconBox, height: iconBox, borderRadius: u(14, sx), flexShrink: 0, overflow: "hidden" }]}>
-          <Image source={FIGMA_ASSETS.uploadDocIconFigma} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+          <FIGMA_ASSETS_SVG.Step3UploadHeader width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />
         </View>
         <View style={[figmaStyles.introTextCol, { marginLeft: u(80.625 - 20.75244140625 - 50, sx), flex: 1, minWidth: 0 }]}>
           <Text style={[figmaStyles.storeInfoTitle, { fontSize: u(22, sx), lineHeight: u(33, sx) }]}>Upload Document</Text>
@@ -1024,8 +1173,9 @@ export function StoreSetupFigmaStep3(props: {
       </View>
 
       <View style={{ marginTop: u(324.02001953125 - (268.4931640625 + 25), sx), paddingHorizontal: contentInsetX }}>
-        <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>Store Photo*</Text>
-        <Text style={[figmaStyles.step3Hint, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(4, sx) }]}>Upload at least 3 photos of your store</Text>
+        <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>Store Photo</Text>
+        <Text style={[figmaStyles.step3Hint, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(4, sx) }]}>Upload up to 3 photos of your store</Text>
+
         {uploadingType && uploadProgress > 0 && uploadProgress < 100 ? (
           <Text style={{ marginTop: u(8, sx), fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: C.hint }}>
             {uploadingType === "photo" ? "Uploading photo" : uploadingType === "gst" ? "Uploading GST" : "Uploading license"}… {uploadProgress}%
@@ -1037,90 +1187,68 @@ export function StoreSetupFigmaStep3(props: {
               key={photo.url}
               style={{
                 width: u(120, sx),
-                padding: u(8, sx),
+                height: u(120, sx),
                 borderRadius: u(12, sx),
-                borderWidth: 1,
-                borderColor: C.border,
-                backgroundColor: "#fff",
-                ...figmaCardShadow(),
+                overflow: "hidden",
               }}
             >
-              <FileText size={22} color={C.headerGreen} />
-              <Text style={{ fontFamily: "Parkinsans_500Medium", fontSize: u(11, sx), marginTop: 4 }} numberOfLines={1}>
-                Photo {index + 1}
-              </Text>
-              <Pressable onPress={() => onRemovePhoto(photo.url)} hitSlop={8} style={{ position: "absolute", top: 4, right: 4 }}>
-                <X size={16} color="#EF4444" />
+              <Image
+                source={{ uri: photo.url }}
+                style={{ width: "100%", height: "100%" }}
+                resizeMode="cover"
+              />
+              <Pressable
+                onPress={() => onRemovePhoto(photo.url)}
+                hitSlop={8}
+                style={{
+                  position: "absolute",
+                  top: u(4, sx),
+                  right: u(4, sx),
+                  width: u(22, sx),
+                  height: u(22, sx),
+                  borderRadius: u(11, sx),
+                  backgroundColor: "rgba(0,0,0,0.55)",
+                  justifyContent: "center",
+                  alignItems: "center",
+                }}
+              >
+                <X size={u(13, sx)} color="#fff" />
               </Pressable>
             </View>
           ))}
-          <Pressable
-            onPress={onAddPhoto}
-            disabled={uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100}
-            style={[
-              figmaStyles.dashedPhotoCard,
-              {
-                width: u(120, sx),
-                height: u(120, sx),
-                borderRadius: u(15, sx),
-                borderWidth: u(1.5, sx),
-                paddingTop: u(8, sx),
-                paddingBottom: u(10, sx),
-              },
-              figmaCardShadow(),
-            ]}
-          >
-            {uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? (
-              <ActivityIndicator color={C.headerGreen} />
-            ) : (
-              <>
-                <Image source={FIGMA_ASSETS.addPhotoUploadIconFigma} style={{ width: u(32, sx), height: u(31, sx) }} resizeMode="contain" />
-                <Text style={[figmaStyles.addPhotoLabel, { fontSize: u(15, sx), marginTop: u(8, sx) }]}>Add Photo</Text>
-              </>
-            )}
-          </Pressable>
+          {formData.storePhotos.length < 3 ? (
+            <Pressable
+              onPress={onAddPhoto}
+              disabled={uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100}
+              style={[
+                figmaStyles.dashedPhotoCard,
+                {
+                  width: u(120, sx),
+                  height: u(120, sx),
+                  borderRadius: u(15, sx),
+                  borderWidth: u(1.5, sx),
+                  paddingTop: u(8, sx),
+                  paddingBottom: u(10, sx),
+                },
+                figmaCardShadow(),
+              ]}
+            >
+              {uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? (
+                <ActivityIndicator color={C.headerGreen} />
+              ) : (
+                <>
+                  <FIGMA_ASSETS_SVG.AddPhoto width={u(32, sx)} height={u(31, sx)} preserveAspectRatio="xMidYMid meet" />
+                  <Text style={[figmaStyles.addPhotoLabel, { fontSize: u(15, sx), marginTop: u(8, sx) }]}>Add Photo</Text>
+                </>
+              )}
+            </Pressable>
+          ) : null}
         </View>
       </View>
 
-      <View style={{ marginTop: u(21, sx), paddingHorizontal: contentInsetX }}>
-        <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>GST Certificate*</Text>
-        <Pressable
-          onPress={() => (formData.gstDocument ? null : onUploadGst())}
-          disabled={uploadingType === "gst" && uploadProgress > 0 && uploadProgress < 100}
-          style={[
-            figmaStyles.uploadDocRow,
-            {
-              width: contentW,
-              minHeight: u(80.938, sx),
-              marginTop: u(6, sx),
-              borderRadius: u(10, sx),
-              paddingVertical: u(10, sx),
-              paddingRight: u(14, sx),
-            },
-            figmaCardShadow(),
-          ]}
-        >
-          <View style={[figmaStyles.uploadDocIconBg, { width: u(60, sx), height: u(60, sx), borderRadius: u(11, sx), marginLeft: u(11.5, sx) }]}>
-            <Image source={FIGMA_ASSETS.certificateDocIconFigma} style={{ width: u(28, sx), height: u(28, sx) }} resizeMode="contain" />
-          </View>
-          <View style={{ flex: 1, marginLeft: u(11.75, sx), justifyContent: "center" }}>
-            <Text style={[figmaStyles.uploadDocTitle, { fontSize: u(16, sx) }]}>
-              {formData.gstDocument ? formData.gstDocument.originalName : "Upload GST Certificate"}
-            </Text>
-            <Text style={[figmaStyles.uploadDocSub, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(4, sx) }]}>PDF,JPG or PNG (Max 10MB)</Text>
-          </View>
-          {formData.gstDocument ? (
-            <Pressable onPress={onRemoveGst} hitSlop={10}>
-              <X size={20} color="#EF4444" />
-            </Pressable>
-          ) : uploadingType === "gst" && uploadProgress > 0 && uploadProgress < 100 ? (
-            <ActivityIndicator color={C.headerGreen} />
-          ) : null}
-        </Pressable>
-      </View>
 
       <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
-        <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>Business License*</Text>
+        <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }, !!validationErrors.licenseDocument && { color: "#EF4444" }]}>Business License*</Text>
         <Pressable
           onPress={() => (formData.licenseDocument ? null : onUploadLicense())}
           disabled={uploadingType === "license" && uploadProgress > 0 && uploadProgress < 100}
@@ -1134,14 +1262,15 @@ export function StoreSetupFigmaStep3(props: {
               paddingVertical: u(10, sx),
               paddingRight: u(14, sx),
             },
+            !!validationErrors.licenseDocument && { borderColor: "#EF4444", borderWidth: 1 },
             figmaCardShadow(),
           ]}
         >
           <View style={[figmaStyles.uploadDocIconBg, { width: u(60, sx), height: u(60, sx), borderRadius: u(11, sx), marginLeft: u(11.5, sx) }]}>
-            <Image source={FIGMA_ASSETS.certificateDocIconFigma} style={{ width: u(28, sx), height: u(28, sx) }} resizeMode="contain" />
+            <FIGMA_ASSETS_SVG.BusinessLicense width={u(28, sx)} height={u(28, sx)} preserveAspectRatio="xMidYMid meet" />
           </View>
           <View style={{ flex: 1, marginLeft: u(11.75, sx), justifyContent: "center" }}>
-            <Text style={[figmaStyles.uploadDocTitle, { fontSize: u(16, sx) }]}>
+            <Text style={[figmaStyles.uploadDocTitle, { fontSize: u(16, sx) }]} numberOfLines={1} ellipsizeMode="tail">
               {formData.licenseDocument ? formData.licenseDocument.originalName : "Upload Business License"}
             </Text>
             <Text style={[figmaStyles.uploadDocSub, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(4, sx) }]}>PDF,JPG or PNG (Max 10MB)</Text>
@@ -1154,6 +1283,9 @@ export function StoreSetupFigmaStep3(props: {
             <ActivityIndicator color={C.headerGreen} />
           ) : null}
         </Pressable>
+        {!!validationErrors.licenseDocument && (
+          <Text style={{ color: "#EF4444", fontSize: u(12, sx), marginTop: u(4, sx), fontFamily: "Parkinsans_400Regular" }}>{validationErrors.licenseDocument}</Text>
+        )}
       </View>
 
       <View
@@ -1216,7 +1348,7 @@ export function StoreSetupFigmaStep4(props: {
         ]}
       >
         <View style={[figmaStyles.storeIconWrap, { width: iconBox, height: iconBox, borderRadius: u(14, sx), flexShrink: 0, overflow: "hidden" }]}>
-          <Image source={FIGMA_ASSETS.reviewCheckIconFigma} style={{ width: "100%", height: "100%" }} resizeMode="cover" />
+          <FIGMA_ASSETS_SVG.Step4ReviewHeader width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />
         </View>
         <View style={[figmaStyles.introTextCol, { marginLeft: u(80.625 - 20.75244140625 - 50, sx), flex: 1, minWidth: 0 }]}>
           <Text style={[figmaStyles.storeInfoTitle, { fontSize: u(22, sx), lineHeight: u(33, sx) }]}>Review & Submit</Text>
@@ -1229,7 +1361,7 @@ export function StoreSetupFigmaStep4(props: {
       <View style={{ marginTop: u(299.23 - (225.26 + 50), sx), paddingHorizontal: contentInsetX }}>
         <View style={[figmaStyles.reviewCard, { width: contentW, borderRadius: u(10, sx), paddingHorizontal: u(19, sx), paddingTop: u(18, sx), paddingBottom: u(22, sx) }, figmaCardShadow()]}>
           <View style={[figmaStyles.reviewSectionTitleRow, { marginBottom: u(10, sx) }]}>
-            <View style={[figmaStyles.reviewGreenBar, { width: u(3, sx), height: u(20.592, sx), marginRight: u(16, sx), borderTopRightRadius: u(5, sx), borderBottomRightRadius: u(5, sx) }]} />
+            <View style={[figmaStyles.reviewGreenBar, { width: u(3, sx), height: u(20.592, sx), marginLeft: u(-19, sx), marginRight: u(16, sx), borderTopRightRadius: u(5, sx), borderBottomRightRadius: u(5, sx) }]} />
             <Text style={[figmaStyles.reviewSectionHeading, { fontSize: u(18, sx) }]}>Store Information</Text>
           </View>
           <View style={{ flexDirection: "row", gap: u(10, sx) }}>
@@ -1252,7 +1384,7 @@ export function StoreSetupFigmaStep4(props: {
           <View style={[figmaStyles.reviewDivider, { marginVertical: u(16, sx) }]} />
 
           <View style={[figmaStyles.reviewSectionTitleRow, { marginBottom: u(10, sx) }]}>
-            <View style={[figmaStyles.reviewGreenBar, { width: u(3, sx), height: u(20.592, sx), marginRight: u(16, sx), borderTopRightRadius: u(5, sx), borderBottomRightRadius: u(5, sx) }]} />
+            <View style={[figmaStyles.reviewGreenBar, { width: u(3, sx), height: u(20.592, sx), marginLeft: u(-19, sx), marginRight: u(16, sx), borderTopRightRadius: u(5, sx), borderBottomRightRadius: u(5, sx) }]} />
             <Text style={[figmaStyles.reviewSectionHeading, { fontSize: u(18, sx) }]}>Location</Text>
           </View>
           <View style={{ marginTop: u(4, sx) }}>
@@ -1279,7 +1411,7 @@ export function StoreSetupFigmaStep4(props: {
           <View style={[figmaStyles.reviewDivider, { marginVertical: u(16, sx) }]} />
 
           <View style={[figmaStyles.reviewSectionTitleRow, { marginBottom: u(10, sx) }]}>
-            <View style={[figmaStyles.reviewGreenBar, { width: u(3, sx), height: u(20.592, sx), marginRight: u(16, sx), borderTopRightRadius: u(5, sx), borderBottomRightRadius: u(5, sx) }]} />
+            <View style={[figmaStyles.reviewGreenBar, { width: u(3, sx), height: u(20.592, sx), marginLeft: u(-19, sx), marginRight: u(16, sx), borderTopRightRadius: u(5, sx), borderBottomRightRadius: u(5, sx) }]} />
             <Text style={[figmaStyles.reviewSectionHeading, { fontSize: u(18, sx) }]}>Documents</Text>
           </View>
           <View>
@@ -1287,10 +1419,6 @@ export function StoreSetupFigmaStep4(props: {
             <Text style={[figmaStyles.reviewFieldValue, { fontSize: u(14, sx), marginTop: u(5, sx) }]}>{formData.storePhotos.length} photos uploaded</Text>
           </View>
           <View style={{ flexDirection: "row", gap: u(10, sx), marginTop: u(14, sx) }}>
-            <View style={{ flex: 1 }}>
-              <Text style={[figmaStyles.reviewFieldLabel, { fontSize: u(14, sx) }]}>GST Certificate</Text>
-              <Text style={[figmaStyles.reviewFieldValue, { fontSize: u(14, sx), marginTop: u(5, sx) }]}>{formData.gstDocument ? "Uploaded" : "Not uploaded"}</Text>
-            </View>
             <View style={{ flex: 1 }}>
               <Text style={[figmaStyles.reviewFieldLabel, { fontSize: u(14, sx) }]}>Business License</Text>
               <Text style={[figmaStyles.reviewFieldValue, { fontSize: u(14, sx), marginTop: u(5, sx) }]}>{formData.licenseDocument ? "Uploaded" : "Not uploaded"}</Text>

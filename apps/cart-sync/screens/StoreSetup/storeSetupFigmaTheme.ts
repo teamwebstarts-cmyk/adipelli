@@ -50,6 +50,59 @@ export const FIGMA_ASSETS: Record<string, ImageSourcePropType> = {
   reviewCheckIconFigma: require("../../assets/images/store-setup/review-check-icon-figma.png"),
 };
 
+/** Modal bottom sheet sizing — matches Figma spec (410px max width) */
+export const MODAL_SHEET_MAX_WIDTH_PT = 410;
+/** Edge inset on each side so sheet doesn't touch screen edges on narrow devices */
+export const MODAL_SHEET_EDGE_INSET_PT = 0;
+/** Inner horizontal padding inside the sheet */
+export const MODAL_SHEET_INNER_PAD_PT = 20;
+
+import BackChevronSvg from "../../assets/images/auth/backe arrow icons.svg";
+import HeaderStoreSvg from "../../assets/images/store-setup/header store icons.svg";
+import Step2AddressHeaderSvg from "../../assets/images/store-setup/step 2 adress header icons.svg";
+import Step3UploadHeaderSvg from "../../assets/images/store-setup/Group 1171277273.svg";
+import Step4ReviewHeaderSvg from "../../assets/images/store-setup/step 4 screen reveiw and subminte header icons.svg";
+import AddPhotoSvg from "../../assets/images/store-setup/add photo icons.svg";
+import BusinessLicenseSvg from "../../assets/images/store-setup/bussinues licess icons.svg";
+import UploadGstSvg from "../../assets/images/store-setup/upload gst icons.svg";
+import CheckSvg from "../../assets/images/store-setup/writhe greeen check icon.svg";
+import LocationSvg from "../../assets/images/store-setup/location icons.svg";
+import ConfirmLocationSvg from "../../assets/images/store-setup/confirm locaiton icons.svg";
+import DropdownArrowSvg from "../../assets/images/store-setup/dropdonw arraw.svg";
+import GmailIconSvg from "../../assets/images/auth/gmail input icon.svg";
+import PersonIconSvg from "../../assets/images/auth/persone icons ofr name or information .svg";
+import PasswordLockIconSvg from "../../assets/images/auth/input lock pasword icon.svg";
+import EyeIconSvg from "../../assets/images/auth/icon Eye.svg";
+import ManageStoreIconSvg from "../../assets/images/manage-store-complete/manager store icons.svg";
+import DashboardIconSvg from "../../assets/images/manage-store-complete/go to desahboard icon.svg";
+import DeleteIconSvg from "../../assets/images/manage-store-complete/delete icons.svg";
+import ApproveCheckIconSvg from "../../assets/images/manage-store-complete/approvele header icons.svg";
+import StoreManagersIconSvg from "../../assets/images/manage-store-complete/store manage icons.svg";
+
+export const FIGMA_ASSETS_SVG = {
+  BackChevron: BackChevronSvg,
+  HeaderStore: HeaderStoreSvg,
+  Step2AddressHeader: Step2AddressHeaderSvg,
+  Step3UploadHeader: Step3UploadHeaderSvg,
+  Step4ReviewHeader: Step4ReviewHeaderSvg,
+  AddPhoto: AddPhotoSvg,
+  BusinessLicense: BusinessLicenseSvg,
+  UploadGst: UploadGstSvg,
+  Check: CheckSvg,
+  Location: LocationSvg,
+  ConfirmLocation: ConfirmLocationSvg,
+  DropdownArrow: DropdownArrowSvg,
+  GmailIcon: GmailIconSvg,
+  PersonIcon: PersonIconSvg,
+  PasswordLockIcon: PasswordLockIconSvg,
+  EyeIcon: EyeIconSvg,
+  ManageStoreIcon: ManageStoreIconSvg,
+  DashboardIcon: DashboardIconSvg,
+  DeleteIcon: DeleteIconSvg,
+  ApproveCheckIcon: ApproveCheckIconSvg,
+  StoreManagersIcon: StoreManagersIconSvg,
+};
+
 export function figmaCardShadow() {
   return {
     shadowColor: "#e9e9e9",

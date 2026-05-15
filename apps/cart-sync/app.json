@@ -67,7 +67,7 @@
       }
     },
     "android": {
-      "softwareKeyboardLayoutMode": "resize",
+      "softwareKeyboardLayoutMode": "pan",
       "versionCode": 5,
       "notification": {
         "icon": "./assets/link-stores-notif-white.png",

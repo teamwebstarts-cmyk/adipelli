@@ -1235,6 +1235,7 @@ export default function SellerDashboard() {
       <DashboardFigmaMainScroll
         greetingHi={`${getGreeting()}${user?.name ? `, ${user.name.split(' ')[0]}` : ''}! 👋`}
         greetingSub="Here's your store overview"
+        userName={user?.name || user?.email || 'User'}
         unreadNotificationCount={unreadNotificationCount}
         onPressNotifications={() => navigation.navigate("AppTabs", { screen: "alerts" })}
         adBanners={adBanners}

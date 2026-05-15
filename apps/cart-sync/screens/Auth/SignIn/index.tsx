@@ -6,7 +6,6 @@ import {
   Pressable,
   StyleSheet,
   Platform,
-  StatusBar,
   BackHandler,
   Animated,
   Modal,
@@ -55,6 +54,8 @@ const SignIn = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [showSuccessScreen, setShowSuccessScreen] = useState(false);
   const [userName, setUserName] = useState("");
+  const [emailFocused, setEmailFocused] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
 
   // Session conflict state
   const [showSessionConflict, setShowSessionConflict] = useState(false);
@@ -643,7 +644,6 @@ const SignIn = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
-      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -656,17 +656,18 @@ const SignIn = () => {
           title="Sign In"
           subtitle="Enter your credentials to access your account"
           onBack={handleHeaderBack}
-          headerBandPt={224}
           titleFontSizePt={30}
           subtitleLineHeightPt={25}
         >
           <Text style={[figmaAuthStyles.label, { marginBottom: u(8, sx) }]}>
             Email Address
           </Text>
-          <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope}>
+          <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope} isActive={emailFocused || !!email} disableIconTint={true}>
             <TextInput
               value={email}
               onChangeText={setEmail}
+              onFocus={() => setEmailFocused(true)}
+              onBlur={() => setEmailFocused(false)}
               placeholder="email"
               placeholderTextColor={AUTH_FIGMA.placeholder}
               keyboardType="email-address"
@@ -688,11 +689,14 @@ const SignIn = () => {
           <AuthFieldRow
             sx={sx}
             icon={AUTH_ASSETS.iconLock}
-            suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} />}
+            isActive={passwordFocused || !!password}
+            suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} active={showPassword} />}
           >
             <TextInput
               value={password}
               onChangeText={setPassword}
+              onFocus={() => setPasswordFocused(true)}
+              onBlur={() => setPasswordFocused(false)}
               placeholder="enter password"
               placeholderTextColor={AUTH_FIGMA.placeholder}
               secureTextEntry={!showPassword}

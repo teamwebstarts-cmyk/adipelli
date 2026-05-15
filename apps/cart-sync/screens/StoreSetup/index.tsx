@@ -57,7 +57,7 @@ import {
   HEADER_BAND_PT,
   HEADER_BACK_MARGIN_LEFT_PT,
 } from "../constants/screenHeader";
-import { u, FIGMA_W, FIGMA_ASSETS } from "./storeSetupFigmaTheme";
+import { u, FIGMA_W, FIGMA_ASSETS, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
 import { figmaStyles } from "./storeSetupFigmaStyles";
 import {
   StoreSetupFigmaStep1,
@@ -194,10 +194,14 @@ interface FormData {
 interface ValidationErrors {
   storeName?: string;
   companyId?: string;
+  categories?: string;
   addressLine1?: string;
   city?: string;
   state?: string;
   zipCode?: string;
+  storePhotos?: string;
+  gstDocument?: string;
+  licenseDocument?: string;
 }
 
 const STORE_SETUP_STORAGE_KEY = '@store_setup_form_data';
@@ -269,8 +273,9 @@ const StoreSetupWizard = () => {
   const [addressSuggestions, setAddressSuggestions] = useState<{ placeId: string; description: string }[]>([]);
   const [isLoadingAddressSuggestions, setIsLoadingAddressSuggestions] = useState(false);
   const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const navigation = useNavigation<NavigationProp<AppTabParamList>>();
+  // Track keyboard visibility via a ref — no re-render needed
+  const keyboardVisibleRef = useRef(false);
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const figmaSx = screenW / FIGMA_W;
@@ -325,32 +330,34 @@ const StoreSetupWizard = () => {
     }));
   }, []);
 
-  // Footer safe-area padding stacks with KeyboardAvoidingView and looks like a gap above the keyboard.
-  // Android: expo resize + KAV padding double-shifts — only use KAV on iOS.
+  // Track keyboard visibility via ref only — avoids re-renders during keyboard animation
   useEffect(() => {
     const showEvt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const subShow = Keyboard.addListener(showEvt, () => setKeyboardVisible(true));
-    const subHide = Keyboard.addListener(hideEvt, () => setKeyboardVisible(false));
+    const subShow = Keyboard.addListener(showEvt, () => { keyboardVisibleRef.current = true; });
+    const subHide = Keyboard.addListener(hideEvt, () => { keyboardVisibleRef.current = false; });
     return () => {
       subShow.remove();
       subHide.remove();
     };
   }, []);
 
-  // Save form data to AsyncStorage whenever it changes
+  // Save form data to AsyncStorage — debounced so rapid keystrokes don't fire storage on every character
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (!isRestoringState.current && !isSubmitted) {
-      const saveFormData = async () => {
-        try {
-          await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
-          await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
-        } catch (err) {
-          console.error('Error saving form data:', err);
-        }
-      };
-      saveFormData();
-    }
+    if (isRestoringState.current || isSubmitted) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(async () => {
+      try {
+        await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(formData));
+        await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
+      } catch (err) {
+        console.error('Error saving form data:', err);
+      }
+    }, 600);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
   }, [formData, currentStep, isSubmitted]);
 
   // Restore form data when screen comes into focus
@@ -612,17 +619,22 @@ const StoreSetupWizard = () => {
     }
   }, [feedback]);
 
+  // Use a ref for validationErrors inside updateField so the callback never needs to
+  // be recreated when errors change — prevents child re-renders on every keystroke
+  const validationErrorsRef = useRef(validationErrors);
+  useEffect(() => { validationErrorsRef.current = validationErrors; }, [validationErrors]);
+
   const updateField = useCallback((field: keyof FormData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-    // Clear validation error for this field when user starts typing
-    if (validationErrors[field as keyof ValidationErrors]) {
+    // Clear validation error for this field when user interacts with it
+    if (validationErrorsRef.current[field as keyof ValidationErrors]) {
       setValidationErrors((prev) => {
         const newErrors = { ...prev };
         delete newErrors[field as keyof ValidationErrors];
         return newErrors;
       });
     }
-  }, [validationErrors]);
+  }, []);
 
   const toggleCategory = useCallback((cat: string) => {
     setFormData((prev) => {
@@ -630,6 +642,12 @@ const StoreSetupWizard = () => {
         ? prev.categories.filter((c) => c !== cat)
         : [...(prev.categories || []), cat];
       return { ...prev, categories: next };
+    });
+    // Clear validation error for categories
+    setValidationErrors((prev) => {
+      const newErrors = { ...prev };
+      delete newErrors.categories;
+      return newErrors;
     });
   }, []);
 
@@ -698,32 +716,41 @@ const StoreSetupWizard = () => {
 
   const validateStep1 = useCallback((): boolean => {
     const errors: ValidationErrors = {};
+    let firstError = "";
 
     if (!formData.storeName.trim()) {
       errors.storeName = "Please enter your store name";
+      if (!firstError) firstError = errors.storeName;
     }
     if (!formData.companyId) {
       errors.companyId = "Please select a company";
+      if (!firstError) firstError = errors.companyId;
     }
 
-    setValidationErrors((prev) => ({ ...prev, ...errors }));
+    if (firstError) feedback.error(firstError);
+    setValidationErrors(errors);
     return Object.keys(errors).length === 0;
-  }, [formData.storeName, formData.companyId]);
+  }, [formData.storeName, formData.companyId, feedback]);
 
   const validateStep2 = useCallback((): boolean => {
     const errors: ValidationErrors = {};
+    let firstError = "";
 
     if (!formData.addressLine1.trim()) {
       errors.addressLine1 = "Please enter address line 1";
+      if (!firstError) firstError = errors.addressLine1;
     }
     if (!formData.city.trim()) {
       errors.city = "Please enter city";
+      if (!firstError) firstError = errors.city;
     }
     if (!formData.state.trim()) {
       errors.state = "Please select state";
+      if (!firstError) firstError = errors.state;
     }
     if (!formData.zipCode.trim()) {
       errors.zipCode = "Please enter zip code";
+      if (!firstError) firstError = errors.zipCode;
     } else {
       // Accept multiple formats: India 6-digit, US 5-digit or ZIP+4 (12345-6789), and 4–10 digits for other countries
       const trimmed = formData.zipCode.trim();
@@ -733,12 +760,30 @@ const StoreSetupWizard = () => {
         /^\d{4,10}$/.test(trimmed); // Other numeric postal codes (e.g. Canada, many others)
       if (!validZip) {
         errors.zipCode = "Please enter a valid zip or postal code";
+        if (!firstError) firstError = errors.zipCode;
       }
     }
 
-    setValidationErrors((prev) => ({ ...prev, ...errors }));
+    if (firstError) feedback.error(firstError);
+    setValidationErrors(errors);
     return Object.keys(errors).length === 0;
-  }, [formData]);
+  }, [formData, feedback]);
+
+  const validateStep3 = useCallback((): boolean => {
+    const errors: ValidationErrors = {};
+    let firstError = "";
+
+
+
+    if (!formData.licenseDocument) {
+      errors.licenseDocument = "Please upload business license";
+      if (!firstError) firstError = errors.licenseDocument;
+    }
+
+    if (firstError) feedback.error(firstError);
+    setValidationErrors(errors);
+    return Object.keys(errors).length === 0;
+  }, [formData.storePhotos, formData.gstDocument, formData.licenseDocument, feedback]);
 
   const handleFileUpload = async (type: "photo" | "gst" | "license") => {
     // Set uploading flag to prevent navigation
@@ -751,6 +796,14 @@ const StoreSetupWizard = () => {
       await AsyncStorage.setItem(STORE_SETUP_STEP_KEY, currentStep.toString());
 
       if (type === "photo") {
+        // Enforce 3-photo maximum before opening the picker
+        if (formData.storePhotos.length >= 3) {
+          feedback.error("You can upload a maximum of 3 store photos");
+          setUploadingType(null);
+          isUploading.current = false;
+          return;
+        }
+
         // Pick and upload photo (DocumentPicker for gallery so it works on Android & iOS)
         const file = await pickPhotoForStore();
         if (!file) {
@@ -783,6 +836,9 @@ const StoreSetupWizard = () => {
           };
           // Immediately save to storage
           AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated)).catch(console.error);
+
+
+
           return updated;
         });
 
@@ -845,6 +901,14 @@ const StoreSetupWizard = () => {
             .catch((err) => {
               console.error(`[StoreSetup] Error saving ${type} document to storage:`, err);
             });
+
+          // Clear validation error for this document
+          setValidationErrors((v) => {
+            const next = { ...v };
+            delete next[type === "gst" ? "gstDocument" : "licenseDocument"];
+            return next;
+          });
+
           return updated;
         });
 
@@ -921,6 +985,10 @@ const StoreSetupWizard = () => {
     }
     // Validate Step 2 before proceeding
     if (currentStep === 2 && !validateStep2()) {
+      return;
+    }
+    // Validate Step 3 before proceeding
+    if (currentStep === 3 && !validateStep3()) {
       return;
     }
 
@@ -2056,6 +2124,11 @@ const StoreSetupWizard = () => {
   if (!user) {
     return (
       <View style={styles.container}>
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor="transparent"
+          translucent={true}
+        />
         <View style={styles.globalHeader}>
           {/* Decorative Pattern Circles */}
           <View style={styles.headerPattern}>
@@ -2104,17 +2177,20 @@ const StoreSetupWizard = () => {
 
   return (
     <View style={figmaStyles.root}>
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent={true}
+      />
       <View style={[figmaStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[figmaStyles.headerBlock, { height: insets.top + HEADER_PX }]}>
-          <View style={[figmaStyles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[figmaStyles.headerImageWell, { width: screenW, height: HEADER_PX }]}>
-            <Image
-              source={FIGMA_ASSETS.headerBg}
-              style={{ width: screenW, height: HEADER_PX }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={FIGMA_ASSETS.headerBg}
+            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: insets.top + HEADER_PX }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+
           <View style={[figmaStyles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(18, figmaSx) }]} pointerEvents="box-none">
             <View style={[figmaStyles.headerInner, { paddingHorizontal: u(21.37939453125, figmaSx) }]}>
               <Pressable
@@ -2132,11 +2208,10 @@ const StoreSetupWizard = () => {
                 }}
                 style={[figmaStyles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, figmaSx) }]}
               >
-                <Image
-                  source={FIGMA_ASSETS.backChevronFigma}
-                  style={{ height: u(15, figmaSx), aspectRatio: 23 / 18 }}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
+                <FIGMA_ASSETS_SVG.BackChevron
+                  width={u(15 * 23 / 18, figmaSx)}
+                  height={u(15, figmaSx)}
+                  preserveAspectRatio="xMidYMid meet"
                 />
               </Pressable>
               <View style={[figmaStyles.headerTitleRow, { marginTop: u(18, figmaSx) }]}>
@@ -2180,9 +2255,8 @@ const StoreSetupWizard = () => {
 
       <KeyboardAvoidingView
         style={[figmaStyles.scroll, { flex: 1 }]}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        enabled={Platform.OS === "ios"}
-        keyboardVerticalOffset={0}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
       >
         <ScrollView
           ref={stepScrollRef}
@@ -2289,6 +2363,7 @@ const StoreSetupWizard = () => {
                       formData={formData}
                       uploadProgress={uploadProgress}
                       uploadingType={uploadingType}
+                      validationErrors={validationErrors}
                       onAddPhoto={() => handleFileUpload("photo")}
                       onRemovePhoto={handleRemovePhoto}
                       onUploadGst={() => handleFileUpload("gst")}

@@ -49,7 +49,13 @@ export default function AppTabs() {
       <Tab.Screen name="cart" component={CartScreen} />
       <Tab.Screen name="purchase-history" component={PurchaseHistoryScreen} />
       <Tab.Screen name="profile" component={SettingsScreen} />
-      <Tab.Screen name="store-setup" component={StoreSetupWizard} />
+      <Tab.Screen
+        name="store-setup"
+        component={StoreSetupWizard}
+        options={{
+          tabBarStyle: { display: "none" },
+        }}
+      />
       <Tab.Screen name="alerts" component={NotificationScreen} />
     </Tab.Navigator>
   );

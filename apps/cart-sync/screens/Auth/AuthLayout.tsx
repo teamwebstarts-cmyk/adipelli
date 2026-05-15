@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
+  StatusBar,
   useWindowDimensions,
 } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
@@ -13,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import { AUTH_ASSETS } from './authAssets';
 
 const FIGMA_W = 428;
 
@@ -35,7 +37,7 @@ type Props = {
   title: string;
   subtitle: string;
   onBack: () => void;
-  headerBandPt: number;
+  headerBandPt?: number;
   titleFontSizePt: number;
   subtitleLineHeightPt: number;
   children: React.ReactNode;
@@ -46,7 +48,7 @@ export default function AuthLayout({
   title,
   subtitle,
   onBack,
-  headerBandPt,
+  headerBandPt = 224,
   titleFontSizePt,
   subtitleLineHeightPt,
   children,
@@ -75,6 +77,11 @@ export default function AuthLayout({
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent={true}
+      />
       <KeyboardAwareScrollView
         style={styles.scroll}
         contentContainerStyle={{
@@ -112,16 +119,24 @@ export default function AuthLayout({
         style={[styles.headerStack, { width: screenW }]}
         pointerEvents="box-none"
       >
-        <View style={[styles.headerBlock, { height: headerBottom }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
-            <Image
-              source={SHARED_ASSETS.headerBg}
-              style={{ width: screenW, height: headerImgH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
+        <View style={[styles.headerBlock, { height: headerBottom, overflow: 'hidden' }]}>
+          <Image
+            source={SHARED_ASSETS.headerBg}
+            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerBottom }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+          {AUTH_ASSETS.headerEllipseDeco && (
+            <AUTH_ASSETS.headerEllipseDeco
+              width={u(49.57, sx)}
+              height={u(116, sx)}
+              style={{
+                position: 'absolute',
+                top: u(97.19, sx),
+                left: u(377.93, sx),
+              }}
             />
-          </View>
+          )}
           <View
             style={[
               styles.headerOverlay,
@@ -154,14 +169,9 @@ export default function AuthLayout({
                   },
                 ]}
               >
-                <Image
-                  source={SHARED_ASSETS.backChevronFigma}
-                  style={{
-                    height: backIconH,
-                    aspectRatio: 23 / 18,
-                  }}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
+                <AUTH_ASSETS.backChevron
+                  width={u(18, sx)}
+                  height={backIconH}
                 />
               </Pressable>
               <Text

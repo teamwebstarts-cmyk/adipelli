@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   Platform,
-  StatusBar,
   ActivityIndicator,
   Keyboard,
   useWindowDimensions,
@@ -150,13 +149,11 @@ const EmailVerification = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
-      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <View style={styles.flex1}>
         <AuthLayout
           title="Verify OTP"
           subtitle="Please enter 6 digit code sent to your email."
           onBack={() => navigation.goBack()}
-          headerBandPt={208}
           titleFontSizePt={30}
           subtitleLineHeightPt={27}
           scrollBottomPad={72}

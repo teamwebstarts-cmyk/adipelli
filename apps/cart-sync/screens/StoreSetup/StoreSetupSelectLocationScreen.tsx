@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  StatusBar,
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,7 +18,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HEADER_BAND_SCALE, HEADER_BACK_MARGIN_LEFT_PT } from "../constants/screenHeader";
 import { getCurrentLocation, reverseGeocode } from "../../utils/locationHelper";
 import { locationService } from "../../services/location";
-import { FIGMA_COLORS as S, u, FIGMA_W } from "./storeSetupFigmaTheme";
+import { FIGMA_COLORS as S, u, FIGMA_W, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
+
 
 const ASSETS = {
   headerBg: require("../../assets/images/store-setup/header-bg.png"),
@@ -150,17 +152,21 @@ export default function StoreSetupSelectLocationScreen({
 
   return (
     <View style={styles.root}>
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent={true}
+      />
       <View style={styles.stickyHeaderWrap} pointerEvents="box-none">
         <View style={[styles.headerBlock, { width: screenW, height: headerTotalH }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: headerBandH }]}>
-            <Image
-              source={ASSETS.headerBg}
-              style={{ width: screenW, height: headerBandH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={ASSETS.headerBg}
+            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerTotalH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+
+
           <View
             style={[
               styles.headerOverlay,
@@ -179,10 +185,10 @@ export default function StoreSetupSelectLocationScreen({
                 onPress={onBack}
                 style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
               >
-                <Image
-                  source={ASSETS.backChevron}
-                  style={{ height: u(15, sx), aspectRatio: 23 / 18 }}
-                  resizeMode="contain"
+                <FIGMA_ASSETS_SVG.BackChevron
+                  width={u(15 * 23 / 18, sx)}
+                  height={u(15, sx)}
+                  preserveAspectRatio="xMidYMid meet"
                 />
               </Pressable>
               <Text
@@ -391,7 +397,7 @@ const styles = StyleSheet.create({
   stickyHeaderWrap: {
     zIndex: 10,
     elevation: 10,
-    backgroundColor: "#ffffff",
+    backgroundColor: "transparent",
   },
   headerBlock: {
     zIndex: 2,

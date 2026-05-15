@@ -7,12 +7,15 @@ import {
   StyleSheet,
   Text,
   View,
+  StatusBar,
   useWindowDimensions,
 } from "react-native";
 import { Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HEADER_BAND_PT, HEADER_BACK_MARGIN_LEFT_PT, HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
-import { u, FIGMA_W } from "./storeSetupFigmaTheme";
+import { u, FIGMA_W, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
+import { DiceBearAvatarSquare } from "../../components/DiceBearAvatar";
+
 
 const C = {
   headerGreen: "#083b30",
@@ -163,12 +166,21 @@ export default function ManageStoreSetupCompleteScreen({
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent={true}
+      />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBottom }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: HEADER_PX }]}>
-            <Image source={ASSETS.headerBg} style={{ width: screenW, height: HEADER_PX }} resizeMode="stretch" accessibilityIgnoresInvertColors />
-          </View>
+        <View style={[styles.headerBlock, { height: headerBottom, overflow: 'hidden' }]}>
+          <Image
+            source={ASSETS.headerBg}
+            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerBottom }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+
+
           <View style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(18, sx) }]} pointerEvents="box-none">
             <View style={[styles.headerInner, { paddingHorizontal: u(21.37939453125, sx) }]}>
               <Pressable
@@ -178,11 +190,10 @@ export default function ManageStoreSetupCompleteScreen({
                 onPress={onBack}
                 style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
               >
-                <Image
-                  source={ASSETS.backChevronFigma}
-                  style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
+                <FIGMA_ASSETS_SVG.BackChevron
+                  width={u(15 * 23 / 18, sx)}
+                  height={backIconH}
+                  preserveAspectRatio="xMidYMid meet"
                 />
               </Pressable>
               <View style={[styles.headerTitleRow, { marginTop: u(18, sx) }]}>
@@ -224,11 +235,10 @@ export default function ManageStoreSetupCompleteScreen({
         <View style={{ width: screenW, zIndex: 1 }}>
           <View style={{ alignItems: "center", marginTop: u(225.26 - HEADER_PROGRESS_ANCHOR_PT, sx) }}>
             {verified ? (
-              <Image
-                source={ASSETS.successSetupComplete}
-                style={{ width: u(75, sx), height: u(75, sx) }}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
+              <FIGMA_ASSETS_SVG.ApproveCheckIcon
+                width={u(75, sx)}
+                height={u(75, sx)}
+                preserveAspectRatio="xMidYMid meet"
                 accessibilityLabel="Setup complete"
               />
             ) : (
@@ -335,7 +345,11 @@ export default function ManageStoreSetupCompleteScreen({
             ]}
           >
             <View style={[styles.iconTile, { width: u(40, sx), height: u(40, sx), borderRadius: u(10, sx) }]}>
-              <Image source={ASSETS.iconManageStoreRow} style={{ width: u(26, sx), height: u(26, sx) }} resizeMode="contain" />
+              <FIGMA_ASSETS_SVG.ManageStoreIcon
+                width={u(26, sx)}
+                height={u(26, sx)}
+                preserveAspectRatio="xMidYMid meet"
+              />
             </View>
             <Text style={[styles.navRowLabel, { marginLeft: u(10, sx), fontSize: u(16, sx) }]}>Manage Store</Text>
             <Image
@@ -371,7 +385,11 @@ export default function ManageStoreSetupCompleteScreen({
                 />
                 <View style={styles.managersHeaderRow}>
                   <View style={[styles.sectionIconBox, { width: u(45, sx), height: u(45, sx), borderRadius: u(10, sx) }]}>
-                    <Image source={ASSETS.iconStoreManagers} style={{ width: u(28, sx), height: u(28, sx) }} resizeMode="contain" />
+                    <FIGMA_ASSETS_SVG.StoreManagersIcon
+                      width={u(28, sx)}
+                      height={u(28, sx)}
+                      preserveAspectRatio="xMidYMid meet"
+                    />
                   </View>
                   <View style={{ flex: 1, marginLeft: u(10, sx) }}>
                     <Text style={[styles.managersTitle, { fontSize: u(16, sx), lineHeight: u(18, sx) }]}>Store Managers</Text>
@@ -413,9 +431,11 @@ export default function ManageStoreSetupCompleteScreen({
                         },
                       ]}
                     >
-                      <View style={[styles.avatarWrap, { width: u(44, sx), height: u(44, sx), borderRadius: u(22, sx) }]}>
-                        <Image source={ASSETS.avatarManager} style={StyleSheet.absoluteFillObject} resizeMode="cover" />
-                      </View>
+                      <DiceBearAvatarSquare
+                        seed={manager.name || manager.email || 'Manager'}
+                        size={u(44, sx)}
+                        borderRadius={u(22, sx)}
+                      />
                       <View style={{ flex: 1, marginLeft: u(10, sx), justifyContent: "center" }}>
                         <Text style={[styles.managerName, { fontSize: u(14, sx) }]} numberOfLines={1}>
                           {manager.name || "No name"}
@@ -425,12 +445,16 @@ export default function ManageStoreSetupCompleteScreen({
                         </Text>
                       </View>
                       <Pressable
-                        style={[styles.trashBtn, { width: u(35, sx), height: u(35, sx), borderRadius: u(8, sx) }]}
+                        hitSlop={6}
                         accessibilityRole="button"
                         accessibilityLabel="Remove manager"
                         onPress={() => onRemoveManager(manager._id)}
                       >
-                        <Image source={ASSETS.iconTrashDelete} style={{ width: u(18, sx), height: u(18, sx) }} resizeMode="contain" />
+                        <FIGMA_ASSETS_SVG.DeleteIcon
+                          width={u(35, sx)}
+                          height={u(35, sx)}
+                          preserveAspectRatio="xMidYMid meet"
+                        />
                       </Pressable>
                     </View>
                   ))
@@ -462,7 +486,11 @@ export default function ManageStoreSetupCompleteScreen({
             ]}
           >
             <View style={[styles.iconTile, { width: u(40, sx), height: u(40, sx), borderRadius: u(10, sx) }]}>
-              <Image source={ASSETS.iconDashboardRow} style={{ width: u(26, sx), height: u(26, sx) }} resizeMode="contain" />
+              <FIGMA_ASSETS_SVG.DashboardIcon
+                width={u(26, sx)}
+                height={u(26, sx)}
+                preserveAspectRatio="xMidYMid meet"
+              />
             </View>
             <Text style={[styles.navRowLabel, { marginLeft: u(10, sx), fontSize: u(16, sx) }]}>Go to Dashboard</Text>
             <Image
@@ -479,7 +507,7 @@ export default function ManageStoreSetupCompleteScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: C.screenBg },
+  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: "transparent" },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   decorAnchor: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: -1 },

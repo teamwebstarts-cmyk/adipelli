@@ -5,7 +5,6 @@ import {
   TextInput,
   Pressable,
   Platform,
-  StatusBar,
   ActivityIndicator,
   useWindowDimensions,
 } from "react-native";
@@ -49,6 +48,10 @@ const SignUp = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const { setLoggedInFromLogin } = useSession();
+  const [fNameFocused, setFNameFocused] = useState(false);
+  const [lNameFocused, setLNameFocused] = useState(false);
+  const [emailFocused, setEmailFocused] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
 
   // OTP State
   const [step, setStep] = useState<'form' | 'otp'>('form');
@@ -474,7 +477,6 @@ const SignUp = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
-      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
       <Toast
         visible={toast.visible}
         message={toast.message}
@@ -488,16 +490,17 @@ const SignUp = () => {
             title="Sign Up"
             subtitle="Secure sign-up for a personalized experience."
             onBack={() => navigation.goBack()}
-            headerBandPt={212}
-            titleFontSizePt={32}
+            titleFontSizePt={30}
             subtitleLineHeightPt={25}
             scrollBottomPad={56}
           >
             <Text style={[figmaAuthStyles.label, { marginBottom: u(8, sx) }]}>First Name</Text>
-            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconPerson}>
+            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconPerson} isActive={fNameFocused || !!firstName}>
               <TextInput
                 value={firstName}
                 onChangeText={setFirstName}
+                onFocus={() => setFNameFocused(true)}
+                onBlur={() => setFNameFocused(false)}
                 placeholder="enter name"
                 placeholderTextColor={AUTH_FIGMA.placeholder}
                 style={figmaAuthStyles.input}
@@ -509,10 +512,12 @@ const SignUp = () => {
             <Text style={[figmaAuthStyles.label, { marginTop: u(18, sx), marginBottom: u(8, sx) }]}>
               Last Name
             </Text>
-            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconPerson}>
+            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconPerson} isActive={lNameFocused || !!lastName}>
               <TextInput
                 value={lastName}
                 onChangeText={setLastName}
+                onFocus={() => setLNameFocused(true)}
+                onBlur={() => setLNameFocused(false)}
                 placeholder="enter name"
                 placeholderTextColor={AUTH_FIGMA.placeholder}
                 style={figmaAuthStyles.input}
@@ -524,10 +529,12 @@ const SignUp = () => {
             <Text style={[figmaAuthStyles.label, { marginTop: u(18, sx), marginBottom: u(8, sx) }]}>
               Email Address
             </Text>
-            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope}>
+            <AuthFieldRow sx={sx} icon={AUTH_ASSETS.iconEnvelope} isActive={emailFocused || !!email} disableIconTint={true}>
               <TextInput
                 value={email}
                 onChangeText={setEmail}
+                onFocus={() => setEmailFocused(true)}
+                onBlur={() => setEmailFocused(false)}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -547,11 +554,14 @@ const SignUp = () => {
             <AuthFieldRow
               sx={sx}
               icon={AUTH_ASSETS.iconLock}
-              suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} />}
+              isActive={passwordFocused || !!password}
+              suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} active={showPassword} />}
             >
               <TextInput
                 value={password}
                 onChangeText={setPassword}
+                onFocus={() => setPasswordFocused(true)}
+                onBlur={() => setPasswordFocused(false)}
                 placeholder="enter password"
                 placeholderTextColor={AUTH_FIGMA.placeholder}
                 secureTextEntry={!showPassword}
@@ -581,9 +591,8 @@ const SignUp = () => {
             title="Verify OTP"
             subtitle={verifySubtitle}
             onBack={() => setStep("form")}
-            headerBandPt={224}
             titleFontSizePt={30}
-            subtitleLineHeightPt={27}
+            subtitleLineHeightPt={25}
             scrollBottomPad={72}
           >
             <Text style={[figmaAuthStyles.label, { marginBottom: u(10, sx) }]}>OTP</Text>

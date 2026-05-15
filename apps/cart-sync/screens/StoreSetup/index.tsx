@@ -42,7 +42,7 @@ import {
   AlertTriangle,
 } from "lucide-react-native";
 import { Dropdown } from "react-native-element-dropdown";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+import { useNavigation, useFocusEffect, NavigationProp } from "@react-navigation/native";
 import { LinearGradient } from "expo-linear-gradient";
 import { styles } from "./styles"
 import { storeService, uploadService, userService, categoryService, companyService } from "../../services";
@@ -73,6 +73,16 @@ import { useFeedback } from "../../components/FeedbackSystem";
 import { Skeleton, SkeletonCard } from "../../components/SkeletonLoader";
 import { handleError } from "../../utils/errorHandler";
 import { ModalDimmedBackdrop } from "../../components/ModalDimmedBackdrop";
+
+type AppTabParamList = {
+  home: undefined;
+  inventory: undefined;
+  cart: undefined;
+  "purchase-history": undefined;
+  profile: undefined;
+  "store-setup": undefined;
+  alerts: undefined;
+};
 
 interface UploadedFile {
   url: string;
@@ -260,7 +270,7 @@ const StoreSetupWizard = () => {
   const [isLoadingAddressSuggestions, setIsLoadingAddressSuggestions] = useState(false);
   const [showAddressSuggestions, setShowAddressSuggestions] = useState(false);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const navigation = useNavigation();
+  const navigation = useNavigation<NavigationProp<AppTabParamList>>();
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const figmaSx = screenW / FIGMA_W;
@@ -1602,7 +1612,11 @@ const StoreSetupWizard = () => {
           isLoadingManagers={isLoadingManagers}
           onBack={() => navigation.goBack()}
           onManageStorePress={handleManageStorePress}
-          onGoToDashboard={() => navigation.goBack()}
+          onGoToDashboard={() => {
+            if (existingStore?.verified) {
+              navigation.navigate("home");
+            }
+          }}
           onAddManager={() => setShowAddManagerModal(true)}
           onRemoveManager={handleRemoveStoreManager}
         />

@@ -60,6 +60,7 @@ const ASSETS = {
   /** Match Inventory: grid tile uses list-view-active asset; list uses grid-view asset */
   iconGrid: require('../../assets/images/cart/icon-list-view-active.png'),
   iconList: require('../../assets/images/cart/icon-grid-view.png'),
+  iconFilter: require('../../assets/images/inventory/icon-filter-tile.png'),
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
   dotSep: require('../../assets/images/inventory/dot-in-stock.png'),
 };
@@ -109,6 +110,8 @@ type Props = {
   onSearchChange: (text: string) => void;
   onClearSearch?: () => void;
   onBarcodePress: () => void;
+  onFilterPress?: () => void;
+  filterActive?: boolean;
   viewMode: 'list' | 'grid';
   onViewModeChange: (mode: 'list' | 'grid') => void;
   products: SelfCartProductRow[];
@@ -127,6 +130,8 @@ export default function SelfCartView({
   onSearchChange,
   onClearSearch,
   onBarcodePress,
+  onFilterPress,
+  filterActive = false,
   viewMode,
   onViewModeChange,
   products,
@@ -324,6 +329,46 @@ export default function SelfCartView({
             },
           ]}
         >
+          {onFilterPress ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Filter products"
+              hitSlop={10}
+              onPress={onFilterPress}
+              style={{
+                width: u(28, sx),
+                height: u(28, sx),
+                borderRadius: u(6, sx),
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Image
+                source={ASSETS.iconFilter}
+                style={{
+                  width: u(22, sx),
+                  height: u(22, sx),
+                  tintColor: filterActive ? C.inStock : C.bodyText,
+                }}
+                resizeMode="contain"
+              />
+              {filterActive ? (
+                <View
+                  style={{
+                    position: 'absolute',
+                    top: u(2, sx),
+                    right: u(2, sx),
+                    width: u(6, sx),
+                    height: u(6, sx),
+                    borderRadius: u(3, sx),
+                    backgroundColor: C.accentYellow,
+                  }}
+                />
+              ) : null}
+            </Pressable>
+          ) : (
+            <View style={{ width: u(28, sx) }} />
+          )}
           <View style={{ flex: 1 }} />
           <Pressable
             accessibilityRole="button"

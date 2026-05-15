@@ -11,7 +11,6 @@ import {
 } from "react-native";
 import { Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { bottomNavContentInset } from "../constants/bottomNav";
 import { HEADER_BAND_PT, HEADER_BACK_MARGIN_LEFT_PT, HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
 import { u, FIGMA_W } from "./storeSetupFigmaTheme";
 
@@ -215,7 +214,7 @@ export default function ManageStoreSetupCompleteScreen({
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: u(28, sx) + u(24, sx) + bottomNavContentInset(sx, insets.bottom) }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, u(28, sx)) + u(24, sx) }]}
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
@@ -441,7 +440,13 @@ export default function ManageStoreSetupCompleteScreen({
           ) : null}
 
           <Pressable
-            onPress={onGoToDashboard}
+            onPress={verified ? onGoToDashboard : undefined}
+            disabled={!verified}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !verified }}
+            accessibilityLabel={
+              verified ? "Go to Dashboard" : "Go to Dashboard, unavailable until store is approved"
+            }
             style={[
               styles.navRow,
               {
@@ -451,6 +456,7 @@ export default function ManageStoreSetupCompleteScreen({
                 height: u(56, sx),
                 borderRadius: u(10, sx),
                 paddingHorizontal: u(10, sx),
+                opacity: verified ? 1 : 0.45,
               },
               cardShadow(),
             ]}
@@ -465,10 +471,6 @@ export default function ManageStoreSetupCompleteScreen({
               resizeMode="contain"
             />
           </Pressable>
-
-          <View style={[styles.homeBarWrap, { marginTop: u(36, sx) }]}>
-            <View style={[styles.homeBar, { width: u(148, sx), height: u(6, sx), borderRadius: u(100, sx) }]} />
-          </View>
         </View>
       </ScrollView>
     </View>
@@ -561,6 +563,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  homeBarWrap: { alignItems: "center", width: "100%" },
-  homeBar: { backgroundColor: "#ffffff", opacity: 0.95 },
 });

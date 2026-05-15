@@ -3078,10 +3078,21 @@ const InventoryManagement = () => {
                       accessibilityLabel="Pending review"
                       hitSlop={10}
                       onPress={() => setPendingQueueVisible(true)}
+                      style={{
+                        width: invU(28, invSx),
+                        height: invU(28, invSx),
+                        borderRadius: invU(6, invSx),
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
                     >
                       <Image
                         source={INV_ASSETS.iconHistory}
-                        style={{ width: invU(22, invSx), height: invU(22, invSx) }}
+                        style={{
+                          width: invU(22, invSx),
+                          height: invU(22, invSx),
+                          tintColor: pendingQueueVisible ? INV.inStock : INV.bodyText,
+                        }}
                         resizeMode="contain"
                       />
                     </Pressable>

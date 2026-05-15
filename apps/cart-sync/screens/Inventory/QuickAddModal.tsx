@@ -142,15 +142,7 @@ export default function QuickAddModal({
               />
             </View>
 
-            <ScrollView
-              style={styles.scroll}
-              contentContainerStyle={{
-                paddingHorizontal: insetX,
-                paddingBottom: u(16, sx),
-              }}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-            >
+            <View style={{ paddingHorizontal: insetX, flexShrink: 0 }}>
               <View style={[styles.headerRow, { marginTop: u(14, sx) }]}>
                 <View
                   style={[
@@ -236,8 +228,19 @@ export default function QuickAddModal({
                   returnKeyType="search"
                 />
               </View>
+            </View>
 
-              <View style={{ marginTop: u(18, sx), width: contentW, alignSelf: 'center' }}>
+            <ScrollView
+              style={styles.scroll}
+              contentContainerStyle={{
+                paddingHorizontal: insetX,
+                paddingTop: u(18, sx),
+                paddingBottom: u(16, sx),
+              }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <View style={{ width: contentW, alignSelf: 'center' }}>
                 {loading ? (
                   <View style={{ paddingVertical: u(40, sx), alignItems: 'center' }}>
                     <ActivityIndicator size="large" color="#04c129" />

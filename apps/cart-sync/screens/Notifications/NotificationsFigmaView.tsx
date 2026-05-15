@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import {
   BackHandler,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,7 +12,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { HEADER_BAND_PT, HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
+import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import {
+  HEADER_BACK_MARGIN_LEFT_PT,
+  HEADER_BAND_SCALE,
+  FIGMA_RECEIPT_SCAN_HEADER_BAND_PT,
+  FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT,
+} from '../constants/screenHeader';
 import { bottomNavContentInset } from '../constants/bottomNav';
 
 const FIGMA_W = 428;
@@ -98,22 +105,23 @@ export function NotificationsFigmaShell({ onBack, children, scrollProps }: Shell
     return () => sub.remove();
   }, [onBack]);
 
-  const contentW = u(385, sx);
-  const contentInsetX = (screenW - contentW) / 2;
-  const HEADER_PX = HEADER_BAND_PT;
-  const headerBottom = insets.top + HEADER_PX;
+  const insetX = u(22.03, sx);
+  const headerImgH = u(FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
+  const headerBlockH = insets.top + headerImgH;
+  const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
   const bodyGradH = screenW * (1040 / 428);
   const backIconH = u(15, sx);
+  const cardGap = u(16, sx);
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBottom }]}>
+        <View style={[styles.headerBlock, { height: headerBlockH }]}>
           <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: HEADER_PX }]}>
+          <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
             <Image
               source={ASSETS.headerBg}
-              style={{ width: screenW, height: HEADER_PX }}
+              style={{ width: screenW, height: headerImgH }}
               resizeMode="stretch"
               accessibilityIgnoresInvertColors
             />
@@ -123,60 +131,63 @@ export function NotificationsFigmaShell({ onBack, children, scrollProps }: Shell
               styles.headerOverlay,
               {
                 paddingTop: insets.top,
-                paddingBottom: u(18, sx),
+                paddingBottom: headerOverlayBottomPad,
               },
             ]}
             pointerEvents="box-none"
           >
-            <View style={[styles.headerInner, { paddingHorizontal: u(21.37939453125, sx) }]}>
-              <Pressable
-                hitSlop={14}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                onPress={onBack}
-                style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-              >
-                <Image
-                  source={ASSETS.backChevronFigma}
-                  style={{
-                    height: backIconH,
-                    aspectRatio: 23 / 18,
-                  }}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
-              </Pressable>
-              <View style={[styles.headerTitleRow, { marginTop: u(18, sx) }]}>
-                <Text
-                  style={[
-                    styles.heroTitle,
-                    {
-                      fontSize: u(24, sx),
-                      lineHeight: u(33, sx),
-                    },
-                  ]}
+            <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
+              <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
+                <Pressable
+                  hitSlop={14}
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
+                  onPress={onBack}
+                  style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
                 >
-                  Notification
-                </Text>
+                  <Image
+                    source={ASSETS.backChevronFigma}
+                    style={{
+                      height: backIconH,
+                      aspectRatio: 23 / 18,
+                    }}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
               </View>
+              <Text
+                style={[
+                  styles.heroTitle,
+                  {
+                    fontSize: u(24, sx),
+                    lineHeight: u(33, sx),
+                    marginTop: u(6, sx),
+                  },
+                ]}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              >
+                Notification
+              </Text>
               <Text
                 style={[
                   styles.subtitleNeue,
                   {
-                    marginTop: u(2, sx),
+                    marginTop: u(4, sx),
                     fontSize: u(16, sx),
                     lineHeight: u(25, sx),
                     letterSpacing: 0.32,
                     maxWidth: u(320, sx),
-                    color: '#ffffff',
                   },
                 ]}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
               >
                 Stay Update with alerts
               </Text>
             </View>
           </View>
         </View>
+        <HeaderBottomAccentStrip width={screenW} sx={sx} />
       </View>
 
       <ScrollView
@@ -184,8 +195,8 @@ export function NotificationsFigmaShell({ onBack, children, scrollProps }: Shell
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: u(20, sx),
-            paddingBottom: u(28, sx) + u(24, sx) + bottomNavContentInset(sx, insets.bottom),
+            paddingTop: cardGap,
+            paddingBottom: u(28, sx) + bottomNavContentInset(sx, insets.bottom),
           },
         ]}
         showsVerticalScrollIndicator={false}
@@ -384,14 +395,6 @@ export function NotificationFigmaEmpty({ sx }: { sx: number }) {
   );
 }
 
-export function NotificationFigmaHomeBar({ sx }: { sx: number }) {
-  return (
-    <View style={[styles.homeBarWrap, { marginTop: u(28, sx) }]}>
-      <View style={[styles.homeBar, { width: u(148, sx), height: u(6, sx), borderRadius: u(100, sx) }]} />
-    </View>
-  );
-}
-
 export function useNotificationsFigmaLayout() {
   const { width: screenW } = useWindowDimensions();
   const sx = screenW / FIGMA_W;
@@ -434,20 +437,20 @@ const styles = StyleSheet.create({
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 2,
+    flexDirection: 'column',
     justifyContent: 'flex-end',
   },
   headerInner: {
     width: '100%',
   },
-  headerTitleRow: {
+  headerTopRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     width: '100%',
   },
   backHit: {
-    alignSelf: 'flex-start',
-    paddingVertical: 2,
-    paddingRight: 12,
+    paddingVertical: 4,
+    paddingRight: 8,
   },
   heroTitle: {
     fontFamily: 'Parkinsans_700Bold',
@@ -456,6 +459,7 @@ const styles = StyleSheet.create({
   },
   subtitleNeue: {
     fontFamily: 'Inter_400Regular',
+    color: '#ffffff',
   },
   homeBarWrap: {
     alignItems: 'center',

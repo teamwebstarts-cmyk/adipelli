@@ -197,6 +197,8 @@ type Props = {
   onUpdateQuantity: (id: string, delta: number) => void;
   onRemoveItem: (id: string) => void;
   refreshControl?: React.ReactElement<import('react-native').RefreshControlProps>;
+  onPressNotifications?: () => void;
+  notificationCount?: number;
 };
 
 export default function ShoppingCartView({
@@ -212,6 +214,8 @@ export default function ShoppingCartView({
   onUpdateQuantity,
   onRemoveItem,
   refreshControl,
+  onPressNotifications,
+  notificationCount = 0,
 }: Props) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -310,12 +314,18 @@ export default function ShoppingCartView({
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Notifications, 2 new"
+                  accessibilityLabel={
+                    notificationCount > 0
+                      ? `Notifications, ${notificationCount} new`
+                      : 'Notifications'
+                  }
                   style={[styles.bellHit, { marginTop: u(4, sx) }]}
                   hitSlop={6}
+                  onPress={onPressNotifications}
                 >
                   <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
                     <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
+                    {notificationCount > 0 ? (
                     <View
                       style={[
                         styles.bellBadgeOverlay,
@@ -338,9 +348,10 @@ export default function ShoppingCartView({
                           },
                         ]}
                       >
-                        2
+                        {notificationCount > 99 ? '99+' : String(notificationCount)}
                       </Text>
                     </View>
+                    ) : null}
                   </View>
                 </Pressable>
               </View>
@@ -611,14 +622,8 @@ export default function ShoppingCartView({
                 <View style={styles.cardBottomVsep} />
                 <View style={styles.cardBottomCell}>
                   <Text style={[styles.priceText, { fontSize: u(18, sx) }]}>
-                    {line.price != null && line.price > 0 ? (
-                      <>
-                        <Text style={styles.priceDollar}>$</Text>
-                        {(line.price * line.quantity).toFixed(2)}
-                      </>
-                    ) : (
-                      '—'
-                    )}
+                    <Text style={styles.priceDollar}>$</Text>
+                    {((line.price ?? 0) * line.quantity).toFixed(2)}
                   </Text>
                 </View>
                 <View style={styles.cardBottomVsep} />
@@ -652,7 +657,7 @@ export default function ShoppingCartView({
         <View style={styles.totalRow}>
           <Text style={[styles.totalLabel, { fontSize: u(16, sx), letterSpacing: 1 }]}>TOTAL</Text>
           <Text style={[styles.totalAmount, { fontSize: u(18, sx) }]}>
-            {totalAmount != null ? `$${totalAmount.toFixed(2)}` : '—'}
+            ${(totalAmount ?? 0).toFixed(2)}
           </Text>
         </View>
         <View style={{ width: contentW, height: u(55, sx), marginTop: u(14, sx) }}>

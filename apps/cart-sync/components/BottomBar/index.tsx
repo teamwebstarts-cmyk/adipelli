@@ -28,7 +28,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
   const isLoadingCartCountRef = useRef(false);
   const lastCartCountRef = useRef<number | null>(null);
-  const loadCartCountTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const loadCartCountTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
     ['home', 'inventory', 'cart', 'purchase-history', 'profile'].reduce((acc, id) => {
       acc[id] = new Animated.Value(1);
@@ -38,6 +38,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
 
   const { user, store } = useAuth();
   const userStoreRef = useRef<{ userId?: string; storeId?: string }>({});
+  const currentRoute = state.routes[state.index]?.name;
 
   // Update ref when user/store changes
   useEffect(() => {
@@ -232,6 +233,10 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
       ]).start();
     });
   };
+
+  if (currentRoute === 'store-setup') {
+    return null;
+  }
 
   return (
     <>

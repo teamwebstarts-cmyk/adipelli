@@ -112,6 +112,8 @@ type Props = {
   onSetAvailable: (id: string) => void;
   onSetNotAvailable: (id: string) => void;
   onUpdateTakenQuantity: (id: string, delta: number) => void;
+  onPressNotifications?: () => void;
+  notificationCount?: number;
 };
 
 export default function ShoppingModeView({
@@ -125,6 +127,8 @@ export default function ShoppingModeView({
   onSetAvailable,
   onSetNotAvailable,
   onUpdateTakenQuantity,
+  onPressNotifications,
+  notificationCount = 0,
 }: Props) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -215,12 +219,18 @@ export default function ShoppingModeView({
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Notifications, 2 new"
+                  accessibilityLabel={
+                    notificationCount > 0
+                      ? `Notifications, ${notificationCount} new`
+                      : 'Notifications'
+                  }
                   style={[styles.bellHit, { marginTop: u(4, sx) }]}
                   hitSlop={6}
+                  onPress={onPressNotifications}
                 >
                   <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
                     <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
+                    {notificationCount > 0 ? (
                     <View
                       style={[
                         styles.bellBadgeOverlay,
@@ -243,9 +253,10 @@ export default function ShoppingModeView({
                           },
                         ]}
                       >
-                        2
+                        {notificationCount > 99 ? '99+' : String(notificationCount)}
                       </Text>
                     </View>
+                    ) : null}
                   </View>
                 </Pressable>
               </View>
@@ -573,14 +584,8 @@ export default function ShoppingModeView({
                     <View style={styles.modeBottomVsep} />
                     <View style={styles.modeBottomHalf}>
                       <Text style={[styles.modePrice, { fontSize: u(18, sx) }]}>
-                        {line.price != null && line.price > 0 ? (
-                          <>
-                            <Text style={styles.modePriceDollar}>$</Text>
-                            {(line.price * line.takenQuantity).toFixed(2)}
-                          </>
-                        ) : (
-                          '—'
-                        )}
+                        <Text style={styles.modePriceDollar}>$</Text>
+                        {((line.price ?? 0) * line.takenQuantity).toFixed(2)}
                       </Text>
                     </View>
                   </View>

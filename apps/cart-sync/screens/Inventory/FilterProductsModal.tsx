@@ -63,6 +63,8 @@ type Props = {
   appliedCategory: string;
   appliedStatus: string;
   onApply: (next: InventoryFilterApply) => void;
+  /** When false, only category chips are shown (e.g. Self Cart catalog). */
+  showStatusSection?: boolean;
 };
 
 function Chip({
@@ -151,6 +153,7 @@ export default function FilterProductsModal({
   appliedCategory,
   appliedStatus,
   onApply,
+  showStatusSection = true,
 }: Props) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -256,20 +259,24 @@ export default function FilterProductsModal({
                 ))}
               </View>
 
-              <Text style={[styles.sectionLabel, { fontSize: u(18, sx), marginTop: u(24, sx) }]}>
-                Status
-              </Text>
-              <View style={[styles.chipWrap, { marginTop: u(12, sx), gap: u(10, sx) }]}>
-                {statusOptions.map((opt) => (
-                  <Chip
-                    key={opt}
-                    label={chipLabelFor(opt)}
-                    selected={draftStatus === opt}
-                    onPress={() => setDraftStatus(opt)}
-                    sx={sx}
-                  />
-                ))}
-              </View>
+              {showStatusSection ? (
+                <>
+                  <Text style={[styles.sectionLabel, { fontSize: u(18, sx), marginTop: u(24, sx) }]}>
+                    Status
+                  </Text>
+                  <View style={[styles.chipWrap, { marginTop: u(12, sx), gap: u(10, sx) }]}>
+                    {statusOptions.map((opt) => (
+                      <Chip
+                        key={opt}
+                        label={chipLabelFor(opt)}
+                        selected={draftStatus === opt}
+                        onPress={() => setDraftStatus(opt)}
+                        sx={sx}
+                      />
+                    ))}
+                  </View>
+                </>
+              ) : null}
             </ScrollView>
 
             <View
@@ -287,7 +294,9 @@ export default function FilterProductsModal({
                 accessibilityLabel="Reset filters"
                 onPress={() => {
                   setDraftCategory(defaultCategory);
-                  setDraftStatus(defaultStatus);
+                  if (showStatusSection) {
+                    setDraftStatus(defaultStatus);
+                  }
                 }}
                 style={[
                   styles.resetBtn,
@@ -312,7 +321,10 @@ export default function FilterProductsModal({
                 accessibilityRole="button"
                 accessibilityLabel="Apply filters"
                 onPress={() => {
-                  onApply({ category: draftCategory, status: draftStatus });
+                  onApply({
+                    category: draftCategory,
+                    status: showStatusSection ? draftStatus : 'All',
+                  });
                   onRequestClose();
                 }}
                 style={[

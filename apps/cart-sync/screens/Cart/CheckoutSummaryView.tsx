@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Platform,
@@ -90,15 +90,21 @@ export type CheckoutSummaryLine = {
   imageUri?: string | null;
 };
 
+export type CheckoutSummaryListFilter = 'available' | 'not_available' | 'forgotten';
+
 type Props = {
   onBack: () => void;
   availableCount: number;
   notAvailableCount: number;
   forgottenCount: number;
+  availableItems: CheckoutSummaryLine[];
+  notAvailableItems: CheckoutSummaryLine[];
   forgottenItems: CheckoutSummaryLine[];
   onReorder: () => void;
   onSaveHistory: () => void;
   isSaving?: boolean;
+  onPressNotifications?: () => void;
+  notificationCount?: number;
 };
 
 type MiniStatKind = 'available' | 'not_available' | 'forgotten';
@@ -204,20 +210,59 @@ function MiniStatCard({
   );
 }
 
+const FILTER_LABEL: Record<CheckoutSummaryListFilter, string> = {
+  available: 'Available',
+  not_available: 'Not Available',
+  forgotten: 'Forgotten',
+};
+
 export default function CheckoutSummaryView({
   onBack,
   availableCount,
   notAvailableCount,
   forgottenCount,
+  availableItems,
+  notAvailableItems,
   forgottenItems,
   onReorder,
   onSaveHistory,
   isSaving,
+  onPressNotifications,
+  notificationCount = 0,
 }: Props) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const [reorderModalOpen, setReorderModalOpen] = useState(false);
+  const [listDropdownOpen, setListDropdownOpen] = useState(false);
+
+  const defaultListFilter = useMemo((): CheckoutSummaryListFilter => {
+    if (availableCount > 0) return 'available';
+    if (notAvailableCount > 0) return 'not_available';
+    return 'forgotten';
+  }, [availableCount, notAvailableCount, forgottenCount]);
+
+  const [listFilter, setListFilter] = useState<CheckoutSummaryListFilter>(defaultListFilter);
+
+  useEffect(() => {
+    setListFilter(defaultListFilter);
+  }, [defaultListFilter]);
+
+  const visibleLines = useMemo(() => {
+    if (listFilter === 'available') return availableItems;
+    if (listFilter === 'not_available') return notAvailableItems;
+    return forgottenItems;
+  }, [listFilter, availableItems, notAvailableItems, forgottenItems]);
+
+  const filterOptions = useMemo(
+    () =>
+      [
+        { key: 'available' as const, label: FILTER_LABEL.available, count: availableCount },
+        { key: 'not_available' as const, label: FILTER_LABEL.not_available, count: notAvailableCount },
+        { key: 'forgotten' as const, label: FILTER_LABEL.forgotten, count: forgottenCount },
+      ] as const,
+    [availableCount, notAvailableCount, forgottenCount],
+  );
 
   const contentW = u(385, sx);
   const insetX = u(22.03, sx);
@@ -293,12 +338,18 @@ export default function CheckoutSummaryView({
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Notifications, 2 new"
+                  accessibilityLabel={
+                    notificationCount > 0
+                      ? `Notifications, ${notificationCount} new`
+                      : 'Notifications'
+                  }
                   style={[styles.bellHit, { marginTop: u(4, sx) }]}
                   hitSlop={6}
+                  onPress={onPressNotifications}
                 >
                   <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
                     <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
+                    {notificationCount > 0 ? (
                     <View
                       style={[
                         styles.bellBadgeOverlay,
@@ -321,9 +372,10 @@ export default function CheckoutSummaryView({
                           },
                         ]}
                       >
-                        2
+                        {notificationCount > 99 ? '99+' : String(notificationCount)}
                       </Text>
                     </View>
+                    ) : null}
                   </View>
                 </Pressable>
               </View>
@@ -353,6 +405,7 @@ export default function CheckoutSummaryView({
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={() => setListDropdownOpen(false)}
       >
         <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
           <Image
@@ -364,71 +417,186 @@ export default function CheckoutSummaryView({
         </View>
 
         <View style={{ paddingHorizontal: insetX, marginTop: u(20, sx) }}>
-          <Text style={[styles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginBottom: u(14, sx) }]}>
-            Forgotten Items
+          <Text style={[styles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginBottom: u(10, sx) }]}>
+            Items
           </Text>
 
-          {forgottenItems.map((line, idx) => (
-            <View
-              key={line.id}
+          <View style={{ marginBottom: u(14, sx), zIndex: 20, elevation: 20 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: listDropdownOpen }}
+              accessibilityLabel={`Filter items, ${FILTER_LABEL[listFilter]}`}
+              onPress={() => setListDropdownOpen((o) => !o)}
               style={[
-                styles.lineCard,
+                styles.dropdownTrigger,
                 {
                   width: contentW,
-                  minHeight: u(81, sx),
+                  minHeight: u(48, sx),
                   borderRadius: u(10, sx),
-                  marginBottom: idx < forgottenItems.length - 1 ? u(10, sx) : 0,
-                  borderColor: C.cardBorder,
                   paddingVertical: u(12, sx),
-                  paddingHorizontal: u(12, sx),
+                  paddingHorizontal: u(14, sx),
+                  borderColor: C.cardBorder,
                 },
                 cardShadow(),
               ]}
             >
-              <View style={styles.lineRow}>
-                <View
-                  style={[
-                    styles.thumbWell,
-                    {
-                      width: u(60, sx),
-                      height: u(60, sx),
-                      borderRadius: u(10, sx),
-                    },
-                  ]}
-                >
-                  <Image
-                    source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
-                    style={{ width: cardThumbSize, height: cardThumbSize, borderRadius: u(6, sx) }}
-                    resizeMode="cover"
-                  />
-                </View>
-                <View style={[styles.lineTextCol, { marginLeft: u(12, sx) }]}>
-                  <Text
-                    style={[styles.lineTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}
-                    numberOfLines={2}
-                  >
-                    {line.title}
+              <Text
+                style={[styles.dropdownTriggerLabel, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}
+                numberOfLines={1}
+              >
+                {FILTER_LABEL[listFilter]}
+              </Text>
+              <Ionicons
+                name={listDropdownOpen ? 'chevron-up' : 'chevron-down'}
+                size={Math.round(u(22, sx))}
+                color={C.bodyText}
+              />
+            </Pressable>
+
+            {listDropdownOpen ? (
+              <View
+                style={[
+                  styles.dropdownPanel,
+                  {
+                    width: contentW,
+                    marginTop: u(8, sx),
+                    borderRadius: u(10, sx),
+                    borderColor: C.cardBorder,
+                    paddingVertical: u(4, sx),
+                  },
+                  cardShadow(),
+                ]}
+              >
+                {filterOptions.map((opt, i) => {
+                  const selected = listFilter === opt.key;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => {
+                        setListFilter(opt.key);
+                        setListDropdownOpen(false);
+                      }}
+                      style={[
+                        styles.dropdownOption,
+                        {
+                          paddingVertical: u(12, sx),
+                          paddingHorizontal: u(14, sx),
+                          backgroundColor: selected ? 'rgba(8,59,48,0.06)' : 'transparent',
+                          borderBottomWidth: i < filterOptions.length - 1 ? StyleSheet.hairlineWidth : 0,
+                          borderBottomColor: 'rgba(0,0,0,0.06)',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.dropdownOptionLabel,
+                          { fontSize: u(14, sx), lineHeight: u(20, sx) },
+                          selected && styles.dropdownOptionLabelSelected,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {opt.label}
+                      </Text>
+                      <Text style={[styles.dropdownOptionCount, { fontSize: u(12, sx), lineHeight: u(18, sx) }]}>
+                        {opt.count}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+
+          {visibleLines.length === 0 ? (
+            <Text style={[styles.emptyListHint, { fontSize: u(14, sx), lineHeight: u(22, sx), marginBottom: u(12, sx) }]}>
+              No items in this category.
+            </Text>
+          ) : null}
+
+          {visibleLines.map((line, idx) => {
+            const pill =
+              listFilter === 'available' ? (
+                <View style={styles.statusPillAvailable}>
+                  <View style={[styles.statusDotAvailable, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
+                  <Text style={[styles.statusTextAvailable, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
+                    Collected
                   </Text>
-                  <View style={[styles.metaRow, { marginTop: u(8, sx), columnGap: u(12, sx) }]}>
-                    <Text style={[styles.lineCategory, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
-                      {line.category}
+                </View>
+              ) : listFilter === 'not_available' ? (
+                <View style={styles.statusPillNotAvail}>
+                  <View style={[styles.statusDotNotAvail, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
+                  <Text style={[styles.statusTextNotAvail, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
+                    Not Available
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.statusPill}>
+                  <View style={[styles.statusDot, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
+                  <Text style={[styles.statusText, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
+                    Not Collected
+                  </Text>
+                </View>
+              );
+
+            return (
+              <View
+                key={line.id}
+                style={[
+                  styles.lineCard,
+                  {
+                    width: contentW,
+                    minHeight: u(81, sx),
+                    borderRadius: u(10, sx),
+                    marginBottom: idx < visibleLines.length - 1 ? u(10, sx) : 0,
+                    borderColor: C.cardBorder,
+                    paddingVertical: u(12, sx),
+                    paddingHorizontal: u(12, sx),
+                  },
+                  cardShadow(),
+                ]}
+              >
+                <View style={styles.lineRow}>
+                  <View
+                    style={[
+                      styles.thumbWell,
+                      {
+                        width: u(60, sx),
+                        height: u(60, sx),
+                        borderRadius: u(10, sx),
+                      },
+                    ]}
+                  >
+                    <Image
+                      source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
+                      style={{ width: cardThumbSize, height: cardThumbSize, borderRadius: u(6, sx) }}
+                      resizeMode="cover"
+                    />
+                  </View>
+                  <View style={[styles.lineTextCol, { marginLeft: u(12, sx) }]}>
+                    <Text
+                      style={[styles.lineTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}
+                      numberOfLines={2}
+                    >
+                      {line.title}
                     </Text>
-                    {line.unitsLabel ? (
-                      <Text style={[styles.lineUnits, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
-                        {line.unitsLabel}
+                    <View style={[styles.metaRow, { marginTop: u(8, sx), columnGap: u(12, sx) }]}>
+                      <Text style={[styles.lineCategory, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
+                        {line.category}
                       </Text>
-                    ) : null}
-                    <View style={styles.statusPill}>
-                      <View style={[styles.statusDot, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
-                      <Text style={[styles.statusText, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
-                        Not Collected
-                      </Text>
+                      {line.unitsLabel ? (
+                        <Text style={[styles.lineUnits, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
+                          {line.unitsLabel}
+                        </Text>
+                      ) : null}
+                      {pill}
                     </View>
                   </View>
                 </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
 
@@ -576,6 +744,20 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   sectionTitle: { fontFamily: 'Parkinsans_600SemiBold', color: C.primaryText },
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: C.screenBg,
+    borderWidth: 1,
+  },
+  dropdownTriggerLabel: { fontFamily: 'Parkinsans_500Medium', color: C.primaryText, flex: 1, marginRight: 8 },
+  dropdownPanel: { backgroundColor: C.screenBg, borderWidth: 1, overflow: 'hidden' },
+  dropdownOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  dropdownOptionLabel: { fontFamily: 'Parkinsans_400Regular', color: C.bodyText, flex: 1, marginRight: 8 },
+  dropdownOptionLabelSelected: { fontFamily: 'Parkinsans_500Medium', color: C.primaryText },
+  dropdownOptionCount: { fontFamily: 'Parkinsans_500Medium', color: C.muted, fontVariant: ['tabular-nums'] },
+  emptyListHint: { fontFamily: 'Parkinsans_400Regular', color: C.muted },
   lineCard: { backgroundColor: C.screenBg, borderWidth: 1 },
   lineRow: { flexDirection: 'row', alignItems: 'center' },
   thumbWell: {
@@ -593,6 +775,12 @@ const styles = StyleSheet.create({
   statusPill: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   statusDot: { backgroundColor: C.notCollected },
   statusText: { fontFamily: 'Parkinsans_500Medium', color: C.notCollected },
+  statusPillAvailable: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
+  statusDotAvailable: { backgroundColor: C.inStock },
+  statusTextAvailable: { fontFamily: 'Parkinsans_500Medium', color: C.inStock },
+  statusPillNotAvail: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
+  statusDotNotAvail: { backgroundColor: C.notAvailRed },
+  statusTextNotAvail: { fontFamily: 'Parkinsans_500Medium', color: C.notAvailRed },
   footer: {
     position: 'absolute',
     left: 0,

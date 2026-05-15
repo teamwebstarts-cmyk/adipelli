@@ -147,6 +147,8 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const heroPadBelowCurve = u(10, sx);
   const headerBgClipW = u(230, sx);
   const navInset = bottomNavContentInset(sx, insets.bottom);
+  const bodyGradH = screenW * (1040 / FIGMA_W);
+  const bodySectionTop = curveTop + curveH + heroPadBelowCurve;
 
   const bannerScrollRef = useRef<ScrollView>(null);
   const [bannerIndex, setBannerIndex] = useState(0);
@@ -166,12 +168,24 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: u(48, sx) + navInset }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: u(48, sx) + navInset, minHeight: bodyGradH }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#04c129']} tintColor="#04c129" progressBackgroundColor="#FFFFFF" />
         }
       >
+        <View
+          style={[styles.bodyDecorAnchor, { top: bodySectionTop }]}
+          pointerEvents="none"
+        >
+          <Image
+            source={BODY_GRAD}
+            style={{ width: screenW, height: bodyGradH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </View>
+
         <View style={{ width: screenW, overflow: 'visible' }}>
           <View
             style={{
@@ -356,7 +370,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                 top: headerGradH,
                 width: screenW,
                 height: Math.max(0, curveTop + curveH - headerGradH) + heroPadBelowCurve,
-                backgroundColor: C.screenBg,
+                backgroundColor: 'transparent',
                 zIndex: 1,
               }}
             />
@@ -408,6 +422,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
           </View>
         </View>
 
+        <View style={{ zIndex: 1 }}>
         <View style={[styles.statRow, { paddingHorizontal: statRowPadX, marginTop: u(4, sx), gap: statGap }]}>
           <Pressable
             accessibilityRole="button"
@@ -522,6 +537,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
             ))}
           </ScrollView>
         )}
+        </View>
 
       </ScrollView>
     </View>
@@ -578,7 +594,7 @@ function StatTile({
   );
 }
 
-const FigmaProductCard = memo(function FigmaProductCard({
+export const FigmaProductCard = memo(function FigmaProductCard({
   sx,
   product,
   cardW,
@@ -893,10 +909,6 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
                   label="Total Units"
                 />
               </View>
-
-              <View style={{ alignItems: 'center', width: '100%', marginTop: u(28, sx) }}>
-                <View style={{ width: u(148, sx), height: u(6, sx), borderRadius: u(100, sx), backgroundColor: '#ffffff', opacity: 0.95 }} />
-              </View>
             </>
           )}
         </View>
@@ -968,8 +980,9 @@ function CountsTile({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
+  scrollContent: { flexGrow: 1, position: 'relative' },
+  bodyDecorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 0 },
   headerGradient: { position: 'absolute', top: 0, left: 0 },
   headerContent: { zIndex: 8, width: '100%', position: 'absolute', left: 0, right: 0, top: 0 },
   greetingRow: { flexDirection: 'row', alignItems: 'center' },
@@ -1017,7 +1030,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: -4,
     right: -4,
-    backgroundColor: '#EF4444',
+    backgroundColor: C.accentYellow,
     borderRadius: 10,
     minWidth: 18,
     height: 18,
@@ -1025,9 +1038,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 4,
     borderWidth: 2,
-    borderColor: C.headerGreen,
+    borderColor: '#686616',
   },
-  bellBadgeText: { color: '#fff', fontSize: 9, fontWeight: '800' },
+  bellBadgeText: { color: C.primaryText, fontSize: 9, fontWeight: '800' },
 });
 
 const mStyles = StyleSheet.create({

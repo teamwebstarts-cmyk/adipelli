@@ -10,6 +10,7 @@ import {
   Dimensions,
   ActivityIndicator,
 } from 'react-native';
+import FigmaBottomSheetModal, { type FigmaSheetAction } from '../FigmaBottomSheetModal';
 
 const { width } = Dimensions.get('window');
 
@@ -189,89 +190,39 @@ const Alert: React.FC<{
   config: AlertConfig | null;
   onClose: () => void;
 }> = ({ config, onClose }) => {
-  const [scaleAnim] = useState(new Animated.Value(0.8));
-  const [fadeAnim] = useState(new Animated.Value(0));
-
-  React.useEffect(() => {
-    if (config) {
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          tension: 50,
-          friction: 7,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }
-  }, [config]);
-
   if (!config) return null;
 
-  const getIconAndColor = () => {
-    switch (config.type) {
-      case 'success':
-        return { icon: '✓', color: '#10B981', bg: '#D1FAE5' };
-      case 'error':
-        return { icon: '✕', color: '#EF4444', bg: '#FEE2E2' };
-      case 'warning':
-        return { icon: '⚠', color: '#F59E0B', bg: '#FEF3C7' };
-      default:
-        return { icon: 'ℹ', color: '#3B82F6', bg: '#DBEAFE' };
-    }
-  };
-
-  const { icon, color, bg } = getIconAndColor();
+  const actions: FigmaSheetAction[] =
+    config.buttons && config.buttons.length > 0
+      ? config.buttons.map((button) => ({
+          label: button.text.toUpperCase(),
+          variant:
+            button.style === 'danger'
+              ? 'danger'
+              : button.style === 'primary'
+                ? 'primary'
+                : 'outline',
+          onPress: () => {
+            button.onPress?.();
+            onClose();
+          },
+        }))
+      : [
+          {
+            label: 'OK',
+            variant: config.type === 'error' ? 'danger' : 'primary',
+            onPress: onClose,
+          },
+        ];
 
   return (
-    <Modal transparent visible={!!config} animationType="none">
-      <Animated.View style={[styles.modalOverlay, { opacity: fadeAnim }]}>
-        <Animated.View
-          style={[
-            styles.alertContainer,
-            { transform: [{ scale: scaleAnim }] },
-          ]}
-        >
-          <View style={[styles.alertIcon, { backgroundColor: bg }]}>
-            <Text style={[styles.alertIconText, { color }]}>{icon}</Text>
-          </View>
-
-          <Text style={styles.alertTitle}>{config.title}</Text>
-          <Text style={styles.alertMessage}>{config.message}</Text>
-
-          <View style={styles.alertButtons}>
-            {config.buttons?.map((button, index) => (
-              <TouchableOpacity
-                key={index}
-                onPress={() => {
-                  button.onPress?.();
-                  onClose();
-                }}
-                style={[
-                  styles.alertButton,
-                  button.style === 'primary' && styles.primaryButton,
-                  button.style === 'danger' && styles.dangerButton,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.alertButtonText,
-                    button.style === 'primary' && styles.primaryButtonText,
-                    button.style === 'danger' && styles.dangerButtonText,
-                  ]}
-                >
-                  {button.text}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Animated.View>
-      </Animated.View>
-    </Modal>
+    <FigmaBottomSheetModal
+      visible={!!config}
+      onRequestClose={onClose}
+      title={config.title}
+      message={config.message}
+      actions={actions}
+    />
   );
 };
 

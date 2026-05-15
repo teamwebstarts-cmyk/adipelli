@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef, memo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   View,
@@ -11,7 +11,6 @@ import {
   Alert,
   Dimensions,
   StyleSheet,
-  Image,
   Platform,
 } from 'react-native';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
@@ -28,17 +27,10 @@ import {
   TrendingDown,
   Tag,
   ArrowUpRight,
-  X,
-  MoreVertical,
-  Plus,
-  Star,
-  Zap,
-  Sparkles,
   Store,
   ArrowRight,
   Clock,
 } from 'lucide-react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../../types/navigation";
 
@@ -59,9 +51,9 @@ import { useSession } from '../../contexts/SessionContext';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
-import { SettingsFlowHeader } from '../../components/SettingsFlowHeader';
-import { styles } from './styles';
 import { DashboardFigmaMainScroll, MarginProfitFigmaScreen } from './DashboardFigmaUI';
+import { AllNewProductsFigmaScreen } from './AllNewProductsFigmaScreen';
+import { styles } from './styles';
 import {
   storeNotFoundTitleStyle,
   storeNotFoundSubtitleStyle,
@@ -76,105 +68,6 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 const isSmallScreen = SCREEN_WIDTH < 375;
 const isShortScreen = SCREEN_HEIGHT < 700;
 const isLargeScreen = SCREEN_WIDTH > 414;
-const CARD_WIDTH = (SCREEN_WIDTH - (isSmallScreen ? 40 : 48)) / 2;
-
-// Memoized product image to prevent re-renders and image reloads
-const ProductImage = memo(({ imageUri, containerStyle }: { imageUri: string | null; containerStyle: any }) => {
-  if (!imageUri) return null;
-  return (
-    <View style={containerStyle}>
-      <Image
-        source={{ uri: imageUri }}
-        style={{ width: '100%', height: '100%', borderRadius: isSmallScreen ? 16 : 18 }}
-        resizeMode="contain"
-      />
-    </View>
-  );
-});
-
-const ProductCard = memo(({
-  product,
-  onAddToInventory,
-  onAddToCart,
-  isAddingProduct,
-  onViewDetails,
-}: {
-  product: IProduct;
-  onAddToInventory: (product: IProduct) => void;
-  onAddToCart: (product: IProduct) => void;
-  isAddingProduct: boolean;
-  onViewDetails?: (product: IProduct) => void;
-}) => {
-  const imageUri = product.images && Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
-  return (
-    <View style={[allNewProductsStyles.productCard, { width: CARD_WIDTH }]}>
-      {product.tags && product.tags.includes('new') && (
-        <View style={allNewProductsStyles.newBadge}>
-          <Sparkles size={9} color="#FFFFFF" strokeWidth={2.5} />
-          <Text style={allNewProductsStyles.newBadgeText}>NEW</Text>
-        </View>
-      )}
-
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => onViewDetails && onViewDetails(product)}
-      >
-        {imageUri ? (
-          <ProductImage imageUri={imageUri} containerStyle={allNewProductsStyles.productIconContainer} />
-        ) : (
-          <LinearGradient
-            colors={['#f0fdf4', '#dcfce7', '#bbf7d0']}
-            style={allNewProductsStyles.productIconContainer}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <View style={allNewProductsStyles.productIconGlow} />
-            <Feather name="box" size={isSmallScreen ? 28 : 32} color="#15803d" strokeWidth={2} />
-          </LinearGradient>
-        )}
-
-        <View style={allNewProductsStyles.cardContent}>
-          <Text style={allNewProductsStyles.productTitle} numberOfLines={2}>
-            {product.name || 'Unnamed Product'}
-          </Text>
-          <View style={allNewProductsStyles.productMeta}>
-            <View style={allNewProductsStyles.categoryBadge}>
-              <Tag size={10} color="#15803d" strokeWidth={2.5} />
-              <Text style={allNewProductsStyles.categoryText} numberOfLines={1}>
-                {(product.category || 'Uncategorized').replace(/_/g, ' ')}
-              </Text>
-            </View>
-            {product.brand && (
-              <Text style={allNewProductsStyles.productBrand} numberOfLines={1}>
-                {product.brand}
-              </Text>
-            )}
-          </View>
-        </View>
-      </TouchableOpacity>
-
-      <View style={allNewProductsStyles.buttonGroup}>
-        <TouchableOpacity
-          style={allNewProductsStyles.inventoryButton}
-          activeOpacity={0.7}
-          onPress={() => onAddToInventory(product)}
-          disabled={isAddingProduct}
-        >
-          <Text style={allNewProductsStyles.buttonText}>Add to Inventory</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={allNewProductsStyles.cartButton}
-          activeOpacity={0.7}
-          onPress={() => onAddToCart(product)}
-          disabled={isAddingProduct}
-        >
-          <Text style={allNewProductsStyles.cartButtonText}>Add to Cart</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-});
 
 const AllNewProductsModalContent = ({
   products,
@@ -192,9 +85,7 @@ const AllNewProductsModalContent = ({
   onViewDetails?: (product: IProduct) => void;
 }) => {
   const modalFeedback = useFeedback();
-  const allProductsInsets = useSafeAreaInsets();
 
-  // Local handlers that use modal's feedback system
   const handleAddToInventoryLocal = useCallback(async (product: IProduct) => {
     try {
       // Call parent handler with suppressFeedback flag
@@ -218,55 +109,17 @@ const AllNewProductsModalContent = ({
   }, [onAddToCart, modalFeedback]);
 
   return (
-    <SafeAreaView style={allNewProductsStyles.container} edges={['bottom', 'left', 'right']}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      <SettingsFlowHeader
-        title="All New Products"
-        subtitle={`${products.length} fresh items added today`}
-        onPressBack={onClose}
-        headerStyle={{
-          paddingTop: allProductsInsets.top + (isSmallScreen ? 8 : 10),
-        }}
+    <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
+      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
+      <AllNewProductsFigmaScreen
+        products={products}
+        onBack={onClose}
+        onAddToInventory={handleAddToInventoryLocal}
+        onAddToCart={handleAddToCartLocal}
+        isAddingProduct={isAddingProduct}
+        onViewDetails={onViewDetails}
       />
-
-      <ScrollView
-        style={allNewProductsStyles.scrollView}
-        contentContainerStyle={allNewProductsStyles.productsContainer}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        nestedScrollEnabled={true}
-      >
-        {products.length === 0 ? (
-          <View style={allNewProductsStyles.emptyState}>
-            <LinearGradient
-              colors={['#dcfce7', '#bbf7d0']}
-              style={allNewProductsStyles.emptyIconContainer}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-            >
-              <Package size={40} color="#15803d" strokeWidth={1.5} />
-            </LinearGradient>
-            <Text style={allNewProductsStyles.emptyStateTitle}>No new products available</Text>
-            <Text style={allNewProductsStyles.emptyStateText}>
-              Check back later for fresh additions to our catalog
-            </Text>
-          </View>
-        ) : (
-          <View style={allNewProductsStyles.productsGrid}>
-            {products.map((product) => (
-              <ProductCard
-                key={product._id}
-                product={product}
-                onAddToInventory={handleAddToInventoryLocal}
-                onAddToCart={handleAddToCartLocal}
-                isAddingProduct={isAddingProduct}
-                onViewDetails={onViewDetails}
-              />
-            ))}
-          </View>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -287,195 +140,6 @@ const AllNewProductsModal = (props: {
     </View>
   );
 };
-
-const allNewProductsStyles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  scrollView: {
-    flex: 1,
-  },
-  productsContainer: {
-    flexGrow: 1,
-    padding: isSmallScreen ? 12 : 16,
-    paddingTop: 20,
-    paddingBottom: 28,
-  },
-  productsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: isSmallScreen ? 10 : 14,
-  },
-  productCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: isSmallScreen ? 12 : 15,
-    shadowColor: '#15803d',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1.5,
-    borderColor: '#F3F4F6',
-    position: 'relative',
-  },
-  newBadge: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    backgroundColor: '#10B981',
-    paddingHorizontal: isSmallScreen ? 8 : 10,
-    paddingVertical: isSmallScreen ? 4 : 6,
-    borderRadius: 10,
-    zIndex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.4)',
-    shadowColor: '#10B981',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  newBadgeText: {
-    color: '#FFFFFF',
-    fontSize: isSmallScreen ? 8 : 9,
-    fontWeight: '900',
-    letterSpacing: 0.8,
-  },
-  productIconContainer: {
-    width: '100%',
-    height: isSmallScreen ? 100 : 115,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 14,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  productIconGlow: {
-    position: 'absolute',
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: 'rgba(139, 92, 246, 0.2)',
-    top: '50%',
-    left: '50%',
-    transform: [{ translateX: -30 }, { translateY: -30 }],
-  },
-  cardContent: {
-    marginBottom: 14,
-    minHeight: isSmallScreen ? 52 : 62,
-  },
-  productTitle: {
-    fontSize: isSmallScreen ? 13 : 14,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 10,
-    lineHeight: isSmallScreen ? 18 : 20,
-    letterSpacing: -0.2,
-  },
-  productMeta: {
-    gap: 8,
-  },
-  categoryBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: '#dcfce7',
-    paddingHorizontal: isSmallScreen ? 8 : 10,
-    paddingVertical: isSmallScreen ? 4 : 6,
-    borderRadius: 8,
-    gap: 5,
-    borderWidth: 1,
-    borderColor: '#bbf7d0',
-  },
-  categoryText: {
-    fontSize: isSmallScreen ? 10 : 11,
-    color: '#15803d',
-    fontWeight: '700',
-  },
-  productBrand: {
-    fontSize: isSmallScreen ? 11 : 12,
-    color: '#6B7280',
-    fontWeight: '600',
-  },
-  buttonGroup: {
-    gap: isSmallScreen ? 7 : 9,
-  },
-  inventoryButton: {
-    backgroundColor: '#166534',
-    paddingVertical: isSmallScreen ? 9 : 11,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#166534',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontSize: isSmallScreen ? 12 : 13,
-    fontWeight: '700',
-    letterSpacing: 0.1,
-  },
-  cartButton: {
-    backgroundColor: '#FFFFFF',
-    paddingVertical: isSmallScreen ? 9 : 11,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  cartButtonText: {
-    color: '#6B7280',
-    fontSize: isSmallScreen ? 12 : 13,
-    fontWeight: '700',
-  },
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: isSmallScreen ? 80 : 100,
-    paddingHorizontal: 24,
-  },
-  emptyIconContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-    shadowColor: '#15803d',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 4,
-  },
-  emptyStateTitle: {
-    fontSize: isSmallScreen ? 16 : 18,
-    color: '#111827',
-    marginTop: 8,
-    fontWeight: '700',
-    textAlign: 'center',
-    letterSpacing: -0.3,
-  },
-  emptyStateText: {
-    fontSize: isSmallScreen ? 13 : 14,
-    color: '#6B7280',
-    marginTop: 8,
-    fontWeight: '500',
-    textAlign: 'center',
-    lineHeight: isSmallScreen ? 18 : 20,
-  },
-});
 
 type BannerItem = { id: string; imageUrl: string; link?: string };
 
@@ -1187,7 +851,7 @@ export default function SellerDashboard() {
   const marginSummary = marginQuery.data;
   const totalInventoryValue =
     marginQuery.isError
-      ? '—'
+      ? formatUsd(0)
       : marginQuery.isLoading && !marginSummary
         ? '…'
         : formatUsd(marginSummary?.totalInventoryValue ?? 0);
@@ -1642,12 +1306,12 @@ export default function SellerDashboard() {
             isLoading={Boolean(marginQuery.isLoading && !marginSummary)}
             isError={Boolean(marginQuery.isError)}
             onRetry={() => marginQuery.refetch()}
-            potentialProfit={marginSummary ? formatUsd(marginSummary.potentialGrossProfit) : '—'}
-            avgMarginPct={marginSummary ? `${Math.round(marginSummary.averageMarginPercent ?? 0)}%` : '—'}
-            costTotal={marginSummary ? formatUsd(marginSummary.totalValueCostPrice) : '—'}
-            sellingTotal={marginSummary ? formatUsd(marginSummary.totalValueSellingPrice) : '—'}
-            totalSku={marginSummary ? String(marginSummary.totalSku) : '—'}
-            totalUnits={marginSummary ? String(marginSummary.totalUnits) : '—'}
+            potentialProfit={marginSummary ? formatUsd(marginSummary.potentialGrossProfit) : formatUsd(0)}
+            avgMarginPct={marginSummary ? `${Math.round(marginSummary.averageMarginPercent ?? 0)}%` : '0%'}
+            costTotal={marginSummary ? formatUsd(marginSummary.totalValueCostPrice) : formatUsd(0)}
+            sellingTotal={marginSummary ? formatUsd(marginSummary.totalValueSellingPrice) : formatUsd(0)}
+            totalSku={marginSummary ? String(marginSummary.totalSku) : '0'}
+            totalUnits={marginSummary ? String(marginSummary.totalUnits) : '0'}
           />
         </View>
       </Modal>

@@ -14,7 +14,7 @@ import {
   pendingApprovalScrollContent,
 } from '../../styles/pendingApprovalEmptyState';
 import { LinearGradient } from 'expo-linear-gradient';
-import { cartService, inventoryService, purchaseService, productService, storeProductConfigService } from '../../services';
+import { cartService, inventoryService, purchaseService, productService, storeProductConfigService, notificationService } from '../../services';
 import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { InventoryStatus } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
@@ -28,6 +28,7 @@ import { UPCScannerModal } from '../../components/UPCScannerModal';
 import { useSession } from '../../contexts/SessionContext';
 import { UserRole } from '@adipeli/shared-types/src/user';
 import SelfCartView, { type SelfCartProductRow } from './SelfCartView';
+import FilterProductsModal from '../Inventory/FilterProductsModal';
 import ShoppingCartView from './ShoppingCartView';
 import ShoppingModeView, { type ShoppingModeItem } from './ShoppingModeView';
 import CheckoutSummaryView, { type CheckoutSummaryLine } from './CheckoutSummaryView';
@@ -49,7 +50,7 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
   const isOutOfStock = item.status === 'out_of_stock' || item.stock === 0;
   const isLowStock = item.stock && item.stock > 0 && item.stock <= 10;
   const priceNumber = typeof item.price === 'number' ? item.price : parseFloat(String(item.price ?? 0));
-  const priceText = Number.isFinite(priceNumber) && priceNumber > 0 ? priceNumber.toFixed(2) : '';
+  const priceText = Number.isFinite(priceNumber) ? priceNumber.toFixed(2) : '0.00';
 
   const handlePress = useCallback(() => {
     if (isOutOfStock) return;
@@ -102,7 +103,7 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
         {item.sizeOrVariant && (
           <Text style={styles.productVariant} numberOfLines={1}>{item.sizeOrVariant}</Text>
         )}
-        {priceText ? <Text style={styles.productPriceGrid}>${priceText}</Text> : null}
+        <Text style={styles.productPriceGrid}>${priceText}</Text>
         {(isLowStock || item.stock) && !isOutOfStock && (
           <Text style={styles.productStock}>
             {item.stock ? `${item.stock} left` : 'In stock'}
@@ -144,8 +145,8 @@ const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
       </Text>
       {(() => {
         const pn = typeof item.price === 'number' ? item.price : parseFloat(String(item.price ?? 0));
-        if (!Number.isFinite(pn) || pn <= 0) return null;
-        return <Text style={styles.productPriceList}>${pn.toFixed(2)}</Text>;
+        const display = Number.isFinite(pn) ? pn.toFixed(2) : '0.00';
+        return <Text style={styles.productPriceList}>${display}</Text>;
       })()}
     </View>
     <TouchableOpacity
@@ -202,6 +203,30 @@ const SelfCartSystem = () => {
   const [searchInputValue, setSearchInputValue] = useState(''); // Immediate value for TextInput
   const [searchQuery, setSearchQuery] = useState(''); // Debounced value for filtering
   const searchDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+
+  const fetchUnreadNotificationCount = useCallback(async () => {
+    if (!user?._id) {
+      setUnreadNotificationCount(0);
+      return;
+    }
+    try {
+      const result = await notificationService.getUnreadCount(user._id, 'inapp', true);
+      setUnreadNotificationCount(result?.count ?? 0);
+    } catch {
+      setUnreadNotificationCount(0);
+    }
+  }, [user?._id]);
+
+  const handlePressNotifications = useCallback(() => {
+    (navigation as any).navigate('alerts');
+  }, [navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchUnreadNotificationCount();
+    }, [fetchUnreadNotificationCount])
+  );
 
   // Stable handler for search input - updates input immediately, filters after delay
   const handleSearchChange = useCallback((text: string) => {
@@ -304,6 +329,8 @@ const SelfCartSystem = () => {
     }
   }, []);
   const [viewMode, setViewMode] = useState('list');
+  const [cartFilterVisible, setCartFilterVisible] = useState(false);
+  const [selectedProductCategory, setSelectedProductCategory] = useState('All');
   const [showUpcScanner, setShowUpcScanner] = useState(false);
   const INITIAL_FETCH_LIMIT = 200; // Initial load for catalog
   const ITEMS_INCREMENT = 150; // Load 150 more per batch on scroll
@@ -708,6 +735,9 @@ const SelfCartSystem = () => {
 
     const q = searchText.length >= 2 ? searchText.toLowerCase() : '';
     const filtered = source.filter((item: any) => {
+      if (selectedProductCategory !== 'All' && item.category !== selectedProductCategory) {
+        return false;
+      }
       if (useBackendResults) return true;
       const matchesSearch =
         q === '' ||
@@ -721,7 +751,7 @@ const SelfCartSystem = () => {
       return matchesSearch;
     });
     return filtered;
-  }, [allProducts, searchResults, searchQuery]);
+  }, [allProducts, searchResults, searchQuery, selectedProductCategory]);
 
   // Fetch products on mount - use prefetch cache for instant display (like Inventory), then refresh in background
   React.useEffect(() => {
@@ -1119,6 +1149,9 @@ const SelfCartSystem = () => {
     const hasSearch = searchQuery !== '';
 
     return allProducts.filter(item => {
+      if (selectedProductCategory !== 'All' && item.category !== selectedProductCategory) {
+        return false;
+      }
       if (hasSearch) {
         const matchesSearch =
           item.name.toLowerCase().includes(lowerSearchQuery) ||
@@ -1130,7 +1163,7 @@ const SelfCartSystem = () => {
       }
       return true;
     }).length;
-  }, [allProducts, searchQuery]);
+  }, [allProducts, searchQuery, selectedProductCategory]);
 
   // FlatList onEndReached: load more products when user scrolls near bottom (skip when search is active)
   // Use only refs for guards - state (isLoadingMoreProducts) causes stale closure, blocking taps after load completes
@@ -2216,6 +2249,19 @@ const SelfCartSystem = () => {
     return ['All', ...categories];
   }, [cartItems]);
 
+  const selfCartCategoryOptions = useMemo(() => {
+    const cats = Array.from(
+      new Set(allProducts.map((p) => p.category).filter(Boolean)),
+    ).sort() as string[];
+    return ['All', ...cats];
+  }, [allProducts]);
+
+  useEffect(() => {
+    if (selectedProductCategory !== 'All' && !selfCartCategoryOptions.includes(selectedProductCategory)) {
+      setSelectedProductCategory('All');
+    }
+  }, [selfCartCategoryOptions, selectedProductCategory]);
+
   // Reset selected category if it no longer exists in cart items
   useEffect(() => {
     if (selectedCartCategory !== 'All' && !sortedCartCategories.includes(selectedCartCategory)) {
@@ -2349,6 +2395,37 @@ const SelfCartSystem = () => {
     [shoppingItems],
   );
 
+  const checkoutAvailableLines: CheckoutSummaryLine[] = useMemo(
+    () =>
+      shoppingItems
+        .filter((item) => item.status === 'available' && (item.takenQuantity || 0) > 0)
+        .map((item) => ({
+          id: String(item.id),
+          title: formatProductName(item),
+          category: (item.category || 'Uncategorized').replace(/_/g, ' '),
+          unitsLabel:
+            item.quantity != null
+              ? `${item.takenQuantity ?? 0} of ${item.quantity} collected`
+              : item.sizeOrVariant,
+          imageUri: item.images?.[0] ?? null,
+        })),
+    [shoppingItems],
+  );
+
+  const checkoutNotAvailableLines: CheckoutSummaryLine[] = useMemo(
+    () =>
+      shoppingItems
+        .filter((item) => item.status === 'notAvailable')
+        .map((item) => ({
+          id: String(item.id),
+          title: formatProductName(item),
+          category: (item.category || 'Uncategorized').replace(/_/g, ' '),
+          unitsLabel: item.sizeOrVariant,
+          imageUri: item.images?.[0] ?? null,
+        })),
+    [shoppingItems],
+  );
+
   const productCountLabel =
     totalProductsCount !== null
       ? `${totalProductsCount} products`
@@ -2372,6 +2449,8 @@ const SelfCartSystem = () => {
             items={cartViewLineItems}
             onUpdateQuantity={(id, delta) => updateCartQuantity(id, delta)}
             onRemoveItem={(id) => removeFromCart(id)}
+            onPressNotifications={handlePressNotifications}
+            notificationCount={unreadNotificationCount}
             refreshControl={
               <RefreshControl
                 refreshing={isRefreshing}
@@ -2639,6 +2718,8 @@ const SelfCartSystem = () => {
                   onSearchChange={handleSearchChange}
                   onClearSearch={handleClearSearch}
                   onBarcodePress={() => setShowUpcScanner(true)}
+                  onFilterPress={() => setCartFilterVisible(true)}
+                  filterActive={selectedProductCategory !== 'All'}
                   viewMode={viewMode === 'grid' ? 'grid' : 'list'}
                   onViewModeChange={(mode) => setViewMode(mode === 'grid' ? 'grid' : 'list')}
                   products={selfCartRows}
@@ -2673,6 +2754,16 @@ const SelfCartSystem = () => {
                     </>
                   }
                 />
+                <FilterProductsModal
+                  visible={cartFilterVisible}
+                  onRequestClose={() => setCartFilterVisible(false)}
+                  categoryOptions={selfCartCategoryOptions}
+                  statusOptions={['All']}
+                  appliedCategory={selectedProductCategory}
+                  appliedStatus="All"
+                  showStatusSection={false}
+                  onApply={({ category }) => setSelectedProductCategory(category)}
+                />
                 <UPCScannerModal
                   visible={showUpcScanner}
                   onClose={() => setShowUpcScanner(false)}
@@ -2701,6 +2792,8 @@ const SelfCartSystem = () => {
               onSetAvailable={(id) => updateItemStatus(id, 'available')}
               onSetNotAvailable={(id) => updateItemStatus(id, 'notAvailable')}
               onUpdateTakenQuantity={(id, delta) => updateTakenQuantity(id, delta)}
+              onPressNotifications={handlePressNotifications}
+              notificationCount={unreadNotificationCount}
             />
           )}
           {currentScreen === 'checkout' && (
@@ -2709,10 +2802,14 @@ const SelfCartSystem = () => {
               availableCount={getTakenItems().length}
               notAvailableCount={getNotAvailableItems().length}
               forgottenCount={getForgottenItems().length}
+              availableItems={checkoutAvailableLines}
+              notAvailableItems={checkoutNotAvailableLines}
               forgottenItems={checkoutForgottenLines}
               onReorder={reorder}
               onSaveHistory={saveHistory}
               isSaving={isLoading}
+              onPressNotifications={handlePressNotifications}
+              notificationCount={unreadNotificationCount}
             />
           )}
         </>

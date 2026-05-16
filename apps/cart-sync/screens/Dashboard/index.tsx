@@ -51,6 +51,7 @@ import { useSession } from '../../contexts/SessionContext';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
+import { normalizeDisplayName } from '../../utils/personName';
 import { DashboardFigmaMainScroll, MarginProfitFigmaScreen } from './DashboardFigmaUI';
 import { AllNewProductsFigmaScreen } from './AllNewProductsFigmaScreen';
 import { styles } from './styles';
@@ -1233,9 +1234,9 @@ export default function SellerDashboard() {
       <StatusBar barStyle="light-content" backgroundColor="#083b30" />
 
       <DashboardFigmaMainScroll
-        greetingHi={`${getGreeting()}${user?.name ? `, ${user.name.split(' ')[0]}` : ''}! 👋`}
+        greetingHi={`${getGreeting()}${user?.name ? `, ${normalizeDisplayName(user.name).split(' ')[0]}` : ''}! 👋`}
         greetingSub="Here's your store overview"
-        userName={user?.name || user?.email || 'User'}
+        userName={user?.name ? normalizeDisplayName(user.name) : (user?.email || 'User')}
         unreadNotificationCount={unreadNotificationCount}
         onPressNotifications={() => navigation.navigate("AppTabs", { screen: "alerts" })}
         adBanners={adBanners}

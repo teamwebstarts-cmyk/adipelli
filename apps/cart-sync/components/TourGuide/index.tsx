@@ -241,10 +241,24 @@ export const TourGuide: React.FC<TourGuideProps> = ({
   };
 
   const handleSkip = () => {
-    if (onSkip) {
-      onSkip();
-    }
-    handleComplete();
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 0.9,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      if (onSkip) {
+        onSkip();
+      } else {
+        onComplete();
+      }
+    });
   };
 
   if (!visible || !currentStepData) return null;

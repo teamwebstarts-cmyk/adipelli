@@ -23,6 +23,7 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
+import PasswordRequirements from '../../components/PasswordRequirements';
 
 /** Figma: Change Password sheet — frame 101:14752 */
 const FIGMA_W = 428;
@@ -77,6 +78,8 @@ type Props = {
   onToggleShowNew: () => void;
   onToggleShowConfirm: () => void;
   error?: string;
+  newPasswordError?: string;
+  confirmPasswordError?: string;
   isUpdating: boolean;
   onRequestClose: () => void;
   onUpdate: () => void;
@@ -97,6 +100,8 @@ export default function ChangePasswordModal({
   onToggleShowNew,
   onToggleShowConfirm,
   error,
+  newPasswordError,
+  confirmPasswordError,
   isUpdating,
   onRequestClose,
   onUpdate,
@@ -260,7 +265,7 @@ export default function ChangePasswordModal({
               />
 
               <Label sx={sx} style={{ marginTop: u(20, sx) }}>
-                New Password (min 6 character)
+                New Password
               </Label>
               <PasswordRow
                 sx={sx}
@@ -270,7 +275,14 @@ export default function ChangePasswordModal({
                 onToggleVisible={onToggleShowNew}
                 iconBox={iconBox}
                 contentW={contentW}
+                hasError={!!newPasswordError}
                 onFocus={() => scrollFieldIntoView(u(88, sx))}
+              />
+              <PasswordRequirements
+                password={newPassword}
+                errorMessage={newPasswordError || undefined}
+                fontSize={u(12, sx)}
+                marginTop={u(8, sx)}
               />
 
               <Label sx={sx} style={{ marginTop: u(20, sx) }}>
@@ -284,8 +296,14 @@ export default function ChangePasswordModal({
                 onToggleVisible={onToggleShowConfirm}
                 iconBox={iconBox}
                 contentW={contentW}
+                hasError={!!confirmPasswordError}
                 onFocus={() => scrollFieldIntoView(u(176, sx))}
               />
+              {confirmPasswordError ? (
+                <Text style={[styles.errorText, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>
+                  {confirmPasswordError}
+                </Text>
+              ) : null}
 
               {error ? (
                 <Text style={[styles.errorText, { fontSize: u(13, sx), marginTop: u(10, sx) }]}>
@@ -370,6 +388,7 @@ function PasswordRow({
   onToggleVisible,
   iconBox,
   contentW,
+  hasError,
   onFocus,
 }: {
   sx: number;
@@ -379,6 +398,7 @@ function PasswordRow({
   onToggleVisible: () => void;
   iconBox: number;
   contentW: number;
+  hasError?: boolean;
   onFocus?: () => void;
 }) {
   return (
@@ -391,6 +411,7 @@ function PasswordRow({
           marginTop: u(8, sx),
           borderRadius: u(10, sx),
           paddingHorizontal: u(14, sx),
+          borderColor: hasError ? M.error : M.inputBorder,
         },
         fieldShadow(),
       ]}

@@ -21,6 +21,7 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
+import { getQuickAddCategoryIcon } from './quickAddCategoryIcons';
 
 /** Figma: Quick Add sheet over Inventory — frame 101:9062 (node 101-9062). */
 
@@ -251,6 +252,7 @@ export default function QuickAddModal({
                 ) : (
                   categories.map((name, idx) => {
                     const available = getProductCountForCategory(name);
+                    const catIcon = getQuickAddCategoryIcon(name);
                     return (
                       <Pressable
                         key={name}
@@ -284,8 +286,11 @@ export default function QuickAddModal({
                           ]}
                         >
                           <Image
-                            source={ASSETS.headerQuickAddIcon}
-                            style={{ width: u(32, sx), height: u(30, sx) }}
+                            source={catIcon.source}
+                            style={[
+                              { width: u(40, sx), height: u(40, sx) },
+                              catIcon.imageStyle,
+                            ]}
                             resizeMode="contain"
                           />
                         </View>

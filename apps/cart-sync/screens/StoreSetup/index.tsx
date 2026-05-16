@@ -1020,56 +1020,70 @@ const StoreSetupWizard = () => {
     setShowLocationPicker(true);
   };
 
+  const applyLocationFromMap = useCallback(
+    async (latitude: number, longitude: number, address?: string) => {
+      const addressData = await reverseGeocodeStructured(latitude, longitude);
+      let addressLine1 = "";
+      let city = "";
+      let state = "";
+      let zipCode = "";
+
+      if (addressData) {
+        if (addressData.street || addressData.streetNumber) {
+          addressLine1 = [addressData.streetNumber, addressData.street].filter(Boolean).join(" ");
+        }
+        if (!addressLine1 && addressData.fullAddress) {
+          const parts = addressData.fullAddress.split(",").map((s) => s.trim());
+          addressLine1 = parts[0] || "";
+        }
+        city = addressData.city ?? "";
+        state = addressData.region ?? "";
+        zipCode = addressData.postalCode ?? "";
+      }
+      if (!addressLine1 && address) {
+        addressLine1 = address;
+      }
+
+      const updated: FormData = {
+        ...formData,
+        latitude: latitude.toString(),
+        longitude: longitude.toString(),
+        ...(addressLine1 && { addressLine1 }),
+        ...(city && { city }),
+        ...(state && { state }),
+        ...(zipCode && { zipCode }),
+      };
+
+      suppressAddressAutocompleteRef.current = true;
+      setFormData(updated);
+      setAddressSuggestions([]);
+      setShowAddressSuggestions(false);
+      setValidationErrors((prev) => {
+        const next = { ...prev };
+        if (addressLine1) delete next.addressLine1;
+        if (city) delete next.city;
+        if (state) delete next.state;
+        if (zipCode) delete next.zipCode;
+        return next;
+      });
+      try {
+        await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated));
+      } catch (err) {
+        console.error("Error saving form data after location select:", err);
+      }
+    },
+    [formData],
+  );
+
+  const handleMapLocationChange = useCallback(
+    (latitude: number, longitude: number) => {
+      void applyLocationFromMap(latitude, longitude);
+    },
+    [applyLocationFromMap],
+  );
+
   const handleLocationSelect = async (latitude: number, longitude: number, address?: string) => {
-    const addressData = await reverseGeocodeStructured(latitude, longitude);
-    let addressLine1 = "";
-    let city = "";
-    let state = "";
-    let zipCode = "";
-
-    if (addressData) {
-      if (addressData.street || addressData.streetNumber) {
-        addressLine1 = [addressData.streetNumber, addressData.street].filter(Boolean).join(" ");
-      }
-      if (!addressLine1 && addressData.fullAddress) {
-        const parts = addressData.fullAddress.split(",").map((s) => s.trim());
-        addressLine1 = parts[0] || "";
-      }
-      city = addressData.city ?? "";
-      state = addressData.region ?? "";
-      zipCode = addressData.postalCode ?? "";
-    }
-    if (!addressLine1 && address) {
-      addressLine1 = address;
-    }
-
-    const updated: FormData = {
-      ...formData,
-      latitude: latitude.toString(),
-      longitude: longitude.toString(),
-      ...(addressLine1 && { addressLine1 }),
-      ...(city && { city }),
-      ...(state && { state }),
-      ...(zipCode && { zipCode }),
-    };
-
-    suppressAddressAutocompleteRef.current = true;
-    setFormData(updated);
-    setAddressSuggestions([]);
-    setShowAddressSuggestions(false);
-    setValidationErrors((prev) => {
-      const next = { ...prev };
-      if (addressLine1) delete next.addressLine1;
-      if (city) delete next.city;
-      if (state) delete next.state;
-      if (zipCode) delete next.zipCode;
-      return next;
-    });
-    try {
-      await AsyncStorage.setItem(STORE_SETUP_STORAGE_KEY, JSON.stringify(updated));
-    } catch (err) {
-      console.error("Error saving form data after location select:", err);
-    }
+    await applyLocationFromMap(latitude, longitude, address);
     setShowLocationPicker(false);
     isLocationPickerOpen.current = false;
   };
@@ -2351,6 +2365,7 @@ const StoreSetupWizard = () => {
                       isGettingLocation={isGettingLocation}
                       onUseCurrentLocation={handleUseCurrentLocation}
                       onOpenMapPicker={handleOpenLocationPicker}
+                      onMapLocationChange={handleMapLocationChange}
                       onBack={prevStep}
                       onContinue={nextStep}
                     />

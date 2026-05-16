@@ -35,6 +35,9 @@ import Toast, { ToastType } from "../../../components/Toast";
 import { useSession } from "../../../contexts/SessionContext";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 import { getPushNotificationsEnabled } from "../../../services/pushNotification";
+import { buildFullName, normalizeNamePart } from "../../../utils/personName";
+import { getPasswordErrorMessage } from "../../../utils/passwordValidation";
+import PasswordRequirements from "../../../components/PasswordRequirements";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -52,6 +55,7 @@ const SignUp = () => {
   const [lNameFocused, setLNameFocused] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
 
   // OTP State
   const [step, setStep] = useState<'form' | 'otp'>('form');
@@ -220,7 +224,9 @@ const SignUp = () => {
 
   const handleRegisterInitiate = async () => {
     try {
-      if (!firstName || !lastName || !email || !password) {
+      const trimmedFirst = normalizeNamePart(firstName);
+      const trimmedLast = normalizeNamePart(lastName);
+      if (!trimmedFirst || !trimmedLast || !email || !password) {
         showFeedback('error', "Please fill in all fields");
         return;
       }
@@ -232,11 +238,13 @@ const SignUp = () => {
         return;
       }
 
-      // Basic password validation
-      if (password.length < 6) {
-        showFeedback('error', "Password must be at least 6 characters long");
+      const passwordValidationError = getPasswordErrorMessage(password);
+      if (passwordValidationError) {
+        setPasswordError(passwordValidationError);
+        showFeedback('error', passwordValidationError);
         return;
       }
+      setPasswordError("");
 
       setIsLoading(true);
       await userService.sendVerificationCode(email);
@@ -276,7 +284,7 @@ const SignUp = () => {
         return;
       }
 
-      const fullName = `${firstName} ${lastName}`.trim();
+      const fullName = buildFullName(firstName, lastName);
       const userDetail = {
         role: UserRole.OWNER,
         name: fullName,
@@ -365,7 +373,7 @@ const SignUp = () => {
       // Try to create user with Google authType
       const userDetail = {
         role: UserRole.OWNER,
-        name: googleUser.name,
+        name: normalizeNamePart(googleUser.name || "") || undefined,
         email: googleUser.email,
         auth: {
           googleId: googleUser.id, // Using Google ID as googleId
@@ -500,7 +508,10 @@ const SignUp = () => {
                 value={firstName}
                 onChangeText={setFirstName}
                 onFocus={() => setFNameFocused(true)}
-                onBlur={() => setFNameFocused(false)}
+                onBlur={() => {
+                  setFNameFocused(false);
+                  setFirstName((v) => normalizeNamePart(v));
+                }}
                 placeholder="enter name"
                 placeholderTextColor={AUTH_FIGMA.placeholder}
                 style={figmaAuthStyles.input}
@@ -517,7 +528,10 @@ const SignUp = () => {
                 value={lastName}
                 onChangeText={setLastName}
                 onFocus={() => setLNameFocused(true)}
-                onBlur={() => setLNameFocused(false)}
+                onBlur={() => {
+                  setLNameFocused(false);
+                  setLastName((v) => normalizeNamePart(v));
+                }}
                 placeholder="enter name"
                 placeholderTextColor={AUTH_FIGMA.placeholder}
                 style={figmaAuthStyles.input}
@@ -555,11 +569,15 @@ const SignUp = () => {
               sx={sx}
               icon={AUTH_ASSETS.iconLock}
               isActive={passwordFocused || !!password}
+              hasError={!!passwordError}
               suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} active={showPassword} />}
             >
               <TextInput
                 value={password}
-                onChangeText={setPassword}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  if (passwordError) setPasswordError("");
+                }}
                 onFocus={() => setPasswordFocused(true)}
                 onBlur={() => setPasswordFocused(false)}
                 placeholder="enter password"
@@ -569,6 +587,12 @@ const SignUp = () => {
                 {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
               />
             </AuthFieldRow>
+            <PasswordRequirements
+              password={password}
+              errorMessage={passwordError || undefined}
+              fontSize={u(12, sx)}
+              marginTop={u(8, sx)}
+            />
 
             <PrimaryCta
               sx={sx}

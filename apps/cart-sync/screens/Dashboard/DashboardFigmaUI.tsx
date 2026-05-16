@@ -294,8 +294,13 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                   <View style={{ width: bellW, height: bellH, justifyContent: 'center', alignItems: 'center' }}>
                     <Image source={BELL_IMG} style={{ width: bellW, height: bellH }} resizeMode="contain" accessibilityIgnoresInvertColors />
                     {unreadNotificationCount > 0 ? (
-                      <View style={styles.bellBadge}>
-                        <Text style={styles.bellBadgeText}>
+                      <View
+                        style={[
+                          styles.bellBadge,
+                          { top: u(1, sx), right: u(1, sx), minWidth: u(16, sx), height: u(16, sx) },
+                        ]}
+                      >
+                        <Text style={[styles.bellBadgeText, { fontSize: u(9, sx) }]}>
                           {unreadNotificationCount > 99 ? '99+' : String(unreadNotificationCount)}
                         </Text>
                       </View>
@@ -659,8 +664,10 @@ export const FigmaProductCard = memo(function FigmaProductCard({
   imageWellW: number;
   imageWellH: number;
   thumbSize: number;
-  cartPlusSize: number;
-  cartBadgeSize: number;
+  cartIconW: number;
+  cartIconH: number;
+  boxIconW: number;
+  boxIconH: number;
   onPress: () => void;
   onAddToInventory: () => void;
   onAddToCart: () => void;
@@ -755,7 +762,7 @@ export const FigmaProductCard = memo(function FigmaProductCard({
             accessibilityLabel="Add to inventory"
             style={{ marginLeft: u(4, sx), marginBottom: u(8, sx) }}
           >
-            <ProductAddSvg width={u(22.17, sx)} height={u(21.16, sx)} />
+            <ProductAddSvg width={boxIconW} height={boxIconH} />
           </TouchableOpacity>
         </View>
       </View>
@@ -1078,21 +1085,14 @@ const styles = StyleSheet.create({
   imageWellNoPhoto: { overflow: 'hidden', borderWidth: 0 },
   productCategory: { color: C.linkGreen, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
   productTitle: { color: C.primaryText, fontFamily: 'Parkinsans_500Medium', fontWeight: '500', textTransform: 'capitalize' },
+  /** Count only — yellow circle comes from bell-notification.png */
   bellBadge: {
     position: 'absolute',
-    top: -4,
-    right: -4,
-    backgroundColor: C.accentYellow,
-    borderRadius: 10,
-    minWidth: 18,
-    height: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 4,
-    borderWidth: 2,
-    borderColor: '#686616',
+    paddingHorizontal: 2,
   },
-  bellBadgeText: { color: '#fff', fontSize: 9, fontFamily: 'Parkinsans_700Bold', fontWeight: '700' },
+  bellBadgeText: { color: '#686616', fontFamily: 'Parkinsans_700Bold', fontWeight: '700' },
 });
 
 const mStyles = StyleSheet.create({

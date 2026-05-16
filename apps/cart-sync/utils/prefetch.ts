@@ -83,7 +83,7 @@ export async function runPrefetch(storeId: string, userId: string, userRole?: st
       cartService.getByStoreAndOwner(storeId, userId).catch(() => undefined),
       productService.find({ limit: 200, skip: 0, ...catalogParams }).catch(() => []),
       productService.count?.({ ...catalogParams }).catch(() => ({ count: 0 })),
-      inventoryService.getByStore(storeId, { limit: 30, skip: 0 }).catch(() => undefined),
+      inventoryService.getByStore(storeId, { limit: 100, skip: 0 }).catch(() => undefined),
     ]);
 
     const cart = cartRes;

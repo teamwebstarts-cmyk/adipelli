@@ -1,15 +1,18 @@
-import React, { type ReactNode } from 'react';
+import React, { type ReactNode, useCallback, useMemo } from 'react';
 import {
+  FlatList,
   Image,
   Platform,
   Pressable,
-  ScrollView,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
   useWindowDimensions,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -119,6 +122,10 @@ type Props = {
   onOpenCart: () => void;
   onAddToCart: (id: string) => void;
   onUpdateQuantity: (id: string, delta: number) => void;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  onEndReached?: () => void;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   listFooter?: ReactNode;
   listEmpty?: ReactNode;
 };
@@ -139,6 +146,10 @@ export default function SelfCartView({
   onOpenCart,
   onAddToCart,
   onUpdateQuantity,
+  refreshing = false,
+  onRefresh,
+  onEndReached,
+  onScroll,
   listFooter,
   listEmpty,
 }: Props) {
@@ -169,6 +180,410 @@ export default function SelfCartView({
   const fabRadius = fabSize / 2;
   const ringSize = u(54.14, sx);
   const ringRadius = ringSize / 2;
+
+  const gridColumnWrapperStyle = useMemo(
+    () => ({
+      justifyContent: 'space-between' as const,
+      marginBottom: tileRowGap,
+    }),
+    [tileRowGap],
+  );
+
+  const listContentPadding = useMemo(
+    () => ({
+      paddingHorizontal: insetX,
+      paddingTop: u(2, sx),
+      paddingBottom: u(120, sx) + navInset,
+    }),
+    [insetX, navInset, sx],
+  );
+
+  const handleEndReached = useCallback(() => {
+    onEndReached?.();
+  }, [onEndReached]);
+
+  const renderToolbar = () => (
+    <View
+      style={[
+        styles.toolbar,
+        {
+          paddingHorizontal: insetX,
+          paddingTop: u(14, sx),
+          paddingBottom: u(12, sx),
+        },
+      ]}
+    >
+      {onFilterPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Filter products"
+          hitSlop={10}
+          onPress={onFilterPress}
+          style={{
+            width: u(28, sx),
+            height: u(28, sx),
+            borderRadius: u(6, sx),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Image
+            source={ASSETS.iconFilter}
+            style={{
+              width: u(22, sx),
+              height: u(22, sx),
+              tintColor: filterActive ? C.inStock : C.bodyText,
+            }}
+            resizeMode="contain"
+          />
+          {filterActive ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: u(2, sx),
+                right: u(2, sx),
+                width: u(6, sx),
+                height: u(6, sx),
+                borderRadius: u(3, sx),
+                backgroundColor: C.accentYellow,
+              }}
+            />
+          ) : null}
+        </Pressable>
+      ) : (
+        <View style={{ width: u(28, sx) }} />
+      )}
+      <View style={{ flex: 1 }} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Tile grid view"
+        hitSlop={6}
+        onPress={() => onViewModeChange('grid')}
+        style={{
+          width: u(28, sx),
+          height: u(28, sx),
+          borderRadius: u(6, sx),
+          marginRight: u(16, sx),
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Image
+          source={ASSETS.iconGrid}
+          style={{
+            width: u(18, sx),
+            height: u(18, sx),
+            tintColor: viewMode === 'grid' ? C.inStock : C.bodyText,
+          }}
+          resizeMode="contain"
+        />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="List view"
+        hitSlop={6}
+        onPress={() => onViewModeChange('list')}
+        style={{
+          width: u(28, sx),
+          height: u(28, sx),
+          borderRadius: u(6, sx),
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Image
+          source={ASSETS.iconList}
+          style={{
+            width: u(18, sx),
+            height: u(18, sx),
+            tintColor: viewMode === 'list' ? C.inStock : C.bodyText,
+          }}
+          resizeMode="contain"
+        />
+      </Pressable>
+    </View>
+  );
+
+  const renderListRow = useCallback(
+    ({ item: row, index }: { item: SelfCartProductRow; index: number }) => (
+      <View
+        style={[
+          styles.cartCard,
+          {
+            width: contentW,
+            minHeight: u(90, sx),
+            borderRadius: u(10, sx),
+            marginBottom: index < products.length - 1 ? u(10, sx) : 0,
+            paddingVertical: u(14, sx),
+            paddingHorizontal: u(14, sx),
+            borderColor: C.cardBorder,
+          },
+          cardShadow(),
+        ]}
+      >
+        <View style={styles.cardRow}>
+          <View
+            style={[
+              styles.thumbWrap,
+              {
+                width: u(60, sx),
+                height: u(60, sx),
+                borderRadius: u(10, sx),
+              },
+            ]}
+          >
+            {row.imageUri ? (
+              <Image
+                source={{ uri: row.imageUri }}
+                style={{
+                  width: u(46.685, sx),
+                  height: u(46.685, sx),
+                  borderRadius: u(6, sx),
+                }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Image
+                source={ASSETS.productThumb}
+                style={{
+                  width: u(46.685, sx),
+                  height: u(46.685, sx),
+                  borderRadius: u(6, sx),
+                }}
+                resizeMode="cover"
+              />
+            )}
+          </View>
+          <Pressable
+            style={[styles.cardTextCol, { marginLeft: u(10, sx), marginRight: u(8, sx) }]}
+            onPress={() => !row.inCart && onAddToCart(row.id)}
+          >
+            <Text
+              style={[
+                styles.productTitle,
+                { fontSize: u(14, sx), lineHeight: u(18, sx) },
+              ]}
+              numberOfLines={2}
+            >
+              {row.title}
+            </Text>
+            <View style={[styles.metaRow, { marginTop: u(6, sx) }]}>
+              {row.category ? (
+                <>
+                  <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>{row.category}</Text>
+                  {(row.sizeOrVariant || row.sku) && (
+                    <Image
+                      source={ASSETS.dotSep}
+                      style={[styles.metaDot, { marginHorizontal: u(6, sx) }]}
+                      resizeMode="contain"
+                    />
+                  )}
+                </>
+              ) : null}
+              {row.sizeOrVariant ? (
+                <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>{row.sizeOrVariant}</Text>
+              ) : null}
+              {row.sku ? (
+                <>
+                  <Image
+                    source={ASSETS.dotSep}
+                    style={[styles.metaDot, { marginHorizontal: u(6, sx) }]}
+                    resizeMode="contain"
+                  />
+                  <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>SKU: {row.sku}</Text>
+                </>
+              ) : null}
+            </View>
+          </Pressable>
+          <View
+            style={[
+              styles.qtyShell,
+              {
+                width: u(90, sx),
+                height: u(35, sx),
+                borderRadius: u(6, sx),
+              },
+            ]}
+          >
+            <Pressable
+              style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
+              accessibilityLabel="Decrease quantity"
+              onPress={() => onUpdateQuantity(row.id, -1)}
+            >
+              <Ionicons name="remove" size={Math.round(u(18, sx))} color="#d32f2f" />
+            </Pressable>
+            <Text style={[styles.qtyCenter, { fontSize: u(12, sx) }]}>{row.quantity}</Text>
+            <Pressable
+              style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
+              accessibilityLabel="Increase quantity"
+              onPress={() => (row.inCart ? onUpdateQuantity(row.id, 1) : onAddToCart(row.id))}
+            >
+              <Ionicons name="add" size={Math.round(u(18, sx))} color={C.inStock} />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    ),
+    [contentW, onAddToCart, onUpdateQuantity, products.length, sx],
+  );
+
+  const renderGridRow = useCallback(
+    ({ item: row }: { item: SelfCartProductRow }) => {
+      const statusLabel = row.stockLabel ?? (row.outOfStock ? 'Out of Stock' : row.lowStock ? 'Low Stock' : 'In Stock');
+      return (
+        <View
+          style={{
+            width: tileColW,
+            borderRadius: u(10, sx),
+            borderWidth: 1,
+            borderColor: C.cardBorder,
+            backgroundColor: '#ffffff',
+            overflow: 'hidden',
+            minHeight: u(FIGMA_TILE_H_PT, sx),
+            ...tileCardShadow(),
+          }}
+        >
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => !row.inCart && !row.outOfStock && onAddToCart(row.id)}
+          >
+            <View style={{ paddingHorizontal: tilePadX, paddingTop: u(12, sx) }}>
+              <View style={{ position: 'relative', alignSelf: 'center' }}>
+                <View
+                  style={{
+                    width: tileImageWellW,
+                    height: tileImageWellH,
+                    borderRadius: u(12, sx),
+                    borderWidth: 1,
+                    borderColor: C.thumbBorder,
+                    backgroundColor: '#ffffff',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Image
+                    source={row.imageUri ? { uri: row.imageUri } : ASSETS.productThumb}
+                    style={{
+                      width: tileImageInset,
+                      height: tileImageInset,
+                      borderRadius: u(8, sx),
+                    }}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+                <Pressable
+                  style={{ position: 'absolute', top: u(6, sx), right: u(6, sx), zIndex: 2, padding: 2 }}
+                  onPress={() => !row.outOfStock && onAddToCart(row.id)}
+                  disabled={row.outOfStock}
+                  accessibilityLabel="Add to cart"
+                >
+                  <Image
+                    source={ASSETS.iconCartEnd}
+                    style={{ width: u(22, sx), height: u(22, sx) }}
+                    resizeMode="contain"
+                  />
+                </Pressable>
+              </View>
+            </View>
+            <View style={{ paddingHorizontal: tilePadX, marginTop: u(10, sx) }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {row.outOfStock ? (
+                  <View
+                    style={{
+                      width: u(5, sx),
+                      height: u(5, sx),
+                      borderRadius: u(3, sx),
+                      backgroundColor: C.muted,
+                      marginRight: u(6, sx),
+                    }}
+                  />
+                ) : (
+                  <Image
+                    source={row.lowStock ? ASSETS.dotLow : ASSETS.dotInStock}
+                    style={{ width: u(5, sx), height: u(5, sx), marginRight: u(6, sx) }}
+                    resizeMode="contain"
+                  />
+                )}
+                <Text
+                  style={{
+                    fontFamily: 'Parkinsans_500Medium',
+                    fontSize: u(12, sx),
+                    lineHeight: u(20, sx),
+                    textTransform: 'capitalize',
+                    color: row.outOfStock ? C.muted : row.lowStock ? C.accentYellow : C.inStock,
+                  }}
+                >
+                  {statusLabel}
+                </Text>
+              </View>
+              <View style={{ marginTop: u(10, sx) }}>
+                <Text
+                  style={{
+                    fontFamily: 'Parkinsans_500Medium',
+                    fontSize: u(12, sx),
+                    lineHeight: u(18, sx),
+                    color: C.primaryText,
+                    textTransform: 'capitalize',
+                  }}
+                  numberOfLines={1}
+                >
+                  {row.title}
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: 'Parkinsans_500Medium',
+                    fontSize: u(12, sx),
+                    lineHeight: u(18, sx),
+                    color: C.bodyText,
+                    textTransform: 'capitalize',
+                  }}
+                  numberOfLines={1}
+                >
+                  {row.category ?? 'Uncategorized'}
+                  {row.sizeOrVariant ? ` • ${row.sizeOrVariant}` : ''}
+                </Text>
+              </View>
+            </View>
+          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', height: u(44, sx) }}>
+            <Pressable
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
+              onPress={() => onUpdateQuantity(row.id, -1)}
+              accessibilityLabel="Decrease quantity"
+            >
+              <Image source={ASSETS.tileQtyMinus} style={{ width: u(18, sx), height: u(18, sx) }} resizeMode="contain" />
+            </Pressable>
+            <View style={{ width: StyleSheet.hairlineWidth, height: u(28, sx), alignSelf: 'center', backgroundColor: C.actionBorder }} />
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}>
+              <Text
+                style={{
+                  fontFamily: 'Parkinsans_400Regular',
+                  fontSize: u(12, sx),
+                  lineHeight: u(20, sx),
+                  color: C.bodyText,
+                  textTransform: 'capitalize',
+                  textAlign: 'center',
+                }}
+              >
+                {row.quantity} {row.quantity === 1 ? 'item' : 'items'}
+              </Text>
+            </View>
+            <View style={{ width: StyleSheet.hairlineWidth, height: u(28, sx), alignSelf: 'center', backgroundColor: C.actionBorder }} />
+            <Pressable
+              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
+              onPress={() => (row.inCart ? onUpdateQuantity(row.id, 1) : onAddToCart(row.id))}
+              disabled={row.outOfStock}
+              accessibilityLabel="Increase quantity"
+            >
+              <Image source={ASSETS.tileQtyPlus} style={{ width: u(18, sx), height: u(18, sx) }} resizeMode="contain" />
+            </Pressable>
+          </View>
+        </View>
+      );
+    },
+    [onAddToCart, onUpdateQuantity, sx, tileColW, tileImageInset, tileImageWellH, tileImageWellW, tilePadX],
+  );
 
   return (
     <View style={styles.root}>
@@ -301,15 +716,7 @@ export default function SelfCartView({
         <HeaderBottomAccentStrip width={screenW} sx={sx} />
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: u(120, sx) + navInset },
-        ]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
+      <View style={styles.listArea}>
         <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
           <Image
             source={ASSETS.bodyGradientBg}
@@ -319,403 +726,44 @@ export default function SelfCartView({
           />
         </View>
 
-        <View
-          style={[
-            styles.toolbar,
-            {
-              paddingHorizontal: insetX,
-              paddingTop: u(14, sx),
-              paddingBottom: u(12, sx),
-            },
-          ]}
-        >
-          {onFilterPress ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Filter products"
-              hitSlop={10}
-              onPress={onFilterPress}
-              style={{
-                width: u(28, sx),
-                height: u(28, sx),
-                borderRadius: u(6, sx),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Image
-                source={ASSETS.iconFilter}
-                style={{
-                  width: u(22, sx),
-                  height: u(22, sx),
-                  tintColor: filterActive ? C.inStock : C.bodyText,
-                }}
-                resizeMode="contain"
+        <FlatList
+          data={products}
+          key={viewMode}
+          keyExtractor={(item) => item.id}
+          numColumns={viewMode === 'grid' ? 2 : 1}
+          renderItem={viewMode === 'list' ? renderListRow : renderGridRow}
+          columnWrapperStyle={viewMode === 'grid' ? gridColumnWrapperStyle : undefined}
+          ListHeaderComponent={renderToolbar}
+          ListEmptyComponent={products.length === 0 ? () => <>{listEmpty}</> : null}
+          ListFooterComponent={
+            listFooter ? (
+              <View style={{ paddingHorizontal: insetX }}>{listFooter}</View>
+            ) : null
+          }
+          contentContainerStyle={listContentPadding}
+          style={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          onEndReached={onEndReached ? handleEndReached : undefined}
+          onEndReachedThreshold={0.35}
+          initialNumToRender={viewMode === 'grid' ? 8 : 12}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          removeClippedSubviews={Platform.OS === 'android'}
+          refreshControl={
+            onRefresh ? (
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                colors={[C.headerGreen]}
+                tintColor={C.headerGreen}
               />
-              {filterActive ? (
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: u(2, sx),
-                    right: u(2, sx),
-                    width: u(6, sx),
-                    height: u(6, sx),
-                    borderRadius: u(3, sx),
-                    backgroundColor: C.accentYellow,
-                  }}
-                />
-              ) : null}
-            </Pressable>
-          ) : (
-            <View style={{ width: u(28, sx) }} />
-          )}
-          <View style={{ flex: 1 }} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tile grid view"
-            hitSlop={6}
-            onPress={() => onViewModeChange('grid')}
-            style={{
-              width: u(28, sx),
-              height: u(28, sx),
-              borderRadius: u(6, sx),
-              marginRight: u(16, sx),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Image
-              source={ASSETS.iconGrid}
-              style={{
-                width: u(18, sx),
-                height: u(18, sx),
-                tintColor: viewMode === 'grid' ? C.inStock : C.bodyText,
-              }}
-              resizeMode="contain"
-            />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="List view"
-            hitSlop={6}
-            onPress={() => onViewModeChange('list')}
-            style={{
-              width: u(28, sx),
-              height: u(28, sx),
-              borderRadius: u(6, sx),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Image
-              source={ASSETS.iconList}
-              style={{
-                width: u(18, sx),
-                height: u(18, sx),
-                tintColor: viewMode === 'list' ? C.inStock : C.bodyText,
-              }}
-              resizeMode="contain"
-            />
-          </Pressable>
-        </View>
-
-        {viewMode === 'list' ? (
-          <View style={{ paddingHorizontal: insetX, marginTop: u(2, sx) }}>
-            {products.length === 0 && listEmpty}
-            {products.map((row, idx) => (
-              <View
-                key={row.id}
-                style={[
-                  styles.cartCard,
-                  {
-                    width: contentW,
-                    minHeight: u(90, sx),
-                    borderRadius: u(10, sx),
-                    marginBottom: idx < products.length - 1 ? u(10, sx) : 0,
-                    paddingVertical: u(14, sx),
-                    paddingHorizontal: u(14, sx),
-                    borderColor: C.cardBorder,
-                  },
-                  cardShadow(),
-                ]}
-              >
-                <View style={styles.cardRow}>
-                  <View
-                    style={[
-                      styles.thumbWrap,
-                      {
-                        width: u(60, sx),
-                        height: u(60, sx),
-                        borderRadius: u(10, sx),
-                      },
-                    ]}
-                  >
-                    {row.imageUri ? (
-                      <Image
-                        source={{ uri: row.imageUri }}
-                        style={{
-                          width: u(46.685, sx),
-                          height: u(46.685, sx),
-                          borderRadius: u(6, sx),
-                        }}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <Image
-                        source={ASSETS.productThumb}
-                        style={{
-                          width: u(46.685, sx),
-                          height: u(46.685, sx),
-                          borderRadius: u(6, sx),
-                        }}
-                        resizeMode="cover"
-                      />
-                    )}
-                  </View>
-                  <Pressable
-                    style={[styles.cardTextCol, { marginLeft: u(10, sx), marginRight: u(8, sx) }]}
-                    onPress={() => !row.inCart && onAddToCart(row.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.productTitle,
-                        { fontSize: u(14, sx), lineHeight: u(18, sx) },
-                      ]}
-                      numberOfLines={2}
-                    >
-                      {row.title}
-                    </Text>
-                    <View style={[styles.metaRow, { marginTop: u(6, sx) }]}>
-                      {row.category ? (
-                        <>
-                          <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>{row.category}</Text>
-                          {(row.sizeOrVariant || row.sku) && (
-                            <Image
-                              source={ASSETS.dotSep}
-                              style={[styles.metaDot, { marginHorizontal: u(6, sx) }]}
-                              resizeMode="contain"
-                            />
-                          )}
-                        </>
-                      ) : null}
-                      {row.sizeOrVariant ? (
-                        <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>{row.sizeOrVariant}</Text>
-                      ) : null}
-                      {row.sku ? (
-                        <>
-                          <Image
-                            source={ASSETS.dotSep}
-                            style={[styles.metaDot, { marginHorizontal: u(6, sx) }]}
-                            resizeMode="contain"
-                          />
-                          <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>SKU: {row.sku}</Text>
-                        </>
-                      ) : null}
-                    </View>
-                  </Pressable>
-                  <View
-                    style={[
-                      styles.qtyShell,
-                      {
-                        width: u(90, sx),
-                        height: u(35, sx),
-                        borderRadius: u(6, sx),
-                      },
-                    ]}
-                  >
-                    <Pressable
-                      style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
-                      accessibilityLabel="Decrease quantity"
-                      onPress={() => onUpdateQuantity(row.id, -1)}
-                    >
-                      <Ionicons name="remove" size={Math.round(u(18, sx))} color="#d32f2f" />
-                    </Pressable>
-                    <Text style={[styles.qtyCenter, { fontSize: u(12, sx) }]}>{row.quantity}</Text>
-                    <Pressable
-                      style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
-                      accessibilityLabel="Increase quantity"
-                      onPress={() => (row.inCart ? onUpdateQuantity(row.id, 1) : onAddToCart(row.id))}
-                    >
-                      <Ionicons name="add" size={Math.round(u(18, sx))} color={C.inStock} />
-                    </Pressable>
-                  </View>
-                </View>
-              </View>
-            ))}
-            {listFooter}
-          </View>
-        ) : (
-          <View style={{ paddingHorizontal: insetX, marginTop: u(2, sx) }}>
-            {products.length === 0 && listEmpty}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-              {products.map((row, idx) => {
-                const rowIndex = Math.floor(idx / 2);
-                const totalRows = Math.ceil(products.length / 2);
-                const marginBottom = rowIndex < totalRows - 1 ? tileRowGap : 0;
-                const statusLabel = row.stockLabel ?? (row.outOfStock ? 'Out of Stock' : row.lowStock ? 'Low Stock' : 'In Stock');
-                return (
-                  <View
-                    key={row.id}
-                    style={{
-                      width: tileColW,
-                      marginRight: idx % 2 === 0 ? tileGap : 0,
-                      marginBottom,
-                      borderRadius: u(10, sx),
-                      borderWidth: 1,
-                      borderColor: C.cardBorder,
-                      backgroundColor: '#ffffff',
-                      overflow: 'hidden',
-                      minHeight: u(FIGMA_TILE_H_PT, sx),
-                      ...tileCardShadow(),
-                    }}
-                  >
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => !row.inCart && !row.outOfStock && onAddToCart(row.id)}
-                    >
-                      <View style={{ paddingHorizontal: tilePadX, paddingTop: u(12, sx) }}>
-                        <View style={{ position: 'relative', alignSelf: 'center' }}>
-                          <View
-                            style={{
-                              width: tileImageWellW,
-                              height: tileImageWellH,
-                              borderRadius: u(12, sx),
-                              borderWidth: 1,
-                              borderColor: C.thumbBorder,
-                              backgroundColor: '#ffffff',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <Image
-                              source={row.imageUri ? { uri: row.imageUri } : ASSETS.productThumb}
-                              style={{
-                                width: tileImageInset,
-                                height: tileImageInset,
-                                borderRadius: u(8, sx),
-                              }}
-                              resizeMode="cover"
-                              accessibilityIgnoresInvertColors
-                            />
-                          </View>
-                          <Pressable
-                            style={{ position: 'absolute', top: u(6, sx), right: u(6, sx), zIndex: 2, padding: 2 }}
-                            onPress={() => !row.outOfStock && onAddToCart(row.id)}
-                            disabled={row.outOfStock}
-                            accessibilityLabel="Add to cart"
-                          >
-                            <Image
-                              source={ASSETS.iconCartEnd}
-                              style={{ width: u(22, sx), height: u(22, sx) }}
-                              resizeMode="contain"
-                            />
-                          </Pressable>
-                        </View>
-                      </View>
-
-                      <View style={{ paddingHorizontal: tilePadX, marginTop: u(10, sx) }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                          {row.outOfStock ? (
-                            <View
-                              style={{
-                                width: u(5, sx),
-                                height: u(5, sx),
-                                borderRadius: u(3, sx),
-                                backgroundColor: C.muted,
-                                marginRight: u(6, sx),
-                              }}
-                            />
-                          ) : (
-                            <Image
-                              source={row.lowStock ? ASSETS.dotLow : ASSETS.dotInStock}
-                              style={{ width: u(5, sx), height: u(5, sx), marginRight: u(6, sx) }}
-                              resizeMode="contain"
-                            />
-                          )}
-                          <Text
-                            style={{
-                              fontFamily: 'Parkinsans_500Medium',
-                              fontSize: u(12, sx),
-                              lineHeight: u(20, sx),
-                              textTransform: 'capitalize',
-                              color: row.outOfStock ? C.muted : row.lowStock ? C.accentYellow : C.inStock,
-                            }}
-                          >
-                            {statusLabel}
-                          </Text>
-                        </View>
-
-                        <View style={{ marginTop: u(10, sx) }}>
-                          <Text
-                            style={{
-                              fontFamily: 'Parkinsans_500Medium',
-                              fontSize: u(12, sx),
-                              lineHeight: u(18, sx),
-                              color: C.primaryText,
-                              textTransform: 'capitalize',
-                            }}
-                            numberOfLines={1}
-                          >
-                            {row.title}
-                          </Text>
-                          <Text
-                            style={{
-                              fontFamily: 'Parkinsans_500Medium',
-                              fontSize: u(12, sx),
-                              lineHeight: u(18, sx),
-                              color: C.bodyText,
-                              textTransform: 'capitalize',
-                            }}
-                            numberOfLines={1}
-                          >
-                            {row.category ?? 'Uncategorized'}
-                            {row.sizeOrVariant ? ` • ${row.sizeOrVariant}` : ''}
-                          </Text>
-                        </View>
-                      </View>
-                    </TouchableOpacity>
-
-                    <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', height: u(44, sx) }}>
-                      <Pressable
-                        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
-                        onPress={() => onUpdateQuantity(row.id, -1)}
-                        accessibilityLabel="Decrease quantity"
-                      >
-                        <Image source={ASSETS.tileQtyMinus} style={{ width: u(18, sx), height: u(18, sx) }} resizeMode="contain" />
-                      </Pressable>
-                      <View style={{ width: StyleSheet.hairlineWidth, height: u(28, sx), alignSelf: 'center', backgroundColor: C.actionBorder }} />
-                      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}>
-                        <Text
-                          style={{
-                            fontFamily: 'Parkinsans_400Regular',
-                            fontSize: u(12, sx),
-                            lineHeight: u(20, sx),
-                            color: C.bodyText,
-                            textTransform: 'capitalize',
-                            textAlign: 'center',
-                          }}
-                        >
-                          {row.quantity} {row.quantity === 1 ? 'item' : 'items'}
-                        </Text>
-                      </View>
-                      <View style={{ width: StyleSheet.hairlineWidth, height: u(28, sx), alignSelf: 'center', backgroundColor: C.actionBorder }} />
-                      <Pressable
-                        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
-                        onPress={() => (row.inCart ? onUpdateQuantity(row.id, 1) : onAddToCart(row.id))}
-                        disabled={row.outOfStock}
-                        accessibilityLabel="Increase quantity"
-                      >
-                        <Image source={ASSETS.tileQtyPlus} style={{ width: u(18, sx), height: u(18, sx) }} resizeMode="contain" />
-                      </Pressable>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-            {listFooter}
-          </View>
-        )}
-      </ScrollView>
+            ) : undefined
+          }
+        />
+      </View>
 
       {/* FAB — Figma Self Cart 101:11456: #083B30→#FFC508 gradient, inner rim, white cart (not Inventory +). */}
       {cartBadgeCount > 0 && (
@@ -820,7 +868,11 @@ const styles = StyleSheet.create({
     elevation: 10,
     backgroundColor: C.screenBg,
   },
-  scroll: { flex: 1 },
+  listArea: {
+    flex: 1,
+    position: 'relative',
+  },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
   scrollContent: { flexGrow: 1 },
   decorAnchor: {
     position: 'absolute',

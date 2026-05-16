@@ -12,6 +12,8 @@ import { sendSms } from "./helper/sendSms";
 import { Types } from "mongoose";
 import { generateUserCode } from "./helper/userCode";
 import { normalizePhone } from "./helper/otpManager";
+import { normalizePersonName } from "./helper/personName";
+import { assertPasswordStrength } from "./helper/passwordValidation";
 import { trackReferralSignup } from "../../services/src/referralService";
 const crypt = new Crypt();
 const router = express.Router();
@@ -173,7 +175,7 @@ const add = async (req: Request) => {
     role,
     email: email?.toLowerCase(),
     phone: normalizedPhone,
-    name,
+    name: normalizePersonName(name),
     emailVerified: email && password ? (emailVerified === true) : (googleId ? true : false),
     phoneVerified: phone && !email && password ? (phoneVerified === true) : false,
     profile: profile || {},
@@ -188,6 +190,7 @@ const add = async (req: Request) => {
   try {
     // ---- Handle Authentication Type ----
     if (password) {
+      assertPasswordStrength(String(password));
       // Local user
       newUser.authType = AuthType.local;
       newUser.local = {
@@ -440,7 +443,7 @@ const update = async (req: Request) => {
   }
 
   // Update allowed fields
-  if (name !== undefined) user.name = name;
+  if (name !== undefined) user.name = normalizePersonName(name);
   if (phone !== undefined) user.phone = phone;
   if (email !== undefined) user.email = email.toLowerCase();
   if (profile !== undefined) user.profile = { ...user.profile, ...profile };
@@ -478,6 +481,8 @@ const updatePassword = async (req: Request) => {
   if (!isValid) {
     throw new Exception("Current password is incorrect", Exception.Type.InvalidParam);
   }
+
+  assertPasswordStrength(String(newPassword));
 
   // Update password
   if (!user.local) {
@@ -775,6 +780,8 @@ const resetPassword = async (req: Request) => {
   if (!otp || !newPassword) {
     throw new Exception("OTP and new password are required", Exception.Type.InvalidParam);
   }
+
+  assertPasswordStrength(String(newPassword));
 
   if (hasEmail) {
     const normalizedEmail = String(email).toLowerCase().trim();

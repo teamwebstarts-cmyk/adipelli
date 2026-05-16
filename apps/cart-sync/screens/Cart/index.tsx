@@ -14,7 +14,7 @@ import {
   pendingApprovalScrollContent,
 } from '../../styles/pendingApprovalEmptyState';
 import { LinearGradient } from 'expo-linear-gradient';
-import { cartService, inventoryService, purchaseService, productService, storeProductConfigService, notificationService } from '../../services';
+import { cartService, inventoryService, purchaseService, productService, storeProductConfigService, notificationService, categoryService } from '../../services';
 import { ICart, ICartItem, CartItemStatus } from '@adipeli/shared-types/src/cart';
 import { InventoryStatus } from '@adipeli/shared-types/src/inventory'; // Import Inventory types
 import { IPurchaseItem, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
@@ -199,7 +199,9 @@ const SelfCartSystem = () => {
   const [allProducts, setAllProducts] = useState<any[]>([]); // All products fetched from API
   const [searchResults, setSearchResults] = useState<any[] | null>(null); // Backend search results (null = no search)
   const [isSearching, setIsSearching] = useState(false);
-  const [categories, setCategories] = useState<string[]>([]); // Available categories
+  const [categories, setCategories] = useState<string[]>([]); // Categories seen in loaded product batches
+  const [productCategories, setProductCategories] = useState<string[]>([]); // Full catalog from category API
+  const [categoryCountsFromServer, setCategoryCountsFromServer] = useState<Record<string, number>>({});
   const [searchInputValue, setSearchInputValue] = useState(''); // Immediate value for TextInput
   const [searchQuery, setSearchQuery] = useState(''); // Debounced value for filtering
   const searchDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -332,8 +334,8 @@ const SelfCartSystem = () => {
   const [cartFilterVisible, setCartFilterVisible] = useState(false);
   const [selectedProductCategory, setSelectedProductCategory] = useState('All');
   const [showUpcScanner, setShowUpcScanner] = useState(false);
-  const INITIAL_FETCH_LIMIT = 200; // Initial load for catalog
-  const ITEMS_INCREMENT = 150; // Load 150 more per batch on scroll
+  const INITIAL_FETCH_LIMIT = 100; // First batch for catalog (infinite scroll loads more)
+  const ITEMS_INCREMENT = 80; // Next batches on scroll
   const [totalProductsCount, setTotalProductsCount] = useState<number | null>(null);
   const [isLoadingMoreProducts, setIsLoadingMoreProducts] = useState(false);
   const [hasReachedEnd, setHasReachedEnd] = useState(false);
@@ -414,6 +416,38 @@ const SelfCartSystem = () => {
     }, [])
   );
 
+
+  const mergeCategoryNames = useCallback((...sources: (string | undefined | null)[][]) => {
+    const merged = new Set<string>();
+    sources.forEach((list) => {
+      list.forEach((name) => {
+        if (name) merged.add(name);
+      });
+    });
+    setCategories((prev) => {
+      const next = new Set([...prev, ...merged]);
+      return Array.from(next).sort((a, b) => a.localeCompare(b));
+    });
+  }, []);
+
+  const fetchCatalogCategories = useCallback(async () => {
+    try {
+      const [counts, catalogRows] = await Promise.all([
+        productService.getCategoryCounts(),
+        categoryService.find({ type: 'products' }),
+      ]);
+      const countMap = counts || {};
+      setCategoryCountsFromServer(countMap);
+      const catalogNames = (catalogRows || [])
+        .map((c: { name?: string }) => c.name)
+        .filter((name): name is string => Boolean(name))
+        .sort((a, b) => a.localeCompare(b));
+      setProductCategories(catalogNames);
+      mergeCategoryNames(catalogNames, Object.keys(countMap));
+    } catch (err: any) {
+      console.error('[Cart] Error fetching catalog categories:', err);
+    }
+  }, [mergeCategoryNames]);
 
   // Fetch products count
   const fetchProductsCount = useCallback(async () => {
@@ -555,6 +589,13 @@ const SelfCartSystem = () => {
 
     isFetchingProductsRef.current = true;
     try {
+      if (isRefresh) {
+        loadedProductsCountRef.current = 0;
+        hasReachedEndRef.current = false;
+        setHasReachedEnd(false);
+        isLoadingMoreRef.current = false;
+      }
+
       // Only show loading when not silent (prefetch cache = instant display, no spinner)
       if (!silentBackground) {
         if (isRefresh) {
@@ -652,28 +693,31 @@ const SelfCartSystem = () => {
             console.log('[Cart] Filtered', mappedProducts.length - newProducts.length, 'duplicates for display');
           }
           console.log('[Cart] Added', newProducts.length, 'new products. Total displayed:', prev.length + newProducts.length, 'Total fetched from API:', loadedProductsCountRef.current);
+          mergeCategoryNames(mappedProducts.map((p) => p.category));
           return [...prev, ...newProducts];
         });
       } else {
-        // Replace all products only if refreshing or initial load
+        // Replace all products on refresh or first load
         if (isRefresh || !hasInitialLoadRef.current) {
-          hasReachedEndRef.current = false;
-          setHasReachedEnd(false);
+          hasReachedEndRef.current = mappedProducts.length < limit;
+          setHasReachedEnd(mappedProducts.length < limit);
           if (!hasInitialLoadRef.current) {
             hasInitialLoadRef.current = true;
           }
 
           setAllProducts(mappedProducts);
-          // Update ref with initial fetched count from API
           loadedProductsCountRef.current = mappedProducts.length;
+          mergeCategoryNames(mappedProducts.map((p) => p.category));
 
-          // Extract unique categories only on initial load
-          const uniqueCategories = Array.from(new Set(
-            mappedProducts.map(p => p.category).filter(Boolean)
-          )).sort();
-          setCategories(uniqueCategories);
+          if (store?._id && user?._id) {
+            prefetchCache.setCartProducts(
+              store._id,
+              user._id,
+              mappedProducts,
+              totalProductsCount,
+            );
+          }
         }
-        // If not refresh and already loaded, don't reset products
       }
 
       console.log('[Cart] Loaded', mappedProducts.length, 'products', loadMore ? '(more)' : isRefresh ? '(refresh)' : '(initial)', 'Total loaded:', loadedProductsCountRef.current);
@@ -717,7 +761,7 @@ const SelfCartSystem = () => {
       isFetchingProductsRef.current = false;
       isLoadingMoreRef.current = false;
     }
-  }, [allProducts.length, canViewStoreProductConfigs]);
+  }, [allProducts.length, canViewStoreProductConfigs, mergeCategoryNames, store?._id, user?._id, totalProductsCount]);
 
   // Memoize cart item IDs set for O(1) lookup instead of O(n) .some() calls
   const cartItemIds = useMemo(() => {
@@ -763,8 +807,13 @@ const SelfCartSystem = () => {
         // Show cached data instantly - no loading spinner (same as Inventory)
         setAllProducts(cached.products);
         setTotalProductsCount(cached.totalCount);
-        setCategories(Array.from(new Set(cached.products.map((p: any) => p.category).filter(Boolean))).sort());
+        mergeCategoryNames(cached.products.map((p: any) => p.category));
         loadedProductsCountRef.current = cached.products.length;
+        const atEnd =
+          cached.products.length < INITIAL_FETCH_LIMIT ||
+          (cached.totalCount != null && cached.products.length >= cached.totalCount);
+        hasReachedEndRef.current = atEnd;
+        setHasReachedEnd(atEnd);
         setIsLoading(false);
       }
 
@@ -772,7 +821,8 @@ const SelfCartSystem = () => {
       if (shouldLoad) {
         isFetchingProductsRef.current = false;
         isFetchingCountRef.current = false;
-        fetchProductsCount(); // Always run in background
+        fetchProductsCount();
+        fetchCatalogCategories();
         // If we have cache: silent background refetch (no spinner). If not: show loading
         fetchAllProducts(false, false, hasCache);
       } else if (allProducts.length > 0 && !hasInitialLoadRef.current) {
@@ -1187,6 +1237,21 @@ const SelfCartSystem = () => {
     isLoadingMoreRef.current = true;
     fetchAllProducts(false, true);
   }, [searchResults, fetchAllProducts]);
+
+  const handleCatalogRefresh = useCallback(() => {
+    if (searchQuery.trim().length >= 2) {
+      setSearchResults(null);
+      setSearchQuery('');
+      setSearchInputValue('');
+    }
+    loadedProductsCountRef.current = 0;
+    hasReachedEndRef.current = false;
+    setHasReachedEnd(false);
+    isLoadingMoreRef.current = false;
+    fetchProductsCount();
+    fetchCatalogCategories();
+    fetchAllProducts(true, false);
+  }, [searchQuery, fetchAllProducts, fetchProductsCount, fetchCatalogCategories]);
 
   // Track scroll position for add-to-cart scroll restore
   const handleListScroll = useCallback((event: any) => {
@@ -2250,11 +2315,15 @@ const SelfCartSystem = () => {
   }, [cartItems]);
 
   const selfCartCategoryOptions = useMemo(() => {
-    const cats = Array.from(
-      new Set(allProducts.map((p) => p.category).filter(Boolean)),
-    ).sort() as string[];
-    return ['All', ...cats];
-  }, [allProducts]);
+    const merged = new Set<string>();
+    productCategories.forEach((c) => merged.add(c));
+    Object.keys(categoryCountsFromServer).forEach((c) => merged.add(c));
+    categories.forEach((c) => merged.add(c));
+    allProducts.forEach((p) => {
+      if (p.category) merged.add(p.category);
+    });
+    return ['All', ...Array.from(merged).sort((a, b) => a.localeCompare(b))];
+  }, [allProducts, categories, productCategories, categoryCountsFromServer]);
 
   useEffect(() => {
     if (selectedProductCategory !== 'All' && !selfCartCategoryOptions.includes(selectedProductCategory)) {
@@ -2730,6 +2799,10 @@ const SelfCartSystem = () => {
                     if (item) addToCart(item);
                   }}
                   onUpdateQuantity={(id, delta) => updateCartQuantity(id, delta)}
+                  refreshing={isRefreshing}
+                  onRefresh={handleCatalogRefresh}
+                  onEndReached={searchResults === null ? handleLoadMore : undefined}
+                  onScroll={handleListScroll}
                   listEmpty={
                     !hasInitialLoadRef.current ? null : availableProducts.length === 0 ? (
                       <View style={{ padding: 24, alignItems: 'center' }}>

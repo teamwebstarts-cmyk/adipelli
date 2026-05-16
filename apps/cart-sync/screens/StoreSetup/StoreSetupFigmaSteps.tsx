@@ -16,6 +16,7 @@ import { MapPin, Upload, X } from "lucide-react-native";
 import { FIGMA_ASSETS, FIGMA_ASSETS_SVG, FIGMA_COLORS as C, figmaCardShadow, figmaInnerSegmentShadow, u } from "./storeSetupFigmaTheme";
 import { figmaStyles } from "./storeSetupFigmaStyles";
 import { HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
+import StoreSetupInteractiveMap from "./StoreSetupInteractiveMap";
 
 export type FigmaFormSlice = {
   storeName: string;
@@ -731,6 +732,7 @@ export function StoreSetupFigmaStep2(props: {
   isGettingLocation: boolean;
   onUseCurrentLocation: () => void;
   onOpenMapPicker: () => void;
+  onMapLocationChange: (latitude: number, longitude: number) => void;
   onBack: () => void;
   onContinue: () => void;
 }) {
@@ -750,10 +752,12 @@ export function StoreSetupFigmaStep2(props: {
     isGettingLocation,
     onUseCurrentLocation,
     onOpenMapPicker,
+    onMapLocationChange,
     onBack,
     onContinue,
   } = props;
   const iconBox = u(50, sx);
+  const mapPreviewH = u(232.863, sx);
 
   return (
     <>
@@ -1033,7 +1037,14 @@ export function StoreSetupFigmaStep2(props: {
           backgroundColor: "#ffffff",
         }}
       >
-        <Image source={FIGMA_ASSETS.mapPreviewFigma} style={{ width: "100%", height: u(232.863, sx) }} resizeMode="cover" accessibilityLabel="Map preview" />
+        <StoreSetupInteractiveMap
+          latitude={formData.latitude}
+          longitude={formData.longitude}
+          height={mapPreviewH}
+          interactive
+          showsUserLocation
+          onCoordinateChange={onMapLocationChange}
+        />
       </View>
 
       <Pressable
@@ -1128,7 +1139,7 @@ export function StoreSetupFigmaStep3(props: {
   onRemoveLicense: () => void;
   onBack: () => void;
   onContinue: () => void;
-  validationErrors?: ValidationErrors;
+  validationErrors?: ValErr;
 }) {
   const {
     sx,

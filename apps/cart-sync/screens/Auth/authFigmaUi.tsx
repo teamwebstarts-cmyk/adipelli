@@ -22,6 +22,7 @@ export const AUTH_FIGMA = {
   link: '#083b30',
   footerMuted: '#1c1b1f',
   otpMuted: '#3e4958',
+  error: '#f51414',
 };
 
 const CTA_BG = require('../../assets/images/cta-bg.png');
@@ -48,9 +49,10 @@ export function AuthFieldRow(props: {
   suffix?: React.ReactNode;
   children: React.ReactNode;
   isActive?: boolean;
+  hasError?: boolean;
   disableIconTint?: boolean;
 }) {
-  const { sx, icon, suffix, children, isActive, disableIconTint } = props;
+  const { sx, icon, suffix, children, isActive, hasError, disableIconTint } = props;
   const isSvg = typeof icon === 'function' || (typeof icon === 'object' && icon !== null && 'render' in icon) || typeof icon === 'string' && icon.endsWith('.svg');
   const IconComponent = icon as React.ComponentType<any>;
   
@@ -65,7 +67,7 @@ export function AuthFieldRow(props: {
           height: u(55, sx),
           borderRadius: u(10, sx),
           paddingRight: suffix ? u(12, sx) : u(14, sx),
-          borderColor: isActive ? '#000000' : '#dddddd',
+          borderColor: hasError ? AUTH_FIGMA.error : isActive ? '#000000' : '#dddddd',
         },
       ]}
     >

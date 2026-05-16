@@ -33,7 +33,7 @@ import { FigmaProductCard } from './DashboardFigmaUI';
 
 const FIGMA_INV_HEADER_IMG_H_PT = 262 * HEADER_BAND_SCALE;
 const FIGMA_TILE_ROW_GAP_PT = 9.745;
-const GLYPH = { cartPlus: 26, cartBadge: 21 } as const;
+const GLYPH = { cartIconW: 19.94, cartIconH: 17.31, boxIconW: 21.17, boxIconH: 21.16 } as const;
 
 const ICON_SEARCH = require('../../assets/images/inventory/icon-search.png');
 const ICON_FILTER_TILE = require('../../assets/images/inventory/icon-filter-tile.png');
@@ -88,8 +88,10 @@ export function AllNewProductsFigmaScreen({
   const imageWellW = cardW * (167.38095092773438 / 190);
   const imageWellH = u(120, sx);
   const thumbSize = Math.min(imageWellW * (110.27247619628906 / 167.38095092773438), imageWellW * 0.95);
-  const cartPlus = u(GLYPH.cartPlus, sx);
-  const cartBadge = u(GLYPH.cartBadge, sx);
+  const cartIconW = u(GLYPH.cartIconW, sx);
+  const cartIconH = u(GLYPH.cartIconH, sx);
+  const boxIconW = u(GLYPH.boxIconW, sx);
+  const boxIconH = u(GLYPH.boxIconH, sx);
   const navInset = bottomNavContentInset(sx, insets.bottom);
 
   const filteredProducts = useMemo(() => {
@@ -282,8 +284,10 @@ export function AllNewProductsFigmaScreen({
                 imageWellW={imageWellW}
                 imageWellH={imageWellH}
                 thumbSize={thumbSize}
-                cartPlusSize={cartPlus}
-                cartBadgeSize={cartBadge}
+                cartIconW={cartIconW}
+                cartIconH={cartIconH}
+                boxIconW={boxIconW}
+                boxIconH={boxIconH}
                 onPress={() => onViewDetails?.(a)}
                 onAddToInventory={() => onAddToInventory(a)}
                 onAddToCart={() => onAddToCart(a)}
@@ -298,8 +302,10 @@ export function AllNewProductsFigmaScreen({
                   imageWellW={imageWellW}
                   imageWellH={imageWellH}
                   thumbSize={thumbSize}
-                  cartPlusSize={cartPlus}
-                  cartBadgeSize={cartBadge}
+                  cartIconW={cartIconW}
+                  cartIconH={cartIconH}
+                  boxIconW={boxIconW}
+                  boxIconH={boxIconH}
                   onPress={() => onViewDetails?.(b)}
                   onAddToInventory={() => onAddToInventory(b)}
                   onAddToCart={() => onAddToCart(b)}

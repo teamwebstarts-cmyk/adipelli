@@ -10,6 +10,7 @@ import { extractStoreCoords as extractCoords, findNearestVerifiedStoreDocs } fro
 import { bucket, bucketName } from "../../config/storage";
 import { sendStoreApprovedNotification, getStoreNotificationRecipients } from "./helper/pushNotification";
 import { generateUserCode } from "./helper/userCode";
+import { assertPasswordStrength } from "./helper/passwordValidation";
 
 const router = express.Router();
 
@@ -548,6 +549,8 @@ const addStoreManager = async (req: Request) => {
   if (!name || !email || !password) {
     throw new Exception("Name, email, and password are required", Exception.Type.InvalidParam);
   }
+
+  assertPasswordStrength(String(password));
 
   // Find store
   const store = await Store.findById(id);

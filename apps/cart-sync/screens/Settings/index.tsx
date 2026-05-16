@@ -29,6 +29,9 @@ import SettingsFigmaView from './SettingsFigmaView';
 import AccountModal from './AccountModal';
 import ChangeEmailModal from './ChangeEmailModal';
 import ChangePasswordModal from './ChangePasswordModal';
+import FigmaBottomSheetModal from '../../components/FigmaBottomSheetModal';
+import { normalizeDisplayName } from '../../utils/personName';
+import { getPasswordErrorMessage } from '../../utils/passwordValidation';
 
 // ----------------------
 // Component
@@ -40,6 +43,7 @@ const SettingsScreen = () => {
   const [pushNotifications, setPushNotifications] = useState(true);
   const [isUpdatingPushNotifications, setIsUpdatingPushNotifications] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutModalVisible, setLogoutModalVisible] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [isUpdatingEmail, setIsUpdatingEmail] = useState(false);
 
@@ -52,6 +56,8 @@ const SettingsScreen = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [changePasswordError, setChangePasswordError] = useState('');
+  const [newPasswordFieldError, setNewPasswordFieldError] = useState('');
+  const [confirmPasswordFieldError, setConfirmPasswordFieldError] = useState('');
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -161,119 +167,79 @@ const SettingsScreen = () => {
     }
   };
 
-  const handleLogout = async () => {
-    // Show platform-native confirmation alert
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-          onPress: () => {
-            // User cancelled - do nothing
-          },
-        },
-        {
-          text: 'Logout',
-          style: Platform.OS === 'ios' ? 'destructive' : 'default',
-          onPress: async () => {
-            try {
-              setIsLoggingOut(true);
-              console.log('[Settings] Starting logout process...');
+  const performLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      console.log('[Settings] Starting logout process...');
 
-              // Get auth info before ending session to ensure we have the token
-              const authInfo = await AsyncStorage.getItem('authInfo');
-              let sessionId = null;
+      try {
+        await session.end();
+        console.log('[Settings] Session removed from server and local storage');
+      } catch (sessionError: any) {
+        if (sessionError?.response?.status === 401) {
+          console.log('[Settings] Session already expired/invalid, skipping server removal');
+        } else {
+          console.warn(
+            '[Settings] Error removing session (non-critical):',
+            sessionError?.response?.status || sessionError?.message,
+          );
+        }
+        await AsyncStorage.removeItem('authInfo');
+        console.log('[Settings] Local storage cleared as fallback');
+      }
 
-              if (authInfo) {
-                try {
-                  const parsed = JSON.parse(authInfo);
-                  sessionId = parsed?.sessionId || parsed?.user?.sessionId;
-                } catch (e) {
-                  console.warn('[Settings] Could not parse authInfo:', e);
-                }
-              }
+      try {
+        await AsyncStorage.removeItem('authInfo');
+        const keys = await AsyncStorage.getAllKeys();
+        const authKeys = keys.filter(
+          (key) =>
+            key.includes('auth') ||
+            key.includes('token') ||
+            key.includes('session') ||
+            (key.includes('user_') && key.includes('_has_logged_in')),
+        );
+        if (authKeys.length > 0) {
+          await AsyncStorage.multiRemove(authKeys);
+          console.log('[Settings] Cleared additional auth keys:', authKeys);
+        }
+      } catch (storageError) {
+        console.error('[Settings] Error clearing storage:', storageError);
+      }
 
-              // Remove session from server first (this prevents session conflicts)
-              try {
-                await session.end();
-                console.log('[Settings] Session removed from server and local storage');
-              } catch (sessionError: any) {
-                // 401 errors are expected when session is already expired/invalid
-                // Silently handle them without showing to UI
-                if (sessionError?.response?.status === 401) {
-                  console.log('[Settings] Session already expired/invalid, skipping server removal');
-                } else {
-                  // Only log non-401 errors, but don't show to UI
-                  console.warn('[Settings] Error removing session (non-critical):', sessionError?.response?.status || sessionError?.message);
-                }
-                // Even if session removal fails, clear local storage
-                await AsyncStorage.removeItem('authInfo');
-                console.log('[Settings] Local storage cleared as fallback');
-              }
+      await refreshSession();
+      console.log('[Settings] Logout completed successfully');
+    } catch (error: any) {
+      console.error('[Settings] Error during logout:', error);
 
-              // Clear any additional stored data
-              try {
-                await AsyncStorage.removeItem('authInfo');
-                // Clear any other auth-related keys
-                const keys = await AsyncStorage.getAllKeys();
-                const authKeys = keys.filter(key =>
-                  key.includes('auth') ||
-                  key.includes('token') ||
-                  key.includes('session') ||
-                  key.includes('user_') && key.includes('_has_logged_in')
-                );
-                if (authKeys.length > 0) {
-                  await AsyncStorage.multiRemove(authKeys);
-                  console.log('[Settings] Cleared additional auth keys:', authKeys);
-                }
-              } catch (storageError) {
-                console.error('[Settings] Error clearing storage:', storageError);
-              }
+      try {
+        await AsyncStorage.removeItem('authInfo');
+        const keys = await AsyncStorage.getAllKeys();
+        const authKeys = keys.filter(
+          (key) => key.includes('auth') || key.includes('token') || key.includes('session'),
+        );
+        if (authKeys.length > 0) {
+          await AsyncStorage.multiRemove(authKeys);
+        }
+      } catch (storageError) {
+        console.error('[Settings] Error clearing storage:', storageError);
+      }
 
-              // Refresh session state - this will make isLoggedIn = false and App.tsx will navigate to sign-in
-              await refreshSession();
+      await refreshSession();
+    } finally {
+      setIsLoggingOut(false);
+      setLogoutModalVisible(false);
+      navigation.navigate('sign-in');
+    }
+  };
 
-              console.log('[Settings] Logout completed successfully');
-            } catch (error: any) {
-              console.error('[Settings] Error during logout:', error);
+  const handleLogout = () => {
+    if (isLoggingOut) return;
+    setLogoutModalVisible(true);
+  };
 
-              // Clear local storage as fallback
-              try {
-                await AsyncStorage.removeItem('authInfo');
-                const keys = await AsyncStorage.getAllKeys();
-                const authKeys = keys.filter(key =>
-                  key.includes('auth') ||
-                  key.includes('token') ||
-                  key.includes('session')
-                );
-                if (authKeys.length > 0) {
-                  await AsyncStorage.multiRemove(authKeys);
-                }
-              } catch (storageError) {
-                console.error('[Settings] Error clearing storage:', storageError);
-              }
-
-              // Refresh session state - this will make isLoggedIn = false and App.tsx will navigate to sign-in
-              await refreshSession();
-
-              // Show success message with platform-native alert
-              Alert.alert(
-                'Logout',
-                'You have been logged out successfully.',
-                [{ text: 'OK' }],
-                { cancelable: false }
-              );
-            } finally {
-              setIsLoggingOut(false);
-              navigation.navigate('sign-in');
-            }
-          },
-        },
-      ],
-      { cancelable: true }
-    );
+  const handleLogoutConfirm = () => {
+    setLogoutModalVisible(false);
+    void performLogout();
   };
 
   // Handle OTP input change
@@ -540,6 +506,8 @@ const SettingsScreen = () => {
     setNewPassword('');
     setConfirmPassword('');
     setChangePasswordError('');
+    setNewPasswordFieldError('');
+    setConfirmPasswordFieldError('');
     setShowCurrentPassword(false);
     setShowNewPassword(false);
     setShowConfirmPassword(false);
@@ -553,6 +521,8 @@ const SettingsScreen = () => {
     setNewPassword('');
     setConfirmPassword('');
     setChangePasswordError('');
+    setNewPasswordFieldError('');
+    setConfirmPasswordFieldError('');
     setShowCurrentPassword(false);
     setShowNewPassword(false);
     setShowConfirmPassword(false);
@@ -563,20 +533,23 @@ const SettingsScreen = () => {
     const newP = newPassword.trim();
     const confirm = confirmPassword.trim();
     setChangePasswordError('');
+    setNewPasswordFieldError('');
+    setConfirmPasswordFieldError('');
     if (!current) {
       setChangePasswordError('Please enter your current password');
       return;
     }
     if (!newP) {
-      setChangePasswordError('Please enter a new password');
+      setNewPasswordFieldError('Please enter a new password');
       return;
     }
-    if (newP.length < 6) {
-      setChangePasswordError('New password must be at least 6 characters long');
+    const passwordValidationError = getPasswordErrorMessage(newP);
+    if (passwordValidationError) {
+      setNewPasswordFieldError(passwordValidationError);
       return;
     }
     if (newP !== confirm) {
-      setChangePasswordError('New password and confirm password do not match');
+      setConfirmPasswordFieldError('New password and confirm password do not match');
       return;
     }
     if (!user?._id) {
@@ -748,7 +721,7 @@ const SettingsScreen = () => {
 
       <SettingsFigmaView
         authLoading={authLoading}
-        userName={user?.name || user?.email || 'User'}
+        userName={user?.name ? normalizeDisplayName(user.name) : (user?.email || 'User')}
         userEmail={user?.email || 'No email available'}
         pushEnabled={pushNotifications}
         isUpdatingPush={isUpdatingPushNotifications}
@@ -776,6 +749,30 @@ const SettingsScreen = () => {
         onRequestClose={handleCloseProfileActionModal}
         onChangeEmailPress={handleChooseChangeEmail}
         onChangePasswordPress={handleChooseChangePassword}
+      />
+
+      <FigmaBottomSheetModal
+        visible={logoutModalVisible}
+        onRequestClose={() => {
+          if (!isLoggingOut) setLogoutModalVisible(false);
+        }}
+        title="Logout"
+        message="Are you sure you want to logout?"
+        dismissOnBackdrop={!isLoggingOut}
+        actions={[
+          {
+            label: 'NO',
+            variant: 'outline',
+            accessibilityLabel: 'Cancel logout',
+            onPress: () => setLogoutModalVisible(false),
+          },
+          {
+            label: 'YES',
+            variant: 'primary',
+            accessibilityLabel: 'Confirm logout',
+            onPress: handleLogoutConfirm,
+          },
+        ]}
       />
 
       <ChangeEmailModal
@@ -811,10 +808,12 @@ const SettingsScreen = () => {
         onNewPasswordChange={(t) => {
           setNewPassword(t);
           setChangePasswordError('');
+          setNewPasswordFieldError('');
         }}
         onConfirmPasswordChange={(t) => {
           setConfirmPassword(t);
           setChangePasswordError('');
+          setConfirmPasswordFieldError('');
         }}
         showCurrent={showCurrentPassword}
         showNew={showNewPassword}
@@ -823,6 +822,8 @@ const SettingsScreen = () => {
         onToggleShowNew={() => setShowNewPassword((p) => !p)}
         onToggleShowConfirm={() => setShowConfirmPassword((p) => !p)}
         error={changePasswordError}
+        newPasswordError={newPasswordFieldError}
+        confirmPasswordError={confirmPasswordFieldError}
         isUpdating={isUpdatingPassword}
         onRequestClose={() => {
           handleCloseChangePasswordModal();

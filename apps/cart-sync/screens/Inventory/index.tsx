@@ -97,6 +97,7 @@ import { ModalDimmedBackdrop } from '../../components/ModalDimmedBackdrop';
 import { cartEvents } from '../../utils/cartEvents';
 import { CartItemStatus } from '@adipeli/shared-types/src/cart';
 import QuickAddModal from './QuickAddModal';
+import QuickAddCategoryPickModal from './QuickAddCategoryPickModal';
 import FilterProductsModal from './FilterProductsModal';
 import PendingReviewModal from './PendingReviewModal';
 import QuickStockUpdateModal from './QuickStockUpdateModal';
@@ -321,106 +322,6 @@ const SwipeableListCard = React.memo(({
   );
 });
 
-// Product Stock Input Component with internal state to prevent keyboard closing
-const ProductStockInput = React.memo(({
-  product,
-  productId,
-  stockValue,
-  isLoading,
-  isSelected,
-  onStockChange,
-  onToggleSelect
-}: {
-  product: IProduct;
-  productId: string;
-  stockValue: string;
-  isLoading: boolean;
-  isSelected: boolean;
-  onStockChange: (value: string) => void;
-  onToggleSelect: () => void;
-}) => {
-  const [internalValue, setInternalValue] = useState(stockValue);
-  const onStockChangeRef = useRef(onStockChange);
-  const isControlledRef = useRef(false);
-
-  // Update ref when onStockChange changes
-  useEffect(() => {
-    onStockChangeRef.current = onStockChange;
-  }, [onStockChange]);
-
-  // Only sync with prop value if it changes externally
-  // This prevents re-renders when typing
-  useEffect(() => {
-    if (stockValue !== internalValue && !isControlledRef.current) {
-      setInternalValue(stockValue);
-    }
-    isControlledRef.current = false;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stockValue]);
-
-  const handleChange = useCallback((text: string) => {
-    isControlledRef.current = true;
-    const numericValue = text.replace(/[^0-9]/g, '');
-    setInternalValue(numericValue);
-    // Call parent handler immediately
-    onStockChangeRef.current(numericValue);
-  }, []);
-
-  return (
-    <TouchableOpacity
-      style={[
-        styles.productCard,
-        isSelected && styles.productCardSelected
-      ]}
-      onPress={onToggleSelect}
-      activeOpacity={0.7}
-    >
-      <View style={styles.productCardLeft}>
-        <View style={[styles.productCardImage, isSelected && styles.productCardImageSelected]}>
-          {product.images && Array.isArray(product.images) && product.images.length > 0 && product.images[0] ? (
-            <Image
-              source={{ uri: product.images[0] }}
-              style={{ width: '100%', height: '100%', borderRadius: 12 }}
-              resizeMode="contain"
-            />
-          ) : (
-            <Text style={styles.productEmoji}>📦</Text>
-          )}
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={[styles.productCardTitle, isSelected && styles.productCardTitleSelected]} numberOfLines={2}>
-            {formatProductName(product)}
-          </Text>
-          <Text style={[styles.productCardBrand, isSelected && styles.productCardBrandSelected]} numberOfLines={1}>
-            {product.sizeOrVariant || product.brand || 'No brand'}
-          </Text>
-          {/* <Text style={[styles.productCardPrice, isSelected && styles.productCardPriceSelected]}>
-            {product.currency || 'INR'} {product.price?.toFixed(2) || '0.00'}
-          </Text> */}
-        </View>
-      </View>
-      <View style={styles.productStockInput}>
-        <TextInput
-          style={[styles.stockInput, isSelected && styles.stockInputSelected]}
-          placeholder="Qty"
-          placeholderTextColor={isSelected ? "#FFFFFF" : "#9CA3AF"}
-          keyboardType="number-pad"
-          value={internalValue}
-          onChangeText={handleChange}
-          editable={!isLoading && isSelected}
-          selectTextOnFocus={false}
-          autoCorrect={false}
-          autoCapitalize="none"
-          caretHidden={false}
-          showSoftInputOnFocus={true}
-        />
-      </View>
-    </TouchableOpacity>
-  );
-});
-
-ProductStockInput.displayName = 'ProductStockInput';
-
 const VALID_STATUS_FILTERS = ['In Stock', 'Low Stock', 'Out of Stock'];
 
 const InventoryManagement = () => {
@@ -588,6 +489,7 @@ const InventoryManagement = () => {
   const quickAddSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const categoryProductsSearchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
+  const [inventoryCategoryNames, setInventoryCategoryNames] = useState<string[]>([]);
   const [productCategories, setProductCategories] = useState<string[]>([]);
   const [isLoadingProductCategories, setIsLoadingProductCategories] = useState(false);
   const [selectedCategoryForView, setSelectedCategoryForView] = useState<string>('');
@@ -608,9 +510,16 @@ const InventoryManagement = () => {
   const [uploadedImageUrl, setUploadedImageUrl] = useState<string | null>(null);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
 
+  // Tour guide state (declared before back-handler effect)
+  const [showTourGuide, setShowTourGuide] = useState(false);
+
   useFocusEffect(
     useCallback(() => {
       const handleHardwareBack = () => {
+        if (showTourGuide) {
+          setShowTourGuide(false);
+          return true;
+        }
         if (currentScreen === 'detail') {
           if (cameFromDashboard) {
             setCurrentScreen('list');
@@ -634,11 +543,10 @@ const InventoryManagement = () => {
 
       const backHandler = BackHandler.addEventListener('hardwareBackPress', handleHardwareBack);
       return () => backHandler.remove();
-    }, [currentScreen, cameFromDashboard, cameFromModal, navigation])
+    }, [currentScreen, cameFromDashboard, cameFromModal, navigation, showTourGuide])
   );
 
-  // Tour guide state and refs
-  const [showTourGuide, setShowTourGuide] = useState(false);
+  // Tour guide refs
   const headerQuickAddRef = useRef<View | null>(null);
   const searchBarRef = useRef<View | null>(null);
   const filterButtonRef = useRef<View | null>(null);
@@ -823,12 +731,33 @@ const InventoryManagement = () => {
   const hasFetchedProductsRef = useRef(false);
   const hasFetchedInventoryRef = useRef(false);
 
-  // Batch loading for main inventory list
-  const INVENTORY_BATCH_SIZE = 30;
+  // Batch loading for main inventory list (aligned with Self Cart catalog)
+  const INVENTORY_INITIAL_BATCH = 100;
+  const INVENTORY_LOAD_MORE_BATCH = 80;
   const CATEGORY_PRODUCTS_BATCH = 40;
   const loadedInventoryCountRef = useRef(0);
   const inventoryHasReachedEndRef = useRef(false);
   const isFetchingInventoryMoreRef = useRef(false);
+  const isFetchingInventoryRef = useRef(false);
+
+  const mergeInventoryCategoryNames = useCallback((inventories: IInventory[]) => {
+    const merged = new Set<string>();
+    inventories.forEach((inv) => {
+      (inv.products || []).forEach((invProduct: any) => {
+        const prod = invProduct?.productId;
+        const cat =
+          typeof prod === 'object' && prod != null
+            ? String(prod.category || '').trim()
+            : '';
+        if (cat) merged.add(cat);
+      });
+    });
+    if (merged.size === 0) return;
+    setInventoryCategoryNames((prev) => {
+      const next = new Set([...prev, ...merged]);
+      return Array.from(next).sort((a, b) => a.localeCompare(b));
+    });
+  }, []);
 
   // Fetch inventory in batches (limit/skip). loadMore: append; isRefresh: reset and fetch first batch.
   // silent: when true with isRefresh, no refresh spinner (e.g. auto-refresh on focus from Dashboard)
@@ -843,20 +772,34 @@ const InventoryManagement = () => {
       return;
     }
 
-    if (loadMore && (isFetchingInventoryMoreRef.current || inventoryHasReachedEndRef.current)) return;
-    if (!loadMore && !isRefresh && hasFetchedInventoryRef.current && inventoryItems.length > 0) return;
+    if (loadMore) {
+      if (isFetchingInventoryMoreRef.current || inventoryHasReachedEndRef.current) return;
+    } else if (isFetchingInventoryRef.current) {
+      return;
+    } else if (!isRefresh && hasFetchedInventoryRef.current) {
+      return;
+    }
+
+    if (!loadMore) {
+      isFetchingInventoryRef.current = true;
+    }
 
     try {
+      if (isRefresh && !loadMore) {
+        loadedInventoryCountRef.current = 0;
+        inventoryHasReachedEndRef.current = false;
+      }
+
       if (!loadMore) {
         if (isRefresh && !silent) setIsRefreshing(true);
-        else if (!hasFetchedInventoryRef.current) setIsInitialLoading(true);
+        else if (showLoading || !hasFetchedInventoryRef.current) setIsInitialLoading(true);
       } else {
         isFetchingInventoryMoreRef.current = true;
         setIsLoadingMoreInventory(true);
       }
 
       const skip = loadMore ? loadedInventoryCountRef.current : 0;
-      const limit = INVENTORY_BATCH_SIZE;
+      const limit = loadMore ? INVENTORY_LOAD_MORE_BATCH : INVENTORY_INITIAL_BATCH;
       const inventory = await inventoryService.getByStore(store._id, { limit, skip });
       const totalProducts = (inventory as any)?.totalProducts ?? (inventory?.products?.length ?? 0);
 
@@ -864,23 +807,44 @@ const InventoryManagement = () => {
         const newProducts = inventory.products || [];
         if (!loadMore) setTotalInventoryProducts(totalProducts);
         if (loadMore) {
-          setInventoryItems(prev => {
+          setInventoryItems((prev) => {
             if (prev.length === 0) return [inventory];
-            const inv = { ...prev[0], products: [...(prev[0].products || []), ...newProducts] };
+            const existingIds = new Set(
+              (prev[0].products || []).map((p: any) => {
+                const pid =
+                  typeof p?.productId === 'string'
+                    ? p.productId
+                    : p?.productId?._id || p?.productId;
+                return String(pid);
+              }),
+            );
+            const deduped = newProducts.filter((p: any) => {
+              const pid =
+                typeof p?.productId === 'string'
+                  ? p.productId
+                  : p?.productId?._id || p?.productId;
+              return pid && !existingIds.has(String(pid));
+            });
+            const inv = {
+              ...prev[0],
+              products: [...(prev[0].products || []), ...deduped],
+              totalProducts,
+            };
+            mergeInventoryCategoryNames([inv]);
             return [inv];
           });
           loadedInventoryCountRef.current += newProducts.length;
         } else {
           setInventoryItems([inventory]);
           loadedInventoryCountRef.current = newProducts.length;
+          mergeInventoryCategoryNames([inventory]);
           if (isRefresh || !hasFetchedInventoryRef.current) {
             prefetchCache.setInventory(store._id, inventory);
             queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
           }
         }
-        if (newProducts.length < limit || loadedInventoryCountRef.current >= totalProducts) {
-          inventoryHasReachedEndRef.current = true;
-        }
+        inventoryHasReachedEndRef.current =
+          newProducts.length < limit || loadedInventoryCountRef.current >= totalProducts;
       } else if (!loadMore) {
         setInventoryItems([]);
         setTotalInventoryProducts(0);
@@ -900,13 +864,18 @@ const InventoryManagement = () => {
       hasFetchedInventoryRef.current = true;
       setIsInitialLoading(false);
     } finally {
-      if (isRefresh && !silent) setIsRefreshing(false);
-      if (loadMore) {
-        isFetchingInventoryMoreRef.current = false;
-        setIsLoadingMoreInventory(false);
+      if (!loadMore) {
+        isFetchingInventoryRef.current = false;
+        if (isRefresh && !silent) setIsRefreshing(false);
+        setIsInitialLoading(false);
+      } else {
+        setTimeout(() => {
+          isFetchingInventoryMoreRef.current = false;
+          setIsLoadingMoreInventory(false);
+        }, 200);
       }
     }
-  }, [store?._id, feedback]);
+  }, [store?._id, feedback, mergeInventoryCategoryNames]);
 
   // Pull-to-refresh handler: reset and fetch first batch
   const onRefresh = useCallback(() => {
@@ -1025,6 +994,7 @@ const InventoryManagement = () => {
       hasFetchedInventoryRef.current = false;
       loadedInventoryCountRef.current = 0;
       inventoryHasReachedEndRef.current = false;
+      setInventoryCategoryNames([]);
       setTotalInventoryProducts(null);
       setIsInitialLoading(true);
     }
@@ -1037,11 +1007,16 @@ const InventoryManagement = () => {
         const productCount = cached?.products?.length ?? 0;
         const total = (cached as any)?.totalProducts ?? productCount;
         setTotalInventoryProducts(total);
+        mergeInventoryCategoryNames([cached]);
         loadedInventoryCountRef.current = productCount;
-        inventoryHasReachedEndRef.current = productCount >= total || productCount < INVENTORY_BATCH_SIZE;
+        inventoryHasReachedEndRef.current =
+          productCount >= total || productCount < INVENTORY_INITIAL_BATCH;
         hasFetchedInventoryRef.current = true;
         setIsInitialLoading(false);
-        return;
+        const task = InteractionManager.runAfterInteractions(() => {
+          fetchInventory(false, true, false, true);
+        });
+        return () => task.cancel();
       }
       // Defer fetch until after tab switch animation so Inventory tab feels instant
       const task = InteractionManager.runAfterInteractions(() => {
@@ -1057,7 +1032,7 @@ const InventoryManagement = () => {
         fetchTimeoutRef.current = null;
       }
     };
-  }, [store?._id, fetchInventory, authLoading]);
+  }, [store?._id, fetchInventory, authLoading, mergeInventoryCategoryNames]);
 
   // Server-side search when searchQuery changes (query already debounced in handleSearchChange)
   useEffect(() => {
@@ -1204,6 +1179,10 @@ const InventoryManagement = () => {
   );
 
   // Handle tour guide completion – persist on server; fallback to local if API fails (e.g. timeout)
+  const handleTourDismiss = useCallback(() => {
+    setShowTourGuide(false);
+  }, []);
+
   const handleTourComplete = useCallback(async () => {
     setShowTourGuide(false);
     const userId = user?._id;
@@ -1212,7 +1191,7 @@ const InventoryManagement = () => {
     const tourKey = `inventory_tour_completed_${userId}`;
     try {
       await userService.update(String(userId), { inventoryTourViewed: true });
-      await refreshAuthInfo();
+      await refreshAuthInfo({ silent: true });
     } catch (error) {
       console.error('[Inventory] Error saving tour completion:', error);
       // Fallback: mark as completed locally so user won't see tour again on this device
@@ -1221,7 +1200,7 @@ const InventoryManagement = () => {
       } catch (e) {
         console.warn('[Inventory] Could not save tour completion locally', e);
       }
-      await refreshAuthInfo();
+      await refreshAuthInfo({ silent: true });
     }
   }, [user?._id, refreshAuthInfo]);
 
@@ -1597,7 +1576,9 @@ const InventoryManagement = () => {
       });
 
       try {
-        await fetchInventory(false);
+        loadedInventoryCountRef.current = 0;
+        inventoryHasReachedEndRef.current = false;
+        await fetchInventory(false, true, false);
       } catch (refreshErr) {
         console.error('[Inventory] Error refreshing after add:', refreshErr);
       }
@@ -1767,11 +1748,21 @@ const InventoryManagement = () => {
 
   const statuses = ['All', 'In Stock', 'Low Stock', 'Out of Stock'];
 
-  // Filter categories for inventory products (used in filter)
+  // Filter categories for inventory products (merged as batches load — same idea as Self Cart)
   const inventoryCategories = useMemo(() => {
-    const cats = ['All', ...Array.from(new Set(products.map(p => p.category).filter(Boolean)))];
-    return cats.sort();
-  }, [products]);
+    const merged = new Set<string>(inventoryCategoryNames);
+    products.forEach((p) => {
+      if (p.category) merged.add(p.category);
+    });
+    return ['All', ...Array.from(merged).sort((a, b) => a.localeCompare(b))];
+  }, [products, inventoryCategoryNames]);
+
+  // When filter opens, load remaining inventory batches so category list fills in
+  useEffect(() => {
+    if (!filterVisible || searchQuery.trim()) return;
+    if (inventoryHasReachedEndRef.current) return;
+    handleLoadMoreInventory();
+  }, [filterVisible, searchQuery, handleLoadMoreInventory]);
 
   // Filter by category and status only (search is done server-side)
   const filteredProducts = useMemo(() => {
@@ -1860,7 +1851,9 @@ const InventoryManagement = () => {
         // Refresh inventory list in background after a delay to allow UI to update
         // Don't show loading state when refreshing after update
         setTimeout(() => {
-          fetchInventory(false).catch(err => {
+          loadedInventoryCountRef.current = 0;
+          inventoryHasReachedEndRef.current = false;
+          fetchInventory(false, true, false, true).catch((err) => {
             console.error('[Inventory] Error refreshing after save:', err);
             // Don't show error to user - product was saved successfully
           });
@@ -1954,7 +1947,9 @@ const InventoryManagement = () => {
         // Refresh inventory list in background after a delay to allow UI to update
         // Don't show loading state when refreshing after save
         setTimeout(() => {
-          fetchInventory(false).catch(err => {
+          loadedInventoryCountRef.current = 0;
+          inventoryHasReachedEndRef.current = false;
+          fetchInventory(false, true, false, true).catch((err) => {
             console.error('[Inventory] Error refreshing after save:', err);
             // Don't show error to user - product was saved successfully
           });
@@ -1971,7 +1966,9 @@ const InventoryManagement = () => {
         // If inventory already exists, the product might have been added anyway
         // Try to refresh and check if product was added
         try {
-          await fetchInventory();
+          loadedInventoryCountRef.current = 0;
+          inventoryHasReachedEndRef.current = false;
+          await fetchInventory(false, true, false);
           // If we got here, the refresh worked - product might have been added
           // Reset form and navigate anyway
           resetForm();
@@ -2413,7 +2410,7 @@ const InventoryManagement = () => {
             feedback.error(errorMessage || 'Failed to update stock');
           }
           // Silently refresh to get correct state (in background)
-          fetchInventory(false).catch(refreshErr => {
+          fetchInventory(false, true, false, true).catch(() => {
             // Silently fail - no need to show error to user
           });
         });
@@ -3735,258 +3732,36 @@ const InventoryManagement = () => {
             loading={isLoadingProducts || isLoadingProductCategories}
           />
 
-          {/* Category Products Modal - Show Products in Selected Category */}
-          <Modal
+          <QuickAddCategoryPickModal
             visible={categoryProductsVisible}
-            transparent
-            animationType="slide"
-            statusBarTranslucent
+            categoryTitle={selectedCategoryForView}
             onRequestClose={() => {
               setCategoryProductsSearchQuery('');
               setCategoryProductsVisible(false);
               setProductStockInputs({});
               setSelectedProducts(new Set());
-              // Reopen category modal when closing product list
               setAutoPopulateVisible(true);
             }}
-          >
-            <View style={styles.modalOverlayWrapper}>
-              <TouchableOpacity
-                style={styles.modalOverlayBg}
-                activeOpacity={1}
-                onPress={() => {
-                  setCategoryProductsSearchQuery('');
-                  setCategoryProductsVisible(false);
-                  setProductStockInputs({});
-                  setSelectedProducts(new Set());
-                  setAutoPopulateVisible(true);
-                }}
-              />
-              <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-                style={[styles.modalOverlay, { backgroundColor: 'transparent' }]}
-                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-                enabled={false}
-              >
-                <View style={[styles.autoPopulateModal, styles.categoryProductsModalContent]}>
-                  <View style={styles.modalHeaderOptimized}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setCategoryProductsSearchQuery('');
-                        setCategoryProductsVisible(false);
-                        setProductStockInputs({});
-                        setSelectedProducts(new Set());
-                        // Reopen category modal when going back
-                        setAutoPopulateVisible(true);
-                      }}
-                      style={styles.modalHeaderActionButton}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    >
-                      <ChevronLeft color="#6B7280" size={22} />
-                    </TouchableOpacity>
-
-                    <View style={styles.modalHeaderCenter}>
-                      <View style={styles.modalHeaderText}>
-                        <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
-                        <Text style={styles.modalSubtitle}>
-                          {selectedProducts.size > 0
-                            ? `${selectedProducts.size} selected • ${(getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length)} products`
-                            : `${getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length} products • Select to add`
-                          }
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.modalHeaderRight}>
-                      <TouchableOpacity
-                        onPress={() => {
-                          Alert.alert(
-                            'Category Details',
-                            `Category: ${selectedCategoryForView}\n\nTotal Products: ${categoryProducts.length}\nSelected: ${selectedProducts.size}\n\nSelect products and set quantities to add them to your inventory.`,
-                            [{ text: 'OK' }]
-                          );
-                        }}
-                        style={styles.modalHeaderActionButton}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      >
-                        <Info color="#166534" size={20} />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => {
-                          setCategoryProductsSearchQuery('');
-                          setCategoryProductsVisible(false);
-                          setProductStockInputs({});
-                          setSelectedProducts(new Set());
-                          // Close all modals when using X button
-                          setAutoPopulateVisible(false);
-                        }}
-                        style={styles.modalHeaderActionButton}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      >
-                        <X color="#6B7280" size={22} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  {categoryProducts.length > 0 && (
-                    <View style={styles.quickAddSearchWrapper}>
-                      <View style={styles.quickAddSearchContainer}>
-                        <Search color="#6B7280" size={20} />
-                        <TextInput
-                          style={styles.quickAddSearchInput}
-                          placeholder="Search products in this category..."
-                          placeholderTextColor="#9CA3AF"
-                          value={categoryProductsSearchQuery}
-                          onChangeText={setCategoryProductsSearchQuery}
-                          autoCorrect={false}
-                          autoCapitalize="none"
-                          returnKeyType="search"
-                          underlineColorAndroid="transparent"
-                        />
-                        {categoryProductsSearchQuery.length > 0 && (
-                          <TouchableOpacity
-                            onPress={() => setCategoryProductsSearchQuery('')}
-                            style={styles.quickAddSearchClear}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          >
-                            <X color="#6B7280" size={18} />
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    </View>
-                  )}
-
-                  <View style={styles.quickAddModalScrollWrapper}>
-                    {isLoadingCategoryProducts ? (
-                      <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
-                        <ActivityIndicator size="large" color="#166534" />
-                        <Text style={styles.loadingText}>Loading products...</Text>
-                      </View>
-                    ) : categoryProducts.length === 0 ? (
-                      <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
-                        <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
-                        <Text style={styles.emptyStateTitle}>No Products Found</Text>
-                        <Text style={styles.emptyStateSubtitle}>
-                          No products available in this category.
-                        </Text>
-                      </View>
-                    ) : filteredCategoryProducts.length === 0 ? (
-                      <View style={[styles.emptyState, { minHeight: 160, paddingVertical: 24 }]}>
-                        <Search color="#9CA3AF" size={48} strokeWidth={1.5} />
-                        <Text style={styles.emptyStateTitle}>No matches</Text>
-                        <Text style={styles.emptyStateSubtitle}>
-                          No products match "{categoryProductsSearchQuery.trim()}". Try a different search.
-                        </Text>
-                        <TouchableOpacity
-                          style={[styles.emptyStateButton, { marginTop: 12 }]}
-                          onPress={() => setCategoryProductsSearchQuery('')}
-                        >
-                          <Text style={styles.emptyStateButtonText}>Clear search</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={{ flex: 1, minHeight: 0, backgroundColor: '#FFFFFF' }}>
-                        {/* Select All Button */}
-                        <View style={styles.selectAllContainer}>
-                          <TouchableOpacity
-                            style={styles.selectAllButton}
-                            onPress={handleSelectAllInCategory}
-                            disabled={isSelectingAllInCategory}
-                            activeOpacity={0.7}
-                          >
-                            {isSelectingAllInCategory ? (
-                              <ActivityIndicator size="small" color="#166534" />
-                            ) : (
-                              <Text style={styles.selectAllButtonText}>
-                                {filteredCategoryProducts.every(p => selectedProducts.has(p._id as string))
-                                  ? 'Deselect All'
-                                  : 'Select All'}
-                              </Text>
-                            )}
-                          </TouchableOpacity>
-                        </View>
-                        <FlatList
-                          data={filteredCategoryProducts}
-                          keyExtractor={(item, index) => {
-                            const id = (item as any)._id ?? (item as any).id;
-                            return id ? String(id) : `cat-product-${index}`;
-                          }}
-                          renderItem={({ item: product }) => {
-                            const productId = product._id as string;
-                            const isSelected = selectedProducts.has(productId);
-                            const stockValue = productStockInputs[productId] || (isSelected ? '1' : '');
-                            return (
-                              <ProductStockInput
-                                product={product}
-                                productId={productId}
-                                stockValue={stockValue}
-                                isLoading={isLoading}
-                                isSelected={isSelected}
-                                onStockChange={(value) => handleCategoryProductStockChange(productId, value)}
-                                onToggleSelect={() => handleCategoryProductToggleSelect(productId)}
-                              />
-                            );
-                          }}
-                          style={{ flex: 1 }}
-                          contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
-                          showsVerticalScrollIndicator={true}
-                          keyboardShouldPersistTaps="handled"
-                          keyboardDismissMode="on-drag"
-                          initialNumToRender={12}
-                          maxToRenderPerBatch={16}
-                          updateCellsBatchingPeriod={50}
-                          windowSize={8}
-                          removeClippedSubviews={false}
-                          onEndReached={handleLoadMoreCategoryProducts}
-                          onEndReachedThreshold={0.4}
-                          ListFooterComponent={
-                            isLoadingMoreCategoryProducts ? (
-                              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                                <ActivityIndicator size="small" color="#166534" />
-                              </View>
-                            ) : null
-                          }
-                        />
-
-                        <View style={[styles.modalActions, { paddingTop: 16, paddingBottom: Platform.OS === 'ios' ? 24 : 16, paddingHorizontal: 0, backgroundColor: '#FFFFFF' }]}>
-                          <TouchableOpacity
-                            style={styles.cancelButton}
-                            onPress={() => {
-                              setCategoryProductsVisible(false);
-                              setProductStockInputs({});
-                              setSelectedProducts(new Set());
-                              // Reopen category modal when canceling
-                              setAutoPopulateVisible(true);
-                            }}
-                          >
-                            <Text style={styles.cancelButtonText}>Cancel</Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={[
-                              styles.applyButton,
-                              (selectedProducts.size === 0 || isAddingProductsToInventory) && { opacity: 0.6 }
-                            ]}
-                            onPress={handleAddProductsToInventory}
-                            disabled={selectedProducts.size === 0 || isAddingProductsToInventory}
-                          >
-                            {isAddingProductsToInventory ? (
-                              <ActivityIndicator size="small" color="#FFFFFF" />
-                            ) : (
-                              <PackagePlus color="#FFFFFF" size={20} />
-                            )}
-                            <Text style={styles.applyButtonText}>
-                              {isAddingProductsToInventory ? 'Adding to Inventory...' : 'Add to Inventory'}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </KeyboardAvoidingView>
-            </View>
-          </Modal>
+            products={filteredCategoryProducts}
+            searchQuery={categoryProductsSearchQuery}
+            onSearchChange={setCategoryProductsSearchQuery}
+            selectedProductIds={selectedProducts}
+            stockInputs={productStockInputs}
+            onStockChange={handleCategoryProductStockChange}
+            onToggleSelect={handleCategoryProductToggleSelect}
+            onSelectAll={handleSelectAllInCategory}
+            isSelectingAll={isSelectingAllInCategory}
+            isLoading={isLoadingCategoryProducts}
+            isLoadingMore={isLoadingMoreCategoryProducts}
+            isAdding={isAddingProductsToInventory}
+            onLoadMore={handleLoadMoreCategoryProducts}
+            onAddToInventory={handleAddProductsToInventory}
+            selectedCount={selectedProducts.size}
+            totalProductsLabel={`${getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length} product${
+              (getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length) !== 1 ? 's' : ''
+            }`}
+            onShowTour={() => setShowTourGuide(true)}
+          />
 
           <FilterProductsModal
             visible={filterVisible}
@@ -4014,7 +3789,7 @@ const InventoryManagement = () => {
               steps={tourSteps}
               visible={isFocused && showTourGuide && !filterVisible && !pendingQueueVisible && !quickAddVisible && !autoPopulateVisible && !categoryProductsVisible}
               onComplete={handleTourComplete}
-              onSkip={handleTourComplete}
+              onSkip={handleTourDismiss}
             />
           )}
         </View>

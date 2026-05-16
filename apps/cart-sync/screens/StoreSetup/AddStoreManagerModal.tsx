@@ -22,6 +22,8 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from "./storeSetupFigmaTheme";
+import PasswordRequirements from "../../components/PasswordRequirements";
+import { getPasswordErrorMessage } from "../../utils/passwordValidation";
 
 const FIGMA_W = 428;
 
@@ -106,11 +108,22 @@ export default function AddStoreManagerModal({
   const handleSubmit = () => {
     const errors: {name?: string; email?: string; password?: string} = {};
     if (!name.trim()) errors.name = "You need to fill the name";
-    if (!email.trim()) errors.email = "You need to fill the email address";
-    if (!password) errors.password = "You need to fill the password";
-    
+    if (!email.trim()) {
+      errors.email = "You need to fill the email address";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errors.email = "Please enter a valid email address";
+    }
+    if (!password) {
+      errors.password = "You need to fill the password";
+    } else {
+      const passwordValidationError = getPasswordErrorMessage(password);
+      if (passwordValidationError) {
+        errors.password = passwordValidationError;
+      }
+    }
+
     setValidationErrors(errors);
-    
+
     if (Object.keys(errors).length === 0) {
       onSubmit();
     }
@@ -309,11 +322,22 @@ export default function AddStoreManagerModal({
                       />
                     </Pressable>
                   </View>
-                  {validationErrors.password && (
+                  <PasswordRequirements
+                    password={password}
+                    errorMessage={
+                      validationErrors.password &&
+                      validationErrors.password !== "You need to fill the password"
+                        ? validationErrors.password
+                        : undefined
+                    }
+                    fontSize={u(12, sx)}
+                    marginTop={u(8, sx)}
+                  />
+                  {validationErrors.password === "You need to fill the password" ? (
                     <Text style={{ color: M.asterisk, fontSize: u(12, sx), marginTop: u(6, sx), fontFamily: "Inter_400Regular" }}>
                       {validationErrors.password}
                     </Text>
-                  )}
+                  ) : null}
                 </View>
 
                 <View

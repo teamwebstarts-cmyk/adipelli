@@ -85,9 +85,16 @@ export class OTPManager {
   /**
    * Validate OTP for email
    */
-  async validateOTP(email: string, inputOTP: string): Promise<boolean> {
+  /**
+   * @param consumeOnSuccess When false, a valid OTP stays in the store (e.g. verify step before reset-password).
+   */
+  async validateOTP(
+    email: string,
+    inputOTP: string,
+    consumeOnSuccess = true
+  ): Promise<boolean> {
     const normalized = String(email).toLowerCase().trim();
-    return this.validateOTPInternal('email', normalized, inputOTP);
+    return this.validateOTPInternal('email', normalized, inputOTP, consumeOnSuccess);
   }
 
   /**
@@ -122,7 +129,12 @@ export class OTPManager {
     return this.validateOTPInternal('phone', normalized, inputOTP);
   }
 
-  private async validateOTPInternal(channel: OTPChannel, recipient: string, inputOTP: string): Promise<boolean> {
+  private async validateOTPInternal(
+    channel: OTPChannel,
+    recipient: string,
+    inputOTP: string,
+    consumeOnSuccess = true
+  ): Promise<boolean> {
     const now = new Date();
     let latestOTPKey: string | null = null;
     let latestOTPTime = 0;
@@ -150,7 +162,9 @@ export class OTPManager {
     otpData.attempts++;
     this.otpStore.set(latestOTPKey, otpData);
     const isValid = otpData.otp === inputOTP;
-    if (isValid) this.otpStore.delete(latestOTPKey);
+    if (isValid && consumeOnSuccess) {
+      this.otpStore.delete(latestOTPKey);
+    }
     return isValid;
   }
 

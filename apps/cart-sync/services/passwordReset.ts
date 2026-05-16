@@ -37,15 +37,21 @@ export interface ResetPasswordResponse {
 export class PasswordReset {
   constructor(private readonly mountPath: string) {}
 
+  private post<T>(path: string, body: unknown): Promise<T> {
+    return apiWithoutAuth.post(path, body, {
+      headers: { "X-Suppress-Global-Error": "true" },
+    });
+  }
+
   async sendOTP(request: ForgotPasswordRequest): Promise<ForgotPasswordResponse> {
-    return await apiWithoutAuth.post(`${this.mountPath}/forgot-password`, request);
+    return await this.post(`${this.mountPath}/forgot-password`, request);
   }
 
   async verifyOTP(request: VerifyOtpRequest): Promise<VerifyOtpResponse> {
-    return await apiWithoutAuth.post(`${this.mountPath}/verify-otp`, request);
+    return await this.post(`${this.mountPath}/verify-otp`, request);
   }
 
   async resetPassword(request: ResetPasswordRequest): Promise<ResetPasswordResponse> {
-    return await apiWithoutAuth.post(`${this.mountPath}/reset-password`, request);
+    return await this.post(`${this.mountPath}/reset-password`, request);
   }
-}
+}

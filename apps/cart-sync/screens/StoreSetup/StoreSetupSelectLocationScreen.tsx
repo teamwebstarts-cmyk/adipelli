@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -19,12 +19,10 @@ import { HEADER_BAND_SCALE, HEADER_BACK_MARGIN_LEFT_PT } from "../constants/scre
 import { getCurrentLocation, reverseGeocode } from "../../utils/locationHelper";
 import { locationService } from "../../services/location";
 import { FIGMA_COLORS as S, u, FIGMA_W, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
-
+import StoreSetupInteractiveMap from "./StoreSetupInteractiveMap";
 
 const ASSETS = {
   headerBg: require("../../assets/images/store-setup/header-bg.png"),
-  backChevron: require("../../assets/images/store-setup/back-chevron-figma.png"),
-  mapImage: require("../../assets/images/store-setup/map-preview-figma.png"),
   pinUseCurrent: require("../../assets/images/store-setup/location-pin-use-current-figma.png"),
 };
 
@@ -46,7 +44,7 @@ export default function StoreSetupSelectLocationScreen({
   initialAddress,
   onConfirm,
 }: Props) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const contentW = u(385, sx);
@@ -64,6 +62,7 @@ export default function StoreSetupSelectLocationScreen({
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [loadingSearch, setLoadingSearch] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [mapBusy, setMapBusy] = useState(false);
 
   useEffect(() => {
     setLat(initialLatitude || "");
@@ -95,38 +94,59 @@ export default function StoreSetupSelectLocationScreen({
     };
   }, [searchQuery]);
 
-  const pickSuggestion = useCallback(async (s: Suggestion) => {
-    setLoadingSearch(true);
-    setSuggestions([]);
+  const updateFromCoordinates = useCallback(async (latitude: number, longitude: number, addressLine?: string) => {
+    setLat(String(latitude));
+    setLng(String(longitude));
+    if (addressLine !== undefined) {
+      setAddr(addressLine);
+      return;
+    }
+    setMapBusy(true);
     try {
-      const details = (await locationService.fetchPlaceDetailsOnce(s.placeId)) as
-        | { formattedAddress?: string; lat?: number; lng?: number }
-        | undefined;
-      if (details?.lat != null && details?.lng != null) {
-        setLat(String(details.lat));
-        setLng(String(details.lng));
-        const line = details.formattedAddress?.trim() || s.description;
-        setAddr(line);
-        setSearchQuery("");
-      }
+      const line = await reverseGeocode(latitude, longitude);
+      if (line) setAddr(line);
     } finally {
-      setLoadingSearch(false);
+      setMapBusy(false);
     }
   }, []);
+
+  const pickSuggestion = useCallback(
+    async (s: Suggestion) => {
+      setLoadingSearch(true);
+      setSuggestions([]);
+      try {
+        const details = (await locationService.fetchPlaceDetailsOnce(s.placeId)) as
+          | { formattedAddress?: string; lat?: number; lng?: number }
+          | undefined;
+        if (details?.lat != null && details?.lng != null) {
+          const line = details.formattedAddress?.trim() || s.description;
+          await updateFromCoordinates(details.lat, details.lng, line);
+          setSearchQuery("");
+        }
+      } finally {
+        setLoadingSearch(false);
+      }
+    },
+    [updateFromCoordinates],
+  );
 
   const useCurrent = async () => {
     setBusy(true);
     try {
       const loc = await getCurrentLocation();
       if (!loc) return;
-      setLat(String(loc.latitude));
-      setLng(String(loc.longitude));
-      const line = await reverseGeocode(loc.latitude, loc.longitude);
-      if (line) setAddr(line);
+      await updateFromCoordinates(loc.latitude, loc.longitude);
     } finally {
       setBusy(false);
     }
   };
+
+  const handleMapCoordinateChange = useCallback(
+    (latitude: number, longitude: number) => {
+      void updateFromCoordinates(latitude, longitude);
+    },
+    [updateFromCoordinates],
+  );
 
   const confirm = async () => {
     const la = parseFloat(lat);
@@ -140,248 +160,184 @@ export default function StoreSetupSelectLocationScreen({
   const btnH = u(45, sx);
   const btnGap = contentW - btnW * 2;
 
-  /** Fixed preview height so a flex:1 map cannot push the action panel off-screen */
-  const mapPreviewH = useMemo(() => {
-    const minH = u(200, sx);
-    const maxH = u(300, sx);
-    const byScreen = Math.round(screenH * 0.34);
-    return Math.max(minH, Math.min(maxH, byScreen));
-  }, [screenH, sx]);
-
-  const scrollBottomPad = Math.max(insets.bottom, u(20, sx)) + u(24, sx);
-
   return (
     <View style={styles.root}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent={true}
-      />
-      <View style={styles.stickyHeaderWrap} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { width: screenW, height: headerTotalH }]}>
-          <Image
-            source={ASSETS.headerBg}
-            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerTotalH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-
-          <View
-            style={[
-              styles.headerOverlay,
-              {
-                paddingTop: insets.top,
-                paddingBottom: u(18, sx),
-              },
-            ]}
-            pointerEvents="box-none"
-          >
-            <View style={[styles.headerInner, { paddingHorizontal: headerInsetX }]}>
-              <Pressable
-                hitSlop={14}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                onPress={onBack}
-                style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-              >
-                <FIGMA_ASSETS_SVG.BackChevron
-                  width={u(15 * 23 / 18, sx)}
-                  height={u(15, sx)}
-                  preserveAspectRatio="xMidYMid meet"
-                />
-              </Pressable>
-              <Text
-                style={[
-                  styles.heroTitle,
-                  {
-                    marginTop: u(18, sx),
-                    fontSize: u(24, sx),
-                    lineHeight: u(33, sx),
-                  },
-                ]}
-                {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
-              >
-                Select Location
-              </Text>
-
-              <View
-                style={[
-                  styles.searchShell,
-                  {
-                    marginTop: u(16, sx),
-                    width: "100%",
-                    height: searchH,
-                    borderRadius: u(10, sx),
-                    paddingLeft: u(14, sx),
-                    paddingRight: u(12, sx),
-                  },
-                ]}
-              >
-                <Ionicons name="search-outline" size={Math.round(u(20, sx))} color={S.hint} />
-                <TextInput
-                  placeholder="search for an address or place..."
-                  placeholderTextColor={S.hint}
-                  style={[
-                    styles.searchInput,
-                    { marginLeft: u(8, sx), fontSize: u(14, sx), flex: 1 },
-                  ]}
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  autoCorrect={false}
-                />
-              </View>
+      <View style={[styles.headerWrap, { height: headerTotalH, width: screenW }]}>
+        <Image
+          source={ASSETS.headerBg}
+          style={{ position: "absolute", top: 0, left: 0, width: screenW, height: headerTotalH }}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+        <View
+          style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(18, sx) }]}
+          pointerEvents="box-none"
+        >
+          <View style={[styles.headerInner, { paddingHorizontal: headerInsetX }]}>
+            <Pressable
+              hitSlop={14}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              onPress={onBack}
+              style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+            >
+              <FIGMA_ASSETS_SVG.BackChevron width={u(15 * 23 / 18, sx)} height={u(15, sx)} preserveAspectRatio="xMidYMid meet" />
+            </Pressable>
+            <Text
+              style={[styles.heroTitle, { marginTop: u(18, sx), fontSize: u(24, sx), lineHeight: u(33, sx) }]}
+              {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
+            >
+              Select Location
+            </Text>
+            <View
+              style={[
+                styles.searchShell,
+                {
+                  marginTop: u(16, sx),
+                  width: "100%",
+                  height: searchH,
+                  borderRadius: u(10, sx),
+                  paddingLeft: u(14, sx),
+                  paddingRight: u(12, sx),
+                },
+              ]}
+            >
+              <Ionicons name="search-outline" size={Math.round(u(20, sx))} color={S.hint} />
+              <TextInput
+                placeholder="search for an address or place..."
+                placeholderTextColor={S.hint}
+                style={[styles.searchInput, { marginLeft: u(8, sx), fontSize: u(14, sx), flex: 1 }]}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                autoCorrect={false}
+              />
             </View>
           </View>
         </View>
       </View>
 
-      <ScrollView
-        style={styles.bodyScroll}
-        contentContainerStyle={{ paddingBottom: scrollBottomPad }}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        nestedScrollEnabled={Platform.OS === "android"}
-        showsVerticalScrollIndicator
-      >
-        {(suggestions.length > 0 || loadingSearch) && (
-          <View style={{ paddingHorizontal: contentInsetX, marginTop: 8, zIndex: 20 }}>
-            <View style={styles.suggestionsBox}>
-              {loadingSearch && suggestions.length === 0 ? (
-                <View style={{ padding: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <ActivityIndicator size="small" color={S.headerGreen} />
-                  <Text style={styles.suggestionText}>Searching…</Text>
-                </View>
-              ) : (
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  nestedScrollEnabled={Platform.OS === "android"}
-                  style={{ maxHeight: 200 }}
-                >
-                  {suggestions.map((s, i) => (
-                    <Pressable
-                      key={`${s.placeId}-${i}`}
-                      style={styles.suggestionRow}
-                      onPress={() => pickSuggestion(s)}
-                    >
-                      <Ionicons name="location-outline" size={16} color={S.hint} />
-                      <Text style={[styles.suggestionText, { marginLeft: 8 }]} numberOfLines={2}>
-                        {s.description}
-                      </Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              )}
+      {(suggestions.length > 0 || loadingSearch) && (
+        <View style={[styles.suggestionsOverlay, { top: headerTotalH, paddingHorizontal: contentInsetX }]}>
+          <View style={styles.suggestionsBox}>
+            {loadingSearch && suggestions.length === 0 ? (
+              <View style={{ padding: 12, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <ActivityIndicator size="small" color={S.headerGreen} />
+                <Text style={styles.suggestionText}>Searching…</Text>
+              </View>
+            ) : (
+              <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled style={{ maxHeight: 200 }} showsVerticalScrollIndicator>
+                {suggestions.map((s, i) => (
+                  <Pressable key={`${s.placeId}-${i}`} style={styles.suggestionRow} onPress={() => pickSuggestion(s)}>
+                    <Ionicons name="location-outline" size={16} color={S.hint} />
+                    <Text style={[styles.suggestionText, { marginLeft: 8 }]} numberOfLines={2}>
+                      {s.description}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+        </View>
+      )}
+
+      <View style={styles.mapFlex}>
+        <StoreSetupInteractiveMap
+          latitude={lat}
+          longitude={lng}
+          interactive
+          showsUserLocation
+          loading={mapBusy || busy}
+          onCoordinateChange={handleMapCoordinateChange}
+        />
+      </View>
+
+      <View style={[styles.bottomPanel, { width: screenW, paddingBottom: Math.max(insets.bottom, u(12, sx)) }]}>
+        <View style={[styles.hairline, { width: screenW }]} />
+
+        <View style={{ paddingHorizontal: contentInsetX, paddingTop: u(14, sx) }}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <View style={{ flex: 1, marginRight: u(8, sx) }}>
+              <Text style={[styles.label, { fontSize: u(14, sx) }]}>Latitude:</Text>
+              <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{lat || "—"}</Text>
+            </View>
+            <View style={{ flex: 1, marginLeft: u(8, sx) }}>
+              <Text style={[styles.label, { fontSize: u(14, sx) }]}>Longitude:</Text>
+              <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{lng || "—"}</Text>
             </View>
           </View>
-        )}
-
-        <View style={{ width: screenW, height: mapPreviewH, backgroundColor: "#c8c8c8" }}>
-          <Image
-            source={ASSETS.mapImage}
-            style={{ width: "100%", height: "100%" }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-            accessibilityLabel="Map preview"
-          />
+          <View style={{ marginTop: u(14, sx) }}>
+            <Text style={[styles.label, { fontSize: u(14, sx) }]}>Address:</Text>
+            <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{addr || "—"}</Text>
+          </View>
         </View>
 
-        <View style={[styles.bottomPanel, { width: screenW, paddingBottom: u(12, sx) }]}>
-          <View style={[styles.hairline, { width: screenW }]} />
+        <View style={[styles.hairline, { width: screenW, marginTop: u(14, sx) }]} />
 
-          <View style={{ paddingHorizontal: contentInsetX, paddingTop: u(14, sx) }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-              <View style={{ flex: 1, marginRight: u(8, sx) }}>
-                <Text style={[styles.label, { fontSize: u(14, sx) }]}>Latitude:</Text>
-                <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{lat}</Text>
-              </View>
-              <View style={{ flex: 1, marginLeft: u(8, sx) }}>
-                <Text style={[styles.label, { fontSize: u(14, sx) }]}>Longitude:</Text>
-                <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{lng}</Text>
-              </View>
-            </View>
-            <View style={{ marginTop: u(14, sx) }}>
-              <Text style={[styles.label, { fontSize: u(14, sx) }]}>Address:</Text>
-              <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{addr}</Text>
-            </View>
-          </View>
-
-          <View style={[styles.hairline, { width: screenW, marginTop: u(14, sx) }]} />
-
-          <View
-            style={{
-              flexDirection: "row",
-              width: contentW,
-              alignSelf: "center",
-              marginTop: u(14, sx),
-              marginBottom: u(8, sx),
-              justifyContent: "space-between",
-              gap: btnGap > 0 ? btnGap : u(8, sx),
-            }}
+        <View
+          style={{
+            flexDirection: "row",
+            width: contentW,
+            alignSelf: "center",
+            marginTop: u(14, sx),
+            justifyContent: "space-between",
+            gap: btnGap > 0 ? btnGap : u(8, sx),
+          }}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Use current location"
+            onPress={useCurrent}
+            disabled={busy || mapBusy}
+            style={[
+              styles.useLocBtn,
+              { width: btnW, height: btnH, borderRadius: u(10, sx), opacity: busy || mapBusy ? 0.7 : 1 },
+            ]}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Use current location"
-              onPress={useCurrent}
-              disabled={busy}
-              style={[
-                styles.useLocBtn,
-                {
-                  width: btnW,
-                  height: btnH,
-                  borderRadius: u(10, sx),
-                  opacity: busy ? 0.7 : 1,
-                },
-              ]}
-            >
-              {busy ? (
-                <ActivityIndicator size="small" color="#083b30" />
-              ) : (
-                <Image
-                  source={ASSETS.pinUseCurrent}
-                  style={{ width: u(16, sx), height: u(18, sx), marginRight: u(6, sx) }}
-                  resizeMode="contain"
-                />
-              )}
-              <Text style={[styles.useLocLabel, { fontSize: u(12, sx) }]} numberOfLines={1}>
-                Use Current Location
-              </Text>
-            </Pressable>
+            {busy ? (
+              <ActivityIndicator size="small" color="#083b30" />
+            ) : (
+              <Image
+                source={ASSETS.pinUseCurrent}
+                style={{ width: u(16, sx), height: u(18, sx), marginRight: u(6, sx) }}
+                resizeMode="contain"
+              />
+            )}
+            <Text style={[styles.useLocLabel, { fontSize: u(12, sx) }]} numberOfLines={1}>
+              Use Current Location
+            </Text>
+          </Pressable>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Confirm location"
-              onPress={confirm}
-              style={{ width: btnW, height: btnH, borderRadius: u(10, sx), overflow: "hidden" }}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Confirm location"
+            onPress={confirm}
+            disabled={busy || mapBusy}
+            style={{ width: btnW, height: btnH, borderRadius: u(10, sx), overflow: "hidden", opacity: busy || mapBusy ? 0.7 : 1 }}
+          >
+            <LinearGradient
+              colors={["#083b30", "#375528", "#ffc508"]}
+              locations={[0, 0.45, 1]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={{
+                width: "100%",
+                height: "100%",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                paddingHorizontal: u(6, sx),
+              }}
             >
-              <LinearGradient
-                colors={["#083b30", "#375528", "#ffc508"]}
-                locations={[0, 0.45, 1]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingHorizontal: u(6, sx),
-                }}
-              >
-                <Ionicons
-                  name="hand-left-outline"
-                  size={Math.round(u(16, sx))}
-                  color="#ffffff"
-                  style={{ marginRight: u(4, sx) }}
-                />
-                <Text style={[styles.confirmLabel, { fontSize: u(12, sx) }]} numberOfLines={1}>
-                  Confirm Location
-                </Text>
-              </LinearGradient>
-            </Pressable>
-          </View>
+              <Ionicons name="hand-left-outline" size={Math.round(u(16, sx))} color="#ffffff" style={{ marginRight: u(4, sx) }} />
+              <Text style={[styles.confirmLabel, { fontSize: u(12, sx) }]} numberOfLines={1}>
+                Confirm Location
+              </Text>
+            </LinearGradient>
+          </Pressable>
         </View>
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -391,29 +347,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "#ffffff",
   },
-  bodyScroll: {
-    flex: 1,
-  },
-  stickyHeaderWrap: {
+  headerWrap: {
     zIndex: 10,
     elevation: 10,
-    backgroundColor: "transparent",
-  },
-  headerBlock: {
-    zIndex: 2,
     overflow: "hidden",
-    backgroundColor: S.headerGreen,
-  },
-  headerImageWell: {
-    overflow: "hidden",
-    backgroundColor: S.headerGreen,
-  },
-  headerStatusFill: {
     backgroundColor: S.headerGreen,
   },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
-    zIndex: 3,
+    zIndex: 2,
     flexDirection: "column",
     justifyContent: "flex-end",
   },
@@ -442,12 +384,24 @@ const styles = StyleSheet.create({
     color: "#070606",
     paddingVertical: 0,
   },
+  suggestionsOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 30,
+    elevation: 30,
+  },
   suggestionsBox: {
     borderRadius: 10,
     borderWidth: 1,
     borderColor: "#dddddd",
     backgroundColor: "#ffffff",
     overflow: "hidden",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 8,
   },
   suggestionRow: {
     flexDirection: "row",
@@ -463,8 +417,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#111827",
   },
+  mapFlex: {
+    flex: 1,
+    width: "100%",
+    minHeight: 160,
+    backgroundColor: "#e8e8e8",
+  },
   bottomPanel: {
     backgroundColor: "#ffffff",
+    zIndex: 5,
+    elevation: 5,
   },
   hairline: {
     height: StyleSheet.hairlineWidth * 2,

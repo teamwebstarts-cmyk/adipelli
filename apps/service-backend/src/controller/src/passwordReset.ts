@@ -4,6 +4,7 @@ import { json } from '../../middleware/src/middlewareFactory';
 import { otpManager } from './helper/otpManager';
 import { sendEmail } from './helper/sendEmail';
 import Crypt from '../../utils/src/crypt';
+import { assertPasswordStrength } from './helper/passwordValidation';
 
 const router = express.Router();
 const crypt = new Crypt();
@@ -53,6 +54,44 @@ Adipelli Team`;
   };
 };
 
+// Verify OTP without consuming it (used before the new-password screen)
+const verifyOtp = async (req: Request) => {
+  const { email, otp } = req.body as { email?: string; otp?: string };
+
+  if (!email || !otp) {
+    throw new Exception('Email and OTP are required', Exception.Type.InvalidParam);
+  }
+
+  const normalizedEmail = String(email).toLowerCase().trim();
+  const otpCode = String(otp).replace(/\D/g, '').trim();
+
+  if (otpCode.length !== 6) {
+    throw new Exception('OTP must be 6 digits', Exception.Type.InvalidParam);
+  }
+
+  const User = (req as any).models.user;
+  const user = await User.findOne({
+    email: normalizedEmail,
+    authType: 'local',
+  });
+
+  if (!user) {
+    throw new Exception('No account found with this email', Exception.Type.NotFound);
+  }
+
+  const isValidOTP = await otpManager.validateOTP(normalizedEmail, otpCode, false);
+
+  if (!isValidOTP) {
+    const remainingAttempts = otpManager.getRemainingAttempts(normalizedEmail);
+    throw new Exception('Invalid OTP', Exception.Type.AuthFailed, remainingAttempts);
+  }
+
+  return {
+    message: 'OTP verified successfully',
+    verified: true,
+  };
+};
+
 // Function to verify OTP and reset password
 const resetPassword = async (req: Request) => {
   const { email, otp, newPassword } = req.body as any;
@@ -61,10 +100,7 @@ const resetPassword = async (req: Request) => {
     throw new Exception('Email, OTP, and new password are required', Exception.Type.InvalidParam);
   }
 
-  // Validate password strength
-  if (String(newPassword).length < 6) {
-    throw new Exception('Password must be at least 6 characters long', Exception.Type.InvalidData);
-  }
+  assertPasswordStrength(String(newPassword));
 
   const normalizedEmail = String(email).toLowerCase().trim();
 
@@ -102,8 +138,8 @@ const resetPassword = async (req: Request) => {
   };
 };
 
-// Routes - Only 2 endpoints needed!
 router.post('/forgot-password', json(forgotPassword));
+router.post('/verify-otp', json(verifyOtp));
 router.post('/reset-password', json(resetPassword));
 
 export { router }; 

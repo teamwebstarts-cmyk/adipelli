@@ -266,8 +266,13 @@ export function makeApi(
           return fallbackResponse;
         }
 
-        // Handle all errors for non-auth API calls - show toast for all
-        handleApiError(error, true);
+        const suppressGlobalError =
+          error.config?.headers?.["X-Suppress-Global-Error"] === "true";
+
+        // Handle all errors for non-auth API calls - show toast unless suppressed
+        if (!suppressGlobalError) {
+          handleApiError(error, true);
+        }
 
         // Network errors (no response from server)
         if (!error.response) {

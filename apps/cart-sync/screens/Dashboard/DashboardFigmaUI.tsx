@@ -656,8 +656,10 @@ export const FigmaProductCard = memo(function FigmaProductCard({
   imageWellW: number;
   imageWellH: number;
   thumbSize: number;
-  cartPlusSize: number;
-  cartBadgeSize: number;
+  cartIconW: number;
+  cartIconH: number;
+  boxIconW: number;
+  boxIconH: number;
   onPress: () => void;
   onAddToInventory: () => void;
   onAddToCart: () => void;

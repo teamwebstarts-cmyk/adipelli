@@ -16,8 +16,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import {
-  HEADER_BAND_SCALE,
   HEADER_BACK_MARGIN_LEFT_PT,
+  HEADER_BAND_SCALE,
   FIGMA_SEARCH_FIELD_H_PT,
   FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT,
 } from '../constants/screenHeader';
@@ -33,7 +33,6 @@ import { FigmaProductCard } from './DashboardFigmaUI';
 
 const FIGMA_INV_HEADER_IMG_H_PT = 262 * HEADER_BAND_SCALE;
 const FIGMA_TILE_ROW_GAP_PT = 9.745;
-const GLYPH = { cartPlus: 26, cartBadge: 21 } as const;
 
 const ICON_SEARCH = require('../../assets/images/inventory/icon-search.png');
 const ICON_FILTER_TILE = require('../../assets/images/inventory/icon-filter-tile.png');
@@ -70,8 +69,6 @@ export function AllNewProductsFigmaScreen({
 
   const headerInsetX = u(22.03, sx);
   const heroH = u(FIGMA_INV_HEADER_IMG_H_PT, sx);
-  const accentH = u(3, sx);
-  const stickyUnderlayH = insets.top + heroH + accentH;
   const scrollLeadAfterChrome = u(14, sx);
 
   const headerOverlayBottomPad = u(FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT, sx);
@@ -81,15 +78,16 @@ export function AllNewProductsFigmaScreen({
   const filterW = u(55, sx);
   const filterLeading = u(7.976, sx);
 
-  const colGap = u(10, sx);
-  const pairInner = screenW - 2 * headerInsetX;
-  const cardW = (pairInner - colGap) / 2;
+  const productGap = u(10, sx);
+  const cardW = (screenW - 2 * headerInsetX - productGap) / 2;
   const cardH = u(215, sx);
-  const imageWellW = cardW * (167.38095092773438 / 190);
+  const imageWellW = cardW - u(16, sx);
   const imageWellH = u(120, sx);
-  const thumbSize = Math.min(imageWellW * (110.27247619628906 / 167.38095092773438), imageWellW * 0.95);
-  const cartPlus = u(GLYPH.cartPlus, sx);
-  const cartBadge = u(GLYPH.cartBadge, sx);
+  const thumbSize = imageWellW * (117.487 / 190) * 0.9;
+  const cartIconW = u(19.94, sx);
+  const cartIconH = u(17.31, sx);
+  const boxIconW = u(22.17, sx);
+  const boxIconH = u(21.16, sx);
   const navInset = bottomNavContentInset(sx, insets.bottom);
 
   const filteredProducts = useMemo(() => {
@@ -116,16 +114,20 @@ export function AllNewProductsFigmaScreen({
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={{ height: insets.top + heroH }}>
+        <View style={[styles.headerBlock, { height: insets.top + heroH }]}>
           <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: heroH }]}>
-            <Image
-              source={dashboardFigmaImages.headerBg}
-              style={{ width: screenW, height: heroH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={dashboardFigmaImages.headerBg}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: screenW,
+              height: insets.top + heroH,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <LinearGradient
             pointerEvents="none"
             colors={['rgba(8,59,48,0.22)', 'rgba(8,59,48,0)']}
@@ -248,7 +250,7 @@ export function AllNewProductsFigmaScreen({
           styles.scrollContentGrow,
           {
             paddingHorizontal: headerInsetX,
-            paddingTop: stickyUnderlayH + scrollLeadAfterChrome,
+            paddingTop: scrollLeadAfterChrome,
             paddingBottom: u(48, sx) + navInset,
             backgroundColor: C.screenBg,
             flexGrow: filteredProducts.length === 0 ? 1 : undefined,
@@ -272,7 +274,7 @@ export function AllNewProductsFigmaScreen({
           pairs.map(({ first: a, second: b }) => (
             <View
               key={a._id || a.name}
-              style={[styles.pairRow, { marginBottom: u(FIGMA_TILE_ROW_GAP_PT, sx), gap: colGap }]}
+              style={[styles.pairRow, { marginBottom: u(FIGMA_TILE_ROW_GAP_PT, sx), gap: productGap }]}
             >
               <FigmaProductCard
                 sx={sx}
@@ -282,8 +284,10 @@ export function AllNewProductsFigmaScreen({
                 imageWellW={imageWellW}
                 imageWellH={imageWellH}
                 thumbSize={thumbSize}
-                cartPlusSize={cartPlus}
-                cartBadgeSize={cartBadge}
+                cartIconW={cartIconW}
+                cartIconH={cartIconH}
+                boxIconW={boxIconW}
+                boxIconH={boxIconH}
                 onPress={() => onViewDetails?.(a)}
                 onAddToInventory={() => onAddToInventory(a)}
                 onAddToCart={() => onAddToCart(a)}
@@ -298,8 +302,10 @@ export function AllNewProductsFigmaScreen({
                   imageWellW={imageWellW}
                   imageWellH={imageWellH}
                   thumbSize={thumbSize}
-                  cartPlusSize={cartPlus}
-                  cartBadgeSize={cartBadge}
+                  cartIconW={cartIconW}
+                  cartIconH={cartIconH}
+                  boxIconW={boxIconW}
+                  boxIconH={boxIconH}
                   onPress={() => onViewDetails?.(b)}
                   onAddToInventory={() => onAddToInventory(b)}
                   onAddToCart={() => onAddToCart(b)}
@@ -319,19 +325,17 @@ export function AllNewProductsFigmaScreen({
 const styles = StyleSheet.create({
   root: { flex: 1 },
   stickyHeaderWrap: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    zIndex: 8,
-    backgroundColor: C.headerGreen,
+    zIndex: 10,
+    elevation: 10,
+    backgroundColor: 'transparent',
   },
-  headerStatusFill: { backgroundColor: C.headerGreen },
-  headerImageWell: {
-    position: 'absolute',
-    bottom: 0,
+  headerBlock: {
+    width: '100%',
+    zIndex: 1,
     overflow: 'hidden',
     backgroundColor: C.headerGreen,
   },
+  headerStatusFill: { backgroundColor: '#083b30' },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 4,

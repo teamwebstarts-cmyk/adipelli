@@ -110,7 +110,7 @@ const AllNewProductsModalContent = ({
 
   return (
     <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
-      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <AllNewProductsFigmaScreen
         products={products}
         onBack={onClose}

@@ -4,6 +4,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -17,6 +18,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import { HEADER_BAND_SCALE, HEADER_BACK_MARGIN_LEFT_PT, FIGMA_SEARCH_FIELD_H_PT, FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT } from '../constants/screenHeader';
+
+import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
+import SelfCartFullViewIcon from '../../assets/images/cart/sleft cardt rite side full view icon.svg';
+import SelfCartNormalCardIcon from '../../assets/images/cart/selft cart norml cardt icons right side.svg';
 
 const FIGMA_TILE_W = 190;
 const FIGMA_TILE_H_PT = 248.935;
@@ -52,16 +57,12 @@ const ASSETS = {
   headerBgShared: require('../../assets/images/cart/header-bg.png'),
   backChevron: require('../../assets/images/cart/back-chevron-figma.png'),
   iconSearch: require('../../assets/images/cart/icon-search.png'),
-  iconBarcode: require('../../assets/images/cart/icon-barcode.png'),
+  iconFilter: require('../../assets/images/inventory/icon-filter-tile.png'),
   iconCartEnd: require('../../assets/images/inventory/icon-cart-end.png'),
   tileQtyMinus: require('../../assets/images/inventory/tile-qty-minus.png'),
   tileQtyPlus: require('../../assets/images/inventory/tile-qty-plus.png'),
   dotInStock: require('../../assets/images/inventory/dot-in-stock.png'),
   dotLow: require('../../assets/images/inventory/dot-low-stock.png'),
-  /** Match Inventory: grid tile uses list-view-active asset; list uses grid-view asset */
-  iconGrid: require('../../assets/images/cart/icon-list-view-active.png'),
-  iconList: require('../../assets/images/cart/icon-grid-view.png'),
-  iconFilter: require('../../assets/images/inventory/icon-filter-tile.png'),
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
   dotSep: require('../../assets/images/inventory/dot-in-stock.png'),
 };
@@ -171,19 +172,31 @@ export default function SelfCartView({
   const ringSize = u(54.14, sx);
   const ringRadius = ringSize / 2;
 
+  const [selectedProductId, setSelectedProductId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setSelectedProductId((prev) => (prev && products.some((p) => p.id === prev) ? prev : null));
+  }, [products]);
+
+  const cardBorderColor = (productId: string, pressed: boolean) =>
+    pressed || selectedProductId === productId ? C.cardHighlight : C.cardBorder;
+
+  const selectProduct = (productId: string) => {
+    setSelectedProductId(productId);
+  };
+
   return (
     <View style={styles.root}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
-            <Image
-              source={ASSETS.headerBgShared}
-              style={{ width: screenW, height: headerImgH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={ASSETS.headerBgShared}
+            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerBlockH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View
             style={[
               styles.headerOverlay,
@@ -287,11 +300,7 @@ export default function SelfCartView({
                     </Pressable>
                   ) : (
                     <Pressable onPress={onBarcodePress} hitSlop={8} accessibilityRole="button" accessibilityLabel="Scan barcode">
-                      <Image
-                        source={ASSETS.iconBarcode}
-                        style={{ width: u(24, sx), height: u(24, sx) }}
-                        resizeMode="contain"
-                      />
+                      <SearchScannerIcon width={u(24, sx)} height={u(24, sx)} />
                     </Pressable>
                   )}
                 </View>
@@ -300,6 +309,99 @@ export default function SelfCartView({
           </View>
         </View>
         <HeaderBottomAccentStrip width={screenW} sx={sx} />
+      </View>
+
+      <View
+        style={[
+          styles.stickyToolbar,
+          {
+            width: screenW,
+            paddingHorizontal: insetX,
+            paddingTop: u(14, sx),
+            paddingBottom: u(12, sx),
+          },
+        ]}
+      >
+        {onFilterPress ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filter products"
+            hitSlop={10}
+            onPress={onFilterPress}
+            style={{
+              width: u(28, sx),
+              height: u(28, sx),
+              borderRadius: u(6, sx),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Image
+              source={ASSETS.iconFilter}
+              style={{
+                width: u(22, sx),
+                height: u(22, sx),
+                tintColor: filterActive ? C.inStock : C.bodyText,
+              }}
+              resizeMode="contain"
+            />
+            {filterActive ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  top: u(2, sx),
+                  right: u(2, sx),
+                  width: u(6, sx),
+                  height: u(6, sx),
+                  borderRadius: u(3, sx),
+                  backgroundColor: C.accentYellow,
+                }}
+              />
+            ) : null}
+          </Pressable>
+        ) : (
+          <View style={{ width: u(28, sx) }} />
+        )}
+        <View style={{ flex: 1 }} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Tile grid view"
+          hitSlop={6}
+          onPress={() => onViewModeChange('grid')}
+          style={{
+            width: u(28, sx),
+            height: u(28, sx),
+            borderRadius: u(6, sx),
+            marginRight: u(16, sx),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <SelfCartFullViewIcon
+            width={u(18, sx)}
+            height={u(18, sx)}
+            opacity={viewMode === 'grid' ? 1 : 0.4}
+          />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="List view"
+          hitSlop={6}
+          onPress={() => onViewModeChange('list')}
+          style={{
+            width: u(28, sx),
+            height: u(28, sx),
+            borderRadius: u(6, sx),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <SelfCartNormalCardIcon
+            width={u(18, sx)}
+            height={u(18, sx)}
+            opacity={viewMode === 'list' ? 1 : 0.4}
+          />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -320,113 +422,16 @@ export default function SelfCartView({
           />
         </View>
 
-        <View
-          style={[
-            styles.toolbar,
-            {
-              paddingHorizontal: insetX,
-              paddingTop: u(14, sx),
-              paddingBottom: u(12, sx),
-            },
-          ]}
-        >
-          {onFilterPress ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Filter products"
-              hitSlop={10}
-              onPress={onFilterPress}
-              style={{
-                width: u(28, sx),
-                height: u(28, sx),
-                borderRadius: u(6, sx),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Image
-                source={ASSETS.iconFilter}
-                style={{
-                  width: u(22, sx),
-                  height: u(22, sx),
-                  tintColor: filterActive ? C.inStock : C.bodyText,
-                }}
-                resizeMode="contain"
-              />
-              {filterActive ? (
-                <View
-                  style={{
-                    position: 'absolute',
-                    top: u(2, sx),
-                    right: u(2, sx),
-                    width: u(6, sx),
-                    height: u(6, sx),
-                    borderRadius: u(3, sx),
-                    backgroundColor: C.accentYellow,
-                  }}
-                />
-              ) : null}
-            </Pressable>
-          ) : (
-            <View style={{ width: u(28, sx) }} />
-          )}
-          <View style={{ flex: 1 }} />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Tile grid view"
-            hitSlop={6}
-            onPress={() => onViewModeChange('grid')}
-            style={{
-              width: u(28, sx),
-              height: u(28, sx),
-              borderRadius: u(6, sx),
-              marginRight: u(16, sx),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Image
-              source={ASSETS.iconGrid}
-              style={{
-                width: u(18, sx),
-                height: u(18, sx),
-                tintColor: viewMode === 'grid' ? C.inStock : C.bodyText,
-              }}
-              resizeMode="contain"
-            />
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="List view"
-            hitSlop={6}
-            onPress={() => onViewModeChange('list')}
-            style={{
-              width: u(28, sx),
-              height: u(28, sx),
-              borderRadius: u(6, sx),
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <Image
-              source={ASSETS.iconList}
-              style={{
-                width: u(18, sx),
-                height: u(18, sx),
-                tintColor: viewMode === 'list' ? C.inStock : C.bodyText,
-              }}
-              resizeMode="contain"
-            />
-          </Pressable>
-        </View>
-
         {viewMode === 'list' ? (
           <View style={{ paddingHorizontal: insetX, marginTop: u(2, sx) }}>
             {products.length === 0 && listEmpty}
             {products.map((row, idx) => (
               <Pressable
                 key={row.id}
-                onPress={() => !row.inCart && onAddToCart(row.id)}
+                onPress={() => {
+                  selectProduct(row.id);
+                  if (!row.inCart) onAddToCart(row.id);
+                }}
                 style={({ pressed }) => [
                   styles.cartCard,
                   {
@@ -436,7 +441,7 @@ export default function SelfCartView({
                     marginBottom: idx < products.length - 1 ? u(10, sx) : 0,
                     paddingVertical: u(14, sx),
                     paddingHorizontal: u(14, sx),
-                    borderColor: pressed ? C.cardHighlight : C.cardBorder,
+                    borderColor: cardBorderColor(row.id, pressed),
                   },
                   cardShadow(),
                 ]}
@@ -525,7 +530,10 @@ export default function SelfCartView({
                     <Pressable
                       style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
                       accessibilityLabel="Decrease quantity"
-                      onPress={() => onUpdateQuantity(row.id, -1)}
+                      onPress={() => {
+                        selectProduct(row.id);
+                        onUpdateQuantity(row.id, -1);
+                      }}
                     >
                       <Ionicons name="remove" size={Math.round(u(18, sx))} color="#d32f2f" />
                     </Pressable>
@@ -533,7 +541,11 @@ export default function SelfCartView({
                     <Pressable
                       style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
                       accessibilityLabel="Increase quantity"
-                      onPress={() => (row.inCart ? onUpdateQuantity(row.id, 1) : onAddToCart(row.id))}
+                      onPress={() => {
+                        selectProduct(row.id);
+                        if (row.inCart) onUpdateQuantity(row.id, 1);
+                        else onAddToCart(row.id);
+                      }}
                     >
                       <Ionicons name="add" size={Math.round(u(18, sx))} color={C.inStock} />
                     </Pressable>
@@ -555,14 +567,17 @@ export default function SelfCartView({
                 return (
                   <Pressable
                     key={row.id}
-                    onPress={() => !row.inCart && !row.outOfStock && onAddToCart(row.id)}
+                    onPress={() => {
+                      selectProduct(row.id);
+                      if (!row.inCart && !row.outOfStock) onAddToCart(row.id);
+                    }}
                     style={({ pressed }) => ({
                       width: tileColW,
                       marginRight: idx % 2 === 0 ? tileGap : 0,
                       marginBottom,
                       borderRadius: u(10, sx),
                       borderWidth: 1,
-                      borderColor: pressed ? C.cardHighlight : C.cardBorder,
+                      borderColor: cardBorderColor(row.id, pressed),
                       backgroundColor: '#ffffff',
                       overflow: 'hidden',
                       minHeight: u(FIGMA_TILE_H_PT, sx),
@@ -596,7 +611,10 @@ export default function SelfCartView({
                         </View>
                         <Pressable
                           style={{ position: 'absolute', top: u(6, sx), right: u(6, sx), zIndex: 2, padding: 2 }}
-                          onPress={() => !row.outOfStock && onAddToCart(row.id)}
+                          onPress={() => {
+                            selectProduct(row.id);
+                            if (!row.outOfStock) onAddToCart(row.id);
+                          }}
                           disabled={row.outOfStock}
                           accessibilityLabel="Add to cart"
                         >
@@ -673,7 +691,10 @@ export default function SelfCartView({
                     <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', height: u(44, sx) }}>
                       <Pressable
                         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
-                        onPress={() => onUpdateQuantity(row.id, -1)}
+                        onPress={() => {
+                          selectProduct(row.id);
+                          onUpdateQuantity(row.id, -1);
+                        }}
                         accessibilityLabel="Decrease quantity"
                       >
                         <Image source={ASSETS.tileQtyMinus} style={{ width: u(18, sx), height: u(18, sx) }} resizeMode="contain" />
@@ -696,7 +717,11 @@ export default function SelfCartView({
                       <View style={{ width: StyleSheet.hairlineWidth, height: u(28, sx), alignSelf: 'center', backgroundColor: C.actionBorder }} />
                       <Pressable
                         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
-                        onPress={() => (row.inCart ? onUpdateQuantity(row.id, 1) : onAddToCart(row.id))}
+                        onPress={() => {
+                          selectProduct(row.id);
+                          if (row.inCart) onUpdateQuantity(row.id, 1);
+                          else onAddToCart(row.id);
+                        }}
                         disabled={row.outOfStock}
                         accessibilityLabel="Increase quantity"
                       >
@@ -813,6 +838,11 @@ const styles = StyleSheet.create({
   stickyHeaderWrap: {
     zIndex: 10,
     elevation: 10,
+    backgroundColor: 'transparent',
+  },
+  stickyToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: C.screenBg,
   },
   scroll: { flex: 1 },
@@ -875,11 +905,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Parkinsans_400Regular',
     color: C.primaryText,
     paddingVertical: 0,
-  },
-  toolbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: C.screenBg,
   },
   viewToggleBadge: {
     alignItems: 'center',

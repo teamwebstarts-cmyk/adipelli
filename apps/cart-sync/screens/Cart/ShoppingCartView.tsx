@@ -4,6 +4,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -245,17 +246,21 @@ export default function ShoppingCartView({
 
   return (
     <View style={styles.root}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
-            <Image
-              source={ASSETS.headerBgShared}
-              style={{ width: screenW, height: headerImgH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={ASSETS.headerBgShared}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: screenW,
+              height: headerBlockH,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View
             style={[
               styles.headerOverlay,
@@ -326,31 +331,31 @@ export default function ShoppingCartView({
                   <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
                     <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
                     {notificationCount > 0 ? (
-                    <View
-                      style={[
-                        styles.bellBadgeOverlay,
-                        {
-                          left: notificationBadgeLeft,
-                          top: notificationBadgeTop,
-                          width: notificationBadgeSize,
-                          height: notificationBadgeSize,
-                        },
-                      ]}
-                    >
-                      <Text
+                      <View
                         style={[
-                          styles.bellBadgeText,
+                          styles.bellBadgeOverlay,
                           {
-                            fontSize: notificationBadgeFont,
-                            lineHeight: notificationBadgeFont,
-                            width: '100%',
-                            ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                            left: notificationBadgeLeft,
+                            top: notificationBadgeTop,
+                            width: notificationBadgeSize,
+                            height: notificationBadgeSize,
                           },
                         ]}
                       >
-                        {notificationCount > 99 ? '99+' : String(notificationCount)}
-                      </Text>
-                    </View>
+                        <Text
+                          style={[
+                            styles.bellBadgeText,
+                            {
+                              fontSize: notificationBadgeFont,
+                              lineHeight: notificationBadgeFont,
+                              width: '100%',
+                              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                            },
+                          ]}
+                        >
+                          {notificationCount > 99 ? '99+' : String(notificationCount)}
+                        </Text>
+                      </View>
                     ) : null}
                   </View>
                 </Pressable>
@@ -710,7 +715,7 @@ const styles = StyleSheet.create({
   stickyHeaderWrap: {
     zIndex: 10,
     elevation: 10,
-    backgroundColor: C.screenBg,
+    backgroundColor: 'transparent',
   },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },

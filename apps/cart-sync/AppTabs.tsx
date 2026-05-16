@@ -39,7 +39,16 @@ export default function AppTabs() {
       {...({ lazy: false } as any)}
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { bottom: 140 },
+        tabBarStyle: {
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: "transparent",
+          borderTopWidth: 0,
+          elevation: 0,
+          height: undefined,
+        },
         detachInactiveScreens: false, // Keep screens mounted to prevent product image re-reload on tab switch
       }}
       tabBar={(props) => <BottomBar {...props} />}

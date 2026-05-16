@@ -9,20 +9,18 @@ import {
   AppState,
   AppStateStatus,
 } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Path, Defs, Filter, FeDropShadow } from "react-native-svg";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "../../hooks/useAuth";
 import { cartService } from "../../services";
+import { isBottomTabBarVisible } from "../../screens/constants/bottomNav";
 import {
   styles,
   BAR_HEIGHT,
   BAR_FIGMA_WIDTH,
   BAR_PATH,
-  FAB_SHADOW_W,
   FAB_SHADOW_H,
-  FAB_BG1_LEFT,
-  FAB_BG1_TOP,
   FAB_RING_SIZE,
   FAB_BG2_LEFT,
   FAB_BG2_TOP,
@@ -40,8 +38,7 @@ import PurchasesIcon from "../../assets/images/bottem nave bar/Group-4.svg";
 import ProfileIcon from "../../assets/images/bottem nave bar/Group-1.svg";
 
 // ── FAB layers (bottom → top) ─────────────────────────────────────────────────
-// Layer 1 – white circle + drop-shadow  (buttem midder icons 1 bg svg.svg, 81×81)
-import FabBg1 from "../../assets/images/bottem nave bar/buttem midder icons 1 bg svg.svg";
+// Layer 1 – white disc + Figma drop shadow (native; SVG filter unreliable in RN)
 // Layer 2 – green halo ring             (secon bg of middle buttoe of nav.svg, 57×57)
 import FabBg2 from "../../assets/images/bottem nave bar/secon bg of middle buttoe of nav.svg";
 // Layer 3 – cart bag icon               (Group.svg, 26×36)
@@ -214,7 +211,7 @@ const BottomBar = ({ state, navigation }: BottomTabBarProps) => {
     Animated.sequence([pressIn(anim), pressOut(anim)]).start();
   }, [state.index, navigation, scaleAnims]);
 
-  if (currentRoute === "store-setup") return null;
+  if (!isBottomTabBarVisible(currentRoute)) return null;
 
   // ── Regular tab item ──────────────────────────────────────────────────────
   const renderItem = (item: NavItem) => {
@@ -248,17 +245,36 @@ const BottomBar = ({ state, navigation }: BottomTabBarProps) => {
   return (
     <View style={styles.wrapper} pointerEvents="box-none">
 
-      {/* ── Curved white bar (Figma exact path, scales to any screen width) ── */}
-      {/*    No extra shadow Views — the clean white bar is sufficient.          */}
-      <Svg
-        width={screenWidth}
-        height={BAR_HEIGHT}
-        viewBox={`0 0 ${BAR_FIGMA_WIDTH} ${BAR_HEIGHT}`}
-        preserveAspectRatio="none"
-        style={styles.barSvg}
-      >
-        <Path d={BAR_PATH} fill="#FFFFFF" />
-      </Svg>
+      {/* ── Curved white bar + soft upward shadow (lift above screen content) ── */}
+      <View style={styles.barShadowHost} pointerEvents="none">
+        <Svg
+          width={screenWidth}
+          height={BAR_HEIGHT}
+          viewBox={`0 0 ${BAR_FIGMA_WIDTH} ${BAR_HEIGHT}`}
+          preserveAspectRatio="none"
+          style={styles.barSvg}
+        >
+          <Defs>
+            <Filter
+              id="barTopShadow"
+              x="-10%"
+              y="-30%"
+              width="120%"
+              height="160%"
+              filterUnits="objectBoundingBox"
+            >
+              <FeDropShadow
+                dx={0}
+                dy={-4}
+                stdDeviation={6}
+                floodColor="#000000"
+                floodOpacity={0.06}
+              />
+            </Filter>
+          </Defs>
+          <Path d={BAR_PATH} fill="#FFFFFF" filter="url(#barTopShadow)" />
+        </Svg>
+      </View>
 
       {/* ── 4 outer tab items ─────────────────────────────────────────────── */}
       <View style={styles.itemsRow} pointerEvents="box-none">
@@ -274,27 +290,22 @@ const BottomBar = ({ state, navigation }: BottomTabBarProps) => {
         <HomeIndicator width={134} height={5} />
       </View>
 
-      {/* ── Center Cart FAB — 65×65 Figma button, three SVG layers ─────────
-           Layer stacking (bottom → top):
-             FabBg1 (81×81)  white circle + drop-shadow, offset left:-8 top:-6
-             FabBg2 (57×57)  green halo ring, offset left:4  top:4
-             CartIcon(26×36) cart bag,        offset left:19.5 top:14.5
-           All offsets centre each layer on the 65×65 button.
-           FabBg1 overflows the button bounds by 8 px (shadow bleed) — fine in RN.
+      {/* ── Center Cart FAB — 65×65 Figma button, three layers ─────────────
+           Layer 1: white disc + Ellipse 2317 shadow (dilate 4, dy 2, blur 2, 7%)
+           Layer 2: green halo ring (57×57)
+           Layer 3: cart bag icon (26×36)
       ─────────────────────────────────────────────────────────────────────── */}
       <View style={styles.fabShell} pointerEvents="box-none">
         <TouchableOpacity
           activeOpacity={1}
           onPress={() => handlePress("cart")}
-          style={{ width: FAB_SIZE, height: FAB_SIZE }}
+          style={styles.fabTouchable}
         >
           <Animated.View
-            style={{ width: FAB_SIZE, height: FAB_SIZE, transform: [{ scale: scaleAnims["cart"] }] }}
+            style={[styles.fabAnimatedInner, { transform: [{ scale: scaleAnims["cart"] }] }]}
           >
-            {/* Layer 1: white shadow circle (overflows by shadow bleed) */}
-            <View style={{ position: "absolute", top: FAB_BG1_TOP, left: FAB_BG1_LEFT }}>
-              <FabBg1 width={FAB_SHADOW_W} height={FAB_SHADOW_H} />
-            </View>
+            {/* Layer 1: white circle + Figma drop shadow behind the button */}
+            <View style={styles.fabWhiteDisc} />
 
             {/* Layer 2: green halo ring */}
             <View style={{ position: "absolute", top: FAB_BG2_TOP, left: FAB_BG2_LEFT }}>

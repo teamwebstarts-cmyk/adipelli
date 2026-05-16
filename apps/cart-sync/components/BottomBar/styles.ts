@@ -46,6 +46,17 @@ export const FAB_BG2_TOP = (FAB_SIZE - FAB_RING_SIZE) / 2;        // 4
 export const FAB_ICON_LEFT = (FAB_SIZE - FAB_ICON_W) / 2;          // 19.5
 export const FAB_ICON_TOP = (FAB_SIZE - FAB_ICON_H) / 2;          // 14.5
 
+// ── Figma shadows (node 101:1352) ─────────────────────────────────────────────
+// FAB Ellipse 2317 — filter0_d_101_1367 in buttem midder icons 1 bg svg.svg:
+//   dilate 4px, offset Y 2px, blur stdDev 2, black @ 7%
+// Bar — soft elevation above content (top-edge lift on white curved bar)
+const FIGMA_FAB_SHADOW_IOS = {
+  shadowColor: "#000000",
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.07,
+  shadowRadius: 4,
+} as const;
+
 // ─────────────────────────────────────────────────────────────────────────────
 const DARK = "#083B30";
 const GREEN = "#04C129";
@@ -59,14 +70,24 @@ export const styles = StyleSheet.create({
     right: 0,
     height: WRAPPER_HEIGHT,    // 139 px
     backgroundColor: "transparent",
+    overflow: "visible",
   },
 
-  /** The white curved bar SVG — anchored to the bottom of the wrapper */
-  barSvg: {
+  /** Host for curved bar — SVG FeDropShadow follows the notch path on both platforms */
+  barShadowHost: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
+    height: BAR_HEIGHT,
+    overflow: "visible",
+    backgroundColor: "transparent",
+  },
+
+  /** The white curved bar SVG — fills barShadowHost */
+  barSvg: {
+    width: "100%",
+    height: BAR_HEIGHT,
   },
 
   /** 4 outer tab items — sits on top of the bar */
@@ -124,8 +145,32 @@ export const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: "center",
-    // Height = FAB_SIZE only; layers overflow via absolute positioning (RN default)
+    height: FAB_SHADOW_H,     // 81 — room for Figma shadow bleed
+    overflow: "visible",
+  },
+
+  /** White cart button disc — Figma 65×65 + Ellipse 2317 drop shadow */
+  fabWhiteDisc: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: FAB_SIZE,
     height: FAB_SIZE,
+    borderRadius: FAB_SIZE / 2,
+    backgroundColor: "#FFFFFF",
+    ...(Platform.OS === "ios" ? FIGMA_FAB_SHADOW_IOS : { elevation: 4 }),
+  },
+
+  fabTouchable: {
+    width: FAB_SIZE,
+    height: FAB_SIZE,
+    overflow: "visible",
+  },
+
+  fabAnimatedInner: {
+    width: FAB_SIZE,
+    height: FAB_SIZE,
+    overflow: "visible",
   },
 
   /** Home-indicator pill at the very bottom */

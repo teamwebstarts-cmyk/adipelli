@@ -224,23 +224,23 @@ export default function SellerDashboard() {
   const params = route.params as { reset?: number; openNewProductsModal?: boolean } | undefined;
   const resetParam = params?.reset;
   const openNewProductsModal = params?.openNewProductsModal;
-  
+
   useFocusEffect(
     useCallback(() => {
       if (resetParam) {
         setShowAllProductsModal(false);
         setMarginModalVisible(false);
-        
+
         // Clear the param after handling it
         try {
           (navigation as any).setParams({ reset: undefined });
-        } catch (_) {}
+        } catch (_) { }
       } else if (openNewProductsModal) {
         setShowAllProductsModal(true);
         // Clear the param after handling it
         try {
           (navigation as any).setParams({ openNewProductsModal: undefined });
-        } catch (_) {}
+        } catch (_) { }
       }
 
       return () => {

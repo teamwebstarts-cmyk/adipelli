@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  StatusBar,
   Modal,
   TextInput,
   KeyboardAvoidingView,
@@ -717,8 +716,6 @@ const SettingsScreen = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
-      <StatusBar barStyle="light-content" backgroundColor="#083b30" />
-
       <SettingsFigmaView
         authLoading={authLoading}
         userName={user?.name ? normalizeDisplayName(user.name) : (user?.email || 'User')}
@@ -737,7 +734,7 @@ const SettingsScreen = () => {
         onPushToggle={handlePushNotificationsToggle}
         onHelpCenter={() => navigation.navigate('HelpCenter')}
         onContactSupport={() => navigation.navigate('ContactSupport')}
-        onRateApp={() => {}}
+        onRateApp={() => { }}
         onPrivacyPolicy={() => navigation.navigate('PrivacyPolicy')}
         onTermsOfService={() => navigation.navigate('TermsService')}
         onDeleteAccount={handleDeleteAccount}

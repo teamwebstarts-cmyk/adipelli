@@ -24,7 +24,7 @@ export const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  
+
   header: {
     paddingTop: 50,
     paddingBottom: 20,
@@ -94,7 +94,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.3)',
   },
-  
+
   searchSection: {
     paddingHorizontal: getResponsivePadding(),
     marginTop: isSmallScreen ? 14 : 18,
@@ -217,7 +217,7 @@ export const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 3,
   },
-  
+
   productList: {
     flex: 1,
     marginTop: isSmallScreen ? 12 : 16,
@@ -378,7 +378,7 @@ export const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#6B7280',
   },
-  
+
   quickControls: {
     flexDirection: 'row',
     borderTopWidth: 1.5,
@@ -418,7 +418,7 @@ export const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: 0.2,
   },
-  
+
   listContainer: {
     gap: isSmallScreen ? 10 : 12,
   },
@@ -486,7 +486,7 @@ export const styles = StyleSheet.create({
     color: '#6B7280',
     marginTop: 4,
   },
-  
+
   listQuickControls: {
     flexDirection: 'row',
     borderTopWidth: 1.5,
@@ -573,7 +573,7 @@ export const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: '#F3F4F6',
   },
-  
+
   fab: {
     position: 'absolute',
     bottom: isSmallScreen ? 24 : 32,
@@ -592,7 +592,7 @@ export const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: 'rgba(255, 255, 255, 0.3)',
   },
-  
+
   modalOverlayWrapper: {
     flex: 1,
     width: '100%',
@@ -644,12 +644,34 @@ export const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
+  /** Full-screen overlay; sheet stops above bottom tab bar (bottom inset set inline). */
+  categoryProductsOverlayRoot: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 1000,
+    elevation: 1000,
+  },
+  categoryProductsOverlayBg: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  categoryProductsSheetHost: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '6%',
+    backgroundColor: 'transparent',
+    justifyContent: 'flex-end',
+  },
   categoryProductsModalContent: {
-    height: SCREEN_HEIGHT * 0.88,
-    maxHeight: SCREEN_HEIGHT * 0.9,
+    flex: 1,
     minHeight: 400,
     backgroundColor: '#FFFFFF',
     overflow: 'hidden',
+    borderTopLeftRadius: isSmallScreen ? 20 : 24,
+    borderTopRightRadius: isSmallScreen ? 20 : 24,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -1013,7 +1035,7 @@ export const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: -0.3,
   },
-  
+
   autoPopulateSubtitle: {
     fontSize: 12,
     color: '#6B7280',
@@ -1182,7 +1204,7 @@ export const styles = StyleSheet.create({
     borderColor: '#14532d',
     color: '#FFFFFF',
   },
-  
+
   filterSection: {
     marginBottom: 18,
   },
@@ -1253,7 +1275,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
-  
+
   formHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1292,7 +1314,7 @@ export const styles = StyleSheet.create({
     position: 'relative',
     zIndex: 2,
   },
-  
+
   formScroll: {
     flex: 1,
   },
@@ -1513,7 +1535,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
-  
+
   detailHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1666,7 +1688,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#111827',
   },
-  
+
   detailQuickStock: {
     borderTopWidth: 1,
     borderTopColor: '#F3F4F6',
@@ -1963,7 +1985,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFFFFF',
   },
-  
+
   sectionTitle: {
     fontFamily: 'Parkinsans_700Bold',
     fontSize: isSmallScreen ? 16 : 18,

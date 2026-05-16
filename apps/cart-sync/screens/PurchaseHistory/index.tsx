@@ -35,12 +35,16 @@ import { ReceiptScanModal } from './ReceiptScanModal';
 import { PurchaseHistoryActivityModal } from './PurchaseHistoryActivityModal';
 import { PurchaseHistoryDetailModal } from './PurchaseHistoryDetailModal';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
+import PurchaseHistoryTrendIcon from '../../assets/images/purchas scree/purches histoyr icons.svg';
+import StatTotalPurchaseIcon from '../../assets/images/purchas scree/purcheas total purcheas  icons.svg';
+import StatThisMonthIcon from '../../assets/images/purchas scree/thie month card icons.svg';
+import StatPendingIcon from '../../assets/images/purchas scree/pending icons.svg';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BAND_SCALE,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT,
-  FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT,
 } from '../constants/screenHeader';
 import {
   storeNotFoundTitleStyle,
@@ -125,13 +129,13 @@ const PH_ASSETS = {
   bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
   headerBgShared: require('../../assets/images/dashboard/header-bg.png'),
   backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
-  headerBarcodeScanner: require('../../assets/images/purchase-history/header-barcode-scanner.png'),
-  headerTrend: require('../../assets/images/purchase-history/header-trend-white.png'),
-  statTotalPurchase: require('../../assets/images/purchase-history/stat-total-purchase.png'),
-  statThisMonth: require('../../assets/images/purchase-history/stat-this-month.png'),
-  statPending: require('../../assets/images/purchase-history/stat-pending.png'),
   dotSep: require('../../assets/images/inventory/dot-in-stock.png'),
 };
+
+/** Figma 101:11464 — three stat cards at 120×113.164 with ~12.5px gaps in 385pt content */
+const FIGMA_PH_STAT_CARD_W_PT = 120;
+const FIGMA_PH_STAT_CARD_H_PT = 90;
+const FIGMA_PH_STAT_CARD_GAP_PT = 12.5;
 
 function phU(n: number, scale: number) {
   return (n * scale * 1000) / 1000;
@@ -172,13 +176,15 @@ function PurchaseMiniStat({
   value,
   label,
   sx,
-  minHeight,
+  height,
+  width,
 }: {
   kind: MiniKind;
   value: string;
   label: string;
   sx: number;
-  minHeight: number;
+  height: number;
+  width: number;
 }) {
   const border =
     kind === 'pending' ? 'rgba(255,197,8,0.35)' : 'rgba(4,193,41,0.28)';
@@ -187,37 +193,16 @@ function PurchaseMiniStat({
       ? (['#ffffff', '#fff5cd'] as const)
       : (['#ffffff', '#e3f8e6'] as const);
   const iconBorder = kind === 'pending' ? PH.forgottenAccent : PH.inStock;
-  const iconWell = phU(35.697, sx);
-  const iconSize = Math.round(phU(19, sx));
+  const iconWell = phU(28, sx);
+  const iconSize = Math.round(phU(15, sx));
   const iconInner = (() => {
     switch (kind) {
       case 'total':
-        return (
-          <Image
-            source={PH_ASSETS.statTotalPurchase}
-            style={{ width: iconSize, height: iconSize }}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        );
+        return <StatTotalPurchaseIcon width={iconSize} height={iconSize * (15 / 16)} />;
       case 'month':
-        return (
-          <Image
-            source={PH_ASSETS.statThisMonth}
-            style={{ width: iconSize, height: iconSize * (11.2649 / 19.3182) }}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        );
+        return <StatThisMonthIcon width={iconSize} height={iconSize} />;
       default:
-        return (
-          <Image
-            source={PH_ASSETS.statPending}
-            style={{ width: iconSize, height: iconSize }}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
-        );
+        return <StatPendingIcon width={iconSize} height={iconSize} />;
     }
   })();
 
@@ -226,14 +211,13 @@ function PurchaseMiniStat({
       style={[
         phStyles.miniStatCard,
         {
-          flex: 1,
-          minWidth: 0,
-          minHeight,
+          width,
+          height,
           borderRadius: phU(10, sx),
           borderColor: border,
-          paddingHorizontal: phU(10, sx),
-          paddingTop: phU(13, sx),
-          paddingBottom: phU(12, sx),
+          paddingHorizontal: phU(8, sx),
+          paddingTop: phU(8, sx),
+          paddingBottom: phU(8, sx),
           overflow: 'hidden',
         },
         phStatMiniShadow(),
@@ -247,7 +231,7 @@ function PurchaseMiniStat({
             {
               width: iconWell,
               height: iconWell,
-              borderRadius: phU(10, sx),
+              borderRadius: phU(8, sx),
               borderColor: iconBorder,
               backgroundColor: 'rgba(255,255,255,0.9)',
             },
@@ -256,12 +240,12 @@ function PurchaseMiniStat({
           {iconInner}
         </View>
       </View>
-      <Text style={[phStyles.miniStatValue, { fontSize: phU(18, sx), lineHeight: phU(23, sx), marginTop: phU(12, sx) }]}>
+      <Text style={[phStyles.miniStatValue, { fontSize: phU(16, sx), lineHeight: phU(20, sx), marginTop: phU(4, sx) }]}>
         {value}
       </Text>
       <Text
-        style={[phStyles.miniStatLabel, { fontSize: phU(12, sx), lineHeight: phU(16, sx), marginTop: phU(4, sx) }]}
-        numberOfLines={2}
+        style={[phStyles.miniStatLabel, { fontSize: phU(11, sx), lineHeight: phU(14, sx), marginTop: phU(2, sx) }]}
+        numberOfLines={1}
       >
         {label}
       </Text>
@@ -885,7 +869,12 @@ export default function PurchaseHistory() {
   const headerImgH = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
   const headerBlockH = insets.top + headerImgH;
   const headerOverlayBottomPad = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT, sx);
-  const miniStatCardMinH = phU(FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT, sx);
+  const miniStatCardH = phU(FIGMA_PH_STAT_CARD_H_PT, sx);
+  const miniStatCardW = phU(FIGMA_PH_STAT_CARD_W_PT, sx);
+  const miniStatCardGap = phU(FIGMA_PH_STAT_CARD_GAP_PT, sx);
+  const headerScannerSize = phU(25, sx);
+  const headerTrendW = phU(33, sx);
+  const headerTrendH = phU(28, sx);
   const bodyGradH = screenW * (960 / 428);
   const navInset = bottomNavContentInset(sx, insets.bottom);
   const thisMonthPurchaseCount = purchases.filter((p) => {
@@ -898,12 +887,12 @@ export default function PurchaseHistory() {
 
   return (
     <View style={{ flex: 1, backgroundColor: PH.screenBg, paddingBottom: 80 }}>
-      <StatusBar barStyle="light-content" backgroundColor={PH.headerGreen} />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <View style={{ zIndex: 10, elevation: 10, backgroundColor: PH.screenBg, width: screenW }} pointerEvents="box-none">
+      <View style={{ zIndex: 10, elevation: 10, backgroundColor: 'transparent', width: screenW }} pointerEvents="box-none">
         <View style={{ height: headerBlockH, width: '100%', overflow: 'hidden', backgroundColor: PH.headerGreen }}>
-          <View style={{ height: insets.top, width: screenW, backgroundColor: PH.headerGreen }} />
-          <View style={{ width: screenW, height: headerImgH, overflow: 'hidden', backgroundColor: PH.headerGreen }}>
+          <View style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: insets.top, backgroundColor: PH.headerGreen }} />
+          <View style={{ position: 'absolute', top: insets.top, left: 0, width: screenW, height: headerImgH }}>
             <Image
               source={PH_ASSETS.headerBgShared}
               style={{ width: screenW, height: headerImgH }}
@@ -973,79 +962,67 @@ export default function PurchaseHistory() {
                     Track all your orders
                   </Text>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: phU(14, sx) }}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Scan receipt with OCR"
                     hitSlop={8}
-                    style={{ padding: 4 }}
+                    style={{
+                      width: phU(28, sx),
+                      height: phU(28, sx),
+                      borderRadius: phU(6, sx),
+                      backgroundColor: 'rgba(255,255,255,0.95)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                     onPress={() => setReceiptScanVisible(true)}
                   >
-                    <Image
-                      source={PH_ASSETS.headerBarcodeScanner}
-                      style={{ width: phU(28, sx), height: phU(28, sx) }}
-                      resizeMode="contain"
-                    />
+                    <SearchScannerIcon width={headerScannerSize} height={headerScannerSize} />
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="View purchase history graph"
                     hitSlop={8}
-                    style={{ padding: 4, marginLeft: phU(10, sx) }}
                     onPress={() => setGraphModalVisible(true)}
                   >
-                    <Image
-                      source={PH_ASSETS.headerTrend}
-                      style={{
-                        width: phU(30, sx),
-                        height: phU((30 * 11.2649) / 19.3182, sx),
-                      }}
-                      resizeMode="contain"
-                    />
+                    <PurchaseHistoryTrendIcon width={headerTrendW} height={headerTrendH} />
                   </Pressable>
-                  {purchases.length > 0 ? (
-                    <View
-                      style={{
-                        marginLeft: phU(10, sx),
-                        minWidth: phU(36, sx),
-                        paddingHorizontal: phU(8, sx),
-                        height: phU(36, sx),
-                        borderRadius: phU(8, sx),
-                        backgroundColor: 'rgba(255,255,255,0.2)',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        borderWidth: 1,
-                        borderColor: 'rgba(255,255,255,0.35)',
-                      }}
-                    >
-                      <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: '#ffffff', fontSize: phU(14, sx) }}>
-                        {purchases.length}
-                      </Text>
-                    </View>
-                  ) : null}
                 </View>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'stretch', width: '100%', marginTop: phU(18, sx), gap: phU(8, sx) }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'stretch',
+                  alignSelf: 'center',
+                  width: contentW,
+                  maxWidth: '100%',
+                  marginTop: phU(18, sx),
+                  gap: miniStatCardGap,
+                }}
+              >
                 <PurchaseMiniStat
                   kind="total"
                   value={String(purchases.length)}
                   label="Total Purchase"
                   sx={sx}
-                  minHeight={miniStatCardMinH}
+                  height={miniStatCardH}
+                  width={miniStatCardW}
                 />
                 <PurchaseMiniStat
                   kind="month"
                   value={String(thisMonthPurchaseCount)}
                   label="This Month"
                   sx={sx}
-                  minHeight={miniStatCardMinH}
+                  height={miniStatCardH}
+                  width={miniStatCardW}
                 />
                 <PurchaseMiniStat
                   kind="pending"
                   value={String(pendingPurchaseCount)}
                   label="Pending"
                   sx={sx}
-                  minHeight={miniStatCardMinH}
+                  height={miniStatCardH}
+                  width={miniStatCardW}
                 />
               </View>
             </View>

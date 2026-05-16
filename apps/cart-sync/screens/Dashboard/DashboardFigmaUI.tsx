@@ -157,7 +157,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const headerBgClipW = u(230, sx);
   const navInset = bottomNavContentInset(sx, insets.bottom);
   const bodyGradH = screenW * (1040 / FIGMA_W);
-  const bodySectionTop = curveTop + curveH + heroPadBelowCurve;
+  const headerBlockH = curveTop + curveH + heroPadBelowCurve;
 
   const bannerScrollRef = useRef<ScrollView>(null);
   const [bannerIndex, setBannerIndex] = useState(0);
@@ -175,114 +175,94 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: u(48, sx) + navInset, minHeight: bodyGradH }]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#04c129']} tintColor="#04c129" progressBackgroundColor="#FFFFFF" />
-        }
-      >
+      <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View
-          style={[styles.bodyDecorAnchor, { top: bodySectionTop }]}
-          pointerEvents="none"
+          style={{
+            width: screenW,
+            height: headerBlockH,
+            position: 'relative',
+            backgroundColor: 'transparent',
+          }}
         >
-          <Image
-            source={BODY_GRAD}
-            style={{ width: screenW, height: bodyGradH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-        </View>
-
-        <View style={{ width: screenW, overflow: 'visible' }}>
           <View
+            style={[
+              styles.headerGradient,
+              { height: headerGradH, width: screenW, zIndex: 0, backgroundColor: C.headerGreen },
+            ]}
+          />
+          <View
+            pointerEvents="none"
             style={{
-              width: screenW,
-              height: curveTop + curveH + heroPadBelowCurve,
-              position: 'relative',
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              width: headerBgClipW,
+              height: headerGradH,
+              zIndex: 1,
+              overflow: 'hidden',
               backgroundColor: 'transparent',
             }}
           >
-            <View
-              style={[
-                styles.headerGradient,
-                { height: headerGradH, width: screenW, zIndex: 0, backgroundColor: C.headerGreen },
-              ]}
+            <Image
+              source={HEADER_BG}
+              style={{ position: 'absolute', top: 0, right: 0, width: screenW, height: headerGradH }}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
             />
-            <View
+            <LinearGradient
               pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: 0,
-                right: 0,
-                width: headerBgClipW,
-                height: headerGradH,
-                zIndex: 1,
-                overflow: 'hidden',
-                backgroundColor: 'transparent',
-              }}
-            >
-              <Image
-                source={HEADER_BG}
-                style={{ position: 'absolute', top: 0, right: 0, width: screenW, height: headerGradH }}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-              />
-              <LinearGradient
-                pointerEvents="none"
-                colors={[C.headerGreen, 'rgba(8, 59, 48, 0.45)', 'rgba(8, 59, 48, 0)']}
-                locations={[0, 0.38, 1]}
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={StyleSheet.absoluteFillObject}
-              />
-            </View>
+              colors={[C.headerGreen, 'rgba(8, 59, 48, 0.45)', 'rgba(8, 59, 48, 0)']}
+              locations={[0, 0.38, 1]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={StyleSheet.absoluteFillObject}
+            />
+          </View>
 
-            <View
-              style={[styles.headerContent, { paddingTop: heroContentPadTop, paddingHorizontal: padXGreeting }]}
-              pointerEvents="box-none"
-            >
-              <View style={styles.greetingRow}>
+          <View
+            style={[styles.headerContent, { paddingTop: heroContentPadTop, paddingHorizontal: padXGreeting }]}
+            pointerEvents="box-none"
+          >
+            <View style={styles.greetingRow}>
+              <View
+                style={[
+                  styles.avatarRingWrap,
+                  {
+                    width: avatarOuter,
+                    height: avatarOuter,
+                    borderRadius: avatarOuter / 2,
+                    padding: avatarRingStroke,
+                  },
+                ]}
+              >
                 <View
                   style={[
-                    styles.avatarRingWrap,
+                    styles.avatarPhotoClip,
                     {
-                      width: avatarOuter,
-                      height: avatarOuter,
-                      borderRadius: avatarOuter / 2,
-                      padding: avatarRingStroke,
+                      width: avatarPhotoD,
+                      height: avatarPhotoD,
+                      borderRadius: avatarPhotoD / 2,
                     },
                   ]}
                 >
-                  <View
-                    style={[
-                      styles.avatarPhotoClip,
-                      {
-                        width: avatarPhotoD,
-                        height: avatarPhotoD,
-                        borderRadius: avatarPhotoD / 2,
-                      },
-                    ]}
-                  >
-                    <DiceBearAvatarCircle
-                      seed={userName || userInitial || 'User'}
-                      size={avatarPhotoD}
-                    />
-                  </View>
+                  <DiceBearAvatarCircle
+                    seed={userName || userInitial || 'User'}
+                    size={avatarPhotoD}
+                  />
                 </View>
+              </View>
 
-                <View style={[styles.greetingTextCol, { marginLeft: u(10, sx), flex: 1 }]}>
-                  <Text style={[styles.hiLine, { fontSize: u(18, sx), lineHeight: u(23, sx) }]} {...androidNoFontPadding}>
-                    {greetingHi}
-                  </Text>
-                  <Text
-                    style={[styles.subHi, { fontSize: u(16, sx), lineHeight: u(23, sx), marginTop: u(4, sx) }]}
-                    {...androidNoFontPadding}
-                  >
-                    {greetingSub}
-                  </Text>
-                </View>
+              <View style={[styles.greetingTextCol, { marginLeft: u(10, sx), flex: 1 }]}>
+                <Text style={[styles.hiLine, { fontSize: u(18, sx), lineHeight: u(23, sx) }]} {...androidNoFontPadding}>
+                  {greetingHi}
+                </Text>
+                <Text
+                  style={[styles.subHi, { fontSize: u(16, sx), lineHeight: u(23, sx), marginTop: u(4, sx) }]}
+                  {...androidNoFontPadding}
+                >
+                  {greetingSub}
+                </Text>
+              </View>
 
                 <Pressable
                   hitSlop={10}
@@ -309,280 +289,297 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                 </Pressable>
               </View>
 
-              <View
-                style={[
-                  styles.bannerWrap,
-                  { marginTop: bannerAfterGreeting, marginBottom: bannerBeforePager, width: bannerW, alignSelf: 'center' },
-                ]}
-              >
-
-                {adBanners.length > 0 ? (
-                  <>
-                    <ScrollView
-                      ref={bannerScrollRef}
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      pagingEnabled={false}
-                      snapToInterval={bannerSnap}
-                      snapToAlignment="start"
-                      decelerationRate="fast"
-                      contentContainerStyle={{ paddingHorizontal: 0, paddingBottom: u(15, sx) }}
-                      style={{ overflow: 'visible', marginBottom: -u(15, sx) }}
-                      onScroll={onBannerScroll}
-                      scrollEventThrottle={16}
-                    >
-                      {adBanners.map((b) => {
-                        const uri = b.imageUrl.startsWith('http') ? b.imageUrl : b.imageUrl;
-                        const inner = (
-                          <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
-                            <LinearGradient
-                              colors={['#ffffff', '#ffc50b']}
-                              start={{ x: 0, y: 0 }}
-                              end={{ x: 1, y: 1 }}
-                              pointerEvents="none"
-                              style={{
-                                position: 'absolute',
-                                width: u(345, sx),
-                                height: u(165, sx),
-                                borderRadius: u(15, sx),
-                                opacity: 0.2,
-                                bottom: -u(10, sx),
-                                alignSelf: 'center',
-                                zIndex: 0,
-                                elevation: 0,
-                              }}
-                            />
-                            <Image
-                              source={{ uri }}
-                              style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
-                              resizeMode="cover"
-                            />
-                          </View>
-                        );
-                        return (
-                          <View key={b.id} style={{ width: bannerSnap, paddingRight: u(16, sx) }}>
-                            {b.link ? (
-                              <TouchableOpacity
-                                activeOpacity={0.9}
-                                onPress={() => Linking.openURL(b.link!).catch(() => undefined)}
-                              >
-                                {inner}
-                              </TouchableOpacity>
-                            ) : (
-                              inner
-                            )}
-                          </View>
-                        );
-                      })}
-                    </ScrollView>
-                  </>
-                ) : (
-                  <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
-                    <LinearGradient
-                      colors={['#ffffff', '#ffc50b']}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                      pointerEvents="none"
-                      style={{
-                        position: 'absolute',
-                        width: u(345, sx),
-                        height: u(165, sx),
-                        borderRadius: u(15, sx),
-                        opacity: 0.2,
-                        bottom: -u(10, sx),
-                        alignSelf: 'center',
-                        zIndex: 0,
-                        elevation: 0,
-                      }}
-                    />
-                    <Image
-                      source={BULK_BANNER}
-                      style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
-                      resizeMode="cover"
-                      accessibilityIgnoresInvertColors
-                    />
-                  </View>
-                )}
-              </View>
-            </View>
-
             <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: headerGradH,
-                width: screenW,
-                height: Math.max(0, curveTop + curveH - headerGradH) + heroPadBelowCurve,
-                backgroundColor: 'transparent',
-                zIndex: 1,
-              }}
-            />
-
-            <Image
-              source={BODY_CURVE}
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: curveTop,
-                width: screenW,
-                height: curveH,
-                zIndex: 3,
-              }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: pagerTop,
-                width: screenW,
-                height: pagerH,
-                zIndex: 12,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                ...(Platform.OS === 'android' ? { elevation: 12 } : {}),
-              }}
+              style={[
+                styles.bannerWrap,
+                { marginTop: bannerAfterGreeting, marginBottom: bannerBeforePager, width: bannerW, alignSelf: 'center' },
+              ]}
             >
-              {Array.from({ length: pagerCount }).map((_, i) => (
-                <View
-                  key={i}
-                  style={[
-                    i === bannerIndex ? styles.pagerBar : styles.pagerDot,
-                    {
-                      width: i === bannerIndex ? pagerBarW : pagerH,
-                      height: pagerH,
-                      borderRadius: u(100, sx),
-                      marginLeft: i === 0 ? 0 : pagerGap,
-                    },
-                  ]}
-                />
-              ))}
+
+              {adBanners.length > 0 ? (
+                <>
+                  <ScrollView
+                    ref={bannerScrollRef}
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    pagingEnabled={false}
+                    snapToInterval={bannerSnap}
+                    snapToAlignment="start"
+                    decelerationRate="fast"
+                    contentContainerStyle={{ paddingHorizontal: 0, paddingBottom: u(15, sx) }}
+                    style={{ overflow: 'visible', marginBottom: -u(15, sx) }}
+                    onScroll={onBannerScroll}
+                    scrollEventThrottle={16}
+                  >
+                    {adBanners.map((b) => {
+                      const uri = b.imageUrl.startsWith('http') ? b.imageUrl : b.imageUrl;
+                      const inner = (
+                        <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
+                          <LinearGradient
+                            colors={['#ffffff', '#ffc50b']}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              width: u(345, sx),
+                              height: u(165, sx),
+                              borderRadius: u(15, sx),
+                              opacity: 0.2,
+                              bottom: -u(10, sx),
+                              alignSelf: 'center',
+                              zIndex: 0,
+                              elevation: 0,
+                            }}
+                          />
+                          <Image
+                            source={{ uri }}
+                            style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
+                            resizeMode="cover"
+                          />
+                        </View>
+                      );
+                      return (
+                        <View key={b.id} style={{ width: bannerSnap, paddingRight: u(16, sx) }}>
+                          {b.link ? (
+                            <TouchableOpacity
+                              activeOpacity={0.9}
+                              onPress={() => Linking.openURL(b.link!).catch(() => undefined)}
+                            >
+                              {inner}
+                            </TouchableOpacity>
+                          ) : (
+                            inner
+                          )}
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                </>
+              ) : (
+                <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
+                  <LinearGradient
+                    colors={['#ffffff', '#ffc50b']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    pointerEvents="none"
+                    style={{
+                      position: 'absolute',
+                      width: u(345, sx),
+                      height: u(165, sx),
+                      borderRadius: u(15, sx),
+                      opacity: 0.2,
+                      bottom: -u(10, sx),
+                      alignSelf: 'center',
+                      zIndex: 0,
+                      elevation: 0,
+                    }}
+                  />
+                  <Image
+                    source={BULK_BANNER}
+                    style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+              )}
             </View>
           </View>
+
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: headerGradH,
+              width: screenW,
+              height: Math.max(0, curveTop + curveH - headerGradH) + heroPadBelowCurve,
+              backgroundColor: 'transparent',
+              zIndex: 1,
+            }}
+          />
+
+          <Image
+            source={BODY_CURVE}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: curveTop,
+              width: screenW,
+              height: curveH,
+              zIndex: 3,
+            }}
+            resizeMode="stretch"
+            accessibilityIgnoresInvertColors
+          />
+
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: pagerTop,
+              width: screenW,
+              height: pagerH,
+              zIndex: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              ...(Platform.OS === 'android' ? { elevation: 12 } : {}),
+            }}
+          >
+            {Array.from({ length: pagerCount }).map((_, i) => (
+              <View
+                key={i}
+                style={[
+                  i === bannerIndex ? styles.pagerBar : styles.pagerDot,
+                  {
+                    width: i === bannerIndex ? pagerBarW : pagerH,
+                    height: pagerH,
+                    borderRadius: u(100, sx),
+                    marginLeft: i === 0 ? 0 : pagerGap,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: u(48, sx) + navInset, minHeight: bodyGradH }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#04c129']} tintColor="#04c129" progressBackgroundColor="#FFFFFF" />
+        }
+      >
+        <View style={styles.bodyDecorAnchor} pointerEvents="none">
+          <Image
+            source={BODY_GRAD}
+            style={{ width: screenW, height: bodyGradH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
         </View>
 
         <View style={{ zIndex: 1 }}>
-        <View style={[styles.statRow, { paddingHorizontal: statRowPadX, marginTop: u(4, sx), gap: statGap }]}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Total inventory value and margin"
-            onPress={onPressTotalInventory}
-          >
-            <StatTile
-              sx={sx}
-              w={statCardW}
-              h={statCardH}
-              iconSize={statGlyph}
-              padX={statPadX}
-              padTop={statPadTop}
-              valueToLabel={statValueToLabel}
-              padBottom={statPadBottom}
-              borderColor={C.statBorderInv}
-              gradientColors={['#ffffff', '#e3f8e6']}
-              value={totalInventoryValue}
-              label="Total Inventory"
-              icon={<TotalInventorySvg width={statGlyph} height={statGlyph} />}
-            />
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={onPressOutOfStock}>
-            <StatTile
-              sx={sx}
-              w={statCardW}
-              h={statCardH}
-              iconSize={statGlyph}
-              padX={statPadX}
-              padTop={statPadTop}
-              valueToLabel={statValueToLabel}
-              padBottom={statPadBottom}
-              borderColor={C.statBorderStock}
-              gradientColors={['#ffffff', '#fff5cd']}
-              value={String(outOfStock)}
-              label="Out of Stock"
-              icon={<OutOfStockSvg width={statGlyph} height={statGlyph} />}
-            />
-          </Pressable>
-          <Pressable accessibilityRole="button" onPress={onPressLowStock}>
-            <StatTile
-              sx={sx}
-              w={statCardW}
-              h={statCardH}
-              iconSize={statGlyph}
-              padX={statPadX}
-              padTop={statPadTop}
-              valueToLabel={statValueToLabel}
-              padBottom={statPadBottom}
-              borderColor={C.statBorderLow}
-              gradientColors={['#ffffff', '#ffdecd']}
-              value={String(lowStock)}
-              label="Low Stock"
-              icon={<LowStockSvg width={statGlyph} height={statGlyph} />}
-            />
-          </Pressable>
-        </View>
-
-        <View style={[styles.newProductsHeader, { marginTop: u(14, sx), paddingHorizontal: productListPadX }]}>
-          <View style={styles.newTitleRow}>
-            <Text
-              style={[styles.newProductsTitle, { fontSize: u(18, sx), lineHeight: u(33, sx) }]}
-              {...androidNoFontPadding}
+          <View style={[styles.statRow, { paddingHorizontal: statRowPadX, marginTop: u(4, sx), gap: statGap }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Total inventory value and margin"
+              onPress={onPressTotalInventory}
             >
-              New Products
-            </Text>
-            <View style={[styles.newPill, { marginLeft: u(8, sx), height: u(20, sx), paddingHorizontal: u(10, sx) }]}>
-              <Text style={[styles.newPillText, { fontSize: u(12, sx), letterSpacing: u(0.24, sx) }]}>New</Text>
-            </View>
+              <StatTile
+                sx={sx}
+                w={statCardW}
+                h={statCardH}
+                iconSize={statGlyph}
+                padX={statPadX}
+                padTop={statPadTop}
+                valueToLabel={statValueToLabel}
+                padBottom={statPadBottom}
+                borderColor={C.statBorderInv}
+                gradientColors={['#ffffff', '#e3f8e6']}
+                value={totalInventoryValue}
+                label="Total Inventory"
+                icon={<TotalInventorySvg width={statGlyph} height={statGlyph} />}
+              />
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={onPressOutOfStock}>
+              <StatTile
+                sx={sx}
+                w={statCardW}
+                h={statCardH}
+                iconSize={statGlyph}
+                padX={statPadX}
+                padTop={statPadTop}
+                valueToLabel={statValueToLabel}
+                padBottom={statPadBottom}
+                borderColor={C.statBorderStock}
+                gradientColors={['#ffffff', '#fff5cd']}
+                value={String(outOfStock)}
+                label="Out of Stock"
+                icon={<OutOfStockSvg width={statGlyph} height={statGlyph} />}
+              />
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={onPressLowStock}>
+              <StatTile
+                sx={sx}
+                w={statCardW}
+                h={statCardH}
+                iconSize={statGlyph}
+                padX={statPadX}
+                padTop={statPadTop}
+                valueToLabel={statValueToLabel}
+                padBottom={statPadBottom}
+                borderColor={C.statBorderLow}
+                gradientColors={['#ffffff', '#ffdecd']}
+                value={String(lowStock)}
+                label="Low Stock"
+                icon={<LowStockSvg width={statGlyph} height={statGlyph} />}
+              />
+            </Pressable>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="View all new products" onPress={onPressViewAllNew}>
-            <Text style={[styles.viewAll, { fontSize: u(14, sx), lineHeight: u(33, sx) }]}>View All</Text>
-          </Pressable>
-        </View>
 
-        {isInitialLoading ? (
-          <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx) }}>
-            <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>Loading products…</Text>
-          </View>
-        ) : newProducts.length === 0 ? (
-          <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx) }}>
-            <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>No new products available</Text>
-          </View>
-        ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingLeft: productListPadX, paddingRight: productListPadX }}
-            style={{ marginTop: u(8, sx) }}
-            snapToInterval={productsSnap}
-            snapToAlignment="start"
-            decelerationRate="fast"
-          >
-            {newProducts.map((product, idx) => (
-              <View key={product._id || `${product.name}-${idx}`} style={{ marginRight: idx === newProducts.length - 1 ? 0 : productGap }}>
-                <FigmaProductCard
-                  sx={sx}
-                  product={product}
-                  cardW={productCardW}
-                  cardH={productCardH}
-                  imageWellW={imageWellW}
-                  imageWellH={imageWellH}
-                  thumbSize={thumbSize}
-                  cartIconW={cartIconW}
-                  cartIconH={cartIconH}
-                  boxIconW={boxIconW}
-                  boxIconH={boxIconH}
-                  onPress={() => onPressProduct(product)}
-                  onAddToInventory={() => onAddToInventory(product)}
-                  onAddToCart={() => onAddToCart(product)}
-                  disabled={isAddingProduct}
-                />
+          <View style={[styles.newProductsHeader, { marginTop: u(14, sx), paddingHorizontal: productListPadX }]}>
+            <View style={styles.newTitleRow}>
+              <Text
+                style={[styles.newProductsTitle, { fontSize: u(18, sx), lineHeight: u(33, sx) }]}
+                {...androidNoFontPadding}
+              >
+                New Products
+              </Text>
+              <View style={[styles.newPill, { marginLeft: u(8, sx), height: u(20, sx), paddingHorizontal: u(10, sx) }]}>
+                <Text style={[styles.newPillText, { fontSize: u(12, sx), letterSpacing: u(0.24, sx) }]}>New</Text>
               </View>
-            ))}
-          </ScrollView>
-        )}
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="View all new products" onPress={onPressViewAllNew}>
+              <Text style={[styles.viewAll, { fontSize: u(14, sx), lineHeight: u(33, sx) }]}>View All</Text>
+            </Pressable>
+          </View>
+
+          {isInitialLoading ? (
+            <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx) }}>
+              <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>Loading products…</Text>
+            </View>
+          ) : newProducts.length === 0 ? (
+            <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx) }}>
+              <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>No new products available</Text>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingLeft: productListPadX, paddingRight: productListPadX }}
+              style={{ marginTop: u(8, sx) }}
+              snapToInterval={productsSnap}
+              snapToAlignment="start"
+              decelerationRate="fast"
+            >
+              {newProducts.map((product, idx) => (
+                <View key={product._id || `${product.name}-${idx}`} style={{ marginRight: idx === newProducts.length - 1 ? 0 : productGap }}>
+                  <FigmaProductCard
+                    sx={sx}
+                    product={product}
+                    cardW={productCardW}
+                    cardH={productCardH}
+                    imageWellW={imageWellW}
+                    imageWellH={imageWellH}
+                    thumbSize={thumbSize}
+                    cartIconW={cartIconW}
+                    cartIconH={cartIconH}
+                    boxIconW={boxIconW}
+                    boxIconH={boxIconH}
+                    onPress={() => onPressProduct(product)}
+                    onAddToInventory={() => onAddToInventory(product)}
+                    onAddToCart={() => onAddToCart(product)}
+                    disabled={isAddingProduct}
+                  />
+                </View>
+              ))}
+            </ScrollView>
+          )}
         </View>
 
       </ScrollView>
@@ -1039,9 +1036,10 @@ function CountsTile({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  stickyHeaderWrap: { zIndex: 10, elevation: 10 },
   scroll: { flex: 1, backgroundColor: 'transparent' },
   scrollContent: { flexGrow: 1, position: 'relative' },
-  bodyDecorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 0 },
+  bodyDecorAnchor: { position: 'absolute', left: 0, top: 0, right: 0, zIndex: 0 },
   headerGradient: { position: 'absolute', top: 0, left: 0 },
   headerContent: { zIndex: 8, width: '100%', position: 'absolute', left: 0, right: 0, top: 0 },
   greetingRow: { flexDirection: 'row', alignItems: 'center' },

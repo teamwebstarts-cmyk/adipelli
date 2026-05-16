@@ -22,9 +22,7 @@ export function u(n: number, scale: number) {
   return (n * scale * 1000) / 1000;
 }
 
-export function bottomNavContentInset(scale: number, safeBottom: number): number {
-  return 92 * scale + safeBottom;
-}
+export { bottomNavContentInset } from '../constants/bottomNav';
 
 export function tileCardShadow() {
   return {

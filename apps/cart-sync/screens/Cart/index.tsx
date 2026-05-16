@@ -2840,10 +2840,12 @@ const SelfCartSystem = () => {
                 <UPCScannerModal
                   visible={showUpcScanner}
                   onClose={() => setShowUpcScanner(false)}
+                  title="Scan Barcode"
+                  subtitle="Scan UPC to find products in your cart"
+                  processingHint="Finding product in your cart…"
                   onScanned={(upc) => {
                     setSearchInputValue(upc);
                     setSearchQuery(upc);
-                    setShowUpcScanner(false);
                   }}
                 />
               </>

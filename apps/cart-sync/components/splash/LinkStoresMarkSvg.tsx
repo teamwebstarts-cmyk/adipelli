@@ -1,21 +1,18 @@
 import React from 'react';
-import { Image } from 'react-native';
 
-const MARK_SOURCE = require('../../assets/images/splash-link-stores-mark-figma.png');
+import LinkStoresLogoSvg from '../../assets/images/onboarding/link stoe logo icons.svg';
 
-const FIGMA_MARK_W = 69;
-const FIGMA_MARK_H = 96;
+const FIGMA_MARK_W = 242;
+const FIGMA_MARK_H = 157;
 
 export function LinkStoresMarkSvg({ width }: { width: number }) {
-  const h = (width * FIGMA_MARK_H) / FIGMA_MARK_W;
+  const height = (width * FIGMA_MARK_H) / FIGMA_MARK_W;
+
   return (
-    <Image
-      accessibilityIgnoresInvertColors
+    <LinkStoresLogoSvg
       accessibilityLabel="Link Stores"
-      accessibilityRole="image"
-      source={MARK_SOURCE}
-      style={{ width, height: h }}
-      resizeMode="stretch"
+      width={width}
+      height={height}
     />
   );
 }

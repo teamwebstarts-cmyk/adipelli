@@ -1,7 +1,9 @@
-import React, { memo, useLayoutEffect, useMemo, useState } from "react";
+import React, { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import {
+  Animated,
   ActivityIndicator,
+  Easing,
   FlatList,
   Image,
   ImageBackground,
@@ -120,6 +122,155 @@ function chipWidthForLabel(label: string, sx: number, contentW: number): number 
   const est = u(Math.min(300, Math.max(106, Math.round((label?.length || 8) * 10))), sx);
   return Math.min(maxW, Math.max(minW, est));
 }
+
+/** Figma: store-hours row — equal gap between day label, toggle, and time fields */
+const HOURS_DAY_ROW_GAP_PT = 10.451171875;
+/** Figma node 101-1569 — Closed/Open segmented control */
+const HOURS_TOGGLE_SHELL_W_PT = 136.11;
+const HOURS_TOGGLE_SHELL_H_PT = 36;
+const HOURS_TOGGLE_TAB_W_PT = 63.5;
+const HOURS_TOGGLE_TAB_H_PT = 28;
+const HOURS_TOGGLE_RADIUS_PT = 3;
+const HOURS_TOGGLE_BG = "#FBFBFB";
+const HOURS_TOGGLE_INSET_PT = (HOURS_TOGGLE_SHELL_H_PT - HOURS_TOGGLE_TAB_H_PT) / 2;
+const HOURS_TOGGLE_TAB_OPEN_LEFT_PT =
+  HOURS_TOGGLE_SHELL_W_PT - HOURS_TOGGLE_TAB_W_PT - HOURS_TOGGLE_INSET_PT;
+
+function formatDayLabelThreeLetters(day: string) {
+  return day.slice(0, 3).toUpperCase();
+}
+
+const HoursTimeChip = memo(function HoursTimeChip({
+  label,
+  sx,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  sx: number;
+  disabled?: boolean;
+  onPress?: () => void;
+}) {
+  const padX = u(8, sx);
+  const padY = u(6, sx);
+  const radius = u(8, sx);
+
+  if (disabled) {
+    return (
+      <View style={{ paddingHorizontal: padX, paddingVertical: padY, borderRadius: radius, opacity: 0.45 }}>
+        <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: "#9ca3af" }}>{label}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        paddingHorizontal: padX,
+        paddingVertical: padY,
+        borderRadius: radius,
+        backgroundColor: pressed ? "rgba(0, 0, 0, 0.06)" : "transparent",
+      })}
+    >
+      <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: "#111" }}>{label}</Text>
+    </Pressable>
+  );
+});
+
+const DayHoursToggle = memo(function DayHoursToggle({
+  isClosed,
+  sx,
+  onSelectClosed,
+  onSelectOpen,
+}: {
+  isClosed: boolean;
+  sx: number;
+  onSelectClosed: () => void;
+  onSelectOpen: () => void;
+}) {
+  const slideAnim = useRef(new Animated.Value(isClosed ? 0 : 1)).current;
+
+  useEffect(() => {
+    Animated.timing(slideAnim, {
+      toValue: isClosed ? 0 : 1,
+      duration: 200,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [isClosed, slideAnim]);
+
+  const shellW = u(HOURS_TOGGLE_SHELL_W_PT, sx);
+  const shellH = u(HOURS_TOGGLE_SHELL_H_PT, sx);
+  const tabW = u(HOURS_TOGGLE_TAB_W_PT, sx);
+  const tabH = u(HOURS_TOGGLE_TAB_H_PT, sx);
+  const radius = u(HOURS_TOGGLE_RADIUS_PT, sx);
+  const inset = u(HOURS_TOGGLE_INSET_PT, sx);
+  const slideDistance = u(HOURS_TOGGLE_TAB_OPEN_LEFT_PT, sx) - inset;
+
+  const indicatorTranslateX = slideAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, slideDistance],
+  });
+
+  return (
+    <View
+      style={{
+        width: shellW,
+        height: shellH,
+        flexDirection: "row",
+        alignItems: "center",
+        paddingHorizontal: inset,
+        backgroundColor: HOURS_TOGGLE_BG,
+        borderRadius: radius,
+        overflow: "hidden",
+      }}
+    >
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: inset,
+          top: inset,
+          width: tabW,
+          height: tabH,
+          backgroundColor: "#ffffff",
+          borderRadius: radius,
+          transform: [{ translateX: indicatorTranslateX }],
+        }}
+      />
+      <Pressable
+        onPress={onSelectClosed}
+        style={{ width: tabW, height: tabH, justifyContent: "center", alignItems: "center", zIndex: 1 }}
+      >
+        <Text
+          style={{
+            fontFamily: "Parkinsans_500Medium",
+            fontSize: u(11, sx),
+            color: isClosed ? "#000000" : C.mutedDay,
+          }}
+        >
+          Closed
+        </Text>
+      </Pressable>
+      <View style={{ flex: 1, minWidth: 0 }} />
+      <Pressable
+        onPress={onSelectOpen}
+        style={{ width: tabW, height: tabH, justifyContent: "center", alignItems: "center", zIndex: 1 }}
+      >
+        <Text
+          style={{
+            fontFamily: "Parkinsans_500Medium",
+            fontSize: u(11, sx),
+            color: !isClosed ? "#000000" : C.mutedDay,
+          }}
+        >
+          Open
+        </Text>
+      </Pressable>
+    </View>
+  );
+});
 
 export function StoreSetupFigmaStep1(props: {
   sx: number;
@@ -581,10 +732,26 @@ export function StoreSetupFigmaStep1(props: {
         )}
 
         {formData.storeHoursType === "byDay" && (
-          <View style={{ marginTop: u(14, sx), width: contentW, alignSelf: "center" }}>
+          <View
+            style={[
+              {
+                marginTop: u(14, sx),
+                width: contentW,
+                alignSelf: "center",
+                borderRadius: u(14, sx),
+                borderWidth: 1,
+                borderColor: C.border,
+                backgroundColor: "#ffffff",
+                paddingHorizontal: u(14, sx),
+                paddingTop: u(4, sx),
+                paddingBottom: u(4, sx),
+              },
+              figmaCardShadow(),
+            ]}
+          >
             {formData.openingHours.map((entry, index) => {
               const isClosed = entry.isClosed === true;
-              const dayLabel = entry.day.charAt(0).toUpperCase() + entry.day.slice(1, 3);
+              const dayLabel = formatDayLabelThreeLetters(entry.day);
               const isLast = index === formData.openingHours.length - 1;
               return (
                 <View
@@ -595,106 +762,53 @@ export function StoreSetupFigmaStep1(props: {
                     paddingVertical: u(10, sx),
                     borderBottomWidth: isLast ? 0 : StyleSheet.hairlineWidth,
                     borderBottomColor: C.border,
-                    gap: u(8, sx),
+                    gap: u(HOURS_DAY_ROW_GAP_PT, sx),
                   }}
                 >
-                  <Text style={{ fontFamily: "Parkinsans_600SemiBold", width: u(36, sx), fontSize: u(13, sx), color: "#000" }}>{dayLabel}</Text>
-                  <View style={{ flexDirection: "row", gap: 6 }}>
-                    <Pressable
-                      onPress={() => updateOpeningHoursDay(entry.day, { isClosed: true })}
-                      style={{
-                        paddingHorizontal: u(10, sx),
-                        paddingVertical: u(6, sx),
-                        borderRadius: u(8, sx),
-                        backgroundColor: isClosed ? C.accentYellow : "#f3f4f6",
-                      }}
-                    >
-                      <Text style={{ fontFamily: "Parkinsans_500Medium", fontSize: u(12, sx), color: "#111" }}>Closed</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() =>
-                        updateOpeningHoursDay(entry.day, {
-                          isClosed: false,
-                          is24hr: false,
-                          open: entry.open || "09:00",
-                          close: entry.close || "18:00",
-                        })
-                      }
-                      style={{
-                        paddingHorizontal: u(10, sx),
-                        paddingVertical: u(6, sx),
-                        borderRadius: u(8, sx),
-                        backgroundColor: !isClosed ? C.accentYellow : "#f3f4f6",
-                      }}
-                    >
-                      <Text style={{ fontFamily: "Parkinsans_500Medium", fontSize: u(12, sx), color: "#111" }}>Open</Text>
-                    </Pressable>
-                  </View>
+                  <Text
+                    style={{
+                      fontFamily: "Parkinsans_600SemiBold",
+                      width: u(42, sx),
+                      fontSize: u(13, sx),
+                      color: "#000",
+                    }}
+                  >
+                    {dayLabel}
+                  </Text>
+
+                  <DayHoursToggle
+                    isClosed={isClosed}
+                    sx={sx}
+                    onSelectClosed={() => updateOpeningHoursDay(entry.day, { isClosed: true })}
+                    onSelectOpen={() =>
+                      updateOpeningHoursDay(entry.day, {
+                        isClosed: false,
+                        is24hr: false,
+                        open: entry.open || "09:00",
+                        close: entry.close || "18:00",
+                      })
+                    }
+                  />
+
                   {!isClosed ? (
-                    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
-                      <Pressable
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: u(6, sx) }}>
+                      <HoursTimeChip
+                        sx={sx}
+                        label={entry.open ? formatTime24to12(entry.open) : "9:00 am"}
                         onPress={() => openTimePicker(entry.day, "open", "wizard", entry.open)}
-                        style={{
-                          paddingHorizontal: u(8, sx),
-                          paddingVertical: u(6, sx),
-                          borderRadius: u(8, sx),
-                          borderWidth: 1,
-                          borderColor: C.border,
-                        }}
-                      >
-                        <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: "#111" }}>
-                          {entry.open ? formatTime24to12(entry.open) : "9:00 am"}
-                        </Text>
-                      </Pressable>
-                      <Text style={{ color: C.mutedDay }}>–</Text>
-                      <Pressable
+                      />
+                      <Text style={{ color: C.mutedDay, fontSize: u(13, sx) }}>–</Text>
+                      <HoursTimeChip
+                        sx={sx}
+                        label={entry.close ? formatTime24to12(entry.close) : "6:00 pm"}
                         onPress={() => openTimePicker(entry.day, "close", "wizard", entry.close)}
-                        style={{
-                          paddingHorizontal: u(8, sx),
-                          paddingVertical: u(6, sx),
-                          borderRadius: u(8, sx),
-                          borderWidth: 1,
-                          borderColor: C.border,
-                        }}
-                      >
-                        <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: "#111" }}>
-                          {entry.close ? formatTime24to12(entry.close) : "6:00 pm"}
-                        </Text>
-                      </Pressable>
+                      />
                     </View>
                   ) : (
-                    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 6 }}>
-                      <View
-                        style={{
-                          paddingHorizontal: u(8, sx),
-                          paddingVertical: u(6, sx),
-                          borderRadius: u(8, sx),
-                          borderWidth: 1,
-                          borderColor: "#e5e7eb",
-                          backgroundColor: "#f9fafb",
-                          opacity: 0.5,
-                        }}
-                      >
-                        <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: "#9ca3af" }}>
-                          9:00 am
-                        </Text>
-                      </View>
-                      <Text style={{ color: "#d1d5db" }}>–</Text>
-                      <View
-                        style={{
-                          paddingHorizontal: u(8, sx),
-                          paddingVertical: u(6, sx),
-                          borderRadius: u(8, sx),
-                          borderWidth: 1,
-                          borderColor: "#e5e7eb",
-                          backgroundColor: "#f9fafb",
-                          opacity: 0.5,
-                        }}
-                      >
-                        <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: "#9ca3af" }}>
-                          6:00 pm
-                        </Text>
-                      </View>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: u(6, sx) }}>
+                      <HoursTimeChip sx={sx} label="9:00 am" disabled />
+                      <Text style={{ color: "#d1d5db", fontSize: u(13, sx) }}>–</Text>
+                      <HoursTimeChip sx={sx} label="6:00 pm" disabled />
                     </View>
                   )}
                 </View>

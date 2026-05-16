@@ -98,6 +98,7 @@ import { cartEvents } from '../../utils/cartEvents';
 import { CartItemStatus } from '@adipeli/shared-types/src/cart';
 import QuickAddModal from './QuickAddModal';
 import QuickAddCategoryPickModal from './QuickAddCategoryPickModal';
+import { ProductStockInput } from './ProductStockInput';
 import FilterProductsModal from './FilterProductsModal';
 import PendingReviewModal from './PendingReviewModal';
 import QuickStockUpdateModal from './QuickStockUpdateModal';
@@ -105,6 +106,11 @@ import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
 import AddNewProductsScreen from './AddNewProductsScreen';
 import ProductDetailsFigmaView from './ProductDetailsFigmaView';
 import { bottomNavContentInset } from '../constants/bottomNav';
+import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
+import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
+import InventoryPendingClockIcon from '../../assets/images/cart/seft cardt filder icons left side.svg';
+import InvGridViewIcon from '../../assets/images/cart/sleft cardt rite side full view icon.svg';
+import InvListViewIcon from '../../assets/images/cart/selft cart norml cardt icons right side.svg';
 import {
   HEADER_BAND_SCALE,
   HEADER_BACK_MARGIN_LEFT_PT,
@@ -141,11 +147,6 @@ const INV_ASSETS = {
   headerBgShared: require('../../assets/images/dashboard/header-bg.png'),
   backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
   iconSearch: require('../../assets/images/inventory/icon-search.png'),
-  iconBarcode: require('../../assets/images/inventory/icon-barcode.png'),
-  iconFilterTile: require('../../assets/images/inventory/icon-filter-tile.png'),
-  iconHistory: require('../../assets/images/inventory/icon-history.png'),
-  iconGrid: require('../../assets/images/inventory/icon-list-view-active.png'),
-  iconList: require('../../assets/images/inventory/icon-grid-view.png'),
   iconAddBox: require('../../assets/images/inventory/icon-add-box.png'),
   iconMinus: require('../../assets/images/inventory/icon-minus-red.png'),
   iconPlus: require('../../assets/images/inventory/icon-plus-green.png'),
@@ -516,6 +517,14 @@ const InventoryManagement = () => {
   useFocusEffect(
     useCallback(() => {
       const handleHardwareBack = () => {
+        if (categoryProductsVisible) {
+          setCategoryProductsSearchQuery('');
+          setCategoryProductsVisible(false);
+          setProductStockInputs({});
+          setSelectedProducts(new Set());
+          setAutoPopulateVisible(true);
+          return true;
+        }
         if (showTourGuide) {
           setShowTourGuide(false);
           return true;
@@ -2757,19 +2766,16 @@ const InventoryManagement = () => {
     return (
       <View style={styles.app}>
         <View style={{ flex: 1, backgroundColor: INV.screenBg }}>
-          <StatusBar barStyle="light-content" backgroundColor={INV.headerGreen} />
+          <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-          <View style={{ zIndex: 10, elevation: 10, backgroundColor: INV.screenBg, width: windowWidth }} pointerEvents="box-none">
+          <View style={{ zIndex: 10, elevation: 10, backgroundColor: 'transparent', width: windowWidth }} pointerEvents="box-none">
             <View style={{ height: invHeaderBlockH, width: windowWidth, overflow: 'hidden', backgroundColor: INV.headerGreen }}>
-              <View style={{ height: insets.top, width: windowWidth, backgroundColor: INV.headerGreen }} />
-              <View style={{ width: windowWidth, height: invHeaderImgH, overflow: 'hidden', backgroundColor: INV.headerGreen }}>
-                <Image
-                  source={INV_ASSETS.headerBgShared}
-                  style={{ width: windowWidth, height: invHeaderImgH }}
-                  resizeMode="stretch"
-                  accessibilityIgnoresInvertColors
-                />
-              </View>
+              <Image
+                source={INV_ASSETS.headerBgShared}
+                style={{ position: 'absolute', top: 0, left: 0, width: windowWidth, height: invHeaderBlockH }}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
               <View
                 style={{
                   position: 'absolute',
@@ -2926,12 +2932,14 @@ const InventoryManagement = () => {
                           <X color="#6B7280" size={20} strokeWidth={2.5} />
                         </Pressable>
                       ) : (
-                        <Pressable onPress={() => setShowUpcScanner(true)} style={{ padding: 2 }}>
-                          <Image
-                            source={INV_ASSETS.iconBarcode}
-                            style={{ width: invU(24, invSx), height: invU(24, invSx) }}
-                            resizeMode="contain"
-                          />
+                        <Pressable
+                          onPress={() => setShowUpcScanner(true)}
+                          hitSlop={8}
+                          accessibilityRole="button"
+                          accessibilityLabel="Scan barcode"
+                          style={{ padding: 2 }}
+                        >
+                          <SearchScannerIcon width={invU(24, invSx)} height={invU(24, invSx)} />
                         </Pressable>
                       )}
                     </View>
@@ -2943,21 +2951,12 @@ const InventoryManagement = () => {
                         style={{
                           width: invFilterW,
                           height: invFilterW,
-                          borderRadius: invU(10, invSx),
                           marginLeft: invFilterGap,
-                          backgroundColor: 'transparent',
-                          borderWidth: 1,
-                          borderColor: 'rgba(255,255,255,0.13)',
                           alignItems: 'center',
                           justifyContent: 'center',
                         }}
                       >
-                        <Image
-                          source={INV_ASSETS.iconFilterTile}
-                          style={{ width: invU(26, invSx), height: invU(26, invSx) }}
-                          resizeMode="contain"
-                          accessibilityIgnoresInvertColors
-                        />
+                        <InventoryFilterIcon width={invFilterW} height={invFilterW} />
                         {(selectedCategory !== 'All' || selectedStatus !== 'All') ? (
                           <View
                             style={{
@@ -2980,13 +2979,92 @@ const InventoryManagement = () => {
             <HeaderBottomAccentStrip width={windowWidth} sx={invSx} />
           </View>
 
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: invInsetX,
+              paddingTop: invU(14, invSx),
+              paddingBottom: invU(12, invSx),
+              backgroundColor: INV.screenBg,
+            }}
+          >
+            {canViewPendingQueue ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Pending review"
+                hitSlop={10}
+                onPress={() => setPendingQueueVisible(true)}
+                style={{
+                  width: invU(28, invSx),
+                  height: invU(28, invSx),
+                  borderRadius: invU(6, invSx),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <InventoryPendingClockIcon
+                  width={invU(22, invSx)}
+                  height={invU(22, invSx)}
+                  opacity={pendingQueueVisible ? 1 : 0.55}
+                />
+              </Pressable>
+            ) : (
+              <View style={{ width: invU(22, invSx) }} />
+            )}
+            <View style={{ flex: 1 }} />
+            <View ref={viewToggleRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tile grid view"
+                hitSlop={6}
+                onPress={() => requestAnimationFrame(() => setViewMode('grid'))}
+                style={{
+                  width: invU(28, invSx),
+                  height: invU(28, invSx),
+                  borderRadius: invU(6, invSx),
+                  marginRight: invU(16, invSx),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <InvGridViewIcon
+                  width={invU(18, invSx)}
+                  height={invU(18, invSx)}
+                  opacity={viewMode === 'grid' ? 1 : 0.4}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="List view"
+                hitSlop={6}
+                onPress={() => requestAnimationFrame(() => setViewMode('list'))}
+                style={{
+                  width: invU(28, invSx),
+                  height: invU(28, invSx),
+                  borderRadius: invU(6, invSx),
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <InvListViewIcon
+                  width={invU(18, invSx)}
+                  height={invU(18, invSx)}
+                  opacity={viewMode === 'list' ? 1 : 0.4}
+                />
+              </Pressable>
+            </View>
+          </View>
+
           <UPCScannerModal
             visible={showUpcScanner}
             onClose={() => setShowUpcScanner(false)}
+            title="Scan Barcode"
+            subtitle="Scan UPC to search inventory"
+            processingHint="Searching your inventory…"
             onScanned={(upc) => {
               setSearchInputValue(upc);
               setSearchQuery(upc);
-              setShowUpcScanner(false);
             }}
           />
 
@@ -3058,96 +3136,6 @@ const InventoryManagement = () => {
                 />
               }
               columnWrapperStyle={gridColumnWrapperStyle}
-              ListHeaderComponent={
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    paddingHorizontal: invInsetX,
-                    paddingTop: invU(14, invSx),
-                    paddingBottom: invU(12, invSx),
-                    backgroundColor: INV.screenBg,
-                  }}
-                >
-                  {canViewPendingQueue ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Pending review"
-                      hitSlop={10}
-                      onPress={() => setPendingQueueVisible(true)}
-                      style={{
-                        width: invU(28, invSx),
-                        height: invU(28, invSx),
-                        borderRadius: invU(6, invSx),
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Image
-                        source={INV_ASSETS.iconHistory}
-                        style={{
-                          width: invU(22, invSx),
-                          height: invU(22, invSx),
-                          tintColor: pendingQueueVisible ? INV.inStock : INV.bodyText,
-                        }}
-                        resizeMode="contain"
-                      />
-                    </Pressable>
-                  ) : (
-                    <View style={{ width: invU(22, invSx) }} />
-                  )}
-                  <View style={{ flex: 1 }} />
-                  <View ref={viewToggleRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Tile grid view"
-                      hitSlop={6}
-                      onPress={() => requestAnimationFrame(() => setViewMode('grid'))}
-                      style={{
-                        width: invU(28, invSx),
-                        height: invU(28, invSx),
-                        borderRadius: invU(6, invSx),
-                        marginRight: invU(16, invSx),
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Image
-                        source={INV_ASSETS.iconGrid}
-                        style={{
-                          width: invU(18, invSx),
-                          height: invU(18, invSx),
-                          tintColor: viewMode === 'grid' ? INV.inStock : INV.bodyText,
-                        }}
-                        resizeMode="contain"
-                      />
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="List view"
-                      hitSlop={6}
-                      onPress={() => requestAnimationFrame(() => setViewMode('list'))}
-                      style={{
-                        width: invU(28, invSx),
-                        height: invU(28, invSx),
-                        borderRadius: invU(6, invSx),
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Image
-                        source={INV_ASSETS.iconList}
-                        style={{
-                          width: invU(18, invSx),
-                          height: invU(18, invSx),
-                          tintColor: viewMode === 'list' ? INV.inStock : INV.bodyText,
-                        }}
-                        resizeMode="contain"
-                      />
-                    </Pressable>
-                  </View>
-                </View>
-              }
               ListEmptyComponent={
                 isInitialLoading && !hasFetchedInventoryRef.current ? (
                   <View style={[styles.productListContent, styles.gridContainer]}>
@@ -3689,8 +3677,8 @@ const InventoryManagement = () => {
               style={{
                 position: 'absolute',
                 zIndex: 10,
-                bottom: insets.bottom + invU(4, invSx),
-                right: invU(8, invSx),
+                bottom: insets.bottom + invU(52, invSx),
+                right: invU(12, invSx),
               }}
             >
               <Image
@@ -3732,36 +3720,245 @@ const InventoryManagement = () => {
             loading={isLoadingProducts || isLoadingProductCategories}
           />
 
-          <QuickAddCategoryPickModal
-            visible={categoryProductsVisible}
-            categoryTitle={selectedCategoryForView}
-            onRequestClose={() => {
-              setCategoryProductsSearchQuery('');
-              setCategoryProductsVisible(false);
-              setProductStockInputs({});
-              setSelectedProducts(new Set());
-              setAutoPopulateVisible(true);
-            }}
-            products={filteredCategoryProducts}
-            searchQuery={categoryProductsSearchQuery}
-            onSearchChange={setCategoryProductsSearchQuery}
-            selectedProductIds={selectedProducts}
-            stockInputs={productStockInputs}
-            onStockChange={handleCategoryProductStockChange}
-            onToggleSelect={handleCategoryProductToggleSelect}
-            onSelectAll={handleSelectAllInCategory}
-            isSelectingAll={isSelectingAllInCategory}
-            isLoading={isLoadingCategoryProducts}
-            isLoadingMore={isLoadingMoreCategoryProducts}
-            isAdding={isAddingProductsToInventory}
-            onLoadMore={handleLoadMoreCategoryProducts}
-            onAddToInventory={handleAddProductsToInventory}
-            selectedCount={selectedProducts.size}
-            totalProductsLabel={`${getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length} product${
-              (getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length) !== 1 ? 's' : ''
-            }`}
-            onShowTour={() => setShowTourGuide(true)}
-          />
+          {/* Category product list — in-tab overlay so bottom navigation stays visible */}
+          {categoryProductsVisible ? (
+            <View style={styles.categoryProductsOverlayRoot} pointerEvents="box-none">
+              <TouchableOpacity
+                style={[styles.categoryProductsOverlayBg, { bottom: invNavInset }]}
+                activeOpacity={1}
+                onPress={() => {
+                  setCategoryProductsSearchQuery('');
+                  setCategoryProductsVisible(false);
+                  setProductStockInputs({});
+                  setSelectedProducts(new Set());
+                  setAutoPopulateVisible(true);
+                }}
+              />
+              <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                style={[styles.categoryProductsSheetHost, { bottom: invNavInset }]}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+                enabled={false}
+              >
+                <View style={[styles.autoPopulateModal, styles.categoryProductsModalContent]}>
+                  <View style={styles.modalHeaderOptimized}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setCategoryProductsSearchQuery('');
+                        setCategoryProductsVisible(false);
+                        setProductStockInputs({});
+                        setSelectedProducts(new Set());
+                        // Reopen category modal when going back
+                        setAutoPopulateVisible(true);
+                      }}
+                      style={styles.modalHeaderActionButton}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                    >
+                      <ChevronLeft color="#6B7280" size={22} />
+                    </TouchableOpacity>
+
+                    <View style={styles.modalHeaderCenter}>
+                      <View style={styles.modalHeaderText}>
+                        <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
+                        <Text style={styles.modalSubtitle}>
+                          {selectedProducts.size > 0
+                            ? `${selectedProducts.size} selected • ${(getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length)} products`
+                            : `${getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length} products • Select to add`
+                          }
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.modalHeaderRight}>
+                      <TouchableOpacity
+                        onPress={() => {
+                          Alert.alert(
+                            'Category Details',
+                            `Category: ${selectedCategoryForView}\n\nTotal Products: ${categoryProducts.length}\nSelected: ${selectedProducts.size}\n\nSelect products and set quantities to add them to your inventory.`,
+                            [{ text: 'OK' }]
+                          );
+                        }}
+                        style={styles.modalHeaderActionButton}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <Info color="#166534" size={20} />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setCategoryProductsSearchQuery('');
+                          setCategoryProductsVisible(false);
+                          setProductStockInputs({});
+                          setSelectedProducts(new Set());
+                          // Close all modals when using X button
+                          setAutoPopulateVisible(false);
+                        }}
+                        style={styles.modalHeaderActionButton}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <X color="#6B7280" size={22} />
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {categoryProducts.length > 0 && (
+                    <View style={styles.quickAddSearchWrapper}>
+                      <View style={styles.quickAddSearchContainer}>
+                        <Search color="#6B7280" size={20} />
+                        <TextInput
+                          style={styles.quickAddSearchInput}
+                          placeholder="Search products in this category..."
+                          placeholderTextColor="#9CA3AF"
+                          value={categoryProductsSearchQuery}
+                          onChangeText={setCategoryProductsSearchQuery}
+                          autoCorrect={false}
+                          autoCapitalize="none"
+                          returnKeyType="search"
+                          underlineColorAndroid="transparent"
+                        />
+                        {categoryProductsSearchQuery.length > 0 && (
+                          <TouchableOpacity
+                            onPress={() => setCategoryProductsSearchQuery('')}
+                            style={styles.quickAddSearchClear}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          >
+                            <X color="#6B7280" size={18} />
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    </View>
+                  )}
+
+                  <View style={styles.quickAddModalScrollWrapper}>
+                    {isLoadingCategoryProducts ? (
+                      <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
+                        <ActivityIndicator size="large" color="#166534" />
+                        <Text style={styles.loadingText}>Loading products...</Text>
+                      </View>
+                    ) : categoryProducts.length === 0 ? (
+                      <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
+                        <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
+                        <Text style={styles.emptyStateTitle}>No Products Found</Text>
+                        <Text style={styles.emptyStateSubtitle}>
+                          No products available in this category.
+                        </Text>
+                      </View>
+                    ) : filteredCategoryProducts.length === 0 ? (
+                      <View style={[styles.emptyState, { minHeight: 160, paddingVertical: 24 }]}>
+                        <Search color="#9CA3AF" size={48} strokeWidth={1.5} />
+                        <Text style={styles.emptyStateTitle}>No matches</Text>
+                        <Text style={styles.emptyStateSubtitle}>
+                          No products match "{categoryProductsSearchQuery.trim()}". Try a different search.
+                        </Text>
+                        <TouchableOpacity
+                          style={[styles.emptyStateButton, { marginTop: 12 }]}
+                          onPress={() => setCategoryProductsSearchQuery('')}
+                        >
+                          <Text style={styles.emptyStateButtonText}>Clear search</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : (
+                      <View style={{ flex: 1, minHeight: 0, backgroundColor: '#FFFFFF' }}>
+                        {/* Select All Button */}
+                        <View style={styles.selectAllContainer}>
+                          <TouchableOpacity
+                            style={styles.selectAllButton}
+                            onPress={handleSelectAllInCategory}
+                            disabled={isSelectingAllInCategory}
+                            activeOpacity={0.7}
+                          >
+                            {isSelectingAllInCategory ? (
+                              <ActivityIndicator size="small" color="#166534" />
+                            ) : (
+                              <Text style={styles.selectAllButtonText}>
+                                {filteredCategoryProducts.every(p => selectedProducts.has(p._id as string))
+                                  ? 'Deselect All'
+                                  : 'Select All'}
+                              </Text>
+                            )}
+                          </TouchableOpacity>
+                        </View>
+                        <FlatList
+                          data={filteredCategoryProducts}
+                          keyExtractor={(item, index) => {
+                            const id = (item as any)._id ?? (item as any).id;
+                            return id ? String(id) : `cat-product-${index}`;
+                          }}
+                          renderItem={({ item: product }) => {
+                            const productId = product._id as string;
+                            const isSelected = selectedProducts.has(productId);
+                            const stockValue = productStockInputs[productId] || (isSelected ? '1' : '');
+                            return (
+                              <ProductStockInput
+                                product={product}
+                                productId={productId}
+                                stockValue={stockValue}
+                                isLoading={isLoading}
+                                isSelected={isSelected}
+                                onStockChange={(value) => handleCategoryProductStockChange(productId, value)}
+                                onToggleSelect={() => handleCategoryProductToggleSelect(productId)}
+                              />
+                            );
+                          }}
+                          style={{ flex: 1 }}
+                          contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
+                          showsVerticalScrollIndicator={true}
+                          keyboardShouldPersistTaps="handled"
+                          keyboardDismissMode="on-drag"
+                          initialNumToRender={12}
+                          maxToRenderPerBatch={16}
+                          updateCellsBatchingPeriod={50}
+                          windowSize={8}
+                          removeClippedSubviews={false}
+                          onEndReached={handleLoadMoreCategoryProducts}
+                          onEndReachedThreshold={0.4}
+                          ListFooterComponent={
+                            isLoadingMoreCategoryProducts ? (
+                              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
+                                <ActivityIndicator size="small" color="#166534" />
+                              </View>
+                            ) : null
+                          }
+                        />
+
+                        <View style={[styles.modalActions, { paddingTop: 16, paddingBottom: Platform.OS === 'ios' ? 24 : 16, paddingHorizontal: 0, backgroundColor: '#FFFFFF' }]}>
+                          <TouchableOpacity
+                            style={styles.cancelButton}
+                            onPress={() => {
+                              setCategoryProductsVisible(false);
+                              setProductStockInputs({});
+                              setSelectedProducts(new Set());
+                              // Reopen category modal when canceling
+                              setAutoPopulateVisible(true);
+                            }}
+                          >
+                            <Text style={styles.cancelButtonText}>Cancel</Text>
+                          </TouchableOpacity>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.applyButton,
+                              (selectedProducts.size === 0 || isAddingProductsToInventory) && { opacity: 0.6 }
+                            ]}
+                            onPress={handleAddProductsToInventory}
+                            disabled={selectedProducts.size === 0 || isAddingProductsToInventory}
+                          >
+                            {isAddingProductsToInventory ? (
+                              <ActivityIndicator size="small" color="#FFFFFF" />
+                            ) : (
+                              <PackagePlus color="#FFFFFF" size={20} />
+                            )}
+                            <Text style={styles.applyButtonText}>
+                              {isAddingProductsToInventory ? 'Adding to Inventory...' : 'Add to Inventory'}
+                            </Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              </KeyboardAvoidingView>
+            </View>
+          ) : null}
 
           <FilterProductsModal
             visible={filterVisible}
@@ -3868,48 +4065,48 @@ const InventoryManagement = () => {
               upc: selectedProduct.upc,
               imageUri:
                 selectedProduct.images &&
-                Array.isArray(selectedProduct.images) &&
-                selectedProduct.images.length > 0
+                  Array.isArray(selectedProduct.images) &&
+                  selectedProduct.images.length > 0
                   ? selectedProduct.images[0]
                   : null,
               imageEmoji: selectedProduct.image,
             }}
           >
-              {hasInventoryInfo && (
-                <View style={styles.detailCard}>
-                  <View style={styles.detailTitleRow}>
-                    <View style={[styles.statusBadge, styles.detailStatusBadge,
-                    selectedProduct.status === 'In Stock' && styles.statusInStock,
-                    selectedProduct.status === 'Low Stock' && styles.statusLowStock,
-                    selectedProduct.status === 'Out of Stock' && styles.statusOutStock
-                    ]}>
-                      <View style={[styles.statusDot,
-                      selectedProduct.status === 'In Stock' && styles.dotInStock,
-                      selectedProduct.status === 'Low Stock' && styles.dotLowStock,
-                      selectedProduct.status === 'Out of Stock' && styles.dotOutStock
-                      ]} />
-                      <Text style={styles.statusText}>{selectedProduct.status}</Text>
-                    </View>
-                    <TouchableOpacity
-                      style={styles.headerActionButton}
-                      onPress={() =>
-                        handleDeleteProduct(
-                          selectedProduct.inventoryId || '',
-                          selectedProduct.productInventoryId || selectedProduct.productId,
-                        )
-                      }
-                      accessibilityLabel="Delete product"
-                    >
-                      <Trash2 color="#EF4444" size={20} />
-                    </TouchableOpacity>
+            {hasInventoryInfo && (
+              <View style={styles.detailCard}>
+                <View style={styles.detailTitleRow}>
+                  <View style={[styles.statusBadge, styles.detailStatusBadge,
+                  selectedProduct.status === 'In Stock' && styles.statusInStock,
+                  selectedProduct.status === 'Low Stock' && styles.statusLowStock,
+                  selectedProduct.status === 'Out of Stock' && styles.statusOutStock
+                  ]}>
+                    <View style={[styles.statusDot,
+                    selectedProduct.status === 'In Stock' && styles.dotInStock,
+                    selectedProduct.status === 'Low Stock' && styles.dotLowStock,
+                    selectedProduct.status === 'Out of Stock' && styles.dotOutStock
+                    ]} />
+                    <Text style={styles.statusText}>{selectedProduct.status}</Text>
                   </View>
+                  <TouchableOpacity
+                    style={styles.headerActionButton}
+                    onPress={() =>
+                      handleDeleteProduct(
+                        selectedProduct.inventoryId || '',
+                        selectedProduct.productInventoryId || selectedProduct.productId,
+                      )
+                    }
+                    accessibilityLabel="Delete product"
+                  >
+                    <Trash2 color="#EF4444" size={20} />
+                  </TouchableOpacity>
                 </View>
-              )}
+              </View>
+            )}
 
-              {hasInventoryInfo && (
-                <>
-                  <View style={styles.statsContainer}>
-                    {/* <View style={styles.statBox}>
+            {hasInventoryInfo && (
+              <>
+                <View style={styles.statsContainer}>
+                  {/* <View style={styles.statBox}>
                     <View style={styles.statIcon}>
                       <TrendingUp color="#14532d" size={24} />
                     </View>
@@ -3917,272 +4114,272 @@ const InventoryManagement = () => {
                     <Text style={styles.statValue}>${selectedProduct.price}</Text>
                   </View> */}
 
-                    <View style={styles.statBox}>
-                      <View style={styles.statIcon}>
-                        <Package color="#14532d" size={24} />
-                      </View>
-                      <Text style={styles.statLabel}>In Stock</Text>
-                      <Text style={styles.statValue}>{selectedProduct.stock}</Text>
+                  <View style={styles.statBox}>
+                    <View style={styles.statIcon}>
+                      <Package color="#14532d" size={24} />
                     </View>
+                    <Text style={styles.statLabel}>In Stock</Text>
+                    <Text style={styles.statValue}>{selectedProduct.stock}</Text>
                   </View>
+                </View>
 
-                  {/* Stock management: quantity shortcuts + store price / deal / descriptions (saved to store product config) */}
-                  <View style={styles.detailQuickStock}>
-                    <View style={styles.detailQuickStockHeader}>
-                      <Text style={styles.detailQuickStockTitle}>Stock Management</Text>
-                      {detailStoreConfigLoading ? (
-                        <ActivityIndicator size="small" color="#166534" />
-                      ) : null}
-                    </View>
-                    <View style={styles.detailQuickButtons}>
-                      <TouchableOpacity
-                        style={styles.detailStockButton}
-                        onPress={() => {
-                          const inventoryId = selectedProduct?.inventoryId;
-                          const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                          if (inventoryId && productId) {
-                            handleQuickStockUpdate(inventoryId, productId, -10);
-                          } else {
-                            console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
-                            feedback.error('Unable to update stock: Missing product information');
-                          }
-                        }}
-                        disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
-                      >
-                        <PackageMinus color="#EF4444" size={20} />
-                        <Text style={styles.detailStockButtonText}>-10</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={[
-                          styles.detailQuickStockEditButton,
-                          (isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)) &&
-                          { opacity: 0.5 },
-                        ]}
-                        onPress={openDetailQuickStockEditor}
-                        disabled={
-                          isLoading ||
-                          !selectedProduct?.inventoryId ||
-                          !(selectedProduct?.productInventoryId || selectedProduct?.productId)
+                {/* Stock management: quantity shortcuts + store price / deal / descriptions (saved to store product config) */}
+                <View style={styles.detailQuickStock}>
+                  <View style={styles.detailQuickStockHeader}>
+                    <Text style={styles.detailQuickStockTitle}>Stock Management</Text>
+                    {detailStoreConfigLoading ? (
+                      <ActivityIndicator size="small" color="#166534" />
+                    ) : null}
+                  </View>
+                  <View style={styles.detailQuickButtons}>
+                    <TouchableOpacity
+                      style={styles.detailStockButton}
+                      onPress={() => {
+                        const inventoryId = selectedProduct?.inventoryId;
+                        const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                        if (inventoryId && productId) {
+                          handleQuickStockUpdate(inventoryId, productId, -10);
+                        } else {
+                          console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                          feedback.error('Unable to update stock: Missing product information');
                         }
-                        activeOpacity={0.8}
-                        accessibilityLabel="Edit stock quantity"
-                      >
-                        <Edit2 color="#111827" size={16} strokeWidth={2.5} />
-                        <Text style={styles.detailQuickStockEditButtonText}>Edit Stock</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        style={styles.detailStockButton}
-                        onPress={() => {
-                          const inventoryId = selectedProduct?.inventoryId;
-                          const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
-                          if (inventoryId && productId) {
-                            handleQuickStockUpdate(inventoryId, productId, 10);
-                          } else {
-                            console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
-                            feedback.error('Unable to update stock: Missing product information');
-                          }
-                        }}
-                        disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
-                      >
-                        <PackagePlus color="#10B981" size={20} />
-                        <Text style={styles.detailStockButtonText}>+10</Text>
-                      </TouchableOpacity>
+                      }}
+                      disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
+                    >
+                      <PackageMinus color="#EF4444" size={20} />
+                      <Text style={styles.detailStockButtonText}>-10</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.detailQuickStockEditButton,
+                        (isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)) &&
+                        { opacity: 0.5 },
+                      ]}
+                      onPress={openDetailQuickStockEditor}
+                      disabled={
+                        isLoading ||
+                        !selectedProduct?.inventoryId ||
+                        !(selectedProduct?.productInventoryId || selectedProduct?.productId)
+                      }
+                      activeOpacity={0.8}
+                      accessibilityLabel="Edit stock quantity"
+                    >
+                      <Edit2 color="#111827" size={16} strokeWidth={2.5} />
+                      <Text style={styles.detailQuickStockEditButtonText}>Edit Stock</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.detailStockButton}
+                      onPress={() => {
+                        const inventoryId = selectedProduct?.inventoryId;
+                        const productId = selectedProduct?.productInventoryId || selectedProduct?.productId;
+                        if (inventoryId && productId) {
+                          handleQuickStockUpdate(inventoryId, productId, 10);
+                        } else {
+                          console.error('[Detail] Missing inventoryId or productId:', { inventoryId, productId, selectedProduct });
+                          feedback.error('Unable to update stock: Missing product information');
+                        }
+                      }}
+                      disabled={isLoading || !selectedProduct?.inventoryId || !(selectedProduct?.productInventoryId || selectedProduct?.productId)}
+                    >
+                      <PackagePlus color="#10B981" size={20} />
+                      <Text style={styles.detailStockButtonText}>+10</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={styles.detailStockManagementSection}>
+                    <View style={styles.detailPricingSectionIntro}>
+                      <Text style={styles.detailPricingEyebrow}>STORE LISTING</Text>
+                      <Text style={styles.detailPricingHeadline}>Pricing & offers</Text>
+                      <Text style={styles.detailPricingSub}>
+                        Set your costs and shelf price, add how customers read about this item, then optionally turn on a
+                        special price.
+                      </Text>
                     </View>
-                    <View style={styles.detailStockManagementSection}>
-                      <View style={styles.detailPricingSectionIntro}>
-                        <Text style={styles.detailPricingEyebrow}>STORE LISTING</Text>
-                        <Text style={styles.detailPricingHeadline}>Pricing & offers</Text>
-                        <Text style={styles.detailPricingSub}>
-                          Set your costs and shelf price, add how customers read about this item, then optionally turn on a
-                          special price.
-                        </Text>
-                      </View>
 
-                      <View style={[styles.detailConfigCard, styles.detailConfigCardAccent]}>
-                        <View style={styles.detailConfigCardHeader}>
-                          <View style={styles.detailConfigCardIconWrap}>
-                            <CircleDollarSign color="#166534" size={22} strokeWidth={2.2} />
-                          </View>
-                          <View style={styles.detailConfigCardTitleBlock}>
-                            <Text style={styles.detailConfigCardTitle}>Prices & profit</Text>
-                            <Text style={styles.detailConfigCardSubtitle}>Regular selling price and what you pay per unit</Text>
-                          </View>
+                    <View style={[styles.detailConfigCard, styles.detailConfigCardAccent]}>
+                      <View style={styles.detailConfigCardHeader}>
+                        <View style={styles.detailConfigCardIconWrap}>
+                          <CircleDollarSign color="#166534" size={22} strokeWidth={2.2} />
                         </View>
-                        <View style={styles.formRow}>
-                          <View style={styles.formHalf}>
-                            <Text style={styles.inputLabel}>Selling price</Text>
-                            <View style={styles.inputWithIcon}>
-                              <Text style={styles.inputIcon}>$</Text>
-                              <TextInput
-                                value={detailProductPrice}
-                                onChangeText={setDetailProductPrice}
-                                placeholder="0.00"
-                                style={[styles.formInput, styles.inputWithPadding]}
-                                keyboardType="decimal-pad"
-                                placeholderTextColor="#9CA3AF"
-                                editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
-                                blurOnSubmit={false}
-                              />
-                            </View>
-                          </View>
-                          <View style={styles.formHalf}>
-                            <Text style={styles.inputLabel}>Cost price</Text>
-                            <View style={styles.inputWithIcon}>
-                              <Text style={styles.inputIcon}>$</Text>
-                              <TextInput
-                                value={detailCostPrice}
-                                onChangeText={setDetailCostPrice}
-                                placeholder="0.00"
-                                style={[styles.formInput, styles.inputWithPadding]}
-                                keyboardType="decimal-pad"
-                                placeholderTextColor="#9CA3AF"
-                                editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
-                                blurOnSubmit={false}
-                              />
-                            </View>
-                          </View>
-                        </View>
-                        {detailProfitMargin ? (
-                          <View style={styles.detailProfitMarginRow}>
-                            <View style={styles.detailProfitMarginLeft}>
-                              <Percent color="#166534" size={18} strokeWidth={2.4} />
-                              <Text style={styles.detailProfitMarginLabel}>Estimated margin</Text>
-                            </View>
-                            <Text style={styles.detailProfitMarginValue}>
-                              ${detailProfitMargin.profit} · {detailProfitMargin.margin}%
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-
-                      <View style={styles.detailConfigCard}>
-                        <View style={styles.detailConfigCardHeader}>
-                          <View style={[styles.detailConfigCardIconWrap, styles.detailConfigCardIconWrapMuted]}>
-                            <FileText color="#475569" size={20} strokeWidth={2.2} />
-                          </View>
-                          <View style={styles.detailConfigCardTitleBlock}>
-                            <Text style={styles.detailConfigCardTitle}>How it reads in your store</Text>
-                            <Text style={styles.detailConfigCardSubtitle}>Shown to customers alongside the product</Text>
-                          </View>
-                        </View>
-                        <View style={[styles.formGroup, { marginBottom: 0 }]}>
-                          <Text style={styles.inputLabel}>Description</Text>
-                          <TextInput
-                            value={detailProductDescription}
-                            onChangeText={setDetailProductDescription}
-                            placeholder="Short, friendly description for this product"
-                            placeholderTextColor="#9CA3AF"
-                            style={[styles.formInput, styles.textArea]}
-                            multiline
-                            numberOfLines={4}
-                            textAlignVertical="top"
-                            editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
-                          />
+                        <View style={styles.detailConfigCardTitleBlock}>
+                          <Text style={styles.detailConfigCardTitle}>Prices & profit</Text>
+                          <Text style={styles.detailConfigCardSubtitle}>Regular selling price and what you pay per unit</Text>
                         </View>
                       </View>
-
-                      <View
-                        style={[
-                          styles.detailConfigCard,
-                          detailDealEnabled ? styles.detailConfigCardDealOn : styles.detailConfigCardDealOff,
-                        ]}
-                      >
-                        <View style={styles.detailConfigCardHeader}>
-                          <View style={[styles.detailConfigCardIconWrap, styles.detailConfigCardIconWrapDeal]}>
-                            <Tag color="#B45309" size={20} strokeWidth={2.2} />
-                          </View>
-                          <View style={styles.detailConfigCardTitleBlock}>
-                            <Text style={styles.detailConfigCardTitle}>Special offer</Text>
-                            <Text style={styles.detailConfigCardSubtitle}>Optional — highlight a lower price and a short line of copy</Text>
-                          </View>
-                        </View>
-                        <View style={styles.detailDealToggleSurface}>
-                          <View style={styles.detailDealToggleTextWrap}>
-                            <Text style={styles.detailDealToggleTitle}>Turn on for this product</Text>
-                            <Text style={styles.detailDealToggleHint}>
-                              When on, shoppers can see your deal price and message in the customer app.
-                            </Text>
-                          </View>
-                          <Switch
-                            value={detailDealEnabled}
-                            onValueChange={(v) => {
-                              setDetailDealEnabled(v);
-                              if (!v) {
-                                setDetailDealPrice('');
-                                setDetailDealDescription('');
-                              }
-                            }}
-                            disabled={detailStoreConfigLoading || detailStoreConfigSaving}
-                            trackColor={{ false: '#E5E7EB', true: '#86efac' }}
-                            thumbColor={detailDealEnabled ? '#166534' : '#f4f4f5'}
-                          />
-                        </View>
-                        <View style={styles.formGroup}>
-                          <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal price</Text>
+                      <View style={styles.formRow}>
+                        <View style={styles.formHalf}>
+                          <Text style={styles.inputLabel}>Selling price</Text>
                           <View style={styles.inputWithIcon}>
                             <Text style={styles.inputIcon}>$</Text>
                             <TextInput
-                              value={detailDealPrice}
-                              onChangeText={setDetailDealPrice}
+                              value={detailProductPrice}
+                              onChangeText={setDetailProductPrice}
                               placeholder="0.00"
-                              placeholderTextColor="#9CA3AF"
+                              style={[styles.formInput, styles.inputWithPadding]}
                               keyboardType="decimal-pad"
-                              style={[
-                                styles.formInput,
-                                styles.inputWithPadding,
-                                !detailDealEnabled && { opacity: 0.6 },
-                              ]}
-                              editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
+                              placeholderTextColor="#9CA3AF"
+                              editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
                               blurOnSubmit={false}
                             />
                           </View>
                         </View>
-                        <View style={[styles.formGroup, { marginBottom: 0 }]}>
-                          <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal message</Text>
+                        <View style={styles.formHalf}>
+                          <Text style={styles.inputLabel}>Cost price</Text>
+                          <View style={styles.inputWithIcon}>
+                            <Text style={styles.inputIcon}>$</Text>
+                            <TextInput
+                              value={detailCostPrice}
+                              onChangeText={setDetailCostPrice}
+                              placeholder="0.00"
+                              style={[styles.formInput, styles.inputWithPadding]}
+                              keyboardType="decimal-pad"
+                              placeholderTextColor="#9CA3AF"
+                              editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                              blurOnSubmit={false}
+                            />
+                          </View>
+                        </View>
+                      </View>
+                      {detailProfitMargin ? (
+                        <View style={styles.detailProfitMarginRow}>
+                          <View style={styles.detailProfitMarginLeft}>
+                            <Percent color="#166534" size={18} strokeWidth={2.4} />
+                            <Text style={styles.detailProfitMarginLabel}>Estimated margin</Text>
+                          </View>
+                          <Text style={styles.detailProfitMarginValue}>
+                            ${detailProfitMargin.profit} · {detailProfitMargin.margin}%
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <View style={styles.detailConfigCard}>
+                      <View style={styles.detailConfigCardHeader}>
+                        <View style={[styles.detailConfigCardIconWrap, styles.detailConfigCardIconWrapMuted]}>
+                          <FileText color="#475569" size={20} strokeWidth={2.2} />
+                        </View>
+                        <View style={styles.detailConfigCardTitleBlock}>
+                          <Text style={styles.detailConfigCardTitle}>How it reads in your store</Text>
+                          <Text style={styles.detailConfigCardSubtitle}>Shown to customers alongside the product</Text>
+                        </View>
+                      </View>
+                      <View style={[styles.formGroup, { marginBottom: 0 }]}>
+                        <Text style={styles.inputLabel}>Description</Text>
+                        <TextInput
+                          value={detailProductDescription}
+                          onChangeText={setDetailProductDescription}
+                          placeholder="Short, friendly description for this product"
+                          placeholderTextColor="#9CA3AF"
+                          style={[styles.formInput, styles.textArea]}
+                          multiline
+                          numberOfLines={4}
+                          textAlignVertical="top"
+                          editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
+                        />
+                      </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.detailConfigCard,
+                        detailDealEnabled ? styles.detailConfigCardDealOn : styles.detailConfigCardDealOff,
+                      ]}
+                    >
+                      <View style={styles.detailConfigCardHeader}>
+                        <View style={[styles.detailConfigCardIconWrap, styles.detailConfigCardIconWrapDeal]}>
+                          <Tag color="#B45309" size={20} strokeWidth={2.2} />
+                        </View>
+                        <View style={styles.detailConfigCardTitleBlock}>
+                          <Text style={styles.detailConfigCardTitle}>Special offer</Text>
+                          <Text style={styles.detailConfigCardSubtitle}>Optional — highlight a lower price and a short line of copy</Text>
+                        </View>
+                      </View>
+                      <View style={styles.detailDealToggleSurface}>
+                        <View style={styles.detailDealToggleTextWrap}>
+                          <Text style={styles.detailDealToggleTitle}>Turn on for this product</Text>
+                          <Text style={styles.detailDealToggleHint}>
+                            When on, shoppers can see your deal price and message in the customer app.
+                          </Text>
+                        </View>
+                        <Switch
+                          value={detailDealEnabled}
+                          onValueChange={(v) => {
+                            setDetailDealEnabled(v);
+                            if (!v) {
+                              setDetailDealPrice('');
+                              setDetailDealDescription('');
+                            }
+                          }}
+                          disabled={detailStoreConfigLoading || detailStoreConfigSaving}
+                          trackColor={{ false: '#E5E7EB', true: '#86efac' }}
+                          thumbColor={detailDealEnabled ? '#166534' : '#f4f4f5'}
+                        />
+                      </View>
+                      <View style={styles.formGroup}>
+                        <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal price</Text>
+                        <View style={styles.inputWithIcon}>
+                          <Text style={styles.inputIcon}>$</Text>
                           <TextInput
-                            value={detailDealDescription}
-                            onChangeText={setDetailDealDescription}
-                            placeholder="e.g. Limited time, Buy 2 get 1"
+                            value={detailDealPrice}
+                            onChangeText={setDetailDealPrice}
+                            placeholder="0.00"
                             placeholderTextColor="#9CA3AF"
-                            style={[styles.formInput, styles.textArea, !detailDealEnabled && { opacity: 0.6 }]}
-                            multiline
-                            numberOfLines={3}
-                            textAlignVertical="top"
+                            keyboardType="decimal-pad"
+                            style={[
+                              styles.formInput,
+                              styles.inputWithPadding,
+                              !detailDealEnabled && { opacity: 0.6 },
+                            ]}
                             editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
+                            blurOnSubmit={false}
                           />
                         </View>
-                        {detailCustomerPricePreview ? (
-                          <View style={[styles.detailCustomerPreview, styles.detailCustomerPreviewEmbedded]}>
-                            <Store color="#166534" size={18} strokeWidth={2.2} />
-                            <Text style={styles.detailCustomerPreviewText} numberOfLines={3}>
-                              <Text style={styles.detailCustomerPreviewLabel}>Customer view · </Text>
-                              List{' '}
-                              <Text style={styles.detailCustomerStrike}>${detailCustomerPricePreview.list}</Text>
-                              {' · Deal '}
-                              <Text style={styles.detailCustomerDealPrice}>${detailCustomerPricePreview.deal}</Text>
-                            </Text>
-                          </View>
-                        ) : null}
                       </View>
-
-                      <TouchableOpacity
-                        style={[
-                          styles.detailStockManagementSaveButton,
-                          (detailStoreConfigLoading || detailStoreConfigSaving) && styles.detailStockManagementSaveButtonDisabled,
-                        ]}
-                        onPress={handleSaveStoreProductConfig}
-                        disabled={detailStoreConfigLoading || detailStoreConfigSaving}
-                        activeOpacity={0.85}
-                      >
-                        <Check color="#FFFFFF" size={20} />
-                        <Text style={styles.detailStockManagementSaveButtonText}>
-                          {detailStoreConfigSaving ? 'Saving…' : 'Save pricing & offers'}
-                        </Text>
-                      </TouchableOpacity>
+                      <View style={[styles.formGroup, { marginBottom: 0 }]}>
+                        <Text style={[styles.inputLabel, !detailDealEnabled && { opacity: 0.55 }]}>Deal message</Text>
+                        <TextInput
+                          value={detailDealDescription}
+                          onChangeText={setDetailDealDescription}
+                          placeholder="e.g. Limited time, Buy 2 get 1"
+                          placeholderTextColor="#9CA3AF"
+                          style={[styles.formInput, styles.textArea, !detailDealEnabled && { opacity: 0.6 }]}
+                          multiline
+                          numberOfLines={3}
+                          textAlignVertical="top"
+                          editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
+                        />
+                      </View>
+                      {detailCustomerPricePreview ? (
+                        <View style={[styles.detailCustomerPreview, styles.detailCustomerPreviewEmbedded]}>
+                          <Store color="#166534" size={18} strokeWidth={2.2} />
+                          <Text style={styles.detailCustomerPreviewText} numberOfLines={3}>
+                            <Text style={styles.detailCustomerPreviewLabel}>Customer view · </Text>
+                            List{' '}
+                            <Text style={styles.detailCustomerStrike}>${detailCustomerPricePreview.list}</Text>
+                            {' · Deal '}
+                            <Text style={styles.detailCustomerDealPrice}>${detailCustomerPricePreview.deal}</Text>
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.detailStockManagementSaveButton,
+                        (detailStoreConfigLoading || detailStoreConfigSaving) && styles.detailStockManagementSaveButtonDisabled,
+                      ]}
+                      onPress={handleSaveStoreProductConfig}
+                      disabled={detailStoreConfigLoading || detailStoreConfigSaving}
+                      activeOpacity={0.85}
+                    >
+                      <Check color="#FFFFFF" size={20} />
+                      <Text style={styles.detailStockManagementSaveButtonText}>
+                        {detailStoreConfigSaving ? 'Saving…' : 'Save pricing & offers'}
+                      </Text>
+                    </TouchableOpacity>
                   </View>
-                </>
-              )}
+                </View>
+              </>
+            )}
 
             {hasInventoryInfo && (
               <View style={styles.detailCard}>

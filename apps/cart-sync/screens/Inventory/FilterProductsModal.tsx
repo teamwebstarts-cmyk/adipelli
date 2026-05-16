@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Modal,
@@ -49,6 +49,55 @@ function u(n: number, scale: number) {
 function chipLabelFor(value: string): string {
   if (value === 'All') return 'ALL';
   return value.replace(/_/g, ' ');
+}
+
+function estimateChipColumns(chipCount: number, contentW: number, sx: number): number {
+  if (chipCount <= 1) return 1;
+  // Long labels (e.g. Restaurant, supply) often wrap to ~2 per row on phone widths.
+  if (chipCount <= 8) return Math.min(2, chipCount);
+  return Math.max(2, Math.floor(contentW / u(96, sx)));
+}
+
+/**
+ * Few categories → sheet grows with content (no fixed height, no scroll).
+ * Many categories → sheet height = half screen, scroll chip area.
+ */
+function computeFilterSheetLayout(
+  categoryCount: number,
+  statusCount: number,
+  showStatusSection: boolean,
+  sx: number,
+  screenH: number,
+  contentW: number,
+  safeBottom: number,
+) {
+  const chipGap = u(10, sx);
+  const chipRowH = u(48, sx) + chipGap;
+  const categoryCols = estimateChipColumns(categoryCount, contentW, sx);
+  const statusCols = estimateChipColumns(statusCount, contentW, sx);
+  const categoryRows = Math.max(1, Math.ceil(categoryCount / categoryCols));
+  const statusRows = showStatusSection ? Math.max(1, Math.ceil(statusCount / statusCols)) : 0;
+
+  const headerH = u(10, sx) + u(5, sx) + u(18, sx) + u(33, sx);
+  const footerH = u(10, sx) + u(55, sx) + u(12, sx) + u(8, sx) + safeBottom;
+
+  const chipSectionH = (rows: number, hasSectionGap: boolean) =>
+    (hasSectionGap ? u(24, sx) : u(20, sx)) +
+    u(22, sx) +
+    u(12, sx) +
+    rows * chipRowH +
+    u(16, sx);
+
+  const categoryBlockH = chipSectionH(categoryRows, false);
+  const statusBlockH = showStatusSection ? chipSectionH(statusRows, true) : 0;
+  const estimatedH = headerH + categoryBlockH + statusBlockH + footerH + u(12, sx);
+  const halfScreenH = screenH * 0.5;
+
+  if (estimatedH <= halfScreenH) {
+    return { scrollBody: false, scrollSheetH: undefined as number | undefined };
+  }
+
+  return { scrollBody: true, scrollSheetH: halfScreenH };
 }
 
 export type InventoryFilterApply = { category: string; status: string };
@@ -178,7 +227,30 @@ export default function FilterProductsModal({
   const defaultCategory = categoryOptions[0] ?? 'All';
   const defaultStatus = statusOptions[0] ?? 'All';
 
-  const sheetH = Math.min(screenH * 0.62, Math.max(u(500, sx), screenH * 0.46));
+  const halfScreenH = screenH * 0.5;
+
+  const { scrollBody, scrollSheetH } = useMemo(
+    () =>
+      computeFilterSheetLayout(
+        categoryOptions.length,
+        statusOptions.length,
+        showStatusSection,
+        sx,
+        screenH,
+        contentW,
+        insets.bottom,
+      ),
+    [
+      categoryOptions.length,
+      statusOptions.length,
+      showStatusSection,
+      sx,
+      screenH,
+      contentW,
+      insets.bottom,
+    ],
+  );
+
   const actionGap = u(12, sx);
   const actionBtnW = (contentW - actionGap) / 2;
 
@@ -204,7 +276,8 @@ export default function FilterProductsModal({
               styles.sheet,
               {
                 width: sheetW,
-                height: sheetH,
+                maxHeight: halfScreenH,
+                ...(scrollBody && scrollSheetH != null ? { height: scrollSheetH } : null),
                 borderTopLeftRadius: u(20, sx),
                 borderTopRightRadius: u(20, sx),
                 paddingBottom: insets.bottom,
@@ -236,12 +309,15 @@ export default function FilterProductsModal({
             </Text>
 
             <ScrollView
-              style={{ flex: 1 }}
+              style={scrollBody ? { flexGrow: 1, flexShrink: 1 } : undefined}
               contentContainerStyle={{
                 paddingHorizontal: insetX,
-                paddingBottom: u(16, sx),
+                paddingBottom: scrollBody ? u(16, sx) : u(4, sx),
+                flexGrow: scrollBody ? 1 : 0,
               }}
-              showsVerticalScrollIndicator={false}
+              scrollEnabled={scrollBody}
+              showsVerticalScrollIndicator={scrollBody}
+              bounces={scrollBody}
               keyboardShouldPersistTaps="handled"
             >
               <Text style={[styles.sectionLabel, { fontSize: u(18, sx), marginTop: u(20, sx) }]}>
@@ -377,6 +453,7 @@ const styles = StyleSheet.create({
   sheet: {
     overflow: 'hidden',
     alignItems: 'center',
+    flexShrink: 1,
   },
   handleWrap: {
     alignItems: 'center',

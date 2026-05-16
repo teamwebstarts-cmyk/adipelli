@@ -1,347 +1,334 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
-  StyleSheet,
   Animated,
+  Easing,
   Dimensions,
-  Platform,
   AppState,
   AppStateStatus,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { BlurView } from 'expo-blur';
-import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useAuth } from '../../hooks/useAuth';
-import { cartService } from '../../services';
-import { UserRole } from '@adipeli/shared-types/src/user';
-import { styles } from "./styles"
+} from "react-native";
+import Svg, { Path, Defs, Filter, FeDropShadow } from "react-native-svg";
+import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useAuth } from "../../hooks/useAuth";
+import { cartService } from "../../services";
+import { isBottomTabBarVisible } from "../../screens/constants/bottomNav";
+import {
+  styles,
+  BAR_HEIGHT,
+  BAR_FIGMA_WIDTH,
+  BAR_PATH,
+  FAB_SHADOW_H,
+  FAB_RING_SIZE,
+  FAB_BG2_LEFT,
+  FAB_BG2_TOP,
+  FAB_ICON_W,
+  FAB_ICON_H,
+  FAB_ICON_LEFT,
+  FAB_ICON_TOP,
+  FAB_SIZE,
+} from "./styles";
 
-const { width } = Dimensions.get('window');
+// ── Tab icons ─────────────────────────────────────────────────────────────────
+import HomeIcon from "../../assets/images/bottem nave bar/Group-3.svg";
+import InventoryIcon from "../../assets/images/bottem nave bar/Group-2.svg";
+import PurchasesIcon from "../../assets/images/bottem nave bar/Group-4.svg";
+import ProfileIcon from "../../assets/images/bottem nave bar/Group-1.svg";
 
-const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
-  const [activeTab, setActiveTab] = useState(state.routes[state.index].name);
-  const [cartBadgeCount, setCartBadgeCount] = useState(0);
+// ── FAB layers (bottom → top) ─────────────────────────────────────────────────
+// Layer 1 – white disc + Figma drop shadow (native; SVG filter unreliable in RN)
+// Layer 2 – green halo ring             (secon bg of middle buttoe of nav.svg, 57×57)
+import FabBg2 from "../../assets/images/bottem nave bar/secon bg of middle buttoe of nav.svg";
+// Layer 3 – cart bag icon               (Group.svg, 26×36)
+import CartIcon from "../../assets/images/bottem nave bar/Group.svg";
+
+// ── Home-indicator pill ───────────────────────────────────────────────────────
+import HomeIndicator from "../../assets/images/bottem nave bar/Rectangle 24.svg";
+
+type TabId = "home" | "inventory" | "cart" | "purchase-history" | "profile";
+
+interface NavItem {
+  id: TabId;
+  label: string;
+  Icon: React.ComponentType<{ width?: number; height?: number }>;
+  badge?: number;
+}
+
+const TAB_IDS: TabId[] = ["home", "inventory", "cart", "purchase-history", "profile"];
+
+// ── Animation helpers ─────────────────────────────────────────────────────────
+// Smooth press: scale gently to 0.94 then ease back to 1 — no spring, no bounce.
+const pressIn = (anim: Animated.Value) =>
+  Animated.timing(anim, {
+    toValue: 0.94,
+    duration: 90,
+    easing: Easing.out(Easing.quad),
+    useNativeDriver: true,
+  });
+
+const pressOut = (anim: Animated.Value) =>
+  Animated.timing(anim, {
+    toValue: 1,
+    duration: 260,
+    easing: Easing.out(Easing.cubic),
+    useNativeDriver: true,
+  });
+
+// ─────────────────────────────────────────────────────────────────────────────
+const BottomBar = ({ state, navigation }: BottomTabBarProps) => {
+  const [screenWidth, setScreenWidth] = useState(() => Dimensions.get("window").width);
+  const [activeTab, setActiveTab] = useState<string>(state.routes[state.index].name);
+  const [cartCount, setCartCount] = useState(0);
+
   const lastAppStateRef = useRef<AppStateStatus>(AppState.currentState);
-  const isLoadingCartCountRef = useRef(false);
-  const lastCartCountRef = useRef<number | null>(null);
-  const loadCartCountTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
-    ['home', 'inventory', 'cart', 'purchase-history', 'profile'].reduce((acc, id) => {
-      acc[id] = new Animated.Value(1);
-      return acc;
-    }, {} as { [key: string]: Animated.Value })
+  const isLoadingRef = useRef(false);
+  const lastCountRef = useRef<number | null>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // One Animated.Value per tab — only the pressed tab is animated each time
+  const scaleAnims = useRef<Record<TabId, Animated.Value>>(
+    TAB_IDS.reduce((acc, id) => ({ ...acc, [id]: new Animated.Value(1) }), {} as Record<TabId, Animated.Value>)
   ).current;
 
   const { user, store } = useAuth();
   const userStoreRef = useRef<{ userId?: string; storeId?: string }>({});
   const currentRoute = state.routes[state.index]?.name;
 
-  // Update ref when user/store changes
+  // Screen resize (orientation)
   useEffect(() => {
-    userStoreRef.current = {
-      userId: user?._id,
-      storeId: store?._id,
-    };
+    const sub = Dimensions.addEventListener("change", ({ window }) => setScreenWidth(window.width));
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    userStoreRef.current = { userId: user?._id, storeId: store?._id };
   }, [user?._id, store?._id]);
 
-  // Load cart count from storage and backend
+  // ── Cart badge ────────────────────────────────────────────────────────────
   const loadCartCount = useCallback(async () => {
-    // Prevent multiple simultaneous calls
-    if (isLoadingCartCountRef.current) {
-      return;
-    }
-
+    if (isLoadingRef.current) return;
     const { userId, storeId } = userStoreRef.current;
     if (!userId || !storeId) {
-      if (lastCartCountRef.current !== 0) {
-        lastCartCountRef.current = 0;
-        setCartBadgeCount(0);
-      }
+      if (lastCountRef.current !== 0) { lastCountRef.current = 0; setCartCount(0); }
       return;
     }
-
     try {
-      isLoadingCartCountRef.current = true;
-      let totalCount = 0;
-
-      // First, try to load from backend if user and store are available
+      isLoadingRef.current = true;
+      let total = 0;
       try {
         const cart = await cartService.getByStoreAndOwner(storeId, userId);
-        if (cart && cart.items) {
-          totalCount = cart.items.reduce((sum: number, item: any) => sum + (Number(item?.qty ?? item?.quantity) || 0), 0);
-        }
-      } catch (backendError) {
-        // Fall back to storage if backend fails
-      }
-
-      // If backend didn't work or returned 0, try storage
-      if (totalCount === 0) {
-        const storageKey = `cart_${userId}_${storeId}`;
-        const cartData = await AsyncStorage.getItem(storageKey);
-        if (cartData) {
-          const parsed = JSON.parse(cartData);
+        if (cart?.items) total = cart.items.reduce((s: number, i: any) => s + (Number(i?.qty ?? i?.quantity) || 0), 0);
+      } catch (_) { /* fall-through to storage */ }
+      if (total === 0) {
+        const raw = await AsyncStorage.getItem(`cart_${userId}_${storeId}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
           const items = parsed.cartItems || parsed.items || [];
-          totalCount = items.reduce((sum: number, item: any) => sum + (Number(item?.quantity ?? item?.qty) || 0), 0);
+          total = items.reduce((s: number, i: any) => s + (Number(i?.quantity ?? i?.qty) || 0), 0);
         }
       }
-
-      // Only update if count changed to prevent unnecessary re-renders (guard against NaN)
-      const safeCount = Number.isFinite(totalCount) ? totalCount : 0;
-      if (lastCartCountRef.current !== safeCount) {
-        lastCartCountRef.current = safeCount;
-        setCartBadgeCount(safeCount);
-
-        // Also update navigation params (access from closure, not dependencies)
-        try {
-          const cartRoute = state.routes.find((r: any) => r.name === 'cart');
-          if (cartRoute) {
-            (navigation as any).setParams({ badgeCount: safeCount });
-          }
-        } catch (err) {
-          // Ignore navigation errors
-        }
+      const safe = Number.isFinite(total) ? total : 0;
+      if (lastCountRef.current !== safe) {
+        lastCountRef.current = safe;
+        setCartCount(safe);
+        try { (navigation as any).setParams({ badgeCount: safe }); } catch (_) { /* ignore */ }
       }
-    } catch (error) {
-      console.log('[BottomBar] Error loading cart count:', error);
+    } catch (e) {
+      console.log("[BottomBar] cart count error:", e);
     } finally {
-      isLoadingCartCountRef.current = false;
+      isLoadingRef.current = false;
     }
-  }, []); // No dependencies - uses refs instead
+  }, []);
 
-  // Update activeTab when route changes
-  useEffect(() => {
-    setActiveTab(state.routes[state.index].name);
-  }, [state.index]);
+  useEffect(() => { setActiveTab(state.routes[state.index].name); }, [state.index]);
 
-  // Check route params to update badge counts dynamically (only for cart, not purchase history)
-  // Use cartBadgeFromParams as dep instead of state.routes to avoid loops when other routes update
-  const cartRoute = state.routes.find((r: any) => r.name === 'cart');
-  const cartBadgeFromParams = cartRoute?.params && (cartRoute.params as any).badgeCount !== undefined
-    ? (cartRoute.params as any).badgeCount
-    : undefined;
+  const cartRoute = state.routes.find((r: any) => r.name === "cart");
+  const badgeParam = cartRoute?.params ? (cartRoute.params as any).badgeCount : undefined;
   useEffect(() => {
-    const safeParam = Number.isFinite(cartBadgeFromParams) ? cartBadgeFromParams : 0;
-    if (cartBadgeFromParams !== undefined && lastCartCountRef.current !== safeParam) {
-      lastCartCountRef.current = safeParam;
-      setCartBadgeCount(safeParam);
+    const safe = Number.isFinite(badgeParam) ? badgeParam : 0;
+    if (badgeParam !== undefined && lastCountRef.current !== safe) {
+      lastCountRef.current = safe;
+      setCartCount(safe);
     }
-  }, [cartBadgeFromParams]);
+  }, [badgeParam]);
 
-  // Load cart count on mount and when user/store changes (only once per user/store combo)
   useEffect(() => {
-    // Clear any pending timeout
-    if (loadCartCountTimeoutRef.current) {
-      clearTimeout(loadCartCountTimeoutRef.current);
-    }
-
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     const { userId, storeId } = userStoreRef.current;
-    if (userId && storeId && !isLoadingCartCountRef.current) {
-      // Debounce to prevent rapid calls
-      loadCartCountTimeoutRef.current = setTimeout(() => {
-        loadCartCount();
-      }, 300);
-    }
-
-    return () => {
-      if (loadCartCountTimeoutRef.current) {
-        clearTimeout(loadCartCountTimeoutRef.current);
-      }
-    };
+    if (userId && storeId && !isLoadingRef.current)
+      timeoutRef.current = setTimeout(loadCartCount, 300);
+    return () => { if (timeoutRef.current) clearTimeout(timeoutRef.current); };
   }, [user?._id, store?._id, loadCartCount]);
 
-  // Listen for app state changes to refresh cart count when app comes to foreground
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (nextAppState: AppStateStatus) => {
-      // When app comes to foreground, refresh cart count (only if not already loading)
+    const sub = AppState.addEventListener("change", (next: AppStateStatus) => {
       const { userId, storeId } = userStoreRef.current;
-      if (nextAppState === 'active' && lastAppStateRef.current !== 'active' && userId && storeId && !isLoadingCartCountRef.current) {
-        // Clear any pending timeout
-        if (loadCartCountTimeoutRef.current) {
-          clearTimeout(loadCartCountTimeoutRef.current);
-        }
-        // Debounce to prevent rapid calls
-        loadCartCountTimeoutRef.current = setTimeout(() => {
-          loadCartCount();
-        }, 500);
+      if (next === "active" && lastAppStateRef.current !== "active" && userId && storeId && !isLoadingRef.current) {
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        timeoutRef.current = setTimeout(loadCartCount, 500);
       }
-      lastAppStateRef.current = nextAppState;
+      lastAppStateRef.current = next;
     });
-
-    return () => {
-      subscription.remove();
-      if (loadCartCountTimeoutRef.current) {
-        clearTimeout(loadCartCountTimeoutRef.current);
-      }
-    };
+    return () => { sub.remove(); if (timeoutRef.current) clearTimeout(timeoutRef.current); };
   }, [loadCartCount]);
 
-  // Filter nav items based on user role
-  const allNavItems = [
-    { id: 'home', icon: 'home', iconOutline: 'home-outline', label: 'Home' },
-    { id: 'inventory', icon: 'cube', iconOutline: 'cube-outline', label: 'Inventory' },
-    { id: 'cart', icon: 'cart', iconOutline: 'cart-outline', label: 'Cart', badge: Number.isFinite(cartBadgeCount) && cartBadgeCount > 0 ? cartBadgeCount : undefined },
-    { id: 'purchase-history', icon: 'trending-up', iconOutline: 'trending-up-outline', label: 'Purchases' },
-    { id: 'profile', icon: 'person', iconOutline: 'person-outline', label: 'Profile' },
-  ];
+  // ── Nav items ─────────────────────────────────────────────────────────────
+  const navItems: NavItem[] = useMemo(() => [
+    { id: "home", label: "Home", Icon: HomeIcon },
+    { id: "inventory", label: "Inventory", Icon: InventoryIcon },
+    {
+      id: "cart", label: "Cart", Icon: CartIcon,
+      badge: Number.isFinite(cartCount) && cartCount > 0 ? cartCount : undefined
+    },
+    { id: "purchase-history", label: "Purchases", Icon: PurchasesIcon },
+    { id: "profile", label: "Profile", Icon: ProfileIcon },
+  ], [cartCount]);
 
-  // Store managers see same tabs as owner (Home, Inventory, Cart, Purchases, Profile); only Manage Store is restricted in Settings
-  const navItems = allNavItems;
-
-  const handleTabPress = (tabId: string) => {
+  // ── Tab press — smooth, no-bounce animation on the pressed tab only ───────
+  const handlePress = useCallback((tabId: TabId) => {
     const isActive = state.routes[state.index]?.name === tabId;
     setActiveTab(tabId);
 
     const event = navigation.emit({
-      type: 'tabPress',
+      type: "tabPress",
       target: state.routes.find((r: any) => r.name === tabId)?.key,
       canPreventDefault: true,
     });
 
     if (!event.defaultPrevented) {
       requestAnimationFrame(() => {
-        if (isActive) {
-          // Double-tap or tap on active tab resets to root/list view
-          (navigation as any).navigate(tabId, {
-            reset: Date.now(),
-            forceList: true,
-            navToken: Date.now()
-          });
-        } else {
-          (navigation as any).navigate(tabId);
-        }
+        (navigation as any).navigate(
+          tabId,
+          isActive ? { reset: Date.now(), forceList: true, navToken: Date.now() } : undefined
+        );
       });
     }
 
-    // Animate all tabs
-    Object.keys(scaleAnims).forEach((key: string) => {
-      Animated.sequence([
-        Animated.timing(scaleAnims[key], {
-          toValue: key === tabId ? 0.85 : 1,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-        Animated.spring(scaleAnims[key], {
-          toValue: 1,
-          friction: 3,
-          tension: 100,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    });
+    // Animate ONLY the pressed tab — gentle scale in → smooth ease out
+    const anim = scaleAnims[tabId];
+    Animated.sequence([pressIn(anim), pressOut(anim)]).start();
+  }, [state.index, navigation, scaleAnims]);
+
+  if (!isBottomTabBarVisible(currentRoute)) return null;
+
+  // ── Regular tab item ──────────────────────────────────────────────────────
+  const renderItem = (item: NavItem) => {
+    const isActive = activeTab === item.id;
+    return (
+      <TouchableOpacity
+        key={item.id}
+        style={styles.item}
+        activeOpacity={1}                        // we drive feedback via scaleAnim only
+        onPress={() => handlePress(item.id)}
+      >
+        <Animated.View
+          style={{ alignItems: "center", transform: [{ scale: scaleAnims[item.id] }] }}
+        >
+          <View style={styles.iconWrap}>
+            <item.Icon width={24} height={24} />
+            {item.badge ? (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{item.badge > 99 ? "99+" : item.badge}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={[styles.label, isActive && styles.labelActive]}>{item.label}</Text>
+        </Animated.View>
+      </TouchableOpacity>
+    );
   };
 
-  if (currentRoute === 'store-setup') {
-    return null;
-  }
+  const cartItem = navItems[2];
 
   return (
-    <>
-      <View style={styles.bottomNavWrapper}>
-        {/* Glassmorphism Background */}
-        {Platform.OS === 'ios' ? (
-          <BlurView intensity={80} tint="light" style={styles.bottomNavContainer}>
-            <View style={styles.navOverlay} />
-            {renderNavItems()}
-          </BlurView>
-        ) : (
-          <View style={[styles.bottomNavContainer, styles.androidNav]}>
-            <View style={styles.navOverlay} />
-            {renderNavItems()}
-          </View>
-        )}
-      </View>
-    </>
-  );
+    <View style={styles.wrapper} pointerEvents="box-none">
 
-  function renderNavItems() {
-    return (
-      <View style={styles.navContainer}>
-        {navItems.map((item, index) => {
-          const isActive = activeTab === item.id;
-          const isMiddle = index === 2; // Cart is in the middle
-
-          return (
-            <TouchableOpacity
-              key={item.id}
-              style={[styles.navItem, isMiddle && styles.navItemMiddle]}
-              onPress={() => handleTabPress(item.id)}
-              activeOpacity={0.7}
+      {/* ── Curved white bar + soft upward shadow (lift above screen content) ── */}
+      <View style={styles.barShadowHost} pointerEvents="none">
+        <Svg
+          width={screenWidth}
+          height={BAR_HEIGHT}
+          viewBox={`0 0 ${BAR_FIGMA_WIDTH} ${BAR_HEIGHT}`}
+          preserveAspectRatio="none"
+          style={styles.barSvg}
+        >
+          <Defs>
+            <Filter
+              id="barTopShadow"
+              x="-10%"
+              y="-30%"
+              width="120%"
+              height="160%"
+              filterUnits="objectBoundingBox"
             >
-              <Animated.View
-                style={[
-                  styles.iconContainer,
-                  { transform: [{ scale: scaleAnims[item.id] }] },
-                ]}
-              >
-                {isMiddle ? (
-                  // Special Floating Button for Middle Item
-                  <View style={styles.floatingButtonWrapper}>
-                    <LinearGradient
-                      colors={isActive ? ['#166534', '#14532d'] : ['#15803d', '#166534']}
-                      style={styles.floatingButton}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
-                    >
-                      <Ionicons
-                        name={(isActive ? item.icon : item.iconOutline) as any}
-                        size={28}
-                        color="#FFFFFF"
-                      />
-                      {item.badge && (
-                        <View style={styles.floatingBadge}>
-                          <Text style={styles.badgeText}>{item.badge}</Text>
-                        </View>
-                      )}
-                    </LinearGradient>
-                    <View style={styles.floatingShadow} />
-                  </View>
-                ) : (
-                  // Regular Navigation Items
-                  <View style={styles.regularIconWrapper}>
-                    {isActive && (
-                      <View style={styles.activeBackground}>
-                        <LinearGradient
-                          colors={['rgba(22, 101, 52, 0.15)', 'rgba(20, 83, 45, 0.15)']}
-                          style={styles.activeBackgroundGradient}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                        />
-                      </View>
-                    )}
-
-                    <View style={styles.iconWrapper}>
-                      <Ionicons
-                        name={(isActive ? item.icon : item.iconOutline) as any}
-                        size={24}
-                        color={isActive ? '#166534' : '#9CA3AF'}
-                      />
-                      {item.badge && !isMiddle && (
-                        <LinearGradient
-                          colors={['#EF4444', '#DC2626']}
-                          style={styles.badge}
-                        >
-                          <Text style={styles.badgeText}>{item.badge}</Text>
-                        </LinearGradient>
-                      )}
-                    </View>
-                  </View>
-                )}
-
-                {/* Active Indicator Dot */}
-                {isActive && !isMiddle && (
-                  <View style={styles.activeDot} />
-                )}
-              </Animated.View>
-            </TouchableOpacity>
-          );
-        })}
+              <FeDropShadow
+                dx={0}
+                dy={-4}
+                stdDeviation={6}
+                floodColor="#000000"
+                floodOpacity={0.06}
+              />
+            </Filter>
+          </Defs>
+          <Path d={BAR_PATH} fill="#FFFFFF" filter="url(#barTopShadow)" />
+        </Svg>
       </View>
-    );
-  }
+
+      {/* ── 4 outer tab items ─────────────────────────────────────────────── */}
+      <View style={styles.itemsRow} pointerEvents="box-none">
+        {renderItem(navItems[0])}
+        {renderItem(navItems[1])}
+        <View style={styles.itemCenter} pointerEvents="none" />
+        {renderItem(navItems[3])}
+        {renderItem(navItems[4])}
+      </View>
+
+      {/* ── Home-indicator pill ───────────────────────────────────────────── */}
+      <View style={styles.homeIndicatorWrap} pointerEvents="none">
+        <HomeIndicator width={134} height={5} />
+      </View>
+
+      {/* ── Center Cart FAB — 65×65 Figma button, three layers ─────────────
+           Layer 1: white disc + Ellipse 2317 shadow (dilate 4, dy 2, blur 2, 7%)
+           Layer 2: green halo ring (57×57)
+           Layer 3: cart bag icon (26×36)
+      ─────────────────────────────────────────────────────────────────────── */}
+      <View style={styles.fabShell} pointerEvents="box-none">
+        <TouchableOpacity
+          activeOpacity={1}
+          onPress={() => handlePress("cart")}
+          style={styles.fabTouchable}
+        >
+          <Animated.View
+            style={[styles.fabAnimatedInner, { transform: [{ scale: scaleAnims["cart"] }] }]}
+          >
+            {/* Layer 1: white circle + Figma drop shadow behind the button */}
+            <View style={styles.fabWhiteDisc} />
+
+            {/* Layer 2: green halo ring */}
+            <View style={{ position: "absolute", top: FAB_BG2_TOP, left: FAB_BG2_LEFT }}>
+              <FabBg2 width={FAB_RING_SIZE} height={FAB_RING_SIZE} />
+            </View>
+
+            {/* Layer 3: cart bag icon */}
+            <View style={{ position: "absolute", top: FAB_ICON_TOP, left: FAB_ICON_LEFT }}>
+              <CartIcon width={FAB_ICON_W} height={FAB_ICON_H} />
+            </View>
+          </Animated.View>
+
+          {/* Cart count badge */}
+          {cartItem.badge ? (
+            <View style={styles.fabBadge}>
+              <Text style={styles.badgeText}>{cartItem.badge > 99 ? "99+" : cartItem.badge}</Text>
+            </View>
+          ) : null}
+        </TouchableOpacity>
+      </View>
+
+    </View>
+  );
 };
 
 export default BottomBar;

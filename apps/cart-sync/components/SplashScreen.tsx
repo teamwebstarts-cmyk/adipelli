@@ -2,22 +2,12 @@ import React from 'react';
 import {
   Image,
   StyleSheet,
-  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
-import {
-  useFonts,
-  Barlow_600SemiBold,
-} from '@expo-google-fonts/barlow';
-import { BaiJamjuree_400Regular } from '@expo-google-fonts/bai-jamjuree';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import {
-  FIGMA_MARK_H,
-  FIGMA_MARK_W,
-  LinkStoresMarkSvg,
-} from './splash/LinkStoresMarkSvg';
+import { LinkStoresMarkSvg } from './splash/LinkStoresMarkSvg';
 
 const FIGMA_W = 428;
 const FIGMA_H = 926;
@@ -26,12 +16,6 @@ const BRAND_X = 93.02227783203125;
 const BRAND_Y = 384.83349609375;
 const BRAND_W = 241.9554443359375;
 const BRAND_H = 156.33297729492188;
-
-const TITLE_Y = 486.1405334472656;
-const TAGLINE_Y = 522.4326477050781;
-const TITLE_FONT_PX = 34;
-const TITLE_LINEHEIGHT_PX = 36;
-const TAGLINE_FONT_PX = 14;
 
 const DECORATION_NATURAL_W = 428;
 const DECORATION_NATURAL_H = 706;
@@ -42,18 +26,8 @@ const HOME_PILL_H = 5.706666946411133;
 const HOME_BAND_H = 35.3813362121582;
 const HOME_PILL_TOP_FROM_BAND = 905.45654296875 - 890.61865234375;
 
-const C = {
-  accentYellow: '#ffc508',
-  white: '#ffffff',
-};
-
 export default function SplashScreen() {
   const { width, height } = useWindowDimensions();
-
-  const [fontsLoaded] = useFonts({
-    Barlow_600SemiBold,
-    BaiJamjuree_400Regular,
-  });
 
   const scale = Math.min(width / FIGMA_W, height / FIGMA_H);
   const canvasW = FIGMA_W * scale;
@@ -61,16 +35,7 @@ export default function SplashScreen() {
   const originX = (width - canvasW) / 2;
   const originY = (height - canvasH) / 2;
 
-  const headlineFont = fontsLoaded ? 'Barlow_600SemiBold' : undefined;
-  const taglineFont = fontsLoaded ? 'BaiJamjuree_400Regular' : undefined;
-
-  const logoW = FIGMA_MARK_W * scale;
-
-  const gapLogoToTitlePx = TITLE_Y - BRAND_Y - FIGMA_MARK_H;
-  const gapTitleToTaglinePx =
-    TAGLINE_Y - TITLE_Y - 35.2921142578125;
-  const gapLogoToTitle = Math.max(0, gapLogoToTitlePx * scale);
-  const gapTitleToTagline = Math.max(0, gapTitleToTaglinePx * scale);
+  const logoW = BRAND_W * scale;
 
   return (
     <View style={styles.root}>
@@ -132,35 +97,6 @@ export default function SplashScreen() {
             },
           ]}>
           <LinkStoresMarkSvg width={logoW} />
-          <Text
-            allowFontScaling={false}
-            style={[
-              styles.headline,
-              {
-                marginTop: gapLogoToTitle,
-                fontSize: TITLE_FONT_PX * scale,
-                lineHeight: TITLE_LINEHEIGHT_PX * scale,
-                fontFamily: headlineFont,
-                fontWeight: fontsLoaded ? undefined : '700',
-              },
-            ]}>
-            <Text style={{ color: C.white }}>Link </Text>
-            <Text style={{ color: C.accentYellow }}>Stores</Text>
-          </Text>
-          <Text
-            allowFontScaling={false}
-            style={[
-              styles.tagline,
-              {
-                marginTop: gapTitleToTagline,
-                fontSize: TAGLINE_FONT_PX * scale,
-                lineHeight: TAGLINE_FONT_PX * scale,
-                fontFamily: taglineFont,
-                fontWeight: fontsLoaded ? undefined : '400',
-              },
-            ]}>
-            Grow Together
-          </Text>
         </View>
 
         <Image
@@ -213,19 +149,5 @@ const styles = StyleSheet.create({
   brandRegion: {
     position: 'absolute',
     alignItems: 'center',
-  },
-  headline: {
-    color: C.white,
-    textAlign: 'center',
-    width: '100%',
-    letterSpacing: -1,
-    includeFontPadding: false,
-  },
-  tagline: {
-    color: C.white,
-    textAlign: 'center',
-    width: '100%',
-    letterSpacing: -0.5,
-    includeFontPadding: false,
   },
 });

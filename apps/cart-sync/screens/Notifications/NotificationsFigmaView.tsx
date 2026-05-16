@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -115,17 +116,21 @@ export function NotificationsFigmaShell({ onBack, children, scrollProps }: Shell
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
-            <Image
-              source={ASSETS.headerBg}
-              style={{ width: screenW, height: headerImgH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={ASSETS.headerBg}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: screenW,
+              height: headerBlockH,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View
             style={[
               styles.headerOverlay,
@@ -410,7 +415,7 @@ const styles = StyleSheet.create({
   stickyHeaderWrap: {
     zIndex: 10,
     elevation: 10,
-    backgroundColor: C.screenBg,
+    backgroundColor: 'transparent',
   },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },

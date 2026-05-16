@@ -45,7 +45,6 @@ import {
   HEADER_BAND_SCALE,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT,
-  FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT,
 } from '../constants/screenHeader';
 import {
   storeNotFoundTitleStyle,
@@ -135,6 +134,7 @@ const PH_ASSETS = {
 
 /** Figma 101:11464 — three stat cards at 120×113.164 with ~12.5px gaps in 385pt content */
 const FIGMA_PH_STAT_CARD_W_PT = 120;
+const FIGMA_PH_STAT_CARD_H_PT = 90;
 const FIGMA_PH_STAT_CARD_GAP_PT = 12.5;
 
 function phU(n: number, scale: number) {
@@ -176,14 +176,14 @@ function PurchaseMiniStat({
   value,
   label,
   sx,
-  minHeight,
+  height,
   width,
 }: {
   kind: MiniKind;
   value: string;
   label: string;
   sx: number;
-  minHeight: number;
+  height: number;
   width: number;
 }) {
   const border =
@@ -193,8 +193,8 @@ function PurchaseMiniStat({
       ? (['#ffffff', '#fff5cd'] as const)
       : (['#ffffff', '#e3f8e6'] as const);
   const iconBorder = kind === 'pending' ? PH.forgottenAccent : PH.inStock;
-  const iconWell = phU(35.697, sx);
-  const iconSize = Math.round(phU(19, sx));
+  const iconWell = phU(28, sx);
+  const iconSize = Math.round(phU(15, sx));
   const iconInner = (() => {
     switch (kind) {
       case 'total':
@@ -212,12 +212,12 @@ function PurchaseMiniStat({
         phStyles.miniStatCard,
         {
           width,
-          minHeight,
+          height,
           borderRadius: phU(10, sx),
           borderColor: border,
-          paddingHorizontal: phU(10, sx),
-          paddingTop: phU(13, sx),
-          paddingBottom: phU(12, sx),
+          paddingHorizontal: phU(8, sx),
+          paddingTop: phU(8, sx),
+          paddingBottom: phU(8, sx),
           overflow: 'hidden',
         },
         phStatMiniShadow(),
@@ -231,7 +231,7 @@ function PurchaseMiniStat({
             {
               width: iconWell,
               height: iconWell,
-              borderRadius: phU(10, sx),
+              borderRadius: phU(8, sx),
               borderColor: iconBorder,
               backgroundColor: 'rgba(255,255,255,0.9)',
             },
@@ -240,12 +240,12 @@ function PurchaseMiniStat({
           {iconInner}
         </View>
       </View>
-      <Text style={[phStyles.miniStatValue, { fontSize: phU(18, sx), lineHeight: phU(23, sx), marginTop: phU(12, sx) }]}>
+      <Text style={[phStyles.miniStatValue, { fontSize: phU(16, sx), lineHeight: phU(20, sx), marginTop: phU(4, sx) }]}>
         {value}
       </Text>
       <Text
-        style={[phStyles.miniStatLabel, { fontSize: phU(12, sx), lineHeight: phU(16, sx), marginTop: phU(4, sx) }]}
-        numberOfLines={2}
+        style={[phStyles.miniStatLabel, { fontSize: phU(11, sx), lineHeight: phU(14, sx), marginTop: phU(2, sx) }]}
+        numberOfLines={1}
       >
         {label}
       </Text>
@@ -869,7 +869,7 @@ export default function PurchaseHistory() {
   const headerImgH = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
   const headerBlockH = insets.top + headerImgH;
   const headerOverlayBottomPad = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT, sx);
-  const miniStatCardMinH = phU(FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT, sx);
+  const miniStatCardH = phU(FIGMA_PH_STAT_CARD_H_PT, sx);
   const miniStatCardW = phU(FIGMA_PH_STAT_CARD_W_PT, sx);
   const miniStatCardGap = phU(FIGMA_PH_STAT_CARD_GAP_PT, sx);
   const headerScannerSize = phU(25, sx);
@@ -1005,7 +1005,7 @@ export default function PurchaseHistory() {
                   value={String(purchases.length)}
                   label="Total Purchase"
                   sx={sx}
-                  minHeight={miniStatCardMinH}
+                  height={miniStatCardH}
                   width={miniStatCardW}
                 />
                 <PurchaseMiniStat
@@ -1013,7 +1013,7 @@ export default function PurchaseHistory() {
                   value={String(thisMonthPurchaseCount)}
                   label="This Month"
                   sx={sx}
-                  minHeight={miniStatCardMinH}
+                  height={miniStatCardH}
                   width={miniStatCardW}
                 />
                 <PurchaseMiniStat
@@ -1021,7 +1021,7 @@ export default function PurchaseHistory() {
                   value={String(pendingPurchaseCount)}
                   label="Pending"
                   sx={sx}
-                  minHeight={miniStatCardMinH}
+                  height={miniStatCardH}
                   width={miniStatCardW}
                 />
               </View>

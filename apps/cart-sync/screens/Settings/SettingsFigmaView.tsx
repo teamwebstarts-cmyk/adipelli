@@ -4,13 +4,13 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Switch,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { bottomNavContentInset } from '../constants/bottomNav';
@@ -18,6 +18,11 @@ import { HEADER_BAND_PT, HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenH
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { DiceBearAvatarSquare } from '../../components/DiceBearAvatar';
+import {
+  SETTINGS_PROFILE_ICONS,
+  SETTINGS_PROFILE_ICON_USES_TILE_ARTBOARD,
+  type SettingsProfileIconKey,
+} from './settingsProfileIcons';
 
 /** Figma: frame "setting_profile" 101:13773 — Settings / Profile hub. */
 const FIGMA_W = 428;
@@ -35,7 +40,6 @@ const C = {
   switchTrackOn: '#04c129',
   switchThumb: '#ffffff',
   mutedIcon: '#083b30',
-  dangerIcon: '#c42b2b',
 };
 
 const ASSETS = {
@@ -127,7 +131,9 @@ export default function SettingsFigmaView({
 
   const contentW = u(385, sx);
   const contentInsetX = (screenW - contentW) / 2;
-  const headerBottom = insets.top + HEADER_BAND_PT;
+  const headerImgH = u(HEADER_BAND_PT, sx);
+  const headerBlockH = insets.top + headerImgH;
+  const headerOverlayBottomPad = u(18, sx);
   const bodyGradH = screenW * (1040 / 428);
   const backIconH = u(15, sx);
 
@@ -138,23 +144,27 @@ export default function SettingsFigmaView({
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBottom }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: HEADER_BAND_PT }]}>
-            <Image
-              source={ASSETS.headerBg}
-              style={{ width: screenW, height: HEADER_BAND_PT }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+        <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
+          <Image
+            source={ASSETS.headerBg}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: screenW,
+              height: headerBlockH,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View
             style={[
               styles.headerOverlay,
               {
                 paddingTop: insets.top,
-                paddingBottom: u(18, sx),
+                paddingBottom: headerOverlayBottomPad,
               },
             ]}
             pointerEvents="box-none"
@@ -302,7 +312,8 @@ export default function SettingsFigmaView({
 
             <SettingsGroup sx={sx} contentW={contentW} contentInsetX={contentInsetX}>
               <SettingsRow
-                icon={<Ionicons name="storefront-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="manageStore"
+                iconSize={iconGlyph}
                 label="Manage Store"
                 tileSize={tile}
                 rowH={rowH}
@@ -312,7 +323,8 @@ export default function SettingsFigmaView({
                 onPress={onManageStore}
               />
               <SettingsRow
-                icon={<Ionicons name="cafe-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="coffeeStreak"
+                iconSize={iconGlyph}
                 label="Coffee Streak Program"
                 tileSize={tile}
                 rowH={rowH}
@@ -322,7 +334,8 @@ export default function SettingsFigmaView({
                 onPress={onCoffeeStreak}
               />
               <SettingsRow
-                icon={<Ionicons name="pricetag-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="specialDeals"
+                iconSize={iconGlyph}
                 label="Special Deals"
                 tileSize={tile}
                 rowH={rowH}
@@ -339,7 +352,8 @@ export default function SettingsFigmaView({
 
             <SettingsGroup sx={sx} contentW={contentW} contentInsetX={contentInsetX}>
               <SettingsRow
-                icon={<Ionicons name="notifications-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="notifications"
+                iconSize={iconGlyph}
                 label="Notification"
                 tileSize={tile}
                 rowH={rowH}
@@ -358,7 +372,7 @@ export default function SettingsFigmaView({
                 ]}
               >
                 <View style={[styles.iconTile, { width: tile, height: tile, borderRadius: u(10, sx) }]}>
-                  <Ionicons name="notifications-outline" size={iconGlyph} color={C.mutedIcon} />
+                  <SettingsProfileIcon iconKey="notifications" glyphSize={iconGlyph} tileSize={tile} />
                 </View>
                 <Text style={[styles.rowLabel, { marginLeft: u(12, sx), fontSize: u(16, sx), flex: 1 }]}>
                   Push Notification
@@ -380,7 +394,8 @@ export default function SettingsFigmaView({
 
             <SettingsGroup sx={sx} contentW={contentW} contentInsetX={contentInsetX}>
               <SettingsRow
-                icon={<Ionicons name="help-circle-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="helpCenter"
+                iconSize={iconGlyph}
                 label="Help Center"
                 tileSize={tile}
                 rowH={rowH}
@@ -390,7 +405,8 @@ export default function SettingsFigmaView({
                 onPress={onHelpCenter}
               />
               <SettingsRow
-                icon={<Ionicons name="headset-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="contactSupport"
+                iconSize={iconGlyph}
                 label="Contact Support"
                 tileSize={tile}
                 rowH={rowH}
@@ -400,7 +416,8 @@ export default function SettingsFigmaView({
                 onPress={onContactSupport}
               />
               <SettingsRow
-                icon={<Ionicons name="star-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="rateApp"
+                iconSize={iconGlyph}
                 label="Rate App"
                 tileSize={tile}
                 rowH={rowH}
@@ -410,7 +427,8 @@ export default function SettingsFigmaView({
                 onPress={onRateApp}
               />
               <SettingsRow
-                icon={<Ionicons name="shield-checkmark-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="privacyPolicy"
+                iconSize={iconGlyph}
                 label="Privacy Policy"
                 tileSize={tile}
                 rowH={rowH}
@@ -420,7 +438,8 @@ export default function SettingsFigmaView({
                 onPress={onPrivacyPolicy}
               />
               <SettingsRow
-                icon={<Ionicons name="document-text-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="termsOfService"
+                iconSize={iconGlyph}
                 label="Terms of Service"
                 tileSize={tile}
                 rowH={rowH}
@@ -437,7 +456,8 @@ export default function SettingsFigmaView({
 
             <SettingsGroup sx={sx} contentW={contentW} contentInsetX={contentInsetX}>
               <SettingsRow
-                icon={<Ionicons name="trash-outline" size={iconGlyph} color={C.dangerIcon} />}
+                iconKey="deleteAccount"
+                iconSize={iconGlyph}
                 label={isDeletingAccount ? 'Deleting account...' : 'Delete Account'}
                 tileSize={tile}
                 rowH={rowH}
@@ -448,7 +468,8 @@ export default function SettingsFigmaView({
                 disabled={isDeletingAccount || isLoggingOut || isUpdatingEmail}
               />
               <SettingsRow
-                icon={<Ionicons name="log-out-outline" size={iconGlyph} color={C.mutedIcon} />}
+                iconKey="logout"
+                iconSize={iconGlyph}
                 label={isLoggingOut ? 'Logging out...' : 'Logout'}
                 tileSize={tile}
                 rowH={rowH}
@@ -520,8 +541,23 @@ function SettingsGroup({
   );
 }
 
+function SettingsProfileIcon({
+  iconKey,
+  glyphSize,
+  tileSize,
+}: {
+  iconKey: SettingsProfileIconKey;
+  glyphSize: number;
+  tileSize: number;
+}) {
+  const Icon = SETTINGS_PROFILE_ICONS[iconKey];
+  const dim = SETTINGS_PROFILE_ICON_USES_TILE_ARTBOARD[iconKey] ? tileSize : glyphSize;
+  return <Icon width={dim} height={dim} />;
+}
+
 function SettingsRow({
-  icon,
+  iconKey,
+  iconSize,
   label,
   tileSize,
   rowH,
@@ -531,7 +567,8 @@ function SettingsRow({
   onPress,
   disabled,
 }: {
-  icon: React.ReactNode;
+  iconKey: SettingsProfileIconKey;
+  iconSize: number;
   label: string;
   tileSize: number;
   rowH: number;
@@ -555,8 +592,14 @@ function SettingsRow({
           },
         ]}
       >
-        <View style={[styles.iconTile, { width: tileSize, height: tileSize, borderRadius: u(10, sx) }]}>
-          {icon}
+        <View
+          style={[
+            styles.iconTile,
+            { width: tileSize, height: tileSize, borderRadius: u(10, sx) },
+            SETTINGS_PROFILE_ICON_USES_TILE_ARTBOARD[iconKey] && styles.iconTileArtboard,
+          ]}
+        >
+          <SettingsProfileIcon iconKey={iconKey} glyphSize={iconSize} tileSize={tileSize} />
         </View>
         <Text style={[styles.rowLabel, { marginLeft: u(12, sx), fontSize: u(16, sx), flex: 1 }]}>{label}</Text>
         <Image
@@ -583,7 +626,7 @@ const styles = StyleSheet.create({
   stickyHeaderWrap: {
     zIndex: 10,
     elevation: 10,
-    backgroundColor: C.screenBg,
+    backgroundColor: 'transparent',
   },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
@@ -599,13 +642,6 @@ const styles = StyleSheet.create({
     zIndex: 1,
     overflow: 'hidden',
     backgroundColor: C.headerGreen,
-  },
-  headerImageWell: {
-    overflow: 'hidden',
-    backgroundColor: C.headerGreen,
-  },
-  headerStatusFill: {
-    backgroundColor: '#083b30',
   },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -659,6 +695,10 @@ const styles = StyleSheet.create({
     borderColor: C.iconTileBorder,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconTileArtboard: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
   },
   rowLabel: {
     fontFamily: 'Parkinsans_400Regular',

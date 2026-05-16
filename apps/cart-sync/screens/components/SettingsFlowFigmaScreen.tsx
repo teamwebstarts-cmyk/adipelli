@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -97,17 +98,21 @@ export function SettingsFlowFigmaScreen({
 
   return (
     <View style={[shellStyles.root, { backgroundColor: SETTINGS_FLOW_COLORS.screenBg }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[shellStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[shellStyles.headerBlock, { height: headerBlockH }]}>
-          <View style={[shellStyles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[shellStyles.headerImageWell, { width: screenW, height: headerImgH }]}>
-            <Image
-              source={ASSETS.headerBg}
-              style={{ width: screenW, height: headerImgH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+        <View style={[shellStyles.headerBlock, { height: headerBlockH, width: screenW }]}>
+          <Image
+            source={ASSETS.headerBg}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: screenW,
+              height: headerBlockH,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View
             style={[
               shellStyles.headerOverlay,
@@ -341,13 +346,11 @@ export function useSettingsFlowLayout() {
 
 const shellStyles = StyleSheet.create({
   root: { flex: 1 },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: SETTINGS_FLOW_COLORS.screenBg },
+  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: 'transparent' },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
   headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: SETTINGS_FLOW_COLORS.headerGreen },
-  headerImageWell: { overflow: 'hidden', backgroundColor: SETTINGS_FLOW_COLORS.headerGreen },
-  headerStatusFill: { backgroundColor: '#083b30' },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 2,

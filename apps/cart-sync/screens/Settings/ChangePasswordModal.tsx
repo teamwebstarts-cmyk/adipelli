@@ -14,7 +14,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -23,6 +22,9 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
+import { AUTH_ASSETS } from '../Auth/authAssets';
+import ChangePasswordHeaderIcon from '../../assets/images/auth/change pasword header icons.svg';
+import { EyeToggle } from '../Auth/authFigmaUi';
 import PasswordRequirements from '../../components/PasswordRequirements';
 
 /** Figma: Change Password sheet — frame 101:14752 */
@@ -145,7 +147,7 @@ export default function ChangePasswordModal({
   const btnGap = u(15, sx);
   const btnW = (contentW - btnGap) / 2;
   const iconBox = u(24, sx);
-  const heroIconSize = u(64, sx);
+  const heroIconSize = u(75, sx);
   const defaultSheetH = Math.min(screenH * 0.88, Math.max(u(540, sx), screenH * 0.62));
   const sheetMaxH =
     keyboardHeight > 0
@@ -200,177 +202,167 @@ export default function ChangePasswordModal({
                 showsVerticalScrollIndicator={false}
                 bounces={false}
               >
-            <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
-              <View
-                style={[
-                  styles.handleBar,
-                  { width: u(60, sx), height: u(5, sx), borderRadius: u(100, sx) },
-                ]}
-              />
-            </View>
+                <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
+                  <View
+                    style={[
+                      styles.handleBar,
+                      { width: u(60, sx), height: u(5, sx), borderRadius: u(100, sx) },
+                    ]}
+                  />
+                </View>
 
-            <View
-              style={[
-                styles.heroIconWrap,
-                {
-                  marginTop: u(12, sx),
-                  width: heroIconSize,
-                  height: heroIconSize,
-                  borderRadius: heroIconSize / 2,
-                },
-              ]}
-            >
-              <Ionicons name="lock-closed-outline" size={u(32, sx)} color={M.green} />
-            </View>
+                <View style={[styles.heroIconWrap, { marginTop: u(12, sx) }]}>
+                  <ChangePasswordHeaderIcon width={heroIconSize} height={heroIconSize} />
+                </View>
 
-            <Text
-              style={[
-                styles.heroTitle,
-                {
-                  marginTop: u(14, sx),
-                  fontSize: u(22, sx),
-                  lineHeight: u(33, sx),
-                },
-              ]}
-              {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-            >
-              Change Password
-            </Text>
-
-            <Text
-              style={[
-                styles.subtitle,
-                {
-                  marginTop: u(6, sx),
-                  fontSize: u(15, sx),
-                  lineHeight: u(20, sx),
-                },
-              ]}
-              {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-            >
-              Enter your password and choose a new one.
-            </Text>
-
-            <View style={{ paddingTop: u(18, sx) }}>
-              <Label sx={sx}>Current Password</Label>
-              <PasswordRow
-                sx={sx}
-                value={currentPassword}
-                onChangeText={onCurrentPasswordChange}
-                visible={showCurrent}
-                onToggleVisible={onToggleShowCurrent}
-                iconBox={iconBox}
-                contentW={contentW}
-                onFocus={() => scrollFieldIntoView(0)}
-              />
-
-              <Label sx={sx} style={{ marginTop: u(20, sx) }}>
-                New Password
-              </Label>
-              <PasswordRow
-                sx={sx}
-                value={newPassword}
-                onChangeText={onNewPasswordChange}
-                visible={showNew}
-                onToggleVisible={onToggleShowNew}
-                iconBox={iconBox}
-                contentW={contentW}
-                hasError={!!newPasswordError}
-                onFocus={() => scrollFieldIntoView(u(88, sx))}
-              />
-              <PasswordRequirements
-                password={newPassword}
-                errorMessage={newPasswordError || undefined}
-                fontSize={u(12, sx)}
-                marginTop={u(8, sx)}
-              />
-
-              <Label sx={sx} style={{ marginTop: u(20, sx) }}>
-                Confirm Password
-              </Label>
-              <PasswordRow
-                sx={sx}
-                value={confirmPassword}
-                onChangeText={onConfirmPasswordChange}
-                visible={showConfirm}
-                onToggleVisible={onToggleShowConfirm}
-                iconBox={iconBox}
-                contentW={contentW}
-                hasError={!!confirmPasswordError}
-                onFocus={() => scrollFieldIntoView(u(176, sx))}
-              />
-              {confirmPasswordError ? (
-                <Text style={[styles.errorText, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>
-                  {confirmPasswordError}
+                <Text
+                  style={[
+                    styles.heroTitle,
+                    {
+                      marginTop: u(14, sx),
+                      fontSize: u(22, sx),
+                      lineHeight: u(33, sx),
+                    },
+                  ]}
+                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                >
+                  Change Password
                 </Text>
-              ) : null}
 
-              {error ? (
-                <Text style={[styles.errorText, { fontSize: u(13, sx), marginTop: u(10, sx) }]}>
-                  {error}
+                <Text
+                  style={[
+                    styles.subtitle,
+                    {
+                      marginTop: u(6, sx),
+                      fontSize: u(15, sx),
+                      lineHeight: u(20, sx),
+                    },
+                  ]}
+                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                >
+                  Enter your password and choose a new one.
                 </Text>
-              ) : null}
-            </View>
 
-            <View
-              style={{
-                flexDirection: 'row',
-                width: contentW,
-                alignSelf: 'center',
-                justifyContent: 'space-between',
-                marginTop: u(24, sx),
-              }}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Cancel"
-                onPress={onRequestClose}
-                disabled={isUpdating}
-                style={[
-                  styles.cancelBtn,
-                  {
-                    width: btnW,
-                    height: u(55, sx),
-                    borderRadius: u(10, sx),
-                    borderColor: M.cancelBorder,
-                  },
-                ]}
-              >
-                <Text style={[styles.cancelLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>
-                  CANCEL
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Update password"
-                onPress={onUpdate}
-                disabled={isUpdating}
-                style={[
-                  styles.primaryShell,
-                  {
-                    width: btnW,
-                    height: u(55, sx),
-                    borderRadius: u(10, sx),
-                    overflow: 'hidden',
-                    opacity: isUpdating ? 0.7 : 1,
-                  },
-                ]}
-              >
-                <Image
-                  source={ASSETS.ctaBg}
-                  style={StyleSheet.absoluteFillObject}
-                  resizeMode="stretch"
-                  accessibilityIgnoresInvertColors
-                />
-                {isUpdating ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
-                ) : (
-                  <Text style={[styles.primaryLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>
-                    UPDATE
-                  </Text>
-                )}
-              </Pressable>
-            </View>
+                <View style={{ paddingTop: u(18, sx) }}>
+                  <Label sx={sx}>Current Password</Label>
+                  <PasswordRow
+                    sx={sx}
+                    value={currentPassword}
+                    onChangeText={onCurrentPasswordChange}
+                    visible={showCurrent}
+                    onToggleVisible={onToggleShowCurrent}
+                    iconBox={iconBox}
+                    contentW={contentW}
+                    onFocus={() => scrollFieldIntoView(0)}
+                  />
+
+                  <Label sx={sx} style={{ marginTop: u(20, sx) }}>
+                    New Password
+                  </Label>
+                  <PasswordRow
+                    sx={sx}
+                    value={newPassword}
+                    onChangeText={onNewPasswordChange}
+                    visible={showNew}
+                    onToggleVisible={onToggleShowNew}
+                    iconBox={iconBox}
+                    contentW={contentW}
+                    hasError={!!newPasswordError}
+                    onFocus={() => scrollFieldIntoView(u(88, sx))}
+                  />
+                  <PasswordRequirements
+                    password={newPassword}
+                    errorMessage={newPasswordError || undefined}
+                    fontSize={u(12, sx)}
+                    marginTop={u(8, sx)}
+                  />
+
+                  <Label sx={sx} style={{ marginTop: u(20, sx) }}>
+                    Confirm Password
+                  </Label>
+                  <PasswordRow
+                    sx={sx}
+                    value={confirmPassword}
+                    onChangeText={onConfirmPasswordChange}
+                    visible={showConfirm}
+                    onToggleVisible={onToggleShowConfirm}
+                    iconBox={iconBox}
+                    contentW={contentW}
+                    hasError={!!confirmPasswordError}
+                    onFocus={() => scrollFieldIntoView(u(176, sx))}
+                  />
+                  {confirmPasswordError ? (
+                    <Text style={[styles.errorText, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>
+                      {confirmPasswordError}
+                    </Text>
+                  ) : null}
+
+                  {error ? (
+                    <Text style={[styles.errorText, { fontSize: u(13, sx), marginTop: u(10, sx) }]}>
+                      {error}
+                    </Text>
+                  ) : null}
+                </View>
+
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    width: contentW,
+                    alignSelf: 'center',
+                    justifyContent: 'space-between',
+                    marginTop: u(24, sx),
+                  }}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel"
+                    onPress={onRequestClose}
+                    disabled={isUpdating}
+                    style={[
+                      styles.cancelBtn,
+                      {
+                        width: btnW,
+                        height: u(55, sx),
+                        borderRadius: u(10, sx),
+                        borderColor: M.cancelBorder,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.cancelLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>
+                      CANCEL
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Update password"
+                    onPress={onUpdate}
+                    disabled={isUpdating}
+                    style={[
+                      styles.primaryShell,
+                      {
+                        width: btnW,
+                        height: u(55, sx),
+                        borderRadius: u(10, sx),
+                        overflow: 'hidden',
+                        opacity: isUpdating ? 0.7 : 1,
+                      },
+                    ]}
+                  >
+                    <Image
+                      source={ASSETS.ctaBg}
+                      style={StyleSheet.absoluteFillObject}
+                      resizeMode="stretch"
+                      accessibilityIgnoresInvertColors
+                    />
+                    {isUpdating ? (
+                      <ActivityIndicator size="small" color="#ffffff" />
+                    ) : (
+                      <Text style={[styles.primaryLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>
+                        UPDATE
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
               </ScrollView>
             </LinearGradient>
           </View>
@@ -416,7 +408,9 @@ function PasswordRow({
         fieldShadow(),
       ]}
     >
-      <Ionicons name="lock-closed-outline" size={iconBox} color={M.green} />
+      <View style={{ width: iconBox, height: iconBox, alignItems: 'center', justifyContent: 'center' }}>
+        <AUTH_ASSETS.iconLock width={iconBox} height={iconBox} />
+      </View>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -436,19 +430,7 @@ function PasswordRow({
         ]}
         {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
       />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={visible ? 'Hide password' : 'Show password'}
-        hitSlop={10}
-        onPress={onToggleVisible}
-        style={{ padding: u(4, sx) }}
-      >
-        <Ionicons
-          name={visible ? 'eye-off-outline' : 'eye-outline'}
-          size={iconBox}
-          color={M.green}
-        />
-      </Pressable>
+      <EyeToggle sx={sx} active={visible} onPress={onToggleVisible} />
     </View>
   );
 }
@@ -504,14 +486,9 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   heroIconWrap: {
-    backgroundColor: M.iconHalo,
+    alignSelf: 'center',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#04c129',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 4,
   },
   heroTitle: {
     fontFamily: 'Parkinsans_600SemiBold',

@@ -17,6 +17,7 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
+import { AUTH_ASSETS } from '../Auth/authAssets';
 
 /** Figma: Account bottom sheet over Settings — frame Account 101:13957 */
 const FIGMA_W = 428;
@@ -34,8 +35,6 @@ const Q = {
 
 const ASSETS = {
   chevronRight: require('../../assets/images/manage-store-complete/chevron-right.png'),
-  iconChangeEmailTile: require('../../assets/images/account-modal/icon-change-email-tile.png'),
-  iconChangePasswordTile: require('../../assets/images/account-modal/icon-change-password-tile.png'),
 };
 
 function u(n: number, scale: number) {
@@ -69,6 +68,7 @@ export default function AccountModal({
   const sheetH = u(312, sx) + insets.bottom;
 
   const tile = u(40, sx);
+  const rowIcon = u(22, sx);
   const rowH = u(56, sx);
   const rowPadX = u(12, sx);
 
@@ -161,16 +161,11 @@ export default function AccountModal({
               >
                 <View
                   style={[
-                    styles.tileClip,
+                    styles.iconTile,
                     { width: tile, height: tile, borderRadius: u(10, sx) },
                   ]}
                 >
-                  <Image
-                    source={ASSETS.iconChangeEmailTile}
-                    style={{ width: tile, height: tile }}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                  />
+                  <AUTH_ASSETS.iconEnvelope width={rowIcon} height={rowIcon * (21 / 24)} />
                 </View>
                 <Text style={[styles.rowLabel, { marginLeft: u(12, sx), fontSize: u(16, sx), flex: 1 }]}>
                   Change Email
@@ -198,16 +193,11 @@ export default function AccountModal({
               >
                 <View
                   style={[
-                    styles.tileClip,
+                    styles.iconTile,
                     { width: tile, height: tile, borderRadius: u(10, sx) },
                   ]}
                 >
-                  <Image
-                    source={ASSETS.iconChangePasswordTile}
-                    style={{ width: tile, height: tile }}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                  />
+                  <AUTH_ASSETS.iconLock width={rowIcon} height={rowIcon} />
                 </View>
                 <Text style={[styles.rowLabel, { marginLeft: u(12, sx), fontSize: u(16, sx), flex: 1 }]}>
                   Change Password
@@ -268,7 +258,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  tileClip: {
+  iconTile: {
+    backgroundColor: '#f9f9f9',
+    borderWidth: 1,
+    borderColor: 'rgba(218, 218, 218, 0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
     overflow: 'hidden',
   },
   rowLabel: {

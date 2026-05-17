@@ -321,7 +321,7 @@ const BottomBar = ({ state, navigation }: BottomTabBarProps) => {
           {/* Cart count badge */}
           {cartItem.badge ? (
             <View style={styles.fabBadge}>
-              <Text style={styles.badgeText}>{cartItem.badge > 99 ? "99+" : cartItem.badge}</Text>
+              <Text style={styles.fabBadgeText}>{cartItem.badge > 99 ? "99+" : cartItem.badge}</Text>
             </View>
           ) : null}
         </TouchableOpacity>

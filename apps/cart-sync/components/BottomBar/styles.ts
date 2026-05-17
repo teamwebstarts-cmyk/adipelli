@@ -60,6 +60,8 @@ const FIGMA_FAB_SHADOW_IOS = {
 // ─────────────────────────────────────────────────────────────────────────────
 const DARK = "#083B30";
 const GREEN = "#04C129";
+/** Cart count pill on center FAB — Figma accent yellow */
+const BADGE_YELLOW = "#FFC508";
 
 export const styles = StyleSheet.create({
   /** Outer wrapper — transparent, sits flush at device bottom */
@@ -198,15 +200,15 @@ export const styles = StyleSheet.create({
     borderColor: "#FFFFFF",
   },
 
-  /** FAB badge */
+  /** FAB badge — inset on the white disc (not hanging off the edge) */
   fabBadge: {
     position: "absolute",
-    top: -4,
-    right: -4,
+    top: 2,
+    right: 4,
     minWidth: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: "#EF4444",
+    backgroundColor: BADGE_YELLOW,
     paddingHorizontal: 4,
     alignItems: "center",
     justifyContent: "center",
@@ -218,6 +220,14 @@ export const styles = StyleSheet.create({
   badgeText: {
     color: "#FFFFFF",
     fontSize: 9,
+    fontWeight: "700",
+    includeFontPadding: false,
+  },
+
+  fabBadgeText: {
+    color: DARK,
+    fontSize: 9,
+    fontFamily: "Parkinsans_700Bold",
     fontWeight: "700",
     includeFontPadding: false,
   },

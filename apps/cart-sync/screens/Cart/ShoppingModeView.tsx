@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import {
+  BackHandler,
   Image,
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -17,15 +19,15 @@ import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
   HEADER_BAND_SCALE,
+  FIGMA_CART_HEADER_BACK_TOP_GAP_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
   FIGMA_SHOP_CART_HEADER_BAND_PT,
   FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT,
 } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
-import {
-  FigmaNotificationBellGraphic,
-  FigmaShoppingModeProgressStatIcon,
-  FigmaStatTotalItemsIcon,
-} from './shopping-cart/FigmaShoppingCartAssets';
+import { FigmaNotificationBellGraphic } from './shopping-cart/FigmaShoppingCartAssets';
+import ShoppingModeCollectedIcon from '../../assets/images/shoppin mode/collected icons.svg';
+import ShoppingModeProgressIcon from '../../assets/images/shoppin mode/progress.svg';
 
 /** Figma 101:6493 — Shopping Mode (428pt); header band matches Shopping Cart 285pt */
 const FIGMA_HEADER_H = FIGMA_SHOP_CART_HEADER_BAND_PT * HEADER_BAND_SCALE;
@@ -154,19 +156,31 @@ export default function ShoppingModeView({
   const notificationBadgeTop = u(9, sx) - notificationBadgeSize / 2;
   const notificationBadgeFont = u(8, sx);
 
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onBack]);
+
   return (
     <View style={styles.root}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
-            <Image
-              source={ASSETS.headerBgShared}
-              style={{ width: screenW, height: headerImgH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={ASSETS.headerBgShared}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: screenW,
+              height: headerBlockH,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View
             style={[
               styles.headerOverlay,
@@ -178,7 +192,7 @@ export default function ShoppingModeView({
             pointerEvents="box-none"
           >
             <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[styles.headerTopRow, { marginTop: u(8, sx) }]}>
+              <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_GAP_PT, sx) }]}>
                 <Pressable
                   hitSlop={14}
                   accessibilityRole="button"
@@ -195,7 +209,7 @@ export default function ShoppingModeView({
                 </Pressable>
               </View>
 
-              <View style={[styles.heroTitleRow, { marginTop: u(18, sx) }]}>
+              <View style={[styles.heroTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
                 <View style={[styles.heroTextCol, { marginRight: u(12, sx) }]}>
                   <Text
                     style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}
@@ -231,31 +245,31 @@ export default function ShoppingModeView({
                   <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
                     <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
                     {notificationCount > 0 ? (
-                    <View
-                      style={[
-                        styles.bellBadgeOverlay,
-                        {
-                          left: notificationBadgeLeft,
-                          top: notificationBadgeTop,
-                          width: notificationBadgeSize,
-                          height: notificationBadgeSize,
-                        },
-                      ]}
-                    >
-                      <Text
+                      <View
                         style={[
-                          styles.bellBadgeText,
+                          styles.bellBadgeOverlay,
                           {
-                            fontSize: notificationBadgeFont,
-                            lineHeight: notificationBadgeFont,
-                            width: '100%',
-                            ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                            left: notificationBadgeLeft,
+                            top: notificationBadgeTop,
+                            width: notificationBadgeSize,
+                            height: notificationBadgeSize,
                           },
                         ]}
                       >
-                        {notificationCount > 99 ? '99+' : String(notificationCount)}
-                      </Text>
-                    </View>
+                        <Text
+                          style={[
+                            styles.bellBadgeText,
+                            {
+                              fontSize: notificationBadgeFont,
+                              lineHeight: notificationBadgeFont,
+                              width: '100%',
+                              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                            },
+                          ]}
+                        >
+                          {notificationCount > 99 ? '99+' : String(notificationCount)}
+                        </Text>
+                      </View>
                     ) : null}
                   </View>
                 </Pressable>
@@ -299,7 +313,7 @@ export default function ShoppingModeView({
                           },
                         ]}
                       >
-                        <FigmaStatTotalItemsIcon size={Math.round(u(24, sx))} />
+                        <ShoppingModeCollectedIcon width={u(24, sx)} height={u(24, sx)} />
                       </View>
                       <View style={{ flex: 1, justifyContent: 'center' }}>
                         <Text
@@ -364,7 +378,7 @@ export default function ShoppingModeView({
                           },
                         ]}
                       >
-                        <FigmaShoppingModeProgressStatIcon width={u(28, sx)} />
+                        <ShoppingModeProgressIcon width={u(22, sx)} height={u(22, sx)} />
                       </View>
                       <View style={{ flex: 1, justifyContent: 'center' }}>
                         <Text
@@ -423,176 +437,177 @@ export default function ShoppingModeView({
             const notAvailBtn: NotAvailBtnStyle = line.status === 'notAvailable' ? 'solidRed' : 'outlineMuted';
             const showQtyRow = line.status === 'available';
             return (
-            <View
-              key={line.id}
-              style={[
-                styles.productCard,
-                {
-                  width: contentW,
-                  minHeight: showQtyRow ? u(196.1, sx) : u(137.974, sx),
-                  borderRadius: u(10, sx),
-                  marginBottom: idx < items.length - 1 ? u(10.86, sx) : 0,
-                  borderColor: C.cardBorder,
-                  paddingTop: u(15, sx),
-                  paddingHorizontal: cardInsetX,
-                  paddingBottom: u(12, sx),
-                },
-                cardShadow(),
-              ]}
-            >
-              <View style={styles.cardTop}>
-                <View
-                  style={[
-                    styles.thumbWrap,
-                    {
-                      width: u(60, sx),
-                      height: u(60, sx),
-                      borderRadius: u(10, sx),
-                    },
-                  ]}
-                >
-                  <Image
-                    source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
-                    style={{
-                      width: u(46.685, sx),
-                      height: u(46.685, sx),
-                      borderRadius: u(6, sx),
-                    }}
-                    resizeMode="cover"
-                  />
-                </View>
-                <View style={[styles.cardTextCol, { marginLeft: u(10, sx) }]}>
-                  <Text style={[styles.cardTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={2}>
-                    {line.title}
-                  </Text>
-                  <View style={[styles.categoryUnitsRow, { marginTop: u(6, sx), columnGap: u(12, sx) }]}>
-                    <Text
-                      style={[styles.cardSublabel, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}
-                      numberOfLines={1}
-                    >
-                      {line.category}
-                    </Text>
-                    <Text style={[styles.needLine, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
-                      <Text style={styles.needRegular}>Need: </Text>
-                      <Text style={styles.needBold}>{line.needUnits} units</Text>
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              <View style={[styles.availRow, { marginTop: u(12, sx), gap: btnRowGap }]}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Mark available"
-                  onPress={() => onSetAvailable(line.id)}
-                  style={({ pressed }) => [
-                    styles.availHalf,
-                    availStyleDims(availBtn, sx, pressed),
-                  ]}
-                >
-                  <Ionicons
-                    name="checkmark"
-                    size={Math.round(u(16, sx))}
-                    color={availBtn === 'filled' ? '#ffffff' : C.inStock}
-                  />
-                  <Text
-                    style={[
-                      styles.availLabel,
-                      {
-                        fontSize: u(12, sx),
-                        marginLeft: u(6, sx),
-                        color: availBtn === 'filled' ? '#ffffff' : C.primaryText,
-                      },
-                    ]}
-                  >
-                    Available
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Mark not available"
-                  onPress={() => onSetNotAvailable(line.id)}
-                  style={({ pressed }) => [
-                    styles.availHalf,
-                    notAvailStyleDims(notAvailBtn, sx, pressed),
-                  ]}
-                >
-                  <Ionicons
-                    name="close"
-                    size={Math.round(u(16, sx))}
-                    color={notAvailBtn === 'solidRed' ? '#ffffff' : C.muted}
-                  />
-                  <Text
-                    style={[
-                      styles.availLabel,
-                      {
-                        fontSize: u(12, sx),
-                        marginLeft: u(6, sx),
-                        color: notAvailBtn === 'solidRed' ? '#ffffff' : C.muted,
-                      },
-                    ]}
-                  >
-                    Not Available
-                  </Text>
-                </Pressable>
-              </View>
-
-              {showQtyRow && (
-                <>
+              <View
+                key={line.id}
+                style={[
+                  styles.productCard,
+                  {
+                    width: contentW,
+                    minHeight: showQtyRow ? u(196.1, sx) : u(137.974, sx),
+                    borderRadius: u(10, sx),
+                    marginBottom: idx < items.length - 1 ? u(10.86, sx) : 0,
+                    borderColor: C.cardBorder,
+                    paddingTop: u(15, sx),
+                    paddingHorizontal: cardInsetX,
+                    paddingBottom: u(12, sx),
+                  },
+                  cardShadow(),
+                ]}
+              >
+                <View style={styles.cardTop}>
                   <View
                     style={[
-                      styles.hRule,
+                      styles.thumbWrap,
                       {
-                        marginTop: u(14, sx),
-                        width: contentW,
-                        marginLeft: -cardInsetX,
-                        alignSelf: 'flex-start',
+                        width: u(60, sx),
+                        height: u(60, sx),
+                        borderRadius: u(10, sx),
                       },
                     ]}
-                  />
-                  <View style={[styles.modeBottomRow, { marginTop: u(12, sx), minHeight: u(36, sx) }]}>
-                    <View style={styles.modeBottomHalf}>
-                      <View
-                        style={[
-                          styles.qtyShell,
-                          {
-                            width: u(90, sx),
-                            height: u(35, sx),
-                            borderRadius: u(6, sx),
-                          },
-                        ]}
+                  >
+                    <Image
+                      source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
+                      style={{
+                        width: u(46.685, sx),
+                        height: u(46.685, sx),
+                        borderRadius: u(6, sx),
+                      }}
+                      resizeMode="cover"
+                    />
+                  </View>
+                  <View style={[styles.cardTextCol, { marginLeft: u(10, sx) }]}>
+                    <Text style={[styles.cardTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={2}>
+                      {line.title}
+                    </Text>
+                    <View style={[styles.categoryUnitsRow, { marginTop: u(6, sx), columnGap: u(12, sx) }]}>
+                      <Text
+                        style={[styles.cardSublabel, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}
+                        numberOfLines={1}
                       >
-                        <Pressable
-                          style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
-                          accessibilityLabel="Decrease quantity"
-                          hitSlop={6}
-                          onPress={() => onUpdateTakenQuantity(line.id, -1)}
-                        >
-                          <Ionicons name="remove" size={Math.round(u(18, sx))} color="#d32f2f" />
-                        </Pressable>
-                        <Text style={[styles.qtyCenter, { fontSize: u(12, sx) }]}>{line.takenQuantity}</Text>
-                        <Pressable
-                          style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
-                          accessibilityLabel="Increase quantity"
-                          hitSlop={6}
-                          onPress={() => onUpdateTakenQuantity(line.id, 1)}
-                        >
-                          <Ionicons name="add" size={Math.round(u(18, sx))} color={C.inStock} />
-                        </Pressable>
-                      </View>
-                    </View>
-                    <View style={styles.modeBottomVsep} />
-                    <View style={styles.modeBottomHalf}>
-                      <Text style={[styles.modePrice, { fontSize: u(18, sx) }]}>
-                        <Text style={styles.modePriceDollar}>$</Text>
-                        {((line.price ?? 0) * line.takenQuantity).toFixed(2)}
+                        {line.category}
+                      </Text>
+                      <Text style={[styles.needLine, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
+                        <Text style={styles.needRegular}>Need: </Text>
+                        <Text style={styles.needBold}>{line.needUnits} units</Text>
                       </Text>
                     </View>
                   </View>
-                </>
-              )}
-            </View>
-          );})}
+                </View>
+
+                <View style={[styles.availRow, { marginTop: u(12, sx), gap: btnRowGap }]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Mark available"
+                    onPress={() => onSetAvailable(line.id)}
+                    style={({ pressed }) => [
+                      styles.availHalf,
+                      availStyleDims(availBtn, sx, pressed),
+                    ]}
+                  >
+                    <Ionicons
+                      name="checkmark"
+                      size={Math.round(u(16, sx))}
+                      color={availBtn === 'filled' ? '#ffffff' : C.inStock}
+                    />
+                    <Text
+                      style={[
+                        styles.availLabel,
+                        {
+                          fontSize: u(12, sx),
+                          marginLeft: u(6, sx),
+                          color: availBtn === 'filled' ? '#ffffff' : C.primaryText,
+                        },
+                      ]}
+                    >
+                      Available
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Mark not available"
+                    onPress={() => onSetNotAvailable(line.id)}
+                    style={({ pressed }) => [
+                      styles.availHalf,
+                      notAvailStyleDims(notAvailBtn, sx, pressed),
+                    ]}
+                  >
+                    <Ionicons
+                      name="close"
+                      size={Math.round(u(16, sx))}
+                      color={notAvailBtn === 'solidRed' ? '#ffffff' : C.muted}
+                    />
+                    <Text
+                      style={[
+                        styles.availLabel,
+                        {
+                          fontSize: u(12, sx),
+                          marginLeft: u(6, sx),
+                          color: notAvailBtn === 'solidRed' ? '#ffffff' : C.muted,
+                        },
+                      ]}
+                    >
+                      Not Available
+                    </Text>
+                  </Pressable>
+                </View>
+
+                {showQtyRow && (
+                  <>
+                    <View
+                      style={[
+                        styles.hRule,
+                        {
+                          marginTop: u(14, sx),
+                          width: contentW,
+                          marginLeft: -cardInsetX,
+                          alignSelf: 'flex-start',
+                        },
+                      ]}
+                    />
+                    <View style={[styles.modeBottomRow, { marginTop: u(12, sx), minHeight: u(36, sx) }]}>
+                      <View style={styles.modeBottomHalf}>
+                        <View
+                          style={[
+                            styles.qtyShell,
+                            {
+                              width: u(90, sx),
+                              height: u(35, sx),
+                              borderRadius: u(6, sx),
+                            },
+                          ]}
+                        >
+                          <Pressable
+                            style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
+                            accessibilityLabel="Decrease quantity"
+                            hitSlop={6}
+                            onPress={() => onUpdateTakenQuantity(line.id, -1)}
+                          >
+                            <Ionicons name="remove" size={Math.round(u(18, sx))} color="#d32f2f" />
+                          </Pressable>
+                          <Text style={[styles.qtyCenter, { fontSize: u(12, sx) }]}>{line.takenQuantity}</Text>
+                          <Pressable
+                            style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
+                            accessibilityLabel="Increase quantity"
+                            hitSlop={6}
+                            onPress={() => onUpdateTakenQuantity(line.id, 1)}
+                          >
+                            <Ionicons name="add" size={Math.round(u(18, sx))} color={C.inStock} />
+                          </Pressable>
+                        </View>
+                      </View>
+                      <View style={styles.modeBottomVsep} />
+                      <View style={styles.modeBottomHalf}>
+                        <Text style={[styles.modePrice, { fontSize: u(18, sx) }]}>
+                          <Text style={styles.modePriceDollar}>$</Text>
+                          {((line.price ?? 0) * line.takenQuantity).toFixed(2)}
+                        </Text>
+                      </View>
+                    </View>
+                  </>
+                )}
+              </View>
+            );
+          })}
         </View>
       </ScrollView>
 
@@ -682,13 +697,11 @@ function notAvailStyleDims(style: NotAvailBtnStyle, sx: number, pressed: boolean
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.screenBg },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: C.screenBg },
+  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: 'transparent' },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
   headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerImageWell: { overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerStatusFill: { backgroundColor: '#083b30' },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 2,

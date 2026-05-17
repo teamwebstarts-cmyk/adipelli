@@ -1,6 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, FlatList, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions, Image } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useHardwareBackHandler } from '../../hooks/useHardwareBack';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter, Store, ArrowRight, ScanBarcode } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { styles } from "./styles"
@@ -229,6 +230,49 @@ const SelfCartSystem = () => {
       fetchUnreadNotificationCount();
     }, [fetchUnreadNotificationCount])
   );
+
+  const handleCartHardwareBack = useCallback((): boolean => {
+    if (showUpcScanner) {
+      setShowUpcScanner(false);
+      return true;
+    }
+    if (cartFilterVisible) {
+      setCartFilterVisible(false);
+      return true;
+    }
+    if (showCartView) {
+      setShowCartView(false);
+      return true;
+    }
+    if (currentScreen === 'checkout') {
+      setCurrentScreen('shopping');
+      return true;
+    }
+    if (currentScreen === 'shopping') {
+      isInShoppingModeRef.current = false;
+      setCurrentScreen('create');
+      setShowCartView(true);
+      return true;
+    }
+    if (currentScreen === 'create' && user && store && store.verified) {
+      const nav = navigation as { canGoBack?: () => boolean; goBack?: () => void };
+      if (nav.canGoBack?.()) {
+        nav.goBack?.();
+        return true;
+      }
+    }
+    return false;
+  }, [
+    showUpcScanner,
+    cartFilterVisible,
+    showCartView,
+    currentScreen,
+    user,
+    store,
+    navigation,
+  ]);
+
+  useHardwareBackHandler(handleCartHardwareBack);
 
   // Stable handler for search input - updates input immediately, filters after delay
   const handleSearchChange = useCallback((text: string) => {

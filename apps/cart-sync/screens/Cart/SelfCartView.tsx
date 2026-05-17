@@ -1,5 +1,6 @@
-import React, { type ReactNode, useCallback, useMemo } from 'react';
+import React, { type ReactNode, useCallback, useEffect, useMemo } from 'react';
 import {
+  BackHandler,
   FlatList,
   Image,
   Platform,
@@ -189,6 +190,15 @@ export default function SelfCartView({
   React.useEffect(() => {
     setSelectedProductId((prev) => (prev && products.some((p) => p.id === prev) ? prev : null));
   }, [products]);
+
+  useEffect(() => {
+    if (!onBack) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onBack]);
 
   const cardBorderColor = (productId: string, pressed: boolean) =>
     pressed || selectedProductId === productId ? C.cardHighlight : C.cardBorder;

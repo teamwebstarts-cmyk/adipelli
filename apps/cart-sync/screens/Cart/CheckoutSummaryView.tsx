@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BackHandler,
   Image,
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -17,13 +19,22 @@ import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
   HEADER_BAND_SCALE,
+  FIGMA_CART_HEADER_BACK_TOP_GAP_PT,
+  FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT,
-  FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT,
+  FIGMA_SHOP_CART_STAT_CARD_H_PT,
 } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import ReorderConfirmModal from './ReorderConfirmModal';
 import { FigmaNotificationBellGraphic } from './shopping-cart/FigmaShoppingCartAssets';
+
+import AvailableStatIcon from '../../assets/images/shoppin mode/availabe icons.svg';
+import NotAvailableStatIcon from '../../assets/images/shoppin mode/not avaliable.svg';
+import ForgottenStatIcon from '../../assets/images/shoppin mode/forgetten icons.svg';
+import SaveHistoryIcon from '../../assets/images/shoppin mode/save history.svg';
+import ReorderIcon from '../../assets/images/shoppin mode/recorder icosn.svg';
 
 /** Figma 101:6850 — Checkout Summary; 310pt band + 113.164pt mini stat cards */
 const FIGMA_HEADER_H = FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE;
@@ -109,6 +120,18 @@ type Props = {
 
 type MiniStatKind = 'available' | 'not_available' | 'forgotten';
 
+function MiniStatCardIcon({ kind, sx }: { kind: MiniStatKind; sx: number }) {
+  const iconWell = u(35.697, sx);
+  if (kind === 'forgotten') {
+    return <ForgottenStatIcon width={iconWell} height={iconWell} />;
+  }
+  const glyph = u(18, sx);
+  if (kind === 'available') {
+    return <AvailableStatIcon width={glyph} height={glyph * (9 / 12)} />;
+  }
+  return <NotAvailableStatIcon width={glyph} height={glyph} />;
+}
+
 function MiniStatCard({
   kind,
   value,
@@ -136,15 +159,8 @@ function MiniStatCard({
         : (['#ffffff', '#fff5cd'] as const);
   const iconBorder = kind === 'available' ? C.inStock : kind === 'not_available' ? C.notAvailRed : C.forgottenAccent;
   const iconBg = 'rgba(255,255,255,0.9)';
-  const iconWell = u(35.697, sx);
-  const icon =
-    kind === 'available' ? (
-      <Ionicons name="checkmark" size={Math.round(u(18, sx))} color={C.inStock} />
-    ) : kind === 'not_available' ? (
-      <Ionicons name="close" size={Math.round(u(18, sx))} color={C.notAvailRed} />
-    ) : (
-      <Ionicons name="warning" size={Math.round(u(16, sx))} color={C.forgottenAccent} />
-    );
+  const iconWell = u(32, sx);
+  const usesFullArtboard = kind === 'forgotten';
 
   return (
     <View
@@ -157,8 +173,8 @@ function MiniStatCard({
           borderRadius: u(10, sx),
           borderColor: border,
           paddingHorizontal: u(10, sx),
-          paddingTop: u(13, sx),
-          paddingBottom: u(12, sx),
+          paddingTop: u(10, sx),
+          paddingBottom: u(8, sx),
           overflow: 'hidden',
         },
         statMiniShadow(),
@@ -176,9 +192,10 @@ function MiniStatCard({
               borderColor: iconBorder,
               backgroundColor: iconBg,
             },
+            usesFullArtboard && styles.miniStatIconWellArtboard,
           ]}
         >
-          {icon}
+          <MiniStatCardIcon kind={kind} sx={sx} />
         </View>
       </View>
       <Text
@@ -186,8 +203,8 @@ function MiniStatCard({
           styles.miniStatValue,
           {
             fontSize: u(18, sx),
-            lineHeight: u(23, sx),
-            marginTop: u(12, sx),
+            lineHeight: u(22, sx),
+            marginTop: u(8, sx),
           },
         ]}
       >
@@ -198,8 +215,8 @@ function MiniStatCard({
           styles.miniStatLabel,
           {
             fontSize: u(12, sx),
-            lineHeight: u(16, sx),
-            marginTop: u(4, sx),
+            lineHeight: u(15, sx),
+            marginTop: u(2, sx),
           },
         ]}
         numberOfLines={2}
@@ -234,6 +251,15 @@ export default function CheckoutSummaryView({
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const [reorderModalOpen, setReorderModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!reorderModalOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setReorderModalOpen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [reorderModalOpen]);
   const [listDropdownOpen, setListDropdownOpen] = useState(false);
 
   const defaultListFilter = useMemo((): CheckoutSummaryListFilter => {
@@ -269,7 +295,7 @@ export default function CheckoutSummaryView({
   const headerImgH = u(FIGMA_HEADER_H, sx);
   const headerBlockH = insets.top + headerImgH;
   const headerOverlayBottomPad = u(FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT, sx);
-  const miniStatCardMinH = u(FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT, sx);
+  const miniStatCardMinH = u(FIGMA_SHOP_CART_STAT_CARD_H_PT, sx);
   const backIconH = u(15, sx);
   const bodyGradH = screenW * (960 / 428);
   const navInset = bottomNavContentInset(sx, insets.bottom);
@@ -283,19 +309,25 @@ export default function CheckoutSummaryView({
   const notificationBadgeTop = u(9, sx) - notificationBadgeSize / 2;
   const notificationBadgeFont = u(8, sx);
 
+  const btnIconSize = u(20, sx);
+
   return (
     <View style={styles.root}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBlockH }]}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
-            <Image
-              source={ASSETS.headerBgShared}
-              style={{ width: screenW, height: headerImgH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+        <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
+          <Image
+            source={ASSETS.headerBgShared}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: screenW,
+              height: headerBlockH,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View
             style={[
               styles.headerOverlay,
@@ -307,80 +339,87 @@ export default function CheckoutSummaryView({
             pointerEvents="box-none"
           >
             <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
-                <Pressable
-                  hitSlop={14}
-                  accessibilityRole="button"
-                  accessibilityLabel="Go back"
-                  onPress={onBack}
-                  style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-                >
-                  <Image
-                    source={ASSETS.backChevron}
-                    style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
-                </Pressable>
-              </View>
-
-              <View style={[styles.heroTitleRow, { marginTop: u(6, sx) }]}>
-                <View style={[styles.heroTextCol, { marginRight: u(12, sx) }]}>
-                  <Text
-                    style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}
-                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              <View style={styles.headerChromeTop}>
+                <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_GAP_PT, sx) }]}>
+                  <Pressable
+                    hitSlop={14}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
+                    onPress={onBack}
+                    style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
                   >
-                    Checkout Summary
-                  </Text>
-                  <Text style={[styles.subtitleSingle, { fontSize: u(14, sx), lineHeight: u(25, sx), marginTop: u(4, sx) }]}>
-                    Check all your products
-                  </Text>
+                    <Image
+                      source={ASSETS.backChevron}
+                      style={{ height: backIconH, aspectRatio: 23 / 18 }}
+                      resizeMode="contain"
+                      accessibilityIgnoresInvertColors
+                    />
+                  </Pressable>
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    notificationCount > 0
-                      ? `Notifications, ${notificationCount} new`
-                      : 'Notifications'
-                  }
-                  style={[styles.bellHit, { marginTop: u(4, sx) }]}
-                  hitSlop={6}
-                  onPress={onPressNotifications}
-                >
-                  <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
-                    <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
-                    {notificationCount > 0 ? (
-                    <View
-                      style={[
-                        styles.bellBadgeOverlay,
-                        {
-                          left: notificationBadgeLeft,
-                          top: notificationBadgeTop,
-                          width: notificationBadgeSize,
-                          height: notificationBadgeSize,
-                        },
-                      ]}
+
+                <View style={[styles.heroTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
+                  <View style={[styles.heroTextCol, { marginRight: u(12, sx) }]}>
+                    <Text
+                      style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}
+                      {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                     >
-                      <Text
-                        style={[
-                          styles.bellBadgeText,
-                          {
-                            fontSize: notificationBadgeFont,
-                            lineHeight: notificationBadgeFont,
-                            width: '100%',
-                            ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-                          },
-                        ]}
-                      >
-                        {notificationCount > 99 ? '99+' : String(notificationCount)}
-                      </Text>
-                    </View>
-                    ) : null}
+                      Checkout Summary
+                    </Text>
+                    <Text style={[styles.subtitleSingle, { fontSize: u(14, sx), lineHeight: u(25, sx), marginTop: u(4, sx) }]}>
+                      Check all your products
+                    </Text>
                   </View>
-                </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      notificationCount > 0
+                        ? `Notifications, ${notificationCount} new`
+                        : 'Notifications'
+                    }
+                    style={[styles.bellHit, { marginTop: u(4, sx) }]}
+                    hitSlop={6}
+                    onPress={onPressNotifications}
+                  >
+                    <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
+                      <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
+                      {notificationCount > 0 ? (
+                        <View
+                          style={[
+                            styles.bellBadgeOverlay,
+                            {
+                              left: notificationBadgeLeft,
+                              top: notificationBadgeTop,
+                              width: notificationBadgeSize,
+                              height: notificationBadgeSize,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.bellBadgeText,
+                              {
+                                fontSize: notificationBadgeFont,
+                                lineHeight: notificationBadgeFont,
+                                width: '100%',
+                                ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                              },
+                            ]}
+                          >
+                            {notificationCount > 99 ? '99+' : String(notificationCount)}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </Pressable>
+                </View>
               </View>
 
-              <View style={[styles.miniStatsRow, { marginTop: u(16, sx), gap: u(8, sx) }]}>
+              <View
+                style={[
+                  styles.miniStatsRow,
+                  { marginTop: u(FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT, sx), gap: u(8, sx) },
+                ]}
+              >
                 <MiniStatCard kind="available" value={String(availableCount)} label="Available" sx={sx} minHeight={miniStatCardMinH} />
                 <MiniStatCard
                   kind="not_available"
@@ -626,7 +665,7 @@ export default function CheckoutSummaryView({
               },
             ]}
           >
-            <Ionicons name="cube-outline" size={Math.round(u(20, sx))} color={C.headerGreen} style={{ marginRight: u(8, sx) }} />
+            <ReorderIcon width={btnIconSize} height={btnIconSize} style={{ marginRight: u(8, sx) }} />
             <Text
               style={[
                 styles.reorderLabel,
@@ -664,10 +703,9 @@ export default function CheckoutSummaryView({
               resizeMode="stretch"
               accessibilityIgnoresInvertColors
             />
-            <Ionicons
-              name="cart-outline"
-              size={Math.round(u(20, sx))}
-              color="#ffffff"
+            <SaveHistoryIcon
+              width={btnIconSize}
+              height={btnIconSize}
               style={{ marginRight: u(8, sx), zIndex: 1 }}
             />
             <Text
@@ -700,20 +738,19 @@ export default function CheckoutSummaryView({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.screenBg },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: C.screenBg },
+  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: 'transparent' },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
   headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerImageWell: { overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerStatusFill: { backgroundColor: '#083b30' },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 2,
     flexDirection: 'column',
-    justifyContent: 'flex-end',
+    justifyContent: 'flex-start',
   },
-  headerInner: { width: '100%' },
+  headerInner: { width: '100%', flex: 1, justifyContent: 'space-between' },
+  headerChromeTop: { width: '100%' },
   headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   backHit: { paddingVertical: 4, paddingRight: 12 },
   bellHit: { position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
@@ -742,6 +779,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+  },
+  miniStatIconWellArtboard: {
+    borderWidth: 0,
+    backgroundColor: 'transparent',
   },
   sectionTitle: { fontFamily: 'Parkinsans_600SemiBold', color: C.primaryText },
   dropdownTrigger: {

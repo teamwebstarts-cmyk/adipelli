@@ -1301,7 +1301,6 @@ export default function SellerDashboard() {
         onRequestClose={() => setMarginModalVisible(false)}
       >
         <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
-          <StatusBar barStyle="light-content" backgroundColor="#083b30" />
           <MarginProfitFigmaScreen
             onBack={() => setMarginModalVisible(false)}
             formatUsd={formatUsd}

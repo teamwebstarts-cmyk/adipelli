@@ -7,6 +7,7 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -35,6 +36,10 @@ import OutOfStockSvg from '../../assets/images/dashboard/out of stuck icons.svg'
 import ProductCartSvg from '../../assets/images/dashboard/prodct cart icons.svg';
 import ProductAddSvg from '../../assets/images/dashboard/proect add ions of deadhin.svg';
 import TotalInventorySvg from '../../assets/images/dashboard/total invernety icons.svg';
+import PotentialProfitIcon from '../../assets/images/margin and profit/potential profit icons.svg';
+import StockValueIcon from '../../assets/images/margin and profit/stock value.svg';
+import TotalSkuIcon from '../../assets/images/margin and profit/total sku icons.svg';
+import TotalUnitsIcon from '../../assets/images/margin and profit/total units icon.svg';
 
 const HEADER_BG = dashboardFigmaImages.headerBg;
 const BODY_GRAD = dashboardFigmaImages.bodyGradientBg;
@@ -52,7 +57,8 @@ const FIGMA_PAGER_BAR_W = 33;
 const FIGMA_PAGER_H = 6;
 const FIGMA_PAGER_GAP = 6;
 
-const HEADER_BAND_PT = 152;
+/** Title + subtitle + yellow accent (Margin & Profit modal header). */
+const FIGMA_MARGIN_HEADER_BAND_PT = 218;
 const HEADER_BACK_MARGIN_LEFT_PT = 4;
 
 type BannerItem = { id: string; imageUrl: string; link?: string };
@@ -264,30 +270,30 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                 </Text>
               </View>
 
-                <Pressable
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel="Notifications"
-                  style={{ marginLeft: u(6, sx) }}
-                  onPress={onPressNotifications}
-                >
-                  <View style={{ width: bellW, height: bellH, justifyContent: 'center', alignItems: 'center' }}>
-                    <Image source={BELL_IMG} style={{ width: bellW, height: bellH }} resizeMode="contain" accessibilityIgnoresInvertColors />
-                    {unreadNotificationCount > 0 ? (
-                      <View
-                        style={[
-                          styles.bellBadge,
-                          { top: u(1, sx), right: u(1, sx), minWidth: u(16, sx), height: u(16, sx) },
-                        ]}
-                      >
-                        <Text style={[styles.bellBadgeText, { fontSize: u(9, sx) }]}>
-                          {unreadNotificationCount > 99 ? '99+' : String(unreadNotificationCount)}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                </Pressable>
-              </View>
+              <Pressable
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Notifications"
+                style={{ marginLeft: u(6, sx) }}
+                onPress={onPressNotifications}
+              >
+                <View style={{ width: bellW, height: bellH, justifyContent: 'center', alignItems: 'center' }}>
+                  <Image source={BELL_IMG} style={{ width: bellW, height: bellH }} resizeMode="contain" accessibilityIgnoresInvertColors />
+                  {unreadNotificationCount > 0 ? (
+                    <View
+                      style={[
+                        styles.bellBadge,
+                        { top: u(1, sx), right: u(1, sx), minWidth: u(16, sx), height: u(16, sx) },
+                      ]}
+                    >
+                      <Text style={[styles.bellBadgeText, { fontSize: u(9, sx) }]}>
+                        {unreadNotificationCount > 99 ? '99+' : String(unreadNotificationCount)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              </Pressable>
+            </View>
 
             <View
               style={[
@@ -788,7 +794,8 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
 
   const contentW = u(385, sx);
   const contentInsetX = (screenW - contentW) / 2;
-  const headerBottom = insets.top + HEADER_BAND_PT;
+  const headerImgH = u(FIGMA_MARGIN_HEADER_BAND_PT, sx);
+  const headerBlockH = insets.top + headerImgH;
   const bodyGradH = screenW * (1040 / 428);
   const backIconH = u(15, sx);
   const glanceCardH = u(74.659, sx);
@@ -800,12 +807,15 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
 
   return (
     <View style={[mStyles.root, { backgroundColor: C.screenBg }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[mStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[mStyles.headerBlock, { height: headerBottom }]}>
-          <View style={[mStyles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[mStyles.headerImageWell, { width: screenW, height: HEADER_BAND_PT }]}>
-            <Image source={HEADER_BG} style={{ width: screenW, height: HEADER_BAND_PT }} resizeMode="stretch" accessibilityIgnoresInvertColors />
-          </View>
+        <View style={[mStyles.headerBlock, { height: headerBlockH, width: screenW }]}>
+          <Image
+            source={HEADER_BG}
+            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerBlockH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View style={[mStyles.headerOverlay, { paddingTop: insets.top, paddingBottom: 0 }]} pointerEvents="box-none">
             <View style={[mStyles.headerOverlayColumn, { paddingHorizontal: u(21.38, sx) }]}>
               <Pressable
@@ -889,9 +899,7 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
 
               <View style={[mStyles.glanceCard, { width: contentW, minHeight: glanceCardH, borderRadius: u(10, sx), borderColor: 'rgba(4, 193, 41, 0.2)', paddingHorizontal: u(15, sx), paddingVertical: u(14, sx) }, cardShadowStrong()]}>
                 <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View style={[mStyles.iconWellGreen, { width: iconBox, height: iconBox, borderRadius: u(10, sx) }]}>
-                    <Ionicons name="cash-outline" size={u(26, sx)} color={C.linkGreen} />
-                  </View>
+                  <PotentialProfitIcon width={iconBox} height={iconBox} />
                   <View style={{ flex: 1, marginLeft: u(12, sx) }}>
                     <Text style={[mStyles.labelUpperGreen, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Potential Profit</Text>
                     <Text style={[mStyles.captionDark, { fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: C.primaryText }]}>
@@ -922,9 +930,7 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
               <View style={[mStyles.stockCard, { width: contentW, borderRadius: u(10, sx), borderColor: '#ebebeb', overflow: 'hidden' }, cardShadowStrong()]}>
                 <View style={[mStyles.stockBanner, { height: stockBannerH, paddingHorizontal: u(16, sx), paddingVertical: u(12, sx) }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <View style={[mStyles.iconWellGreenSoft, { width: iconBox, height: iconBox, borderRadius: u(10, sx) }]}>
-                      <Ionicons name="stats-chart-outline" size={u(24, sx)} color={C.linkGreen} />
-                    </View>
+                    <StockValueIcon width={iconBox} height={iconBox} />
                     <View style={{ flex: 1, marginLeft: u(12, sx) }}>
                       <Text style={[mStyles.stockTitle, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Stock Value</Text>
                       <Text style={{ fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(2, sx), color: '#9f9e9e' }}>Cost vs selling across your catalog</Text>
@@ -949,7 +955,7 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
                   height={countsTileH}
                   borderColor={C.statBorderInv}
                   gradientColors={['#ffffff', '#e3f8e6']}
-                  icon={<TotalInventorySvg width={u(26, sx)} height={u(26, sx)} />}
+                  icon={<TotalSkuIcon width={u(26, sx)} height={u(26, sx)} />}
                   value={p.totalSku}
                   label="Total SKU"
                 />
@@ -960,7 +966,7 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
                   borderColor={C.statBorderStock}
                   gradientColors={['#ffffff', '#fff5cd']}
                   iconBorderColor={C.accentYellow}
-                  icon={<OutOfStockSvg width={u(26, sx)} height={u(26, sx)} />}
+                  icon={<TotalUnitsIcon width={u(26, sx)} height={u(26, sx)} />}
                   value={p.totalUnits}
                   label="Total Units"
                 />
@@ -1098,9 +1104,7 @@ const mStyles = StyleSheet.create({
   stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: C.screenBg },
   scroll: { flex: 1 },
   decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
-  headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerImageWell: { overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerStatusFill: { backgroundColor: '#083b30' },
+  headerBlock: { zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
   headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, justifyContent: 'flex-end' },
   /** Title block above the yellow accent; accent sits flush on the bottom of the green header. */
   headerOverlayColumn: { width: '100%' },

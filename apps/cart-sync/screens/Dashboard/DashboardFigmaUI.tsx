@@ -58,7 +58,7 @@ const FIGMA_PAGER_H = 6;
 const FIGMA_PAGER_GAP = 6;
 
 /** Title + subtitle + yellow accent (Margin & Profit modal header). */
-const FIGMA_MARGIN_HEADER_BAND_PT = 218;
+const FIGMA_MARGIN_HEADER_BAND_PT = 160;
 const HEADER_BACK_MARGIN_LEFT_PT = 4;
 
 type BannerItem = { id: string; imageUrl: string; link?: string };

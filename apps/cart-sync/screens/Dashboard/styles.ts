@@ -240,7 +240,7 @@ export const styles = StyleSheet.create({
     shadowRadius: 6,
     elevation: 4,
   },
- 
+
   section: {
     marginBottom: isSmallScreen ? 10 : 12,
     marginTop: isSmallScreen ? 10 : 12,
@@ -1100,7 +1100,7 @@ export const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#10B981',
   },
-  
+
   viewAllButtonText: {
     fontSize: 12,
     fontWeight: '700',

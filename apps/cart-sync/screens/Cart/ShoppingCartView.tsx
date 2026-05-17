@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import {
+  BackHandler,
   Image,
   Platform,
   Pressable,
@@ -24,6 +25,8 @@ import {
 import {
   HEADER_BAND_SCALE,
   HEADER_BACK_MARGIN_LEFT_PT,
+  FIGMA_CART_HEADER_BACK_TOP_GAP_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
   FIGMA_SHOP_CART_HEADER_BAND_PT,
   FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT,
 } from '../constants/screenHeader';
@@ -34,6 +37,31 @@ import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
  */
 const FIGMA_HEADER_H = FIGMA_SHOP_CART_HEADER_BAND_PT * HEADER_BAND_SCALE;
 const FIGMA_W = 428;
+
+/** Figma 101:6377 — primary button / selected chip gradient */
+const FIGMA_BTN_GRADIENT_ANGLE_DEG = 73.0202884036862;
+const FIGMA_BTN_GRADIENT_COLORS = ['#083b30', '#ffc508'] as const;
+const FIGMA_BTN_GRADIENT_LOCATIONS = [0.394, 1] as const;
+
+function figmaBtnGradientPoints() {
+  const rad = ((FIGMA_BTN_GRADIENT_ANGLE_DEG - 90) * Math.PI) / 180;
+  return {
+    start: { x: 0.5 - Math.cos(rad) * 0.5, y: 0.5 - Math.sin(rad) * 0.5 },
+    end: { x: 0.5 + Math.cos(rad) * 0.5, y: 0.5 + Math.sin(rad) * 0.5 },
+  };
+}
+
+const FIGMA_BTN_GRADIENT = {
+  colors: [...FIGMA_BTN_GRADIENT_COLORS],
+  locations: [...FIGMA_BTN_GRADIENT_LOCATIONS],
+  ...figmaBtnGradientPoints(),
+};
+
+/** Figma 101:6385 — cart line card bottom grid (385pt card) */
+const FIGMA_CARD_COL_QTY_W_PT = 117;
+const FIGMA_CARD_COL_PRICE_W_PT = 185;
+const FIGMA_CARD_COL_DELETE_W_PT = 83;
+const FIGMA_CARD_BOTTOM_H_PT = 63.69;
 
 const C = {
   headerGreen: '#083b30',
@@ -162,9 +190,10 @@ function CartCategoryChip({
     >
       {selected ? (
         <LinearGradient
-          colors={['#083b30', '#ffc508']}
-          start={{ x: 0.12, y: 1 }}
-          end={{ x: 0.92, y: 0.08 }}
+          colors={FIGMA_BTN_GRADIENT.colors}
+          locations={FIGMA_BTN_GRADIENT.locations}
+          start={FIGMA_BTN_GRADIENT.start}
+          end={FIGMA_BTN_GRADIENT.end}
           style={box}
         >
           {text}
@@ -236,13 +265,24 @@ export default function ShoppingCartView({
   const statCardPadX = u(14.82, sx);
   const cardInsetX = u(15.26, sx);
   const footerReserve = u(168, sx);
-  const cardBottomSepH = u(36, sx);
+  const cardBottomH = u(FIGMA_CARD_BOTTOM_H_PT, sx);
+  const cardColQtyW = u(FIGMA_CARD_COL_QTY_W_PT, sx);
+  const cardColPriceW = u(FIGMA_CARD_COL_PRICE_W_PT, sx);
+  const cardColDeleteW = u(FIGMA_CARD_COL_DELETE_W_PT, sx);
   const cartDeleteIconSize = Math.round(u(22, sx));
   /** Figma notification SVG viewBox 52×51 — badge circle cx=43 cy=9 r=8 */
   const notificationBadgeSize = u(16, sx);
   const notificationBadgeLeft = u(43, sx) - notificationBadgeSize / 2;
   const notificationBadgeTop = u(9, sx) - notificationBadgeSize / 2;
   const notificationBadgeFont = u(8, sx);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onBack]);
 
   return (
     <View style={styles.root}>
@@ -272,7 +312,7 @@ export default function ShoppingCartView({
             pointerEvents="box-none"
           >
             <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[styles.headerTopRow, { marginTop: u(8, sx) }]}>
+              <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_GAP_PT, sx) }]}>
                 <Pressable
                   hitSlop={14}
                   accessibilityRole="button"
@@ -289,7 +329,7 @@ export default function ShoppingCartView({
                 </Pressable>
               </View>
 
-              <View style={[styles.heroTitleRow, { marginTop: u(18, sx) }]}>
+              <View style={[styles.heroTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
                 <View style={[styles.heroTextCol, { marginRight: u(12, sx) }]}>
                   <Text
                     style={[
@@ -518,8 +558,17 @@ export default function ShoppingCartView({
           />
         </View>
 
-        {/* Figma: chips top ~305.76 → ~20.76pt below 285pt band */}
-        <View style={[styles.chipRow, { paddingHorizontal: insetX, marginTop: u(20.76, sx), gap: u(10, sx) }]}>
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={[styles.chipScroll, { marginTop: u(20.76, sx) }]}
+          contentContainerStyle={[
+            styles.chipScrollContent,
+            { paddingHorizontal: insetX, gap: u(10, sx) },
+          ]}
+        >
           {categories.map((cat) => (
             <CartCategoryChip
               key={cat}
@@ -531,7 +580,7 @@ export default function ShoppingCartView({
               labelTransform={cat === 'All' ? 'uppercase' : 'capitalize'}
             />
           ))}
-        </View>
+        </ScrollView>
 
         <View style={{ paddingHorizontal: insetX, marginTop: u(20.27, sx) }}>
           {items.map((line, idx) => (
@@ -545,56 +594,63 @@ export default function ShoppingCartView({
                   borderRadius: u(10, sx),
                   marginBottom: idx < items.length - 1 ? u(10.86, sx) : 0,
                   borderColor: C.cardBorder,
-                  paddingTop: u(15, sx),
-                  paddingHorizontal: cardInsetX,
-                  paddingBottom: u(12, sx),
                 },
                 cardShadow(),
               ]}
             >
-              <View style={styles.cardTop}>
+              <View
+                style={{
+                  paddingTop: u(15, sx),
+                  paddingHorizontal: cardInsetX,
+                  paddingBottom: u(14, sx),
+                }}
+              >
+                <View style={styles.cardTop}>
+                  <View
+                    style={[
+                      styles.thumbWrap,
+                      {
+                        width: u(60, sx),
+                        height: u(60, sx),
+                        borderRadius: u(10, sx),
+                      },
+                    ]}
+                  >
+                    <Image
+                      source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
+                      style={{
+                        width: u(46.685, sx),
+                        height: u(46.685, sx),
+                        borderRadius: u(6, sx),
+                      }}
+                      resizeMode="cover"
+                    />
+                  </View>
+                  <View style={[styles.cardTextCol, { marginLeft: u(10, sx) }]}>
+                    <Text
+                      style={[styles.cardTitle, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}
+                      numberOfLines={2}
+                    >
+                      {line.title}
+                    </Text>
+                    <Text style={[styles.cardSublabel, { fontSize: u(12, sx), marginTop: u(6, sx) }]}>
+                      {line.category}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+              <View style={styles.hRule} />
+              <View style={[styles.cardBottomRow, { height: cardBottomH }]}>
                 <View
                   style={[
-                    styles.thumbWrap,
+                    styles.cardBottomCol,
                     {
-                      width: u(60, sx),
-                      height: u(60, sx),
-                      borderRadius: u(10, sx),
+                      width: cardColQtyW,
+                      borderRightWidth: 1,
+                      borderRightColor: C.qtyBorder,
                     },
                   ]}
                 >
-                  <Image
-                    source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
-                    style={{
-                      width: u(46.685, sx),
-                      height: u(46.685, sx),
-                      borderRadius: u(6, sx),
-                    }}
-                    resizeMode="cover"
-                  />
-                </View>
-                <View style={[styles.cardTextCol, { marginLeft: u(10, sx) }]}>
-                  <Text style={[styles.cardTitle, { fontSize: u(14, sx), lineHeight: u(18, sx) }]} numberOfLines={2}>
-                    {line.title}
-                  </Text>
-                  <Text style={[styles.cardSublabel, { fontSize: u(12, sx), marginTop: u(6, sx) }]}>
-                    {line.category}
-                  </Text>
-                </View>
-              </View>
-              <View
-                style={[
-                  styles.hRule,
-                  {
-                    marginTop: u(12, sx),
-                    width: contentW,
-                    marginLeft: -cardInsetX,
-                    alignSelf: 'flex-start',
-                  },
-                ]}
-              />
-              <View style={[styles.cardBottomRow, { marginTop: u(10, sx), minHeight: cardBottomSepH }]}>
-                <View style={styles.cardBottomCell}>
                   <View
                     style={[
                       styles.qtyShell,
@@ -624,15 +680,22 @@ export default function ShoppingCartView({
                     </Pressable>
                   </View>
                 </View>
-                <View style={styles.cardBottomVsep} />
-                <View style={styles.cardBottomCell}>
-                  <Text style={[styles.priceText, { fontSize: u(18, sx) }]}>
+                <View
+                  style={[
+                    styles.cardBottomCol,
+                    {
+                      width: cardColPriceW,
+                      borderRightWidth: 1,
+                      borderRightColor: C.qtyBorder,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.priceText, { fontSize: u(18, sx), lineHeight: u(33, sx) }]}>
                     <Text style={styles.priceDollar}>$</Text>
                     {((line.price ?? 0) * line.quantity).toFixed(2)}
                   </Text>
                 </View>
-                <View style={styles.cardBottomVsep} />
-                <View style={styles.cardBottomCell}>
+                <View style={[styles.cardBottomCol, { width: cardColDeleteW }]}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Remove item"
@@ -670,13 +733,14 @@ export default function ShoppingCartView({
             accessibilityRole="button"
             accessibilityLabel="Start shopping"
             onPress={() => onStartShopping?.()}
-            style={[
+            style={({ pressed }) => [
               styles.ctaGradient,
               {
                 width: '100%',
                 height: '100%',
                 borderRadius: u(10, sx),
                 overflow: 'hidden',
+                opacity: pressed ? 0.88 : 1,
               },
             ]}
           >
@@ -829,10 +893,12 @@ const styles = StyleSheet.create({
     fontFamily: 'Parkinsans_400Regular',
     textTransform: 'capitalize',
   },
-  chipRow: {
+  chipScroll: {
+    flexGrow: 0,
+  },
+  chipScrollContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
   },
   chipLabel: {
     fontFamily: 'Parkinsans_400Regular',
@@ -840,6 +906,7 @@ const styles = StyleSheet.create({
   productCard: {
     backgroundColor: C.screenBg,
     borderWidth: 1,
+    overflow: 'hidden',
   },
   cardTop: {
     flexDirection: 'row',
@@ -866,26 +933,18 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   hRule: {
-    height: StyleSheet.hairlineWidth * 2,
-    backgroundColor: C.qtyBorder,
+    height: 1,
+    backgroundColor: C.cardBorder,
   },
   cardBottomRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
     width: '100%',
   },
-  cardBottomCell: {
-    flex: 1,
+  cardBottomCol: {
     alignItems: 'center',
     justifyContent: 'center',
-    minWidth: 0,
-    flexDirection: 'row',
-  },
-  cardBottomVsep: {
-    width: 1,
-    flexShrink: 0,
     alignSelf: 'stretch',
-    backgroundColor: C.qtyBorder,
   },
   qtyShell: {
     flexDirection: 'row',

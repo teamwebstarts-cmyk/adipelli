@@ -21,7 +21,8 @@ export const FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT =
  */
 export const FIGMA_SHOP_CART_HEADER_BAND_PT = 285;
 const FIGMA_SHOP_CART_STATS_TOP_PT = 179.23;
-const FIGMA_SHOP_CART_STAT_CARD_H_PT = 85;
+/** Shared stat tile height — Shopping Cart, Shopping Mode, Checkout Summary header. */
+export const FIGMA_SHOP_CART_STAT_CARD_H_PT = 85;
 export const FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT =
   (FIGMA_SHOP_CART_HEADER_BAND_PT - FIGMA_SHOP_CART_STATS_TOP_PT - FIGMA_SHOP_CART_STAT_CARD_H_PT) *
   HEADER_BAND_SCALE;
@@ -31,12 +32,16 @@ export const FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT =
  */
 export const FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT = 310;
 const FIGMA_CHECKOUT_SUMMARY_STATS_TOP_PT = 178.42;
-export const FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT = 113.164;
+/** Align with shopping cart stat tiles so header chrome (back/title) stays fixed. */
+export const FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT = FIGMA_SHOP_CART_STAT_CARD_H_PT;
 export const FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT =
   (FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT -
     FIGMA_CHECKOUT_SUMMARY_STATS_TOP_PT -
     FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT) *
   HEADER_BAND_SCALE;
+
+/** Gap above checkout header stat row — matches shopping cart stats row. */
+export const FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT = 18;
 
 /**
  * Receipt Scan (101:12668): shorter green band 192pt; title + subtitle only.
@@ -46,3 +51,7 @@ export const FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT = 24 * HEADER_BAND_SCALE;
 
 /** Small inset from `headerInner` left padding so the chevron doesn’t hug the edge. */
 export const HEADER_BACK_MARGIN_LEFT_PT = 4;
+
+/** Shopping Cart / Shopping Mode / Checkout — back row below safe area, then title. */
+export const FIGMA_CART_HEADER_BACK_TOP_GAP_PT = 12;
+export const FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT = 10;

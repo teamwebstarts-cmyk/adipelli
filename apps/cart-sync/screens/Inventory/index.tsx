@@ -3995,10 +3995,8 @@ const InventoryManagement = () => {
     };
 
     return (
-      <View style={styles.app}>
-        <View style={styles.container}>
-          <StatusBar barStyle="light-content" backgroundColor="#083b30" />
-
+      <View style={[styles.app, { backgroundColor: '#ffffff' }]}>
+        <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
           <ProductDetailsFigmaView
             onBack={handleDetailBack}
             onFlag={() => setReportIssueVisible(true)}

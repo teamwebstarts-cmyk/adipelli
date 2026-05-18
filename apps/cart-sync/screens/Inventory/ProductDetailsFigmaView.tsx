@@ -5,16 +5,21 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
+import {
+  ProductDetailFlagIcon,
+  ProductDetailInStockIcon,
+  FIGMA_PRODUCT_DETAIL_FLAG_H_PT,
+  FIGMA_PRODUCT_DETAIL_FLAG_W_PT,
+} from './productDetailsSvgAssets';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
@@ -26,8 +31,6 @@ import {
 const FIGMA_W = 428;
 const FIGMA_HEADER_IMG_H_PT = FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE;
 const FIGMA_AFTER_HEADLINE_GAP_TO_SECTION_PT = 58;
-const FIGMA_PRODUCT_DETAILS_FLAG_W_PT = 22.25927734375;
-const FIGMA_PRODUCT_DETAILS_FLAG_H_PT = 29.676292419433594;
 
 const C = {
   screenBg: '#ffffff',
@@ -58,6 +61,8 @@ type Props = {
   onBack: () => void;
   onFlag?: () => void;
   product: ProductDetailsFigmaPayload;
+  /** Inventory status label beside category (e.g. In Stock). */
+  stockStatus?: string;
   children?: React.ReactNode;
 };
 
@@ -121,18 +126,18 @@ function InfoCellsRow({
   );
 }
 
-export default function ProductDetailsFigmaView({ onBack, onFlag, product, children }: Props) {
+export default function ProductDetailsFigmaView({ onBack, onFlag, product, stockStatus, children }: Props) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
 
   const insetX = u(22.03, sx);
-  const flagOutlineSizePx = Math.max(1, Math.round(u(FIGMA_PRODUCT_DETAILS_FLAG_H_PT, sx)));
-  const flagHitMinW = u(FIGMA_PRODUCT_DETAILS_FLAG_W_PT, sx);
-  const flagHitMinH = u(FIGMA_PRODUCT_DETAILS_FLAG_H_PT, sx);
+  const flagW = u(FIGMA_PRODUCT_DETAIL_FLAG_W_PT, sx);
+  const flagH = u(FIGMA_PRODUCT_DETAIL_FLAG_H_PT, sx);
   const heroH = u(FIGMA_HEADER_IMG_H_PT, sx);
   const accentH = u(3, sx);
-  const stickyUnderlayH = insets.top + heroH + accentH;
+  const headerBlockH = insets.top + heroH;
+  const stickyUnderlayH = headerBlockH + accentH;
   const scrollLeadAfterChrome = u(14, sx);
   const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
   const contentW = u(385, sx);
@@ -157,32 +162,21 @@ export default function ProductDetailsFigmaView({ onBack, onFlag, product, child
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={{ height: insets.top + heroH }}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: heroH }]}>
-            <Image
-              source={ASSETS.headerBg}
-              style={{ width: screenW, height: heroH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(8,59,48,0.22)', 'rgba(8,59,48,0)']}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
+        <View style={[styles.headerBlock, { height: headerBlockH }]}>
+          <Image
+            source={ASSETS.headerBg}
             style={{
               position: 'absolute',
+              top: 0,
               left: 0,
-              right: 0,
-              top: insets.top,
-              height: Math.max(0, heroH - insets.top * 0.3),
-              zIndex: 1,
+              width: screenW,
+              height: headerBlockH,
             }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
           />
-
           <View
             pointerEvents="box-none"
             style={[
@@ -236,14 +230,14 @@ export default function ProductDetailsFigmaView({ onBack, onFlag, product, child
                       styles.flagHit,
                       {
                         marginRight: u(HEADER_BACK_MARGIN_LEFT_PT, sx),
-                        minWidth: flagHitMinW,
-                        minHeight: flagHitMinH,
+                        minWidth: flagW,
+                        minHeight: flagH,
                         justifyContent: 'center',
                         alignItems: 'center',
                       },
                     ]}
                   >
-                    <Ionicons name="flag-outline" size={flagOutlineSizePx} color="#ffffff" />
+                    <ProductDetailFlagIcon width={flagW} height={flagH} />
                   </Pressable>
                 ) : null}
               </View>
@@ -330,6 +324,28 @@ export default function ProductDetailsFigmaView({ onBack, onFlag, product, child
               {category}
             </Text>
 
+            {stockStatus ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  marginTop: u(8, sx),
+                }}
+              >
+                <ProductDetailInStockIcon width={u(10, sx)} height={u(10, sx)} />
+                <Text
+                  style={[
+                    styles.stockStatusLabel,
+                    { marginLeft: u(6, sx), fontSize: u(14, sx), lineHeight: u(20, sx) },
+                  ]}
+                  numberOfLines={1}
+                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                >
+                  {stockStatus}
+                </Text>
+              </View>
+            ) : null}
+
             <View style={[styles.titlePriceRow, { marginTop: u(6, sx) }]}>
               <Text
                 style={[
@@ -386,13 +402,12 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: 0,
-    zIndex: 8,
-    backgroundColor: C.headerGreen,
+    zIndex: 10,
+    elevation: 10,
+    backgroundColor: 'transparent',
   },
-  headerStatusFill: { backgroundColor: C.headerGreen },
-  headerImageWell: {
-    position: 'absolute',
-    bottom: 0,
+  headerBlock: {
+    width: '100%',
     overflow: 'hidden',
     backgroundColor: C.headerGreen,
   },
@@ -445,6 +460,11 @@ const styles = StyleSheet.create({
   categoryLabel: {
     fontFamily: 'Parkinsans_500Medium',
     color: C.linkGreen,
+    textTransform: 'capitalize',
+  },
+  stockStatusLabel: {
+    fontFamily: 'Parkinsans_400Regular',
+    color: C.primaryText,
     textTransform: 'capitalize',
   },
   titlePriceRow: {

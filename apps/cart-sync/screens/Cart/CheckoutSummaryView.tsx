@@ -26,6 +26,7 @@ import {
   FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT,
   FIGMA_SHOP_CART_STAT_CARD_H_PT,
 } from '../constants/screenHeader';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import ReorderConfirmModal from './ReorderConfirmModal';
 import { FigmaNotificationBellGraphic } from './shopping-cart/FigmaShoppingCartAssets';
@@ -65,7 +66,6 @@ const ASSETS = {
   bodyGradientBg: require('../../assets/images/cart/body-gradient-bg.png'),
   headerBgShared: require('../../assets/images/cart/header-bg.png'),
   backChevron: require('../../assets/images/cart/back-chevron-figma.png'),
-  ctaBg: require('../../assets/images/cart/cta-bg.png'),
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
 };
 
@@ -304,10 +304,6 @@ export default function CheckoutSummaryView({
   const dualBtnH = u(55, sx);
   const dualBtnGap = u(10, sx);
 
-  const notificationBadgeSize = u(16, sx);
-  const notificationBadgeLeft = u(43, sx) - notificationBadgeSize / 2;
-  const notificationBadgeTop = u(9, sx) - notificationBadgeSize / 2;
-  const notificationBadgeFont = u(8, sx);
 
   const btnIconSize = u(20, sx);
 
@@ -372,44 +368,17 @@ export default function CheckoutSummaryView({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={
-                      notificationCount > 0
-                        ? `Notifications, ${notificationCount} new`
-                        : 'Notifications'
+                      notificationCount > 0 ? 'Notifications, unread' : 'Notifications'
                     }
                     style={[styles.bellHit, { marginTop: u(4, sx) }]}
                     hitSlop={6}
                     onPress={onPressNotifications}
                   >
-                    <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
-                      <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
-                      {notificationCount > 0 ? (
-                        <View
-                          style={[
-                            styles.bellBadgeOverlay,
-                            {
-                              left: notificationBadgeLeft,
-                              top: notificationBadgeTop,
-                              width: notificationBadgeSize,
-                              height: notificationBadgeSize,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.bellBadgeText,
-                              {
-                                fontSize: notificationBadgeFont,
-                                lineHeight: notificationBadgeFont,
-                                width: '100%',
-                                ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-                              },
-                            ]}
-                          >
-                            {notificationCount > 99 ? '99+' : String(notificationCount)}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
+                    <FigmaNotificationBellGraphic
+                      width={u(52, sx)}
+                      height={u(51, sx)}
+                      showUnreadDot={notificationCount > 0}
+                    />
                   </Pressable>
                 </View>
               </View>
@@ -697,12 +666,7 @@ export default function CheckoutSummaryView({
               },
             ]}
           >
-            <Image
-              source={ASSETS.ctaBg}
-              style={StyleSheet.absoluteFillObject}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
+            <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
             <SaveHistoryIcon
               width={btnIconSize}
               height={btnIconSize}
@@ -754,18 +718,6 @@ const styles = StyleSheet.create({
   headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   backHit: { paddingVertical: 4, paddingRight: 12 },
   bellHit: { position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  bellBadgeOverlay: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-  },
-  bellBadgeText: {
-    fontFamily: 'Parkinsans_500Medium',
-    color: C.primaryText,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
   heroTitle: { fontFamily: 'Parkinsans_700Bold', color: '#ffffff' },
   heroTitleRow: { flexDirection: 'row', alignItems: 'flex-start', width: '100%' },
   heroTextCol: { flex: 1, minWidth: 0 },

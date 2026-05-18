@@ -18,6 +18,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IProduct } from '@adipeli/shared-types/src/product';
+import { InventoryListProductCard } from '../../components/InventoryListProductCard';
+import type { InventoryUiProduct } from '../../utils/inventoryUiProduct';
 import {
   FIGMA_COLORS as C,
   FIGMA_W,
@@ -29,6 +31,7 @@ import {
   u,
 } from './dashboardFigmaConstants';
 import { dashboardFigmaImages } from '../../components/dashboardFigmaImages';
+import { FigmaNotificationBellGraphic } from '../Cart/shopping-cart/FigmaShoppingCartAssets';
 import { DiceBearAvatarCircle } from '../../components/DiceBearAvatar';
 
 import LowStockSvg from '../../assets/images/dashboard/low stock icons.svg';
@@ -46,7 +49,6 @@ const BODY_GRAD = dashboardFigmaImages.bodyGradientBg;
 const BACK_CHEVRON = dashboardFigmaImages.backChevronFigma;
 const BODY_CURVE = dashboardFigmaImages.bodyHeaderCurve;
 const BULK_BANNER = dashboardFigmaImages.bulkOrdersBanner;
-const BELL_IMG = dashboardFigmaImages.bellNotification;
 const AVATAR_INNER = dashboardFigmaImages.avatarRingInner;
 
 const FIGMA_HEADER_GRAD_H = 346.784;
@@ -84,6 +86,13 @@ export type DashboardFigmaMainProps = {
   onPressProduct: (p: IProduct) => void;
   onAddToInventory: (p: IProduct) => void;
   onAddToCart: (p: IProduct) => void;
+  topInventoryProducts: InventoryUiProduct[];
+  onPressViewAllInventory: () => void;
+  onPressInventoryProduct: (p: InventoryUiProduct) => void;
+  onInventoryMinus5: (p: InventoryUiProduct) => void;
+  onInventoryPlus5: (p: InventoryUiProduct) => void;
+  onInventoryQuickAdd: (p: InventoryUiProduct) => void;
+  onInventoryAddToCart: (p: InventoryUiProduct) => void;
   isAddingProduct: boolean;
   isInitialLoading: boolean;
   refreshing: boolean;
@@ -110,6 +119,13 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
     onPressProduct,
     onAddToInventory,
     onAddToCart,
+    topInventoryProducts,
+    onPressViewAllInventory,
+    onPressInventoryProduct,
+    onInventoryMinus5,
+    onInventoryPlus5,
+    onInventoryQuickAdd,
+    onInventoryAddToCart,
     isAddingProduct,
     isInitialLoading,
     refreshing,
@@ -274,25 +290,17 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
               <Pressable
                 hitSlop={10}
                 accessibilityRole="button"
-                accessibilityLabel="Notifications"
+                accessibilityLabel={
+                  unreadNotificationCount > 0 ? 'Notifications, unread' : 'Notifications'
+                }
                 style={{ marginLeft: u(6, sx) }}
                 onPress={onPressNotifications}
               >
-                <View style={{ width: bellW, height: bellH, justifyContent: 'center', alignItems: 'center' }}>
-                  <Image source={BELL_IMG} style={{ width: bellW, height: bellH }} resizeMode="contain" accessibilityIgnoresInvertColors />
-                  {unreadNotificationCount > 0 ? (
-                    <View
-                      style={[
-                        styles.bellBadge,
-                        { top: u(1, sx), right: u(1, sx), minWidth: u(16, sx), height: u(16, sx) },
-                      ]}
-                    >
-                      <Text style={[styles.bellBadgeText, { fontSize: u(9, sx) }]}>
-                        {unreadNotificationCount > 99 ? '99+' : String(unreadNotificationCount)}
-                      </Text>
-                    </View>
-                  ) : null}
-                </View>
+                <FigmaNotificationBellGraphic
+                  width={bellW}
+                  height={bellH}
+                  showUnreadDot={unreadNotificationCount > 0}
+                />
               </Pressable>
             </View>
 
@@ -586,6 +594,48 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                 </View>
               ))}
             </ScrollView>
+          )}
+
+          <View style={[styles.newProductsHeader, { marginTop: u(18, sx), paddingHorizontal: productListPadX }]}>
+            <Text
+              style={[styles.newProductsTitle, { fontSize: u(18, sx), lineHeight: u(33, sx) }]}
+              {...androidNoFontPadding}
+            >
+              Inventory
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View all inventory"
+              onPress={onPressViewAllInventory}
+            >
+              <Text style={[styles.viewAll, { fontSize: u(14, sx), lineHeight: u(33, sx) }]}>View All</Text>
+            </Pressable>
+          </View>
+
+          {isInitialLoading ? (
+            <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx), marginBottom: u(24, sx) }}>
+              <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>Loading inventory…</Text>
+            </View>
+          ) : topInventoryProducts.length === 0 ? (
+            <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx), marginBottom: u(24, sx) }}>
+              <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>No products in inventory yet</Text>
+            </View>
+          ) : (
+            <View style={{ paddingHorizontal: productListPadX, marginTop: u(8, sx), marginBottom: u(24, sx) }}>
+              {topInventoryProducts.map((product) => (
+                <InventoryListProductCard
+                  key={product.id}
+                  product={product}
+                  sx={sx}
+                  disabled={isAddingProduct}
+                  onPressCard={() => onPressInventoryProduct(product)}
+                  onMinus5={() => onInventoryMinus5(product)}
+                  onPlus5={() => onInventoryPlus5(product)}
+                  onQuickAdd={() => onInventoryQuickAdd(product)}
+                  onAddToCart={() => onInventoryAddToCart(product)}
+                />
+              ))}
+            </View>
           )}
         </View>
 
@@ -1101,14 +1151,6 @@ const styles = StyleSheet.create({
   imageWellNoPhoto: { overflow: 'hidden', borderWidth: 0 },
   productCategory: { color: C.linkGreen, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
   productTitle: { color: C.primaryText, fontFamily: 'Parkinsans_500Medium', fontWeight: '500', textTransform: 'capitalize' },
-  /** Count only — yellow circle comes from bell-notification.png */
-  bellBadge: {
-    position: 'absolute',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 2,
-  },
-  bellBadgeText: { color: '#686616', fontFamily: 'Parkinsans_700Bold', fontWeight: '700' },
 });
 
 const mStyles = StyleSheet.create({

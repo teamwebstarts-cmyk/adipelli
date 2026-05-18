@@ -25,11 +25,12 @@ export function FigmaListEmptyState({
   icon: React.ReactNode;
   title: string;
   subtitle: string;
-  primaryLabel: string;
-  onPrimaryPress: () => void;
+  primaryLabel?: string;
+  onPrimaryPress?: () => void;
   primaryButtonIcon?: React.ReactNode;
   minHeight?: number;
 }) {
+  const showPrimaryCta = Boolean(primaryLabel && onPrimaryPress);
   const maxContentW = u(320, sx);
 
   return (
@@ -66,7 +67,7 @@ export function FigmaListEmptyState({
           {
             fontSize: u(16, sx),
             lineHeight: u(24, sx),
-            marginBottom: u(32, sx),
+            marginBottom: showPrimaryCta ? u(32, sx) : 0,
             maxWidth: maxContentW,
           },
         ]}
@@ -75,40 +76,42 @@ export function FigmaListEmptyState({
         {subtitle}
       </Text>
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={onPrimaryPress}
-        style={({ pressed }) => [
-          styles.ctaPressable,
-          { maxWidth: maxContentW, width: '100%', opacity: pressed ? 0.92 : 1 },
-        ]}
-      >
-        <LinearGradient
-          colors={['#ffc508', '#083b30']}
-          start={{ x: 0, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={[
-            styles.ctaGradient,
-            {
-              paddingVertical: u(14, sx),
-              paddingHorizontal: u(20, sx),
-              borderRadius: u(18, sx),
-              gap: u(8, sx),
-            },
+      {showPrimaryCta ? (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onPrimaryPress}
+          style={({ pressed }) => [
+            styles.ctaPressable,
+            { maxWidth: maxContentW, width: '100%', opacity: pressed ? 0.92 : 1 },
           ]}
         >
-          {primaryButtonIcon}
-          <Text
+          <LinearGradient
+            colors={['#ffc508', '#083b30']}
+            start={{ x: 0, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
             style={[
-              styles.ctaLabel,
-              { fontSize: u(16, sx), letterSpacing: u(0.5, sx) },
+              styles.ctaGradient,
+              {
+                paddingVertical: u(14, sx),
+                paddingHorizontal: u(20, sx),
+                borderRadius: u(18, sx),
+                gap: u(8, sx),
+              },
             ]}
-            {...androidNoFontPadding}
           >
-            {primaryLabel}
-          </Text>
-        </LinearGradient>
-      </Pressable>
+            {primaryButtonIcon}
+            <Text
+              style={[
+                styles.ctaLabel,
+                { fontSize: u(16, sx), letterSpacing: u(0.5, sx) },
+              ]}
+              {...androidNoFontPadding}
+            >
+              {primaryLabel}
+            </Text>
+          </LinearGradient>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

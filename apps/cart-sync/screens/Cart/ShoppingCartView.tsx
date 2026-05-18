@@ -15,6 +15,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
+import { FigmaSelectedChipSurface } from '../../components/FigmaSelectedChipSurface';
+
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   FigmaCartDeleteIcon,
@@ -37,25 +40,6 @@ import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
  */
 const FIGMA_HEADER_H = FIGMA_SHOP_CART_HEADER_BAND_PT * HEADER_BAND_SCALE;
 const FIGMA_W = 428;
-
-/** Figma 101:6377 — primary button / selected chip gradient */
-const FIGMA_BTN_GRADIENT_ANGLE_DEG = 73.0202884036862;
-const FIGMA_BTN_GRADIENT_COLORS = ['#083b30', '#ffc508'] as const;
-const FIGMA_BTN_GRADIENT_LOCATIONS = [0.394, 1] as const;
-
-function figmaBtnGradientPoints() {
-  const rad = ((FIGMA_BTN_GRADIENT_ANGLE_DEG - 90) * Math.PI) / 180;
-  return {
-    start: { x: 0.5 - Math.cos(rad) * 0.5, y: 0.5 - Math.sin(rad) * 0.5 },
-    end: { x: 0.5 + Math.cos(rad) * 0.5, y: 0.5 + Math.sin(rad) * 0.5 },
-  };
-}
-
-const FIGMA_BTN_GRADIENT = {
-  colors: [...FIGMA_BTN_GRADIENT_COLORS],
-  locations: [...FIGMA_BTN_GRADIENT_LOCATIONS],
-  ...figmaBtnGradientPoints(),
-};
 
 /** Figma 101:6385 — cart line card bottom grid (385pt card) */
 const FIGMA_CARD_COL_QTY_W_PT = 117;
@@ -90,7 +74,6 @@ const ASSETS = {
   bodyGradientBg: require('../../assets/images/cart/body-gradient-bg.png'),
   headerBgShared: require('../../assets/images/cart/header-bg.png'),
   backChevron: require('../../assets/images/cart/back-chevron-figma.png'),
-  ctaBg: require('../../assets/images/cart/cta-bg.png'),
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
   dotSep: require('../../assets/images/inventory/dot-in-stock.png'),
 };
@@ -189,15 +172,7 @@ function CartCategoryChip({
       style={({ pressed }) => [{ opacity: pressed ? 0.88 : 1 }]}
     >
       {selected ? (
-        <LinearGradient
-          colors={FIGMA_BTN_GRADIENT.colors}
-          locations={FIGMA_BTN_GRADIENT.locations}
-          start={FIGMA_BTN_GRADIENT.start}
-          end={FIGMA_BTN_GRADIENT.end}
-          style={box}
-        >
-          {text}
-        </LinearGradient>
+        <FigmaSelectedChipSurface style={box}>{text}</FigmaSelectedChipSurface>
       ) : (
         <View
           style={{
@@ -271,10 +246,6 @@ export default function ShoppingCartView({
   const cardColDeleteW = u(FIGMA_CARD_COL_DELETE_W_PT, sx);
   const cartDeleteIconSize = Math.round(u(22, sx));
   /** Figma notification SVG viewBox 52×51 — badge circle cx=43 cy=9 r=8 */
-  const notificationBadgeSize = u(16, sx);
-  const notificationBadgeLeft = u(43, sx) - notificationBadgeSize / 2;
-  const notificationBadgeTop = u(9, sx) - notificationBadgeSize / 2;
-  const notificationBadgeFont = u(8, sx);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -360,44 +331,17 @@ export default function ShoppingCartView({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={
-                    notificationCount > 0
-                      ? `Notifications, ${notificationCount} new`
-                      : 'Notifications'
+                    notificationCount > 0 ? 'Notifications, unread' : 'Notifications'
                   }
                   style={[styles.bellHit, { marginTop: u(4, sx) }]}
                   hitSlop={6}
                   onPress={onPressNotifications}
                 >
-                  <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
-                    <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
-                    {notificationCount > 0 ? (
-                      <View
-                        style={[
-                          styles.bellBadgeOverlay,
-                          {
-                            left: notificationBadgeLeft,
-                            top: notificationBadgeTop,
-                            width: notificationBadgeSize,
-                            height: notificationBadgeSize,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.bellBadgeText,
-                            {
-                              fontSize: notificationBadgeFont,
-                              lineHeight: notificationBadgeFont,
-                              width: '100%',
-                              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-                            },
-                          ]}
-                        >
-                          {notificationCount > 99 ? '99+' : String(notificationCount)}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
+                  <FigmaNotificationBellGraphic
+                    width={u(52, sx)}
+                    height={u(51, sx)}
+                    showUnreadDot={notificationCount > 0}
+                  />
                 </Pressable>
               </View>
 
@@ -744,12 +688,7 @@ export default function ShoppingCartView({
               },
             ]}
           >
-            <Image
-              source={ASSETS.ctaBg}
-              style={StyleSheet.absoluteFillObject}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
+            <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
             <Text
               style={[
                 styles.ctaLabel,
@@ -826,18 +765,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-  },
-  bellBadgeOverlay: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-  },
-  bellBadgeText: {
-    fontFamily: 'Parkinsans_500Medium',
-    color: C.primaryText,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
   },
   heroTitle: {
     fontFamily: 'Parkinsans_700Bold',

@@ -26,7 +26,7 @@ import * as Print from 'expo-print';
 import { purchaseService } from '../../services';
 import { IPurchase, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
-import { Package, AlertCircle, Store, ArrowRight, Clock } from 'lucide-react-native';
+import { AlertCircle, Store, ArrowRight, Clock } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { Skeleton } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -1305,9 +1305,6 @@ export default function PurchaseHistory() {
             icon={<PurchaseHistoryEmptyIcon width={emptyIconSize} height={emptyIconSize} />}
             title="No purchase found"
             subtitle="Start adding purchase to see them here"
-            primaryLabel="Add purchase"
-            primaryButtonIcon={<Package color="#FFFFFF" size={Math.round(phU(20, sx))} strokeWidth={2.5} />}
-            onPrimaryPress={() => setReceiptScanVisible(true)}
           />
         ) : (
           filteredPurchases.map((item, index) => {

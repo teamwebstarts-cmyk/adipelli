@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -46,7 +47,6 @@ const M = {
 };
 
 const ASSETS = {
-  ctaBg: require('../../assets/images/cart/cta-bg.png'),
 };
 
 function u(n: number, scale: number) {

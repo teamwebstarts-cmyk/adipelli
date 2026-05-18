@@ -21,8 +21,9 @@ import Svg, {
 } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { TrendingUp, AlertCircle, BarChart3 } from 'lucide-react-native';
+import { TrendingUp, AlertCircle } from 'lucide-react-native';
 import { inventoryService } from '../../services';
+import { ProductDetailHistoryEmptyIcon } from './productDetailsSvgAssets';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -403,7 +404,7 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
       {datePickerVisible && Platform.OS === 'ios' && (
         <Modal visible transparent animationType="fade">
           <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setDatePickerVisible(false)}>
-            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => {}}>
+            <TouchableOpacity style={styles.pickerContent} activeOpacity={1} onPress={() => { }}>
               <Text style={styles.pickerTitle}>
                 {pickingFor === 'start' ? 'Select Start Date' : 'Select End Date'}
               </Text>
@@ -441,7 +442,7 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
       ) : filteredData.length === 0 ? (
         <View style={styles.emptyState}>
           <View style={styles.emptyIconWrap}>
-            <BarChart3 size={32} color="#166534" />
+            <ProductDetailHistoryEmptyIcon width={48} height={48} />
           </View>
           <Text style={styles.emptyTitle}>No data for this period</Text>
           <Text style={styles.emptySubtitle}>

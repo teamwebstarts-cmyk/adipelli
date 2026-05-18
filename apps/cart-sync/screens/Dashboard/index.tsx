@@ -44,7 +44,7 @@ import { IProduct } from '@adipeli/shared-types/src/product';
 import { IAdCampaign } from '@adipeli/shared-types/src/adCampaign';
 import { useAuth } from '../../hooks/useAuth';
 import { prefetchCache } from '../../utils/prefetchCache';
-import { useDashboardQuery } from '../../hooks/useDashboardQuery';
+import { useDashboardQuery, dashboardQueryKeys } from '../../hooks/useDashboardQuery';
 import { useInventoryMarginQuery, inventoryMarginQueryKeys } from '../../hooks/useInventoryMarginQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { useSession } from '../../contexts/SessionContext';
@@ -53,6 +53,11 @@ import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
 import { normalizeDisplayName } from '../../utils/personName';
 import { DashboardFigmaMainScroll, MarginProfitFigmaScreen } from './DashboardFigmaUI';
+import {
+  inventoryItemsToUiProducts,
+  inventoryUiProductToNavParam,
+  type InventoryUiProduct,
+} from '../../utils/inventoryUiProduct';
 import { AllNewProductsFigmaScreen } from './AllNewProductsFigmaScreen';
 import { styles } from './styles';
 import {
@@ -557,6 +562,106 @@ export default function SellerDashboard() {
   // Memoize stats to prevent unnecessary recalculations
   const stats = useMemo(() => calculateStats(), [inventoryItems, carts]);
 
+  const topInventoryProducts = useMemo(() => {
+    const products = inventoryItemsToUiProducts(inventoryItems).filter((p) => !p.isDataIncomplete);
+    return [...products]
+      .sort((a, b) => (parseInt(b.stock, 10) || 0) - (parseInt(a.stock, 10) || 0))
+      .slice(0, 2);
+  }, [inventoryItems]);
+
+  const handlePressViewAllInventory = useCallback(() => {
+    try {
+      (navigation as any).navigate('AppTabs', {
+        screen: 'inventory',
+        params: { forceList: true, navToken: Date.now() },
+      });
+    } catch (error) {
+      console.log('[Dashboard] Navigation to inventory list skipped:', error);
+    }
+  }, [navigation]);
+
+  const handlePressInventoryProduct = useCallback(
+    (product: InventoryUiProduct) => {
+      try {
+        (navigation as any).navigate('AppTabs', {
+          screen: 'inventory',
+          params: {
+            fromDashboardProduct: inventoryUiProductToNavParam(product),
+            navToken: Date.now(),
+          },
+        });
+      } catch (error) {
+        console.log('[Dashboard] Navigation to inventory product skipped:', error);
+      }
+    },
+    [navigation],
+  );
+
+  const handleDashboardInventoryQuickStock = useCallback(
+    async (product: InventoryUiProduct, adjustment: number) => {
+      const inventoryId = product.inventoryId;
+      const productId = product.productInventoryId || product.productId;
+      if (!inventoryId || !productId || isNaN(adjustment)) {
+        feedback.error('Invalid stock update parameters');
+        return;
+      }
+
+      const previousInventoryItems = [...inventoryItems];
+      let originalProductData: unknown = null;
+
+      const updateInventoriesForQuantity = (inventories: IInventory[]) =>
+        inventories.map((inv) => {
+          if (inv._id === inventoryId && inv.products) {
+            const updatedProducts = (inv as { products: unknown[] }).products.map((invProduct: any) => {
+              const prodId =
+                typeof invProduct.productId === 'string'
+                  ? invProduct.productId
+                  : invProduct.productId?._id || invProduct.productId;
+
+              if (String(prodId) === String(productId)) {
+                if (originalProductData === null) originalProductData = invProduct.productId;
+                const currentQty = invProduct.quantity || 0;
+                const newQty = Math.max(0, currentQty + adjustment);
+                return {
+                  ...invProduct,
+                  productId: originalProductData !== null ? originalProductData : invProduct.productId,
+                  quantity: newQty,
+                  status:
+                    newQty === 0
+                      ? InventoryStatus.OUT_OF_STOCK
+                      : newQty <= (invProduct.thresholdLow || 5)
+                        ? InventoryStatus.LOW_STOCK
+                        : InventoryStatus.IN_STOCK,
+                };
+              }
+              return invProduct;
+            });
+
+            return { ...inv, products: updatedProducts };
+          }
+          return inv;
+        });
+
+      const updatedInventoryItems = updateInventoriesForQuantity(inventoryItems);
+      setInventoryItems(updatedInventoryItems);
+      if (authStore?._id && updatedInventoryItems.length > 0) {
+        prefetchCache.setInventory(authStore._id, updatedInventoryItems[0]);
+        queryClient.invalidateQueries({ queryKey: dashboardQueryKeys.all });
+        queryClient.invalidateQueries({ queryKey: inventoryMarginQueryKeys.summary(authStore._id) });
+      }
+
+      const operation = adjustment > 0 ? 'add' : 'subtract';
+      inventoryService
+        .updateQuantity(inventoryId, productId, Math.abs(adjustment), operation)
+        .catch((err: unknown) => {
+          setInventoryItems(previousInventoryItems);
+          const errorMessage = getUserFriendlyErrorMessage(err);
+          feedback.error(errorMessage || 'Failed to update stock');
+        });
+    },
+    [inventoryItems, authStore?._id, feedback, queryClient],
+  );
+
   // Update navigation params with alert badge count (out of stock + low stock)
   // Use ref to track previous value and only update when it changes
   const prevAlertCountRef = useRef<number | null>(null);
@@ -836,6 +941,23 @@ export default function SellerDashboard() {
       setIsAddingProduct(false);
     }
   };
+
+  const handleInventoryAddToCart = useCallback(
+    (product: InventoryUiProduct) => {
+      handleAddToCart(
+        {
+          _id: product.productId as IProduct['_id'],
+          name: product.name,
+          brand: product.brand,
+          category: product.category as IProduct['category'],
+          images: product.images,
+          upc: product.upc,
+        } as IProduct,
+        false,
+      );
+    },
+    [handleAddToCart],
+  );
 
   const handleViewProductDetails = useCallback((product: IProduct, fromModal: boolean = false) => {
     try {
@@ -1264,6 +1386,13 @@ export default function SellerDashboard() {
         onPressProduct={(product) => handleViewProductDetails(product, false)}
         onAddToInventory={handleAddToInventory}
         onAddToCart={handleAddToCart}
+        topInventoryProducts={topInventoryProducts}
+        onPressViewAllInventory={handlePressViewAllInventory}
+        onPressInventoryProduct={handlePressInventoryProduct}
+        onInventoryMinus5={(p) => handleDashboardInventoryQuickStock(p, -5)}
+        onInventoryPlus5={(p) => handleDashboardInventoryQuickStock(p, 5)}
+        onInventoryQuickAdd={handlePressInventoryProduct}
+        onInventoryAddToCart={handleInventoryAddToCart}
         isAddingProduct={isAddingProduct}
         isInitialLoading={isInitialDashboardLoading}
         refreshing={isRefreshing}

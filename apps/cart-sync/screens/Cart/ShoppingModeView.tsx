@@ -24,6 +24,7 @@ import {
   FIGMA_SHOP_CART_HEADER_BAND_PT,
   FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT,
 } from '../constants/screenHeader';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { FigmaNotificationBellGraphic } from './shopping-cart/FigmaShoppingCartAssets';
 import ShoppingModeCollectedIcon from '../../assets/images/shoppin mode/collected icons.svg';
@@ -60,7 +61,6 @@ const ASSETS = {
   bodyGradientBg: require('../../assets/images/cart/body-gradient-bg.png'),
   headerBgShared: require('../../assets/images/cart/header-bg.png'),
   backChevron: require('../../assets/images/cart/back-chevron-figma.png'),
-  ctaBg: require('../../assets/images/cart/cta-bg.png'),
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
   dotSep: require('../../assets/images/inventory/dot-in-stock.png'),
 };
@@ -151,10 +151,6 @@ export default function ShoppingModeView({
   const footerReserve = u(100, sx);
   const btnRowGap = u(10, sx);
 
-  const notificationBadgeSize = u(16, sx);
-  const notificationBadgeLeft = u(43, sx) - notificationBadgeSize / 2;
-  const notificationBadgeTop = u(9, sx) - notificationBadgeSize / 2;
-  const notificationBadgeFont = u(8, sx);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -234,44 +230,17 @@ export default function ShoppingModeView({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={
-                    notificationCount > 0
-                      ? `Notifications, ${notificationCount} new`
-                      : 'Notifications'
+                    notificationCount > 0 ? 'Notifications, unread' : 'Notifications'
                   }
                   style={[styles.bellHit, { marginTop: u(4, sx) }]}
                   hitSlop={6}
                   onPress={onPressNotifications}
                 >
-                  <View style={{ width: u(52, sx), height: u(51, sx), position: 'relative' }}>
-                    <FigmaNotificationBellGraphic width={u(52, sx)} height={u(51, sx)} />
-                    {notificationCount > 0 ? (
-                      <View
-                        style={[
-                          styles.bellBadgeOverlay,
-                          {
-                            left: notificationBadgeLeft,
-                            top: notificationBadgeTop,
-                            width: notificationBadgeSize,
-                            height: notificationBadgeSize,
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.bellBadgeText,
-                            {
-                              fontSize: notificationBadgeFont,
-                              lineHeight: notificationBadgeFont,
-                              width: '100%',
-                              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-                            },
-                          ]}
-                        >
-                          {notificationCount > 99 ? '99+' : String(notificationCount)}
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
+                  <FigmaNotificationBellGraphic
+                    width={u(52, sx)}
+                    height={u(51, sx)}
+                    showUnreadDot={notificationCount > 0}
+                  />
                 </Pressable>
               </View>
 
@@ -637,12 +606,7 @@ export default function ShoppingModeView({
               },
             ]}
           >
-            <Image
-              source={ASSETS.ctaBg}
-              style={StyleSheet.absoluteFillObject}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
+            <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
             <Text
               style={[
                 styles.ctaLabel,
@@ -712,18 +676,6 @@ const styles = StyleSheet.create({
   headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   backHit: { paddingVertical: 4, paddingRight: 12 },
   bellHit: { position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  bellBadgeOverlay: {
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-    pointerEvents: 'none',
-  },
-  bellBadgeText: {
-    fontFamily: 'Parkinsans_500Medium',
-    color: C.primaryText,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
   heroTitle: { fontFamily: 'Parkinsans_700Bold', color: '#ffffff' },
   heroTitleRow: { flexDirection: 'row', alignItems: 'flex-start', width: '100%' },
   heroTextCol: { flex: 1, minWidth: 0 },

@@ -28,12 +28,17 @@ const SHOPPING_MODE_PROGRESS_STAT_XML = `<svg viewBox="0 0 21.2879 12.4134" fill
 const SHOPPING_MODE_PROGRESS_STAT_W = 21.2879;
 const SHOPPING_MODE_PROGRESS_STAT_H = 12.4134;
 
-/** Figma 101:6369 bell — frosted circle + stroke bell + badge (count rendered separately) */
-const NOTIFICATION_BELL_XML = `<svg viewBox="0 0 52 51" fill="none" xmlns="http://www.w3.org/2000/svg">
-<circle cx="25" cy="26" r="25" fill="white" fill-opacity="0.11"/>
-<path d="M22.2505 32.875V34.125C22.2505 36.1961 23.9294 37.25 26.0005 37.25C28.0716 37.25 29.7505 36.1961 29.7505 34.125V32.875M18.5005 21.625C18.5005 17.4829 21.8584 15.375 26.0005 15.375C30.1426 15.375 33.5005 17.4829 33.5005 21.625C33.5005 24.0489 34.3818 26.7667 35.29 28.9236C36.044 30.7146 34.7782 32.875 32.835 32.875H19.166C17.2227 32.875 15.957 30.7146 16.711 28.9236C17.6192 26.7667 18.5005 24.0489 18.5005 21.625Z" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="43" cy="9" r="8" fill="#FFC508" stroke="#686616" stroke-width="2"/>
+const NOTIFICATION_BELL_BODY = `<circle cx="25" cy="26" r="25" fill="white" fill-opacity="0.11"/>
+<path d="M22.2505 32.875V34.125C22.2505 36.1961 23.9294 37.25 26.0005 37.25C28.0716 37.25 29.7505 36.1961 29.7505 34.125V32.875M18.5005 21.625C18.5005 17.4829 21.8584 15.375 26.0005 15.375C30.1426 15.375 33.5005 17.4829 33.5005 21.625C33.5005 24.0489 34.3818 26.7667 35.29 28.9236C36.044 30.7146 34.7782 32.875 32.835 32.875H19.166C17.2227 32.875 15.957 30.7146 16.711 28.9236C17.6192 26.7667 18.5005 24.0489 18.5005 21.625Z" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+const NOTIFICATION_BELL_UNREAD_DOT = `<circle cx="43" cy="9" r="8" fill="#FFC508" stroke="#686616" stroke-width="2"/>`;
+
+function notificationBellXml(showUnreadDot: boolean) {
+  return `<svg viewBox="0 0 52 51" fill="none" xmlns="http://www.w3.org/2000/svg">
+${NOTIFICATION_BELL_BODY}
+${showUnreadDot ? NOTIFICATION_BELL_UNREAD_DOT : ''}
 </svg>`;
+}
 
 export function FigmaStatTotalItemsIcon({ size }: { size: number }) {
   return <SvgXml xml={STAT_TOTAL_ITEMS_XML} width={size} height={size} />;
@@ -49,8 +54,17 @@ export function FigmaShoppingModeProgressStatIcon({ width }: { width: number }) 
   return <SvgXml xml={SHOPPING_MODE_PROGRESS_STAT_XML} width={width} height={h} />;
 }
 
-export function FigmaNotificationBellGraphic({ width, height }: { width: number; height: number }) {
-  return <SvgXml xml={NOTIFICATION_BELL_XML} width={width} height={height} />;
+/** Figma 101:6369 bell — yellow dot only when unread (no numeric badge). */
+export function FigmaNotificationBellGraphic({
+  width,
+  height,
+  showUnreadDot = false,
+}: {
+  width: number;
+  height: number;
+  showUnreadDot?: boolean;
+}) {
+  return <SvgXml xml={notificationBellXml(showUnreadDot)} width={width} height={height} />;
 }
 
 /** Figma 101:6393 — cart-line trash (muted gray) */

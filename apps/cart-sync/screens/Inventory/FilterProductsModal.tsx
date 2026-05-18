@@ -11,7 +11,10 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { FigmaSelectedChipSurface } from '../../components/FigmaSelectedChipSurface';
 
 import {
   MODAL_SHEET_EDGE_INSET_PT,
@@ -39,7 +42,6 @@ const F = {
 };
 
 const ASSETS = {
-  ctaBg: require('../../assets/images/cta-bg.png'),
 };
 
 function u(n: number, scale: number) {
@@ -158,10 +160,7 @@ function Chip({
       style={({ pressed }) => [{ opacity: pressed ? 0.88 : 1 }]}
     >
       {selected ? (
-        <LinearGradient
-          colors={['#083b30', '#ffc508']}
-          start={{ x: 0, y: 1 }}
-          end={{ x: 1, y: 0 }}
+        <FigmaSelectedChipSurface
           style={{
             borderRadius: r,
             paddingHorizontal: padH,
@@ -172,7 +171,7 @@ function Chip({
           }}
         >
           {text}
-        </LinearGradient>
+        </FigmaSelectedChipSurface>
       ) : (
         <View
           style={{
@@ -413,12 +412,7 @@ export default function FilterProductsModal({
                   },
                 ]}
               >
-                <Image
-                  source={ASSETS.ctaBg}
-                  style={StyleSheet.absoluteFillObject}
-                  resizeMode="stretch"
-                  accessibilityIgnoresInvertColors
-                />
+                <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                 <Text
                   style={[
                     styles.applyLabel,

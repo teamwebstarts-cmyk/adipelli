@@ -14,6 +14,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Package, Search } from 'lucide-react-native';
@@ -54,7 +55,6 @@ const ASSETS = {
   iconSearch: require('../../assets/images/inventory/icon-search.png'),
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
   iconHelpComposite: require('../../assets/images/inventory/icon-help-composite.png'),
-  ctaBg: require('../../assets/images/cta-bg.png'),
   bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
 };
 
@@ -719,12 +719,7 @@ export default function QuickAddCategoryPickModal({
                 },
               ]}
             >
-              <Image
-                source={ASSETS.ctaBg}
-                style={StyleSheet.absoluteFillObject}
-                resizeMode="stretch"
-                accessibilityIgnoresInvertColors
-              />
+              <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
               {isAdding ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (

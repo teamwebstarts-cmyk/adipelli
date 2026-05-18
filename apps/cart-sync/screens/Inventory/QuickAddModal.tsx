@@ -21,7 +21,31 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
-import { getQuickAddCategoryIcon } from './quickAddCategoryIcons';
+import {
+  getQuickAddCategoryIcon,
+  type QuickAddCategoryIcon,
+} from './quickAddCategoryIcons';
+import { InvSearchIcon } from './inventorySvgAssets';
+
+function QuickAddCategoryRowIcon({
+  icon,
+  size,
+}: {
+  icon: QuickAddCategoryIcon;
+  size: number;
+}) {
+  if ('Icon' in icon && icon.Icon) {
+    const CategoryIcon = icon.Icon;
+    return <CategoryIcon width={size} height={size} />;
+  }
+  return (
+    <Image
+      source={icon.source}
+      style={[{ width: size, height: size }, icon.imageStyle]}
+      resizeMode="contain"
+    />
+  );
+}
 
 /** Figma: Quick Add sheet over Inventory — frame 101:9062 (node 101-9062). */
 
@@ -47,7 +71,6 @@ const ASSETS = {
   /** Raster of inventory/icon-add-box.svg (same artwork as Figma box+). */
   headerQuickAddIcon: require('../../assets/images/quick-add/quick-add-header-icon.png'),
   /** Same magnifier asset as Inventory search row (guaranteed correct). */
-  iconSearch: require('../../assets/images/inventory/icon-search.png'),
   dotStats: require('../../assets/images/quick-add/dot-stats.png'),
 };
 
@@ -206,11 +229,9 @@ export default function QuickAddModal({
                   },
                 ]}
               >
-                <Image
-                  source={ASSETS.iconSearch}
-                  style={{ width: u(18, sx), height: u(18, sx), marginRight: u(8, sx) }}
-                  resizeMode="contain"
-                />
+                <View style={{ marginRight: u(8, sx) }}>
+                  <InvSearchIcon width={u(15, sx)} height={u(15, sx)} />
+                </View>
                 <TextInput
                   placeholder="search products or Categories..."
                   placeholderTextColor={Q.muted}
@@ -253,6 +274,7 @@ export default function QuickAddModal({
                   categories.map((name, idx) => {
                     const available = getProductCountForCategory(name);
                     const catIcon = getQuickAddCategoryIcon(name);
+                    const iconSize = u(32.02, sx);
                     return (
                       <Pressable
                         key={name}
@@ -285,14 +307,7 @@ export default function QuickAddModal({
                             },
                           ]}
                         >
-                          <Image
-                            source={catIcon.source}
-                            style={[
-                              { width: u(40, sx), height: u(40, sx) },
-                              catIcon.imageStyle,
-                            ]}
-                            resizeMode="contain"
-                          />
+                          <QuickAddCategoryRowIcon icon={catIcon} size={iconSize} />
                         </View>
                         <View style={{ flex: 1, justifyContent: 'center' }}>
                           <Text

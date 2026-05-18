@@ -644,34 +644,42 @@ export const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
   },
-  /** Full-screen overlay; sheet stops above bottom tab bar (bottom inset set inline). */
-  categoryProductsOverlayRoot: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 1000,
-    elevation: 1000,
+  /** Quick Add category products — same bottom-sheet host as QuickAddModal (full-width, flush to screen bottom). */
+  categoryProductsModalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
   },
-  categoryProductsOverlayBg: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: 0,
+  categoryProductsBackdrop: {
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
-  categoryProductsSheetHost: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    top: '6%',
-    backgroundColor: 'transparent',
-    justifyContent: 'flex-end',
+  categoryProductsSheet: {
+    width: '100%',
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    flexDirection: 'column',
+    zIndex: 1,
+    borderTopLeftRadius: isSmallScreen ? 20 : 24,
+    borderTopRightRadius: isSmallScreen ? 20 : 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 10,
   },
   categoryProductsModalContent: {
     flex: 1,
-    minHeight: 400,
+    flexDirection: 'column',
+    minHeight: 0,
+    paddingHorizontal: isSmallScreen ? 14 : 18,
+    paddingTop: isSmallScreen ? 14 : 18,
+    paddingBottom: 0,
+  },
+  categoryProductsFooter: {
+    paddingTop: 16,
+    paddingBottom: isSmallScreen ? 14 : 18,
+    paddingHorizontal: 0,
     backgroundColor: '#FFFFFF',
-    overflow: 'hidden',
-    borderTopLeftRadius: isSmallScreen ? 20 : 24,
-    borderTopRightRadius: isSmallScreen ? 20 : 24,
   },
   modalHeader: {
     flexDirection: 'row',

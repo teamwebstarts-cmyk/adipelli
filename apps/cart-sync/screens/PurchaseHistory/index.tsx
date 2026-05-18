@@ -40,6 +40,8 @@ import PurchaseHistoryTrendIcon from '../../assets/images/purchas scree/purches 
 import StatTotalPurchaseIcon from '../../assets/images/purchas scree/purcheas total purcheas  icons.svg';
 import StatThisMonthIcon from '../../assets/images/purchas scree/thie month card icons.svg';
 import StatPendingIcon from '../../assets/images/purchas scree/pending icons.svg';
+import PurchaseHistoryEmptyIcon from '../../assets/images/purchase-history/purchess history emptye screee icones.svg';
+import { FigmaListEmptyState } from '../../components/FigmaListEmptyState';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BAND_SCALE,
@@ -255,7 +257,7 @@ function PurchaseMiniStat({
 
 export default function PurchaseHistory() {
   const navigation = useNavigation();
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { user, store, isLoading: authLoading } = useAuth();
   const feedback = useFeedback();
@@ -877,6 +879,12 @@ export default function PurchaseHistory() {
   const headerTrendH = phU(28, sx);
   const bodyGradH = screenW * (960 / 428);
   const navInset = bottomNavContentInset(sx, insets.bottom);
+  const emptyIconSize = phU(80, sx);
+  /** Viewport below header + bottom nav — centers empty state in the scroll area */
+  const emptyAreaMinH = Math.max(
+    phU(280, sx),
+    screenH - headerBlockH - navInset - phU(48, sx),
+  );
   const thisMonthPurchaseCount = purchases.filter((p) => {
     const purchaseDate = new Date(p.createdAt || '');
     return purchaseDate.getMonth() === now.getMonth() && purchaseDate.getFullYear() === now.getFullYear();
@@ -889,17 +897,20 @@ export default function PurchaseHistory() {
     <View style={{ flex: 1, backgroundColor: PH.screenBg, paddingBottom: 80 }}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <View style={{ zIndex: 10, elevation: 10, backgroundColor: 'transparent', width: screenW }} pointerEvents="box-none">
+      <View style={{ zIndex: 10, elevation: 10, backgroundColor: PH.headerGreen, width: screenW }} pointerEvents="box-none">
         <View style={{ height: headerBlockH, width: '100%', overflow: 'hidden', backgroundColor: PH.headerGreen }}>
-          <View style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: insets.top, backgroundColor: PH.headerGreen }} />
-          <View style={{ position: 'absolute', top: insets.top, left: 0, width: screenW, height: headerImgH }}>
-            <Image
-              source={PH_ASSETS.headerBgShared}
-              style={{ width: screenW, height: headerImgH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
+          <Image
+            source={PH_ASSETS.headerBgShared}
+            style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: screenW,
+              height: headerBlockH,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
           <View
             style={[
               StyleSheet.absoluteFillObject,
@@ -1288,35 +1299,16 @@ export default function PurchaseHistory() {
             ))}
           </View>
         ) : filteredPurchases.length === 0 ? (
-          <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: phU(60, sx), paddingHorizontal: insetX }}>
-            <View
-              style={{
-                width: phU(100, sx),
-                height: phU(100, sx),
-                borderRadius: phU(50, sx),
-                backgroundColor: '#f3f4f6',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: phU(16, sx),
-              }}
-            >
-              <Ionicons name="receipt-outline" size={Math.round(phU(48, sx))} color={PH.muted2} />
-            </View>
-            <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText, fontSize: phU(18, sx) }}>
-              No Purchases Found
-            </Text>
-            <Text
-              style={{
-                fontFamily: 'Parkinsans_400Regular',
-                color: PH.muted,
-                fontSize: phU(14, sx),
-                textAlign: 'center',
-                marginTop: phU(8, sx),
-              }}
-            >
-              Start adding purchases to see them here
-            </Text>
-          </View>
+          <FigmaListEmptyState
+            sx={sx}
+            minHeight={emptyAreaMinH}
+            icon={<PurchaseHistoryEmptyIcon width={emptyIconSize} height={emptyIconSize} />}
+            title="No purchase found"
+            subtitle="Start adding purchase to see them here"
+            primaryLabel="Add purchase"
+            primaryButtonIcon={<Package color="#FFFFFF" size={Math.round(phU(20, sx))} strokeWidth={2.5} />}
+            onPrimaryPress={() => setReceiptScanVisible(true)}
+          />
         ) : (
           filteredPurchases.map((item, index) => {
             const supplierLabel = getPurchaseSupplierLabel(item);

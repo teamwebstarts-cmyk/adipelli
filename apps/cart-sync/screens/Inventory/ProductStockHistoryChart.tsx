@@ -21,9 +21,13 @@ import Svg, {
 } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { TrendingUp, AlertCircle } from 'lucide-react-native';
 import { inventoryService } from '../../services';
 import { ProductDetailHistoryEmptyIcon } from './productDetailsSvgAssets';
+
+const FIGMA_HEADER = '#083b30';
+const FIGMA_MUTED = '#9f9e9e';
+const FIGMA_CARD_BORDER = '#efefef';
+const FIGMA_SEG_SEL = 'rgba(4,193,41,0.1)';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -39,9 +43,9 @@ const PLOT_H = CHART_HEIGHT - PAD_TOP - PAD_BOTTOM;
 const Y_TICKS = 4;
 
 const STATUS_COLORS = {
-  in_stock: '#10B981',
-  low_stock: '#F59E0B',
-  out_of_stock: '#EF4444',
+  in_stock: '#04c129',
+  low_stock: '#ffc508',
+  out_of_stock: '#9f9e9e',
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -344,17 +348,11 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
     return counts;
   }, [filteredData]);
 
+  const brand = FIGMA_HEADER;
+  const brandSoft = 'rgba(4,193,41,0.15)';
+
   return (
     <View style={styles.wrapper} onLayout={(e) => setContainerWidth(e.nativeEvent.layout.width)}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerIconWrap}>
-          <TrendingUp size={15} color="#166534" />
-        </View>
-        <Text style={styles.sectionTitle}>Stock History</Text>
-      </View>
-
-      {/* Period Tabs */}
       <View style={styles.tabs}>
         {(['week', 'month', 'year'] as const).map((p) => (
           <TouchableOpacity
@@ -369,7 +367,6 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
         ))}
       </View>
 
-      {/* Date Range Picker (month / year tabs) */}
       {(period === 'month' || period === 'year') && (
         <View style={styles.dateRangeRow}>
           <TouchableOpacity style={styles.dateRangeField} onPress={() => openDatePicker('start')}>
@@ -377,7 +374,7 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
             <View style={styles.dateRangeValueRow}>
               <Text style={styles.dateRangeText}>{formatPickerDate(chartStart)}</Text>
             </View>
-            <Ionicons name="calendar-outline" size={14} color="#9CA3AF" />
+            <Ionicons name="calendar-outline" size={14} color={FIGMA_MUTED} />
           </TouchableOpacity>
           <View style={styles.dateRangeSep}>
             <Text style={styles.dateRangeSepText}>—</Text>
@@ -387,7 +384,7 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
             <View style={styles.dateRangeValueRow}>
               <Text style={styles.dateRangeText}>{formatPickerDate(chartEnd)}</Text>
             </View>
-            <Ionicons name="calendar-outline" size={14} color="#9CA3AF" />
+            <Ionicons name="calendar-outline" size={14} color={FIGMA_MUTED} />
           </TouchableOpacity>
         </View>
       )}
@@ -428,12 +425,12 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
       {/* Content */}
       {loading ? (
         <View style={styles.chartPlaceholder}>
-          <ActivityIndicator size="small" color="#166534" />
+          <ActivityIndicator size="small" color={FIGMA_HEADER} />
           <Text style={styles.loadingText}>Loading history...</Text>
         </View>
       ) : error ? (
         <View style={styles.chartPlaceholder}>
-          <AlertCircle size={26} color="#EF4444" />
+          <Ionicons name="alert-circle-outline" size={28} color="#EF4444" />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity onPress={fetchHistory} style={styles.retryBtn}>
             <Text style={styles.retryText}>Try again</Text>
@@ -450,9 +447,9 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
           </Text>
           <View style={styles.emptyLegendRow}>
             {([
-              ['#10B981', 'In stock'],
-              ['#F59E0B', 'Low stock'],
-              ['#EF4444', 'Out of stock'],
+              ['#04c129', 'In stock'],
+              ['#ffc508', 'Low stock'],
+              ['#9f9e9e', 'Out of stock'],
             ] as [string, string][]).map(([color, label]) => (
               <View key={label} style={styles.emptyLegendChip}>
                 <View style={[styles.emptyLegendDot, { backgroundColor: color }]} />
@@ -508,8 +505,11 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
               <View style={styles.statsCard}>
                 <View style={styles.statsCardHeader}>
                   <Text style={styles.statsCardDate}>{pt.label}</Text>
-                  <TouchableOpacity onPress={() => setSelectedPointIdx(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                    <Ionicons name="close-circle" size={20} color="#9CA3AF" />
+                  <TouchableOpacity
+                    onPress={() => setSelectedPointIdx(null)}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Ionicons name="close-circle" size={20} color={FIGMA_MUTED} />
                   </TouchableOpacity>
                 </View>
                 <View style={styles.statsCardBody}>
@@ -531,8 +531,8 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
             <Svg width={chartWidth} height={CHART_HEIGHT}>
               <Defs>
                 <LinearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#166534" stopOpacity="0.15" />
-                  <Stop offset="1" stopColor="#166534" stopOpacity="0.01" />
+                  <Stop offset="0" stopColor={brand} stopOpacity="0.15" />
+                  <Stop offset="1" stopColor={brand} stopOpacity="0.01" />
                 </LinearGradient>
               </Defs>
 
@@ -570,7 +570,7 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
               {/* Line */}
               <Path
                 d={linePath}
-                stroke="#166534"
+                stroke={brand}
                 strokeWidth={2.5}
                 fill="none"
                 strokeLinecap="round"
@@ -583,15 +583,21 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
                 const isSelected = selectedPointIdx === i;
                 return (
                   <G key={`${d.date}-${i}`} onPress={() => setSelectedPointIdx(isSelected ? null : i)}>
-                    <Circle cx={points[i].x} cy={points[i].y} r={isSelected ? 18 : 7} fill={color} opacity={isSelected ? 0.2 : 0.15} />
+                    <Circle
+                      cx={points[i].x}
+                      cy={points[i].y}
+                      r={isSelected ? 18 : 7}
+                      fill={isSelected ? brandSoft : color}
+                      opacity={isSelected ? 0.18 : 0.12}
+                    />
                     {isSelected && (
-                      <Circle cx={points[i].x} cy={points[i].y} r={9} fill={color} opacity={0.25} />
+                      <Circle cx={points[i].x} cy={points[i].y} r={9} fill={brandSoft} opacity={0.25} />
                     )}
                     <Circle
                       cx={points[i].x}
                       cy={points[i].y}
                       r={isSelected ? 5 : 3.5}
-                      fill={color}
+                      fill={isSelected ? brand : color}
                       stroke="#FFFFFF"
                       strokeWidth={isSelected ? 2 : 1.5}
                     />
@@ -623,94 +629,85 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
 
 const styles = StyleSheet.create({
   wrapper: {
-    marginTop: 4,
+    marginTop: 0,
   },
 
-  // Header
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 14,
-  },
-  headerIconWrap: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: '#D1FAE5',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#111827',
-  },
-
-  // Tabs
   tabs: {
     flexDirection: 'row',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 12,
-    padding: 3,
-    marginBottom: 12,
+    alignItems: 'stretch',
+    width: '100%',
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: FIGMA_CARD_BORDER,
+    padding: 8,
+    marginBottom: 10,
+    gap: 6,
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.43,
+    shadowRadius: 22.5,
+    elevation: 3,
   },
   tab: {
     flex: 1,
-    paddingVertical: 9,
+    minWidth: 0,
+    paddingVertical: 10,
     alignItems: 'center',
-    borderRadius: 10,
+    justifyContent: 'center',
+    borderRadius: 8,
   },
   tabActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 2,
+    backgroundColor: FIGMA_SEG_SEL,
   },
   tabText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#9CA3AF',
+    fontSize: 12,
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_MUTED,
   },
   tabTextActive: {
-    color: '#166534',
+    fontFamily: 'Parkinsans_500Medium',
+    color: FIGMA_HEADER,
   },
 
-  // Date range row
   dateRangeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 14,
+    gap: 8,
+    marginBottom: 12,
   },
   dateRangeField: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: FIGMA_CARD_BORDER,
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 10,
     gap: 6,
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.43,
+    shadowRadius: 45,
+    elevation: 4,
   },
   dateRangeValueRow: {
     flex: 1,
   },
   dateRangeLabel: {
     fontSize: 9,
-    fontWeight: '700',
-    color: '#9CA3AF',
+    fontFamily: 'Parkinsans_500Medium',
+    color: FIGMA_MUTED,
     letterSpacing: 0.6,
     textTransform: 'uppercase',
   },
   dateRangeText: {
     fontSize: 12,
-    fontWeight: '600',
-    color: '#111827',
+    fontFamily: 'Parkinsans_500Medium',
+    color: FIGMA_HEADER,
+    textTransform: 'capitalize',
     marginTop: 1,
   },
   dateRangeSep: {
@@ -718,11 +715,10 @@ const styles = StyleSheet.create({
   },
   dateRangeSepText: {
     fontSize: 14,
-    color: '#D1D5DB',
-    fontWeight: '600',
+    color: FIGMA_MUTED,
+    fontFamily: 'Parkinsans_500Medium',
   },
 
-  // Picker modal (iOS)
   pickerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
@@ -736,13 +732,13 @@ const styles = StyleSheet.create({
   },
   pickerTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#1F2937',
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: '#070606',
     marginBottom: 4,
     textAlign: 'center',
   },
   pickerConfirmBtn: {
-    backgroundColor: '#166534',
+    backgroundColor: FIGMA_HEADER,
     borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
@@ -750,16 +746,15 @@ const styles = StyleSheet.create({
   },
   pickerConfirmText: {
     color: '#FFFFFF',
-    fontWeight: '700',
+    fontFamily: 'Parkinsans_600SemiBold',
     fontSize: 15,
   },
 
-  // Stats card
   statsCard: {
-    backgroundColor: '#F0FDF4',
-    borderRadius: 14,
+    backgroundColor: 'rgba(4,193,41,0.08)',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#A7F3D0',
+    borderColor: 'rgba(4,193,41,0.2)',
     padding: 14,
     marginBottom: 12,
   },
@@ -771,8 +766,8 @@ const styles = StyleSheet.create({
   },
   statsCardDate: {
     fontSize: 14,
-    fontWeight: '700',
-    color: '#166534',
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: FIGMA_HEADER,
   },
   statsCardBody: {
     flexDirection: 'row',
@@ -786,13 +781,13 @@ const styles = StyleSheet.create({
   },
   statsQtyNum: {
     fontSize: 28,
-    fontWeight: '800',
-    color: '#111827',
+    fontFamily: 'Parkinsans_700Bold',
+    color: '#070606',
   },
   statsQtyLabel: {
     fontSize: 13,
-    color: '#6B7280',
-    fontWeight: '500',
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_MUTED,
   },
   statsStatusBadge: {
     flexDirection: 'row',
@@ -810,10 +805,9 @@ const styles = StyleSheet.create({
   },
   statsStatusText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontFamily: 'Parkinsans_600SemiBold',
   },
 
-  // Legend
   legend: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -824,12 +818,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 20,
-    paddingVertical: 5,
+    backgroundColor: '#ffffff',
+    borderRadius: 5,
+    paddingVertical: 4,
     paddingHorizontal: 10,
     borderWidth: 1,
-    borderColor: '#F3F4F6',
+    borderColor: 'rgba(4,193,41,0.2)',
   },
   legendDot: {
     width: 7,
@@ -838,8 +832,8 @@ const styles = StyleSheet.create({
   },
   legendText: {
     fontSize: 11,
-    color: '#6B7280',
-    fontWeight: '500',
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_HEADER,
   },
   legendBadge: {
     borderRadius: 10,
@@ -849,84 +843,81 @@ const styles = StyleSheet.create({
   },
   legendBadgeText: {
     fontSize: 10,
-    fontWeight: '700',
+    fontFamily: 'Parkinsans_600SemiBold',
   },
 
-  // Chart
   chartContainer: {
     alignItems: 'center',
-    backgroundColor: '#FAFAFA',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#F3F4F6',
-    paddingTop: 8,
+    backgroundColor: 'transparent',
+    paddingTop: 4,
     paddingBottom: 4,
   },
-  // Loading / Error placeholder
   chartPlaceholder: {
     height: CHART_HEIGHT + 50,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 14,
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#F3F4F6',
+    borderColor: FIGMA_CARD_BORDER,
     gap: 8,
   },
   loadingText: {
     fontSize: 13,
-    color: '#9CA3AF',
-    fontWeight: '500',
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_MUTED,
   },
   errorText: {
     fontSize: 13,
+    fontFamily: 'Parkinsans_400Regular',
     color: '#EF4444',
     textAlign: 'center',
     paddingHorizontal: 24,
-    fontWeight: '500',
     marginTop: 4,
   },
   retryBtn: {
     marginTop: 4,
-    backgroundColor: '#FEE2E2',
+    backgroundColor: '#ffeded',
     paddingVertical: 8,
     paddingHorizontal: 22,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#ff6c6c',
   },
   retryText: {
     fontSize: 13,
-    color: '#DC2626',
-    fontWeight: '600',
+    fontFamily: 'Parkinsans_500Medium',
+    color: '#EF4444',
   },
 
-  // Empty state
   emptyState: {
     paddingVertical: 32,
     paddingHorizontal: 20,
     alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 14,
+    backgroundColor: '#ffffff',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: FIGMA_CARD_BORDER,
     gap: 6,
   },
   emptyIconWrap: {
     width: 64,
     height: 64,
     borderRadius: 20,
-    backgroundColor: '#D1FAE5',
+    backgroundColor: FIGMA_SEG_SEL,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 4,
   },
   emptyTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#374151',
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: '#070606',
   },
   emptySubtitle: {
     fontSize: 13,
-    color: '#9CA3AF',
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_MUTED,
     textAlign: 'center',
     lineHeight: 20,
     maxWidth: 240,
@@ -944,12 +935,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+    backgroundColor: FIGMA_SEG_SEL,
+    borderRadius: 5,
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: 'rgba(4,193,41,0.2)',
   },
   emptyLegendDot: {
     width: 7,
@@ -958,7 +949,7 @@ const styles = StyleSheet.create({
   },
   emptyLegendText: {
     fontSize: 11,
-    color: '#6B7280',
-    fontWeight: '500',
+    fontFamily: 'Parkinsans_400Regular',
+    color: FIGMA_HEADER,
   },
 });

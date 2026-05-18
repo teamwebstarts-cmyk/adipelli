@@ -102,7 +102,9 @@ import PendingReviewModal from './PendingReviewModal';
 import QuickStockUpdateModal from './QuickStockUpdateModal';
 import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
 import AddNewProductsScreen from './AddNewProductsScreen';
-import ProductDetailsFigmaView from './ProductDetailsFigmaView';
+import ProductDetailsFigmaView, {
+  type ProductDetailFigmaStatus,
+} from './ProductDetailsFigmaView';
 import InventoryProductDetailSections from './InventoryProductDetailSections';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
@@ -3974,6 +3976,14 @@ const InventoryManagement = () => {
     }
 
     const hasInventoryInfo = !!(selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId));
+
+    const detailFigmaStatus = ((): ProductDetailFigmaStatus => {
+      const s = String(selectedProduct.status ?? '').toLowerCase();
+      if (s.includes('low')) return 'low_stock';
+      if (s.includes('out')) return 'out_stock';
+      return 'in_stock';
+    })();
+
     const detailDisplayPrice = (() => {
       const raw = detailProductPrice.trim() || String(selectedProduct.price ?? '');
       const num = parseFloat(raw.replace(/,/g, ''));
@@ -4000,7 +4010,30 @@ const InventoryManagement = () => {
           <ProductDetailsFigmaView
             onBack={handleDetailBack}
             onFlag={() => setReportIssueVisible(true)}
-            stockStatus={hasInventoryInfo ? selectedProduct.status : undefined}
+            inventory={
+              hasInventoryInfo
+                ? {
+                    stock: selectedProduct.stock,
+                    status: detailFigmaStatus,
+                    statusLabel: selectedProduct.status,
+                    isLoading,
+                    canEditStock: Boolean(
+                      selectedProduct.inventoryId &&
+                        (selectedProduct.productInventoryId || selectedProduct.productId),
+                    ),
+                    onQuickStockDelta: (delta) => {
+                      const inventoryId = selectedProduct.inventoryId;
+                      const productId = selectedProduct.productInventoryId || selectedProduct.productId;
+                      if (inventoryId && productId) {
+                        handleQuickStockUpdate(inventoryId, productId, delta);
+                      } else {
+                        feedback.error('Unable to update stock: Missing product information');
+                      }
+                    },
+                    onEditStock: openDetailQuickStockEditor,
+                  }
+                : undefined
+            }
             product={{
               name: selectedProduct.name,
               category: selectedProduct.category,
@@ -4018,12 +4051,8 @@ const InventoryManagement = () => {
           >
             {hasInventoryInfo && selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId) ? (
               <InventoryProductDetailSections
-                insetX={(22.03 * (windowWidth / 428) * 1000) / 1000}
                 sx={windowWidth / 428}
                 contentW={(385 * (windowWidth / 428) * 1000) / 1000}
-                stock={selectedProduct.stock}
-                stockStatus={selectedProduct.status}
-                isLoading={isLoading}
                 inventoryId={selectedProduct.inventoryId}
                 productId={selectedProduct.productInventoryId || selectedProduct.productId}
                 detailStoreConfigLoading={detailStoreConfigLoading}
@@ -4036,16 +4065,6 @@ const InventoryManagement = () => {
                 detailDealDescription={detailDealDescription}
                 detailProfitMargin={detailProfitMargin}
                 detailCustomerPricePreview={detailCustomerPricePreview}
-                onQuickStockDelta={(delta) => {
-                  const inventoryId = selectedProduct.inventoryId;
-                  const productId = selectedProduct.productInventoryId || selectedProduct.productId;
-                  if (inventoryId && productId) {
-                    handleQuickStockUpdate(inventoryId, productId, delta);
-                  } else {
-                    feedback.error('Unable to update stock: Missing product information');
-                  }
-                }}
-                onEditStock={openDetailQuickStockEditor}
                 onSaveStoreProductConfig={handleSaveStoreProductConfig}
                 setDetailProductPrice={setDetailProductPrice}
                 setDetailCostPrice={setDetailCostPrice}
@@ -4053,9 +4072,6 @@ const InventoryManagement = () => {
                 setDetailDealEnabled={setDetailDealEnabled}
                 setDetailDealPrice={setDetailDealPrice}
                 setDetailDealDescription={setDetailDealDescription}
-                canEditStock={Boolean(
-                  selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId),
-                )}
               />
             ) : null}
           </ProductDetailsFigmaView>

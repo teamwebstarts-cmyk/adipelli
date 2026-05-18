@@ -284,9 +284,11 @@ export default function SellerDashboard() {
           const images = creatives.length > 0 ? creatives : (fallbackImage ? [fallbackImage] : []);
 
           images.forEach((imageUrl, idx) => {
+            const url = typeof imageUrl === 'string' ? imageUrl.trim() : '';
+            if (!url) return;
             mapped.push({
               id: `${(c as any)._id}:${idx}`,
-              imageUrl,
+              imageUrl: url,
               link:
                 typeof link === 'string' && (link.startsWith('http://') || link.startsWith('https://'))
                   ? link

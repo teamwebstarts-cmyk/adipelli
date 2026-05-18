@@ -48,7 +48,6 @@ const HEADER_BG = dashboardFigmaImages.headerBg;
 const BODY_GRAD = dashboardFigmaImages.bodyGradientBg;
 const BACK_CHEVRON = dashboardFigmaImages.backChevronFigma;
 const BODY_CURVE = dashboardFigmaImages.bodyHeaderCurve;
-const BULK_BANNER = dashboardFigmaImages.bulkOrdersBanner;
 const AVATAR_INNER = dashboardFigmaImages.avatarRingInner;
 
 const FIGMA_HEADER_GRAD_H = 346.784;
@@ -172,9 +171,14 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const pagerGap = u(FIGMA_PAGER_GAP, sx);
   const pagerBarW = u(FIGMA_PAGER_BAR_W, sx);
   const pagerTop = u(FIGMA_PAGER_TOP, sx);
-  /** Slightly tighter than Figma default so greeting + banner sit higher under the status bar. */
+  /** Banner layout: content from below status bar. No-banner (424:1070): block sits lower in green band. */
+  const heroBandContentH = curveTop;
   const heroContentPadTop = insets.top + u(6, sx) + u(18, sx);
+  const heroContentPadTopNoBanner = insets.top + u(32, sx);
+  const heroContentPadBottomNoBanner = u(10, sx);
   const bannerAfterGreeting = u(16, sx);
+  /** Figma 424:1070 — greeting → KPI row (not extra top/bottom margin). */
+  const bannerAfterGreetingNoBanner = u(18, sx);
   const bannerBeforePager = u(12, sx);
   const heroPadBelowCurve = u(10, sx);
   const headerBgClipW = u(230, sx);
@@ -185,7 +189,8 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const bannerScrollRef = useRef<ScrollView>(null);
   const [bannerIndex, setBannerIndex] = useState(0);
   const bannerSnap = bannerW + u(16, sx);
-  const pagerCount = adBanners.length > 0 ? adBanners.length : 1;
+  const hasPromoBanner = adBanners.length > 0;
+  const pagerCount = adBanners.length;
 
   const onBannerScroll = (e: { nativeEvent: { contentOffset: { x: number } } }) => {
     if (adBanners.length <= 1) return;
@@ -195,6 +200,66 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   };
 
   const productsSnap = productCardW + productGap;
+
+  const kpiStatRow = (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Total inventory value and margin"
+        onPress={onPressTotalInventory}
+      >
+        <StatTile
+          sx={sx}
+          w={statCardW}
+          h={statCardH}
+          iconSize={statGlyph}
+          padX={statPadX}
+          padTop={statPadTop}
+          valueToLabel={statValueToLabel}
+          padBottom={statPadBottom}
+          borderColor={C.statBorderInv}
+          gradientColors={['#ffffff', '#e3f8e6']}
+          value={totalInventoryValue}
+          label="Total Inventory"
+          icon={<TotalInventorySvg width={statGlyph} height={statGlyph} />}
+        />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Out of stock products" onPress={onPressOutOfStock}>
+        <StatTile
+          sx={sx}
+          w={statCardW}
+          h={statCardH}
+          iconSize={statGlyph}
+          padX={statPadX}
+          padTop={statPadTop}
+          valueToLabel={statValueToLabel}
+          padBottom={statPadBottom}
+          borderColor={C.statBorderStock}
+          gradientColors={['#ffffff', '#fff5cd']}
+          value={String(outOfStock)}
+          label="Out of Stock"
+          icon={<OutOfStockSvg width={statGlyph} height={statGlyph} />}
+        />
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Low stock products" onPress={onPressLowStock}>
+        <StatTile
+          sx={sx}
+          w={statCardW}
+          h={statCardH}
+          iconSize={statGlyph}
+          padX={statPadX}
+          padTop={statPadTop}
+          valueToLabel={statValueToLabel}
+          padBottom={statPadBottom}
+          borderColor={C.statBorderLow}
+          gradientColors={['#ffffff', '#ffdecd']}
+          value={String(lowStock)}
+          label="Low Stock"
+          icon={<LowStockSvg width={statGlyph} height={statGlyph} />}
+        />
+      </Pressable>
+    </>
+  );
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
@@ -243,7 +308,16 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
           </View>
 
           <View
-            style={[styles.headerContent, { paddingTop: heroContentPadTop, paddingHorizontal: padXGreeting }]}
+            style={[
+              styles.headerContent,
+              {
+                height: hasPromoBanner ? undefined : heroBandContentH,
+                paddingHorizontal: padXGreeting,
+                paddingTop: hasPromoBanner ? heroContentPadTop : heroContentPadTopNoBanner,
+                paddingBottom: hasPromoBanner ? 0 : heroContentPadBottomNoBanner,
+                justifyContent: hasPromoBanner ? 'flex-start' : 'flex-end',
+              },
+            ]}
             pointerEvents="box-none"
           >
             <View style={styles.greetingRow}>
@@ -306,12 +380,17 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
 
             <View
               style={[
-                styles.bannerWrap,
-                { marginTop: bannerAfterGreeting, marginBottom: bannerBeforePager, width: bannerW, alignSelf: 'center' },
+                hasPromoBanner ? styles.bannerWrap : styles.heroStatWrap,
+                {
+                  marginTop: hasPromoBanner ? bannerAfterGreeting : bannerAfterGreetingNoBanner,
+                  marginBottom: hasPromoBanner ? bannerBeforePager : 0,
+                  width: hasPromoBanner ? bannerW : screenW,
+                  alignSelf: 'center',
+                  paddingHorizontal: hasPromoBanner ? 0 : statRowPadX,
+                },
               ]}
             >
-
-              {adBanners.length > 0 ? (
+              {hasPromoBanner ? (
                 <>
                   <ScrollView
                     ref={bannerScrollRef}
@@ -372,31 +451,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                   </ScrollView>
                 </>
               ) : (
-                <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
-                  <LinearGradient
-                    colors={['#ffffff', '#ffc50b']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    pointerEvents="none"
-                    style={{
-                      position: 'absolute',
-                      width: u(345, sx),
-                      height: u(165, sx),
-                      borderRadius: u(15, sx),
-                      opacity: 0.2,
-                      bottom: -u(10, sx),
-                      alignSelf: 'center',
-                      zIndex: 0,
-                      elevation: 0,
-                    }}
-                  />
-                  <Image
-                    source={BULK_BANNER}
-                    style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                  />
-                </View>
+                <View style={[styles.statRow, { gap: statGap, width: bannerW, alignSelf: 'center' }]}>{kpiStatRow}</View>
               )}
             </View>
           </View>
@@ -428,36 +483,38 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
             accessibilityIgnoresInvertColors
           />
 
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: pagerTop,
-              width: screenW,
-              height: pagerH,
-              zIndex: 12,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              ...(Platform.OS === 'android' ? { elevation: 12 } : {}),
-            }}
-          >
-            {Array.from({ length: pagerCount }).map((_, i) => (
-              <View
-                key={i}
-                style={[
-                  i === bannerIndex ? styles.pagerBar : styles.pagerDot,
-                  {
-                    width: i === bannerIndex ? pagerBarW : pagerH,
-                    height: pagerH,
-                    borderRadius: u(100, sx),
-                    marginLeft: i === 0 ? 0 : pagerGap,
-                  },
-                ]}
-              />
-            ))}
-          </View>
+          {hasPromoBanner ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: pagerTop,
+                width: screenW,
+                height: pagerH,
+                zIndex: 12,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                ...(Platform.OS === 'android' ? { elevation: 12 } : {}),
+              }}
+            >
+              {Array.from({ length: pagerCount }).map((_, i) => (
+                <View
+                  key={i}
+                  style={[
+                    i === bannerIndex ? styles.pagerBar : styles.pagerDot,
+                    {
+                      width: i === bannerIndex ? pagerBarW : pagerH,
+                      height: pagerH,
+                      borderRadius: u(100, sx),
+                      marginLeft: i === 0 ? 0 : pagerGap,
+                    },
+                  ]}
+                />
+              ))}
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -479,65 +536,18 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
         </View>
 
         <View style={{ zIndex: 1 }}>
-          <View style={[styles.statRow, { paddingHorizontal: statRowPadX, marginTop: u(4, sx), gap: statGap }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Total inventory value and margin"
-              onPress={onPressTotalInventory}
-            >
-              <StatTile
-                sx={sx}
-                w={statCardW}
-                h={statCardH}
-                iconSize={statGlyph}
-                padX={statPadX}
-                padTop={statPadTop}
-                valueToLabel={statValueToLabel}
-                padBottom={statPadBottom}
-                borderColor={C.statBorderInv}
-                gradientColors={['#ffffff', '#e3f8e6']}
-                value={totalInventoryValue}
-                label="Total Inventory"
-                icon={<TotalInventorySvg width={statGlyph} height={statGlyph} />}
-              />
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={onPressOutOfStock}>
-              <StatTile
-                sx={sx}
-                w={statCardW}
-                h={statCardH}
-                iconSize={statGlyph}
-                padX={statPadX}
-                padTop={statPadTop}
-                valueToLabel={statValueToLabel}
-                padBottom={statPadBottom}
-                borderColor={C.statBorderStock}
-                gradientColors={['#ffffff', '#fff5cd']}
-                value={String(outOfStock)}
-                label="Out of Stock"
-                icon={<OutOfStockSvg width={statGlyph} height={statGlyph} />}
-              />
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={onPressLowStock}>
-              <StatTile
-                sx={sx}
-                w={statCardW}
-                h={statCardH}
-                iconSize={statGlyph}
-                padX={statPadX}
-                padTop={statPadTop}
-                valueToLabel={statValueToLabel}
-                padBottom={statPadBottom}
-                borderColor={C.statBorderLow}
-                gradientColors={['#ffffff', '#ffdecd']}
-                value={String(lowStock)}
-                label="Low Stock"
-                icon={<LowStockSvg width={statGlyph} height={statGlyph} />}
-              />
-            </Pressable>
-          </View>
+          {hasPromoBanner ? (
+            <View style={[styles.statRow, { paddingHorizontal: statRowPadX, marginTop: u(4, sx), gap: statGap }]}>
+              {kpiStatRow}
+            </View>
+          ) : null}
 
-          <View style={[styles.newProductsHeader, { marginTop: u(14, sx), paddingHorizontal: productListPadX }]}>
+          <View
+            style={[
+              styles.newProductsHeader,
+              { marginTop: hasPromoBanner ? u(14, sx) : u(4, sx), paddingHorizontal: productListPadX },
+            ]}
+          >
             <View style={styles.newTitleRow}>
               <Text
                 style={[styles.newProductsTitle, { fontSize: u(18, sx), lineHeight: u(33, sx) }]}
@@ -1109,7 +1119,15 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1, position: 'relative' },
   bodyDecorAnchor: { position: 'absolute', left: 0, top: 0, right: 0, zIndex: 0 },
   headerGradient: { position: 'absolute', top: 0, left: 0 },
-  headerContent: { zIndex: 8, width: '100%', position: 'absolute', left: 0, right: 0, top: 0 },
+  headerContent: {
+    zIndex: 8,
+    width: '100%',
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    flexDirection: 'column',
+  },
   greetingRow: { flexDirection: 'row', alignItems: 'center' },
   avatarRingWrap: { backgroundColor: C.accentYellow, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
   avatarPhotoClip: { overflow: 'hidden', backgroundColor: 'rgba(8, 59, 48, 0.65)', alignItems: 'center', justifyContent: 'center' },
@@ -1124,6 +1142,12 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.24,
     shadowRadius: 24,
     elevation: 14,
+    zIndex: 3,
+  },
+  /** Figma 424:1070 — KPI trio on green hero when no promo banner. */
+  heroStatWrap: {
+    position: 'relative',
+    overflow: 'visible',
     zIndex: 3,
   },
   bannerBottomShadow: {

@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ActivityIndicator,
   Image,
   Platform,
   Pressable,
@@ -12,16 +11,10 @@ import {
 } from 'react-native';
 import { ProductStockHistoryChart } from './ProductStockHistoryChart';
 import {
-  ProductDetailInStockIcon,
-  ProductDetailLessStockIcon,
-  ProductDetailIncreaseStockIcon,
-  ProductDetailEditStockIcon,
   ProductDetailPriceProfitIcon,
   ProductDetailStoreReadIcon,
   ProductDetailSpecialOfferIcon,
   FIGMA_PRODUCT_DETAIL_CONFIG_ICON_PT,
-  FIGMA_PRODUCT_DETAIL_STOCK_BTN_ICON_PT,
-  FIGMA_PRODUCT_DETAIL_EDIT_STOCK_ICON_PT,
 } from './productDetailsSvgAssets';
 
 const CTA_BG = require('../../assets/images/cta-bg.png');
@@ -43,12 +36,8 @@ function cardShadow() {
 }
 
 export type InventoryProductDetailSectionsProps = {
-  insetX: number;
   sx: number;
   contentW: number;
-  stock: number;
-  stockStatus: string;
-  isLoading: boolean;
   inventoryId: string;
   productId: string;
   detailStoreConfigLoading: boolean;
@@ -61,8 +50,6 @@ export type InventoryProductDetailSectionsProps = {
   detailDealDescription: string;
   detailProfitMargin: { profit: string; margin: string } | null;
   detailCustomerPricePreview: { list: string; deal: string } | null;
-  onQuickStockDelta: (delta: number) => void;
-  onEditStock: () => void;
   onSaveStoreProductConfig: () => void;
   setDetailProductPrice: (v: string) => void;
   setDetailCostPrice: (v: string) => void;
@@ -70,16 +57,11 @@ export type InventoryProductDetailSectionsProps = {
   setDetailDealEnabled: (v: boolean) => void;
   setDetailDealPrice: (v: string) => void;
   setDetailDealDescription: (v: string) => void;
-  canEditStock: boolean;
 };
 
 export default function InventoryProductDetailSections({
-  insetX,
   sx,
   contentW,
-  stock,
-  stockStatus,
-  isLoading,
   inventoryId,
   productId,
   detailStoreConfigLoading,
@@ -92,8 +74,6 @@ export default function InventoryProductDetailSections({
   detailDealDescription,
   detailProfitMargin,
   detailCustomerPricePreview,
-  onQuickStockDelta,
-  onEditStock,
   onSaveStoreProductConfig,
   setDetailProductPrice,
   setDetailCostPrice,
@@ -101,130 +81,13 @@ export default function InventoryProductDetailSections({
   setDetailDealEnabled,
   setDetailDealPrice,
   setDetailDealDescription,
-  canEditStock,
 }: InventoryProductDetailSectionsProps) {
-  const stockCardH = u(192.011, sx);
-  const stockWellH = u(121.562, sx);
-  const stockWellW = u(365, sx);
-  const stockIconSize = u(22, sx);
-  const stockBtnW = u(90, sx);
-  const stockBtnMidW = u(162, sx);
-  const stockBtnH = u(35, sx);
-  const configIconSize = u(FIGMA_PRODUCT_DETAIL_CONFIG_ICON_PT, sx);
-  const stockBtnIcon = u(FIGMA_PRODUCT_DETAIL_STOCK_BTN_ICON_PT, sx);
-  const editStockIcon = u(FIGMA_PRODUCT_DETAIL_EDIT_STOCK_ICON_PT, sx);
-
-  const stockDisabled = isLoading || !canEditStock;
+  const configWellSize = u(FIGMA_PRODUCT_DETAIL_CONFIG_ICON_PT, sx);
+  const configIconInner = u(40, sx);
 
   return (
     <>
-      <View style={{ marginTop: u(FIGMA_AFTER_HEADLINE_GAP, sx), paddingHorizontal: insetX }}>
-        <View
-          style={[
-            figmaStyles.stockCard,
-            {
-              width: contentW,
-              minHeight: stockCardH,
-              borderRadius: u(10, sx),
-              paddingBottom: u(14, sx),
-            },
-            cardShadow(),
-          ]}
-        >
-          <View
-            style={[
-              figmaStyles.stockWell,
-              {
-                width: stockWellW,
-                height: stockWellH,
-                borderRadius: u(8, sx),
-                marginTop: u(11, sx),
-                alignSelf: 'center',
-              },
-            ]}
-          >
-            <ProductDetailInStockIcon width={stockIconSize} height={stockIconSize} style={{ marginTop: u(14, sx) }} />
-            <Text
-              style={[figmaStyles.stockCount, { fontSize: u(30, sx), lineHeight: u(33, sx), marginTop: u(8, sx) }]}
-              {...androidNoFontPadding}
-            >
-              {stock}
-            </Text>
-            <Text
-              style={[figmaStyles.stockWellLabel, { fontSize: u(16, sx), lineHeight: u(33, sx), marginTop: u(4, sx) }]}
-              {...androidNoFontPadding}
-            >
-              {stockStatus}
-            </Text>
-          </View>
-
-          <View
-            style={[
-              figmaStyles.stockBtnRow,
-              {
-                marginTop: u(12, sx),
-                paddingHorizontal: u(12, sx),
-                gap: u(8, sx),
-              },
-            ]}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Decrease stock by 5"
-              disabled={stockDisabled}
-              onPress={() => onQuickStockDelta(-5)}
-              style={[
-                figmaStyles.stockBtn,
-                { width: stockBtnW, height: stockBtnH, borderRadius: u(6, sx), opacity: stockDisabled ? 0.5 : 1 },
-              ]}
-            >
-              <ProductDetailLessStockIcon width={stockBtnIcon} height={stockBtnIcon} />
-              <Text style={[figmaStyles.stockBtnText, { fontSize: u(12, sx), marginLeft: u(4, sx) }]}>-5</Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Edit stock quantity"
-              disabled={stockDisabled}
-              onPress={onEditStock}
-              style={[
-                figmaStyles.stockBtn,
-                {
-                  width: stockBtnMidW,
-                  height: stockBtnH,
-                  borderRadius: u(6, sx),
-                  opacity: stockDisabled ? 0.5 : 1,
-                },
-              ]}
-            >
-              <ProductDetailEditStockIcon width={editStockIcon} height={editStockIcon} />
-              <Text style={[figmaStyles.stockBtnText, { fontSize: u(12, sx), marginLeft: u(6, sx) }]}>
-                Edit Stock
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Increase stock by 5"
-              disabled={stockDisabled}
-              onPress={() => onQuickStockDelta(5)}
-              style={[
-                figmaStyles.stockBtn,
-                { width: stockBtnW, height: stockBtnH, borderRadius: u(6, sx), opacity: stockDisabled ? 0.5 : 1 },
-              ]}
-            >
-              <ProductDetailIncreaseStockIcon width={stockBtnIcon} height={stockBtnIcon} />
-              <Text style={[figmaStyles.stockBtnText, { fontSize: u(12, sx), marginLeft: u(4, sx) }]}>+5</Text>
-            </Pressable>
-          </View>
-
-          {detailStoreConfigLoading ? (
-            <ActivityIndicator size="small" color="#083b30" style={{ marginTop: u(8, sx) }} />
-          ) : null}
-        </View>
-      </View>
-
-      <View style={{ marginTop: u(28, sx), paddingHorizontal: insetX }}>
+      <View style={{ marginTop: u(28, sx) }}>
         <Text style={[figmaStyles.storeListingEyebrow, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
           Store Listing
         </Text>
@@ -241,10 +104,10 @@ export default function InventoryProductDetailSections({
             <View
               style={[
                 figmaStyles.configIconWell,
-                { width: configIconSize, height: configIconSize, borderRadius: u(10, sx) },
+                { width: configWellSize, height: configWellSize, borderRadius: u(10, sx) },
               ]}
             >
-              <ProductDetailPriceProfitIcon width={configIconSize} height={configIconSize} />
+              <ProductDetailPriceProfitIcon width={configIconInner} height={configIconInner} />
             </View>
             <Text style={[figmaStyles.configCardTitle, { fontSize: u(18, sx), lineHeight: u(33, sx), marginLeft: u(12, sx) }]}>
               Price & Profit
@@ -294,10 +157,10 @@ export default function InventoryProductDetailSections({
             <View
               style={[
                 figmaStyles.configIconWell,
-                { width: configIconSize, height: configIconSize, borderRadius: u(10, sx) },
+                { width: configWellSize, height: configWellSize, borderRadius: u(10, sx) },
               ]}
             >
-              <ProductDetailStoreReadIcon width={configIconSize} height={configIconSize} />
+              <ProductDetailStoreReadIcon width={configIconInner} height={configIconInner} />
             </View>
             <Text style={[figmaStyles.configCardTitle, { fontSize: u(18, sx), lineHeight: u(33, sx), marginLeft: u(12, sx) }]}>
               How It Reads In Your Store
@@ -325,10 +188,10 @@ export default function InventoryProductDetailSections({
             <View
               style={[
                 figmaStyles.configIconWell,
-                { width: configIconSize, height: configIconSize, borderRadius: u(10, sx) },
+                { width: configWellSize, height: configWellSize, borderRadius: u(10, sx) },
               ]}
             >
-              <ProductDetailSpecialOfferIcon width={configIconSize} height={configIconSize} />
+              <ProductDetailSpecialOfferIcon width={configIconInner} height={configIconInner} />
             </View>
             <Text style={[figmaStyles.configCardTitle, { fontSize: u(18, sx), lineHeight: u(33, sx), marginLeft: u(12, sx) }]}>
               Special Offer
@@ -432,62 +295,51 @@ export default function InventoryProductDetailSections({
         </Pressable>
       </View>
 
-      <View style={{ marginTop: u(24, sx), paddingHorizontal: insetX }}>
-        <ProductStockHistoryChart inventoryId={inventoryId} productId={productId} />
+      <View style={{ marginTop: u(24, sx) }}>
+        <Text style={[figmaStyles.sectionTitle, { fontSize: u(18, sx), lineHeight: u(28, sx) }]}>
+          Stock History
+        </Text>
+        <View
+          style={[
+            figmaStyles.graphWell,
+            {
+              width: contentW,
+              minHeight: u(280, sx),
+              borderRadius: u(10, sx),
+              marginTop: u(16, sx),
+            },
+            cardShadow(),
+          ]}
+        >
+          <ProductStockHistoryChart inventoryId={inventoryId} productId={productId} />
+        </View>
       </View>
     </>
   );
 }
 
-const FIGMA_AFTER_HEADLINE_GAP = 58;
-
 const androidNoFontPadding = Platform.OS === 'android' ? { includeFontPadding: false } : {};
 
 const figmaStyles = StyleSheet.create({
-  stockCard: {
-    backgroundColor: '#ffffff',
+  graphWell: {
+    backgroundColor: 'rgba(4,193,41,0.11)',
     borderWidth: 1,
     borderColor: '#efefef',
-    alignItems: 'center',
-  },
-  stockWell: {
-    backgroundColor: 'rgba(4,193,41,0.1)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stockCount: {
-    fontFamily: 'Parkinsans_700Bold',
-    color: '#070606',
-    textAlign: 'center',
-    textTransform: 'capitalize',
-  },
-  stockWellLabel: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: '#070606',
-    textAlign: 'center',
-    textTransform: 'capitalize',
-  },
-  stockBtnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-  },
-  stockBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e6e6e6',
-  },
-  stockBtnText: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: '#2a2929',
-    textTransform: 'capitalize',
+    alignItems: 'stretch',
+    justifyContent: 'flex-start',
+    paddingHorizontal: 6,
+    paddingTop: 8,
+    paddingBottom: 12,
+    overflow: 'hidden',
   },
   storeListingEyebrow: {
     fontFamily: 'Parkinsans_500Medium',
     color: '#083b30',
+    textTransform: 'capitalize',
+  },
+  sectionTitle: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: '#070606',
     textTransform: 'capitalize',
   },
   pricingHeadline: {
@@ -512,6 +364,9 @@ const figmaStyles = StyleSheet.create({
     marginBottom: 16,
   },
   configIconWell: {
+    backgroundColor: 'rgba(4,193,41,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(4,193,41,0.2)',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

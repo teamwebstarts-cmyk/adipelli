@@ -1,26 +1,76 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   Modal,
-  TouchableOpacity,
+  Pressable,
   TextInput,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
   Platform,
-  Dimensions,
+  Image,
   Keyboard,
+  KeyboardAvoidingView,
   LayoutAnimation,
-} from "react-native";
+  useWindowDimensions,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const SCREEN_HEIGHT = Dimensions.get("window").height;
-import { X, Send, Flag, ChevronRight, MessageCircle, Clock, CheckCircle2, AlertCircle, Headphones, ChevronLeft, MoreHorizontal } from "lucide-react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { issueService } from "../../services";
-import type { IIssue, IssueStatus } from "@adipeli/shared-types/src/issue";
-import { useFeedback } from "../FeedbackSystem";
-import { getUserFriendlyErrorMessage } from "../../utils/errorHandler";
+import { issueService } from '../../services';
+import type { IIssue, IssueStatus } from '@adipeli/shared-types/src/issue';
+import { useFeedback } from '../FeedbackSystem';
+import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
+import { FigmaPrimaryButtonFill } from '../FigmaPrimaryButtonFill';
+import { ProductDetailFlagIcon } from '../../screens/Inventory/productDetailsSvgAssets';
+import {
+  MODAL_SHEET_EDGE_INSET_PT,
+  MODAL_SHEET_INNER_PAD_PT,
+  MODAL_SHEET_MAX_WIDTH_PT,
+} from '../../screens/constants/modalSheetLayout';
+
+/** Figma 101:15208 — Report an Issue · 338:1620 / 338:2289 — Support chat */
+const FIGMA_W = 428;
+
+const P = {
+  sheetBgTop: '#ffffff',
+  sheetBgBottom: '#f3fff5',
+  overlay: 'rgba(0,0,0,0.35)',
+  title: '#070606',
+  subtitle: '#515151',
+  body: '#2a2929',
+  muted: '#9f9e9e',
+  label: '#282727',
+  placeholder: '#9f9e9e',
+  green: '#083b30',
+  linkGreen: '#04c129',
+  cardBorder: '#efefef',
+  inputBorder: '#dddddd',
+  handle: '#d9d9d9',
+  iconHalo: 'rgba(4, 193, 41, 0.12)',
+  iconBadgeBg: 'rgba(4,193,41,0.15)',
+  iconBadgeBorder: 'rgba(4,193,41,0.15)',
+  chatWell: '#f3fff5',
+  bannerBg: 'rgba(4,193,41,0.08)',
+  bannerBorder: 'rgba(4,193,41,0.2)',
+  backBtnBorder: 'rgba(8,59,48,0.17)',
+};
+
+const ASSETS = {
+  ctaBg: require('../../assets/images/cta-bg.png'),
+};
+
+const STATUS_CONFIG: Record<
+  IssueStatus,
+  { label: string; color: string; bg: string; strip: string }
+> = {
+  open: { label: 'Open', color: '#083b30', bg: 'rgba(4,193,41,0.1)', strip: '#04c129' },
+  in_progress: { label: 'In Progress', color: '#b45309', bg: 'rgba(255,197,8,0.13)', strip: '#ffc508' },
+  resolved: { label: 'Resolved', color: '#083b30', bg: 'rgba(4,193,41,0.1)', strip: '#04c129' },
+  closed: { label: 'Closed', color: P.muted, bg: '#f3f3f3', strip: '#9f9e9e' },
+};
 
 export interface ReportIssueModalProps {
   visible: boolean;
@@ -30,12 +80,19 @@ export interface ReportIssueModalProps {
   entityTitle?: string;
 }
 
-const STATUS_CONFIG: Record<IssueStatus, { label: string; color: string; bg: string; icon: any }> = {
-  open: { label: "Open", color: "#DC2626", bg: "#FEF2F2", icon: AlertCircle },
-  in_progress: { label: "In Progress", color: "#D97706", bg: "#FFFBEB", icon: MoreHorizontal },
-  resolved: { label: "Resolved", color: "#059669", bg: "#ECFDF5", icon: CheckCircle2 },
-  closed: { label: "Closed", color: "#6B7280", bg: "#F9FAFB", icon: Clock },
-};
+function u(n: number, scale: number) {
+  return (n * scale * 1000) / 1000;
+}
+
+function cardShadow() {
+  return {
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.43,
+    shadowRadius: 45,
+    elevation: 5,
+  };
+}
 
 export function ReportIssueModal({
   visible,
@@ -45,20 +102,38 @@ export function ReportIssueModal({
   entityTitle,
 }: ReportIssueModalProps) {
   const feedback = useFeedback();
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const sx = screenW / FIGMA_W;
+
+  const sheetW = Math.min(u(MODAL_SHEET_MAX_WIDTH_PT, sx), screenW - u(MODAL_SHEET_EDGE_INSET_PT, sx) * 2);
+  const insetX = u(MODAL_SHEET_INNER_PAD_PT, sx);
+  const contentW = sheetW - insetX * 2;
+
   const [issues, setIssues] = useState<IIssue[]>([]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [newDescription, setNewDescription] = useState("");
+  const [newDescription, setNewDescription] = useState('');
   const [selectedIssue, setSelectedIssue] = useState<IIssue | null>(null);
-  const [commentText, setCommentText] = useState("");
+  const [commentText, setCommentText] = useState('');
   const [addingComment, setAddingComment] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
-  // Industry-standard: manual keyboard layout so modal stays visible and input above keyboard
+  const isChat = !!selectedIssue;
+  const hasIssues = issues.length > 0;
+  const isEmptyList = !loading && !hasIssues;
+
+  /** Figma 101:15208 — shorter empty sheet; 338:1620 — list with issues; 338:2289 — full chat */
+  const listSheetH = isEmptyList
+    ? Math.min(screenH * 0.82, Math.max(u(560, sx), screenH * 0.66))
+    : Math.min(screenH * 0.9, Math.max(u(640, sx), screenH * 0.76));
+  const chatSheetH = Math.min(screenH * 0.94, screenH - insets.top - u(8, sx));
+  const sheetH = isChat ? chatSheetH : listSheetH;
+
   useEffect(() => {
     if (!visible) return;
-    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
-    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const showSub = Keyboard.addListener(showEvent, (e) => {
       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setKeyboardHeight(e.endCoordinates.height);
@@ -80,7 +155,7 @@ export function ReportIssueModal({
     try {
       const list = await issueService.list(entityType, entityId);
       setIssues(list);
-    } catch (err: any) {
+    } catch (err: unknown) {
       feedback.error(getUserFriendlyErrorMessage(err));
     } finally {
       setLoading(false);
@@ -91,25 +166,25 @@ export function ReportIssueModal({
     if (visible) {
       fetchIssues();
       setSelectedIssue(null);
-      setNewDescription("");
-      setCommentText("");
+      setNewDescription('');
+      setCommentText('');
     }
   }, [visible, fetchIssues]);
 
   const handleCreateIssue = async () => {
     const desc = newDescription.trim();
     if (!desc) {
-      feedback.error("Please describe the issue");
+      feedback.error('Please describe the issue');
       return;
     }
     setSubmitting(true);
     try {
       const created = await issueService.create(entityType, entityId, desc);
       setIssues((prev) => [created, ...prev]);
-      setNewDescription("");
+      setNewDescription('');
       setSelectedIssue(created);
-      feedback.success("Issue reported successfully");
-    } catch (err: any) {
+      feedback.success('Issue reported successfully');
+    } catch (err: unknown) {
       feedback.error(getUserFriendlyErrorMessage(err));
     } finally {
       setSubmitting(false);
@@ -122,12 +197,10 @@ export function ReportIssueModal({
     setAddingComment(true);
     try {
       const updated = await issueService.addComment(selectedIssue._id!, text);
-      setIssues((prev) =>
-        prev.map((i) => (i._id === updated._id ? updated : i))
-      );
+      setIssues((prev) => prev.map((i) => (i._id === updated._id ? updated : i)));
       setSelectedIssue(updated);
-      setCommentText("");
-    } catch (err: any) {
+      setCommentText('');
+    } catch (err: unknown) {
       feedback.error(getUserFriendlyErrorMessage(err));
     } finally {
       setAddingComment(false);
@@ -135,114 +208,199 @@ export function ReportIssueModal({
   };
 
   const formatDate = (d: Date | string) => {
-    const date = typeof d === "string" ? new Date(d) : d;
+    const date = typeof d === 'string' ? new Date(d) : d;
     const now = new Date();
     const diff = now.getTime() - date.getTime();
     const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "Just now";
+    if (mins < 1) return 'Just now';
     if (mins < 60) return `${mins}m ago`;
     const hours = Math.floor(mins / 60);
     if (hours < 24) return `${hours}h ago`;
-    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   };
 
   if (!visible) return null;
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      statusBarTranslucent
+  const sheetBody = (
+    <LinearGradient
+      colors={[P.sheetBgBottom, P.sheetBgTop]}
+      locations={[0, 0.87]}
+      style={[
+        styles.sheet,
+        {
+          width: sheetW,
+          height: sheetH,
+          borderTopLeftRadius: u(20, sx),
+          borderTopRightRadius: u(20, sx),
+          paddingBottom: isChat ? 0 : insets.bottom,
+        },
+      ]}
     >
-      <View style={[styles.overlayWrapper, { paddingBottom: keyboardHeight }]}>
-        <View style={styles.overlayBg} />
-        <View style={[
-          styles.overlay,
-          {
-            justifyContent: keyboardHeight > 0 ? "flex-start" : "flex-end",
-            paddingTop: keyboardHeight > 0 ? 120 : 0,
-          },
-        ]}>
-        <View style={styles.sheet}>
-          {/* Handle bar */}
-          <View style={styles.handleBar} />
-
-          {selectedIssue ? (
-            <ConversationView
-              issue={selectedIssue}
-              commentText={commentText}
-              addingComment={addingComment}
-              onBack={() => setSelectedIssue(null)}
-              onClose={onClose}
-              onCommentChange={setCommentText}
-              onSend={handleAddComment}
-              formatDate={formatDate}
-              keyboardHeight={keyboardHeight}
-            />
-          ) : (
-            <IssueListView
-              issues={issues}
-              loading={loading}
-              submitting={submitting}
-              newDescription={newDescription}
-              entityTitle={entityTitle}
-              onClose={onClose}
-              onDescriptionChange={setNewDescription}
-              onSubmit={handleCreateIssue}
-              onSelectIssue={setSelectedIssue}
-              formatDate={formatDate}
-            />
-          )}
+      {!isChat ? (
+        <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
+          <View style={[styles.handleBar, { width: u(60, sx), height: u(5, sx), borderRadius: u(100, sx) }]} />
         </View>
+      ) : null}
+
+      {isChat && selectedIssue ? (
+        <SupportChatPane
+          sx={sx}
+          insetX={insetX}
+          contentW={contentW}
+          issue={selectedIssue}
+          entityTitle={entityTitle}
+          commentText={commentText}
+          addingComment={addingComment}
+          bottomInset={insets.bottom}
+          onBack={() => setSelectedIssue(null)}
+          onCommentChange={setCommentText}
+          onSend={handleAddComment}
+          formatDate={formatDate}
+        />
+      ) : (
+        <IssueListPane
+          sx={sx}
+          insetX={insetX}
+          contentW={contentW}
+          entityTitle={entityTitle}
+          issues={issues}
+          loading={loading}
+          submitting={submitting}
+          isEmptyList={isEmptyList}
+          newDescription={newDescription}
+          onDescriptionChange={setNewDescription}
+          onSubmit={handleCreateIssue}
+          onSelectIssue={setSelectedIssue}
+          formatDate={formatDate}
+        />
+      )}
+    </LinearGradient>
+  );
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={[styles.modalRoot, !isChat && keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null]}>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
+        <View style={styles.sheetOuter} pointerEvents="box-none">
+          {isChat ? (
+            <KeyboardAvoidingView
+              style={{ width: sheetW, height: sheetH }}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+              keyboardVerticalOffset={0}
+              pointerEvents="box-none"
+            >
+              {sheetBody}
+            </KeyboardAvoidingView>
+          ) : (
+            sheetBody
+          )}
         </View>
       </View>
     </Modal>
   );
 }
 
-/* ─────────────── Issue List View ─────────────── */
-function IssueListView({
+function IssueListPane({
+  sx,
+  insetX,
+  contentW,
+  entityTitle,
   issues,
   loading,
   submitting,
+  isEmptyList,
   newDescription,
-  entityTitle,
-  onClose,
   onDescriptionChange,
   onSubmit,
   onSelectIssue,
   formatDate,
-}: any) {
+}: {
+  sx: number;
+  insetX: number;
+  contentW: number;
+  entityTitle?: string;
+  issues: IIssue[];
+  loading: boolean;
+  submitting: boolean;
+  isEmptyList: boolean;
+  newDescription: string;
+  onDescriptionChange: (v: string) => void;
+  onSubmit: () => void;
+  onSelectIssue: (issue: IIssue) => void;
+  formatDate: (d: Date | string) => string;
+}) {
+  const badgeSize = u(55, sx);
+  const flagIconW = u(22, sx);
+  const flagIconH = u(30, sx);
+
   return (
     <View style={{ flex: 1 }}>
-      <LinearGradient colors={["#14532d", "#166534"]} style={styles.header}>
-        <View style={styles.headerContent}>
-          <View style={styles.headerIcon}>
-            <Flag color="#fff" size={20} />
-          </View>
-          <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>Report an Issue</Text>
-            {entityTitle ? (
-              <Text style={styles.headerSubtitle} numberOfLines={1}>{entityTitle}</Text>
-            ) : null}
-          </View>
-        </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <X color="rgba(255,255,255,0.8)" size={22} />
-        </TouchableOpacity>
-      </LinearGradient>
+      <View
+        style={[
+          styles.heroIconBadge,
+          {
+            marginTop: u(14, sx),
+            width: badgeSize,
+            height: badgeSize,
+            borderRadius: u(13, sx),
+            borderWidth: 1,
+          },
+        ]}
+      >
+        <ProductDetailFlagIcon width={flagIconW} height={flagIconH} />
+      </View>
 
-      <ScrollView style={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        {/* New Issue Form */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Describe the issue</Text>
-          <Text style={styles.cardSubtitle}>Our support team will respond as soon as possible</Text>
+      <Text
+        style={[styles.heroTitle, { marginTop: u(12, sx), fontSize: u(22, sx), lineHeight: u(33, sx), paddingHorizontal: insetX }]}
+        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+      >
+        Report An Issue
+      </Text>
+
+      <Text
+        style={[
+          styles.heroSubtitle,
+          {
+            marginTop: u(6, sx),
+            fontSize: u(15, sx),
+            lineHeight: u(20, sx),
+            paddingHorizontal: insetX,
+          },
+        ]}
+        numberOfLines={2}
+        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+      >
+        {entityTitle ?? 'Tell us what went wrong with this product'}
+      </Text>
+
+      <ScrollView
+        style={{ flex: 1, alignSelf: 'stretch' }}
+        contentContainerStyle={{
+          paddingHorizontal: insetX,
+          paddingTop: u(18, sx),
+          paddingBottom: u(20, sx),
+        }}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.formCard, { width: contentW, borderRadius: u(10, sx), padding: u(16, sx) }, cardShadow()]}>
+          <Text style={[styles.cardTitle, { fontSize: u(16, sx), lineHeight: u(28, sx) }]}>Describe The Issue</Text>
+          <Text style={[styles.cardHint, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(4, sx) }]}>
+            Our support team will respond as soon as possible
+          </Text>
           <TextInput
-            style={styles.descInput}
+            style={[
+              styles.descInput,
+              {
+                marginTop: u(12, sx),
+                minHeight: u(100, sx),
+                borderRadius: u(10, sx),
+                padding: u(12, sx),
+                fontSize: u(14, sx),
+              },
+            ]}
             placeholder="What's wrong? Be as specific as possible..."
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor={P.placeholder}
             value={newDescription}
             onChangeText={onDescriptionChange}
             multiline
@@ -251,710 +409,736 @@ function IssueListView({
             editable={!submitting}
             textAlignVertical="top"
           />
-          <View style={styles.inputFooter}>
-            <Text style={styles.charCount}>{newDescription.length}/500</Text>
-            <TouchableOpacity
-              style={[styles.submitBtn, (submitting || !newDescription.trim()) && styles.submitBtnDisabled]}
-              onPress={onSubmit}
-              disabled={submitting || !newDescription.trim()}
-              activeOpacity={0.8}
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color="#FFF" />
-              ) : (
-                <>
-                  <Send color="#FFF" size={16} />
-                  <Text style={styles.submitBtnText}>Submit</Text>
-                </>
-              )}
-            </TouchableOpacity>
+          <View style={[styles.inputFooter, { marginTop: u(10, sx) }]}>
+            <Text style={[styles.charCount, { fontSize: u(12, sx) }]}>{newDescription.length}/500</Text>
           </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Submit issue"
+            disabled={submitting || !newDescription.trim()}
+            onPress={onSubmit}
+            style={[
+              styles.submitBtn,
+              {
+                width: '100%',
+                height: u(55, sx),
+                borderRadius: u(10, sx),
+                marginTop: u(14, sx),
+                opacity: submitting || !newDescription.trim() ? 0.55 : 1,
+              },
+            ]}
+          >
+            <Image source={ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" />
+            {submitting ? (
+              <ActivityIndicator size="small" color="#ffffff" />
+            ) : (
+              <Text style={[styles.submitBtnText, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>SUBMIT</Text>
+            )}
+          </Pressable>
         </View>
 
-        {/* Previous Issues */}
-        <Text style={styles.sectionHeading}>Your reported issues</Text>
+        <Text
+          style={[
+            styles.sectionKicker,
+            { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(20, sx), marginBottom: u(10, sx) },
+          ]}
+        >
+          Your Reported Issues
+        </Text>
 
         {loading ? (
           <View style={styles.centered}>
-            <ActivityIndicator size="large" color="#166534" />
-            <Text style={styles.loadingText}>Loading issues...</Text>
+            <ActivityIndicator size="large" color={P.green} />
+            <Text style={[styles.loadingText, { fontSize: u(14, sx), marginTop: u(8, sx) }]}>Loading issues...</Text>
           </View>
-        ) : issues.length === 0 ? (
-          <View style={styles.emptyState}>
-            <View style={styles.emptyIcon}>
-              <CheckCircle2 color="#166534" size={32} />
-            </View>
-            <Text style={styles.emptyTitle}>All clear!</Text>
-            <Text style={styles.emptySubtitle}>No issues reported for this product yet</Text>
+        ) : isEmptyList ? (
+          <View style={[styles.emptyCard, { width: contentW, borderRadius: u(10, sx), paddingVertical: u(32, sx) }, cardShadow()]}>
+            <LinearGradient
+              colors={['rgba(4,193,41,0.14)', 'rgba(4,193,41,0.04)']}
+              style={[styles.emptyIconWell, { width: u(64, sx), height: u(64, sx), borderRadius: u(20, sx) }]}
+            >
+              <Ionicons name="shield-checkmark" size={u(34, sx)} color={P.green} />
+            </LinearGradient>
+            <Text style={[styles.emptyTitle, { fontSize: u(16, sx), marginTop: u(12, sx) }]}>All Clear!</Text>
+            <Text style={[styles.emptySubtitle, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(6, sx), paddingHorizontal: u(16, sx) }]}>
+              No issues reported for this product yet
+            </Text>
           </View>
         ) : (
-          issues.map((issue: IIssue) => {
+          issues.map((issue) => {
             const cfg = STATUS_CONFIG[issue.status];
-            const StatusIcon = cfg.icon;
             return (
-              <TouchableOpacity
+              <Pressable
                 key={issue._id}
-                style={styles.issueCard}
+                accessibilityRole="button"
                 onPress={() => onSelectIssue(issue)}
-                activeOpacity={0.7}
+                style={[
+                  styles.issueCard,
+                  { width: contentW, borderRadius: u(10, sx), marginBottom: u(10, sx) },
+                  cardShadow(),
+                ]}
               >
-                <View style={[styles.issueStatusStrip, { backgroundColor: cfg.color }]} />
-                <View style={styles.issueCardBody}>
+                <View style={[styles.issueStrip, { backgroundColor: cfg.strip, width: u(4, sx) }]} />
+                <View style={{ flex: 1, padding: u(14, sx) }}>
                   <View style={styles.issueCardTop}>
-                    <View style={[styles.statusPill, { backgroundColor: cfg.bg }]}>
-                      <StatusIcon color={cfg.color} size={12} />
-                      <Text style={[styles.statusPillText, { color: cfg.color }]}>{cfg.label}</Text>
+                    <View style={[styles.statusPill, { backgroundColor: cfg.bg, paddingHorizontal: u(10, sx), paddingVertical: u(4, sx) }]}>
+                      <View style={[styles.statusDot, { backgroundColor: cfg.strip }]} />
+                      <Text style={[styles.statusPillText, { color: cfg.color, fontSize: u(12, sx) }]}>{cfg.label}</Text>
                     </View>
-                    <Text style={styles.issueDate}>{formatDate(issue.createdAt)}</Text>
+                    <Text style={[styles.issueDate, { fontSize: u(12, sx) }]}>{formatDate(issue.createdAt)}</Text>
                   </View>
-                  <Text style={styles.issuePreview} numberOfLines={2}>{issue.description}</Text>
-                  <View style={styles.issueCardFooter}>
-                    {(issue.comments?.length ?? 0) > 0 ? (
-                      <View style={styles.commentCountRow}>
-                        <MessageCircle color="#6B7280" size={13} />
-                        <Text style={styles.commentCountText}>
-                          {issue.comments.length} message{issue.comments.length !== 1 ? "s" : ""}
-                        </Text>
-                      </View>
-                    ) : (
-                      <Text style={styles.noReplyText}>Awaiting response</Text>
-                    )}
-                    <ChevronRight color="#9CA3AF" size={16} />
+                  <Text style={[styles.issuePreview, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(8, sx) }]} numberOfLines={2}>
+                    {issue.description}
+                  </Text>
+                  <View style={[styles.issueCardFooter, { marginTop: u(10, sx) }]}>
+                    <View style={styles.viewChatRow}>
+                      <Ionicons name="chatbubbles-outline" size={u(15, sx)} color={P.linkGreen} />
+                      <Text style={[styles.viewChatText, { fontSize: u(13, sx), marginLeft: u(6, sx) }]}>
+                        View Chat
+                        {(issue.comments?.length ?? 0) > 0
+                          ? ` · ${issue.comments!.length}`
+                          : ''}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={u(18, sx)} color={P.linkGreen} />
                   </View>
                 </View>
-              </TouchableOpacity>
+              </Pressable>
             );
           })
         )}
-        <View style={{ height: 32 }} />
       </ScrollView>
     </View>
   );
 }
 
-/* ─────────────── Conversation View ─────────────── */
-function ConversationView({
+function SupportChatPane({
+  sx,
+  insetX,
+  contentW,
   issue,
+  entityTitle,
   commentText,
   addingComment,
+  bottomInset,
   onBack,
-  onClose,
   onCommentChange,
   onSend,
   formatDate,
-  keyboardHeight = 0,
-}: any) {
+}: {
+  sx: number;
+  insetX: number;
+  contentW: number;
+  issue: IIssue;
+  entityTitle?: string;
+  commentText: string;
+  addingComment: boolean;
+  bottomInset: number;
+  onBack: () => void;
+  onCommentChange: (v: string) => void;
+  onSend: () => void;
+  formatDate: (d: Date | string) => string;
+}) {
   const cfg = STATUS_CONFIG[issue.status as IssueStatus];
-  const StatusIcon = cfg.icon;
+  const issueUid = ((issue.userId as { _id?: string })?._id ?? issue.userId)?.toString();
 
   return (
-    <View style={styles.conversationWrapper}>
-      {/* Conversation header with gradient */}
-      <LinearGradient colors={["#14532d", "#166534"]} style={styles.convHeader}>
-        <TouchableOpacity onPress={onBack} style={styles.backBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <ChevronLeft color="rgba(255,255,255,0.9)" size={24} />
-        </TouchableOpacity>
-        <View style={styles.convHeaderCenter}>
-          <View style={styles.supportAvatarWrapper}>
-            <View style={styles.supportAvatar}>
-              <Headphones color="#fff" size={16} />
+    <View style={styles.chatRoot}>
+      <View
+        style={[
+          styles.chatHeaderBlock,
+          {
+            paddingHorizontal: insetX,
+            paddingTop: u(14, sx),
+            paddingBottom: u(12, sx),
+          },
+        ]}
+      >
+        <View style={styles.chatHeader}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to issues"
+            onPress={onBack}
+            hitSlop={12}
+            style={[
+              styles.chatBackBtn,
+              {
+                width: u(40, sx),
+                height: u(40, sx),
+                borderRadius: u(10, sx),
+                borderWidth: 1,
+              },
+            ]}
+          >
+            <Ionicons name="chevron-back" size={u(22, sx)} color={P.green} />
+          </Pressable>
+
+          <View style={[styles.chatHeaderCenter, { marginLeft: u(10, sx) }]}>
+            <View
+              style={[
+                styles.chatAvatarBadge,
+                {
+                  width: u(55, sx),
+                  height: u(55, sx),
+                  borderRadius: u(13, sx),
+                  borderWidth: 1,
+                },
+              ]}
+            >
+              <LinearGradient
+                colors={['rgba(4,193,41,0.18)', 'rgba(4,193,41,0.06)']}
+                style={[StyleSheet.absoluteFillObject, { borderRadius: u(12, sx) }]}
+              />
+              <Ionicons name="headset" size={u(28, sx)} color={P.green} style={{ zIndex: 1 }} />
+              <View style={[styles.onlineDot, { width: u(11, sx), height: u(11, sx), borderRadius: u(6, sx) }]} />
             </View>
-            <View style={styles.onlineDot} />
-          </View>
-          <View>
-            <Text style={styles.convHeaderTitle}>Support Chat</Text>
-            <Text style={styles.convHeaderSubtitle}>Adipelli Support Team</Text>
+            <View style={{ flex: 1, marginLeft: u(12, sx), minWidth: 0 }}>
+              <Text style={[styles.chatTitle, { fontSize: u(18, sx), lineHeight: u(28, sx) }]} numberOfLines={1}>
+                Support Chat
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: u(2, sx) }}>
+                <Text style={[styles.chatSubtitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}>Adipelli Support</Text>
+                <Text style={[styles.chatOnline, { fontSize: u(14, sx), lineHeight: u(20, sx), marginLeft: u(4, sx) }]}>
+                  • Online
+                </Text>
+              </View>
+            </View>
           </View>
         </View>
-        <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <X color="rgba(255,255,255,0.8)" size={22} />
-        </TouchableOpacity>
-      </LinearGradient>
 
-      {/* Issue description banner — quote style */}
-      <View style={styles.issueBanner}>
-        <View style={styles.issueBannerAccent} />
-        <View style={styles.issueBannerContent}>
-          <View style={styles.issueBannerHeaderRow}>
-            <Flag color="#166534" size={11} />
-            <Text style={styles.issueBannerLabel}>Reported issue</Text>
-            <View style={[styles.statusPill, { backgroundColor: cfg.bg, marginLeft: "auto" as any }]}>
-              <StatusIcon color={cfg.color} size={10} />
-              <Text style={[styles.statusPillText, { color: cfg.color, fontSize: 10 }]}>{cfg.label}</Text>
+        <View style={[styles.issueBanner, { marginTop: u(12, sx), borderRadius: u(10, sx), borderWidth: 1 }]}>
+          <View style={[styles.issueBannerAccent, { width: u(4, sx), borderRadius: u(4, sx) }]} />
+          <View style={{ flex: 1, paddingVertical: u(12, sx), paddingRight: u(12, sx) }}>
+            <View style={styles.issueBannerHeaderRow}>
+              <Ionicons name="flag" size={u(12, sx)} color={P.green} />
+              <Text style={[styles.issueBannerLabel, { fontSize: u(12, sx), marginLeft: u(6, sx) }]}>Reported Issue</Text>
+              <View
+                style={[
+                  styles.statusPill,
+                  { backgroundColor: cfg.bg, marginLeft: 'auto', paddingHorizontal: u(8, sx), paddingVertical: u(3, sx) },
+                ]}
+              >
+                <View style={[styles.statusDot, { backgroundColor: cfg.strip, width: u(6, sx), height: u(6, sx) }]} />
+                <Text style={[styles.statusPillText, { color: cfg.color, fontSize: u(11, sx) }]}>{cfg.label}</Text>
+              </View>
             </View>
+            {entityTitle ? (
+              <Text style={[styles.issueBannerProduct, { fontSize: u(12, sx), marginTop: u(4, sx) }]} numberOfLines={1}>
+                {entityTitle}
+              </Text>
+            ) : null}
+            <Text style={[styles.issueBannerText, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(6, sx) }]} numberOfLines={3}>
+              {issue.description}
+            </Text>
           </View>
-          <Text style={styles.issueBannerText} numberOfLines={2}>{issue.description}</Text>
         </View>
       </View>
 
-      {/* Messages */}
       <ScrollView
-        style={styles.messagesList}
-        contentContainerStyle={styles.messagesContent}
+        style={[styles.messagesList, { backgroundColor: P.chatWell }]}
+        contentContainerStyle={{
+          paddingHorizontal: insetX,
+          paddingTop: u(14, sx),
+          paddingBottom: u(12, sx),
+        }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
       >
-        {/* System message */}
         <View style={styles.systemMsg}>
-          <Text style={styles.systemMsgText}>Issue reported · {formatDate(issue.createdAt)}</Text>
+          <Text style={[styles.systemMsgText, { fontSize: u(12, sx) }]}>Issue reported · {formatDate(issue.createdAt)}</Text>
         </View>
 
-        {issue.comments?.map((c: any) => {
-          // Compare userIds to identify own messages — role field is unreliable
-          // for store managers who also have "admin" role in the system
+        <View style={[styles.messageRow, styles.messageRowUser]}>
+          <View
+            style={[
+              styles.bubble,
+              styles.bubbleUser,
+              {
+                maxWidth: '78%',
+                borderRadius: u(10, sx),
+                paddingHorizontal: u(12, sx),
+                paddingVertical: u(10, sx),
+              },
+            ]}
+          >
+            <FigmaPrimaryButtonFill />
+            <View style={styles.bubbleInner}>
+              <Text style={[styles.bubbleText, styles.bubbleTextUser, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}>
+                {issue.description}
+              </Text>
+              <Text style={[styles.bubbleTime, styles.bubbleTimeUser, { fontSize: u(11, sx), marginTop: u(4, sx) }]}>
+                {formatDate(issue.createdAt)}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {issue.comments?.map((c) => {
           const commentUid = (c.userId?._id ?? c.userId)?.toString();
-          const issueUid = ((issue.userId as any)?._id ?? issue.userId)?.toString();
           const isOwn = commentUid === issueUid;
           return (
             <View key={c._id} style={[styles.messageRow, isOwn ? styles.messageRowUser : styles.messageRowAdmin]}>
-              {!isOwn && (
-                <View style={styles.adminAvatarSmall}>
-                  <Headphones color="#166534" size={12} />
+              {!isOwn ? (
+                <View style={[styles.adminAvatarSmall, { width: u(28, sx), height: u(28, sx), borderRadius: u(14, sx) }]}>
+                  <Ionicons name="headset-outline" size={u(14, sx)} color={P.green} />
                 </View>
-              )}
-              <View style={[styles.bubble, isOwn ? styles.bubbleUser : styles.bubbleAdmin]}>
-                {!isOwn && <Text style={styles.bubbleSenderLabel}>Support</Text>}
-                <Text style={[styles.bubbleText, isOwn ? styles.bubbleTextUser : styles.bubbleTextAdmin]}>
-                  {c.text}
-                </Text>
-                <Text style={[styles.bubbleTime, isOwn ? styles.bubbleTimeUser : styles.bubbleTimeAdmin]}>
-                  {formatDate(c.createdAt)}
-                </Text>
+              ) : null}
+              <View
+                style={[
+                  styles.bubble,
+                  isOwn ? styles.bubbleUser : styles.bubbleAdmin,
+                  {
+                    maxWidth: '78%',
+                    borderRadius: u(10, sx),
+                    paddingHorizontal: u(12, sx),
+                    paddingVertical: u(10, sx),
+                  },
+                  isOwn ? {} : cardShadow(),
+                ]}
+              >
+                {!isOwn ? (
+                  <Text style={[styles.bubbleSenderLabel, { fontSize: u(11, sx), marginBottom: u(4, sx) }]}>Support</Text>
+                ) : null}
+                {isOwn ? <FigmaPrimaryButtonFill /> : null}
+                <View style={isOwn ? styles.bubbleInner : undefined}>
+                  <Text
+                    style={[
+                      styles.bubbleText,
+                      { fontSize: u(14, sx), lineHeight: u(20, sx) },
+                      isOwn ? styles.bubbleTextUser : styles.bubbleTextAdmin,
+                    ]}
+                  >
+                    {c.text}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.bubbleTime,
+                      { fontSize: u(11, sx), marginTop: u(4, sx) },
+                      isOwn ? styles.bubbleTimeUser : styles.bubbleTimeAdmin,
+                    ]}
+                  >
+                    {formatDate(c.createdAt)}
+                  </Text>
+                </View>
               </View>
             </View>
           );
         })}
-        <View style={{ height: 8 }} />
       </ScrollView>
 
-      {/* Input bar */}
-      <View style={[styles.inputBar, keyboardHeight > 0 && { paddingBottom: 32 }]}>
+      <View
+        style={[
+          styles.inputBar,
+          {
+            paddingHorizontal: insetX,
+            paddingTop: u(12, sx),
+            paddingBottom: Math.max(bottomInset, u(12, sx)),
+            borderTopWidth: 1,
+            borderTopColor: P.cardBorder,
+          },
+        ]}
+      >
         <TextInput
-          style={styles.messageInput}
+          style={[
+            styles.messageInput,
+            {
+              flex: 1,
+              minHeight: u(44, sx),
+              maxHeight: u(100, sx),
+              borderRadius: u(10, sx),
+              paddingHorizontal: u(12, sx),
+              paddingVertical: u(10, sx),
+              fontSize: u(14, sx),
+              borderWidth: 1,
+            },
+          ]}
           placeholder="Type a message..."
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={P.placeholder}
           value={commentText}
           onChangeText={onCommentChange}
           multiline
           maxLength={1000}
           editable={!addingComment}
         />
-        <TouchableOpacity
-          style={[styles.sendBtnTouchable, (!commentText.trim() || addingComment) && styles.sendBtnDisabled]}
-          onPress={onSend}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
           disabled={!commentText.trim() || addingComment}
-          activeOpacity={0.8}
+          onPress={onSend}
+          style={[
+            styles.sendBtnOuter,
+            {
+              width: u(44, sx),
+              height: u(44, sx),
+              borderRadius: u(10, sx),
+              marginLeft: u(10, sx),
+              opacity: !commentText.trim() || addingComment ? 0.5 : 1,
+            },
+          ]}
         >
-          <LinearGradient colors={["#16a34a", "#14532d"]} style={styles.sendBtn}>
-            {addingComment ? (
-              <ActivityIndicator size="small" color="#FFF" />
-            ) : (
-              <Send color="#FFF" size={18} />
-            )}
-          </LinearGradient>
-        </TouchableOpacity>
+          {addingComment ? (
+            <ActivityIndicator size="small" color={P.green} />
+          ) : (
+            <>
+              <FigmaPrimaryButtonFill />
+              <Ionicons name="send" size={u(18, sx)} color="#ffffff" style={{ zIndex: 1 }} />
+            </>
+          )}
+        </Pressable>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  overlayWrapper: {
+  modalRoot: {
     flex: 1,
-    width: "100%",
+    justifyContent: 'flex-end',
   },
-  overlayBg: {
+  backdrop: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: P.overlay,
   },
-  overlay: {
-    flex: 1,
-    justifyContent: "flex-end",
+  sheetOuter: {
+    alignItems: 'center',
   },
   sheet: {
-    backgroundColor: "#F8FAFC",
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
-    overflow: "hidden",
-    flex: 1,
-    maxHeight: SCREEN_HEIGHT * 0.72,
+    overflow: 'hidden',
+  },
+  handleWrap: {
+    alignItems: 'center',
   },
   handleBar: {
-    width: 40,
-    height: 4,
-    backgroundColor: "#D1D5DB",
-    borderRadius: 2,
-    alignSelf: "center",
-    marginTop: 10,
-    position: "absolute",
-    top: 0,
-    zIndex: 10,
+    backgroundColor: P.handle,
   },
-
-  /* Header */
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingTop: 24,
-    paddingBottom: 20,
+  heroIconBadge: {
+    alignSelf: 'center',
+    backgroundColor: P.iconBadgeBg,
+    borderColor: P.iconBadgeBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  headerContent: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    flex: 1,
+  heroTitle: {
+    fontFamily: 'Parkinsans_700Bold',
+    color: P.title,
+    textAlign: 'center',
+    textTransform: 'capitalize',
   },
-  headerIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    justifyContent: "center",
-    alignItems: "center",
+  heroSubtitle: {
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.subtitle,
+    textAlign: 'center',
+    textTransform: 'capitalize',
   },
-  headerText: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#FFF",
-  },
-  headerSubtitle: {
-    fontSize: 13,
-    color: "rgba(255,255,255,0.75)",
-    marginTop: 2,
-  },
-  closeBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  /* Scroll content */
-  scrollContent: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-
-  /* New issue card */
-  card: {
-    backgroundColor: "#FFF",
-    borderRadius: 18,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
-    marginBottom: 20,
+  formCard: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: P.cardBorder,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#111827",
-    marginBottom: 4,
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: P.title,
+    textTransform: 'capitalize',
   },
-  cardSubtitle: {
-    fontSize: 13,
-    color: "#6B7280",
-    marginBottom: 12,
+  cardHint: {
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.subtitle,
+    textTransform: 'capitalize',
   },
   descInput: {
-    backgroundColor: "#F9FAFB",
-    borderWidth: 1.5,
-    borderColor: "#E5E7EB",
-    borderRadius: 14,
-    padding: 14,
-    fontSize: 14,
-    color: "#111827",
-    minHeight: 100,
-    lineHeight: 20,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: P.inputBorder,
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.title,
   },
   inputFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 10,
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
   },
   charCount: {
-    fontSize: 12,
-    color: "#9CA3AF",
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.muted,
   },
   submitBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: "#166534",
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
-  submitBtnDisabled: {
-    opacity: 0.45,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   submitBtnText: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "600",
+    fontFamily: 'Parkinsans_500Medium',
+    color: '#ffffff',
+    textTransform: 'uppercase',
   },
-
-  /* Section heading */
-  sectionHeading: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: "#6B7280",
-    textTransform: "uppercase",
-    letterSpacing: 0.8,
-    marginBottom: 10,
-    marginLeft: 2,
+  sectionKicker: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: P.title,
+    textTransform: 'capitalize',
   },
-
-  /* Loading / empty */
   centered: {
-    alignItems: "center",
-    paddingVertical: 32,
-    gap: 10,
+    alignItems: 'center',
+    paddingVertical: 24,
   },
   loadingText: {
-    fontSize: 14,
-    color: "#9CA3AF",
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.muted,
   },
-  emptyState: {
-    alignItems: "center",
-    paddingVertical: 32,
-    gap: 8,
+  emptyCard: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: P.cardBorder,
+    alignItems: 'center',
   },
-  emptyIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: "#ECFDF5",
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 4,
+  emptyIconWell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#111827",
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: P.title,
+    textTransform: 'capitalize',
   },
   emptySubtitle: {
-    fontSize: 13,
-    color: "#6B7280",
-    textAlign: "center",
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.subtitle,
+    textAlign: 'center',
+    textTransform: 'capitalize',
   },
-
-  /* Issue card */
   issueCard: {
-    flexDirection: "row",
-    backgroundColor: "#FFF",
-    borderRadius: 18,
-    marginBottom: 10,
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+    flexDirection: 'row',
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: P.cardBorder,
+    overflow: 'hidden',
   },
-  issueStatusStrip: {
-    width: 4,
-  },
-  issueCardBody: {
-    flex: 1,
-    padding: 14,
+  issueStrip: {
+    alignSelf: 'stretch',
   },
   issueCardTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   statusPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: 20,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    marginRight: 6,
   },
   statusPillText: {
-    fontSize: 12,
-    fontWeight: "600",
+    fontFamily: 'Parkinsans_500Medium',
+    textTransform: 'capitalize',
   },
   issueDate: {
-    fontSize: 12,
-    color: "#9CA3AF",
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.muted,
   },
   issuePreview: {
-    fontSize: 14,
-    color: "#374151",
-    lineHeight: 20,
-    marginBottom: 10,
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.body,
+  },
+  viewChatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  viewChatText: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: P.linkGreen,
   },
   issueCardFooter: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   commentCountRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   commentCountText: {
-    fontSize: 12,
-    color: "#6B7280",
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.muted,
   },
-  noReplyText: {
-    fontSize: 12,
-    color: "#D97706",
-    fontStyle: "italic",
-  },
-
-  /* Conversation */
-  conversationWrapper: {
+  chatRoot: {
     flex: 1,
   },
-  convHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 16,
-    gap: 12,
+  chatHeaderBlock: {
+    backgroundColor: 'transparent',
   },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.15)",
-    justifyContent: "center",
-    alignItems: "center",
+  chatHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  convHeaderCenter: {
+  chatBackBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#ffffff',
+    borderColor: P.backBtnBorder,
+  },
+  chatHeaderCenter: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
   },
-  supportAvatarWrapper: {
-    position: "relative",
-  },
-  supportAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.3)",
-    justifyContent: "center",
-    alignItems: "center",
+  chatAvatarBadge: {
+    backgroundColor: P.iconBadgeBg,
+    borderColor: P.iconBadgeBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+    overflow: 'hidden',
   },
   onlineDot: {
-    position: "absolute",
-    bottom: 1,
-    right: 1,
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    backgroundColor: "#4ade80",
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    backgroundColor: P.linkGreen,
     borderWidth: 2,
-    borderColor: "#166534",
+    borderColor: '#ffffff',
   },
-  convHeaderTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#FFF",
-    marginBottom: 1,
+  chatTitle: {
+    fontFamily: 'Parkinsans_600SemiBold',
+    color: P.title,
+    textTransform: 'capitalize',
   },
-  convHeaderSubtitle: {
-    fontSize: 12,
-    color: "rgba(255,255,255,0.75)",
+  chatSubtitle: {
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.subtitle,
   },
-
-  /* Issue banner */
+  chatOnline: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: P.linkGreen,
+  },
   issueBanner: {
-    flexDirection: "row",
-    backgroundColor: "#F8FAFC",
-    borderBottomWidth: 1,
-    borderBottomColor: "#E2E8F0",
+    flexDirection: 'row',
+    backgroundColor: P.bannerBg,
+    borderColor: P.bannerBorder,
+    overflow: 'hidden',
+  },
+  issueBannerProduct: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: P.muted,
+    paddingLeft: 4,
   },
   issueBannerAccent: {
-    width: 4,
-    backgroundColor: "#166534",
-    borderRadius: 2,
-    margin: 12,
-    marginRight: 0,
-  },
-  issueBannerContent: {
-    flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    backgroundColor: P.green,
+    marginVertical: 10,
+    marginLeft: 10,
+    marginRight: 8,
   },
   issueBannerHeaderRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginBottom: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: 4,
   },
   issueBannerLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: "#166534",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    fontFamily: 'Parkinsans_500Medium',
+    color: P.green,
+    textTransform: 'capitalize',
   },
   issueBannerText: {
-    fontSize: 13,
-    color: "#4B5563",
-    lineHeight: 18,
-    fontStyle: "italic",
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.body,
   },
-
-  /* Messages */
   messagesList: {
     flex: 1,
-    backgroundColor: "#F1F5F9",
-  },
-  messagesContent: {
-    paddingHorizontal: 16,
-    paddingTop: 12,
   },
   systemMsg: {
-    alignItems: "center",
-    marginBottom: 16,
+    alignItems: 'center',
+    marginBottom: 14,
   },
   systemMsgText: {
-    fontSize: 12,
-    color: "#6B7280",
-    backgroundColor: "#E2E8F0",
-    paddingHorizontal: 14,
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.muted,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: P.cardBorder,
+    paddingHorizontal: 12,
     paddingVertical: 5,
     borderRadius: 20,
-    overflow: "hidden",
+    overflow: 'hidden',
   },
   messageRow: {
-    flexDirection: "row",
+    flexDirection: 'row',
     marginBottom: 10,
-    alignItems: "flex-end",
-    gap: 8,
+    alignItems: 'flex-end',
   },
   messageRowUser: {
-    justifyContent: "flex-end",
+    justifyContent: 'flex-end',
   },
   messageRowAdmin: {
-    justifyContent: "flex-start",
+    justifyContent: 'flex-start',
   },
   adminAvatarSmall: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#DCFCE7",
-    borderWidth: 1.5,
-    borderColor: "#86EFAC",
-    justifyContent: "center",
-    alignItems: "center",
+    backgroundColor: P.iconHalo,
+    borderWidth: 1,
+    borderColor: P.iconBadgeBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 4,
   },
   bubble: {
-    maxWidth: "78%",
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    overflow: 'hidden',
+    position: 'relative',
   },
   bubbleUser: {
-    backgroundColor: "#166534",
     borderBottomRightRadius: 4,
   },
   bubbleAdmin: {
-    backgroundColor: "#FFF",
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: P.cardBorder,
     borderBottomLeftRadius: 4,
-    shadowColor: "#000",
-    shadowOpacity: 0.07,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 2,
+  },
+  bubbleInner: {
+    zIndex: 1,
   },
   bubbleSenderLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#166534",
-    marginBottom: 4,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    fontFamily: 'Parkinsans_500Medium',
+    color: P.green,
+    textTransform: 'capitalize',
   },
   bubbleText: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontFamily: 'Parkinsans_400Regular',
   },
   bubbleTextUser: {
-    color: "#FFF",
+    color: '#ffffff',
+    zIndex: 1,
   },
   bubbleTextAdmin: {
-    color: "#111827",
+    color: P.title,
   },
   bubbleTime: {
-    fontSize: 11,
-    marginTop: 4,
+    fontFamily: 'Parkinsans_400Regular',
   },
   bubbleTimeUser: {
-    color: "rgba(255,255,255,0.6)",
-    textAlign: "right",
+    color: 'rgba(255,255,255,0.75)',
+    textAlign: 'right',
+    zIndex: 1,
   },
   bubbleTimeAdmin: {
-    color: "#9CA3AF",
+    color: P.muted,
   },
-
-  /* Input bar */
   inputBar: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: "#FFF",
-    borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: -2 },
-    elevation: 4,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    backgroundColor: '#ffffff',
   },
   messageInput: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: "#111827",
-    maxHeight: 100,
-    minHeight: 44,
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.title,
+    borderColor: P.inputBorder,
+    backgroundColor: '#ffffff',
   },
-  sendBtnTouchable: {
-    borderRadius: 22,
-    overflow: "hidden",
-  },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  sendBtnDisabled: {
-    opacity: 0.4,
+  sendBtnOuter: {
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

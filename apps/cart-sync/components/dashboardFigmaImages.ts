@@ -7,7 +7,6 @@ export const dashboardFigmaImages = {
   bodyGradientBg: require('../assets/images/dashboard/body-gradient-bg.png'),
   backChevronFigma: require('../assets/images/dashboard/back-chevron-figma.png'),
   bodyHeaderCurve: require('../assets/images/store-dashboard/body-header-curve.png'),
-  bulkOrdersBanner: require('../assets/images/store-dashboard/bulk-orders-banner.png'),
   bellNotification: require('../assets/images/store-dashboard/bell-notification.png'),
   avatarRingInner: require('../assets/images/store-dashboard/avatar-ring-inner.png'),
   statIconInventory: require('../assets/images/store-dashboard/stat-icon-inventory.png'),

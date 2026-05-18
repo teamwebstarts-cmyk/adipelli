@@ -392,12 +392,7 @@ export default function ChangeEmailModal({
                       },
                     ]}
                   >
-                    <Image
-                      source={ASSETS.ctaBg}
-                      style={StyleSheet.absoluteFillObject}
-                      resizeMode="stretch"
-                      accessibilityIgnoresInvertColors
-                    />
+                    <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                     {isSending ? (
                       <ActivityIndicator size="small" color="#ffffff" />
                     ) : (

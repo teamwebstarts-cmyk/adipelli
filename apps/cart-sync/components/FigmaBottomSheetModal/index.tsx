@@ -12,6 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FigmaPrimaryButtonFill } from '../FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -38,7 +39,6 @@ const P = {
 };
 
 const ASSETS = {
-  ctaBg: require('../../assets/images/cart/cta-bg.png'),
 };
 
 function u(n: number, scale: number) {
@@ -204,12 +204,7 @@ export default function FigmaBottomSheetModal({
                           { overflow: 'hidden', opacity: pressed ? 0.92 : 1 },
                         ]}
                       >
-                        <Image
-                          source={ASSETS.ctaBg}
-                          style={StyleSheet.absoluteFillObject}
-                          resizeMode="stretch"
-                          accessibilityIgnoresInvertColors
-                        />
+                        <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                         <Text style={[styles.btnPrimaryLabel, labelStyle]}>{action.label}</Text>
                       </Pressable>
                     );

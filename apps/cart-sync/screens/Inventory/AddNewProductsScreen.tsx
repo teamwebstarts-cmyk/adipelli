@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import UploadProductImageIcon from '../../assets/images/add new product/upload podcut imge icons.svg';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 
 const FIGMA_W = 428;
 /** Figma add-product step 1 — upload drop zone */
@@ -50,7 +51,6 @@ const ASSETS = {
   headerBg: require('../../assets/images/dashboard/header-bg.png'),
   bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
   backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
-  ctaBg: require('../../assets/images/cta-bg.png'),
 };
 
 type FormDataType = {
@@ -407,7 +407,7 @@ export default function AddNewProductsScreen({
                 <View style={{ alignSelf: 'center', width: contentW, marginTop: u(32, sx) }}>
                   <View style={{ height: u(55, sx) }}>
                     <Pressable onPress={() => goToStep(2)} style={[styles.ctaGradient, { borderRadius: u(10, sx), overflow: 'hidden', width: '100%', height: '100%' }]}>
-                      <Image source={ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" />
+                      <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                       <Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text>
                     </Pressable>
                   </View>
@@ -460,7 +460,7 @@ export default function AddNewProductsScreen({
 
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(36, sx), justifyContent: 'space-between' }}>
                   <Pressable onPress={() => goToStep(1)} style={[styles.backStepBtn, { width: btnW, height: u(55, sx), borderRadius: u(10, sx) }]}><Text style={[styles.backStepBtnLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>BACK</Text></Pressable>
-                  <Pressable onPress={() => goToStep(3)} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden' }]}><Image source={ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" /><Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text></Pressable>
+                  <Pressable onPress={() => goToStep(3)} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden' }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} /><Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text></Pressable>
                 </View>
               </>
             )}
@@ -480,7 +480,7 @@ export default function AddNewProductsScreen({
                 <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Dimensions (L-W-H)" required={false} /><TextInput value={formData.dimensions} onChangeText={(v) => onUpdateField('dimensions', v)} placeholder="e.g., 20cm-5cm-10cm" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(36, sx), justifyContent: 'space-between' }}>
                   <Pressable onPress={() => goToStep(2)} style={[styles.backStepBtn, { width: btnW, height: u(55, sx), borderRadius: u(10, sx) }]}><Text style={[styles.backStepBtnLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>BACK</Text></Pressable>
-                  <Pressable onPress={() => goToStep(4)} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden' }]}><Image source={ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" /><Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text></Pressable>
+                  <Pressable onPress={() => goToStep(4)} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden' }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} /><Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text></Pressable>
                 </View>
               </>
             )}
@@ -496,7 +496,7 @@ export default function AddNewProductsScreen({
                 <View style={{ marginTop: u(12, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Internal Notes" required={false} /><TextInput value={formData.notes} onChangeText={(v) => onUpdateField('notes', v)} placeholder="add any internal notes or special instruction" placeholderTextColor={C.placeholder} multiline textAlignVertical="top" style={[styles.inputShell, { width: contentW, minHeight: u(120, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), paddingTop: Platform.OS === 'ios' ? u(14, sx) : u(12, sx), paddingBottom: u(14, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(36, sx), justifyContent: 'space-between' }}>
                   <Pressable onPress={onBackToList} style={[styles.backStepBtn, { width: btnW, height: u(55, sx), borderRadius: u(10, sx) }]}><Text style={[styles.backStepBtnLabel, { fontSize: u(15, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CANCEL</Text></Pressable>
-                  <Pressable disabled={isSaving} onPress={onSave} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden', opacity: isSaving ? 0.7 : 1 }]}><Image source={ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" />{isSaving ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={[styles.ctaLabel, { fontSize: u(14, sx), letterSpacing: u(0.5, sx), lineHeight: u(20, sx) }]}>{selectedProduct ? 'UPDATE PRODUCT' : 'SAVE PRODUCT'}</Text>}</Pressable>
+                  <Pressable disabled={isSaving} onPress={onSave} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden', opacity: isSaving ? 0.7 : 1 }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />{isSaving ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={[styles.ctaLabel, { fontSize: u(14, sx), letterSpacing: u(0.5, sx), lineHeight: u(20, sx) }]}>{selectedProduct ? 'UPDATE PRODUCT' : 'SAVE PRODUCT'}</Text>}</Pressable>
                 </View>
               </>
             )}

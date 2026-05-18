@@ -15,6 +15,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
   HEADER_BAND_SCALE,
@@ -36,7 +37,6 @@ const FIGMA_TILE_ROW_GAP_PT = 9.745;
 const GLYPH = { cartIconW: 19.94, cartIconH: 17.31, boxIconW: 21.17, boxIconH: 21.16 } as const;
 
 const ICON_SEARCH = require('../../assets/images/inventory/icon-search.png');
-const ICON_FILTER_TILE = require('../../assets/images/inventory/icon-filter-tile.png');
 
 function chunkPairs<T>(arr: T[]): { first: T; second?: T }[] {
   const out: { first: T; second?: T }[] = [];
@@ -212,30 +212,15 @@ export function AllNewProductsFigmaScreen({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Filter products"
-                  style={[
-                    styles.filterOuter,
-                    {
-                      width: filterW,
-                      height: filterW,
-                      borderRadius: u(10, sx),
-                      marginLeft: filterLeading,
-                      overflow: 'hidden',
-                    },
-                  ]}
+                  style={{
+                    width: filterW,
+                    height: filterW,
+                    marginLeft: filterLeading,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
                 >
-                  <LinearGradient
-                    colors={['#083b30', '#ffc508']}
-                    locations={[0.2112, 1]}
-                    start={{ x: 0.08, y: 0 }}
-                    end={{ x: 0.95, y: 0.95 }}
-                    style={[StyleSheet.absoluteFillObject, { borderRadius: u(10, sx) }]}
-                  />
-                  <Image
-                    source={ICON_FILTER_TILE}
-                    style={{ width: u(26, sx), height: u(26, sx) }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
+                  <InventoryFilterIcon width={filterW} height={filterW} />
                 </Pressable>
               </View>
             </View>
@@ -379,12 +364,6 @@ const styles = StyleSheet.create({
     color: C.primaryText,
     paddingVertical: 0,
     minWidth: 0,
-  },
-  filterOuter: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.13)',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   scrollFlex: { flex: 1 },
   scrollContentGrow: { flexGrow: 1 },

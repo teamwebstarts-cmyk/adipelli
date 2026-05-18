@@ -33,7 +33,6 @@ export const FIGMA_COLORS = {
 
 export const FIGMA_ASSETS: Record<string, ImageSourcePropType> = {
   headerBg: require("../../assets/images/store-setup/header-bg.png"),
-  ctaBg: require("../../assets/images/store-setup/cta-bg.png"),
   bodyGradientBg: require("../../assets/images/store-setup/body-gradient-bg.png"),
   backChevronFigma: require("../../assets/images/store-setup/back-chevron-figma.png"),
   storeInformationIconFigma: require("../../assets/images/store-setup/store-information-icon-figma.png"),

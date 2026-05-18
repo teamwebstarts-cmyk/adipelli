@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -43,7 +44,6 @@ const P = {
 };
 
 const ASSETS = {
-  ctaBg: require('../../assets/images/cta-bg.png'),
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
   /** Same clock/history affordance as Inventory toolbar. */
   iconHistory: require('../../assets/images/inventory/icon-history.png'),
@@ -206,9 +206,9 @@ export default function PendingReviewModal({
                   color="#ffc508"
                   style={{ marginRight: u(10, sx), marginTop: u(2, sx) }}
                 />
-              <Text style={[styles.infoText, { fontSize: u(12, sx), lineHeight: u(18, sx), flex: 1 }]}>
-                {INFO_COPY}
-              </Text>
+                <Text style={[styles.infoText, { fontSize: u(12, sx), lineHeight: u(18, sx), flex: 1 }]}>
+                  {INFO_COPY}
+                </Text>
               </View>
             </View>
 
@@ -363,12 +363,7 @@ export default function PendingReviewModal({
                 },
               ]}
             >
-              <Image
-                source={ASSETS.ctaBg}
-                style={StyleSheet.absoluteFillObject}
-                resizeMode="stretch"
-                accessibilityIgnoresInvertColors
-              />
+              <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
               <Text
                 style={[
                   styles.doneLabel,

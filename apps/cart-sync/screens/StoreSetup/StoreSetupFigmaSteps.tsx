@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { MapPin, Upload, X } from "lucide-react-native";
+import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import { FIGMA_ASSETS, FIGMA_ASSETS_SVG, FIGMA_COLORS as C, figmaCardShadow, figmaInnerSegmentShadow, u } from "./storeSetupFigmaTheme";
 import { figmaStyles } from "./storeSetupFigmaStyles";
 import { HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
@@ -821,7 +822,7 @@ export function StoreSetupFigmaStep1(props: {
       <View style={{ marginTop: ctaMarginTop, alignSelf: "center", width: contentW, marginBottom: u(24, sx) }}>
         <View style={{ width: contentW, height: u(55, sx) }}>
           <Pressable onPress={onContinue} style={[figmaStyles.ctaGradient, { width: "100%", height: "100%", borderRadius: u(10, sx), overflow: "hidden" }]}>
-            <Image source={FIGMA_ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" />
+            <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
             <Text style={[figmaStyles.ctaLabel, { letterSpacing: u(1, sx), fontSize: u(16, sx), lineHeight: u(23, sx), color: "#ffffff", zIndex: 1 }]}>CONTINUE</Text>
           </Pressable>
         </View>
@@ -1593,7 +1594,7 @@ export function StoreSetupFigmaStep4(props: {
             disabled={isLoading}
             style={[figmaStyles.ctaGradient, { width: "100%", height: "100%", borderRadius: u(10, sx), overflow: "hidden", opacity: isLoading ? 0.65 : 1 }]}
           >
-            <Image source={FIGMA_ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" />
+            <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
             {isLoading ? (
               <ActivityIndicator color="#fff" style={{ zIndex: 1 }} />
             ) : (

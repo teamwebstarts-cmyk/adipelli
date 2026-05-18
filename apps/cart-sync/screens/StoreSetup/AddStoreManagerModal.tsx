@@ -15,6 +15,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   FIGMA_ASSETS_SVG,
@@ -45,7 +46,6 @@ const M = {
 };
 
 const ASSETS = {
-  ctaBg: require("../../assets/images/store-setup/cta-bg.png"),
 };
 
 function u(n: number, scale: number) {
@@ -95,7 +95,7 @@ export default function AddStoreManagerModal({
   const contentW = sheetW - insetX * 2;
 
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<{name?: string; email?: string; password?: string}>({});
+  const [validationErrors, setValidationErrors] = useState<{ name?: string; email?: string; password?: string }>({});
   const scrollRef = useRef<ScrollView | null>(null);
 
   useEffect(() => {
@@ -106,7 +106,7 @@ export default function AddStoreManagerModal({
   }, [visible]);
 
   const handleSubmit = () => {
-    const errors: {name?: string; email?: string; password?: string} = {};
+    const errors: { name?: string; email?: string; password?: string } = {};
     if (!name.trim()) errors.name = "You need to fill the name";
     if (!email.trim()) {
       errors.email = "You need to fill the email address";
@@ -326,7 +326,7 @@ export default function AddStoreManagerModal({
                     password={password}
                     errorMessage={
                       validationErrors.password &&
-                      validationErrors.password !== "You need to fill the password"
+                        validationErrors.password !== "You need to fill the password"
                         ? validationErrors.password
                         : undefined
                     }
@@ -371,7 +371,7 @@ export default function AddStoreManagerModal({
                       { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: "hidden", opacity: isSubmitting ? 0.65 : 1 },
                     ]}
                   >
-                    <Image source={ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" accessibilityIgnoresInvertColors />
+                    <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                     {isSubmitting ? (
                       <ActivityIndicator color="#fff" />
                     ) : (

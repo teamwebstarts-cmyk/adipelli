@@ -49,7 +49,6 @@ const M = {
 };
 
 const ASSETS = {
-  ctaBg: require('../../assets/images/cart/cta-bg.png'),
 };
 
 function u(n: number, scale: number) {
@@ -349,12 +348,7 @@ export default function ChangePasswordModal({
                       },
                     ]}
                   >
-                    <Image
-                      source={ASSETS.ctaBg}
-                      style={StyleSheet.absoluteFillObject}
-                      resizeMode="stretch"
-                      accessibilityIgnoresInvertColors
-                    />
+                    <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                     {isUpdating ? (
                       <ActivityIndicator size="small" color="#ffffff" />
                     ) : (

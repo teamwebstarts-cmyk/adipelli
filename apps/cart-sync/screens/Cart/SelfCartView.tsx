@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FIGMA_PRIMARY_BTN_GRADIENT } from '../../constants/figmaPrimaryButtonGradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
@@ -797,10 +798,10 @@ export default function SelfCartView({
                   ]}
                 >
                   <LinearGradient
-                    colors={['#083b30', '#ffc508']}
-                    locations={[0, 1]}
-                    start={{ x: 0.5, y: 0 }}
-                    end={{ x: 1, y: 1 }}
+                    colors={[...FIGMA_PRIMARY_BTN_GRADIENT.colors]}
+                    locations={[...FIGMA_PRIMARY_BTN_GRADIENT.locations]}
+                    start={FIGMA_PRIMARY_BTN_GRADIENT.start}
+                    end={FIGMA_PRIMARY_BTN_GRADIENT.end}
                     style={{
                       width: fabSize,
                       height: fabSize,

@@ -13,6 +13,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -44,7 +45,6 @@ const Q = {
 };
 
 const ASSETS = {
-  ctaBg: require('../../assets/images/cta-bg.png'),
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
   iconMinus: require('../../assets/images/inventory/icon-minus-red.png'),
   iconPlus: require('../../assets/images/inventory/icon-plus-green.png'),
@@ -148,7 +148,7 @@ export default function QuickStockUpdateModal({
                 height: sheetH,
                 borderTopLeftRadius: u(20, sx),
                 borderTopRightRadius: u(20, sx),
-                paddingBottom: insets.bottom,
+                paddingBottom: insets.bottom + u(14, sx),
               },
             ]}
           >
@@ -181,11 +181,11 @@ export default function QuickStockUpdateModal({
             </Text>
 
             <ScrollView
-              style={{ flex: 1, alignSelf: 'stretch' }}
+              style={{ alignSelf: 'stretch', flexGrow: 0, flexShrink: 1 }}
               contentContainerStyle={{
                 paddingHorizontal: insetX,
                 paddingTop: u(14, sx),
-                paddingBottom: u(14, sx),
+                paddingBottom: 0,
               }}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
@@ -213,27 +213,27 @@ export default function QuickStockUpdateModal({
                     },
                   ]}
                 >
-                {productImageUri ? (
-                  <Image
-                    source={{ uri: productImageUri }}
-                    style={{
-                      width: u(47, sx),
-                      height: u(47, sx),
-                      borderRadius: u(7, sx),
-                    }}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <Image
-                    source={ASSETS.productThumb}
-                    style={{
-                      width: u(47, sx),
-                      height: u(47, sx),
-                      borderRadius: u(7, sx),
-                    }}
-                    resizeMode="cover"
-                  />
-                )}
+                  {productImageUri ? (
+                    <Image
+                      source={{ uri: productImageUri }}
+                      style={{
+                        width: u(47, sx),
+                        height: u(47, sx),
+                        borderRadius: u(7, sx),
+                      }}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Image
+                      source={ASSETS.productThumb}
+                      style={{
+                        width: u(47, sx),
+                        height: u(47, sx),
+                        borderRadius: u(7, sx),
+                      }}
+                      resizeMode="cover"
+                    />
+                  )}
                 </View>
                 <View
                   style={{
@@ -343,7 +343,7 @@ export default function QuickStockUpdateModal({
                   {
                     marginTop: u(18, sx),
                     fontSize: u(15, sx),
-                    lineHeight: u(33, sx),
+                    lineHeight: u(22, sx),
                     color: Q.newStockGreen,
                   },
                 ]}
@@ -359,7 +359,7 @@ export default function QuickStockUpdateModal({
                 width: contentW,
                 alignSelf: 'center',
                 justifyContent: 'space-between',
-                marginTop: u(10, sx),
+                marginTop: u(12, sx),
               }}
             >
               <Pressable
@@ -401,12 +401,7 @@ export default function QuickStockUpdateModal({
                   },
                 ]}
               >
-                <Image
-                  source={ASSETS.ctaBg}
-                  style={StyleSheet.absoluteFillObject}
-                  resizeMode="stretch"
-                  accessibilityIgnoresInvertColors
-                />
+                <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                 {isSubmitting ? (
                   <ActivityIndicator color="#ffffff" />
                 ) : (
@@ -497,6 +492,8 @@ const styles = StyleSheet.create({
   sheet: {
     overflow: 'hidden',
     alignItems: 'center',
+    flexDirection: 'column',
+    justifyContent: 'flex-start',
   },
   handleWrap: {
     alignItems: 'center',

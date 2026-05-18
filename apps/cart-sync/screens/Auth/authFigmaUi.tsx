@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { AUTH_ASSETS } from './authAssets';
 import { u } from './AuthLayout';
 
@@ -24,8 +25,6 @@ export const AUTH_FIGMA = {
   otpMuted: '#3e4958',
   error: '#f51414',
 };
-
-const CTA_BG = require('../../assets/images/cta-bg.png');
 
 export function fieldShadow() {
   return {
@@ -55,7 +54,7 @@ export function AuthFieldRow(props: {
   const { sx, icon, suffix, children, isActive, hasError, disableIconTint } = props;
   const isSvg = typeof icon === 'function' || (typeof icon === 'object' && icon !== null && 'render' in icon) || typeof icon === 'string' && icon.endsWith('.svg');
   const IconComponent = icon as React.ComponentType<any>;
-  
+
   const iconColor = isActive ? '#000000' : '#C8C8C8';
 
   return (
@@ -144,12 +143,7 @@ export function PrimaryCta({
           opacity: dim ? 0.65 : 1,
         }}
       >
-        <Image
-          source={CTA_BG}
-          style={StyleSheet.absoluteFillObject}
-          resizeMode="stretch"
-          accessibilityIgnoresInvertColors
-        />
+        <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
         {loading ? (
           <ActivityIndicator color="#ffffff" style={{ zIndex: 1 }} />
         ) : (
@@ -233,14 +227,14 @@ export function EyeToggle({
       <View style={{ width: u(24, sx), height: u(24, sx), justifyContent: 'center', alignItems: 'center' }}>
         <AUTH_ASSETS.iconEye width="100%" height="100%" fill={active ? "#000000" : "#C8C8C8"} />
         {!active && (
-          <View 
-            style={{ 
-              position: 'absolute', 
-              width: u(20, sx), 
-              height: u(1.5, sx), 
-              backgroundColor: '#C8C8C8', 
-              transform: [{ rotate: '45deg' }] 
-            }} 
+          <View
+            style={{
+              position: 'absolute',
+              width: u(20, sx),
+              height: u(1.5, sx),
+              backgroundColor: '#C8C8C8',
+              transform: [{ rotate: '45deg' }]
+            }}
           />
         )}
       </View>

@@ -143,7 +143,8 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const avatarPhotoD = (avatarOuter * 44.192) / 50;
   const avatarRingStroke = (avatarOuter - avatarPhotoD) / 2;
   const statGlyph = u(26, sx);
-  const statPadX = u(11, sx);
+  /** Tighter than Figma 11pt so long labels (e.g. Total Inventory) stay on one line. */
+  const statPadX = u(7, sx);
   const statPadTop = u(14, sx);
   const statValueToLabel = u(4, sx);
   const statPadBottom = u(11, sx);
@@ -632,7 +633,18 @@ function StatTile({
             {value}
           </Text>
           <Text
-            style={[styles.statLabel, { fontSize: u(12, sx), lineHeight: u(16, sx), marginTop: valueToLabel }]}
+            style={[
+              styles.statLabel,
+              {
+                width: '100%',
+                fontSize: u(12, sx),
+                lineHeight: u(16, sx),
+                marginTop: valueToLabel,
+              },
+            ]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.78}
             {...androidNoFontPadding}
           >
             {label}

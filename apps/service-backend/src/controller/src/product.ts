@@ -252,7 +252,11 @@ const find = async (req: Request) => {
   const filter: any = {};
   if (productId) filter.productId = productId;
   if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
-  if (category) filter.category = category;
+  if (category) {
+    const categoryStr = String(category).trim();
+    const escaped = categoryStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.category = { $regex: new RegExp(`^${escaped}$`, "i") };
+  }
   if (brand) filter.brand = brand;
   if (isCoreCatalog !== undefined) filter.isCoreCatalog = isCoreCatalog === "true";
   if (tag) filter.tag = tag; // Filter by tag (new/old)
@@ -703,7 +707,11 @@ const count = async (req: Request) => {
   const filter: any = {};
   if (productId) filter.productId = productId;
   if (name) filter.name = { $regex: new RegExp(name as string, 'i') };
-  if (category) filter.category = category;
+  if (category) {
+    const categoryStr = String(category).trim();
+    const escaped = categoryStr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    filter.category = { $regex: new RegExp(`^${escaped}$`, "i") };
+  }
   if (brand) filter.brand = brand;
   if (isCoreCatalog !== undefined) filter.isCoreCatalog = isCoreCatalog === "true";
   if (tag) filter.tag = tag;
@@ -744,10 +752,11 @@ const count = async (req: Request) => {
   return { count: totalCount };
 };
 
-// Get product counts per category (for Quick Add UI). Only verified catalog products (pending queue excluded).
+// Get product counts per category (for Quick Add / filter UI). Verified only unless includeUnverified=true.
 const getCategoryCounts = async (req: Request) => {
   const Product = (req as any).models.product;
-  const match: any = { isVerified: true };
+  const includeUnverified = parseBooleanQuery(req.query.includeUnverified) === true;
+  const match: any = includeUnverified ? {} : { isVerified: true };
   const pipeline: any[] = [{ $match: match }];
   pipeline.push(
     { $group: { _id: "$category", count: { $sum: 1 } } },

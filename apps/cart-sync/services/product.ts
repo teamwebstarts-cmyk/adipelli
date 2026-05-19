@@ -21,9 +21,13 @@ export class Product {
     return await apiWithAuth.get(`${this.mountPath}/count`, { params: queryParams }) as { count: number };
   }
 
-  /** Product count per category (for Quick Add). Returns { [categoryName]: number }. */
-  async getCategoryCounts(): Promise<Record<string, number>> {
-    return await apiWithAuth.get(`${this.mountPath}/category-counts`) as Record<string, number>;
+  /** Product count per category (for Quick Add / filters). Returns { [categoryName]: number }. */
+  async getCategoryCounts(
+    queryParams?: { includeUnverified?: boolean },
+  ): Promise<Record<string, number>> {
+    return await apiWithAuth.get(`${this.mountPath}/category-counts`, {
+      params: queryParams,
+    }) as Record<string, number>;
   }
 
   async add(properties: { [key: string]: any }): Promise<IProduct> {

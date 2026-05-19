@@ -1092,7 +1092,9 @@ const InventoryManagement = () => {
     if (!(quickAddVisible || autoPopulateVisible) || !store?._id) return;
     const task = InteractionManager.runAfterInteractions(() => {
       if (Object.keys(categoryCountsFromServer).length === 0) {
-        productService.getCategoryCounts()
+        productService.getCategoryCounts(
+          canViewStoreProductConfigs ? { includeUnverified: true } : undefined,
+        )
           .then((counts) => setCategoryCountsFromServer(counts || {}))
           .catch(() => setCategoryCountsFromServer({}));
       }
@@ -1766,21 +1768,35 @@ const InventoryManagement = () => {
 
   const statuses = ['All', 'In Stock', 'Low Stock', 'Out of Stock'];
 
-  // Filter categories for inventory products (merged as batches load — same idea as Self Cart)
+  // Filter categories: catalog types + server counts + loaded inventory (not only current batch)
   const inventoryCategories = useMemo(() => {
-    const merged = new Set<string>(inventoryCategoryNames);
+    const merged = new Set<string>();
+    productCategories.forEach((c) => {
+      if (c) merged.add(c);
+    });
+    Object.keys(categoryCountsFromServer).forEach((c) => {
+      if (c) merged.add(c);
+    });
+    inventoryCategoryNames.forEach((c) => {
+      if (c) merged.add(c);
+    });
     products.forEach((p) => {
       if (p.category) merged.add(p.category);
     });
     return ['All', ...Array.from(merged).sort((a, b) => a.localeCompare(b))];
-  }, [products, inventoryCategoryNames]);
+  }, [products, inventoryCategoryNames, productCategories, categoryCountsFromServer]);
 
-  // When filter opens, load remaining inventory batches so category list fills in
+  // When filter opens, refresh category counts and load more inventory batches
   useEffect(() => {
-    if (!filterVisible || searchQuery.trim()) return;
+    if (!filterVisible || !store?._id) return;
+    productService
+      .getCategoryCounts(canViewStoreProductConfigs ? { includeUnverified: true } : undefined)
+      .then((counts) => setCategoryCountsFromServer(counts || {}))
+      .catch(() => setCategoryCountsFromServer({}));
+    if (searchQuery.trim()) return;
     if (inventoryHasReachedEndRef.current) return;
     handleLoadMoreInventory();
-  }, [filterVisible, searchQuery, handleLoadMoreInventory]);
+  }, [filterVisible, searchQuery, handleLoadMoreInventory, store?._id, canViewStoreProductConfigs]);
 
   // Filter by category and status only (search is done server-side)
   const filteredProducts = useMemo(() => {
@@ -4079,6 +4095,20 @@ const InventoryManagement = () => {
           <ReportIssueModal
             visible={reportIssueVisible}
             onClose={() => setReportIssueVisible(false)}
+            onOpenChat={(issue) => {
+              const entityId = String(
+                selectedProduct.productInventoryId ||
+                  selectedProduct.productId ||
+                  (selectedProduct as { _id?: string })._id ||
+                  '',
+              );
+              navigation.navigate('SupportChat', {
+                issueId: String(issue._id),
+                entityType: 'product',
+                entityId,
+                entityTitle: selectedProduct.name,
+              });
+            }}
             entityType="product"
             entityId={String(selectedProduct.productInventoryId || selectedProduct.productId || (selectedProduct as any)._id || '')}
             entityTitle={selectedProduct.name}

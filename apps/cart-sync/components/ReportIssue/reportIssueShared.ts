@@ -1,0 +1,91 @@
+import { StyleSheet } from 'react-native';
+import type { IssueStatus } from '@adipeli/shared-types/src/issue';
+
+export const REPORT_ISSUE_FIGMA_W = 428;
+
+export const REPORT_ISSUE_P = {
+  sheetBgTop: '#ffffff',
+  sheetBgBottom: '#f3fff5',
+  overlay: 'rgba(0,0,0,0.35)',
+  title: '#070606',
+  subtitle: '#515151',
+  body: '#2a2929',
+  muted: '#9f9e9e',
+  placeholder: '#9f9e9e',
+  green: '#083b30',
+  linkGreen: '#04c129',
+  cardBorder: '#efefef',
+  inputBorder: '#dddddd',
+  handle: '#d9d9d9',
+  iconBadgeBg: 'rgba(4,193,41,0.15)',
+  iconBadgeBorder: 'rgba(4,193,41,0.15)',
+  chatWell: '#f3fff5',
+  bannerBg: 'rgba(4,193,41,0.08)',
+  bannerBorder: 'rgba(4,193,41,0.2)',
+  headerOnline: '#04c129',
+};
+
+export const REPORT_ISSUE_STATUS: Record<
+  IssueStatus,
+  { label: string; color: string; bg: string; strip: string }
+> = {
+  open: { label: 'Open', color: '#083b30', bg: 'rgba(4,193,41,0.1)', strip: '#04c129' },
+  in_progress: { label: 'In Progress', color: '#b45309', bg: 'rgba(255,197,8,0.13)', strip: '#ffc508' },
+  resolved: { label: 'Resolved', color: '#083b30', bg: 'rgba(4,193,41,0.1)', strip: '#04c129' },
+  closed: { label: 'Closed', color: REPORT_ISSUE_P.muted, bg: '#f3f3f3', strip: '#9f9e9e' },
+};
+
+export function reportIssueU(n: number, scale: number) {
+  return (n * scale * 1000) / 1000;
+}
+
+export function reportIssueCardShadow() {
+  return {
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.43,
+    shadowRadius: 45,
+    elevation: 5,
+  };
+}
+
+export function formatIssueDate(d: Date | string) {
+  const date = typeof d === 'string' ? new Date(d) : d;
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+export function isOwnIssueComment(
+  commentUserId: string | undefined,
+  issueUserId: string | undefined,
+  role: 'user' | 'admin',
+) {
+  if (role === 'admin') return false;
+  if (role === 'user') return true;
+  if (!commentUserId || !issueUserId) return role !== 'admin';
+  return commentUserId === issueUserId;
+}
+
+export const reportIssueStyles = StyleSheet.create({
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 20,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    marginRight: 6,
+  },
+  statusPillText: {
+    fontFamily: 'Parkinsans_500Medium',
+    textTransform: 'capitalize',
+  },
+});

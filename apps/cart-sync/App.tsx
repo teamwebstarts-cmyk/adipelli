@@ -34,6 +34,7 @@ import HelpCenterScreen from "./screens/HelpCenter";
 import ContactSupportScreen from "./screens/ContactSupport";
 import TermsServiceScreen from "./screens/TermsService";
 import PrivacyPolicyScreen from "./screens/PrivacyPolicy";
+import SupportChatScreen from "./screens/SupportChat";
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { SessionProvider, useSession } from "./contexts/SessionContext";
@@ -312,6 +313,7 @@ function AppContent() {
             <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
             <Stack.Screen name="TermsService" component={TermsServiceScreen} />
             <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+            <Stack.Screen name="SupportChat" component={SupportChatScreen} />
           </Stack.Navigator>
         </FeedbackProvider>
       </AuthProvider>

@@ -33,6 +33,11 @@ import FilterProductsModal from '../Inventory/FilterProductsModal';
 import ShoppingCartView from './ShoppingCartView';
 import ShoppingModeView, { type ShoppingModeItem } from './ShoppingModeView';
 import CheckoutSummaryView, { type CheckoutSummaryLine } from './CheckoutSummaryView';
+import {
+  categoriesMatch,
+  normalizeProductFindResponse,
+  resolveCategoryForProductQuery,
+} from './categoryFilterUtils';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -45,6 +50,34 @@ const formatProductName = (product: any): string => {
   const name = product.name || 'Unknown Product';
   return brand ? `${brand} ${name}` : name;
 };
+
+function mapApiProductToCartItem(product: any, index: number) {
+  let productId: string;
+  if (product._id) {
+    productId = typeof product._id === 'string' ? product._id : product._id.toString();
+  } else if (product.id) {
+    productId = typeof product.id === 'string' ? product.id : product.id.toString();
+  } else {
+    productId = `product-${index}`;
+  }
+
+  return {
+    id: productId,
+    productId,
+    name: product.name || 'Unknown Product',
+    category: product.category || 'Uncategorized',
+    price: product.price || 0,
+    sku: product.skuOrUPC || product.sku || product.upc || '',
+    upc: product.upc || '',
+    skuOrUPC: product.skuOrUPC || product.sku || product.upc || '',
+    brand: product.brand || '',
+    sizeOrVariant: product.sizeOrVariant || '',
+    images: product.images || [],
+    quantity: 0,
+    status: 'in_stock',
+    thresholdLow: 0,
+  };
+}
 
 // Memoized Product Card Components for Performance
 const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isInCart: boolean; onAddToCart: (item: any) => void }) => {
@@ -377,9 +410,12 @@ const SelfCartSystem = () => {
   const [viewMode, setViewMode] = useState('list');
   const [cartFilterVisible, setCartFilterVisible] = useState(false);
   const [selectedProductCategory, setSelectedProductCategory] = useState('All');
+  const [categoryFilterProducts, setCategoryFilterProducts] = useState<any[] | null>(null);
+  const [isLoadingCategoryFilter, setIsLoadingCategoryFilter] = useState(false);
   const [showUpcScanner, setShowUpcScanner] = useState(false);
   const INITIAL_FETCH_LIMIT = 100; // First batch for catalog (infinite scroll loads more)
   const ITEMS_INCREMENT = 80; // Next batches on scroll
+  const CATEGORY_FETCH_BATCH = 100;
   const [totalProductsCount, setTotalProductsCount] = useState<number | null>(null);
   const [isLoadingMoreProducts, setIsLoadingMoreProducts] = useState(false);
   const [hasReachedEnd, setHasReachedEnd] = useState(false);
@@ -411,6 +447,7 @@ const SelfCartSystem = () => {
   const hasInitialLoadRef = useRef(false);
   const scrollThrottleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastScrollYRef = useRef(0);
+  const categoryFilterRequestRef = useRef(0);
 
   // Store-specific pricing (productPrice, dealPrice...) is stored in StoreProductConfig.
   // Only owners/managers/admins are allowed to read those configs in the backend.
@@ -476,8 +513,9 @@ const SelfCartSystem = () => {
 
   const fetchCatalogCategories = useCallback(async () => {
     try {
+      const countParams = canViewStoreProductConfigs ? { includeUnverified: true } : undefined;
       const [counts, catalogRows] = await Promise.all([
-        productService.getCategoryCounts(),
+        productService.getCategoryCounts(countParams),
         categoryService.find({ type: 'products' }),
       ]);
       const countMap = counts || {};
@@ -491,7 +529,7 @@ const SelfCartSystem = () => {
     } catch (err: any) {
       console.error('[Cart] Error fetching catalog categories:', err);
     }
-  }, [mergeCategoryNames]);
+  }, [mergeCategoryNames, canViewStoreProductConfigs]);
 
   // Fetch products count
   const fetchProductsCount = useCallback(async () => {
@@ -621,6 +659,146 @@ const SelfCartSystem = () => {
     };
   }, [searchResults, canViewStoreProductConfigs, store?._id]);
 
+  // When a category filter is active, apply store-specific pricing to that list too.
+  useEffect(() => {
+    if (!store?._id) return;
+    if (!canViewStoreProductConfigs) return;
+    if (!categoryFilterProducts || categoryFilterProducts.length === 0) return;
+
+    const productIds = Array.from(
+      new Set(
+        categoryFilterProducts
+          .map((p: any) => (p?.productId ? String(p.productId) : p?.id ? String(p.id) : null))
+          .filter(Boolean) as string[],
+      ),
+    );
+
+    const idsToFetch = productIds.filter((pid) => !storeProductConfigPriceFetchedRef.current.has(pid));
+    if (idsToFetch.length === 0) return;
+
+    let cancelled = false;
+    storeProductConfigService
+      .getBatch(store._id, idsToFetch)
+      .then((byPid) => {
+        if (cancelled) return;
+        const priceById: Record<string, number> = {};
+        idsToFetch.forEach((pid) => {
+          const doc = byPid[pid];
+          if (doc && doc.productPrice != null) priceById[pid] = doc.productPrice;
+        });
+
+        if (Object.keys(priceById).length > 0) {
+          setCategoryFilterProducts((prev) =>
+            prev
+              ? prev.map((p: any) => {
+                  const pid = p?.productId ? String(p.productId) : p?.id ? String(p.id) : '';
+                  if (pid && priceById[pid] != null) {
+                    return { ...p, price: priceById[pid] };
+                  }
+                  return p;
+                })
+              : prev,
+          );
+        }
+
+        idsToFetch.forEach((pid) => storeProductConfigPriceFetchedRef.current.add(pid));
+      })
+      .catch(() => {
+        idsToFetch.forEach((pid) => storeProductConfigPriceFetchedRef.current.add(pid));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [categoryFilterProducts, canViewStoreProductConfigs, store?._id]);
+
+  const fetchProductsForCategory = useCallback(
+    async (category: string) => {
+      const requestId = ++categoryFilterRequestRef.current;
+      setIsLoadingCategoryFilter(true);
+      setError(null);
+      const findOpts = canViewStoreProductConfigs ? { includeUnverified: true } : {};
+      const countKeys = Object.keys(categoryCountsFromServer);
+      const apiCategory = resolveCategoryForProductQuery(
+        category,
+        countKeys,
+        productCategories,
+        categories,
+      );
+      try {
+        let skip = 0;
+        const mapped: any[] = [];
+        const seenIds = new Set<string>();
+        while (true) {
+          const raw = await productService.find({
+            category: apiCategory,
+            limit: CATEGORY_FETCH_BATCH,
+            skip,
+            ...findOpts,
+          });
+          const products = normalizeProductFindResponse(raw);
+          if (!products.length) break;
+          for (const p of products) {
+            const item = mapApiProductToCartItem(p, mapped.length);
+            const pid = String(item.productId || item.id);
+            if (!seenIds.has(pid)) {
+              seenIds.add(pid);
+              mapped.push(item);
+            }
+          }
+          skip += products.length;
+          if (products.length < CATEGORY_FETCH_BATCH) break;
+        }
+
+        let result = mapped;
+        if (result.length === 0) {
+          result = allProducts.filter((p) => categoriesMatch(p.category, apiCategory));
+        }
+
+        if (categoryFilterRequestRef.current === requestId) {
+          setCategoryFilterProducts(result);
+        }
+      } catch (err: any) {
+        console.error('[Cart] Error fetching category products:', err);
+        if (categoryFilterRequestRef.current === requestId) {
+          const fallback = allProducts.filter((p) => categoriesMatch(p.category, apiCategory));
+          setCategoryFilterProducts(fallback);
+          if (fallback.length === 0) {
+            setError(err?.response?.data?.message || err?.message || 'Failed to load category products');
+          }
+        }
+      } finally {
+        if (categoryFilterRequestRef.current === requestId) {
+          setIsLoadingCategoryFilter(false);
+        }
+      }
+    },
+    [
+      allProducts,
+      canViewStoreProductConfigs,
+      categoryCountsFromServer,
+      productCategories,
+      categories,
+    ],
+  );
+
+  const handleApplyCatalogCategoryFilter = useCallback(
+    async (category: string) => {
+      setCartFilterVisible(false);
+      if (category === 'All') {
+        setSelectedProductCategory('All');
+        setCategoryFilterProducts(null);
+        setIsLoadingCategoryFilter(false);
+        return;
+      }
+      setSelectedProductCategory(category);
+      setCategoryFilterProducts(null);
+      setIsLoadingCategoryFilter(true);
+      await fetchProductsForCategory(category);
+    },
+    [fetchProductsForCategory],
+  );
+
   // Fetch products in batches. silentBackground = true: no loading spinner (for prefetch/background refresh)
   const fetchAllProducts = useCallback(async (isRefresh: boolean = false, loadMore: boolean = false, silentBackground: boolean = false) => {
     // Prevent multiple simultaneous calls (except for refresh)
@@ -687,35 +865,9 @@ const SelfCartSystem = () => {
         return;
       }
 
-      // Map products to cart product format
-      const mappedProducts = products.map((product: any, index: number) => {
-        // Handle both Mongoose documents and plain objects
-        let productId: string;
-        if (product._id) {
-          productId = typeof product._id === 'string' ? product._id : product._id.toString();
-        } else if (product.id) {
-          productId = typeof product.id === 'string' ? product.id : product.id.toString();
-        } else {
-          productId = `product-${index}`;
-        }
-
-        return {
-          id: productId,
-          productId: productId,
-          name: product.name || 'Unknown Product',
-          category: product.category || 'Uncategorized',
-          price: product.price || 0,
-          sku: product.skuOrUPC || product.sku || product.upc || '',
-          upc: product.upc || '',
-          skuOrUPC: product.skuOrUPC || product.sku || product.upc || '',
-          brand: product.brand || '',
-          sizeOrVariant: product.sizeOrVariant || '',
-          images: product.images || [],
-          quantity: 0, // Not from inventory, so no quantity
-          status: 'in_stock', // Default status
-          thresholdLow: 0,
-        };
-      });
+      const mappedProducts = (products || []).map((product: any, index: number) =>
+        mapApiProductToCartItem(product, index),
+      );
 
       if (loadMore) {
         // Update ref immediately (outside setState) so next fetch uses correct skip
@@ -814,32 +966,52 @@ const SelfCartSystem = () => {
 
   // Use searchResults when user has searched (backend), else filter allProducts (client-side with brand)
   const availableProducts = useMemo(() => {
-    // Show the full catalog when search input is empty or too short.
-    // (Backend search runs only when `q.length >= 2`, so shorter queries should not hide products.)
     const searchText = searchQuery.trim();
     const useBackendResults = searchText.length >= 2 && searchResults !== null;
-    const source = useBackendResults ? searchResults : allProducts;
-    if (source.length === 0) return [];
-
     const q = searchText.length >= 2 ? searchText.toLowerCase() : '';
-    const filtered = source.filter((item: any) => {
-      if (selectedProductCategory !== 'All' && item.category !== selectedProductCategory) {
+
+    const matchesSearch = (item: any) =>
+      q === '' ||
+      (item.name && item.name.toLowerCase().includes(q)) ||
+      (item.brand && item.brand.toLowerCase().includes(q)) ||
+      ((item.brand || '') + ' ' + (item.name || '')).toLowerCase().includes(q) ||
+      (item.sku && item.sku.toLowerCase().includes(q)) ||
+      (item.upc && item.upc.toLowerCase().includes(q)) ||
+      (item.skuOrUPC && item.skuOrUPC.toLowerCase().includes(q)) ||
+      (item.category && item.category.toLowerCase().includes(q));
+
+    // Category filter: always use server-fetched list (never client-filter partial allProducts).
+    if (selectedProductCategory !== 'All' && !useBackendResults) {
+      if (isLoadingCategoryFilter && categoryFilterProducts === null) {
+        return [];
+      }
+      if (categoryFilterProducts === null) {
+        return [];
+      }
+      return categoryFilterProducts.filter(matchesSearch);
+    }
+
+    const source = useBackendResults ? searchResults : allProducts;
+    if (!source || source.length === 0) return [];
+
+    return source.filter((item: any) => {
+      if (
+        useBackendResults &&
+        selectedProductCategory !== 'All' &&
+        !categoriesMatch(item.category, selectedProductCategory)
+      ) {
         return false;
       }
-      if (useBackendResults) return true;
-      const matchesSearch =
-        q === '' ||
-        (item.name && item.name.toLowerCase().includes(q)) ||
-        (item.brand && item.brand.toLowerCase().includes(q)) ||
-        ((item.brand || '') + ' ' + (item.name || '')).toLowerCase().includes(q) ||
-        (item.sku && item.sku.toLowerCase().includes(q)) ||
-        (item.upc && item.upc.toLowerCase().includes(q)) ||
-        (item.skuOrUPC && item.skuOrUPC.toLowerCase().includes(q)) ||
-        (item.category && item.category.toLowerCase().includes(q));
-      return matchesSearch;
+      return matchesSearch(item);
     });
-    return filtered;
-  }, [allProducts, searchResults, searchQuery, selectedProductCategory]);
+  }, [
+    allProducts,
+    searchResults,
+    searchQuery,
+    selectedProductCategory,
+    categoryFilterProducts,
+    isLoadingCategoryFilter,
+  ]);
 
   // Fetch products on mount - use prefetch cache for instant display (like Inventory), then refresh in background
   React.useEffect(() => {
@@ -1263,6 +1435,7 @@ const SelfCartSystem = () => {
   // Use only refs for guards - state (isLoadingMoreProducts) causes stale closure, blocking taps after load completes
   const handleLoadMore = useCallback(() => {
     if (searchResults !== null) return;
+    if (selectedProductCategory !== 'All') return;
     const hasMoreProducts = !hasReachedEndRef.current;
     const blocked = isLoadingMoreRef.current || isFetchingProductsRef.current;
     const shouldLoadMore = !blocked && hasMoreProducts;
@@ -1270,7 +1443,7 @@ const SelfCartSystem = () => {
       isLoadingMoreRef.current = true;
       fetchAllProducts(false, true);
     }
-  }, [searchResults, fetchAllProducts]);
+  }, [searchResults, fetchAllProducts, selectedProductCategory]);
 
   // Force load more when we've reached "end" but count says there are more (handles count/find inconsistency)
   const handleLoadRemaining = useCallback(() => {
@@ -1288,14 +1461,27 @@ const SelfCartSystem = () => {
       setSearchQuery('');
       setSearchInputValue('');
     }
+    if (selectedProductCategory !== 'All') {
+      fetchCatalogCategories();
+      fetchProductsForCategory(selectedProductCategory);
+      return;
+    }
     loadedProductsCountRef.current = 0;
     hasReachedEndRef.current = false;
     setHasReachedEnd(false);
     isLoadingMoreRef.current = false;
+    setCategoryFilterProducts(null);
     fetchProductsCount();
     fetchCatalogCategories();
     fetchAllProducts(true, false);
-  }, [searchQuery, fetchAllProducts, fetchProductsCount, fetchCatalogCategories]);
+  }, [
+    searchQuery,
+    fetchAllProducts,
+    fetchProductsCount,
+    fetchCatalogCategories,
+    fetchProductsForCategory,
+    selectedProductCategory,
+  ]);
 
   // Track scroll position for add-to-cart scroll restore
   const handleListScroll = useCallback((event: any) => {
@@ -2359,21 +2545,46 @@ const SelfCartSystem = () => {
   }, [cartItems]);
 
   const selfCartCategoryOptions = useMemo(() => {
-    const merged = new Set<string>();
-    productCategories.forEach((c) => merged.add(c));
-    Object.keys(categoryCountsFromServer).forEach((c) => merged.add(c));
-    categories.forEach((c) => merged.add(c));
-    allProducts.forEach((p) => {
-      if (p.category) merged.add(p.category);
+    const countKeys = Object.keys(categoryCountsFromServer).filter(Boolean);
+    const merged = new Set<string>(countKeys);
+    productCategories.forEach((name) => {
+      if (!name) return;
+      const resolved = resolveCategoryForProductQuery(name, countKeys, productCategories, categories);
+      merged.add(resolved);
+    });
+    categories.forEach((c) => {
+      if (!c) return;
+      const resolved = resolveCategoryForProductQuery(c, countKeys, productCategories, categories);
+      merged.add(resolved);
     });
     return ['All', ...Array.from(merged).sort((a, b) => a.localeCompare(b))];
-  }, [allProducts, categories, productCategories, categoryCountsFromServer]);
+  }, [categories, productCategories, categoryCountsFromServer]);
 
   useEffect(() => {
-    if (selectedProductCategory !== 'All' && !selfCartCategoryOptions.includes(selectedProductCategory)) {
+    if (selectedProductCategory === 'All') return;
+    const hasCatalogSource =
+      productCategories.length > 0 || Object.keys(categoryCountsFromServer).length > 0;
+    if (!hasCatalogSource) return;
+    if (!selfCartCategoryOptions.includes(selectedProductCategory)) {
       setSelectedProductCategory('All');
+      setCategoryFilterProducts(null);
     }
-  }, [selfCartCategoryOptions, selectedProductCategory]);
+  }, [selfCartCategoryOptions, selectedProductCategory, productCategories.length, categoryCountsFromServer]);
+
+  // Refresh category list and load more catalog batches when filter opens (fills options + All view).
+  useEffect(() => {
+    if (!cartFilterVisible || !store?._id) return;
+    fetchCatalogCategories();
+    if (
+      selectedProductCategory === 'All' &&
+      searchResults === null &&
+      !hasReachedEndRef.current &&
+      !isFetchingProductsRef.current &&
+      !isLoadingMoreRef.current
+    ) {
+      handleLoadMore();
+    }
+  }, [cartFilterVisible, store?._id, fetchCatalogCategories, handleLoadMore, selectedProductCategory, searchResults]);
 
   // Reset selected category if it no longer exists in cart items
   useEffect(() => {
@@ -2831,7 +3042,10 @@ const SelfCartSystem = () => {
                   onSearchChange={handleSearchChange}
                   onClearSearch={handleClearSearch}
                   onBarcodePress={() => setShowUpcScanner(true)}
-                  onFilterPress={() => setCartFilterVisible(true)}
+                  onFilterPress={() => {
+                    fetchCatalogCategories();
+                    setCartFilterVisible(true);
+                  }}
                   filterActive={selectedProductCategory !== 'All'}
                   viewMode={viewMode === 'grid' ? 'grid' : 'list'}
                   onViewModeChange={(mode) => setViewMode(mode === 'grid' ? 'grid' : 'list')}
@@ -2848,7 +3062,11 @@ const SelfCartSystem = () => {
                   onEndReached={searchResults === null ? handleLoadMore : undefined}
                   onScroll={handleListScroll}
                   listEmpty={
-                    !hasInitialLoadRef.current ? null : availableProducts.length === 0 ? (
+                    isLoadingCategoryFilter ? (
+                      <View style={{ padding: 32, alignItems: 'center' }}>
+                        <ActivityIndicator size="small" color="#083b30" />
+                      </View>
+                    ) : !hasInitialLoadRef.current && selectedProductCategory === 'All' ? null : availableProducts.length === 0 ? (
                       <View style={{ padding: 24, alignItems: 'center' }}>
                         <Text style={{ fontFamily: 'Parkinsans_500Medium', color: '#2a2929' }}>No products found</Text>
                       </View>
@@ -2856,14 +3074,14 @@ const SelfCartSystem = () => {
                   }
                   listFooter={
                     <>
-                      {!hasInitialLoadRef.current && (
+                      {!hasInitialLoadRef.current && selectedProductCategory === 'All' && (
                         <View style={{ paddingHorizontal: 22 }}>
                           {[1, 2, 3].map((i) => (
                             <Skeleton key={i} width="100%" height={90} borderRadius={10} style={{ marginBottom: 10 }} />
                           ))}
                         </View>
                       )}
-                      {searchResults === null && isLoadingMoreProducts && (
+                      {searchResults === null && selectedProductCategory === 'All' && isLoadingMoreProducts && (
                         <View style={{ padding: 20, alignItems: 'center' }}>
                           <ActivityIndicator size="small" color="#083b30" />
                         </View>
@@ -2879,7 +3097,9 @@ const SelfCartSystem = () => {
                   appliedCategory={selectedProductCategory}
                   appliedStatus="All"
                   showStatusSection={false}
-                  onApply={({ category }) => setSelectedProductCategory(category)}
+                  onApply={({ category }) => {
+                    handleApplyCatalogCategoryFilter(category);
+                  }}
                 />
                 <UPCScannerModal
                   visible={showUpcScanner}

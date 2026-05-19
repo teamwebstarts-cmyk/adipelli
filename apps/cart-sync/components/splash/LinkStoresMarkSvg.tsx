@@ -1,20 +1,23 @@
 import React from 'react';
 
-import LinkStoresLogoSvg from '../../assets/images/onboarding/link stoe logo icons.svg';
+import CartSyncLogoSvg from '../../assets/images/app logo icon/app favi or main icon cartsync.svg';
 
-const FIGMA_MARK_W = 242;
-const FIGMA_MARK_H = 157;
+const FIGMA_MARK_W = 1024;
+const FIGMA_MARK_H = 1024;
 
-export function LinkStoresMarkSvg({ width }: { width: number }) {
+export function CartSyncMarkSvg({ width }: { width: number }) {
   const height = (width * FIGMA_MARK_H) / FIGMA_MARK_W;
 
   return (
-    <LinkStoresLogoSvg
-      accessibilityLabel="Link Stores"
+    <CartSyncLogoSvg
+      accessibilityLabel="CartSync"
       width={width}
       height={height}
     />
   );
 }
+
+/** @deprecated Use CartSyncMarkSvg */
+export const LinkStoresMarkSvg = CartSyncMarkSvg;
 
 export { FIGMA_MARK_H, FIGMA_MARK_W };

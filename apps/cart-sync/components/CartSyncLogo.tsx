@@ -42,7 +42,7 @@ export default function CartSyncLogo({
           ]}
         >
           <Image
-            source={require('../assets/link-stores-store-icon.png')}
+            source={require('../assets/icon.png')}
             style={{ width: imageSize, height: imageSize }}
             resizeMode="contain"
           />

@@ -1,8 +1,6 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
-  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,7 +10,6 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
@@ -22,6 +19,7 @@ import {
   MODAL_SHEET_EDGE_INSET_PT,
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
+  useStableModalLayout,
 } from '../constants/modalSheetLayout';
 import { AUTH_ASSETS } from '../Auth/authAssets';
 import ChangePasswordHeaderIcon from '../../assets/images/auth/change pasword header icons.svg';
@@ -44,11 +42,7 @@ const M = {
   green: '#083b30',
   cancelBorder: 'rgba(8,59,48,0.17)',
   handle: '#d9d9d9',
-  iconHalo: 'rgba(4, 193, 41, 0.12)',
   error: '#c42b2b',
-};
-
-const ASSETS = {
 };
 
 function u(n: number, scale: number) {
@@ -67,48 +61,26 @@ function fieldShadow() {
 
 type Props = {
   visible: boolean;
-  currentPassword: string;
-  newPassword: string;
-  confirmPassword: string;
-  onCurrentPasswordChange: (value: string) => void;
-  onNewPasswordChange: (value: string) => void;
-  onConfirmPasswordChange: (value: string) => void;
-  showCurrent: boolean;
-  showNew: boolean;
-  showConfirm: boolean;
-  onToggleShowCurrent: () => void;
-  onToggleShowNew: () => void;
-  onToggleShowConfirm: () => void;
   error?: string;
   newPasswordError?: string;
   confirmPasswordError?: string;
   isUpdating: boolean;
   onRequestClose: () => void;
-  onUpdate: () => void;
+  onClearErrors: () => void;
+  onUpdate: (currentPassword: string, newPassword: string, confirmPassword: string) => void;
 };
 
 export default function ChangePasswordModal({
   visible,
-  currentPassword,
-  newPassword,
-  confirmPassword,
-  onCurrentPasswordChange,
-  onNewPasswordChange,
-  onConfirmPasswordChange,
-  showCurrent,
-  showNew,
-  showConfirm,
-  onToggleShowCurrent,
-  onToggleShowNew,
-  onToggleShowConfirm,
   error,
   newPasswordError,
   confirmPasswordError,
   isUpdating,
   onRequestClose,
+  onClearErrors,
   onUpdate,
 }: Props) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useStableModalLayout(visible);
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const sheetW = Math.min(
@@ -118,42 +90,39 @@ export default function ChangePasswordModal({
   const insetX = u(MODAL_SHEET_INNER_PAD_PT, sx);
   const contentW = sheetW - insetX * 2;
 
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const scrollRef = useRef<ScrollView | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   useEffect(() => {
-    if (!visible) {
-      setKeyboardHeight(0);
-    }
+    if (!visible) return;
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowCurrent(false);
+    setShowNew(false);
+    setShowConfirm(false);
   }, [visible]);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  const scrollFieldIntoView = (offsetY: number) => {
-    setTimeout(() => {
-      scrollRef.current?.scrollTo({ y: Math.max(0, offsetY), animated: true });
-    }, Platform.OS === 'ios' ? 50 : 120);
-  };
 
   const btnGap = u(15, sx);
   const btnW = (contentW - btnGap) / 2;
   const iconBox = u(24, sx);
   const heroIconSize = u(75, sx);
-  const defaultSheetH = Math.min(screenH * 0.88, Math.max(u(540, sx), screenH * 0.62));
-  const sheetMaxH =
-    keyboardHeight > 0
-      ? Math.min(defaultSheetH, screenH - keyboardHeight - insets.top - u(12, sx))
-      : defaultSheetH;
+  const sheetMaxH = Math.min(screenH * 0.88, Math.max(u(540, sx), screenH * 0.62));
   const scrollBottomPad = Math.max(insets.bottom, u(12, sx)) + u(8, sx);
+
+  const handleUpdatePress = () => {
+    onUpdate(currentPassword, newPassword, confirmPassword);
+  };
+
+  const hasErrors = !!(error || newPasswordError || confirmPasswordError);
+  const touchField = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    if (hasErrors) onClearErrors();
+  };
 
   return (
     <Modal
@@ -172,7 +141,7 @@ export default function ChangePasswordModal({
         <KeyboardAvoidingView
           style={styles.sheetAvoid}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={0}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? insets.bottom : 0}
           pointerEvents="box-none"
         >
           <View style={styles.sheetOuter}>
@@ -190,14 +159,14 @@ export default function ChangePasswordModal({
               ]}
             >
               <ScrollView
-                ref={scrollRef}
                 style={styles.sheetScroll}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
-                  paddingBottom: scrollBottomPad + (Platform.OS === 'android' ? keyboardHeight : 0),
+                  paddingBottom: scrollBottomPad,
+                  flexGrow: 1,
                 }}
                 keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
+                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
                 nestedScrollEnabled={Platform.OS === 'android'}
                 showsVerticalScrollIndicator={false}
                 bounces={false}
@@ -248,12 +217,11 @@ export default function ChangePasswordModal({
                   <PasswordRow
                     sx={sx}
                     value={currentPassword}
-                    onChangeText={onCurrentPasswordChange}
+                    onChangeText={touchField(setCurrentPassword)}
                     visible={showCurrent}
-                    onToggleVisible={onToggleShowCurrent}
+                    onToggleVisible={() => setShowCurrent((p) => !p)}
                     iconBox={iconBox}
                     contentW={contentW}
-                    onFocus={() => scrollFieldIntoView(0)}
                   />
 
                   <Label sx={sx} style={{ marginTop: u(20, sx) }}>
@@ -262,13 +230,12 @@ export default function ChangePasswordModal({
                   <PasswordRow
                     sx={sx}
                     value={newPassword}
-                    onChangeText={onNewPasswordChange}
+                    onChangeText={touchField(setNewPassword)}
                     visible={showNew}
-                    onToggleVisible={onToggleShowNew}
+                    onToggleVisible={() => setShowNew((p) => !p)}
                     iconBox={iconBox}
                     contentW={contentW}
                     hasError={!!newPasswordError}
-                    onFocus={() => scrollFieldIntoView(u(88, sx))}
                   />
                   <PasswordRequirements
                     password={newPassword}
@@ -283,13 +250,12 @@ export default function ChangePasswordModal({
                   <PasswordRow
                     sx={sx}
                     value={confirmPassword}
-                    onChangeText={onConfirmPasswordChange}
+                    onChangeText={touchField(setConfirmPassword)}
                     visible={showConfirm}
-                    onToggleVisible={onToggleShowConfirm}
+                    onToggleVisible={() => setShowConfirm((p) => !p)}
                     iconBox={iconBox}
                     contentW={contentW}
                     hasError={!!confirmPasswordError}
-                    onFocus={() => scrollFieldIntoView(u(176, sx))}
                   />
                   {confirmPasswordError ? (
                     <Text style={[styles.errorText, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>
@@ -335,7 +301,7 @@ export default function ChangePasswordModal({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Update password"
-                    onPress={onUpdate}
+                    onPress={handleUpdatePress}
                     disabled={isUpdating}
                     style={[
                       styles.primaryShell,
@@ -376,7 +342,6 @@ function PasswordRow({
   iconBox,
   contentW,
   hasError,
-  onFocus,
 }: {
   sx: number;
   value: string;
@@ -386,7 +351,6 @@ function PasswordRow({
   iconBox: number;
   contentW: number;
   hasError?: boolean;
-  onFocus?: () => void;
 }) {
   return (
     <View
@@ -414,7 +378,6 @@ function PasswordRow({
         secureTextEntry={!visible}
         autoCapitalize="none"
         autoCorrect={false}
-        onFocus={onFocus}
         style={[
           styles.input,
           {

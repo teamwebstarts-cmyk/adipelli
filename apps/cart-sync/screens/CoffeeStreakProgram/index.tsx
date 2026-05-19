@@ -15,6 +15,9 @@ import {
   TouchableOpacity,
   UIManager,
   View,
+  useWindowDimensions,
+  Image,
+  Pressable,
 } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import {
@@ -31,14 +34,26 @@ import {
   Trophy,
   TrendingUp,
 } from "lucide-react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import type { OwnerStreakDashboard } from "../../services/streak";
-import { COFFEE_STREAK } from "../../styles/coffeeStreakTheme";
-import { isSmallScreen } from "../../utils/responsive";
-import { SettingsFlowHeader } from "../../components/SettingsFlowHeader";
+import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
+import {
+  CoffeeStreakFigmaHeader,
+  useCoffeeStreakHeaderMetrics,
+} from "./CoffeeStreakFigmaHeader";
+import { CoffeeStreakMiniStat } from "./CoffeeStreakMiniStat";
+import {
+  CS_FIGMA,
+  CS_FIGMA_ASSETS,
+  CS_STAT_CARD_GAP_PT,
+  CS_STAT_CARD_H_PT,
+  CS_STAT_CARD_W_PT,
+  csCardShadow,
+  csSharedStyles as shared,
+  csU,
+} from "./coffeeStreakFigmaTheme";
 
 /** Space for bottom Scan + Activity bar (above safe area) */
 const BOTTOM_BAR_INNER_HEIGHT = 56;
@@ -55,6 +70,15 @@ type DashboardState = OwnerStreakDashboard | null;
 export default function CoffeeStreakProgramScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
+  const { sx, headerBlockH, headerImgH, insetX, contentW } = useCoffeeStreakHeaderMetrics(
+    screenW,
+    insets.top
+  );
+  const bodyGradH = screenW * (1040 / 428);
+  const statCardW = csU(CS_STAT_CARD_W_PT, sx);
+  const statCardH = csU(CS_STAT_CARD_H_PT, sx);
+  const statGap = csU(CS_STAT_CARD_GAP_PT, sx);
   const { store: authStore, isLoading: authLoading } = useAuth();
   const [dashboard, setDashboard] = useState<DashboardState>(null);
   const [loading, setLoading] = useState(true);
@@ -266,33 +290,28 @@ export default function CoffeeStreakProgramScreen() {
     }
   };
 
-  const renderHeader = () => (
-    <SettingsFlowHeader
-      title="Coffee Streak"
-      subtitle="7-day streak → free drink"
-    />
-  );
+  const navigateHistory = (tab: "active" | "rewards" | "scans") => {
+    if (isApprovalPending) {
+      Alert.alert(approvalTitle, approvalMessage);
+      return;
+    }
+    navigation.navigate("CoffeeStreakHistory", { initialTab: tab });
+  };
 
   if (loading) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#166534" />
-        {renderHeader()}
-
+        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+        <CoffeeStreakFigmaHeader
+          screenW={screenW}
+          sx={sx}
+          insetX={insetX}
+          headerBlockH={headerBlockH}
+          headerImgH={headerImgH}
+          insetsTop={insets.top}
+        />
         <View style={styles.loadingWrap}>
-          <LinearGradient
-            colors={[COFFEE_STREAK.success, "#FFFFFF"]}
-            style={styles.loadingIconGradient}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-          >
-            <Coffee size={30} color={COFFEE_STREAK.green} strokeWidth={2.2} />
-          </LinearGradient>
-          <ActivityIndicator
-            size="large"
-            color={COFFEE_STREAK.green}
-            style={{ marginTop: 20 }}
-          />
+          <ActivityIndicator size="large" color={CS_FIGMA.headerGreen} />
           <Text style={styles.loadingText}>Loading…</Text>
         </View>
       </View>
@@ -304,42 +323,57 @@ export default function CoffeeStreakProgramScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      {renderHeader()}
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+
+      <CoffeeStreakFigmaHeader
+        screenW={screenW}
+        sx={sx}
+        insetX={insetX}
+        headerBlockH={headerBlockH}
+        headerImgH={headerImgH}
+        insetsTop={insets.top}
+      />
+
+      <View style={styles.bodyWrap}>
+        <View style={[styles.bodyGrad, { width: screenW, height: bodyGradH }]} pointerEvents="none">
+          <Image
+            source={CS_FIGMA_ASSETS.bodyGradientBg}
+            style={{ width: screenW, height: bodyGradH }}
+            resizeMode="cover"
+          />
+        </View>
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          { paddingBottom: 36 + bottomBarReserve },
+          {
+            paddingHorizontal: insetX,
+            paddingBottom: 36 + bottomBarReserve,
+          },
         ]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor="#166534"
-            colors={["#166534"]}
+            tintColor={CS_FIGMA.headerGreen}
+            colors={[CS_FIGMA.headerGreen]}
           />
         }
       >
         <View
           style={[
             styles.programCard,
-            isStreakActive
-              ? styles.programCardActive
-              : styles.programCardInactive,
+            {
+              width: contentW,
+              borderRadius: csU(10, sx),
+              padding: csU(16, sx),
+            },
+            csCardShadow(),
+            isStreakActive ? styles.programCardActive : styles.programCardInactive,
           ]}
         >
-          {isStreakActive ? (
-            <LinearGradient
-              colors={["rgba(220, 252, 231, 0.9)", "rgba(255,255,255,0)"]}
-              style={styles.programCardGlow}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              pointerEvents="none"
-            />
-          ) : null}
           <View style={styles.programCardTop}>
             <View style={styles.programCardLeft}>
               <View
@@ -351,9 +385,9 @@ export default function CoffeeStreakProgramScreen() {
                 ]}
               >
                 {isStreakActive ? (
-                  <Sparkles size={20} color="#166534" />
+                  <Sparkles size={csU(20, sx)} color={CS_FIGMA.headerGreen} />
                 ) : (
-                  <Coffee size={20} color="#64748B" />
+                  <Coffee size={csU(20, sx)} color={CS_FIGMA.hint} />
                 )}
               </View>
 
@@ -387,15 +421,15 @@ export default function CoffeeStreakProgramScreen() {
             </View>
 
             {toggleLoading[storeId] ? (
-              <ActivityIndicator size="small" color="#166534" />
+              <ActivityIndicator size="small" color={CS_FIGMA.headerGreen} />
             ) : (
               <Switch
                 value={isStreakActive}
                 onValueChange={(enabled) => handleToggle(storeId, enabled)}
                 disabled={isApprovalPending}
-                trackColor={{ false: "#E2E8F0", true: "#86EFAC" }}
-                thumbColor={isStreakActive ? "#166534" : "#FFFFFF"}
-                ios_backgroundColor="#E2E8F0"
+                trackColor={{ false: CS_FIGMA.fieldBorder, true: "rgba(4, 193, 41, 0.45)" }}
+                thumbColor={isStreakActive ? CS_FIGMA.headerGreen : "#FFFFFF"}
+                ios_backgroundColor={CS_FIGMA.fieldBorder}
                 style={styles.programSwitch}
               />
             )}
@@ -403,78 +437,69 @@ export default function CoffeeStreakProgramScreen() {
         </View>
 
         {isApprovalPending ? (
-          <View style={styles.pendingBanner}>
-            <Text style={styles.pendingBannerTitle}>{approvalTitle}</Text>
-            <Text style={styles.pendingBannerText}>{approvalMessage}</Text>
+          <View
+            style={[
+              styles.pendingBanner,
+              {
+                width: contentW,
+                borderRadius: csU(10, sx),
+                marginTop: csU(4, sx),
+              },
+            ]}
+          >
+            <Text style={[styles.pendingBannerTitle, { fontSize: csU(13, sx) }]}>{approvalTitle}</Text>
+            <Text style={[styles.pendingBannerText, { fontSize: csU(12, sx) }]}>{approvalMessage}</Text>
           </View>
         ) : null}
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Stats</Text>
-        </View>
+        <Text
+          style={[
+            shared.sectionKicker,
+            { fontSize: csU(16, sx), marginTop: csU(16, sx), marginBottom: csU(10, sx) },
+          ]}
+        >
+          Stats
+        </Text>
 
-        <View style={styles.statsRow}>
-          <TouchableOpacity
-            style={styles.statCard}
-            activeOpacity={0.82}
-            onPress={() =>
-              isApprovalPending
-                ? Alert.alert(approvalTitle, approvalMessage)
-                : navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
-            }
-          >
-            <View style={[styles.statAccent, { backgroundColor: COFFEE_STREAK.green }]} />
-            <View
-              style={[styles.statIconBubble, { backgroundColor: "#DCFCE7" }]}
-            >
-              <Flame size={16} color="#166534" />
-            </View>
-            <Text style={styles.statValue}>{stats.active ?? 0}</Text>
-            <Text style={styles.statLabel}>Active streaks</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.statCard}
-            activeOpacity={0.82}
-            onPress={() =>
-              isApprovalPending
-                ? Alert.alert(approvalTitle, approvalMessage)
-                : navigation.navigate("CoffeeStreakHistory", { initialTab: "rewards" })
-            }
-          >
-            <View style={[styles.statAccent, { backgroundColor: COFFEE_STREAK.warningIcon }]} />
-            <View
-              style={[styles.statIconBubble, { backgroundColor: "#FEF3C7" }]}
-            >
-              <Trophy size={16} color="#B45309" />
-            </View>
-            <Text style={styles.statValue}>{stats.redeemed ?? 0}</Text>
-            <Text style={styles.statLabel}>Rewards</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.statCard}
-            activeOpacity={0.82}
-            onPress={() =>
-              isApprovalPending
-                ? Alert.alert(approvalTitle, approvalMessage)
-                : navigation.navigate("CoffeeStreakHistory", { initialTab: "scans" })
-            }
-          >
-            <View style={[styles.statAccent, { backgroundColor: COFFEE_STREAK.infoIcon }]} />
-            <View
-              style={[styles.statIconBubble, { backgroundColor: "#CFFAFE" }]}
-            >
-              <TrendingUp size={16} color="#0E7490" />
-            </View>
-            <Text style={styles.statValue}>{stats.today ?? 0}</Text>
-            <Text style={styles.statLabel}>Scans today</Text>
-          </TouchableOpacity>
+        <View style={[styles.statsRow, { width: contentW, gap: statGap }]}>
+          <CoffeeStreakMiniStat
+            kind="active"
+            value={stats.active ?? 0}
+            label="Active streaks"
+            sx={sx}
+            width={statCardW}
+            height={statCardH}
+            onPress={() => navigateHistory("active")}
+          />
+          <CoffeeStreakMiniStat
+            kind="rewards"
+            value={stats.redeemed ?? 0}
+            label="Rewards"
+            sx={sx}
+            width={statCardW}
+            height={statCardH}
+            onPress={() => navigateHistory("rewards")}
+          />
+          <CoffeeStreakMiniStat
+            kind="scans"
+            value={stats.today ?? 0}
+            label="Scans today"
+            sx={sx}
+            width={statCardW}
+            height={statCardH}
+            onPress={() => navigateHistory("scans")}
+          />
         </View>
 
         <View
           style={[
             styles.howItWorksShell,
+            {
+              width: contentW,
+              borderRadius: csU(10, sx),
+              marginTop: csU(16, sx),
+            },
+            csCardShadow(),
             expandedHowItWorks && styles.howItWorksShellExpanded,
           ]}
         >
@@ -548,7 +573,13 @@ export default function CoffeeStreakProgramScreen() {
         </View>
 
         {isStreakActive && (
-          <View style={styles.aliasCard}>
+          <View
+            style={[
+              styles.aliasCard,
+              { width: contentW, borderRadius: csU(10, sx), marginTop: csU(16, sx) },
+              csCardShadow(0.35),
+            ]}
+          >
             <TouchableOpacity
               style={styles.aliasToggle}
               onPress={toggleAliasConfig}
@@ -630,56 +661,57 @@ export default function CoffeeStreakProgramScreen() {
           </View>
         )}
 
-        <Text style={styles.footerText}>Coffee Streak · FIND</Text>
+        <Text style={[styles.footerText, { fontSize: csU(11, sx), marginTop: csU(12, sx) }]}>
+          Coffee Streak · FIND
+        </Text>
       </ScrollView>
 
       <View
         style={[
           styles.bottomActionBar,
-          { paddingBottom: Math.max(10, insets.bottom) },
+          {
+            paddingBottom: Math.max(csU(10, sx), insets.bottom),
+            paddingHorizontal: insetX,
+            gap: csU(12, sx),
+          },
         ]}
       >
-        <TouchableOpacity
-          style={[
+        <Pressable
+          style={({ pressed }) => [
             styles.bottomActionPrimaryWrap,
+            { borderRadius: csU(10, sx), minHeight: csU(55, sx) },
             isApprovalPending && styles.actionDisabled,
+            pressed && !isApprovalPending ? { opacity: 0.92 } : null,
           ]}
           onPress={() =>
             isApprovalPending
               ? Alert.alert(approvalTitle, approvalMessage)
               : navigation.navigate("StreakRewardScanner")
           }
-          activeOpacity={0.92}
         >
-          <LinearGradient
-            colors={[...COFFEE_STREAK.gradientPrimary]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.bottomActionPrimary}
-          >
-            <View style={styles.bottomActionIconPrimary}>
-              <Camera size={22} color="#FFFFFF" strokeWidth={2.4} />
-            </View>
-            <Text style={styles.bottomActionLabelPrimary}>Scan reward</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[
-            styles.bottomActionSecondary,
-            isApprovalPending && styles.actionDisabled,
-          ]}
-          onPress={() =>
-            isApprovalPending
-              ? Alert.alert(approvalTitle, approvalMessage)
-              : navigation.navigate("CoffeeStreakHistory", { initialTab: "active" })
-          }
-          activeOpacity={0.88}
-        >
-          <View style={styles.bottomActionIconSecondary}>
-            <History size={22} color="#166534" strokeWidth={2.2} />
+          <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+          <View style={styles.bottomActionPrimary}>
+            <Camera size={csU(20, sx)} color="#FFFFFF" strokeWidth={2.4} />
+            <Text style={[shared.ctaLabel, { fontSize: csU(16, sx) }]}>Scan reward</Text>
           </View>
-          <Text style={styles.bottomActionLabelSecondary}>Activity</Text>
-        </TouchableOpacity>
+        </Pressable>
+        <Pressable
+          style={({ pressed }) => [
+            styles.bottomActionSecondary,
+            {
+              borderRadius: csU(10, sx),
+              minHeight: csU(55, sx),
+              borderColor: CS_FIGMA.fieldBorder,
+            },
+            isApprovalPending && styles.actionDisabled,
+            pressed && !isApprovalPending ? { opacity: 0.92 } : null,
+          ]}
+          onPress={() => navigateHistory("active")}
+        >
+          <History size={csU(20, sx)} color={CS_FIGMA.headerGreen} strokeWidth={2.2} />
+          <Text style={[shared.secondaryCtaLabel, { fontSize: csU(16, sx) }]}>Activity</Text>
+        </Pressable>
+      </View>
       </View>
     </View>
   );
@@ -688,57 +720,50 @@ export default function CoffeeStreakProgramScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COFFEE_STREAK.pageBg,
+    backgroundColor: CS_FIGMA.screenBg,
   },
-
+  bodyWrap: {
+    flex: 1,
+    backgroundColor: CS_FIGMA.screenBg,
+  },
+  bodyGrad: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 0,
+  },
   scroll: {
     flex: 1,
+    zIndex: 1,
   },
   content: {
-    paddingHorizontal: isSmallScreen ? 16 : 18,
-    paddingTop: 18,
-    paddingBottom: 36,
-    gap: 18,
-  },
-
-  sectionHeader: {
-    marginTop: 4,
-    marginBottom: 2,
-  },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: "700",
-    color: "#64748B",
-    textTransform: "uppercase",
-    letterSpacing: 1,
-    marginLeft: 2,
+    paddingTop: 16,
+    gap: 0,
   },
   pendingBanner: {
-    backgroundColor: "#FEF3C7",
-    borderColor: "#FDE68A",
+    backgroundColor: CS_FIGMA.warningBg,
+    borderColor: CS_FIGMA.warningBorder,
     borderWidth: 1,
-    borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   pendingBannerTitle: {
-    color: "#92400E",
-    fontSize: 13,
-    fontWeight: "800",
+    fontFamily: "Parkinsans_600SemiBold",
+    color: CS_FIGMA.warningText,
     marginBottom: 4,
   },
   pendingBannerText: {
-    color: "#92400E",
-    fontSize: 12,
+    fontFamily: "Parkinsans_400Regular",
+    color: CS_FIGMA.warningText,
     lineHeight: 17,
-    fontWeight: "600",
   },
 
   sectionIconBadge: {
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: "rgba(255, 197, 8, 0.15)",
     alignItems: "center",
     justifyContent: "center",
     marginRight: 10,
@@ -756,28 +781,17 @@ const styles = StyleSheet.create({
   },
 
   programCard: {
-    borderRadius: 22,
-    padding: 20,
     borderWidth: 1,
     overflow: "hidden",
-    position: "relative",
-    shadowColor: COFFEE_STREAK.shadow,
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.07,
-    shadowRadius: 20,
-    elevation: 5,
-  },
-  programCardGlow: {
-    ...StyleSheet.absoluteFillObject,
-    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
   },
   programCardActive: {
-    backgroundColor: "#F0FDF4",
-    borderColor: COFFEE_STREAK.successBorder,
+    backgroundColor: CS_FIGMA.programActiveBg,
+    borderColor: CS_FIGMA.programActiveBorder,
   },
   programCardInactive: {
-    backgroundColor: COFFEE_STREAK.surface,
-    borderColor: COFFEE_STREAK.border,
+    backgroundColor: "#FFFFFF",
+    borderColor: CS_FIGMA.fieldBorder,
   },
   programCardTop: {
     flexDirection: "row",
@@ -802,29 +816,23 @@ const styles = StyleSheet.create({
     marginRight: 14,
   },
   programIconActive: {
-    backgroundColor: "#DCFCE7",
+    backgroundColor: CS_FIGMA.livePill,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.85)",
-    shadowColor: COFFEE_STREAK.green,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
+    borderColor: CS_FIGMA.programActiveBorder,
   },
   programIconInactive: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "rgba(243, 255, 245, 0.5)",
     borderWidth: 1,
-    borderColor: COFFEE_STREAK.border,
+    borderColor: CS_FIGMA.fieldBorder,
   },
   programTextWrap: {
     flex: 1,
     minWidth: 0,
   },
   programTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: "#0F172A",
-    letterSpacing: -0.4,
+    fontFamily: "Parkinsans_600SemiBold",
+    fontSize: 18,
+    color: CS_FIGMA.primaryText,
   },
   programStatusRow: {
     flexDirection: "row",
@@ -835,18 +843,18 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: "#22C55E",
+    backgroundColor: CS_FIGMA.liveGreen,
     marginRight: 7,
   },
   programStatusText: {
     flex: 1,
+    fontFamily: "Parkinsans_400Regular",
     fontSize: 13,
-    color: "#64748B",
-    fontWeight: "600",
+    color: CS_FIGMA.hint,
     lineHeight: 18,
   },
   programStatusTextActive: {
-    color: "#15803d",
+    color: CS_FIGMA.liveText,
   },
   programSwitch: {
     marginLeft: 10,
@@ -854,71 +862,13 @@ const styles = StyleSheet.create({
 
   statsRow: {
     flexDirection: "row",
-    gap: 12,
+    alignSelf: "center",
   },
-  statCard: {
-    flex: 1,
-    backgroundColor: COFFEE_STREAK.surface,
-    borderRadius: 18,
-    paddingTop: 16,
-    paddingBottom: 14,
-    paddingHorizontal: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: COFFEE_STREAK.border,
-    shadowColor: COFFEE_STREAK.shadow,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
-    shadowRadius: 14,
-    elevation: 3,
-    minHeight: 112,
-    overflow: "hidden",
-  },
-  statAccent: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 3,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-  },
-  statIconBubble: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 10,
-  },
-  statValue: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#0F172A",
-    letterSpacing: -0.5,
-  },
-  statLabel: {
-    fontSize: 10,
-    color: "#64748B",
-    marginTop: 6,
-    textAlign: "center",
-    fontWeight: "700",
-    lineHeight: 13,
-    letterSpacing: 0.2,
-  },
-
   howItWorksShell: {
-    backgroundColor: COFFEE_STREAK.surface,
-    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: COFFEE_STREAK.border,
+    borderColor: CS_FIGMA.cardBorder,
     overflow: "hidden",
-    shadowColor: COFFEE_STREAK.shadow,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.07,
-    shadowRadius: 18,
-    elevation: 4,
   },
   howItWorksShellExpanded: {
     shadowOpacity: 0.09,
@@ -946,26 +896,25 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   howItWorksTitle: {
+    fontFamily: "Parkinsans_600SemiBold",
     fontSize: 16,
-    fontWeight: "800",
-    color: "#0F172A",
-    letterSpacing: -0.3,
+    color: CS_FIGMA.primaryText,
   },
   howItWorksSubtext: {
     marginTop: 3,
+    fontFamily: "Parkinsans_400Regular",
     fontSize: 12,
-    color: "#94A3B8",
-    fontWeight: "600",
+    color: CS_FIGMA.hint,
   },
   howItWorksPreview: {
+    fontFamily: "Parkinsans_400Regular",
     fontSize: 13,
-    color: "#64748B",
+    color: CS_FIGMA.muted,
     marginTop: 12,
-    fontWeight: "600",
     lineHeight: 19,
   },
   howItWorksExpanded: {
-    backgroundColor: COFFEE_STREAK.surfaceMuted,
+    backgroundColor: "rgba(243, 255, 245, 0.6)",
     paddingHorizontal: 16,
     paddingTop: 4,
     paddingBottom: 16,
@@ -1000,30 +949,23 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
   },
   howStepTitle: {
+    fontFamily: "Parkinsans_600SemiBold",
     fontSize: 14,
-    fontWeight: "800",
-    color: "#0F172A",
+    color: CS_FIGMA.primaryText,
     marginBottom: 3,
-    letterSpacing: -0.2,
   },
   howStepDesc: {
+    fontFamily: "Parkinsans_400Regular",
     fontSize: 13,
-    color: "#64748B",
+    color: CS_FIGMA.hint,
     lineHeight: 18,
-    fontWeight: "500",
   },
 
   aliasCard: {
-    backgroundColor: COFFEE_STREAK.surface,
-    borderRadius: 22,
+    backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: COFFEE_STREAK.border,
+    borderColor: CS_FIGMA.cardBorder,
     overflow: "hidden",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
   },
   aliasToggle: {
     flexDirection: "row",
@@ -1043,16 +985,15 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   aliasToggleText: {
+    fontFamily: "Parkinsans_600SemiBold",
     fontSize: 15,
-    fontWeight: "800",
-    color: "#0F172A",
-    letterSpacing: -0.2,
+    color: CS_FIGMA.primaryText,
   },
   aliasToggleSubtext: {
     marginTop: 3,
+    fontFamily: "Parkinsans_400Regular",
     fontSize: 12,
-    color: "#94A3B8",
-    fontWeight: "600",
+    color: CS_FIGMA.hint,
   },
   aliasToggleRight: {
     flexDirection: "row",
@@ -1070,8 +1011,8 @@ const styles = StyleSheet.create({
   },
   aliasConfiguredText: {
     fontSize: 10,
-    fontWeight: "800",
-    color: "#166534",
+    fontFamily: "Parkinsans_600SemiBold",
+    color: CS_FIGMA.liveText,
   },
   aliasContent: {
     paddingHorizontal: 16,
@@ -1087,32 +1028,29 @@ const styles = StyleSheet.create({
   },
   aliasInput: {
     minHeight: 52,
-    borderRadius: 14,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
+    borderColor: CS_FIGMA.fieldBorder,
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: "#111827",
+    color: CS_FIGMA.primaryText,
+    fontFamily: "Parkinsans_400Regular",
     fontSize: 14,
     lineHeight: 20,
   },
   aliasSaveBtn: {
     marginTop: 14,
     height: 48,
-    borderRadius: 14,
+    borderRadius: 10,
     paddingHorizontal: 22,
-    backgroundColor: COFFEE_STREAK.green,
+    backgroundColor: CS_FIGMA.headerGreen,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
     gap: 7,
     alignSelf: "flex-start",
-    shadowColor: "#166534",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 7,
-    elevation: 3,
+    overflow: "hidden",
   },
   aliasSaveBtnDisabled: {
     opacity: 0.65,
@@ -1126,27 +1064,16 @@ const styles = StyleSheet.create({
   bottomActionBar: {
     flexDirection: "row",
     alignItems: "stretch",
-    backgroundColor: COFFEE_STREAK.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COFFEE_STREAK.border,
+    backgroundColor: "#FFFFFF",
+    borderTopWidth: 1,
+    borderTopColor: CS_FIGMA.cardBorder,
     paddingTop: 12,
-    paddingHorizontal: isSmallScreen ? 14 : 16,
-    gap: 12,
-    shadowColor: COFFEE_STREAK.shadow,
-    shadowOffset: { width: 0, height: -6 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 20,
+    zIndex: 2,
+    elevation: 12,
   },
   bottomActionPrimaryWrap: {
     flex: 1,
-    borderRadius: 16,
     overflow: "hidden",
-    shadowColor: COFFEE_STREAK.greenDark,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 10,
-    elevation: 6,
   },
   bottomActionPrimary: {
     flex: 1,
@@ -1155,16 +1082,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 10,
     paddingVertical: 14,
-    minHeight: BOTTOM_BAR_INNER_HEIGHT,
-  },
-  bottomActionIconPrimary: {
-    marginRight: -2,
-  },
-  bottomActionLabelPrimary: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#FFFFFF",
-    letterSpacing: -0.2,
   },
   bottomActionSecondary: {
     flex: 1,
@@ -1172,59 +1089,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: COFFEE_STREAK.surfaceMuted,
-    borderRadius: 16,
+    backgroundColor: "#FFFFFF",
     paddingVertical: 12,
-    borderWidth: 1.5,
-    borderColor: COFFEE_STREAK.successBorder,
-    minHeight: BOTTOM_BAR_INNER_HEIGHT,
-  },
-  bottomActionIconSecondary: {
-    marginRight: -2,
-  },
-  bottomActionLabelSecondary: {
-    fontSize: 15,
-    fontWeight: "800",
-    color: "#166534",
-    letterSpacing: -0.2,
+    borderWidth: 1,
   },
   actionDisabled: {
     opacity: 0.6,
   },
 
   footerText: {
-    fontSize: 11,
-    color: "#94A3B8",
-    fontWeight: "600",
+    fontFamily: "Parkinsans_400Regular",
+    color: CS_FIGMA.hint,
     textAlign: "center",
-    paddingTop: 8,
     paddingBottom: 4,
-    letterSpacing: 0.3,
   },
 
   loadingWrap: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-  },
-  loadingIconGradient: {
-    width: 72,
-    height: 72,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.9)",
-    shadowColor: COFFEE_STREAK.green,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 4,
+    zIndex: 1,
   },
   loadingText: {
     marginTop: 14,
-    color: "#64748B",
+    fontFamily: "Parkinsans_400Regular",
+    color: CS_FIGMA.hint,
     fontSize: 14,
-    fontWeight: "600",
   },
 });

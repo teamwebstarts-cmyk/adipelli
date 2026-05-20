@@ -81,7 +81,8 @@ import { queryClient } from '../../lib/queryClient';
 import { dashboardQueryKeys } from '../../hooks/useDashboardQuery';
 import { pickPhotoForStore, validateFileSize } from '../../utils/imagePickerHelper';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { Skeleton, SkeletonCard, ProductCardSkeleton } from '../../components/SkeletonLoader';
+import { InventoryListSkeleton } from '../../components/SkeletonLoader';
+import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { useNavigation, useRoute, NavigationProp, useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -98,6 +99,7 @@ import { CartItemStatus } from '@adipeli/shared-types/src/cart';
 import QuickAddModal from './QuickAddModal';
 import { ProductStockInput } from './ProductStockInput';
 import FilterProductsModal from './FilterProductsModal';
+import { InventoryListEmptyState } from './InventoryListEmptyState';
 import PendingReviewModal from './PendingReviewModal';
 import QuickStockUpdateModal from './QuickStockUpdateModal';
 import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
@@ -1817,6 +1819,9 @@ const InventoryManagement = () => {
     });
   }, [products, selectedCategory, selectedStatus]);
 
+  const hasInventoryProducts = products.length > 0;
+  const showInventoryListSkeleton = useInitialSkeleton(isInitialLoading, hasInventoryProducts);
+
   const handleSaveProduct = async () => {
     try {
       setIsLoading(true);
@@ -2789,6 +2794,11 @@ const InventoryManagement = () => {
     const invBackIconH = invU(15, invSx);
     const invBodyGradH = windowWidth * (960 / 428);
     const invNavInset = bottomNavContentInset(invSx, insets.bottom);
+    const invToolbarH = invU(14 + 12 + 28, invSx);
+    const invEmptyAreaMinH = Math.max(
+      invU(280, invSx),
+      windowHeight - invHeaderBlockH - invToolbarH - invNavInset - invU(24, invSx),
+    );
     /** Match Quick Add sheet: anchored to screen bottom, not above tab bar. */
     const categoryProductsSheetH = Math.min(
       windowHeight * 0.92,
@@ -3175,67 +3185,35 @@ const InventoryManagement = () => {
               }
               columnWrapperStyle={gridColumnWrapperStyle}
               ListEmptyComponent={
-                isInitialLoading && !hasFetchedInventoryRef.current ? (
-                  <View style={[styles.productListContent, styles.gridContainer]}>
-                    {[1, 2, 3, 4, 5, 6].map((i) => (
-                      <View key={i} style={styles.gridCard}>
-                        <ProductCardSkeleton variant="grid" />
-                      </View>
-                    ))}
+                showInventoryListSkeleton ? (
+                  <View
+                    style={[
+                      styles.productListContent,
+                      viewMode !== 'grid' ? { paddingHorizontal: invInsetX } : undefined,
+                    ]}
+                  >
+                    <InventoryListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} />
                   </View>
                 ) : filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
-                  <View style={styles.emptyState}>
-                    <View style={styles.emptyStateIcon}>
-                      <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
-                    </View>
-                    <Text style={styles.emptyStateTitle}>No Products Found</Text>
-                    <Text style={styles.emptyStateSubtitle}>
-                      {searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All'
-                        ? 'Try adjusting your filters or search query'
-                        : 'Get started by adding your first product to inventory'}
-                    </Text>
-                    {(searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All') && (
-                      <TouchableOpacity
-                        style={styles.emptyStateButtonSecondary}
-                        onPress={() => {
-                          handleClearSearch();
-                          setSelectedCategory('All');
-                          setSelectedStatus('All');
-                          setFilterVisible(false);
-                        }}
-                      >
-                        <Text style={styles.emptyStateButtonSecondaryText}>Clear filters</Text>
-                      </TouchableOpacity>
-                    )}
-                    {!searchQuery && selectedCategory === 'All' && selectedStatus === 'All' && (
-                      <View style={styles.emptyStateActions}>
-                        <TouchableOpacity
-                          style={styles.emptyStateButton}
-                          onPress={() => {
-                            resetForm();
-                            setCurrentScreen('form');
-                          }}
-                        >
-                          <Plus color="#FFFFFF" size={20} strokeWidth={2.5} />
-                          <Text style={styles.emptyStateButtonText}>Add Product</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.emptyStateButtonSecondary}
-                          onPress={() => {
-                            // Open modal first
-                            setAutoPopulateVisible(true);
-                            // Then refresh products if needed (don't block modal opening)
-                            if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
-                              fetchAllProducts();
-                            }
-                          }}
-                        >
-                          <Zap color="#14532d" size={20} strokeWidth={2.5} />
-                          <Text style={styles.emptyStateButtonSecondaryText}>Quick Add</Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </View>
+                  <InventoryListEmptyState
+                    sx={invSx}
+                    minHeight={invEmptyAreaMinH}
+                    variant={
+                      searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All'
+                        ? 'filtered'
+                        : 'empty'
+                    }
+                    onAddProduct={() => {
+                      resetForm();
+                      setCurrentScreen('form');
+                    }}
+                    onQuickAdd={() => {
+                      setAutoPopulateVisible(true);
+                      if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
+                        fetchAllProducts();
+                      }
+                    }}
+                  />
                 ) : null
               }
               renderItem={({ item: product, index }) => {

@@ -49,6 +49,18 @@ export const FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT = 18;
 export const FIGMA_RECEIPT_SCAN_HEADER_BAND_PT = 192;
 export const FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT = 24 * HEADER_BAND_SCALE;
 
+/**
+ * Coffee Streak Program (101:13435): tall band with Active / Rewards / Scans Today tiles under subtitle.
+ */
+export const FIGMA_COFFEE_STREAK_HEADER_BAND_PT = FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT;
+const FIGMA_COFFEE_STREAK_STATS_TOP_PT = FIGMA_CHECKOUT_SUMMARY_STATS_TOP_PT;
+export const FIGMA_COFFEE_STREAK_STAT_CARD_H_PT = 90;
+export const FIGMA_COFFEE_STREAK_HEADER_BOTTOM_GAP_PT =
+  (FIGMA_COFFEE_STREAK_HEADER_BAND_PT -
+    FIGMA_COFFEE_STREAK_STATS_TOP_PT -
+    FIGMA_COFFEE_STREAK_STAT_CARD_H_PT) *
+  HEADER_BAND_SCALE;
+
 /** Small inset from `headerInner` left padding so the chevron doesn’t hug the edge. */
 export const HEADER_BACK_MARGIN_LEFT_PT = 4;
 

@@ -1,20 +1,21 @@
 import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import ChipSelectedBg from '../assets/images/shared/figma-chip-selected-bg.svg';
+import { FigmaPrimaryButtonFill } from './FigmaPrimaryButtonFill';
 
 type Props = {
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 };
 
-/** Figma 101:8514 — selected filter chip fill (#083B30 → #FFC508), stretched to chip size. */
+/**
+ * Figma 101:8514 — selected filter chip fill (#083B30 → #FFC508).
+ * Uses the same linear gradient as primary CTAs (not the chip SVG asset).
+ */
 export function FigmaSelectedChipSurface({ style, children }: Props) {
   return (
     <View style={[style, styles.root]}>
-      <View style={styles.bg} pointerEvents="none">
-        <ChipSelectedBg width="100%" height="100%" preserveAspectRatio="none" />
-      </View>
+      <FigmaPrimaryButtonFill />
       <View style={styles.foreground}>{children}</View>
     </View>
   );
@@ -25,11 +26,9 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
   },
-  bg: {
-    ...StyleSheet.absoluteFillObject,
-  },
   foreground: {
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 1,
   },
 });

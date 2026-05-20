@@ -1,7 +1,7 @@
 /**
- * Figma Webstart 338-1510 / paint0_linear_101_8514 — primary CTA fill (#083B30 → #FFC508).
- * Vector from `all buttoen backgrount colaur svg.svg` (62×40 reference); scales to any button size.
- * Locofy export also cites angle 92.27° with colors reversed along the line — SVG stops match Figma.
+ * Figma Webstart 101:8514 / paint0_linear_101_8514 — primary CTA + selected filter chip (#083B30 → #FFC508).
+ * Vector from filter chip SVG (62×40 reference); start/end match Figma linearGradient x1/y1/x2/y2.
+ * Locofy angle ~78.86°; expo uses normalized start/end (equivalent to the SVG stops).
  */
 const REF_W = 62;
 const REF_H = 40;

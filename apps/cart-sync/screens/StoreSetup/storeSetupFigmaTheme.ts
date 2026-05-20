@@ -36,8 +36,6 @@ export const FIGMA_ASSETS: Record<string, ImageSourcePropType> = {
   bodyGradientBg: require("../../assets/images/store-setup/body-gradient-bg.png"),
   backChevronFigma: require("../../assets/images/store-setup/back-chevron-figma.png"),
   storeInformationIconFigma: require("../../assets/images/store-setup/store-information-icon-figma.png"),
-  dropdown: require("../../assets/images/store-setup/dropdown.png"),
-  check: require("../../assets/images/store-setup/check.png"),
   addressLocationIconFigma: require("../../assets/images/store-setup/address-location-icon-figma.png"),
   mapPreviewFigma: require("../../assets/images/store-setup/map-preview-figma.png"),
   ctaContinueStep2Figma: require("../../assets/images/store-setup/cta-continue-step2-figma.png"),

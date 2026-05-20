@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
   Image,
-  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -12,7 +11,6 @@ import {
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
@@ -22,6 +20,7 @@ import {
   MODAL_SHEET_EDGE_INSET_PT,
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
+  useStableModalLayout,
 } from '../constants/modalSheetLayout';
 import { AUTH_ASSETS } from '../Auth/authAssets';
 import ChangeEmailHeaderIcon from '../../assets/images/auth/change email header icon.svg';
@@ -98,7 +97,7 @@ export default function ChangeEmailModal({
   onVerify,
   onResend,
 }: Props) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW } = useStableModalLayout(visible);
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const sheetW = Math.min(
@@ -108,41 +107,11 @@ export default function ChangeEmailModal({
   const insetX = u(MODAL_SHEET_INNER_PAD_PT, sx);
   const contentW = sheetW - insetX * 2;
 
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const scrollRef = useRef<ScrollView | null>(null);
-
-  useEffect(() => {
-    if (!visible) {
-      setKeyboardHeight(0);
-    }
-  }, [visible]);
-
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  const scrollFieldIntoView = (offsetY: number) => {
-    setTimeout(() => {
-      scrollRef.current?.scrollTo({ y: Math.max(0, offsetY), animated: true });
-    }, Platform.OS === 'ios' ? 50 : 120);
-  };
-
   const btnGap = u(15, sx);
   const btnW = (contentW - btnGap) / 2;
   const iconBox = u(24, sx);
   const heroIconSize = u(75, sx);
-  const defaultSheetH = step === 'email' ? u(420, sx) + insets.bottom : u(480, sx) + insets.bottom;
-  const sheetMaxH =
-    keyboardHeight > 0
-      ? Math.min(defaultSheetH, screenH - keyboardHeight - insets.top - u(12, sx))
-      : defaultSheetH;
+  const sheetMaxH = step === 'email' ? u(420, sx) + insets.bottom : u(480, sx) + insets.bottom;
   const scrollBottomPad = Math.max(insets.bottom, u(12, sx)) + u(8, sx);
 
   return (
@@ -180,14 +149,14 @@ export default function ChangeEmailModal({
               ]}
             >
               <ScrollView
-                ref={scrollRef}
                 style={styles.sheetScroll}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
-                  paddingBottom: scrollBottomPad + (Platform.OS === 'android' ? keyboardHeight : 0),
+                  paddingBottom: scrollBottomPad,
+                  flexGrow: 1,
                 }}
                 keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
+                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
                 nestedScrollEnabled={Platform.OS === 'android'}
                 showsVerticalScrollIndicator={false}
                 bounces={false}
@@ -262,7 +231,6 @@ export default function ChangeEmailModal({
                         keyboardType="email-address"
                         autoCapitalize="none"
                         autoCorrect={false}
-                        onFocus={() => scrollFieldIntoView(u(120, sx))}
                         style={[
                           styles.input,
                           {
@@ -313,7 +281,6 @@ export default function ChangeEmailModal({
                             keyboardType="number-pad"
                             maxLength={1}
                             selectTextOnFocus
-                            onFocus={() => scrollFieldIntoView(u(100, sx))}
                           />
                         </View>
                       ))}

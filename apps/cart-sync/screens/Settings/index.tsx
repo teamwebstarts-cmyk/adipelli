@@ -51,16 +51,10 @@ const SettingsScreen = () => {
 
   // Change Password flow
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [changePasswordError, setChangePasswordError] = useState('');
   const [newPasswordFieldError, setNewPasswordFieldError] = useState('');
   const [confirmPasswordFieldError, setConfirmPasswordFieldError] = useState('');
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   // Change Email flow
   const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
@@ -501,33 +495,31 @@ const SettingsScreen = () => {
 
   const handleChooseChangePassword = () => {
     setShowProfileActionModal(false);
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
     setChangePasswordError('');
     setNewPasswordFieldError('');
     setConfirmPasswordFieldError('');
-    setShowCurrentPassword(false);
-    setShowNewPassword(false);
-    setShowConfirmPassword(false);
     setShowChangePasswordModal(true);
   };
 
   // ----- Change Password flow -----
   const handleCloseChangePasswordModal = () => {
     setShowChangePasswordModal(false);
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
     setChangePasswordError('');
     setNewPasswordFieldError('');
     setConfirmPasswordFieldError('');
-    setShowCurrentPassword(false);
-    setShowNewPassword(false);
-    setShowConfirmPassword(false);
   };
 
-  const handleUpdatePassword = async () => {
+  const handleClearChangePasswordErrors = () => {
+    setChangePasswordError('');
+    setNewPasswordFieldError('');
+    setConfirmPasswordFieldError('');
+  };
+
+  const handleUpdatePassword = async (
+    oldPassword: string,
+    newPassword: string,
+    confirmPassword: string,
+  ) => {
     const current = oldPassword.trim();
     const newP = newPassword.trim();
     const confirm = confirmPassword.trim();
@@ -795,33 +787,11 @@ const SettingsScreen = () => {
 
       <ChangePasswordModal
         visible={showChangePasswordModal}
-        currentPassword={oldPassword}
-        newPassword={newPassword}
-        confirmPassword={confirmPassword}
-        onCurrentPasswordChange={(t) => {
-          setOldPassword(t);
-          setChangePasswordError('');
-        }}
-        onNewPasswordChange={(t) => {
-          setNewPassword(t);
-          setChangePasswordError('');
-          setNewPasswordFieldError('');
-        }}
-        onConfirmPasswordChange={(t) => {
-          setConfirmPassword(t);
-          setChangePasswordError('');
-          setConfirmPasswordFieldError('');
-        }}
-        showCurrent={showCurrentPassword}
-        showNew={showNewPassword}
-        showConfirm={showConfirmPassword}
-        onToggleShowCurrent={() => setShowCurrentPassword((p) => !p)}
-        onToggleShowNew={() => setShowNewPassword((p) => !p)}
-        onToggleShowConfirm={() => setShowConfirmPassword((p) => !p)}
         error={changePasswordError}
         newPasswordError={newPasswordFieldError}
         confirmPasswordError={confirmPasswordFieldError}
         isUpdating={isUpdatingPassword}
+        onClearErrors={handleClearChangePasswordErrors}
         onRequestClose={() => {
           handleCloseChangePasswordModal();
           setShowProfileActionModal(true);

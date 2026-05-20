@@ -2,7 +2,7 @@ import { StyleSheet } from "react-native";
 
 export const CS_FIGMA_W = 428;
 
-/** Webstart tokens — Figma 101:13435 Coffee Streak Program */
+/** Webstart tokens — Figma 101:13435 Coffee Streak Program (see coffeeStreakAssets CS_FIGMA_NODES). */
 export const CS_FIGMA = {
   headerGreen: "#083b30",
   accentYellow: "#ffc508",
@@ -25,7 +25,7 @@ export const CS_FIGMA = {
   statGreenBorder: "rgba(4, 193, 41, 0.28)",
   statGradGreen: ["#ffffff", "#e3f8e6"] as const,
   statGradPending: ["#ffffff", "#fff5cd"] as const,
-  /** Activity empty states — Figma 101:13043 / 13093 / 13153 */
+  /** Activity empty states — Figma 101:13556 / 13599 / 13153 */
   emptyIconHalo: "rgba(4, 193, 41, 0.12)",
   emptyIconDisc: "#04c129",
   tabInactive: "#696969",

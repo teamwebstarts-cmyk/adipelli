@@ -33,6 +33,10 @@ import {
 import { dashboardFigmaImages } from '../../components/dashboardFigmaImages';
 import { FigmaNotificationBellGraphic } from '../Cart/shopping-cart/FigmaShoppingCartAssets';
 import { DiceBearAvatarCircle } from '../../components/DiceBearAvatar';
+import {
+  DashboardInventoryListSkeleton,
+  DashboardNewProductsRowSkeleton,
+} from '../../components/SkeletonLoader';
 
 import LowStockSvg from '../../assets/images/dashboard/low stock icons.svg';
 import OutOfStockSvg from '../../assets/images/dashboard/out of stuck icons.svg';
@@ -565,9 +569,14 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
           </View>
 
           {isInitialLoading ? (
-            <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx) }}>
-              <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>Loading products…</Text>
-            </View>
+            <DashboardNewProductsRowSkeleton
+              cardW={productCardW}
+              cardH={productCardH}
+              imageWellH={imageWellH}
+              gap={productGap}
+              padX={productListPadX}
+              borderRadius={u(10, sx)}
+            />
           ) : newProducts.length === 0 ? (
             <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx) }}>
               <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>No new products available</Text>
@@ -623,9 +632,7 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
           </View>
 
           {isInitialLoading ? (
-            <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx), marginBottom: u(24, sx) }}>
-              <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>Loading inventory…</Text>
-            </View>
+            <DashboardInventoryListSkeleton padX={productListPadX} count={3} />
           ) : topInventoryProducts.length === 0 ? (
             <View style={{ paddingHorizontal: productListPadX, marginTop: u(12, sx), marginBottom: u(24, sx) }}>
               <Text style={{ color: C.bodyMuted, fontSize: u(14, sx) }}>No products in inventory yet</Text>

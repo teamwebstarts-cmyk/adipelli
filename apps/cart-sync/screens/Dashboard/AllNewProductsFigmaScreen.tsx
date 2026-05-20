@@ -33,6 +33,7 @@ import {
 } from './dashboardFigmaConstants';
 import { dashboardFigmaImages } from '../../components/dashboardFigmaImages';
 import { FigmaProductCard } from './DashboardFigmaUI';
+import { ProductListEmptyState } from './ProductListEmptyState';
 
 const FIGMA_INV_HEADER_IMG_H_PT = 262 * HEADER_BAND_SCALE;
 const FIGMA_TILE_ROW_GAP_PT = 9.745;
@@ -65,7 +66,7 @@ export function AllNewProductsFigmaScreen({
   isAddingProduct,
   onViewDetails,
 }: AllNewProductsFigmaProps) {
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const [searchQuery, setSearchQuery] = useState('');
@@ -116,6 +117,13 @@ export function AllNewProductsFigmaScreen({
   }, [products, searchQuery, selectedCategory]);
 
   const filterActive = selectedCategory !== 'All';
+  const hasActiveFilters = filterActive || searchQuery.trim().length > 0;
+
+  const headerBlockH = insets.top + heroH;
+  const emptyAreaMinH = Math.max(
+    u(280, sx),
+    screenH - headerBlockH - navInset - u(48, sx) - scrollLeadAfterChrome,
+  );
 
   const pairs = chunkPairs(filteredProducts);
 
@@ -279,33 +287,19 @@ export function AllNewProductsFigmaScreen({
         keyboardShouldPersistTaps="handled"
       >
         {filteredProducts.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Text style={[styles.emptyTitle, { fontSize: u(16, sx), lineHeight: u(24, sx) }]} {...androidNoFontPadding}>
-              {searchQuery.trim() || filterActive
-                ? 'No products match your filters'
-                : 'No new products available'}
-            </Text>
-            <Text style={[styles.emptySub, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(8, sx) }]} {...androidNoFontPadding}>
-              {searchQuery.trim() || filterActive
-                ? 'Try clearing search or reset filters.'
-                : 'Check back later for fresh additions to our catalog.'}
-            </Text>
-            {(searchQuery.trim() || filterActive) ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear filters"
-                onPress={() => {
+          <ProductListEmptyState
+            sx={sx}
+            minHeight={emptyAreaMinH}
+            variant={hasActiveFilters ? 'filtered' : 'empty'}
+            onClearFilters={
+              hasActiveFilters
+                ? () => {
                   setSearchQuery('');
                   setSelectedCategory('All');
-                }}
-                style={{ marginTop: u(16, sx) }}
-              >
-                <Text style={[styles.clearFiltersText, { fontSize: u(14, sx) }]} {...androidNoFontPadding}>
-                  Clear filters
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
+                }
+                : undefined
+            }
+          />
         ) : (
           pairs.map(({ first: a, second: b }) => (
             <View
@@ -433,27 +427,5 @@ const styles = StyleSheet.create({
   pairRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-  },
-  emptyWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-  },
-  emptyTitle: {
-    fontFamily: 'Parkinsans_600SemiBold',
-    color: C.primaryText,
-    textAlign: 'center',
-  },
-  emptySub: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: '#9f9e9e',
-    textAlign: 'center',
-  },
-  clearFiltersText: {
-    fontFamily: 'Parkinsans_500Medium',
-    color: C.headerGreen,
-    textDecorationLine: 'underline',
   },
 });

@@ -10,33 +10,36 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
+  Pressable,
+  useWindowDimensions,
 } from "react-native";
-import {
-  Camera as CameraIcon,
-  CheckCircle,
-  XCircle,
-  Coffee,
-  Gift,
-} from "lucide-react-native";
-import { useNavigation } from "@react-navigation/native";
+import { CheckCircle, XCircle } from "lucide-react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import type { RedeemBarcodeResult } from "../../services/streak";
-import { COFFEE_STREAK } from "../../styles/coffeeStreakTheme";
-import { isSmallScreen, SCREEN_W } from "../../utils/responsive";
-import { SettingsFlowHeader } from "../../components/SettingsFlowHeader";
+import { isSmallScreen } from "../../utils/responsive";
 import { ModalDimmedBackdrop } from "../../components/ModalDimmedBackdrop";
-
-const BRAND_GREEN = COFFEE_STREAK.green;
-const BRAND_GREEN_DARK = COFFEE_STREAK.greenDark;
-const COFFEE_AMBER = "#B45309";
-const COFFEE_CREAM = "#FFFBEB";
+import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
+import {
+  CoffeeStreakFigmaHeader,
+  useCoffeeStreakHeaderMetrics,
+} from "../CoffeeStreakProgram/CoffeeStreakFigmaHeader";
+import { CS_FIGMA, csU } from "../CoffeeStreakProgram/coffeeStreakFigmaTheme";
+import {
+  CsCameraIcon,
+  CsRunningIcon,
+  CsScanReceiptIcon,
+  CsStatRewardIcon,
+} from "../CoffeeStreakProgram/coffeeStreakAssets";
 
 export default function StreakRewardScannerScreen() {
-  const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
+  const { sx, headerBlockH, headerImgH, insetX, contentW } = useCoffeeStreakHeaderMetrics(
+    screenW,
+    insets.top
+  );
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -94,16 +97,23 @@ export default function StreakRewardScannerScreen() {
   };
 
   const renderHeader = () => (
-    <SettingsFlowHeader
+    <CoffeeStreakFigmaHeader
+      screenW={screenW}
+      sx={sx}
+      insetX={insetX}
+      contentW={contentW}
+      headerBlockH={headerBlockH}
+      headerImgH={headerImgH}
+      insetsTop={insets.top}
       title="Scan reward"
-      subtitle="Customer’s free-drink barcode"
+      subtitle="Customer's free-drink barcode"
     />
   );
 
   if (permission === null) {
     return (
       <View style={styles.screenRoot}>
-        <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
+        <StatusBar barStyle="light-content" backgroundColor={CS_FIGMA.headerGreen} />
         {renderHeader()}
         <View style={styles.centerWrap}>
           <Text style={styles.permissionLoadingText}>Camera…</Text>
@@ -115,32 +125,31 @@ export default function StreakRewardScannerScreen() {
   if (!permission.granted) {
     return (
       <View style={styles.screenRoot}>
-        <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
+        <StatusBar barStyle="light-content" backgroundColor={CS_FIGMA.headerGreen} />
         {renderHeader()}
         <View style={styles.permissionWrap}>
           <View style={styles.permissionCard}>
             <View style={styles.permissionIconWrap}>
-              <CameraIcon size={48} color={BRAND_GREEN} strokeWidth={1.5} />
+              <CsCameraIcon width={csU(48, sx)} height={csU(48, sx)} />
             </View>
             <Text style={styles.permissionTitle}>Camera needed</Text>
             <Text style={styles.permissionSubtext}>
               To scan reward barcodes from the Find app.
             </Text>
-            <TouchableOpacity
-              style={styles.permissionButtonWrap}
+            <Pressable
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { borderRadius: csU(10, sx), minHeight: csU(55, sx) },
+                pressed && { opacity: 0.92 },
+              ]}
               onPress={requestCameraPermission}
-              activeOpacity={0.92}
             >
-              <LinearGradient
-                colors={[...COFFEE_STREAK.gradientPrimary]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.permissionButton}
-              >
-                <CameraIcon size={20} color="#FFFFFF" strokeWidth={2.5} />
-                <Text style={styles.permissionButtonText}>Allow camera</Text>
-              </LinearGradient>
-            </TouchableOpacity>
+              <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+              <View style={styles.primaryBtnInner}>
+                <CsCameraIcon width={csU(20, sx)} height={csU(20, sx)} />
+                <Text style={styles.primaryBtnText}>Allow camera</Text>
+              </View>
+            </Pressable>
           </View>
         </View>
       </View>
@@ -151,16 +160,15 @@ export default function StreakRewardScannerScreen() {
 
   return (
     <View style={styles.screenRoot}>
-      <StatusBar barStyle="light-content" backgroundColor={BRAND_GREEN} />
+      <StatusBar barStyle="light-content" backgroundColor={CS_FIGMA.headerGreen} />
       {renderHeader()}
 
       <View style={styles.scannerBody}>
-        {/* Instruction strip */}
         <View style={styles.instructionStrip}>
           <View style={styles.instructionAccent} />
           <View style={styles.instructionInner}>
             <View style={styles.instructionIconWrap}>
-              <Coffee size={16} color={COFFEE_AMBER} strokeWidth={2.5} />
+              <CsScanReceiptIcon width={csU(17, sx)} height={csU(16, sx)} />
             </View>
             <Text style={styles.instructionStripText}>
               Align the barcode from the customer&apos;s phone
@@ -168,7 +176,6 @@ export default function StreakRewardScannerScreen() {
           </View>
         </View>
 
-        {/* Camera View */}
         <View style={styles.cameraContainer}>
           <CameraView
             style={styles.camera}
@@ -176,7 +183,6 @@ export default function StreakRewardScannerScreen() {
             barcodeScannerSettings={{ barcodeTypes: ["code128"] }}
           />
 
-          {/* Scan Frame */}
           <View style={styles.scanFrame}>
             <View style={[styles.corner, styles.cornerTopLeft]} />
             <View style={[styles.corner, styles.cornerTopRight]} />
@@ -187,37 +193,33 @@ export default function StreakRewardScannerScreen() {
           {loading && (
             <View style={styles.loadingOverlay}>
               <View style={styles.loadingCard}>
-                <Coffee size={28} color={COFFEE_AMBER} strokeWidth={2} />
+                <CsRunningIcon width={csU(36, sx)} height={csU(36, sx)} />
                 <Text style={styles.loadingText}>Verifying reward…</Text>
               </View>
             </View>
           )}
         </View>
 
-        {/* Bottom bar */}
         <View style={[styles.bottomContainer, { paddingBottom: bottomPad }]}>
-          <TouchableOpacity
-            style={[
-              styles.manualButtonWrap,
+          <Pressable
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              {
+                borderRadius: csU(10, sx),
+                minHeight: csU(55, sx),
+              },
               scanned && !showResultModal && styles.manualButtonDisabled,
+              pressed && !(scanned && !showResultModal) ? { opacity: 0.92 } : null,
             ]}
             onPress={() => setShowManualEntryModal(true)}
             disabled={scanned && !showResultModal}
-            activeOpacity={0.92}
           >
-            <LinearGradient
-              colors={[...COFFEE_STREAK.gradientPrimary]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.manualButton}
-            >
-              <Text style={styles.manualButtonText}>Enter code manually</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+            <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+            <Text style={styles.primaryBtnText}>Enter code manually</Text>
+          </Pressable>
         </View>
       </View>
 
-      {/* Result Modal */}
       <Modal
         visible={showResultModal}
         transparent
@@ -228,7 +230,7 @@ export default function StreakRewardScannerScreen() {
         <ModalDimmedBackdrop
           onRequestClose={resetScanner}
           contentLayout="bottom"
-          backdropColor="rgba(15, 23, 42, 0.65)"
+          backdropColor="rgba(7, 6, 6, 0.55)"
         >
           <View
             style={[
@@ -238,19 +240,14 @@ export default function StreakRewardScannerScreen() {
             pointerEvents="box-none"
           >
             <View style={styles.resultModal}>
-              <LinearGradient
-                colors={[COFFEE_STREAK.greenMid, COFFEE_STREAK.greenDark]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.resultModalTopBar}
-              />
+              <View style={styles.resultModalTopBar} />
               <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingBottom: 24, paddingTop: 4 }}
               >
                 <View style={styles.resultModalHeader}>
                   {result?.success ? (
-                    <CheckCircle size={52} color="#16A34A" strokeWidth={1.5} />
+                    <CheckCircle size={52} color={CS_FIGMA.liveGreen} strokeWidth={1.5} />
                   ) : (
                     <XCircle size={52} color="#DC2626" strokeWidth={1.5} />
                   )}
@@ -268,7 +265,7 @@ export default function StreakRewardScannerScreen() {
 
                 {result?.success && result.customerName && (
                   <View style={styles.customerBadge}>
-                    <Gift size={16} color="#16A34A" strokeWidth={2} />
+                    <CsStatRewardIcon width={csU(20, sx)} height={csU(20, sx)} />
                     <Text style={styles.customerBadgeText}>
                       Free coffee given to{" "}
                       <Text style={styles.customerBadgeName}>
@@ -280,27 +277,29 @@ export default function StreakRewardScannerScreen() {
 
                 <Text style={styles.resultMessage}>{result?.message}</Text>
 
-                <TouchableOpacity
-                  style={[
+                <Pressable
+                  style={({ pressed }) => [
                     styles.resultActionButton,
                     result?.success
                       ? styles.resultActionButtonSuccess
                       : styles.resultActionButtonError,
+                    pressed && { opacity: 0.9 },
                   ]}
                   onPress={resetScanner}
-                  activeOpacity={0.85}
                 >
+                  {result?.success ? (
+                    <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+                  ) : null}
                   <Text style={styles.resultActionButtonText}>
                     {result?.success ? "Scan another" : "Try again"}
                   </Text>
-                </TouchableOpacity>
+                </Pressable>
               </ScrollView>
             </View>
           </View>
         </ModalDimmedBackdrop>
       </Modal>
 
-      {/* Manual Entry Modal */}
       <Modal
         visible={showManualEntryModal}
         transparent
@@ -334,7 +333,7 @@ export default function StreakRewardScannerScreen() {
                     value={manualCode}
                     onChangeText={setManualCode}
                     placeholder="e.g. A3K8M2N7P4Q1"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={CS_FIGMA.hint}
                     autoCapitalize="characters"
                     autoCorrect={false}
                     maxLength={12}
@@ -350,16 +349,20 @@ export default function StreakRewardScannerScreen() {
                     >
                       <Text style={styles.manualEntryCancelText}>Cancel</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[
-                        styles.manualEntrySubmitButton,
-                        !manualCode.trim() && styles.manualEntrySubmitButtonDisabled,
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.manualEntrySubmitWrap,
+                        !manualCode.trim() && styles.manualEntrySubmitDisabled,
+                        pressed && manualCode.trim() ? { opacity: 0.92 } : null,
                       ]}
                       onPress={handleManualSubmit}
                       disabled={!manualCode.trim()}
                     >
+                      {manualCode.trim() ? (
+                        <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+                      ) : null}
                       <Text style={styles.manualEntrySubmitText}>Confirm</Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   </View>
                 </View>
               </TouchableOpacity>
@@ -372,10 +375,9 @@ export default function StreakRewardScannerScreen() {
 }
 
 const styles = StyleSheet.create({
-  /** Matches Settings / Coffee Streak (page chrome) */
   screenRoot: {
     flex: 1,
-    backgroundColor: COFFEE_STREAK.pageBg,
+    backgroundColor: CS_FIGMA.screenBg,
   },
   scannerBody: {
     flex: 1,
@@ -385,18 +387,13 @@ const styles = StyleSheet.create({
   instructionStrip: {
     flexDirection: "row",
     alignItems: "stretch",
-    backgroundColor: COFFEE_STREAK.surface,
+    backgroundColor: CS_FIGMA.screenBg,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: COFFEE_STREAK.border,
-    shadowColor: COFFEE_STREAK.shadow,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
+    borderBottomColor: CS_FIGMA.fieldBorder,
   },
   instructionAccent: {
     width: 4,
-    backgroundColor: BRAND_GREEN,
+    backgroundColor: CS_FIGMA.headerGreen,
   },
   instructionInner: {
     flex: 1,
@@ -410,17 +407,17 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 12,
-    backgroundColor: COFFEE_CREAM,
+    backgroundColor: CS_FIGMA.rowTagRewardBg,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#FDE68A",
+    borderColor: CS_FIGMA.rowTagRewardBorder,
   },
   instructionStripText: {
     flex: 1,
     fontSize: 14,
-    color: "#78350F",
-    fontWeight: "700",
+    color: CS_FIGMA.warningText,
+    fontFamily: "Parkinsans_600SemiBold",
     lineHeight: 20,
   },
 
@@ -461,94 +458,78 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   loadingCard: {
-    backgroundColor: COFFEE_STREAK.surface,
+    backgroundColor: CS_FIGMA.screenBg,
     borderRadius: 20,
     paddingHorizontal: 32,
     paddingVertical: 24,
     alignItems: "center",
     gap: 12,
     borderWidth: 1,
-    borderColor: COFFEE_STREAK.border,
-    shadowColor: COFFEE_STREAK.shadow,
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 10 },
+    borderColor: CS_FIGMA.fieldBorder,
     elevation: 12,
   },
   loadingText: {
     fontSize: 15,
-    fontWeight: "700",
-    color: "#1E293B",
+    fontFamily: "Parkinsans_600SemiBold",
+    color: CS_FIGMA.primaryText,
   },
 
   bottomContainer: {
     paddingHorizontal: isSmallScreen ? 14 : 18,
     paddingTop: 14,
-    backgroundColor: COFFEE_STREAK.surface,
+    backgroundColor: CS_FIGMA.screenBg,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COFFEE_STREAK.border,
-    shadowColor: COFFEE_STREAK.shadow,
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
+    borderTopColor: CS_FIGMA.fieldBorder,
     elevation: 8,
   },
-  manualButtonWrap: {
-    borderRadius: 16,
+  primaryBtn: {
     overflow: "hidden",
-    shadowColor: BRAND_GREEN_DARK,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  manualButton: {
-    paddingVertical: 16,
-    minHeight: 54,
-    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
-  manualButtonDisabled: {
-    opacity: 0.45,
+  primaryBtnInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 15,
+    paddingHorizontal: 24,
   },
-  manualButtonText: {
+  primaryBtnText: {
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: "Parkinsans_600SemiBold",
     color: "#FFFFFF",
     letterSpacing: 0.2,
+  },
+  manualButtonDisabled: {
+    opacity: 0.45,
   },
 
   centerWrap: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: COFFEE_STREAK.pageBg,
+    backgroundColor: CS_FIGMA.screenBg,
   },
   permissionLoadingText: {
     fontSize: 15,
-    color: "#64748B",
-    fontWeight: "500",
+    color: CS_FIGMA.hint,
+    fontFamily: "Parkinsans_400Regular",
   },
   permissionWrap: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
-    backgroundColor: COFFEE_STREAK.pageBg,
+    backgroundColor: CS_FIGMA.screenBg,
   },
   permissionCard: {
-    backgroundColor: COFFEE_STREAK.surface,
+    backgroundColor: CS_FIGMA.screenBg,
     borderRadius: 24,
     padding: 28,
     alignItems: "center",
     gap: 14,
     borderWidth: 1,
-    borderColor: COFFEE_STREAK.border,
-    shadowColor: COFFEE_STREAK.shadow,
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
+    borderColor: CS_FIGMA.fieldBorder,
     elevation: 6,
     width: "100%",
     maxWidth: 400,
@@ -557,50 +538,25 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 20,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: CS_FIGMA.rowTagRewardBg,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1.5,
-    borderColor: "#FCD34D",
+    borderColor: CS_FIGMA.rowTagRewardBorder,
   },
   permissionTitle: {
     fontSize: 20,
-    fontWeight: "800",
-    color: COFFEE_STREAK.text,
+    fontFamily: "Parkinsans_700Bold",
+    color: CS_FIGMA.primaryText,
     textAlign: "center",
     letterSpacing: -0.3,
   },
   permissionSubtext: {
     fontSize: 14,
-    color: COFFEE_STREAK.textMuted,
+    color: CS_FIGMA.muted,
     textAlign: "center",
     lineHeight: 21,
-    fontWeight: "600",
-  },
-  permissionButtonWrap: {
-    alignSelf: "stretch",
-    borderRadius: 16,
-    overflow: "hidden",
-    marginTop: 4,
-    shadowColor: BRAND_GREEN_DARK,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  permissionButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 15,
-    paddingHorizontal: 24,
-    minHeight: 54,
-    justifyContent: "center",
-  },
-  permissionButtonText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: "#FFFFFF",
+    fontFamily: "Parkinsans_400Regular",
   },
 
   modalOverlayWrapper: {
@@ -609,7 +565,7 @@ const styles = StyleSheet.create({
   },
   modalOverlayBg: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(15, 23, 42, 0.65)",
+    backgroundColor: "rgba(7, 6, 6, 0.55)",
   },
   modalOverlay: {
     flex: 1,
@@ -618,12 +574,12 @@ const styles = StyleSheet.create({
   },
 
   resultModal: {
-    backgroundColor: COFFEE_STREAK.surface,
+    backgroundColor: CS_FIGMA.screenBg,
     borderRadius: 26,
     padding: 24,
     paddingTop: 22,
     borderWidth: 1,
-    borderColor: COFFEE_STREAK.border,
+    borderColor: CS_FIGMA.fieldBorder,
     overflow: "hidden",
   },
   resultModalTopBar: {
@@ -632,6 +588,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 4,
+    backgroundColor: CS_FIGMA.headerGreen,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
   },
@@ -642,11 +599,11 @@ const styles = StyleSheet.create({
   },
   resultModalTitle: {
     fontSize: 22,
-    fontWeight: "900",
+    fontFamily: "Parkinsans_700Bold",
     letterSpacing: -0.4,
   },
   resultModalTitleSuccess: {
-    color: "#15803D",
+    color: CS_FIGMA.liveText,
   },
   resultModalTitleError: {
     color: "#B91C1C",
@@ -655,7 +612,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#DCFCE7",
+    backgroundColor: CS_FIGMA.livePill,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -663,18 +620,18 @@ const styles = StyleSheet.create({
   },
   customerBadgeText: {
     fontSize: 14,
-    color: "#166534",
-    fontWeight: "600",
+    color: CS_FIGMA.liveText,
+    fontFamily: "Parkinsans_400Regular",
   },
   customerBadgeName: {
-    fontWeight: "800",
+    fontFamily: "Parkinsans_700Bold",
   },
   resultMessage: {
     fontSize: 14,
-    color: "#334155",
+    color: CS_FIGMA.muted,
     lineHeight: 21,
     textAlign: "center",
-    fontWeight: "500",
+    fontFamily: "Parkinsans_400Regular",
     marginBottom: 20,
   },
   resultActionButton: {
@@ -683,56 +640,56 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  resultActionButtonSuccess: {
-    backgroundColor: BRAND_GREEN,
-  },
+  resultActionButtonSuccess: {},
   resultActionButtonError: {
-    backgroundColor: "#1E293B",
+    backgroundColor: CS_FIGMA.primaryText,
   },
   resultActionButtonText: {
     color: "#FFFFFF",
     fontSize: 16,
-    fontWeight: "800",
+    fontFamily: "Parkinsans_700Bold",
   },
 
   manualEntryModal: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: CS_FIGMA.screenBg,
     borderRadius: 22,
     padding: 24,
     gap: 12,
-    width: SCREEN_W - 48,
+    width: "92%",
+    maxWidth: 400,
     alignSelf: "center",
     marginTop: "auto",
     marginBottom: "auto",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: CS_FIGMA.fieldBorder,
   },
   manualEntryTitle: {
     fontSize: 18,
-    fontWeight: "800",
-    color: "#111827",
+    fontFamily: "Parkinsans_700Bold",
+    color: CS_FIGMA.primaryText,
     textAlign: "center",
   },
   manualEntrySubtitle: {
     fontSize: 13,
-    color: "#64748B",
+    color: CS_FIGMA.muted,
     textAlign: "center",
     lineHeight: 19,
-    fontWeight: "500",
+    fontFamily: "Parkinsans_400Regular",
   },
   manualEntryInput: {
-    backgroundColor: "#F8FAFC",
-    borderWidth: 2,
-    borderColor: "#E2E8F0",
+    backgroundColor: "#FAFAFA",
+    borderWidth: 1,
+    borderColor: CS_FIGMA.fieldBorder,
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 15,
     fontSize: 18,
-    color: "#0F172A",
+    color: CS_FIGMA.primaryText,
     textAlign: "center",
     letterSpacing: 2,
-    fontWeight: "700",
+    fontFamily: "Parkinsans_600SemiBold",
   },
   manualEntryActions: {
     flexDirection: "row",
@@ -741,33 +698,35 @@ const styles = StyleSheet.create({
   },
   manualEntryCancelButton: {
     flex: 1,
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#F5F5F5",
     paddingVertical: 14,
     minHeight: 50,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: CS_FIGMA.fieldBorder,
   },
   manualEntryCancelText: {
     fontSize: 16,
-    fontWeight: "700",
-    color: "#475569",
+    fontFamily: "Parkinsans_600SemiBold",
+    color: CS_FIGMA.muted,
   },
-  manualEntrySubmitButton: {
+  manualEntrySubmitWrap: {
     flex: 1,
-    backgroundColor: BRAND_GREEN,
     paddingVertical: 14,
     minHeight: 50,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
   },
-  manualEntrySubmitButtonDisabled: {
-    backgroundColor: "#CBD5E1",
+  manualEntrySubmitDisabled: {
+    backgroundColor: CS_FIGMA.fieldBorder,
   },
   manualEntrySubmitText: {
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: "Parkinsans_700Bold",
     color: "#FFFFFF",
   },
 });

@@ -23,7 +23,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCartQuery } from '../../hooks/useCartQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { Skeleton } from '../../components/SkeletonLoader';
+import { InventoryListSkeleton } from '../../components/SkeletonLoader';
+import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { cartEvents } from '../../utils/cartEvents';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
 import { useSession } from '../../contexts/SessionContext';
@@ -691,12 +692,12 @@ const SelfCartSystem = () => {
           setCategoryFilterProducts((prev) =>
             prev
               ? prev.map((p: any) => {
-                  const pid = p?.productId ? String(p.productId) : p?.id ? String(p.id) : '';
-                  if (pid && priceById[pid] != null) {
-                    return { ...p, price: priceById[pid] };
-                  }
-                  return p;
-                })
+                const pid = p?.productId ? String(p.productId) : p?.id ? String(p.id) : '';
+                if (pid && priceById[pid] != null) {
+                  return { ...p, price: priceById[pid] };
+                }
+                return p;
+              })
               : prev,
           );
         }
@@ -1012,6 +1013,17 @@ const SelfCartSystem = () => {
     categoryFilterProducts,
     isLoadingCategoryFilter,
   ]);
+
+  const hasCatalogProducts = allProducts.length > 0;
+  const isCatalogInitialFetch =
+    currentScreen === 'create' &&
+    selectedProductCategory === 'All' &&
+    searchResults === null &&
+    isLoading &&
+    !isRefreshing &&
+    !isLoadingMoreProducts &&
+    !isLoadingCategoryFilter;
+  const showCatalogSkeleton = useInitialSkeleton(isCatalogInitialFetch, hasCatalogProducts);
 
   // Fetch products on mount - use prefetch cache for instant display (like Inventory), then refresh in background
   React.useEffect(() => {
@@ -3062,31 +3074,26 @@ const SelfCartSystem = () => {
                   onEndReached={searchResults === null ? handleLoadMore : undefined}
                   onScroll={handleListScroll}
                   listEmpty={
-                    isLoadingCategoryFilter ? (
+                    showCatalogSkeleton ? (
+                      <View style={{ paddingHorizontal: 22, paddingTop: 8 }}>
+                        <InventoryListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} />
+                      </View>
+                    ) : isLoadingCategoryFilter ? (
                       <View style={{ padding: 32, alignItems: 'center' }}>
                         <ActivityIndicator size="small" color="#083b30" />
                       </View>
-                    ) : !hasInitialLoadRef.current && selectedProductCategory === 'All' ? null : availableProducts.length === 0 ? (
+                    ) : availableProducts.length === 0 ? (
                       <View style={{ padding: 24, alignItems: 'center' }}>
                         <Text style={{ fontFamily: 'Parkinsans_500Medium', color: '#2a2929' }}>No products found</Text>
                       </View>
                     ) : null
                   }
                   listFooter={
-                    <>
-                      {!hasInitialLoadRef.current && selectedProductCategory === 'All' && (
-                        <View style={{ paddingHorizontal: 22 }}>
-                          {[1, 2, 3].map((i) => (
-                            <Skeleton key={i} width="100%" height={90} borderRadius={10} style={{ marginBottom: 10 }} />
-                          ))}
-                        </View>
-                      )}
-                      {searchResults === null && selectedProductCategory === 'All' && isLoadingMoreProducts && (
-                        <View style={{ padding: 20, alignItems: 'center' }}>
-                          <ActivityIndicator size="small" color="#083b30" />
-                        </View>
-                      )}
-                    </>
+                    searchResults === null && selectedProductCategory === 'All' && isLoadingMoreProducts ? (
+                      <View style={{ padding: 20, alignItems: 'center' }}>
+                        <ActivityIndicator size="small" color="#083b30" />
+                      </View>
+                    ) : null
                   }
                 />
                 <FilterProductsModal

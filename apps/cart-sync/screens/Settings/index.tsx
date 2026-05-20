@@ -31,6 +31,7 @@ import ChangePasswordModal from './ChangePasswordModal';
 import FigmaBottomSheetModal from '../../components/FigmaBottomSheetModal';
 import { normalizeDisplayName } from '../../utils/personName';
 import { getPasswordErrorMessage } from '../../utils/passwordValidation';
+import { useFeedback } from '../../components/FeedbackSystem';
 
 // ----------------------
 // Component
@@ -52,9 +53,8 @@ const SettingsScreen = () => {
   // Change Password flow
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [changePasswordError, setChangePasswordError] = useState('');
-  const [newPasswordFieldError, setNewPasswordFieldError] = useState('');
-  const [confirmPasswordFieldError, setConfirmPasswordFieldError] = useState('');
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
+  const feedback = useFeedback();
 
   // Change Email flow
   const [showChangeEmailModal, setShowChangeEmailModal] = useState(false);
@@ -505,14 +505,10 @@ const SettingsScreen = () => {
   const handleCloseChangePasswordModal = () => {
     setShowChangePasswordModal(false);
     setChangePasswordError('');
-    setNewPasswordFieldError('');
-    setConfirmPasswordFieldError('');
   };
 
   const handleClearChangePasswordErrors = () => {
     setChangePasswordError('');
-    setNewPasswordFieldError('');
-    setConfirmPasswordFieldError('');
   };
 
   const handleUpdatePassword = async (
@@ -524,23 +520,21 @@ const SettingsScreen = () => {
     const newP = newPassword.trim();
     const confirm = confirmPassword.trim();
     setChangePasswordError('');
-    setNewPasswordFieldError('');
-    setConfirmPasswordFieldError('');
     if (!current) {
-      setChangePasswordError('Please enter your current password');
+      feedback.error('Please enter your current password');
       return;
     }
     if (!newP) {
-      setNewPasswordFieldError('Please enter a new password');
+      feedback.error('Please enter a new password');
       return;
     }
     const passwordValidationError = getPasswordErrorMessage(newP);
     if (passwordValidationError) {
-      setNewPasswordFieldError(passwordValidationError);
+      feedback.error(passwordValidationError);
       return;
     }
     if (newP !== confirm) {
-      setConfirmPasswordFieldError('New password and confirm password do not match');
+      feedback.error('New password and confirm password do not match');
       return;
     }
     if (!user?._id) {
@@ -788,8 +782,6 @@ const SettingsScreen = () => {
       <ChangePasswordModal
         visible={showChangePasswordModal}
         error={changePasswordError}
-        newPasswordError={newPasswordFieldError}
-        confirmPasswordError={confirmPasswordFieldError}
         isUpdating={isUpdatingPassword}
         onClearErrors={handleClearChangePasswordErrors}
         onRequestClose={() => {

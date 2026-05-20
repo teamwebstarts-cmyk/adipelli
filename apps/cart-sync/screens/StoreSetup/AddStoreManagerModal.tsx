@@ -23,8 +23,8 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from "./storeSetupFigmaTheme";
-import PasswordRequirements from "../../components/PasswordRequirements";
 import { getPasswordErrorMessage } from "../../utils/passwordValidation";
+import { useFeedback } from "../../components/FeedbackSystem";
 
 const FIGMA_W = 428;
 
@@ -95,7 +95,8 @@ export default function AddStoreManagerModal({
   const contentW = sheetW - insetX * 2;
 
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<{ name?: string; email?: string; password?: string }>({});
+  const [validationErrors, setValidationErrors] = useState<{ name?: string; email?: string }>({});
+  const feedback = useFeedback();
   const scrollRef = useRef<ScrollView | null>(null);
 
   useEffect(() => {
@@ -106,7 +107,7 @@ export default function AddStoreManagerModal({
   }, [visible]);
 
   const handleSubmit = () => {
-    const errors: { name?: string; email?: string; password?: string } = {};
+    const errors: { name?: string; email?: string } = {};
     if (!name.trim()) errors.name = "You need to fill the name";
     if (!email.trim()) {
       errors.email = "You need to fill the email address";
@@ -114,12 +115,15 @@ export default function AddStoreManagerModal({
       errors.email = "Please enter a valid email address";
     }
     if (!password) {
-      errors.password = "You need to fill the password";
-    } else {
-      const passwordValidationError = getPasswordErrorMessage(password);
-      if (passwordValidationError) {
-        errors.password = passwordValidationError;
-      }
+      feedback.error("You need to fill the password");
+      setValidationErrors(errors);
+      return;
+    }
+    const passwordValidationError = getPasswordErrorMessage(password);
+    if (passwordValidationError) {
+      feedback.error(passwordValidationError);
+      setValidationErrors(errors);
+      return;
     }
 
     setValidationErrors(errors);
@@ -140,7 +144,6 @@ export default function AddStoreManagerModal({
   };
 
   const handleChangePassword = (text: string) => {
-    if (validationErrors.password) setValidationErrors((prev) => ({ ...prev, password: undefined }));
     onChangePassword(text);
   };
 
@@ -283,14 +286,13 @@ export default function AddStoreManagerModal({
                     </Text>
                   )}
 
-                  <Label sx={sx} style={[{ marginTop: u(22, sx) }, validationErrors.password ? { color: M.asterisk } : undefined]}>
+                  <Label sx={sx} style={{ marginTop: u(22, sx) }}>
                     Password<Text style={styles.asterisk}>*</Text>
                   </Label>
                   <View
                     style={[
                       styles.inputRow,
                       { width: contentW, height: u(55, sx), marginTop: u(8, sx), borderRadius: u(10, sx), paddingHorizontal: u(14, sx) },
-                      validationErrors.password ? { borderColor: M.asterisk } : {},
                       fieldShadow(),
                     ]}
                   >
@@ -322,22 +324,6 @@ export default function AddStoreManagerModal({
                       />
                     </Pressable>
                   </View>
-                  <PasswordRequirements
-                    password={password}
-                    errorMessage={
-                      validationErrors.password &&
-                        validationErrors.password !== "You need to fill the password"
-                        ? validationErrors.password
-                        : undefined
-                    }
-                    fontSize={u(12, sx)}
-                    marginTop={u(8, sx)}
-                  />
-                  {validationErrors.password === "You need to fill the password" ? (
-                    <Text style={{ color: M.asterisk, fontSize: u(12, sx), marginTop: u(6, sx), fontFamily: "Inter_400Regular" }}>
-                      {validationErrors.password}
-                    </Text>
-                  ) : null}
                 </View>
 
                 <View

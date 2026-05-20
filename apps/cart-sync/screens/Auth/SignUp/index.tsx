@@ -37,7 +37,6 @@ import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocati
 import { getPushNotificationsEnabled } from "../../../services/pushNotification";
 import { buildFullName, normalizeNamePart } from "../../../utils/personName";
 import { getPasswordErrorMessage } from "../../../utils/passwordValidation";
-import PasswordRequirements from "../../../components/PasswordRequirements";
 
 type NavProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -55,7 +54,6 @@ const SignUp = () => {
   const [lNameFocused, setLNameFocused] = useState(false);
   const [emailFocused, setEmailFocused] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
-  const [passwordError, setPasswordError] = useState("");
 
   // OTP State
   const [step, setStep] = useState<'form' | 'otp'>('form');
@@ -240,11 +238,9 @@ const SignUp = () => {
 
       const passwordValidationError = getPasswordErrorMessage(password);
       if (passwordValidationError) {
-        setPasswordError(passwordValidationError);
         showFeedback('error', passwordValidationError);
         return;
       }
-      setPasswordError("");
 
       setIsLoading(true);
       await userService.sendVerificationCode(email);
@@ -569,15 +565,11 @@ const SignUp = () => {
               sx={sx}
               icon={AUTH_ASSETS.iconLock}
               isActive={passwordFocused || !!password}
-              hasError={!!passwordError}
               suffix={<EyeToggle sx={sx} onPress={() => setShowPassword(!showPassword)} active={showPassword} />}
             >
               <TextInput
                 value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  if (passwordError) setPasswordError("");
-                }}
+                onChangeText={setPassword}
                 onFocus={() => setPasswordFocused(true)}
                 onBlur={() => setPasswordFocused(false)}
                 placeholder="enter password"
@@ -587,12 +579,6 @@ const SignUp = () => {
                 {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
               />
             </AuthFieldRow>
-            <PasswordRequirements
-              password={password}
-              errorMessage={passwordError || undefined}
-              fontSize={u(12, sx)}
-              marginTop={u(8, sx)}
-            />
 
             <PrimaryCta
               sx={sx}

@@ -24,8 +24,6 @@ import {
 import { AUTH_ASSETS } from '../Auth/authAssets';
 import ChangePasswordHeaderIcon from '../../assets/images/auth/change pasword header icons.svg';
 import { EyeToggle } from '../Auth/authFigmaUi';
-import PasswordRequirements from '../../components/PasswordRequirements';
-
 /** Figma: Change Password sheet — frame 101:14752 */
 const FIGMA_W = 428;
 
@@ -62,8 +60,6 @@ function fieldShadow() {
 type Props = {
   visible: boolean;
   error?: string;
-  newPasswordError?: string;
-  confirmPasswordError?: string;
   isUpdating: boolean;
   onRequestClose: () => void;
   onClearErrors: () => void;
@@ -73,8 +69,6 @@ type Props = {
 export default function ChangePasswordModal({
   visible,
   error,
-  newPasswordError,
-  confirmPasswordError,
   isUpdating,
   onRequestClose,
   onClearErrors,
@@ -118,7 +112,7 @@ export default function ChangePasswordModal({
     onUpdate(currentPassword, newPassword, confirmPassword);
   };
 
-  const hasErrors = !!(error || newPasswordError || confirmPasswordError);
+  const hasErrors = !!error;
   const touchField = (setter: (value: string) => void) => (value: string) => {
     setter(value);
     if (hasErrors) onClearErrors();
@@ -235,13 +229,6 @@ export default function ChangePasswordModal({
                     onToggleVisible={() => setShowNew((p) => !p)}
                     iconBox={iconBox}
                     contentW={contentW}
-                    hasError={!!newPasswordError}
-                  />
-                  <PasswordRequirements
-                    password={newPassword}
-                    errorMessage={newPasswordError || undefined}
-                    fontSize={u(12, sx)}
-                    marginTop={u(8, sx)}
                   />
 
                   <Label sx={sx} style={{ marginTop: u(20, sx) }}>
@@ -255,13 +242,7 @@ export default function ChangePasswordModal({
                     onToggleVisible={() => setShowConfirm((p) => !p)}
                     iconBox={iconBox}
                     contentW={contentW}
-                    hasError={!!confirmPasswordError}
                   />
-                  {confirmPasswordError ? (
-                    <Text style={[styles.errorText, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>
-                      {confirmPasswordError}
-                    </Text>
-                  ) : null}
 
                   {error ? (
                     <Text style={[styles.errorText, { fontSize: u(13, sx), marginTop: u(10, sx) }]}>

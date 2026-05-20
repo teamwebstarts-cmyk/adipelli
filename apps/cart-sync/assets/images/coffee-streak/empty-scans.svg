@@ -1,0 +1,8 @@
+<svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect width="80" height="80" rx="40" fill="#04C129" fill-opacity="0.06" />
+    <rect x="0.5" y="0.5" width="79" height="79" rx="39.5" stroke="#04C129" stroke-opacity="0.08" />
+    <rect x="9.14453" y="9.14453" width="61.7112" height="61.7112" rx="30.8556" fill="#04C129" />
+    <path fill-rule="evenodd" clip-rule="evenodd"
+        d="M52.5 30.5H44.75V27.25C44.75 26.01 43.74 25 42.5 25H37.5C36.26 25 35.25 26.01 35.25 27.25V30.5H27.5C26.26 30.5 25.25 31.51 25.25 32.75V52.75C25.25 53.99 26.26 55 27.5 55H52.5C53.74 55 54.75 53.99 54.75 52.75V32.75C54.75 31.51 53.74 30.5 52.5 30.5ZM37.75 30.5V28.75H42.25V30.5H37.75ZM28.25 35.25H51.75V50.25H28.25V35.25ZM33.5 39.5H46.5V42.75H33.5V39.5ZM33.5 45H46.5V48.25H33.5V45Z"
+        fill="white" />
+</svg>

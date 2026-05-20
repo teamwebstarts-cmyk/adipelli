@@ -4,6 +4,7 @@ import type { InventoryUiProduct } from '../utils/inventoryUiProduct';
 import { formatInventoryProductName } from '../utils/inventoryUiProduct';
 import { InvDotInStockIcon, InvDotLowStockIcon } from '../screens/Inventory/inventorySvgAssets';
 import { InventoryProductCardActionRow } from '../screens/Inventory/InventoryProductCardActionRow';
+import { invListCardSurfaceStyle, invListU as invU } from '../screens/Inventory/inventoryListCardShared';
 
 const INV = {
   primaryText: '#070606',
@@ -11,28 +12,12 @@ const INV = {
   muted: '#9f9e9e',
   inStock: '#04c129',
   accentYellow: '#ffc508',
-  cardBorder: '#f3f3f3',
   thumbBorder: '#f8f8f8',
-  actionBorder: '#e6e6e6',
 } as const;
 
 const INV_ASSETS = {
   productThumb: require('../assets/images/inventory/product-thumb.png'),
 };
-
-function invU(n: number, sx: number) {
-  return (n * sx * 1000) / 1000;
-}
-
-function invCardShadow() {
-  return {
-    shadowColor: '#e9e9e9',
-    shadowOffset: { width: 15, height: 20 },
-    shadowOpacity: 0.62,
-    shadowRadius: 45,
-    elevation: 4,
-  };
-}
 
 export type InventoryListProductCardProps = {
   product: InventoryUiProduct;
@@ -59,17 +44,7 @@ function InventoryListProductCardInner({
     !disabled && Boolean(product.inventoryId && (product.productInventoryId || product.productId));
 
   return (
-    <View
-      style={{
-        borderColor: INV.cardBorder,
-        borderWidth: 1,
-        borderRadius: invU(10, sx),
-        marginBottom: invU(10.7, sx),
-        backgroundColor: '#ffffff',
-        overflow: 'hidden',
-        ...invCardShadow(),
-      }}
-    >
+    <View style={invListCardSurfaceStyle(sx)}>
       <TouchableOpacity
         activeOpacity={0.7}
         onPress={onPressCard}

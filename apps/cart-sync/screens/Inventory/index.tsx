@@ -107,6 +107,7 @@ import ProductDetailsFigmaView, {
 } from './ProductDetailsFigmaView';
 import InventoryProductDetailSections from './InventoryProductDetailSections';
 import { bottomNavContentInset } from '../constants/bottomNav';
+import { categoriesMatch } from '../Cart/categoryFilterUtils';
 import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
 import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
 import InventoryPendingClockIcon from '../../assets/images/cart/seft cardt filder icons left side.svg';
@@ -121,6 +122,7 @@ import {
   InvSearchIcon,
 } from './inventorySvgAssets';
 import { InventoryProductCardActionRow } from './InventoryProductCardActionRow';
+import { invListCardSurfaceStyle, invListU } from './inventoryListCardShared';
 import {
   HEADER_BAND_SCALE,
   HEADER_BACK_MARGIN_LEFT_PT,
@@ -167,17 +169,7 @@ function invU(n: number, sx: number) {
   return (n * sx * 1000) / 1000;
 }
 
-/** Figma 101:2530 — single soft shadow (avoid stacking with legacy listCard styles). */
-function invCardShadow() {
-  return {
-    shadowColor: '#e9e9e9',
-    shadowOffset: { width: 15, height: 20 },
-    shadowOpacity: 0.62,
-    shadowRadius: 45,
-    elevation: 4,
-  };
-}
-
+/** Figma 101:2530 — use invListCardShadow from inventoryListCardShared for list cards. */
 function invTileCardShadow() {
   return {
     shadowColor: '#e9e9e9',
@@ -244,10 +236,12 @@ const SwipeableListCard = React.memo(({
   children,
   onDelete,
   disabled,
+  borderRadius = 10,
 }: {
   children: React.ReactNode;
   onDelete: () => void;
   disabled?: boolean;
+  borderRadius?: number;
 }) => {
   const translateX = useRef(new Animated.Value(0)).current;
   const currentOffset = useRef(0);
@@ -303,9 +297,25 @@ const SwipeableListCard = React.memo(({
     onDelete();
   }, [onDelete]);
 
+  const deleteRevealOpacity = translateX.interpolate({
+    inputRange: [-SWIPE_DELETE_WIDTH, -4, 0],
+    outputRange: [1, 0, 0],
+    extrapolate: 'clamp',
+  });
+
   return (
-    <View style={styles.swipeableRow}>
-      <View style={styles.swipeableDeleteBack} pointerEvents="box-none">
+    <View style={[styles.swipeableRow, { borderRadius }]}>
+      <Animated.View
+        style={[
+          styles.swipeableDeleteBack,
+          {
+            borderTopRightRadius: borderRadius,
+            borderBottomRightRadius: borderRadius,
+            opacity: deleteRevealOpacity,
+          },
+        ]}
+        pointerEvents="box-none"
+      >
         <TouchableOpacity
           style={styles.swipeableDeleteButton}
           onPress={handleDeletePress}
@@ -315,7 +325,7 @@ const SwipeableListCard = React.memo(({
           <Trash2 color="#FFFFFF" size={22} strokeWidth={2.5} />
           <Text style={styles.swipeableDeleteText}>Delete</Text>
         </TouchableOpacity>
-      </View>
+      </Animated.View>
       <Animated.View
         style={[styles.swipeableFront, { transform: [{ translateX }] }]}
         {...panResponder.panHandlers}
@@ -1800,8 +1810,8 @@ const InventoryManagement = () => {
 
   // Filter by category and status only (search is done server-side)
   const filteredProducts = useMemo(() => {
-    return products.filter(product => {
-      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+    return products.filter((product) => {
+      const matchesCategory = categoriesMatch(product.category, selectedCategory);
       const matchesStatus = selectedStatus === 'All' || product.status === selectedStatus;
       return matchesCategory && matchesStatus;
     });
@@ -3455,6 +3465,7 @@ const InventoryManagement = () => {
                 }
                 return (
                   <SwipeableListCard
+                    borderRadius={invListU(10, invSx)}
                     onDelete={() => {
                       if (product.inventoryId && (product.productInventoryId || product.productId)) {
                         handleDeleteProduct(product.inventoryId, product.productInventoryId || product.productId);
@@ -3462,17 +3473,7 @@ const InventoryManagement = () => {
                     }}
                     disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
                   >
-                    <View
-                      style={{
-                        backgroundColor: '#ffffff',
-                        borderColor: INV.cardBorder,
-                        borderWidth: 1,
-                        borderRadius: invU(10, invSx),
-                        marginBottom: invU(10.7, invSx),
-                        overflow: 'hidden',
-                        ...invCardShadow(),
-                      }}
-                    >
+                    <View style={invListCardSurfaceStyle(invSx)}>
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => {

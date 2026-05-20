@@ -38,6 +38,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { issueService } from '../../services';
 import type { IIssue, IssueStatus } from '@adipeli/shared-types/src/issue';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
+import { SupportChatContentSkeleton } from '../../components/SkeletonLoader';
+import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
@@ -77,6 +79,7 @@ export default function SupportChatScreen() {
 
   const [issue, setIssue] = useState<IIssue | null>(null);
   const [loading, setLoading] = useState(true);
+  const showChatSkeleton = useInitialSkeleton(loading, Boolean(issue));
   const [commentText, setCommentText] = useState('');
   const [addingComment, setAddingComment] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
@@ -238,10 +241,10 @@ export default function SupportChatScreen() {
         <HeaderBottomAccentStrip width={screenW} sx={sx} />
       </View>
 
-      {loading || !issue ? (
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color={P.green} />
-        </View>
+      {!issue ? (
+        showChatSkeleton ? (
+          <SupportChatContentSkeleton sx={sx} insetX={insetX} />
+        ) : null
       ) : (
         <View style={styles.body}>
           <View style={[styles.issueCard, { minHeight: u(FIGMA_ISSUE_CARD_H, sx) }]}>

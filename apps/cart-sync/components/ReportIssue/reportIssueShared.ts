@@ -29,7 +29,7 @@ export const REPORT_ISSUE_STATUS: Record<
   IssueStatus,
   { label: string; color: string; bg: string; strip: string }
 > = {
-  open: { label: 'Open', color: '#083b30', bg: 'rgba(4,193,41,0.1)', strip: '#04c129' },
+  open: { label: 'Open', color: '#f51414', bg: 'rgba(245,20,20,0.08)', strip: '#f51414' },
   in_progress: { label: 'In Progress', color: '#b45309', bg: 'rgba(255,197,8,0.13)', strip: '#ffc508' },
   resolved: { label: 'Resolved', color: '#083b30', bg: 'rgba(4,193,41,0.1)', strip: '#04c129' },
   closed: { label: 'Closed', color: REPORT_ISSUE_P.muted, bg: '#f3f3f3', strip: '#9f9e9e' },
@@ -54,22 +54,33 @@ export function formatIssueDate(d: Date | string) {
   const now = new Date();
   const diff = now.getTime() - date.getTime();
   const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
+  if (mins < 1) return 'Just Now';
+  if (mins < 60) return `${mins} Min Ago`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
+  if (hours < 24) return `${hours} Hr Ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} Day${days === 1 ? '' : 's'} Ago`;
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+export function formatIssueMessageCount(comments?: unknown[]) {
+  const count = Math.max(1, (comments?.length ?? 0) + 1);
+  return `${count} Message`;
+}
+
+/** True when the bubble should align as the reporter (right/green) in cart-sync Support Chat. */
 export function isOwnIssueComment(
   commentUserId: string | undefined,
   issueUserId: string | undefined,
   role: 'user' | 'admin',
+  currentUserId?: string,
 ) {
+  const reporterId = currentUserId ?? issueUserId;
+  if (commentUserId && reporterId && commentUserId === reporterId) {
+    return true;
+  }
   if (role === 'admin') return false;
-  if (role === 'user') return true;
-  if (!commentUserId || !issueUserId) return role !== 'admin';
-  return commentUserId === issueUserId;
+  return role === 'user';
 }
 
 export const reportIssueStyles = StyleSheet.create({

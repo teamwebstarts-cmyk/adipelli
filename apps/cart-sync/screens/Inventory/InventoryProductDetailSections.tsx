@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -9,6 +8,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { ProductStockHistoryChart } from './ProductStockHistoryChart';
 import {
   ProductDetailPriceProfitIcon,
@@ -16,24 +16,12 @@ import {
   ProductDetailSpecialOfferIcon,
   FIGMA_PRODUCT_DETAIL_CONFIG_ICON_PT,
 } from './productDetailsSvgAssets';
-
-const CTA_BG = require('../../assets/images/cta-bg.png');
-
-const FIGMA_W = 428;
-
-function u(n: number, scale: number) {
-  return (n * scale * 1000) / 1000;
-}
-
-function cardShadow() {
-  return {
-    shadowColor: '#e9e9e9',
-    shadowOffset: { width: 15, height: 20 },
-    shadowOpacity: 0.43,
-    shadowRadius: 45,
-    elevation: 6,
-  };
-}
+import { ProductDetailInfoSection } from './ProductDetailInfoSection';
+import { ProductDetailShadowCard } from './ProductDetailShadowCard';
+import {
+  productDetailFieldShadow,
+  productDetailU as u,
+} from './productDetailsShared';
 
 export type InventoryProductDetailSectionsProps = {
   sx: number;
@@ -50,6 +38,9 @@ export type InventoryProductDetailSectionsProps = {
   detailDealDescription: string;
   detailProfitMargin: { profit: string; margin: string } | null;
   detailCustomerPricePreview: { list: string; deal: string } | null;
+  brand: string;
+  category: string;
+  upc: string;
   onSaveStoreProductConfig: () => void;
   setDetailProductPrice: (v: string) => void;
   setDetailCostPrice: (v: string) => void;
@@ -74,6 +65,9 @@ export default function InventoryProductDetailSections({
   detailDealDescription,
   detailProfitMargin,
   detailCustomerPricePreview,
+  brand,
+  category,
+  upc,
   onSaveStoreProductConfig,
   setDetailProductPrice,
   setDetailCostPrice,
@@ -83,8 +77,17 @@ export default function InventoryProductDetailSections({
   setDetailDealDescription,
 }: InventoryProductDetailSectionsProps) {
   const configWellSize = u(FIGMA_PRODUCT_DETAIL_CONFIG_ICON_PT, sx);
-  const configIconInner = u(40, sx);
 
+  const renderConfigCardHeader = (Icon: React.ComponentType<{ width: number; height: number }>, title: string) => (
+    <View style={figmaStyles.configCardHeader}>
+      <View style={{ width: configWellSize, height: configWellSize }}>
+        <Icon width={configWellSize} height={configWellSize} />
+      </View>
+      <Text style={[figmaStyles.configCardTitle, { fontSize: u(18, sx), lineHeight: u(33, sx), marginLeft: u(12, sx) }]}>
+        {title}
+      </Text>
+    </View>
+  );
   return (
     <>
       <View style={{ marginTop: u(28, sx) }}>
@@ -99,20 +102,9 @@ export default function InventoryProductDetailSections({
           price.
         </Text>
 
-        <View style={[figmaStyles.configCard, { width: contentW, borderRadius: u(10, sx), marginTop: u(24, sx) }, cardShadow()]}>
-          <View style={figmaStyles.configCardHeader}>
-            <View
-              style={[
-                figmaStyles.configIconWell,
-                { width: configWellSize, height: configWellSize, borderRadius: u(10, sx) },
-              ]}
-            >
-              <ProductDetailPriceProfitIcon width={configIconInner} height={configIconInner} />
-            </View>
-            <Text style={[figmaStyles.configCardTitle, { fontSize: u(18, sx), lineHeight: u(33, sx), marginLeft: u(12, sx) }]}>
-              Price & Profit
-            </Text>
-          </View>
+        {/* Figma 335:1391 — Price & Profit */}
+        <ProductDetailShadowCard shadow="block" sx={sx} style={{ width: contentW, marginTop: u(24, sx) }} surfaceStyle={{ padding: u(16, sx) }}>
+          {renderConfigCardHeader(ProductDetailPriceProfitIcon, 'Price & Profit')}
           <View style={figmaStyles.priceRow}>
             <View style={figmaStyles.priceField}>
               <Text style={[figmaStyles.fieldLabel, { fontSize: u(14, sx) }]}>Selling Price</Text>
@@ -150,22 +142,11 @@ export default function InventoryProductDetailSections({
               Est. margin ${detailProfitMargin.profit} · {detailProfitMargin.margin}%
             </Text>
           ) : null}
-        </View>
+        </ProductDetailShadowCard>
 
-        <View style={[figmaStyles.configCard, { width: contentW, borderRadius: u(10, sx), marginTop: u(16, sx) }, cardShadow()]}>
-          <View style={figmaStyles.configCardHeader}>
-            <View
-              style={[
-                figmaStyles.configIconWell,
-                { width: configWellSize, height: configWellSize, borderRadius: u(10, sx) },
-              ]}
-            >
-              <ProductDetailStoreReadIcon width={configIconInner} height={configIconInner} />
-            </View>
-            <Text style={[figmaStyles.configCardTitle, { fontSize: u(18, sx), lineHeight: u(33, sx), marginLeft: u(12, sx) }]}>
-              How It Reads In Your Store
-            </Text>
-          </View>
+        {/* Figma 336:1416 — How It Reads In Your Store */}
+        <ProductDetailShadowCard shadow="block" sx={sx} style={{ width: contentW, marginTop: u(16, sx) }} surfaceStyle={{ padding: u(16, sx) }}>
+          {renderConfigCardHeader(ProductDetailStoreReadIcon, 'How It Reads In Your Store')}
           <Text style={[figmaStyles.fieldLabel, { fontSize: u(14, sx) }]}>Description</Text>
           <TextInput
             value={detailProductDescription}
@@ -181,22 +162,11 @@ export default function InventoryProductDetailSections({
             textAlignVertical="top"
             editable={!detailStoreConfigLoading && !detailStoreConfigSaving}
           />
-        </View>
+        </ProductDetailShadowCard>
 
-        <View style={[figmaStyles.configCard, { width: contentW, borderRadius: u(10, sx), marginTop: u(16, sx) }, cardShadow()]}>
-          <View style={figmaStyles.configCardHeader}>
-            <View
-              style={[
-                figmaStyles.configIconWell,
-                { width: configWellSize, height: configWellSize, borderRadius: u(10, sx) },
-              ]}
-            >
-              <ProductDetailSpecialOfferIcon width={configIconInner} height={configIconInner} />
-            </View>
-            <Text style={[figmaStyles.configCardTitle, { fontSize: u(18, sx), lineHeight: u(33, sx), marginLeft: u(12, sx) }]}>
-              Special Offer
-            </Text>
-          </View>
+        {/* Figma 336:1421 — Special Offer */}
+        <ProductDetailShadowCard shadow="block" sx={sx} style={{ width: contentW, marginTop: u(16, sx) }} surfaceStyle={{ padding: u(16, sx) }}>
+          {renderConfigCardHeader(ProductDetailSpecialOfferIcon, 'Special Offer')}
           <View style={figmaStyles.dealToggleRow}>
             <Text style={[figmaStyles.dealToggleLabel, { fontSize: u(14, sx), flex: 1 }]}>Turn on for this product</Text>
             <Switch
@@ -260,8 +230,7 @@ export default function InventoryProductDetailSections({
               Customer view · List ${detailCustomerPricePreview.list} · Deal ${detailCustomerPricePreview.deal}
             </Text>
           ) : null}
-        </View>
-
+        </ProductDetailShadowCard>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Save pricing and offers"
@@ -278,12 +247,7 @@ export default function InventoryProductDetailSections({
             (detailStoreConfigLoading || detailStoreConfigSaving) && { opacity: 0.55 },
           ]}
         >
-          <Image
-            source={CTA_BG}
-            style={StyleSheet.absoluteFillObject}
-            resizeMode="stretch"
-            accessibilityIgnoresInvertColors
-          />
+          <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
           <View style={figmaStyles.saveBtnLabelWrap}>
             <Text
               style={[figmaStyles.saveBtnText, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}
@@ -293,28 +257,29 @@ export default function InventoryProductDetailSections({
             </Text>
           </View>
         </Pressable>
+
+        <ProductDetailInfoSection sx={sx} brand={brand} category={category} upc={upc} />
       </View>
 
       <View style={{ marginTop: u(24, sx) }}>
         <Text style={[figmaStyles.sectionTitle, { fontSize: u(18, sx), lineHeight: u(28, sx) }]}>
           Stock History
         </Text>
-        <View
-          style={[
+        {/* Figma 338:1463 — Stock history graph well */}
+        <ProductDetailShadowCard
+          sx={sx}
+          style={{ width: contentW, marginTop: u(16, sx) }}
+          surfaceStyle={[
             figmaStyles.graphWell,
             {
-              width: contentW,
               minHeight: u(280, sx),
               borderRadius: u(10, sx),
-              marginTop: u(16, sx),
             },
-            cardShadow(),
           ]}
         >
           <ProductStockHistoryChart inventoryId={inventoryId} productId={productId} />
-        </View>
-      </View>
-    </>
+        </ProductDetailShadowCard>
+      </View>    </>
   );
 }
 
@@ -330,9 +295,7 @@ const figmaStyles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingTop: 8,
     paddingBottom: 12,
-    overflow: 'hidden',
-  },
-  storeListingEyebrow: {
+  }, storeListingEyebrow: {
     fontFamily: 'Parkinsans_500Medium',
     color: '#083b30',
     textTransform: 'capitalize',
@@ -351,33 +314,16 @@ const figmaStyles = StyleSheet.create({
     fontFamily: 'Parkinsans_400Regular',
     color: '#323232',
   },
-  configCard: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#efefef',
-    padding: 16,
-    overflow: 'hidden',
-  },
   configCardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16,
   },
-  configIconWell: {
-    backgroundColor: 'rgba(4,193,41,0.1)',
-    borderWidth: 1,
-    borderColor: 'rgba(4,193,41,0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
   configCardTitle: {
     fontFamily: 'Parkinsans_600SemiBold',
     color: '#070606',
     flex: 1,
-    textTransform: 'capitalize',
-  },
-  priceRow: {
+  }, priceRow: {
     flexDirection: 'row',
   },
   priceField: {
@@ -395,13 +341,8 @@ const figmaStyles = StyleSheet.create({
     borderColor: '#ddd',
     backgroundColor: '#ffffff',
     paddingHorizontal: 12,
-    shadowColor: '#e9e9e9',
-    shadowOffset: { width: 15, height: 20 },
-    shadowOpacity: 0.25,
-    shadowRadius: 45,
-    elevation: 2,
-  },
-  inputPrefix: {
+    ...productDetailFieldShadow(),
+  }, inputPrefix: {
     fontFamily: 'Parkinsans_400Regular',
     fontSize: 16,
     color: '#070606',
@@ -423,8 +364,8 @@ const figmaStyles = StyleSheet.create({
     fontFamily: 'Parkinsans_400Regular',
     fontSize: 14,
     color: '#070606',
-  },
-  marginHint: {
+    ...productDetailFieldShadow(),
+  }, marginHint: {
     fontFamily: 'Parkinsans_400Regular',
     color: '#083b30',
   },

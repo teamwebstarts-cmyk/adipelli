@@ -147,10 +147,14 @@ const addComment = async (req: Request) => {
     throw new Exception("Forbidden", Exception.Type.AuthFailed);
   }
 
+  // Conversation role: issue reporter = "user", everyone else (platform support) = "admin".
+  // Do not use account role here — cart-sync store owners are "owner" but are the reporter, not support.
+  const isIssueReporter = issue.userId.toString() === user._id.toString();
+
   const comment = {
     userId: user._id,
     text: text.trim(),
-    role: isAdmin ? "admin" : "user",
+    role: isIssueReporter ? "user" : "admin",
     createdAt: new Date(),
   };
 

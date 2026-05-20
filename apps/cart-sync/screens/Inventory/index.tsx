@@ -3034,7 +3034,7 @@ const InventoryManagement = () => {
                 <InventoryPendingClockIcon
                   width={invU(22, invSx)}
                   height={invU(22, invSx)}
-                  opacity={pendingQueueVisible ? 1 : 0.55}
+                  color={pendingQueueVisible ? INV.inStock : INV.muted}
                 />
               </Pressable>
             ) : (
@@ -3059,7 +3059,7 @@ const InventoryManagement = () => {
                 <InvGridViewIcon
                   width={invU(18, invSx)}
                   height={invU(18, invSx)}
-                  opacity={viewMode === 'grid' ? 1 : 0.4}
+                  color={viewMode === 'grid' ? INV.inStock : INV.muted}
                 />
               </Pressable>
               <Pressable
@@ -3078,7 +3078,7 @@ const InventoryManagement = () => {
                 <InvListViewIcon
                   width={invU(18, invSx)}
                   height={invU(18, invSx)}
-                  opacity={viewMode === 'list' ? 1 : 0.4}
+                  color={viewMode === 'list' ? INV.inStock : INV.muted}
                 />
               </Pressable>
             </View>
@@ -4029,25 +4029,25 @@ const InventoryManagement = () => {
             inventory={
               hasInventoryInfo
                 ? {
-                    stock: selectedProduct.stock,
-                    status: detailFigmaStatus,
-                    statusLabel: selectedProduct.status,
-                    isLoading,
-                    canEditStock: Boolean(
-                      selectedProduct.inventoryId &&
-                        (selectedProduct.productInventoryId || selectedProduct.productId),
-                    ),
-                    onQuickStockDelta: (delta) => {
-                      const inventoryId = selectedProduct.inventoryId;
-                      const productId = selectedProduct.productInventoryId || selectedProduct.productId;
-                      if (inventoryId && productId) {
-                        handleQuickStockUpdate(inventoryId, productId, delta);
-                      } else {
-                        feedback.error('Unable to update stock: Missing product information');
-                      }
-                    },
-                    onEditStock: openDetailQuickStockEditor,
-                  }
+                  stock: selectedProduct.stock,
+                  status: detailFigmaStatus,
+                  statusLabel: selectedProduct.status,
+                  isLoading,
+                  canEditStock: Boolean(
+                    selectedProduct.inventoryId &&
+                    (selectedProduct.productInventoryId || selectedProduct.productId),
+                  ),
+                  onQuickStockDelta: (delta) => {
+                    const inventoryId = selectedProduct.inventoryId;
+                    const productId = selectedProduct.productInventoryId || selectedProduct.productId;
+                    if (inventoryId && productId) {
+                      handleQuickStockUpdate(inventoryId, productId, delta);
+                    } else {
+                      feedback.error('Unable to update stock: Missing product information');
+                    }
+                  },
+                  onEditStock: openDetailQuickStockEditor,
+                }
                 : undefined
             }
             product={{
@@ -4081,6 +4081,13 @@ const InventoryManagement = () => {
                 detailDealDescription={detailDealDescription}
                 detailProfitMargin={detailProfitMargin}
                 detailCustomerPricePreview={detailCustomerPricePreview}
+                brand={selectedProduct.brand || '—'}
+                category={
+                  selectedProduct.category.replace(/_/g, ' ').trim().toLowerCase() === 'smoke accesories'
+                    ? 'Smoke Accessories'
+                    : selectedProduct.category.replace(/_/g, ' ')
+                }
+                upc={selectedProduct.upc || '—'}
                 onSaveStoreProductConfig={handleSaveStoreProductConfig}
                 setDetailProductPrice={setDetailProductPrice}
                 setDetailCostPrice={setDetailCostPrice}
@@ -4098,9 +4105,9 @@ const InventoryManagement = () => {
             onOpenChat={(issue) => {
               const entityId = String(
                 selectedProduct.productInventoryId ||
-                  selectedProduct.productId ||
-                  (selectedProduct as { _id?: string })._id ||
-                  '',
+                selectedProduct.productId ||
+                (selectedProduct as { _id?: string })._id ||
+                '',
               );
               navigation.navigate('SupportChat', {
                 issueId: String(issue._id),

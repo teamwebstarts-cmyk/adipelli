@@ -1,12 +1,12 @@
 import React from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Flame, Trophy, type LucideIcon } from "lucide-react-native";
+import { CS_FIGMA, csU } from "../CoffeeStreakProgram/coffeeStreakFigmaTheme";
 import {
-  CS_FIGMA,
-  csCardShadow,
-  csU,
-} from "../CoffeeStreakProgram/coffeeStreakFigmaTheme";
+  CsTabFlameIcon,
+  CsTabTrophyIcon,
+} from "../CoffeeStreakProgram/coffeeStreakAssets";
+import { ProductDetailShadowCard } from "../Inventory/ProductDetailShadowCard";
 import type { CoffeeStreakHistoryTab } from "./coffeeStreakHistoryTypes";
 const androidNoFontPadding = Platform.OS === "android" ? { includeFontPadding: false as const } : {};
 
@@ -27,7 +27,7 @@ type RowTokens = {
   tagText: string;
   tagBorder: string;
   tagLabel: string;
-  TrailingIcon?: LucideIcon;
+  trailing: "flame" | "trophy" | null;
 };
 
 function tokensForTab(
@@ -45,7 +45,7 @@ function tokensForTab(
       tagText: CS_FIGMA.rowTagRewardText,
       tagBorder: CS_FIGMA.rowTagRewardBorder,
       tagLabel: "Reward",
-      TrailingIcon: Trophy,
+      trailing: "trophy",
     };
   }
   if (tab === "scans") {
@@ -59,6 +59,7 @@ function tokensForTab(
       tagText: CS_FIGMA.rowTagScanText,
       tagBorder: CS_FIGMA.rowTagScanBorder,
       tagLabel: "Today",
+      trailing: null,
     };
   }
   return {
@@ -71,7 +72,7 @@ function tokensForTab(
     tagText: CS_FIGMA.rowTagActiveText,
     tagBorder: CS_FIGMA.rowTagActiveBorder,
     tagLabel: streakDay != null ? `Day ${streakDay}` : "Active",
-    TrailingIcon: Flame,
+    trailing: "flame",
   };
 }
 
@@ -102,20 +103,18 @@ export function CoffeeStreakActivityRow({
   const avatar = csU(48, sx);
   const radius = csU(10, sx);
   const pad = csU(12, sx);
-  const Trailing = t.TrailingIcon;
-
   return (
-    <View
-      style={[
-        styles.card,
+    <ProductDetailShadowCard
+      shadow="soft"
+      sx={sx}
+      style={{ width: contentW, marginTop }}
+      surfaceStyle={[
+        styles.cardSurface,
         {
-          width: contentW,
-          marginTop,
           borderRadius: radius,
           borderColor: t.border,
           minHeight: csU(88, sx),
         },
-        csCardShadow(0.35),
       ]}
     >
       <View style={[styles.rowInner, { padding: pad }]}>
@@ -171,7 +170,11 @@ export function CoffeeStreakActivityRow({
               ]}
             >
               {tab === "rewards" ? (
-                <Trophy size={csU(10, sx)} color={t.tagText} strokeWidth={2.5} style={{ marginRight: csU(4, sx) }} />
+                <CsTabTrophyIcon
+                  width={csU(12, sx)}
+                  height={csU(12, sx)}
+                  style={{ marginRight: csU(4, sx) }}
+                />
               ) : null}
               <Text
                 style={[
@@ -202,8 +205,18 @@ export function CoffeeStreakActivityRow({
           ) : null}
         </View>
 
-        {Trailing ? (
-          <Trailing size={csU(18, sx)} color={t.accent} strokeWidth={2} style={{ marginLeft: csU(6, sx), opacity: 0.85 }} />
+        {t.trailing === "flame" ? (
+          <CsTabFlameIcon
+            width={csU(20, sx)}
+            height={csU(20, sx)}
+            style={{ marginLeft: csU(6, sx) }}
+          />
+        ) : t.trailing === "trophy" ? (
+          <CsTabTrophyIcon
+            width={csU(20, sx)}
+            height={csU(20, sx)}
+            style={{ marginLeft: csU(6, sx) }}
+          />
         ) : null}
       </View>
 
@@ -220,12 +233,12 @@ export function CoffeeStreakActivityRow({
           borderBottomRightRadius: radius,
         }}
       />
-    </View>
+    </ProductDetailShadowCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  cardSurface: {
     alignSelf: "center",
     backgroundColor: "#FFFFFF",
     borderWidth: 1,

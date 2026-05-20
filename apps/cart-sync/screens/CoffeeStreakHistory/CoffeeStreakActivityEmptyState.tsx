@@ -1,7 +1,12 @@
 import React from "react";
 import { View, Text, StyleSheet, Platform, Pressable } from "react-native";
-import { Flame, Trophy, TrendingUp, type LucideIcon } from "lucide-react-native";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
+import {
+  CsEmptyActiveIcon,
+  CsEmptyRewardsIcon,
+  CsEmptyScansIcon,
+  CsCameraIcon,
+} from "../CoffeeStreakProgram/coffeeStreakAssets";
 import {
   CS_FIGMA,
   csSharedStyles as shared,
@@ -14,64 +19,36 @@ const androidNoFontPadding = Platform.OS === "android" ? { includeFontPadding: f
 type EmptyCopy = {
   title: string;
   subtitle: string;
-  Icon: LucideIcon;
+  Icon: React.ComponentType<{ width?: number; height?: number }>;
   showScanCta: boolean;
+  figmaNode: string;
 };
 
 const COPY: Record<CoffeeStreakHistoryTab, EmptyCopy> = {
   active: {
-    title: "No active streaks found",
+    title: "No Active Streaks Found",
     subtitle: "Customers building a streak in Find will appear here.",
-    Icon: Flame,
+    Icon: CsEmptyActiveIcon,
     showScanCta: false,
+    figmaNode: "101:13556",
   },
   rewards: {
-    title: "No rewards found",
+    title: "No Rewards Found",
     subtitle: "Scan a customer's reward barcode when they claim a free drink.",
-    Icon: Trophy,
+    Icon: CsEmptyRewardsIcon,
     showScanCta: true,
+    figmaNode: "101:13599",
   },
   scans: {
-    title: "No scans found",
-    subtitle: "Today's valid receipt scans from find show up here.",
-    Icon: TrendingUp,
+    title: "No Scans Found",
+    subtitle: "Today's valid receipt scans from Find show up here.",
+    Icon: CsEmptyScansIcon,
     showScanCta: false,
+    figmaNode: "101:13153",
   },
 };
 
-function ActivityEmptyIcon({ sx, Icon }: { sx: number; Icon: LucideIcon }) {
-  const halo = csU(88, sx);
-  const disc = csU(64, sx);
-
-  return (
-    <View
-      style={[
-        styles.iconHalo,
-        {
-          width: halo,
-          height: halo,
-          borderRadius: halo / 2,
-          marginBottom: csU(20, sx),
-        },
-      ]}
-    >
-      <View
-        style={{
-          width: disc,
-          height: disc,
-          borderRadius: disc / 2,
-          backgroundColor: CS_FIGMA.emptyIconDisc,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon size={csU(30, sx)} color="#FFFFFF" strokeWidth={2} />
-      </View>
-    </View>
-  );
-}
-
-/** Figma 101:13043 (active) · 101:13093 (rewards) · 101:13153 (scans) */
+/** Figma 101:13556 (active) · 101:13599 (rewards) · 101:13153 (scans). */
 export function CoffeeStreakActivityEmptyState({
   variant,
   sx,
@@ -88,6 +65,7 @@ export function CoffeeStreakActivityEmptyState({
   const copy = COPY[variant];
   const { Icon } = copy;
   const contentMaxW = maxWidth ?? csU(340, sx);
+  const iconSize = csU(80, sx);
 
   return (
     <View
@@ -99,7 +77,7 @@ export function CoffeeStreakActivityEmptyState({
         },
       ]}
     >
-      <ActivityEmptyIcon sx={sx} Icon={Icon} />
+      <Icon width={iconSize} height={iconSize} />
 
       <Text
         style={[
@@ -107,6 +85,7 @@ export function CoffeeStreakActivityEmptyState({
           {
             fontSize: csU(20, sx),
             lineHeight: csU(28, sx),
+            marginTop: csU(20, sx),
             marginBottom: csU(10, sx),
             maxWidth: contentMaxW,
           },
@@ -146,7 +125,10 @@ export function CoffeeStreakActivityEmptyState({
           ]}
         >
           <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
-          <Text style={[shared.ctaLabel, { fontSize: csU(16, sx) }]}>Scan reward</Text>
+          <View style={styles.ctaInner}>
+            <CsCameraIcon width={csU(20, sx)} height={csU(20, sx)} />
+            <Text style={[shared.ctaLabel, { fontSize: csU(16, sx) }]}>Scan reward</Text>
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -160,25 +142,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     width: "100%",
   },
-  iconHalo: {
-    backgroundColor: CS_FIGMA.emptyIconHalo,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   title: {
     fontFamily: "Parkinsans_600SemiBold",
     color: CS_FIGMA.primaryText,
     textAlign: "center",
+    textTransform: "capitalize",
   },
   subtitle: {
     fontFamily: "Parkinsans_400Regular",
-    color: CS_FIGMA.primaryText,
+    color: CS_FIGMA.hint,
     textAlign: "center",
   },
   ctaWrap: {
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 20,
+  },
+  ctaInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    zIndex: 1,
   },
 });

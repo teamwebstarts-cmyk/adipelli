@@ -57,9 +57,9 @@ function formatDateTime(iso: string): string {
 }
 
 function listSectionTitle(tab: CoffeeStreakHistoryTab): string {
-  if (tab === "active") return "Active streaks";
+  if (tab === "active") return "Active Streaks";
   if (tab === "rewards") return "Rewards";
-  return "Scans today";
+  return "Scans Today";
 }
 
 export default function CoffeeStreakHistoryScreen() {
@@ -245,6 +245,7 @@ export default function CoffeeStreakHistoryScreen() {
         screenW={screenW}
         sx={sx}
         insetX={insetX}
+        contentW={contentW}
         headerBlockH={headerBlockH}
         headerImgH={headerImgH}
         insetsTop={insets.top}

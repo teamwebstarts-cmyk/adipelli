@@ -11,9 +11,14 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Bell } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import { Skeleton } from '../../components/SkeletonLoader';
+import { FigmaListEmptyState } from '../../components/FigmaListEmptyState';
+import FigmaBottomSheetModal from '../../components/FigmaBottomSheetModal';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
   HEADER_BAND_SCALE,
@@ -21,6 +26,15 @@ import {
   FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT,
 } from '../constants/screenHeader';
 import { bottomNavContentInset } from '../constants/bottomNav';
+import {
+  NOTIFICATION_ROW_DIVIDER_COLOR,
+  NOTIFICATION_ROW_H_PAD_PT,
+  NOTIFICATION_ROW_ICON_PT,
+  NOTIFICATION_ROW_REVIEW_BG,
+  NOTIFICATION_ROW_V_PAD_PT,
+  notificationU,
+} from './notificationsShared';
+import { NotificationTypeIcon, type NotificationIconKind } from './notificationSvgAssets';
 
 const FIGMA_W = 428;
 
@@ -42,18 +56,21 @@ export type NotificationAccent = 'alert' | 'pending' | 'success';
 export type NotificationFigmaItem = {
   id: string;
   accent: NotificationAccent;
+  iconKind: NotificationIconKind;
   title: string;
   body: string;
   timeLabel: string;
   tall?: boolean;
   read?: boolean;
+  showTitleDot?: boolean;
+  reviewTint?: boolean;
 };
 
 export function u(n: number, scale: number) {
-  return (n * scale * 1000) / 1000;
+  return notificationU(n, scale);
 }
 
-function accentTokens(accent: NotificationAccent) {
+export function accentTokens(accent: NotificationAccent) {
   switch (accent) {
     case 'alert':
       return {
@@ -77,28 +94,20 @@ function accentTokens(accent: NotificationAccent) {
   }
 }
 
-function cardShadow() {
-  return {
-    shadowColor: '#e9e9e9',
-    shadowOffset: { width: 15, height: 20 },
-    shadowOpacity: 0.62,
-    shadowRadius: 45,
-    elevation: 6,
-  };
-}
-
 type ShellProps = {
-  onBack: () => void;
+  onBack?: () => void;
+  showBackButton?: boolean;
   children: React.ReactNode;
   scrollProps?: React.ComponentProps<typeof ScrollView>;
 };
 
-export function NotificationsFigmaShell({ onBack, children, scrollProps }: ShellProps) {
+export function NotificationsFigmaShell({ onBack, showBackButton = true, children, scrollProps }: ShellProps) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
 
   useEffect(() => {
+    if (!onBack) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       onBack();
       return true;
@@ -107,31 +116,46 @@ export function NotificationsFigmaShell({ onBack, children, scrollProps }: Shell
   }, [onBack]);
 
   const insetX = u(22.03, sx);
-  const headerImgH = u(FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
-  const headerBlockH = insets.top + headerImgH;
+  const heroH = u(FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
+  const accentH = u(3, sx);
+  const stickyUnderlayH = insets.top + heroH + accentH;
+  const scrollLeadAfterChrome = u(16, sx);
   const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
   const bodyGradH = screenW * (1040 / 428);
   const backIconH = u(15, sx);
-  const cardGap = u(16, sx);
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBlockH }]}>
-          <Image
-            source={ASSETS.headerBg}
+        <View style={{ height: insets.top + heroH }}>
+          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
+          <View style={[styles.headerImageWell, { width: screenW, height: heroH }]}>
+            <Image
+              source={ASSETS.headerBg}
+              style={{ width: screenW, height: heroH }}
+              resizeMode="stretch"
+              accessibilityIgnoresInvertColors
+            />
+          </View>
+          <LinearGradient
+            pointerEvents="none"
+            colors={['rgba(8,59,48,0.22)', 'rgba(8,59,48,0)']}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
             style={{
               position: 'absolute',
-              top: 0,
               left: 0,
-              width: screenW,
-              height: headerBlockH,
+              right: 0,
+              top: insets.top,
+              height: Math.max(0, heroH - insets.top * 0.3),
+              zIndex: 1,
             }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
           />
+
           <View
+            pointerEvents="box-none"
             style={[
               styles.headerOverlay,
               {
@@ -139,35 +163,35 @@ export function NotificationsFigmaShell({ onBack, children, scrollProps }: Shell
                 paddingBottom: headerOverlayBottomPad,
               },
             ]}
-            pointerEvents="box-none"
           >
             <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
-                <Pressable
-                  hitSlop={14}
-                  accessibilityRole="button"
-                  accessibilityLabel="Go back"
-                  onPress={onBack}
-                  style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-                >
-                  <Image
-                    source={ASSETS.backChevronFigma}
-                    style={{
-                      height: backIconH,
-                      aspectRatio: 23 / 18,
-                    }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
-                </Pressable>
-              </View>
+              {showBackButton && onBack ? (
+                <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
+                  <Pressable
+                    hitSlop={14}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
+                    onPress={onBack}
+                    style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+                  >
+                    <Image
+                      source={ASSETS.backChevronFigma}
+                      style={{ height: backIconH, aspectRatio: 23 / 18 }}
+                      resizeMode="contain"
+                      accessibilityIgnoresInvertColors
+                    />
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={{ height: u(8, sx) }} />
+              )}
               <Text
                 style={[
                   styles.heroTitle,
                   {
                     fontSize: u(24, sx),
                     lineHeight: u(33, sx),
-                    marginTop: u(6, sx),
+                    marginTop: showBackButton && onBack ? u(6, sx) : u(8, sx),
                   },
                 ]}
                 {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
@@ -196,14 +220,13 @@ export function NotificationsFigmaShell({ onBack, children, scrollProps }: Shell
       </View>
 
       <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingTop: cardGap,
-            paddingBottom: u(28, sx) + bottomNavContentInset(sx, insets.bottom),
-          },
-        ]}
+        style={[styles.scroll, { width: screenW }]}
+        contentContainerStyle={{
+          width: screenW,
+          flexGrow: 1,
+          paddingTop: stickyUnderlayH + scrollLeadAfterChrome,
+          paddingBottom: u(28, sx) + bottomNavContentInset(sx, insets.bottom),
+        }}
         showsVerticalScrollIndicator={false}
         {...scrollProps}
       >
@@ -225,51 +248,173 @@ export function NotificationsFigmaShell({ onBack, children, scrollProps }: Shell
 type CardProps = {
   item: NotificationFigmaItem;
   sx: number;
-  contentW: number;
-  contentInsetX: number;
-  marginTop: number;
   onPress?: () => void;
+  showDivider?: boolean;
 };
 
-export function NotificationFigmaCard({
-  item,
-  sx,
-  contentW,
-  contentInsetX,
-  marginTop,
-  onPress,
-}: CardProps) {
+export function NotificationFigmaCard({ item, sx, onPress, showDivider = true }: CardProps) {
   const t = accentTokens(item.accent);
-  const cardMinH = item.tall ? u(114.348, sx) : u(106.569, sx);
-  const padX = u(16, sx);
-  const padY = u(14, sx);
+  const padX = u(NOTIFICATION_ROW_H_PAD_PT, sx);
+  const padY = u(NOTIFICATION_ROW_V_PAD_PT, sx);
+  const iconSize = u(NOTIFICATION_ROW_ICON_PT, sx);
+  const showDot = Boolean(item.showTitleDot);
 
   return (
     <Pressable
       onPress={onPress}
-      style={[
-        {
-          width: contentW,
-          marginLeft: contentInsetX,
-          marginTop,
-          minHeight: cardMinH,
-          borderRadius: u(10, sx),
-          borderWidth: 1,
-          borderColor: t.border,
-          backgroundColor: '#ffffff',
-          overflow: 'hidden',
-          opacity: item.read ? 0.82 : 1,
-        },
-        cardShadow(),
-      ]}
+      style={{
+        backgroundColor: item.reviewTint ? NOTIFICATION_ROW_REVIEW_BG : '#ffffff',
+        opacity: item.read ? 0.86 : 1,
+        borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
+        borderBottomColor: NOTIFICATION_ROW_DIVIDER_COLOR,
+      }}
     >
-      <View style={{ paddingLeft: padX, paddingRight: u(14, sx), paddingVertical: padY, minHeight: cardMinH }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          paddingHorizontal: padX,
+          paddingVertical: padY,
+        }}
+      >
+        <NotificationTypeIcon kind={item.iconKind} size={iconSize} />
+
+        <View style={{ flex: 1, marginLeft: u(12, sx), minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {showDot ? (
+              <View
+                style={{
+                  width: u(6, sx),
+                  height: u(6, sx),
+                  borderRadius: u(3, sx),
+                  backgroundColor: t.dot,
+                  marginRight: u(8, sx),
+                }}
+              />
+            ) : null}
+            <Text
+              style={{
+                fontFamily: item.read ? 'Parkinsans_500Medium' : 'Parkinsans_600SemiBold',
+                fontSize: u(14, sx),
+                lineHeight: u(18, sx),
+                color: C.primaryText,
+                flex: 1,
+              }}
+              numberOfLines={2}
+            >
+              {item.title}
+            </Text>
+          </View>
+
+          <Text
+            style={{
+              marginTop: u(6, sx),
+              fontFamily: 'Parkinsans_400Regular',
+              fontSize: u(12, sx),
+              lineHeight: u(20, sx),
+              color: C.muted,
+            }}
+          >
+            {item.body}
+          </Text>
+
+          <Text
+            style={{
+              marginTop: u(8, sx),
+              fontFamily: 'Parkinsans_400Regular',
+              fontSize: u(10, sx),
+              lineHeight: u(16, sx),
+              color: C.muted,
+              textTransform: 'capitalize',
+            }}
+          >
+            {`• ${item.timeLabel}`}
+          </Text>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+type ListProps = {
+  items: NotificationFigmaItem[];
+  sx: number;
+  contentW: number;
+  contentInsetX: number;
+  onPressItem?: (item: NotificationFigmaItem) => void;
+};
+
+export function NotificationFigmaList({ items, sx, contentW, contentInsetX, onPressItem }: ListProps) {
+  return (
+    <View
+      style={{
+        width: contentW,
+        marginLeft: contentInsetX,
+        backgroundColor: '#ffffff',
+        overflow: 'hidden',
+      }}
+    >
+      {items.map((item, index) => (
+        <NotificationFigmaCard
+          key={item.id}
+          item={item}
+          sx={sx}
+          showDivider={index < items.length - 1}
+          onPress={onPressItem ? () => onPressItem(item) : undefined}
+        />
+      ))}
+    </View>
+  );
+}
+
+export type NotificationDetailSheetProps = {
+  visible: boolean;
+  item: NotificationFigmaItem | null;
+  sx: number;
+  onRequestClose: () => void;
+  onDismiss: () => void;
+  onMarkAsRead?: () => void;
+  onViewDetails?: () => void;
+};
+
+/** Figma 420:886 — notification detail bottom sheet */
+export function NotificationDetailSheet({
+  visible,
+  item,
+  sx,
+  onRequestClose,
+  onDismiss,
+  onMarkAsRead,
+  onViewDetails,
+}: NotificationDetailSheetProps) {
+  if (!item) return null;
+
+  const t = accentTokens(item.accent);
+  const actions = [
+    { label: 'CLOSE', variant: 'outline' as const, onPress: onRequestClose },
+    ...(onViewDetails ? [{ label: 'VIEW', variant: 'primary' as const, onPress: onViewDetails }] : []),
+    { label: 'DISMISS', variant: 'danger' as const, onPress: onDismiss },
+    ...(!item.read && onMarkAsRead && !onViewDetails
+      ? [{ label: 'MARK AS READ', variant: 'primary' as const, onPress: onMarkAsRead }]
+      : []),
+  ];
+
+  return (
+    <FigmaBottomSheetModal
+      visible={visible}
+      onRequestClose={onRequestClose}
+      title={item.title}
+      message={item.body}
+      actions={actions}
+      minHeight={u(300, sx)}
+    >
+      <View style={{ width: '100%', marginTop: u(12, sx) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
           <View
             style={{
-              width: u(6, sx),
-              height: u(6, sx),
-              borderRadius: u(3, sx),
+              width: u(8, sx),
+              height: u(8, sx),
+              borderRadius: u(4, sx),
               backgroundColor: t.dot,
               marginRight: u(8, sx),
             }}
@@ -277,126 +422,119 @@ export function NotificationFigmaCard({
           <Text
             style={{
               fontFamily: 'Parkinsans_500Medium',
-              fontSize: u(14, sx),
+              fontSize: u(13, sx),
               lineHeight: u(18, sx),
-              color: C.primaryText,
-              flex: 1,
+              color: t.bar,
+              textTransform: 'capitalize',
             }}
-            numberOfLines={2}
           >
-            {item.title}
+            {item.read ? 'Read' : 'Unread'}
           </Text>
         </View>
         <Text
           style={{
-            marginTop: u(6, sx),
-            marginLeft: u(14, sx),
+            marginTop: u(14, sx),
             fontFamily: 'Parkinsans_400Regular',
             fontSize: u(12, sx),
             lineHeight: u(20, sx),
             color: C.muted,
+            textAlign: 'center',
+            textTransform: 'capitalize',
           }}
         >
-          {item.body}
+          {item.timeLabel}
         </Text>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            marginTop: u(8, sx),
-          }}
-        >
-          <Text
-            style={{
-              fontFamily: 'Parkinsans_400Regular',
-              fontSize: u(10, sx),
-              lineHeight: u(20, sx),
-              color: C.muted,
-              textTransform: 'capitalize',
-            }}
-          >
-            {item.timeLabel}
-          </Text>
-          <View
-            style={{
-              width: u(3, sx),
-              height: u(3, sx),
-              borderRadius: u(1.5, sx),
-              backgroundColor: C.muted,
-              marginLeft: u(6, sx),
-            }}
-          />
-        </View>
       </View>
-
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          right: 0,
-          top: '50%',
-          marginTop: -u(30, sx),
-          width: u(3, sx),
-          height: u(60, sx),
-          backgroundColor: t.bar,
-          borderTopRightRadius: u(10, sx),
-          borderBottomRightRadius: u(10, sx),
-        }}
-      />
-    </Pressable>
+    </FigmaBottomSheetModal>
   );
 }
 
 export function NotificationFigmaSkeleton({ sx, screenW }: { sx: number; screenW: number }) {
   const contentW = u(385, sx);
   const contentInsetX = (screenW - contentW) / 2;
+  const padX = u(NOTIFICATION_ROW_H_PAD_PT, sx);
+  const padY = u(NOTIFICATION_ROW_V_PAD_PT, sx);
+  const iconSize = u(NOTIFICATION_ROW_ICON_PT, sx);
+
   return (
-    <>
+    <View
+      style={{
+        width: contentW,
+        marginLeft: contentInsetX,
+        backgroundColor: '#ffffff',
+      }}
+    >
       {[0, 1, 2, 3, 4].map((index) => (
         <View
           key={index}
           style={{
-            width: contentW,
-            marginLeft: contentInsetX,
-            marginTop: index === 0 ? 0 : u(11, sx),
-            minHeight: u(106.569, sx),
-            borderRadius: u(10, sx),
-            borderWidth: 1,
-            borderColor: 'rgba(233, 233, 233, 0.9)',
-            backgroundColor: '#f5f5f5',
+            borderBottomWidth: index < 4 ? StyleSheet.hairlineWidth : 0,
+            borderBottomColor: NOTIFICATION_ROW_DIVIDER_COLOR,
           }}
-        />
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'flex-start',
+              paddingHorizontal: padX,
+              paddingVertical: padY,
+            }}
+          >
+            <Skeleton width={iconSize} height={iconSize} borderRadius={u(10, sx)} />
+            <View style={{ flex: 1, marginLeft: u(12, sx) }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Skeleton width={u(6, sx)} height={u(6, sx)} borderRadius={u(3, sx)} />
+                <Skeleton width="72%" height={u(14, sx)} borderRadius={4} style={{ marginLeft: u(8, sx), flex: 1 }} />
+              </View>
+              <Skeleton width="92%" height={u(12, sx)} borderRadius={4} style={{ marginTop: u(8, sx) }} />
+              <Skeleton width="78%" height={u(12, sx)} borderRadius={4} style={{ marginTop: u(6, sx) }} />
+              <Skeleton width={u(72, sx)} height={u(10, sx)} borderRadius={4} style={{ marginTop: u(10, sx) }} />
+            </View>
+          </View>
+        </View>
       ))}
-    </>
+    </View>
   );
 }
 
-export function NotificationFigmaEmpty({ sx }: { sx: number }) {
+export function NotificationFigmaEmpty({ sx, screenW }: { sx: number; screenW: number }) {
+  const iconSize = u(80, sx);
+  const emptyAreaMinH = Math.max(u(320, sx), screenW * 0.55);
+
   return (
-    <View style={{ alignItems: 'center', paddingHorizontal: u(32, sx), paddingTop: u(48, sx) }}>
-      <Text
-        style={{
-          fontFamily: 'Parkinsans_600SemiBold',
-          fontSize: u(18, sx),
-          color: C.primaryText,
-          marginBottom: u(8, sx),
-        }}
-      >
-        All Clear!
-      </Text>
-      <Text
-        style={{
-          fontFamily: 'Parkinsans_400Regular',
-          fontSize: u(14, sx),
-          lineHeight: u(22, sx),
-          color: C.muted,
-          textAlign: 'center',
-        }}
-      >
-        You&apos;re all caught up! We&apos;ll notify you of important updates.
-      </Text>
-    </View>
+    <FigmaListEmptyState
+      sx={sx}
+      minHeight={emptyAreaMinH}
+      icon={
+        <View
+          style={{
+            width: iconSize,
+            height: iconSize,
+            borderRadius: iconSize / 2,
+            backgroundColor: 'rgba(4,193,41,0.06)',
+            borderWidth: 1,
+            borderColor: 'rgba(4,193,41,0.08)',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <View
+            style={{
+              width: iconSize * 0.77,
+              height: iconSize * 0.77,
+              borderRadius: (iconSize * 0.77) / 2,
+              backgroundColor: '#04c129',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Bell color="#ffffff" size={u(32, sx)} strokeWidth={2.2} />
+          </View>
+        </View>
+      }
+      title="All Clear!"
+      subtitle="You're all caught up! We'll notify you of important updates."
+    />
   );
 }
 
@@ -413,12 +551,14 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   stickyHeaderWrap: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
     zIndex: 10,
     elevation: 10,
-    backgroundColor: 'transparent',
+    backgroundColor: C.headerGreen,
   },
   scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
   decorAnchor: {
     position: 'absolute',
     left: 0,
@@ -426,22 +566,16 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: -1,
   },
-  headerBlock: {
-    width: '100%',
-    zIndex: 1,
-    overflow: 'hidden',
-    backgroundColor: C.headerGreen,
-  },
+  headerStatusFill: { backgroundColor: C.headerGreen },
   headerImageWell: {
+    position: 'absolute',
+    bottom: 0,
     overflow: 'hidden',
     backgroundColor: C.headerGreen,
-  },
-  headerStatusFill: {
-    backgroundColor: '#083b30',
   },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
-    zIndex: 2,
+    zIndex: 4,
     flexDirection: 'column',
     justifyContent: 'flex-end',
   },
@@ -465,13 +599,5 @@ const styles = StyleSheet.create({
   subtitleNeue: {
     fontFamily: 'Inter_400Regular',
     color: '#ffffff',
-  },
-  homeBarWrap: {
-    alignItems: 'center',
-    width: '100%',
-  },
-  homeBar: {
-    backgroundColor: '#ffffff',
-    opacity: 0.95,
   },
 });

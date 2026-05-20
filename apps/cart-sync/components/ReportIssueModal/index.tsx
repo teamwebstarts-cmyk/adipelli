@@ -33,6 +33,7 @@ import {
   reportIssueCardShadow,
   reportIssueU as u,
 } from '../ReportIssue/reportIssueShared';
+import { ProductDetailShadowCard } from '../../screens/Inventory/ProductDetailShadowCard';
 import {
   MODAL_SHEET_EDGE_INSET_PT,
   MODAL_SHEET_INNER_PAD_PT,
@@ -201,7 +202,12 @@ export function ReportIssueModal({
                     formScrollY.current = e.nativeEvent.layout.y;
                   }}
                 >
-                  <View style={[styles.formCard, { width: contentW, borderRadius: u(10, sx), padding: u(16, sx), marginTop: u(16, sx) }, reportIssueCardShadow()]}>
+                  <ProductDetailShadowCard
+                    shadow="block"
+                    sx={sx}
+                    style={{ width: contentW, marginTop: u(16, sx) }}
+                    surfaceStyle={{ padding: u(16, sx) }}
+                  >
                     <Text style={[styles.cardTitle, { fontSize: u(16, sx), lineHeight: u(24, sx) }]}>
                       Describe The Issue
                     </Text>
@@ -264,7 +270,7 @@ export function ReportIssueModal({
                         </Text>
                       )}
                     </Pressable>
-                  </View>
+                  </ProductDetailShadowCard>
                 </View>
 
                 <Text
@@ -378,11 +384,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Parkinsans_400Regular',
     color: P.subtitle,
     textAlign: 'center',
-  },
-  formCard: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: P.cardBorder,
   },
   cardTitle: {
     fontFamily: 'Parkinsans_600SemiBold',

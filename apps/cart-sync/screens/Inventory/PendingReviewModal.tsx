@@ -15,14 +15,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import PendingReviewClockIcon from '../../assets/images/purchas scree/pending icons.svg';
 
 import {
   MODAL_SHEET_EDGE_INSET_PT,
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
+import { PendingReviewEmptyState } from './PendingReviewEmptyState';
 
-/** Figma: Inventory "Pending Review" sheet — frame 101:7509 (node 101-7509). */
+/** Figma 438:5299 — Pending Review sheet · 101:7509 list states. */
 
 const FIGMA_W = 428;
 
@@ -45,8 +47,6 @@ const P = {
 
 const ASSETS = {
   productThumb: require('../../assets/images/inventory/product-thumb.png'),
-  /** Same clock/history affordance as Inventory toolbar. */
-  iconHistory: require('../../assets/images/inventory/icon-history.png'),
 };
 
 const INFO_COPY =
@@ -153,11 +153,7 @@ export default function PendingReviewModal({
                 },
               ]}
             >
-              <Image
-                source={ASSETS.iconHistory}
-                style={{ width: u(28, sx), height: u(28, sx) }}
-                resizeMode="contain"
-              />
+              <PendingReviewClockIcon width={u(28, sx)} height={u(28, sx)} />
             </View>
 
             <Text
@@ -165,7 +161,7 @@ export default function PendingReviewModal({
                 styles.title,
                 {
                   marginTop: u(12, sx),
-                  fontSize: u(18, sx),
+                  fontSize: u(22, sx),
                   lineHeight: u(33, sx),
                   paddingHorizontal: insetX,
                 },
@@ -231,14 +227,7 @@ export default function PendingReviewModal({
                   </Text>
                 </View>
               ) : items.length === 0 ? (
-                <View style={{ paddingVertical: u(32, sx), alignItems: 'center', paddingHorizontal: u(12, sx) }}>
-                  <Text style={{ fontFamily: 'Parkinsans_600SemiBold', fontSize: u(16, sx), color: P.title, textAlign: 'center' }}>
-                    All clear
-                  </Text>
-                  <Text style={{ marginTop: u(8, sx), fontFamily: 'Parkinsans_400Regular', fontSize: u(13, sx), color: P.subtitle, textAlign: 'center' }}>
-                    No products are pending approval right now.
-                  </Text>
-                </View>
+                <PendingReviewEmptyState sx={sx} contentW={contentW} />
               ) : (
                 items.map((row, idx) => (
                   <View
@@ -414,7 +403,7 @@ const styles = StyleSheet.create({
     borderColor: P.badgeBorder,
   },
   title: {
-    fontFamily: 'Parkinsans_600SemiBold',
+    fontFamily: 'Parkinsans_700Bold',
     color: P.title,
     textAlign: 'center',
     textTransform: 'capitalize',

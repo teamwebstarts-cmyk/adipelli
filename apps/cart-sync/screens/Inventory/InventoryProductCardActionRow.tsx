@@ -134,9 +134,7 @@ export function InventoryProductCardActionRow({
         flexDirection: 'row',
         alignItems: 'stretch',
         height: rowH,
-        marginTop: 0,
-        marginBottom: 0,
-        paddingBottom: 0,
+        backgroundColor: '#ffffff',
         borderTopWidth: 1,
         borderTopColor: INV.actionBorder,
       }}
@@ -147,9 +145,10 @@ export function InventoryProductCardActionRow({
           flexDirection: 'row',
           alignItems: 'center',
           alignSelf: 'stretch',
-          justifyContent: 'center',
+          justifyContent: 'space-between',
           paddingLeft: padX,
           paddingRight: padX,
+          minWidth: 0,
         }}
       >
         <QtyStepButton
@@ -166,14 +165,15 @@ export function InventoryProductCardActionRow({
 
         <Text
           style={{
-            flex: 1,
+            flexShrink: 1,
             fontFamily: 'Parkinsans_400Regular',
             fontSize: invU(12, sx),
             lineHeight: invU(20, sx),
             color: INV.bodyText,
             textAlign: 'center',
             textTransform: 'capitalize',
-            paddingHorizontal: invU(6, sx),
+            paddingHorizontal: invU(4, sx),
+            minWidth: invU(72, sx),
           }}
           numberOfLines={1}
         >

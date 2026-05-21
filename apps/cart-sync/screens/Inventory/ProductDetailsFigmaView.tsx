@@ -11,7 +11,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -28,6 +27,9 @@ import {
   FIGMA_PRODUCT_DETAIL_EDIT_STOCK_ICON_PT,
   FIGMA_PRODUCT_DETAIL_IN_STOCK_ICON_PT,
 } from './productDetailsSvgAssets';
+import { ProductDetailInfoSection } from './ProductDetailInfoSection';
+import { ProductDetailShadowCard } from './ProductDetailShadowCard';
+import { productDetailU as u } from './productDetailsShared';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
@@ -39,7 +41,6 @@ import {
 /** Figma 335:1120 — Product Details */
 const FIGMA_W = 428;
 const FIGMA_HEADER_IMG_H_PT = FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE;
-const FIGMA_AFTER_HEADLINE_GAP_TO_SECTION_PT = 58;
 
 const C = {
   screenBg: '#ffffff',
@@ -52,8 +53,12 @@ const C = {
   imageCardBorder: '#e9e9e9',
   cardBorder: '#efefef',
   stockWellGreen: 'rgba(4, 193, 41, 0.1)',
-  statWellGreen: 'rgba(4, 193, 41, 0.1)',
-  statWellBorder: 'rgba(4, 193, 41, 0.2)',
+};
+
+const STOCK_DOT: Record<ProductDetailFigmaStatus, string> = {
+  in_stock: '#04c129',
+  low_stock: '#ffc508',
+  out_stock: '#f51414',
 };
 
 const ASSETS = {
@@ -95,18 +100,36 @@ type Props = {
   children?: React.ReactNode;
 };
 
-function u(n: number, scale: number) {
-  return (n * scale * 1000) / 1000;
-}
-
-function cardShadow() {
-  return {
-    shadowColor: '#e9e9e9',
-    shadowOffset: { width: 15, height: 20 },
-    shadowOpacity: 0.43,
-    shadowRadius: 45,
-    elevation: 5,
-  };
+function StockStatusIndicator({
+  sx,
+  label,
+  status,
+}: {
+  sx: number;
+  label: string;
+  status?: ProductDetailFigmaStatus;
+}) {
+  const dotColor = status ? STOCK_DOT[status] : STOCK_DOT.in_stock;
+  const dotSize = u(8, sx);
+  return (
+    <View style={styles.stockStatusRow}>
+      <View
+        style={{
+          width: dotSize,
+          height: dotSize,
+          borderRadius: dotSize / 2,
+          backgroundColor: dotColor,
+          marginRight: u(6, sx),
+        }}
+      />
+      <Text
+        style={[styles.stockStatusText, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}
+        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+      >
+        {label}
+      </Text>
+    </View>
+  );
 }
 
 function FullBleedHairline() {
@@ -122,89 +145,6 @@ function FullBleedHairline() {
         backgroundColor: C.divider,
       }}
     />
-  );
-}
-
-function InfoCellsRow({ label, value, sx }: { label: string; value: string; sx: number }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: u(14, sx),
-      }}
-    >
-      <Text
-        style={[styles.infoLabel, { fontSize: u(16, sx), lineHeight: u(33, sx), flex: 1, marginRight: u(12, sx) }]}
-        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-      >
-        {label}
-      </Text>
-      <Text
-        style={[
-          styles.infoValue,
-          { fontSize: u(16, sx), lineHeight: u(33, sx), textAlign: 'right', flexShrink: 1 },
-        ]}
-        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function StatTile({
-  sx,
-  width,
-  height,
-  label,
-  value,
-  iconName,
-}: {
-  sx: number;
-  width: number;
-  height: number;
-  label: string;
-  value: string;
-  iconName: React.ComponentProps<typeof Ionicons>['name'];
-}) {
-  return (
-    <View
-      style={[
-        styles.statTile,
-        {
-          width,
-          height,
-          borderRadius: u(10, sx),
-          paddingHorizontal: u(12, sx),
-          paddingVertical: u(12, sx),
-        },
-        cardShadow(),
-      ]}
-    >
-      <View
-        style={[
-          styles.statIconWell,
-          {
-            width: u(45, sx),
-            height: u(45, sx),
-            borderRadius: u(10, sx),
-          },
-        ]}
-      >
-        <Ionicons name={iconName} size={u(24, sx)} color={C.linkGreen} />
-      </View>
-      <View style={{ flex: 1, marginLeft: u(10, sx), justifyContent: 'center' }}>
-        <Text style={[styles.statLabel, { fontSize: u(12, sx), lineHeight: u(18, sx) }]}>{label}</Text>
-        <Text
-          style={[styles.statValue, { fontSize: u(18, sx), lineHeight: u(28, sx), marginTop: u(2, sx) }]}
-          numberOfLines={1}
-        >
-          {value}
-        </Text>
-      </View>
-    </View>
   );
 }
 
@@ -236,17 +176,16 @@ function StockManagementCard({
   const editStockIcon = u(FIGMA_PRODUCT_DETAIL_EDIT_STOCK_ICON_PT, sx);
 
   return (
-    <View
-      style={[
+    <ProductDetailShadowCard
+      sx={sx}
+      style={{ width: contentW, marginTop: u(12, sx) }}
+      surfaceStyle={[
         styles.stockCard,
         {
-          width: contentW,
           minHeight: stockCardH,
           borderRadius: u(10, sx),
           paddingBottom: u(14, sx),
-          marginTop: u(12, sx),
         },
-        cardShadow(),
       ]}
     >
       <View
@@ -333,7 +272,7 @@ function StockManagementCard({
           <Text style={[styles.stockBtnText, { fontSize: u(12, sx), marginLeft: u(4, sx) }]}>+5</Text>
         </Pressable>
       </View>
-    </View>
+    </ProductDetailShadowCard>
   );
 }
 
@@ -362,7 +301,6 @@ export default function ProductDetailsFigmaView({
   const bodyGradH = screenW * (1040 / 428);
   const backIconH = u(15, sx);
   const navInset = bottomNavContentInset(sx, insets.bottom);
-  const cardGap = u(16, sx);
   const imageCardH = u(243.1578826904297, sx);
 
   const category = product.category.replace(/_/g, ' ');
@@ -372,8 +310,9 @@ export default function ProductDetailsFigmaView({
   const normalizedCategoryCopy =
     category.trim().toLowerCase() === 'smoke accesories' ? 'Smoke Accessories' : category;
 
-  const statTileW = (contentW - u(10, sx)) / 2;
-  const statTileH = u(85, sx);
+  const stockTagLabel = inventory?.statusLabel ?? stockStatus ?? 'In Stock';
+  const stockTagStatus = inventory?.status;
+
   const stockDisabled = Boolean(inventory?.isLoading || !inventory?.canEditStock);
 
   useEffect(() => {
@@ -524,15 +463,15 @@ export default function ProductDetailsFigmaView({
         </View>
 
         <View style={{ width: screenW, zIndex: 1, paddingHorizontal: contentInsetX }}>
-          <View
-            style={[
+          <ProductDetailShadowCard
+            sx={sx}
+            style={{ width: contentW }}
+            surfaceStyle={[
               styles.imageCard,
               {
-                width: contentW,
                 height: imageCardH,
                 borderRadius: u(12, sx),
               },
-              cardShadow(),
             ]}
           >
             {product.imageUri ? (
@@ -560,16 +499,24 @@ export default function ProductDetailsFigmaView({
                 accessibilityIgnoresInvertColors
               />
             )}
+          </ProductDetailShadowCard>
+
+          <View
+            style={[
+              styles.categoryStatusRow,
+              { marginTop: u(18, sx), minHeight: u(24, sx) },
+            ]}
+          >
+            <Text
+              style={[styles.categoryLabel, { fontSize: u(14, sx), lineHeight: u(20, sx), flex: 1, marginRight: u(8, sx) }]}
+              numberOfLines={1}
+            >
+              {normalizedCategoryCopy}
+            </Text>
+            <StockStatusIndicator sx={sx} label={stockTagLabel} status={stockTagStatus} />
           </View>
 
-          <Text
-            style={[styles.categoryLabel, { marginTop: u(18, sx), fontSize: u(14, sx), lineHeight: u(20, sx) }]}
-            numberOfLines={1}
-          >
-            {category}
-          </Text>
-
-          <View style={[styles.titlePriceRow, { marginTop: u(6, sx) }]}>
+          <View style={[styles.titlePriceRow, { marginTop: u(8, sx) }]}>
             <Text
               style={[
                 styles.productHeadline,
@@ -589,60 +536,16 @@ export default function ProductDetailsFigmaView({
             </Text>
           </View>
 
-          <View style={{ marginTop: u(FIGMA_AFTER_HEADLINE_GAP_TO_SECTION_PT, sx) }}>
-            <FullBleedHairline />
-          </View>
-
-          <Text
-            style={[
-              styles.sectionTitle,
-              { marginTop: u(24, sx), fontSize: u(18, sx), lineHeight: u(28, sx) },
-            ]}
-          >
-            Product Information
-          </Text>
-
-          <View style={{ marginTop: u(18, sx) }}>
-            <InfoCellsRow label="Brand" value={brand} sx={sx} />
-            <FullBleedHairline />
-            <InfoCellsRow label="Category" value={normalizedCategoryCopy} sx={sx} />
-            <FullBleedHairline />
-            <InfoCellsRow label="UPC" value={upc} sx={sx} />
-            <FullBleedHairline />
-          </View>
-
           {inventory ? (
             <>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  width: contentW,
-                  marginTop: cardGap,
-                }}
-              >
-                <StatTile
-                  sx={sx}
-                  width={statTileW}
-                  height={statTileH}
-                  label="Price"
-                  value={price}
-                  iconName="pricetag-outline"
-                />
-                <StatTile
-                  sx={sx}
-                  width={statTileW}
-                  height={statTileH}
-                  label="In Stock"
-                  value={`${inventory.stock}`}
-                  iconName="cube-outline"
-                />
+              <View style={{ marginTop: u(24, sx) }}>
+                <FullBleedHairline />
               </View>
 
               <Text
                 style={[
                   styles.sectionTitle,
-                  { marginTop: cardGap, fontSize: u(18, sx), lineHeight: u(28, sx) },
+                  { marginTop: u(24, sx), fontSize: u(18, sx), lineHeight: u(28, sx) },
                 ]}
               >
                 Stock Management
@@ -658,22 +561,14 @@ export default function ProductDetailsFigmaView({
                 onEditStock={inventory.onEditStock}
               />
             </>
-          ) : stockStatus ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: cardGap }}>
-              <View
-                style={{
-                  width: u(7, sx),
-                  height: u(7, sx),
-                  borderRadius: u(4, sx),
-                  backgroundColor: C.linkGreen,
-                  marginRight: u(6, sx),
-                }}
-              />
-              <Text style={[styles.stockStatusLabel, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}>
-                {stockStatus}
-              </Text>
-            </View>
-          ) : null}
+          ) : (
+            <ProductDetailInfoSection
+              sx={sx}
+              brand={brand}
+              category={normalizedCategoryCopy}
+              upc={upc}
+            />
+          )}
 
           {children}
         </View>
@@ -753,12 +648,20 @@ const styles = StyleSheet.create({
   categoryLabel: {
     fontFamily: 'Parkinsans_500Medium',
     color: C.linkGreen,
-    textTransform: 'capitalize',
   },
-  stockStatusLabel: {
-    fontFamily: 'Parkinsans_400Regular',
+  categoryStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  stockStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
+  stockStatusText: {
+    fontFamily: 'Parkinsans_500Medium',
     color: C.primaryText,
-    textTransform: 'capitalize',
   },
   titlePriceRow: {
     flexDirection: 'row',
@@ -779,41 +682,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: 'Parkinsans_600SemiBold',
     color: C.primaryText,
-    textTransform: 'capitalize',
-  },
-  infoLabel: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: C.primaryText,
-    textTransform: 'capitalize',
-  },
-  infoValue: {
-    fontFamily: 'Parkinsans_500Medium',
-    color: C.primaryText,
-    textTransform: 'capitalize',
-  },
-  statTile: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: C.cardBorder,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statIconWell: {
-    backgroundColor: C.statWellGreen,
-    borderWidth: 1,
-    borderColor: C.statWellBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statLabel: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: C.muted,
-    textTransform: 'capitalize',
-  },
-  statValue: {
-    fontFamily: 'Parkinsans_600SemiBold',
-    color: C.primaryText,
-    textTransform: 'capitalize',
   },
   stockCard: {
     backgroundColor: '#ffffff',

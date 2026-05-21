@@ -534,7 +534,6 @@ export const styles = StyleSheet.create({
 
   swipeableRow: {
     position: 'relative',
-    marginBottom: isSmallScreen ? 10 : 12,
   },
   swipeableDeleteBack: {
     position: 'absolute',
@@ -545,8 +544,6 @@ export const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#EF4444',
-    borderTopRightRadius: isSmallScreen ? 14 : 16,
-    borderBottomRightRadius: isSmallScreen ? 14 : 16,
   },
   swipeableDeleteButton: {
     justifyContent: 'center',
@@ -562,16 +559,8 @@ export const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   swipeableFront: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: isSmallScreen ? 14 : 16,
-    overflow: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
-    borderWidth: 1.5,
-    borderColor: '#F3F4F6',
+    width: '100%',
+    zIndex: 1,
   },
 
   fab: {

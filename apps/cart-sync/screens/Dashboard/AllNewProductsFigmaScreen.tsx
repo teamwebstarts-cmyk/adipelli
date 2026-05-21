@@ -15,6 +15,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import FilterProductsModal from '../Inventory/FilterProductsModal';
+import { categoriesMatch } from '../Cart/categoryFilterUtils';
 import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
@@ -31,6 +33,7 @@ import {
 } from './dashboardFigmaConstants';
 import { dashboardFigmaImages } from '../../components/dashboardFigmaImages';
 import { FigmaProductCard } from './DashboardFigmaUI';
+import { ProductListEmptyState } from './ProductListEmptyState';
 
 const FIGMA_INV_HEADER_IMG_H_PT = 262 * HEADER_BAND_SCALE;
 const FIGMA_TILE_ROW_GAP_PT = 9.745;
@@ -63,10 +66,12 @@ export function AllNewProductsFigmaScreen({
   isAddingProduct,
   onViewDetails,
 }: AllNewProductsFigmaProps) {
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterVisible, setFilterVisible] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState('All');
 
   const headerInsetX = u(22.03, sx);
   const heroH = u(FIGMA_INV_HEADER_IMG_H_PT, sx);
@@ -91,26 +96,48 @@ export function AllNewProductsFigmaScreen({
   const boxIconH = u(GLYPH.boxIconH, sx);
   const navInset = bottomNavContentInset(sx, insets.bottom);
 
+  const categoryOptions = useMemo(() => {
+    const merged = new Set<string>();
+    products.forEach((p) => {
+      if (p.category) merged.add(p.category);
+    });
+    return ['All', ...Array.from(merged).sort((a, b) => a.localeCompare(b))];
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return products;
     return products.filter((p) => {
+      if (!categoriesMatch(p.category, selectedCategory)) return false;
+      if (!q) return true;
       const name = (p.name || '').toLowerCase();
       const sku = (p.sku || '').toLowerCase();
       const upc = (p.upc || '').toLowerCase();
       return name.includes(q) || sku.includes(q) || upc.includes(q);
     });
-  }, [products, searchQuery]);
+  }, [products, searchQuery, selectedCategory]);
+
+  const filterActive = selectedCategory !== 'All';
+  const hasActiveFilters = filterActive || searchQuery.trim().length > 0;
+
+  const headerBlockH = insets.top + heroH;
+  const emptyAreaMinH = Math.max(
+    u(280, sx),
+    screenH - headerBlockH - navInset - u(48, sx) - scrollLeadAfterChrome,
+  );
 
   const pairs = chunkPairs(filteredProducts);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (filterVisible) {
+        setFilterVisible(false);
+        return true;
+      }
       onBack();
       return true;
     });
     return () => sub.remove();
-  }, [onBack]);
+  }, [onBack, filterVisible]);
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
@@ -212,6 +239,7 @@ export function AllNewProductsFigmaScreen({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Filter products"
+                  onPress={() => setFilterVisible(true)}
                   style={{
                     width: filterW,
                     height: filterW,
@@ -221,6 +249,19 @@ export function AllNewProductsFigmaScreen({
                   }}
                 >
                   <InventoryFilterIcon width={filterW} height={filterW} />
+                  {filterActive ? (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: u(6, sx),
+                        right: u(6, sx),
+                        width: u(8, sx),
+                        height: u(8, sx),
+                        borderRadius: u(4, sx),
+                        backgroundColor: C.accentYellow,
+                      }}
+                    />
+                  ) : null}
                 </Pressable>
               </View>
             </View>
@@ -246,16 +287,19 @@ export function AllNewProductsFigmaScreen({
         keyboardShouldPersistTaps="handled"
       >
         {filteredProducts.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <Text style={[styles.emptyTitle, { fontSize: u(16, sx), lineHeight: u(24, sx) }]} {...androidNoFontPadding}>
-              {searchQuery.trim() ? 'No products match your search' : 'No new products available'}
-            </Text>
-            <Text style={[styles.emptySub, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(8, sx) }]} {...androidNoFontPadding}>
-              {searchQuery.trim()
-                ? 'Try a different name, SKU, or UPC.'
-                : 'Check back later for fresh additions to our catalog.'}
-            </Text>
-          </View>
+          <ProductListEmptyState
+            sx={sx}
+            minHeight={emptyAreaMinH}
+            variant={hasActiveFilters ? 'filtered' : 'empty'}
+            onClearFilters={
+              hasActiveFilters
+                ? () => {
+                  setSearchQuery('');
+                  setSelectedCategory('All');
+                }
+                : undefined
+            }
+          />
         ) : (
           pairs.map(({ first: a, second: b }) => (
             <View
@@ -304,6 +348,19 @@ export function AllNewProductsFigmaScreen({
           ))
         )}
       </ScrollView>
+
+      <FilterProductsModal
+        visible={filterVisible}
+        onRequestClose={() => setFilterVisible(false)}
+        categoryOptions={categoryOptions}
+        statusOptions={['All']}
+        appliedCategory={selectedCategory}
+        appliedStatus="All"
+        showStatusSection={false}
+        onApply={({ category }) => {
+          setSelectedCategory(category);
+        }}
+      />
     </View>
   );
 }
@@ -370,22 +427,5 @@ const styles = StyleSheet.create({
   pairRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-  },
-  emptyWrap: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-  },
-  emptyTitle: {
-    fontFamily: 'Parkinsans_600SemiBold',
-    color: C.primaryText,
-    textAlign: 'center',
-  },
-  emptySub: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: '#9f9e9e',
-    textAlign: 'center',
   },
 });

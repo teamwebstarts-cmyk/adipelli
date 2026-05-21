@@ -20,20 +20,7 @@ import {
 } from "react-native";
 import Alert from "../../utils/figmaAlert";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import {
-  Camera,
-  CheckCircle2,
-  ChevronDown,
-  Coffee,
-  Flame,
-  Gift,
-  History,
-  Scan,
-  Settings,
-  Sparkles,
-  Trophy,
-  TrendingUp,
-} from "lucide-react-native";
+import { CheckCircle2, ChevronDown } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
@@ -43,17 +30,24 @@ import {
   CoffeeStreakFigmaHeader,
   useCoffeeStreakHeaderMetrics,
 } from "./CoffeeStreakFigmaHeader";
-import { CoffeeStreakMiniStat } from "./CoffeeStreakMiniStat";
+import {
+  CsBuyAtShopIcon,
+  CsDay7ScanIcon,
+  CsHowItWorksIcon,
+  CsReceiptNamesIcon,
+  CsRunningIcon,
+  CsSaveIcon,
+  CsScanReceiptIcon,
+  CsScanReceiptIconBg,
+  CsSixDaysStraightIcon,
+} from "./coffeeStreakAssets";
 import {
   CS_FIGMA,
   CS_FIGMA_ASSETS,
-  CS_STAT_CARD_GAP_PT,
-  CS_STAT_CARD_H_PT,
-  CS_STAT_CARD_W_PT,
-  csCardShadow,
   csSharedStyles as shared,
   csU,
 } from "./coffeeStreakFigmaTheme";
+import { ProductDetailShadowCard } from "../Inventory/ProductDetailShadowCard";
 
 /** Space for bottom Scan + Activity bar (above safe area) */
 const BOTTOM_BAR_INNER_HEIGHT = 56;
@@ -73,12 +67,10 @@ export default function CoffeeStreakProgramScreen() {
   const { width: screenW } = useWindowDimensions();
   const { sx, headerBlockH, headerImgH, insetX, contentW } = useCoffeeStreakHeaderMetrics(
     screenW,
-    insets.top
+    insets.top,
+    { withStats: true }
   );
   const bodyGradH = screenW * (1040 / 428);
-  const statCardW = csU(CS_STAT_CARD_W_PT, sx);
-  const statCardH = csU(CS_STAT_CARD_H_PT, sx);
-  const statGap = csU(CS_STAT_CARD_GAP_PT, sx);
   const { store: authStore, isLoading: authLoading } = useAuth();
   const [dashboard, setDashboard] = useState<DashboardState>(null);
   const [loading, setLoading] = useState(true);
@@ -167,32 +159,29 @@ export default function CoffeeStreakProgramScreen() {
   const howItWorks = useMemo(
     () => [
       {
-        icon: Coffee,
         title: "Buy at your shop",
         desc: "Coffee or tea.",
-        color: "#92400E",
-        bg: "#FEF3C7",
+        Icon: CsBuyAtShopIcon,
+        iconSize: 37,
       },
       {
-        icon: Scan,
         title: "Scan receipt",
         desc: "In Find — once per day.",
-        color: "#0E7490",
-        bg: "#CFFAFE",
+        Icon: CsScanReceiptIcon,
+        IconBg: CsScanReceiptIconBg,
+        iconSize: 37,
       },
       {
-        icon: Flame,
         title: "6 days straight",
         desc: "Then a free drink unlocks.",
-        color: "#DC2626",
-        bg: "#FEE2E2",
+        Icon: CsSixDaysStraightIcon,
+        iconSize: 37,
       },
       {
-        icon: Gift,
         title: "Day 7: you scan them",
         desc: "They show a barcode — use Scan below.",
-        color: "#B45309",
-        bg: "#FEF3C7",
+        Icon: CsDay7ScanIcon,
+        iconSize: 37,
       },
     ],
     []
@@ -306,9 +295,19 @@ export default function CoffeeStreakProgramScreen() {
           screenW={screenW}
           sx={sx}
           insetX={insetX}
+          contentW={contentW}
           headerBlockH={headerBlockH}
           headerImgH={headerImgH}
           insetsTop={insets.top}
+          stats={{
+            active: 0,
+            redeemed: 0,
+            today: 0,
+            onActive: () => navigateHistory("active"),
+            onRewards: () => navigateHistory("rewards"),
+            onScans: () => navigateHistory("scans"),
+            disabled: true,
+          }}
         />
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color={CS_FIGMA.headerGreen} />
@@ -329,9 +328,19 @@ export default function CoffeeStreakProgramScreen() {
         screenW={screenW}
         sx={sx}
         insetX={insetX}
+        contentW={contentW}
         headerBlockH={headerBlockH}
         headerImgH={headerImgH}
         insetsTop={insets.top}
+        stats={{
+          active: stats.active ?? 0,
+          redeemed: stats.redeemed ?? 0,
+          today: stats.today ?? 0,
+          onActive: () => navigateHistory("active"),
+          onRewards: () => navigateHistory("rewards"),
+          onScans: () => navigateHistory("scans"),
+          disabled: isApprovalPending,
+        }}
       />
 
       <View style={styles.bodyWrap}>
@@ -343,375 +352,329 @@ export default function CoffeeStreakProgramScreen() {
           />
         </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingHorizontal: insetX,
-            paddingBottom: 36 + bottomBarReserve,
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={handleRefresh}
-            tintColor={CS_FIGMA.headerGreen}
-            colors={[CS_FIGMA.headerGreen]}
-          />
-        }
-      >
-        <View
-          style={[
-            styles.programCard,
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.content,
             {
-              width: contentW,
-              borderRadius: csU(10, sx),
-              padding: csU(16, sx),
+              paddingHorizontal: insetX,
+              paddingBottom: 36 + bottomBarReserve,
             },
-            csCardShadow(),
-            isStreakActive ? styles.programCardActive : styles.programCardInactive,
           ]}
-        >
-          <View style={styles.programCardTop}>
-            <View style={styles.programCardLeft}>
-              <View
-                style={[
-                  styles.programIconWrap,
-                  isStreakActive
-                    ? styles.programIconActive
-                    : styles.programIconInactive,
-                ]}
-              >
-                {isStreakActive ? (
-                  <Sparkles size={csU(20, sx)} color={CS_FIGMA.headerGreen} />
-                ) : (
-                  <Coffee size={csU(20, sx)} color={CS_FIGMA.hint} />
-                )}
-              </View>
-
-              <View style={styles.programTextWrap}>
-                <Text style={styles.programTitle}>
-                  {isStreakActive ? "Running" : "Paused"}
-                </Text>
-
-                <View style={styles.programStatusRow}>
-                  {isStreakActive && (
-                    <Animated.View
-                      style={[
-                        styles.liveDot,
-                        { transform: [{ scale: pulseAnim }] },
-                      ]}
-                    />
-                  )}
-                  <Text
-                    style={[
-                      styles.programStatusText,
-                      isStreakActive && styles.programStatusTextActive,
-                    ]}
-                    numberOfLines={2}
-                  >
-                    {isStreakActive
-                      ? "Listed in Find for customers."
-                      : "Not shown in Find. Turn on to start."}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {toggleLoading[storeId] ? (
-              <ActivityIndicator size="small" color={CS_FIGMA.headerGreen} />
-            ) : (
-              <Switch
-                value={isStreakActive}
-                onValueChange={(enabled) => handleToggle(storeId, enabled)}
-                disabled={isApprovalPending}
-                trackColor={{ false: CS_FIGMA.fieldBorder, true: "rgba(4, 193, 41, 0.45)" }}
-                thumbColor={isStreakActive ? CS_FIGMA.headerGreen : "#FFFFFF"}
-                ios_backgroundColor={CS_FIGMA.fieldBorder}
-                style={styles.programSwitch}
-              />
-            )}
-          </View>
-        </View>
-
-        {isApprovalPending ? (
-          <View
-            style={[
-              styles.pendingBanner,
-              {
-                width: contentW,
-                borderRadius: csU(10, sx),
-                marginTop: csU(4, sx),
-              },
-            ]}
-          >
-            <Text style={[styles.pendingBannerTitle, { fontSize: csU(13, sx) }]}>{approvalTitle}</Text>
-            <Text style={[styles.pendingBannerText, { fontSize: csU(12, sx) }]}>{approvalMessage}</Text>
-          </View>
-        ) : null}
-
-        <Text
-          style={[
-            shared.sectionKicker,
-            { fontSize: csU(16, sx), marginTop: csU(16, sx), marginBottom: csU(10, sx) },
-          ]}
-        >
-          Stats
-        </Text>
-
-        <View style={[styles.statsRow, { width: contentW, gap: statGap }]}>
-          <CoffeeStreakMiniStat
-            kind="active"
-            value={stats.active ?? 0}
-            label="Active streaks"
-            sx={sx}
-            width={statCardW}
-            height={statCardH}
-            onPress={() => navigateHistory("active")}
-          />
-          <CoffeeStreakMiniStat
-            kind="rewards"
-            value={stats.redeemed ?? 0}
-            label="Rewards"
-            sx={sx}
-            width={statCardW}
-            height={statCardH}
-            onPress={() => navigateHistory("rewards")}
-          />
-          <CoffeeStreakMiniStat
-            kind="scans"
-            value={stats.today ?? 0}
-            label="Scans today"
-            sx={sx}
-            width={statCardW}
-            height={statCardH}
-            onPress={() => navigateHistory("scans")}
-          />
-        </View>
-
-        <View
-          style={[
-            styles.howItWorksShell,
-            {
-              width: contentW,
-              borderRadius: csU(10, sx),
-              marginTop: csU(16, sx),
-            },
-            csCardShadow(),
-            expandedHowItWorks && styles.howItWorksShellExpanded,
-          ]}
-        >
-          <TouchableOpacity
-            style={styles.howItWorksCard}
-            onPress={toggleHowItWorks}
-            activeOpacity={0.88}
-          >
-            <View style={styles.howItWorksHeader}>
-              <View style={styles.howItWorksLeft}>
-                <View style={styles.sectionIconBadge}>
-                  <Sparkles size={16} color="#B45309" />
-                </View>
-                <View style={styles.howItWorksTitleBlock}>
-                  <Text style={styles.howItWorksTitle}>How it works</Text>
-                  <Text style={styles.howItWorksSubtext}>
-                    {expandedHowItWorks ? "Tap to close" : "Tap for steps"}
-                  </Text>
-                </View>
-              </View>
-
-              <Animated.View
-                style={{
-                  transform: [
-                    {
-                      rotate: howItWorksAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: ["0deg", "180deg"],
-                      }),
-                    },
-                  ],
-                }}
-              >
-                <ChevronDown size={18} color="#94A3B8" strokeWidth={2.2} />
-              </Animated.View>
-            </View>
-
-            {!expandedHowItWorks && (
-              <Text style={styles.howItWorksPreview} numberOfLines={2}>
-                Visit → scan receipt → 6 days → free drink
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          {expandedHowItWorks ? (
-            <View style={styles.howItWorksExpanded}>
-              {howItWorks.map((step, index) => {
-                const StepIcon = step.icon;
-                return (
-                  <View key={index} style={styles.howStep}>
-                    <View style={styles.howStepLeft}>
-                      <View
-                        style={[styles.howStepIcon, { backgroundColor: step.bg }]}
-                      >
-                        <StepIcon size={18} color={step.color} />
-                      </View>
-                      {index < howItWorks.length - 1 && (
-                        <View style={styles.howStepLine} />
-                      )}
-                    </View>
-
-                    <View style={styles.howStepContent}>
-                      <Text style={styles.howStepTitle}>{step.title}</Text>
-                      <Text style={styles.howStepDesc}>{step.desc}</Text>
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          ) : null}
-        </View>
-
-        {isStreakActive && (
-          <View
-            style={[
-              styles.aliasCard,
-              { width: contentW, borderRadius: csU(10, sx), marginTop: csU(16, sx) },
-              csCardShadow(0.35),
-            ]}
-          >
-            <TouchableOpacity
-              style={styles.aliasToggle}
-              onPress={toggleAliasConfig}
-              activeOpacity={0.82}
-            >
-              <View style={styles.aliasToggleLeft}>
-                <View style={styles.sectionIconBadgeGray}>
-                  <Settings size={15} color="#64748B" />
-                </View>
-                <View style={styles.aliasToggleTitleBlock}>
-                  <Text style={styles.aliasToggleText}>Receipt names</Text>
-                  <Text style={styles.aliasToggleSubtext}>
-                    Match printed receipts
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.aliasToggleRight}>
-                {(aliasDrafts[storeId] || "").trim().length > 0 && (
-                  <View style={styles.aliasConfiguredBadge}>
-                    <CheckCircle2 size={10} color="#166534" />
-                    <Text style={styles.aliasConfiguredText}>Configured</Text>
-                  </View>
-                )}
-                <ChevronDown
-                  size={16}
-                  color="#9CA3AF"
-                  style={
-                    showAliasConfig
-                      ? { transform: [{ rotate: "180deg" }] }
-                      : undefined
-                  }
-                />
-              </View>
-            </TouchableOpacity>
-
-            {showAliasConfig && (
-              <View style={styles.aliasContent}>
-                <Text style={styles.aliasHint}>
-                  Same names as on receipts. Separate with commas.
-                </Text>
-
-                <TextInput
-                  style={styles.aliasInput}
-                  value={aliasDrafts[storeId] || ""}
-                  onChangeText={(value) =>
-                    setAliasDrafts((current) => ({
-                      ...current,
-                      [storeId]: value,
-                    }))
-                  }
-                  placeholder="e.g. Joe's Cafe, JOES #104"
-                  placeholderTextColor="#94A3B8"
-                  autoCapitalize="words"
-                  multiline
-                />
-
-                <TouchableOpacity
-                  style={[
-                    styles.aliasSaveBtn,
-                    (configLoading[storeId] || isApprovalPending) &&
-                    styles.aliasSaveBtnDisabled,
-                  ]}
-                  onPress={() => handleSaveAliases(storeId)}
-                  disabled={configLoading[storeId] || isApprovalPending}
-                  activeOpacity={0.84}
-                >
-                  {configLoading[storeId] ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <CheckCircle2 size={15} color="#FFFFFF" />
-                      <Text style={styles.aliasSaveBtnText}>Save</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        )}
-
-        <Text style={[styles.footerText, { fontSize: csU(11, sx), marginTop: csU(12, sx) }]}>
-          Coffee Streak · FIND
-        </Text>
-      </ScrollView>
-
-      <View
-        style={[
-          styles.bottomActionBar,
-          {
-            paddingBottom: Math.max(csU(10, sx), insets.bottom),
-            paddingHorizontal: insetX,
-            gap: csU(12, sx),
-          },
-        ]}
-      >
-        <Pressable
-          style={({ pressed }) => [
-            styles.bottomActionPrimaryWrap,
-            { borderRadius: csU(10, sx), minHeight: csU(55, sx) },
-            isApprovalPending && styles.actionDisabled,
-            pressed && !isApprovalPending ? { opacity: 0.92 } : null,
-          ]}
-          onPress={() =>
-            isApprovalPending
-              ? Alert.alert(approvalTitle, approvalMessage)
-              : navigation.navigate("StreakRewardScanner")
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={CS_FIGMA.headerGreen}
+              colors={[CS_FIGMA.headerGreen]}
+            />
           }
         >
-          <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
-          <View style={styles.bottomActionPrimary}>
-            <Camera size={csU(20, sx)} color="#FFFFFF" strokeWidth={2.4} />
-            <Text style={[shared.ctaLabel, { fontSize: csU(16, sx) }]}>Scan reward</Text>
-          </View>
-        </Pressable>
-        <Pressable
-          style={({ pressed }) => [
-            styles.bottomActionSecondary,
+          <ProductDetailShadowCard
+            shadow="soft"
+            sx={sx}
+            style={{ width: contentW }}
+            surfaceStyle={[styles.programCardSurface, { padding: csU(16, sx) }]}
+          >
+            <View style={styles.programCardTop}>
+              <View style={styles.programCardLeft}>
+                <View style={styles.programIconWrap}>
+                  {isStreakActive ? (
+                    <CsRunningIcon width={csU(50, sx)} height={csU(50, sx)} />
+                  ) : (
+                    <CsBuyAtShopIcon width={csU(37, sx)} height={csU(37, sx)} />
+                  )}
+                </View>
+
+                <View style={styles.programTextWrap}>
+                  <Text style={styles.programTitle}>
+                    {isStreakActive ? "Running" : "Paused"}
+                  </Text>
+
+                  <View style={styles.programStatusRow}>
+                    {isStreakActive && (
+                      <Animated.View
+                        style={[
+                          styles.liveDot,
+                          { transform: [{ scale: pulseAnim }] },
+                        ]}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        styles.programStatusText,
+                        isStreakActive && styles.programStatusTextActive,
+                      ]}
+                      numberOfLines={2}
+                    >
+                      {isStreakActive
+                        ? "Listed in Find for customers."
+                        : "Not shown in Find. Turn on to start."}
+                    </Text>
+                  </View>
+                </View>
+              </View>
+
+              {toggleLoading[storeId] ? (
+                <ActivityIndicator size="small" color={CS_FIGMA.headerGreen} />
+              ) : (
+                <Switch
+                  value={isStreakActive}
+                  onValueChange={(enabled) => handleToggle(storeId, enabled)}
+                  disabled={isApprovalPending}
+                  trackColor={{ false: CS_FIGMA.fieldBorder, true: "rgba(4, 193, 41, 0.45)" }}
+                  thumbColor={isStreakActive ? CS_FIGMA.headerGreen : "#FFFFFF"}
+                  ios_backgroundColor={CS_FIGMA.fieldBorder}
+                  style={styles.programSwitch}
+                />
+              )}
+            </View>
+          </ProductDetailShadowCard>
+
+          {isApprovalPending ? (
+            <View
+              style={[
+                styles.pendingBanner,
+                {
+                  width: contentW,
+                  borderRadius: csU(10, sx),
+                  marginTop: csU(4, sx),
+                },
+              ]}
+            >
+              <Text style={[styles.pendingBannerTitle, { fontSize: csU(13, sx) }]}>{approvalTitle}</Text>
+              <Text style={[styles.pendingBannerText, { fontSize: csU(12, sx) }]}>{approvalMessage}</Text>
+            </View>
+          ) : null}
+
+          <ProductDetailShadowCard
+            shadow="soft"
+            sx={sx}
+            style={{ width: contentW, marginTop: csU(16, sx) }}
+            surfaceStyle={{ overflow: "hidden" }}
+          >
+            <TouchableOpacity
+              style={styles.howItWorksCard}
+              onPress={toggleHowItWorks}
+              activeOpacity={0.88}
+            >
+              <View style={styles.howItWorksHeader}>
+                <View style={styles.howItWorksLeft}>
+                  <CsHowItWorksIcon
+                    width={csU(45, sx)}
+                    height={csU(45, sx)}
+                    style={{ marginRight: csU(12, sx) }}
+                  />
+                  <View style={styles.howItWorksTitleBlock}>
+                    <Text style={styles.howItWorksTitle}>How it works</Text>
+                    <Text style={styles.howItWorksSubtext}>
+                      {expandedHowItWorks ? "Tap to close" : "Tap for steps"}
+                    </Text>
+                  </View>
+                </View>
+
+                <Animated.View
+                  style={{
+                    transform: [
+                      {
+                        rotate: howItWorksAnim.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ["0deg", "180deg"],
+                        }),
+                      },
+                    ],
+                  }}
+                >
+                  <ChevronDown size={18} color="#94A3B8" strokeWidth={2.2} />
+                </Animated.View>
+              </View>
+
+              {!expandedHowItWorks && (
+                <Text style={styles.howItWorksPreview} numberOfLines={2}>
+                  Visit → scan receipt → 6 days → free drink
+                </Text>
+              )}
+            </TouchableOpacity>
+
+            {expandedHowItWorks ? (
+              <View style={styles.howItWorksExpanded}>
+                {howItWorks.map((step, index) => {
+                  const StepIcon = step.Icon;
+                  const StepIconBg = "IconBg" in step ? step.IconBg : undefined;
+                  const stepIconSize = csU(step.iconSize, sx);
+                  return (
+                    <View key={index} style={styles.howStep}>
+                      <View style={styles.howStepLeft}>
+                        <View style={[styles.howStepIcon, { width: stepIconSize, height: stepIconSize }]}>
+                          {StepIconBg ? (
+                            <>
+                              <StepIconBg width={stepIconSize} height={stepIconSize} />
+                              <View style={styles.howStepIconOverlay}>
+                                <StepIcon width={csU(17, sx)} height={csU(16, sx)} />
+                              </View>
+                            </>
+                          ) : (
+                            <StepIcon width={stepIconSize} height={stepIconSize} />
+                          )}
+                        </View>
+                        {index < howItWorks.length - 1 && (
+                          <View style={styles.howStepLine} />
+                        )}
+                      </View>
+
+                      <View style={styles.howStepContent}>
+                        <Text style={styles.howStepTitle}>{step.title}</Text>
+                        <Text style={styles.howStepDesc}>{step.desc}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+          </ProductDetailShadowCard>
+
+          {isStreakActive && (
+            <ProductDetailShadowCard
+              shadow="soft"
+              sx={sx}
+              style={{ width: contentW, marginTop: csU(16, sx) }}
+              surfaceStyle={{ overflow: "hidden" }}
+            >
+              <TouchableOpacity
+                style={styles.receiptNamesCard}
+                onPress={toggleAliasConfig}
+                activeOpacity={0.82}
+              >
+                <View style={styles.howItWorksHeader}>
+                  <View style={styles.howItWorksLeft}>
+                    <CsReceiptNamesIcon
+                      width={csU(45, sx)}
+                      height={csU(45, sx)}
+                      style={{ marginRight: csU(12, sx) }}
+                    />
+                    <View style={styles.howItWorksTitleBlock}>
+                      <Text style={styles.howItWorksTitle}>Receipt names</Text>
+                      <Text style={styles.howItWorksSubtext}>
+                        Match printed receipts
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.aliasToggleRight}>
+                    {(aliasDrafts[storeId] || "").trim().length > 0 && (
+                      <View style={styles.aliasConfiguredBadge}>
+                        <CheckCircle2 size={10} color="#166534" />
+                        <Text style={styles.aliasConfiguredText}>Configured</Text>
+                      </View>
+                    )}
+                    <ChevronDown
+                      size={16}
+                      color="#9CA3AF"
+                      style={
+                        showAliasConfig
+                          ? { transform: [{ rotate: "180deg" }] }
+                          : undefined
+                      }
+                    />
+                  </View>
+                </View>
+              </TouchableOpacity>
+
+              {showAliasConfig && (
+                <View style={styles.aliasContent}>
+                  <Text style={styles.aliasHint}>
+                    Same names as on receipts. Separate with commas.
+                  </Text>
+
+                  <TextInput
+                    style={styles.aliasInput}
+                    value={aliasDrafts[storeId] || ""}
+                    onChangeText={(value) =>
+                      setAliasDrafts((current) => ({
+                        ...current,
+                        [storeId]: value,
+                      }))
+                    }
+                    placeholder="e.g. Joe's Cafe, JOES #104"
+                    placeholderTextColor="#94A3B8"
+                    autoCapitalize="words"
+                    multiline
+                  />
+
+                  <TouchableOpacity
+                    style={[
+                      styles.aliasSaveBtn,
+                      (configLoading[storeId] || isApprovalPending) &&
+                      styles.aliasSaveBtnDisabled,
+                    ]}
+                    onPress={() => handleSaveAliases(storeId)}
+                    disabled={configLoading[storeId] || isApprovalPending}
+                    activeOpacity={0.84}
+                  >
+                    {configLoading[storeId] ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <CsSaveIcon width={csU(19, sx)} height={csU(15, sx)} />
+                        <Text style={styles.aliasSaveBtnText}>Save</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+            </ProductDetailShadowCard>
+          )}
+
+          <Text style={[styles.footerText, { fontSize: csU(11, sx), marginTop: csU(12, sx) }]}>
+            Coffee Streak · FIND
+          </Text>
+        </ScrollView>
+
+        <View
+          style={[
+            styles.bottomActionBar,
             {
-              borderRadius: csU(10, sx),
-              minHeight: csU(55, sx),
-              borderColor: CS_FIGMA.fieldBorder,
+              paddingBottom: Math.max(csU(10, sx), insets.bottom),
+              paddingHorizontal: insetX,
+              gap: csU(12, sx),
             },
-            isApprovalPending && styles.actionDisabled,
-            pressed && !isApprovalPending ? { opacity: 0.92 } : null,
           ]}
-          onPress={() => navigateHistory("active")}
         >
-          <History size={csU(20, sx)} color={CS_FIGMA.headerGreen} strokeWidth={2.2} />
-          <Text style={[shared.secondaryCtaLabel, { fontSize: csU(16, sx) }]}>Activity</Text>
-        </Pressable>
-      </View>
+          <Pressable
+            style={({ pressed }) => [
+              styles.bottomActionSecondary,
+              {
+                borderRadius: csU(10, sx),
+                minHeight: csU(55, sx),
+                borderColor: CS_FIGMA.fieldBorder,
+              },
+              isApprovalPending && styles.actionDisabled,
+              pressed && !isApprovalPending ? { opacity: 0.92 } : null,
+            ]}
+            onPress={() => navigateHistory("active")}
+          >
+            <Text style={[shared.secondaryCtaLabel, { fontSize: csU(16, sx) }]}>Activity</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [
+              styles.bottomActionPrimaryWrap,
+              { borderRadius: csU(10, sx), minHeight: csU(55, sx) },
+              isApprovalPending && styles.actionDisabled,
+              pressed && !isApprovalPending ? { opacity: 0.92 } : null,
+            ]}
+            onPress={() =>
+              isApprovalPending
+                ? Alert.alert(approvalTitle, approvalMessage)
+                : navigation.navigate("StreakRewardScanner")
+            }
+          >
+            <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+            <View style={styles.bottomActionPrimary}>
+              <Text style={[shared.ctaLabel, { fontSize: csU(16, sx) }]}>Scan reward</Text>
+            </View>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -780,18 +743,8 @@ const styles = StyleSheet.create({
     borderColor: "#E2E8F0",
   },
 
-  programCard: {
-    borderWidth: 1,
-    overflow: "hidden",
+  programCardSurface: {
     backgroundColor: "#FFFFFF",
-  },
-  programCardActive: {
-    backgroundColor: CS_FIGMA.programActiveBg,
-    borderColor: CS_FIGMA.programActiveBorder,
-  },
-  programCardInactive: {
-    backgroundColor: "#FFFFFF",
-    borderColor: CS_FIGMA.fieldBorder,
   },
   programCardTop: {
     flexDirection: "row",
@@ -808,22 +761,9 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   programIconWrap: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 14,
-  },
-  programIconActive: {
-    backgroundColor: CS_FIGMA.livePill,
-    borderWidth: 1,
-    borderColor: CS_FIGMA.programActiveBorder,
-  },
-  programIconInactive: {
-    backgroundColor: "rgba(243, 255, 245, 0.5)",
-    borderWidth: 1,
-    borderColor: CS_FIGMA.fieldBorder,
   },
   programTextWrap: {
     flex: 1,
@@ -860,24 +800,17 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
 
-  statsRow: {
-    flexDirection: "row",
-    alignSelf: "center",
-  },
-  howItWorksShell: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: CS_FIGMA.cardBorder,
-    overflow: "hidden",
-  },
-  howItWorksShellExpanded: {
-    shadowOpacity: 0.09,
-    shadowRadius: 22,
-  },
   howItWorksCard: {
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 14,
+    paddingTop: 18,
+    paddingBottom: 18,
+    minHeight: 88,
+  },
+  receiptNamesCard: {
+    paddingHorizontal: 16,
+    paddingTop: 18,
+    paddingBottom: 18,
+    minHeight: 88,
   },
   howItWorksHeader: {
     flexDirection: "row",
@@ -931,9 +864,12 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   howStepIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  howStepIconOverlay: {
+    ...StyleSheet.absoluteFillObject,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -961,40 +897,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  aliasCard: {
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: CS_FIGMA.cardBorder,
-    overflow: "hidden",
-  },
-  aliasToggle: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: 16,
-  },
-  aliasToggleLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    flex: 1,
-    minWidth: 0,
-    marginRight: 12,
-  },
-  aliasToggleTitleBlock: {
-    flex: 1,
-    minWidth: 0,
-  },
-  aliasToggleText: {
-    fontFamily: "Parkinsans_600SemiBold",
-    fontSize: 15,
-    color: CS_FIGMA.primaryText,
-  },
-  aliasToggleSubtext: {
-    marginTop: 3,
-    fontFamily: "Parkinsans_400Regular",
-    fontSize: 12,
-    color: CS_FIGMA.hint,
-  },
   aliasToggleRight: {
     flexDirection: "row",
     alignItems: "center",
@@ -1049,7 +951,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexDirection: "row",
     gap: 7,
-    alignSelf: "flex-start",
+    alignSelf: "flex-end",
     overflow: "hidden",
   },
   aliasSaveBtnDisabled: {
@@ -1077,10 +979,8 @@ const styles = StyleSheet.create({
   },
   bottomActionPrimary: {
     flex: 1,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
     paddingVertical: 14,
   },
   bottomActionSecondary: {

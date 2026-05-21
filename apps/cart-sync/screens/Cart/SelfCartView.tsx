@@ -791,7 +791,7 @@ export default function SelfCartView({
       {/* FAB — Figma Self Cart 101:11456: #083B30→#FFC508 gradient, inner rim, white cart (not Inventory +). */}
       {cartBadgeCount > 0 && (
         <View
-          style={[styles.fabWrap, { bottom: u(8, sx) + navInset, right: u(35, sx) }]}
+          style={[styles.fabWrap, { bottom: insets.bottom + u(138, sx), right: u(12, sx) }]}
           pointerEvents="box-none"
         >
           <Pressable

@@ -27,6 +27,8 @@ import { IPurchase, PaymentType, PurchaseStatus } from '@adipeli/shared-types/sr
 import { useAuth } from '../../hooks/useAuth';
 import { AlertCircle, Store, ArrowRight, Clock } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
+import { PurchaseHistoryListSkeleton } from '../../components/SkeletonLoader';
+import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import Alert from '../../utils/figmaAlert';
 import { Skeleton } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -280,6 +282,8 @@ export default function PurchaseHistory() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+
+  const showPurchaseHistorySkeleton = useInitialSkeleton(isLoading, purchases.length > 0);
 
   // Fetch purchases from backend
   const fetchPurchases = useCallback(async (isRefresh: boolean = false, isInitial: boolean = false) => {
@@ -1265,39 +1269,8 @@ export default function PurchaseHistory() {
           </View>
         )}
 
-        {isLoading && purchases.length === 0 ? (
-          <View style={{ paddingHorizontal: insetX, paddingBottom: phU(24, sx) }}>
-            {[1, 2, 3, 4].map((i) => (
-              <View
-                key={i}
-                style={[
-                  {
-                    marginBottom: phU(16, sx),
-                    width: contentW,
-                    alignSelf: 'center',
-                    backgroundColor: '#ffffff',
-                    borderRadius: phU(10, sx),
-                    borderWidth: 1,
-                    borderColor: PH.cardBorder,
-                    padding: phU(12, sx),
-                  },
-                  phCardShadow(),
-                ]}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-                  <Skeleton width={phU(45, sx)} height={phU(45, sx)} borderRadius={phU(10, sx)} />
-                  <View style={{ flex: 1, marginLeft: phU(10, sx) }}>
-                    <Skeleton width={100} height={16} borderRadius={4} />
-                    <View style={{ flexDirection: 'row', marginTop: 8, gap: 8 }}>
-                      <Skeleton width={72} height={12} borderRadius={4} />
-                      <Skeleton width={48} height={12} borderRadius={4} />
-                    </View>
-                  </View>
-                  <Skeleton width={phU(35, sx)} height={phU(35, sx)} borderRadius={phU(8, sx)} />
-                </View>
-              </View>
-            ))}
-          </View>
+        {showPurchaseHistorySkeleton ? (
+          <PurchaseHistoryListSkeleton contentW={contentW} padX={insetX} sx={sx} />
         ) : filteredPurchases.length === 0 ? (
           <FigmaListEmptyState
             sx={sx}

@@ -70,7 +70,8 @@ import ManageStoreSetupCompleteScreen from "./ManageStoreSetupCompleteScreen";
 import AddStoreManagerModal from "./AddStoreManagerModal";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFeedback } from "../../components/FeedbackSystem";
-import { Skeleton, SkeletonCard } from "../../components/SkeletonLoader";
+import { StoreSetupAuthSkeleton } from "../../components/SkeletonLoader";
+import { useInitialSkeleton } from "../../hooks/useInitialSkeleton";
 import { handleError } from "../../utils/errorHandler";
 import { ModalDimmedBackdrop } from "../../components/ModalDimmedBackdrop";
 
@@ -210,6 +211,7 @@ const STORE_SETUP_STEP_KEY = '@store_setup_current_step';
 const StoreSetupWizard = () => {
   const { user, store: existingStore, isLoading: authLoading, refreshAuthInfo } = useAuth();
   const feedback = useFeedback();
+  const showStoreSetupAuthSkeleton = useInitialSkeleton(authLoading, Boolean(user));
 
   const [currentStep, setCurrentStep] = useState(1);
   const [isEditingExistingStore, setIsEditingExistingStore] = useState(false);
@@ -2295,23 +2297,8 @@ const StoreSetupWizard = () => {
               Keyboard.dismiss();
             }}
           >
-            {authLoading ? (
-              <View style={{ paddingHorizontal: 20, paddingTop: 24 }}>
-                <Skeleton width={100} height={16} borderRadius={4} style={{ marginBottom: 16 }} />
-                <SkeletonCard style={{ padding: 16, marginBottom: 12 }}>
-                  <Skeleton width={80} height={14} borderRadius={4} />
-                  <Skeleton width="100%" height={48} borderRadius={8} style={{ marginTop: 8 }} />
-                </SkeletonCard>
-                <SkeletonCard style={{ padding: 16, marginBottom: 12 }}>
-                  <Skeleton width={60} height={14} borderRadius={4} />
-                  <Skeleton width="100%" height={48} borderRadius={8} style={{ marginTop: 8 }} />
-                </SkeletonCard>
-                <Skeleton width={120} height={16} borderRadius={4} style={{ marginTop: 24, marginBottom: 12 }} />
-                <SkeletonCard style={{ padding: 16 }}>
-                  <Skeleton width={70} height={14} borderRadius={4} />
-                  <Skeleton width="100%" height={80} borderRadius={8} style={{ marginTop: 8 }} />
-                </SkeletonCard>
-              </View>
+            {showStoreSetupAuthSkeleton ? (
+              <StoreSetupAuthSkeleton padX={20} />
             ) : (
               <>
                 <View style={[figmaStyles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -10,10 +10,9 @@ import {
   ActivityIndicator,
   Platform,
   Image,
-  Keyboard,
-  LayoutAnimation,
-  useWindowDimensions,
+  KeyboardAvoidingView,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,28 +20,28 @@ import { issueService } from '../../services';
 import type { IIssue } from '@adipeli/shared-types/src/issue';
 import { useFeedback } from '../FeedbackSystem';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
+import { FigmaPrimaryButtonFill } from '../FigmaPrimaryButtonFill';
 import {
-  REPORT_ISSUE_ASSETS,
   ReportIssueEmptyIcon,
-  ReportIssueFlagIcon,
-  SupportChatIcon,
 } from '../ReportIssue/reportIssueAssets';
 import {
   REPORT_ISSUE_FIGMA_W,
   REPORT_ISSUE_P as P,
   REPORT_ISSUE_STATUS as STATUS_CONFIG,
   formatIssueDate,
+  formatIssueMessageCount,
   reportIssueCardShadow,
-  reportIssueStyles as sharedStyles,
   reportIssueU as u,
 } from '../ReportIssue/reportIssueShared';
+import { ProductDetailShadowCard } from '../../screens/Inventory/ProductDetailShadowCard';
 import {
   MODAL_SHEET_EDGE_INSET_PT,
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
+  useStableModalLayout,
 } from '../../screens/constants/modalSheetLayout';
 
-/** Figma 101:15208 — empty · 338:1620 — with issues. Chat is screen 338:2289 (`SupportChat`). */
+/** Figma 101:15208 — empty · 338:1620 — with issues · 338:1896/1927/1991 — card states. Chat: 338:2289 (`SupportChat`), 420:974 (admin/web). */
 
 export interface ReportIssueModalProps {
   visible: boolean;
@@ -62,9 +61,11 @@ export function ReportIssueModal({
   entityTitle,
 }: ReportIssueModalProps) {
   const feedback = useFeedback();
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useStableModalLayout(visible);
   const insets = useSafeAreaInsets();
   const sx = screenW / REPORT_ISSUE_FIGMA_W;
+  const scrollRef = useRef<ScrollView>(null);
+  const formScrollY = useRef(0);
 
   const sheetW = Math.min(u(MODAL_SHEET_MAX_WIDTH_PT, sx), screenW - u(MODAL_SHEET_EDGE_INSET_PT, sx) * 2);
   const insetX = u(MODAL_SHEET_INNER_PAD_PT, sx);
@@ -74,32 +75,22 @@ export function ReportIssueModal({
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [newDescription, setNewDescription] = useState('');
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const hasIssues = issues.length > 0;
   const isEmptyList = !loading && !hasIssues;
-  const sheetH = isEmptyList
+  const sheetMaxH = isEmptyList
     ? Math.min(screenH * 0.82, Math.max(u(520, sx), screenH * 0.64))
     : Math.min(screenH * 0.9, Math.max(u(620, sx), screenH * 0.74));
+  const scrollBottomPad = Math.max(insets.bottom, u(12, sx)) + u(8, sx);
 
-  useEffect(() => {
-    if (!visible) return;
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (e) => {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setKeyboardHeight(e.endCoordinates.height);
+  const focusDescriptionInput = useCallback(() => {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, formScrollY.current - u(12, sx)),
+        animated: true,
+      });
     });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-      setKeyboardHeight(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-      setKeyboardHeight(0);
-    };
-  }, [visible]);
+  }, [sx]);
 
   const fetchIssues = useCallback(async () => {
     if (!visible || !entityId) return;
@@ -150,208 +141,226 @@ export function ReportIssueModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={[styles.modalRoot, keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null]}>
+      <View style={styles.modalRoot}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
-        <View style={styles.sheetOuter} pointerEvents="box-none">
-          <LinearGradient
-            colors={[P.sheetBgBottom, P.sheetBgTop]}
-            locations={[0, 0.87]}
-            style={[
-              styles.sheet,
-              {
-                width: sheetW,
-                height: sheetH,
-                borderTopLeftRadius: u(20, sx),
-                borderTopRightRadius: u(20, sx),
-                paddingBottom: insets.bottom,
-              },
-            ]}
-          >
-            <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
-              <View style={[styles.handleBar, { width: u(60, sx), height: u(5, sx), borderRadius: u(100, sx) }]} />
-            </View>
-
-            <View style={{ paddingHorizontal: insetX, paddingTop: u(8, sx) }}>
-              <Text
-                style={[styles.sheetTitle, { fontSize: u(22, sx), lineHeight: u(33, sx) }]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                Report An Issue
-              </Text>
-              <Text
-                style={[styles.sheetSubtitle, { fontSize: u(15, sx), lineHeight: u(20, sx), marginTop: u(6, sx) }]}
-                numberOfLines={2}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                {entityTitle ?? 'Tell us what went wrong with this product'}
-              </Text>
-            </View>
-
-            <ScrollView
-              style={{ flex: 1, alignSelf: 'stretch' }}
-              contentContainerStyle={{
-                paddingHorizontal: insetX,
-                paddingTop: u(16, sx),
-                paddingBottom: u(20, sx),
-              }}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
+        <KeyboardAvoidingView
+          style={styles.sheetAvoid}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+          pointerEvents="box-none"
+        >
+          <View style={styles.sheetOuter} pointerEvents="box-none">
+            <LinearGradient
+              colors={[P.sheetBgBottom, P.sheetBgTop]}
+              locations={[0, 0.87]}
+              style={[
+                styles.sheet,
+                {
+                  width: sheetW,
+                  maxHeight: sheetMaxH,
+                  borderTopLeftRadius: u(20, sx),
+                  borderTopRightRadius: u(20, sx),
+                },
+              ]}
             >
-              <View style={[styles.formCard, { width: contentW, borderRadius: u(10, sx), padding: u(16, sx) }, reportIssueCardShadow()]}>
-                <View style={styles.cardTitleRow}>
-                  <View style={[styles.cardTitleIconWell, { width: u(32, sx), height: u(32, sx), borderRadius: u(8, sx) }]}>
-                    <ReportIssueFlagIcon width={u(16, sx)} height={u(21, sx)} />
-                  </View>
-                  <Text style={[styles.cardTitle, { fontSize: u(16, sx), lineHeight: u(28, sx), marginLeft: u(10, sx) }]}>
-                    Describe The Issue
-                  </Text>
-                </View>
-                <Text style={[styles.cardHint, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(8, sx) }]}>
-                  Our support team will respond as soon as possible
-                </Text>
-                <TextInput
-                  style={[
-                    styles.descInput,
-                    {
-                      marginTop: u(12, sx),
-                      minHeight: u(100, sx),
-                      borderRadius: u(10, sx),
-                      padding: u(12, sx),
-                      fontSize: u(14, sx),
-                    },
-                  ]}
-                  placeholder="What's wrong? Be as specific as possible..."
-                  placeholderTextColor={P.placeholder}
-                  value={newDescription}
-                  onChangeText={setNewDescription}
-                  multiline
-                  numberOfLines={4}
-                  maxLength={500}
-                  editable={!submitting}
-                  textAlignVertical="top"
-                />
-                <View style={[styles.inputFooter, { marginTop: u(10, sx) }]}>
-                  <Text style={[styles.charCount, { fontSize: u(12, sx) }]}>{newDescription.length}/500</Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Submit issue"
-                  disabled={submitting || !newDescription.trim()}
-                  onPress={handleCreateIssue}
-                  style={[
-                    styles.submitBtn,
-                    {
-                      width: '100%',
-                      height: u(55, sx),
-                      borderRadius: u(10, sx),
-                      marginTop: u(14, sx),
-                      opacity: submitting || !newDescription.trim() ? 0.55 : 1,
-                    },
-                  ]}
-                >
-                  <Image source={REPORT_ISSUE_ASSETS.ctaBg} style={StyleSheet.absoluteFillObject} resizeMode="stretch" />
-                  {submitting ? (
-                    <ActivityIndicator size="small" color="#ffffff" />
-                  ) : (
-                    <Text style={[styles.submitBtnText, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>SUBMIT</Text>
-                  )}
-                </Pressable>
-              </View>
-
-              <Text
-                style={[
-                  styles.sectionKicker,
-                  { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(20, sx), marginBottom: u(10, sx) },
-                ]}
+              <ScrollView
+                ref={scrollRef}
+                style={styles.sheetScroll}
+                contentContainerStyle={{
+                  paddingHorizontal: insetX,
+                  paddingBottom: scrollBottomPad,
+                  flexGrow: 1,
+                }}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+                nestedScrollEnabled={Platform.OS === 'android'}
+                bounces={false}
               >
-                Your Reported Issues
-              </Text>
-
-              {loading ? (
-                <View style={styles.centered}>
-                  <ActivityIndicator size="large" color={P.green} />
-                  <Text style={[styles.loadingText, { fontSize: u(14, sx), marginTop: u(8, sx) }]}>Loading issues...</Text>
+                <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
+                  <View style={[styles.handleBar, { width: u(60, sx), height: u(5, sx), borderRadius: u(100, sx) }]} />
                 </View>
-              ) : isEmptyList ? (
-                <View
-                  style={[styles.emptyCard, { width: contentW, borderRadius: u(10, sx), paddingVertical: u(32, sx) }, reportIssueCardShadow()]}
-                >
-                  <View style={[styles.emptyIconWell, { width: u(72, sx), height: u(72, sx) }]}>
-                    <ReportIssueEmptyIcon width={u(56, sx)} height={u(56, sx)} />
-                  </View>
-                  <Text style={[styles.emptyTitle, { fontSize: u(16, sx), marginTop: u(12, sx) }]}>All Clear!</Text>
+
+                <View style={{ paddingTop: u(8, sx), alignItems: 'center' }}>
                   <Text
-                    style={[
-                      styles.emptySubtitle,
-                      { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(6, sx), paddingHorizontal: u(16, sx) },
-                    ]}
+                    style={[styles.sheetTitle, { fontSize: u(22, sx), lineHeight: u(33, sx) }]}
+                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                   >
-                    No issues reported for this product yet
+                    Report An Issue
+                  </Text>
+                  <Text
+                    style={[styles.sheetSubtitle, { fontSize: u(15, sx), lineHeight: u(20, sx), marginTop: u(6, sx) }]}
+                    numberOfLines={2}
+                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                  >
+                    {entityTitle ?? 'Tell us what went wrong with this product'}
                   </Text>
                 </View>
-              ) : (
-                issues.map((issue) => {
-                  const cfg = STATUS_CONFIG[issue.status];
-                  return (
-                    <Pressable
-                      key={issue._id}
-                      accessibilityRole="button"
-                      onPress={() => openChat(issue)}
+
+                <View
+                  onLayout={(e) => {
+                    formScrollY.current = e.nativeEvent.layout.y;
+                  }}
+                >
+                  <ProductDetailShadowCard
+                    shadow="block"
+                    sx={sx}
+                    style={{ width: contentW, marginTop: u(16, sx) }}
+                    surfaceStyle={{ padding: u(16, sx) }}
+                  >
+                    <Text style={[styles.cardTitle, { fontSize: u(16, sx), lineHeight: u(24, sx) }]}>
+                      Describe The Issue
+                    </Text>
+                    <Text style={[styles.cardHint, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(6, sx) }]}>
+                      Our support team will respond as soon as possible
+                    </Text>
+                    <Text style={[styles.fieldLabel, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(14, sx) }]}>
+                      Description
+                    </Text>
+                    <TextInput
                       style={[
-                        styles.issueCard,
-                        { width: contentW, borderRadius: u(10, sx), marginBottom: u(10, sx) },
-                        reportIssueCardShadow(),
+                        styles.descInput,
+                        {
+                          marginTop: u(8, sx),
+                          minHeight: u(100, sx),
+                          borderRadius: u(10, sx),
+                          padding: u(12, sx),
+                          fontSize: u(14, sx),
+                          lineHeight: u(20, sx),
+                        },
+                      ]}
+                      placeholder="What's wrong? Be as specific as possible..."
+                      placeholderTextColor={P.placeholder}
+                      value={newDescription}
+                      onChangeText={setNewDescription}
+                      onFocus={focusDescriptionInput}
+                      multiline
+                      numberOfLines={4}
+                      maxLength={500}
+                      editable={!submitting}
+                      textAlignVertical="top"
+                    />
+                    <Text style={[styles.charCount, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>
+                      {newDescription.length}/500
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Submit issue"
+                      disabled={submitting || !newDescription.trim()}
+                      onPress={handleCreateIssue}
+                      style={[
+                        styles.submitBtn,
+                        {
+                          alignSelf: 'flex-end',
+                          minWidth: u(170, sx),
+                          height: u(55, sx),
+                          borderRadius: u(10, sx),
+                          marginTop: u(12, sx),
+                          paddingHorizontal: u(20, sx),
+                          opacity: submitting || !newDescription.trim() ? 0.55 : 1,
+                        },
                       ]}
                     >
-                      <View style={[styles.issueStrip, { backgroundColor: cfg.strip, width: u(4, sx) }]} />
-                      <View style={{ flex: 1, padding: u(14, sx) }}>
-                        <View style={styles.issueCardTop}>
-                          <View
-                            style={[
-                              sharedStyles.statusPill,
-                              { backgroundColor: cfg.bg, paddingHorizontal: u(10, sx), paddingVertical: u(4, sx) },
-                            ]}
-                          >
-                            <View style={[sharedStyles.statusDot, { backgroundColor: cfg.strip }]} />
-                            <Text style={[sharedStyles.statusPillText, { color: cfg.color, fontSize: u(12, sx) }]}>
-                              {cfg.label}
-                            </Text>
-                          </View>
-                          <Text style={[styles.issueDate, { fontSize: u(12, sx) }]}>{formatIssueDate(issue.createdAt)}</Text>
+                      <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+                      {submitting ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <Text style={[styles.submitBtnText, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>
+                          SUBMIT ISSUE
+                        </Text>
+                      )}
+                    </Pressable>
+                  </ProductDetailShadowCard>
+                </View>
+
+                <Text
+                  style={[
+                    styles.sectionKicker,
+                    { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(20, sx), marginBottom: u(10, sx) },
+                  ]}
+                >
+                  Your Reported Issues
+                </Text>
+
+                {loading ? (
+                  <View style={styles.centered}>
+                    <ActivityIndicator size="large" color={P.green} />
+                    <Text style={[styles.loadingText, { fontSize: u(14, sx), marginTop: u(8, sx) }]}>Loading issues...</Text>
+                  </View>
+                ) : isEmptyList ? (
+                  <View
+                    style={[styles.emptyCard, { width: contentW, borderRadius: u(10, sx), paddingVertical: u(32, sx) }, reportIssueCardShadow()]}
+                  >
+                    <View style={[styles.emptyIconWell, { width: u(72, sx), height: u(72, sx) }]}>
+                      <ReportIssueEmptyIcon width={u(56, sx)} height={u(56, sx)} />
+                    </View>
+                    <Text style={[styles.emptyTitle, { fontSize: u(16, sx), marginTop: u(12, sx) }]}>All Clear!</Text>
+                    <Text
+                      style={[
+                        styles.emptySubtitle,
+                        { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(6, sx), paddingHorizontal: u(16, sx) },
+                      ]}
+                    >
+                      No issues reported for this product yet
+                    </Text>
+                  </View>
+                ) : (
+                  issues.map((issue) => {
+                    const cfg = STATUS_CONFIG[issue.status];
+                    return (
+                      <Pressable
+                        key={issue._id}
+                        accessibilityRole="button"
+                        onPress={() => openChat(issue)}
+                        style={[
+                          styles.issueCard,
+                          { width: contentW, borderRadius: u(10, sx), marginBottom: u(10, sx), padding: u(14, sx) },
+                          reportIssueCardShadow(),
+                        ]}
+                      >
+                        <View style={styles.issueStatusRow}>
+                          <Ionicons
+                            name="time-outline"
+                            size={Math.round(u(14, sx))}
+                            color={cfg.color}
+                          />
+                          <Text style={[styles.issueStatusText, { color: cfg.color, fontSize: u(13, sx), marginLeft: u(6, sx) }]}>
+                            {cfg.label}
+                          </Text>
                         </View>
                         <Text
-                          style={[styles.issuePreview, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(8, sx) }]}
+                          style={[styles.issueTitle, { fontSize: u(15, sx), lineHeight: u(22, sx), marginTop: u(10, sx) }]}
                           numberOfLines={2}
                         >
                           {issue.description}
                         </Text>
-                        <View style={[styles.issueCardFooter, { marginTop: u(10, sx) }]}>
-                          <View style={styles.viewChatRow}>
-                            <SupportChatIcon width={u(18, sx)} height={u(18, sx)} />
-                            <Text style={[styles.viewChatText, { fontSize: u(13, sx), marginLeft: u(8, sx) }]}>
-                              View Chat
-                              {(issue.comments?.length ?? 0) > 0 ? ` · ${issue.comments!.length}` : ''}
+                        <View style={[styles.issueCardFooter, { marginTop: u(12, sx) }]}>
+                          <View style={styles.messageLinkRow}>
+                            <Text style={[styles.messageLinkText, { fontSize: u(14, sx) }]}>
+                              {formatIssueMessageCount(issue.comments)}
                             </Text>
+                            <Image
+                              source={require('../../assets/images/cart/back-chevron-figma.png')}
+                              style={{
+                                width: u(10, sx),
+                                height: u(8, sx),
+                                marginLeft: u(6, sx),
+                                transform: [{ rotate: '180deg' }],
+                                tintColor: P.linkGreen,
+                              }}
+                              resizeMode="contain"
+                            />
                           </View>
-                          <Image
-                            source={require('../../assets/images/cart/back-chevron-figma.png')}
-                            style={{
-                              width: u(10, sx),
-                              height: u(8, sx),
-                              transform: [{ rotate: '180deg' }],
-                              tintColor: P.linkGreen,
-                            }}
-                            resizeMode="contain"
-                          />
+                          <Text style={[styles.issueDate, { fontSize: u(12, sx) }]}>{formatIssueDate(issue.createdAt)}</Text>
                         </View>
-                      </View>
-                    </Pressable>
-                  );
-                })
-              )}
-            </ScrollView>
-          </LinearGradient>
-        </View>
+                      </Pressable>
+                    );
+                  })
+                )}
+              </ScrollView>
+            </LinearGradient>
+          </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );
@@ -360,43 +369,33 @@ export function ReportIssueModal({
 const styles = StyleSheet.create({
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: P.overlay },
-  sheetOuter: { alignItems: 'center' },
+  sheetAvoid: { width: '100%', justifyContent: 'flex-end' },
+  sheetOuter: { alignItems: 'center', zIndex: 1, elevation: 10 },
   sheet: { overflow: 'hidden' },
+  sheetScroll: { flexGrow: 0 },
   handleWrap: { alignItems: 'center' },
   handleBar: { backgroundColor: P.handle },
   sheetTitle: {
     fontFamily: 'Parkinsans_700Bold',
     color: P.title,
-    textTransform: 'capitalize',
+    textAlign: 'center',
   },
   sheetSubtitle: {
     fontFamily: 'Parkinsans_400Regular',
     color: P.subtitle,
-    textTransform: 'capitalize',
-  },
-  formCard: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: P.cardBorder,
-  },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center' },
-  cardTitleIconWell: {
-    backgroundColor: P.iconBadgeBg,
-    borderWidth: 1,
-    borderColor: P.iconBadgeBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
+    textAlign: 'center',
   },
   cardTitle: {
     fontFamily: 'Parkinsans_600SemiBold',
     color: P.title,
-    flex: 1,
-    textTransform: 'capitalize',
   },
   cardHint: {
     fontFamily: 'Parkinsans_400Regular',
     color: P.subtitle,
-    textTransform: 'capitalize',
+  },
+  fieldLabel: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: P.title,
   },
   descInput: {
     backgroundColor: '#ffffff',
@@ -405,18 +404,16 @@ const styles = StyleSheet.create({
     fontFamily: 'Parkinsans_400Regular',
     color: P.title,
   },
-  inputFooter: { flexDirection: 'row', justifyContent: 'flex-end' },
   charCount: { fontFamily: 'Parkinsans_400Regular', color: P.muted },
   submitBtn: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   submitBtnText: {
-    fontFamily: 'Parkinsans_500Medium',
+    fontFamily: 'Parkinsans_600SemiBold',
     color: '#ffffff',
     textTransform: 'uppercase',
   },
   sectionKicker: {
     fontFamily: 'Parkinsans_600SemiBold',
     color: P.title,
-    textTransform: 'capitalize',
   },
   centered: { alignItems: 'center', paddingVertical: 24 },
   loadingText: { fontFamily: 'Parkinsans_400Regular', color: P.muted },
@@ -430,37 +427,29 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontFamily: 'Parkinsans_600SemiBold',
     color: P.title,
-    textTransform: 'capitalize',
   },
   emptySubtitle: {
     fontFamily: 'Parkinsans_400Regular',
     color: P.subtitle,
     textAlign: 'center',
-    textTransform: 'capitalize',
   },
   issueCard: {
-    flexDirection: 'row',
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: P.cardBorder,
-    overflow: 'hidden',
   },
-  issueStrip: { alignSelf: 'stretch' },
-  issueCardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  issueDate: { fontFamily: 'Parkinsans_400Regular', color: P.muted },
-  issuePreview: { fontFamily: 'Parkinsans_400Regular', color: P.body },
+  issueStatusRow: { flexDirection: 'row', alignItems: 'center' },
+  issueStatusText: { fontFamily: 'Parkinsans_500Medium' },
+  issueTitle: { fontFamily: 'Parkinsans_600SemiBold', color: P.title },
   issueCardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  viewChatRow: { flexDirection: 'row', alignItems: 'center' },
-  viewChatText: {
-    fontFamily: 'Parkinsans_600SemiBold',
-    color: P.linkGreen,
+  messageLinkRow: { flexDirection: 'row', alignItems: 'center' },
+  messageLinkText: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: P.body,
   },
+  issueDate: { fontFamily: 'Parkinsans_400Regular', color: P.muted },
 });

@@ -48,7 +48,8 @@ import { useDashboardQuery, dashboardQueryKeys } from '../../hooks/useDashboardQ
 import { useInventoryMarginQuery, inventoryMarginQueryKeys } from '../../hooks/useInventoryMarginQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { useSession } from '../../contexts/SessionContext';
-import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
+import { DashboardSkeleton } from '../../components/SkeletonLoader';
+import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
 import { normalizeDisplayName } from '../../utils/personName';
@@ -261,6 +262,7 @@ export default function SellerDashboard() {
   const hasAnyData = hasCachedData || inventoryItems.length > 0 || carts.length > 0;
   // Show skeleton only when we have no data at all and are still loading
   const isInitialDashboardLoading = !hasAnyData && (authLoading || dashboardQuery.isLoading || !dashboardQuery.isFetched);
+  const showDashboardSectionSkeleton = useInitialSkeleton(isInitialDashboardLoading, hasAnyData);
 
   // --- Dynamic Ad Banners (audience: customers) ---
   useEffect(() => {
@@ -982,32 +984,12 @@ export default function SellerDashboard() {
         : formatUsd(marginSummary?.totalInventoryValue ?? 0);
 
 
-  // While auth/session is still loading, show a single clean loader (no skeleton + loader combo)
+  // While auth/session is still loading, show dashboard-shaped skeleton (UI only)
   if (!user && (authLoading || isLoggedIn === null)) {
     return (
-      <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="#166534" />
-        <View style={styles.header}>
-          <View style={styles.headerPattern}>
-            <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-            <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-            <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-          </View>
-          <View style={styles.headerContent}>
-            <View style={styles.headerLeft}>
-              <Text style={styles.headerGreetingLabel}>Welcome back</Text>
-              <Text style={styles.headerTitle}>Dashboard</Text>
-              <Text style={styles.headerSubtitle}>Loading...</Text>
-            </View>
-            <View style={styles.headerRight} />
-          </View>
-        </View>
-        <View style={[styles.emptyState, { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }]}>
-          <ActivityIndicator size="large" color="#166534" />
-          <Text style={[styles.emptyStateSubtitle, { marginTop: 16, color: '#6B7280', fontSize: 14 }]}>
-            Loading your dashboard
-          </Text>
-        </View>
+      <View style={[styles.container, { backgroundColor: '#ffffff' }]}>
+        <StatusBar barStyle="light-content" backgroundColor="#083b30" />
+        <DashboardSkeleton />
       </View>
     );
   }
@@ -1364,7 +1346,7 @@ export default function SellerDashboard() {
         unreadNotificationCount={unreadNotificationCount}
         onPressNotifications={() => navigation.navigate("AppTabs", { screen: "alerts" })}
         adBanners={adBanners}
-        totalInventoryValue={isInitialDashboardLoading ? '…' : totalInventoryValue}
+        totalInventoryValue={showDashboardSectionSkeleton ? '…' : totalInventoryValue}
         outOfStock={stats.outOfStock}
         lowStock={stats.lowStock}
         onPressTotalInventory={() => {
@@ -1396,7 +1378,7 @@ export default function SellerDashboard() {
         onInventoryQuickAdd={handlePressInventoryProduct}
         onInventoryAddToCart={handleInventoryAddToCart}
         isAddingProduct={isAddingProduct}
-        isInitialLoading={isInitialDashboardLoading}
+        isInitialLoading={showDashboardSectionSkeleton}
         refreshing={isRefreshing}
         onRefresh={onRefresh}
       />

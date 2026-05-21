@@ -81,7 +81,8 @@ import { queryClient } from '../../lib/queryClient';
 import { dashboardQueryKeys } from '../../hooks/useDashboardQuery';
 import { pickPhotoForStore, validateFileSize } from '../../utils/imagePickerHelper';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { Skeleton, SkeletonCard, ProductCardSkeleton } from '../../components/SkeletonLoader';
+import { InventoryListSkeleton } from '../../components/SkeletonLoader';
+import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { useNavigation, useRoute, NavigationProp, useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
@@ -98,6 +99,7 @@ import { CartItemStatus } from '@adipeli/shared-types/src/cart';
 import QuickAddModal from './QuickAddModal';
 import { ProductStockInput } from './ProductStockInput';
 import FilterProductsModal from './FilterProductsModal';
+import { InventoryListEmptyState } from './InventoryListEmptyState';
 import PendingReviewModal from './PendingReviewModal';
 import QuickStockUpdateModal from './QuickStockUpdateModal';
 import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
@@ -107,6 +109,7 @@ import ProductDetailsFigmaView, {
 } from './ProductDetailsFigmaView';
 import InventoryProductDetailSections from './InventoryProductDetailSections';
 import { bottomNavContentInset } from '../constants/bottomNav';
+import { categoriesMatch } from '../Cart/categoryFilterUtils';
 import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
 import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
 import InventoryPendingClockIcon from '../../assets/images/cart/seft cardt filder icons left side.svg';
@@ -121,6 +124,7 @@ import {
   InvSearchIcon,
 } from './inventorySvgAssets';
 import { InventoryProductCardActionRow } from './InventoryProductCardActionRow';
+import { invListCardSurfaceStyle, invListU } from './inventoryListCardShared';
 import {
   HEADER_BAND_SCALE,
   HEADER_BACK_MARGIN_LEFT_PT,
@@ -167,17 +171,7 @@ function invU(n: number, sx: number) {
   return (n * sx * 1000) / 1000;
 }
 
-/** Figma 101:2530 — single soft shadow (avoid stacking with legacy listCard styles). */
-function invCardShadow() {
-  return {
-    shadowColor: '#e9e9e9',
-    shadowOffset: { width: 15, height: 20 },
-    shadowOpacity: 0.62,
-    shadowRadius: 45,
-    elevation: 4,
-  };
-}
-
+/** Figma 101:2530 — use invListCardShadow from inventoryListCardShared for list cards. */
 function invTileCardShadow() {
   return {
     shadowColor: '#e9e9e9',
@@ -244,10 +238,12 @@ const SwipeableListCard = React.memo(({
   children,
   onDelete,
   disabled,
+  borderRadius = 10,
 }: {
   children: React.ReactNode;
   onDelete: () => void;
   disabled?: boolean;
+  borderRadius?: number;
 }) => {
   const translateX = useRef(new Animated.Value(0)).current;
   const currentOffset = useRef(0);
@@ -303,9 +299,25 @@ const SwipeableListCard = React.memo(({
     onDelete();
   }, [onDelete]);
 
+  const deleteRevealOpacity = translateX.interpolate({
+    inputRange: [-SWIPE_DELETE_WIDTH, -4, 0],
+    outputRange: [1, 0, 0],
+    extrapolate: 'clamp',
+  });
+
   return (
-    <View style={styles.swipeableRow}>
-      <View style={styles.swipeableDeleteBack} pointerEvents="box-none">
+    <View style={[styles.swipeableRow, { borderRadius }]}>
+      <Animated.View
+        style={[
+          styles.swipeableDeleteBack,
+          {
+            borderTopRightRadius: borderRadius,
+            borderBottomRightRadius: borderRadius,
+            opacity: deleteRevealOpacity,
+          },
+        ]}
+        pointerEvents="box-none"
+      >
         <TouchableOpacity
           style={styles.swipeableDeleteButton}
           onPress={handleDeletePress}
@@ -315,7 +327,7 @@ const SwipeableListCard = React.memo(({
           <Trash2 color="#FFFFFF" size={22} strokeWidth={2.5} />
           <Text style={styles.swipeableDeleteText}>Delete</Text>
         </TouchableOpacity>
-      </View>
+      </Animated.View>
       <Animated.View
         style={[styles.swipeableFront, { transform: [{ translateX }] }]}
         {...panResponder.panHandlers}
@@ -1800,12 +1812,15 @@ const InventoryManagement = () => {
 
   // Filter by category and status only (search is done server-side)
   const filteredProducts = useMemo(() => {
-    return products.filter(product => {
-      const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+    return products.filter((product) => {
+      const matchesCategory = categoriesMatch(product.category, selectedCategory);
       const matchesStatus = selectedStatus === 'All' || product.status === selectedStatus;
       return matchesCategory && matchesStatus;
     });
   }, [products, selectedCategory, selectedStatus]);
+
+  const hasInventoryProducts = products.length > 0;
+  const showInventoryListSkeleton = useInitialSkeleton(isInitialLoading, hasInventoryProducts);
 
   const handleSaveProduct = async () => {
     try {
@@ -2779,6 +2794,11 @@ const InventoryManagement = () => {
     const invBackIconH = invU(15, invSx);
     const invBodyGradH = windowWidth * (960 / 428);
     const invNavInset = bottomNavContentInset(invSx, insets.bottom);
+    const invToolbarH = invU(14 + 12 + 28, invSx);
+    const invEmptyAreaMinH = Math.max(
+      invU(280, invSx),
+      windowHeight - invHeaderBlockH - invToolbarH - invNavInset - invU(24, invSx),
+    );
     /** Match Quick Add sheet: anchored to screen bottom, not above tab bar. */
     const categoryProductsSheetH = Math.min(
       windowHeight * 0.92,
@@ -3034,7 +3054,7 @@ const InventoryManagement = () => {
                 <InventoryPendingClockIcon
                   width={invU(22, invSx)}
                   height={invU(22, invSx)}
-                  opacity={pendingQueueVisible ? 1 : 0.55}
+                  color={pendingQueueVisible ? INV.inStock : INV.muted}
                 />
               </Pressable>
             ) : (
@@ -3059,7 +3079,7 @@ const InventoryManagement = () => {
                 <InvGridViewIcon
                   width={invU(18, invSx)}
                   height={invU(18, invSx)}
-                  opacity={viewMode === 'grid' ? 1 : 0.4}
+                  color={viewMode === 'grid' ? INV.inStock : INV.muted}
                 />
               </Pressable>
               <Pressable
@@ -3078,7 +3098,7 @@ const InventoryManagement = () => {
                 <InvListViewIcon
                   width={invU(18, invSx)}
                   height={invU(18, invSx)}
-                  opacity={viewMode === 'list' ? 1 : 0.4}
+                  color={viewMode === 'list' ? INV.inStock : INV.muted}
                 />
               </Pressable>
             </View>
@@ -3165,67 +3185,35 @@ const InventoryManagement = () => {
               }
               columnWrapperStyle={gridColumnWrapperStyle}
               ListEmptyComponent={
-                isInitialLoading && !hasFetchedInventoryRef.current ? (
-                  <View style={[styles.productListContent, styles.gridContainer]}>
-                    {[1, 2, 3, 4, 5, 6].map((i) => (
-                      <View key={i} style={styles.gridCard}>
-                        <ProductCardSkeleton variant="grid" />
-                      </View>
-                    ))}
+                showInventoryListSkeleton ? (
+                  <View
+                    style={[
+                      styles.productListContent,
+                      viewMode !== 'grid' ? { paddingHorizontal: invInsetX } : undefined,
+                    ]}
+                  >
+                    <InventoryListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} />
                   </View>
                 ) : filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
-                  <View style={styles.emptyState}>
-                    <View style={styles.emptyStateIcon}>
-                      <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
-                    </View>
-                    <Text style={styles.emptyStateTitle}>No Products Found</Text>
-                    <Text style={styles.emptyStateSubtitle}>
-                      {searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All'
-                        ? 'Try adjusting your filters or search query'
-                        : 'Get started by adding your first product to inventory'}
-                    </Text>
-                    {(searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All') && (
-                      <TouchableOpacity
-                        style={styles.emptyStateButtonSecondary}
-                        onPress={() => {
-                          handleClearSearch();
-                          setSelectedCategory('All');
-                          setSelectedStatus('All');
-                          setFilterVisible(false);
-                        }}
-                      >
-                        <Text style={styles.emptyStateButtonSecondaryText}>Clear filters</Text>
-                      </TouchableOpacity>
-                    )}
-                    {!searchQuery && selectedCategory === 'All' && selectedStatus === 'All' && (
-                      <View style={styles.emptyStateActions}>
-                        <TouchableOpacity
-                          style={styles.emptyStateButton}
-                          onPress={() => {
-                            resetForm();
-                            setCurrentScreen('form');
-                          }}
-                        >
-                          <Plus color="#FFFFFF" size={20} strokeWidth={2.5} />
-                          <Text style={styles.emptyStateButtonText}>Add Product</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={styles.emptyStateButtonSecondary}
-                          onPress={() => {
-                            // Open modal first
-                            setAutoPopulateVisible(true);
-                            // Then refresh products if needed (don't block modal opening)
-                            if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
-                              fetchAllProducts();
-                            }
-                          }}
-                        >
-                          <Zap color="#14532d" size={20} strokeWidth={2.5} />
-                          <Text style={styles.emptyStateButtonSecondaryText}>Quick Add</Text>
-                        </TouchableOpacity>
-                      </View>
-                    )}
-                  </View>
+                  <InventoryListEmptyState
+                    sx={invSx}
+                    minHeight={invEmptyAreaMinH}
+                    variant={
+                      searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All'
+                        ? 'filtered'
+                        : 'empty'
+                    }
+                    onAddProduct={() => {
+                      resetForm();
+                      setCurrentScreen('form');
+                    }}
+                    onQuickAdd={() => {
+                      setAutoPopulateVisible(true);
+                      if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
+                        fetchAllProducts();
+                      }
+                    }}
+                  />
                 ) : null
               }
               renderItem={({ item: product, index }) => {
@@ -3455,6 +3443,7 @@ const InventoryManagement = () => {
                 }
                 return (
                   <SwipeableListCard
+                    borderRadius={invListU(10, invSx)}
                     onDelete={() => {
                       if (product.inventoryId && (product.productInventoryId || product.productId)) {
                         handleDeleteProduct(product.inventoryId, product.productInventoryId || product.productId);
@@ -3462,17 +3451,7 @@ const InventoryManagement = () => {
                     }}
                     disabled={isLoading || !product.inventoryId || !(product.productInventoryId || product.productId)}
                   >
-                    <View
-                      style={{
-                        backgroundColor: '#ffffff',
-                        borderColor: INV.cardBorder,
-                        borderWidth: 1,
-                        borderRadius: invU(10, invSx),
-                        marginBottom: invU(10.7, invSx),
-                        overflow: 'hidden',
-                        ...invCardShadow(),
-                      }}
-                    >
+                    <View style={invListCardSurfaceStyle(invSx)}>
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => {
@@ -4029,25 +4008,25 @@ const InventoryManagement = () => {
             inventory={
               hasInventoryInfo
                 ? {
-                    stock: selectedProduct.stock,
-                    status: detailFigmaStatus,
-                    statusLabel: selectedProduct.status,
-                    isLoading,
-                    canEditStock: Boolean(
-                      selectedProduct.inventoryId &&
-                        (selectedProduct.productInventoryId || selectedProduct.productId),
-                    ),
-                    onQuickStockDelta: (delta) => {
-                      const inventoryId = selectedProduct.inventoryId;
-                      const productId = selectedProduct.productInventoryId || selectedProduct.productId;
-                      if (inventoryId && productId) {
-                        handleQuickStockUpdate(inventoryId, productId, delta);
-                      } else {
-                        feedback.error('Unable to update stock: Missing product information');
-                      }
-                    },
-                    onEditStock: openDetailQuickStockEditor,
-                  }
+                  stock: selectedProduct.stock,
+                  status: detailFigmaStatus,
+                  statusLabel: selectedProduct.status,
+                  isLoading,
+                  canEditStock: Boolean(
+                    selectedProduct.inventoryId &&
+                    (selectedProduct.productInventoryId || selectedProduct.productId),
+                  ),
+                  onQuickStockDelta: (delta) => {
+                    const inventoryId = selectedProduct.inventoryId;
+                    const productId = selectedProduct.productInventoryId || selectedProduct.productId;
+                    if (inventoryId && productId) {
+                      handleQuickStockUpdate(inventoryId, productId, delta);
+                    } else {
+                      feedback.error('Unable to update stock: Missing product information');
+                    }
+                  },
+                  onEditStock: openDetailQuickStockEditor,
+                }
                 : undefined
             }
             product={{
@@ -4081,6 +4060,13 @@ const InventoryManagement = () => {
                 detailDealDescription={detailDealDescription}
                 detailProfitMargin={detailProfitMargin}
                 detailCustomerPricePreview={detailCustomerPricePreview}
+                brand={selectedProduct.brand || '—'}
+                category={
+                  selectedProduct.category.replace(/_/g, ' ').trim().toLowerCase() === 'smoke accesories'
+                    ? 'Smoke Accessories'
+                    : selectedProduct.category.replace(/_/g, ' ')
+                }
+                upc={selectedProduct.upc || '—'}
                 onSaveStoreProductConfig={handleSaveStoreProductConfig}
                 setDetailProductPrice={setDetailProductPrice}
                 setDetailCostPrice={setDetailCostPrice}
@@ -4098,9 +4084,9 @@ const InventoryManagement = () => {
             onOpenChat={(issue) => {
               const entityId = String(
                 selectedProduct.productInventoryId ||
-                  selectedProduct.productId ||
-                  (selectedProduct as { _id?: string })._id ||
-                  '',
+                selectedProduct.productId ||
+                (selectedProduct as { _id?: string })._id ||
+                '',
               );
               navigation.navigate('SupportChat', {
                 issueId: String(issue._id),

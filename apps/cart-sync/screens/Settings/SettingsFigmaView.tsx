@@ -17,6 +17,7 @@ import { bottomNavContentInset } from '../constants/bottomNav';
 import { HEADER_BAND_PT, HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
+import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { DiceBearAvatarSquare } from '../../components/DiceBearAvatar';
 import {
   SETTINGS_PROFILE_ICONS,
@@ -125,6 +126,9 @@ export default function SettingsFigmaView({
   onDeleteAccount,
   onLogout,
 }: SettingsFigmaViewProps) {
+  const hasUserProfile = Boolean(userName?.trim() || userEmail?.trim());
+  const showProfileSkeleton = useInitialSkeleton(authLoading, hasUserProfile);
+
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
@@ -230,7 +234,7 @@ export default function SettingsFigmaView({
           />
         </View>
 
-        {authLoading ? (
+        {showProfileSkeleton ? (
           <View style={{ width: screenW, zIndex: 1, paddingTop: u(18, sx), paddingHorizontal: contentInsetX }}>
             <Skeleton width={60} height={14} borderRadius={4} style={{ marginBottom: 12 }} />
             <SkeletonCard style={{ flexDirection: 'row', alignItems: 'center', padding: 14 }}>

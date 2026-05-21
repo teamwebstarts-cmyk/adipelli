@@ -1,49 +1,55 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import {
-  View,
-  Text,
-  StyleSheet,
-  RefreshControl,
-} from "react-native";
-import {
-  Clock,
-  CheckCircle,
-} from "lucide-react-native";
+import { RefreshControl } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { notificationService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import { INotification } from "@adipeli/shared-types/src/notification";
 import { useFeedback } from "../../components/FeedbackSystem";
-import FigmaBottomSheetModal from "../../components/FigmaBottomSheetModal";
 import {
-  NotificationAccent,
-  NotificationFigmaCard,
+  NotificationDetailSheet,
   NotificationFigmaEmpty,
+  NotificationFigmaList,
   NotificationFigmaSkeleton,
   NotificationsFigmaShell,
   useNotificationsFigmaLayout,
-  u,
 } from "./NotificationsFigmaView";
+import type { NotificationAccent, NotificationFigmaItem } from "./NotificationsFigmaView";
+import type { NotificationIconKind } from "./notificationSvgAssets";
+import {
+  formatNotificationTimeLabel,
+  getNotificationAccent,
+  getNotificationDataField,
+  getNotificationDataType,
+  getNotificationIconKind,
+  isNotificationBodyTall,
+  notificationRowHasReviewTint,
+  notificationShowsTitleDot,
+} from "./notificationsShared";
+import { useInitialSkeleton } from "../../hooks/useInitialSkeleton";
 
 interface NotificationItem {
   id: string;
   accent: NotificationAccent;
+  iconKind: NotificationIconKind;
   title: string;
   message: string;
   time: string;
   tall?: boolean;
   read?: boolean;
+  showTitleDot: boolean;
+  reviewTint: boolean;
   notification: INotification;
 }
 
 const NotificationsScreen = () => {
-  const navigation = useNavigation();
+  const navigation = useNavigation<any>();
   const { user } = useAuth();
   const feedback = useFeedback();
   const { screenW, sx, contentW, contentInsetX } = useNotificationsFigmaLayout();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const showNotificationsSkeleton = useInitialSkeleton(isLoading, notifications.length > 0);
   const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const hasLoadedDataRef = useRef(false);
@@ -51,53 +57,39 @@ const NotificationsScreen = () => {
   const isModalOpenRef = useRef(false);
   const FOCUS_REFRESH_THROTTLE_MS = 30000;
 
-  const formatTimeAgo = (date: Date | string | undefined): string => {
-    if (!date) return "Just now";
-    const now = new Date();
-    const notificationDate = new Date(date);
-    const diffInSeconds = Math.floor((now.getTime() - notificationDate.getTime()) / 1000);
+  const mapNotification = useCallback((notif: INotification): NotificationItem => {
+    const body = notif.body || "";
+    const accent = getNotificationAccent(notif);
+    return {
+      id: notif._id || "",
+      accent,
+      iconKind: getNotificationIconKind(notif),
+      title: notif.title || "Notification",
+      message: body,
+      time: formatNotificationTimeLabel(notif.createdAt),
+      tall: isNotificationBodyTall(body),
+      read: notif.read || false,
+      showTitleDot: notificationShowsTitleDot(notif, accent),
+      reviewTint: notificationRowHasReviewTint(notif),
+      notification: notif,
+    };
+  }, []);
 
-    if (diffInSeconds < 60) return "Just now";
-    if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)} minutes ago`;
-    if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)} hours ago`;
-    if (diffInSeconds < 604800) return `${Math.floor(diffInSeconds / 86400)} days ago`;
-    return `${Math.floor(diffInSeconds / 604800)} weeks ago`;
-  };
-
-  const getNotificationAccent = (notification: INotification): NotificationAccent => {
-    const title = notification.title?.toLowerCase() || "";
-    const body = notification.body?.toLowerCase() || "";
-
-    if (
-      title.includes("approved") ||
-      body.includes("approved") ||
-      body.includes("verified") ||
-      title.includes("store approved")
-    ) {
-      return "success";
-    }
-
-    if (
-      title.includes("pending approval") ||
-      title.includes("under review") ||
-      body.includes("pending approval") ||
-      body.includes("under review")
-    ) {
-      return "pending";
-    }
-
-    if (
-      title.includes("low stock") ||
-      title.includes("critical stock") ||
-      title.includes("out of stock") ||
-      body.includes("low stock") ||
-      body.includes("out of stock")
-    ) {
-      return "alert";
-    }
-
-    return "success";
-  };
+  const toFigmaItem = useCallback(
+    (item: NotificationItem): NotificationFigmaItem => ({
+      id: item.id,
+      accent: item.accent,
+      iconKind: item.iconKind,
+      title: item.title,
+      body: item.message,
+      timeLabel: item.time,
+      tall: item.tall,
+      read: item.read,
+      showTitleDot: item.showTitleDot,
+      reviewTint: item.reviewTint,
+    }),
+    [],
+  );
 
   const fetchNotifications = useCallback(async (isRefresh = false) => {
     if (!user?._id) {
@@ -114,25 +106,13 @@ const NotificationsScreen = () => {
         channel: "inapp",
       });
 
-      const formattedNotifications: NotificationItem[] = (fetchedNotifications || []).map((notif) => {
-        const body = notif.body || "";
-        return {
-          id: notif._id || "",
-          accent: getNotificationAccent(notif),
-          title: notif.title || "Notification",
-          message: body,
-          time: formatTimeAgo(notif.createdAt),
-          tall: body.length > 95,
-          read: notif.read || false,
-          notification: notif,
-        };
-      });
-
-      formattedNotifications.sort((a, b) => {
-        const dateA = a.notification.createdAt ? new Date(a.notification.createdAt).getTime() : 0;
-        const dateB = b.notification.createdAt ? new Date(b.notification.createdAt).getTime() : 0;
-        return dateB - dateA;
-      });
+      const formattedNotifications = (fetchedNotifications || [])
+        .map(mapNotification)
+        .sort((a, b) => {
+          const dateA = a.notification.createdAt ? new Date(a.notification.createdAt).getTime() : 0;
+          const dateB = b.notification.createdAt ? new Date(b.notification.createdAt).getTime() : 0;
+          return dateB - dateA;
+        });
 
       setNotifications(formattedNotifications);
       lastFetchedAtRef.current = Date.now();
@@ -144,7 +124,7 @@ const NotificationsScreen = () => {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [user?._id, feedback]);
+  }, [user?._id, feedback, mapNotification]);
 
   const fetchNotificationsRef = useRef(fetchNotifications);
   fetchNotificationsRef.current = fetchNotifications;
@@ -194,11 +174,55 @@ const NotificationsScreen = () => {
           notif.id === id ? { ...notif, read: true, notification: { ...notif.notification, read: true } } : notif
         )
       );
+      setSelectedNotification((prev) =>
+        prev && prev.id === id
+          ? { ...prev, read: true, notification: { ...prev.notification, read: true } }
+          : prev
+      );
     } catch (err: any) {
       console.error("[Notifications] Error marking as read:", err);
       feedback.error("Failed to mark notification as read");
     }
   };
+
+  const navigateFromNotification = useCallback(
+    (notification: INotification) => {
+      const type = getNotificationDataType(notification)?.toLowerCase();
+      const productId = getNotificationDataField(notification, "productId");
+
+      if ((type === "low_stock" || type === "out_of_stock") && productId) {
+        navigation.navigate("AppTabs", {
+          screen: "inventory",
+          params: {
+            forceList: false,
+            navToken: Date.now(),
+            fromDashboardProduct: {
+              _id: productId,
+              productId,
+              name: getNotificationDataField(notification, "productName") || notification.title || "Product",
+            },
+          },
+        });
+        return;
+      }
+
+      if (type === "product_approved" || type === "product_pending_approval") {
+        navigation.navigate("AppTabs", { screen: "inventory", params: { forceList: true, navToken: Date.now() } });
+        return;
+      }
+
+      if (type === "store_approved") {
+        navigation.navigate("AppTabs", { screen: "home", params: { navToken: Date.now() } });
+        return;
+      }
+
+      if (type === "streak_reminder") {
+        navigation.navigate("CoffeeStreakProgram");
+        return;
+      }
+    },
+    [navigation]
+  );
 
   const openModal = (item: NotificationItem) => {
     if (!item.read) {
@@ -209,132 +233,95 @@ const NotificationsScreen = () => {
     isModalOpenRef.current = true;
   };
 
-  const closeModal = () => {
+  const closeModal = useCallback(() => {
     setModalVisible(false);
     isModalOpenRef.current = false;
     setSelectedNotification(null);
-  };
+  }, []);
 
-  const NotificationDetailModal = () => {
-    if (!selectedNotification) return null;
-
-    const actions = [
-      {
-        label: "CLOSE",
-        variant: "outline" as const,
-        onPress: closeModal,
-      },
-      {
-        label: "DISMISS",
-        variant: "danger" as const,
-        onPress: () => {
-          dismissNotification(selectedNotification.id, selectedNotification.notification);
+  const getViewAction = useCallback(
+    (notification: INotification) => {
+      const type = getNotificationDataType(notification)?.toLowerCase();
+      if (
+        type === "low_stock" ||
+        type === "out_of_stock" ||
+        type === "product_approved" ||
+        type === "product_pending_approval" ||
+        type === "store_approved" ||
+        type === "streak_reminder"
+      ) {
+        return () => {
+          navigateFromNotification(notification);
           closeModal();
-        },
-      },
-      ...(!selectedNotification.read
-        ? [
-            {
-              label: "MARK AS READ",
-              variant: "primary" as const,
-              onPress: () => {
-                handleMarkAsRead(selectedNotification.id, selectedNotification.notification);
-                closeModal();
-              },
-            },
-          ]
-        : []),
-    ];
+        };
+      }
+      return undefined;
+    },
+    [navigateFromNotification, closeModal]
+  );
 
-    return (
-      <FigmaBottomSheetModal
-        visible={modalVisible}
-        onRequestClose={closeModal}
-        title={selectedNotification.title}
-        message={selectedNotification.message}
-        actions={actions}
-      >
-        <View style={modalStyles.timeRow}>
-          <Clock size={16} color="#9f9e9e" strokeWidth={2.5} />
-          <Text style={modalStyles.time}>{selectedNotification.time}</Text>
-        </View>
-        {selectedNotification.read ? (
-          <View style={modalStyles.readBadge}>
-            <CheckCircle size={14} color="#04c129" strokeWidth={2.5} />
-            <Text style={modalStyles.readBadgeText}>Read</Text>
-          </View>
-        ) : null}
-      </FigmaBottomSheetModal>
-    );
-  };
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack?.()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("AppTabs", { screen: "home" });
+    }
+  }, [navigation]);
+
+  const canGoBack = Boolean(navigation.canGoBack?.());
 
   return (
     <NotificationsFigmaShell
-      onBack={() => navigation.goBack()}
+      onBack={handleBack}
+      showBackButton={canGoBack}
       scrollProps={{
         refreshControl: (
           <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={["#083b30"]} tintColor="#083b30" />
         ),
       }}
     >
-      {isLoading && notifications.length === 0 ? (
+      {showNotificationsSkeleton ? (
         <NotificationFigmaSkeleton sx={sx} screenW={screenW} />
       ) : notifications.length === 0 ? (
-        <NotificationFigmaEmpty sx={sx} />
+        <NotificationFigmaEmpty sx={sx} screenW={screenW} />
       ) : (
-        <>
-          {notifications.map((item, index) => (
-            <NotificationFigmaCard
-              key={item.id}
-              item={{
-                id: item.id,
-                accent: item.accent,
-                title: item.title,
-                body: item.message,
-                timeLabel: item.time,
-                tall: item.tall,
-                read: item.read,
-              }}
-              sx={sx}
-              contentW={contentW}
-              contentInsetX={contentInsetX}
-              marginTop={index === 0 ? 0 : u(11, sx)}
-              onPress={() => openModal(item)}
-            />
-          ))}
-        </>
+        <NotificationFigmaList
+          items={notifications.map(toFigmaItem)}
+          sx={sx}
+          contentW={contentW}
+          contentInsetX={contentInsetX}
+          onPressItem={(figmaItem) => {
+            const item = notifications.find((n) => n.id === figmaItem.id);
+            if (item) openModal(item);
+          }}
+        />
       )}
 
-      <NotificationDetailModal />
+      <NotificationDetailSheet
+        visible={modalVisible}
+        item={selectedNotification ? toFigmaItem(selectedNotification) : null}
+        sx={sx}
+        onRequestClose={closeModal}
+        onDismiss={() => {
+          if (selectedNotification) {
+            dismissNotification(selectedNotification.id, selectedNotification.notification);
+          }
+          closeModal();
+        }}
+        onMarkAsRead={
+          selectedNotification && !selectedNotification.read
+            ? () => {
+              handleMarkAsRead(selectedNotification.id, selectedNotification.notification);
+              closeModal();
+            }
+            : undefined
+        }
+        onViewDetails={
+          selectedNotification ? getViewAction(selectedNotification.notification) : undefined
+        }
+      />
     </NotificationsFigmaShell>
   );
 };
-
-const modalStyles = StyleSheet.create({
-  timeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 16,
-    alignSelf: "center",
-  },
-  time: {
-    fontFamily: "Parkinsans_400Regular",
-    fontSize: 12,
-    color: "#9f9e9e",
-  },
-  readBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 12,
-    alignSelf: "center",
-  },
-  readBadgeText: {
-    fontFamily: "Parkinsans_500Medium",
-    fontSize: 12,
-    color: "#04c129",
-  },
-});
 
 export default NotificationsScreen;

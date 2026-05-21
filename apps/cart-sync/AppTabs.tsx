@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from "react";
-import { View } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useAuth } from "./hooks/useAuth";
 import { runPrefetch } from "./utils/prefetch";
@@ -13,6 +12,7 @@ import SettingsScreen from "./screens/Settings";
 import PurchaseHistoryScreen from "./screens/PurchaseHistory";
 import StoreSetupWizard from "./screens/StoreSetup";
 import BottomBar from "./components/BottomBar";
+import { AppSkeleton } from "./components/SkeletonLoader";
 
 const Tab = createBottomTabNavigator();
 
@@ -28,7 +28,7 @@ export default function AppTabs() {
   }, [isLoading, user?._id, store?._id]);
 
   if (isLoading) {
-    return <View style={{ flex: 1, backgroundColor: "#ffffff" }} />;
+    return <AppSkeleton />;
   }
 
   const initialRoute = resolvePostLoginTab(store);

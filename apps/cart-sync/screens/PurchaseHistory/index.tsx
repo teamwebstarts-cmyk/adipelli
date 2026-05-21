@@ -23,6 +23,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import { purchaseService } from '../../services';
+import { AppScreenStatusBar } from '../components/AppScreenHeader';
 import { IPurchase, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { AlertCircle, Store, ArrowRight, Clock } from 'lucide-react-native';
@@ -46,9 +47,15 @@ import PurchaseHistoryEmptyIcon from '../../assets/images/purchase-history/purch
 import { FigmaListEmptyState } from '../../components/FigmaListEmptyState';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
+  HEADER_BACK_MARGIN_LEFT_PT,
   HEADER_BAND_SCALE,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT,
-  FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT,
+  FIGMA_PH_HEADER_BOTTOM_GAP_PT,
+  FIGMA_PH_STAT_CARD_H_PT,
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
+  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
+  FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT,
 } from '../constants/screenHeader';
 import {
   storeNotFoundTitleStyle,
@@ -136,9 +143,8 @@ const PH_ASSETS = {
   dotSep: require('../../assets/images/inventory/dot-in-stock.png'),
 };
 
-/** Figma 101:11464 — three stat cards at 120×113.164 with ~12.5px gaps in 385pt content */
+/** Figma 101:11464 — three stat cards at 120×90 with ~12.5px gaps in 385pt content */
 const FIGMA_PH_STAT_CARD_W_PT = 120;
-const FIGMA_PH_STAT_CARD_H_PT = 90;
 const FIGMA_PH_STAT_CARD_GAP_PT = 12.5;
 
 function phU(n: number, scale: number) {
@@ -871,10 +877,10 @@ export default function PurchaseHistory() {
 
   const sx = screenW / FIGMA_W;
   const contentW = phU(385, sx);
-  const insetX = phU(21.38, sx);
+  const insetX = phU(22.03, sx);
   const headerImgH = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
   const headerBlockH = insets.top + headerImgH;
-  const headerOverlayBottomPad = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT, sx);
+  const headerOverlayBottomPad = phU(FIGMA_PH_HEADER_BOTTOM_GAP_PT, sx);
   const miniStatCardH = phU(FIGMA_PH_STAT_CARD_H_PT, sx);
   const miniStatCardW = phU(FIGMA_PH_STAT_CARD_W_PT, sx);
   const miniStatCardGap = phU(FIGMA_PH_STAT_CARD_GAP_PT, sx);
@@ -885,9 +891,11 @@ export default function PurchaseHistory() {
   const navInset = bottomNavContentInset(sx, insets.bottom);
   const emptyIconSize = phU(80, sx);
   /** Viewport below header + bottom nav — centers empty state in the scroll area */
+  const accentStripH = phU(3, sx);
+  const headerTotalH = headerBlockH + accentStripH;
   const emptyAreaMinH = Math.max(
     phU(280, sx),
-    screenH - headerBlockH - navInset - phU(48, sx),
+    screenH - headerTotalH - navInset - phU(16, sx),
   );
   const thisMonthPurchaseCount = purchases.filter((p) => {
     const purchaseDate = new Date(p.createdAt || '');
@@ -898,10 +906,10 @@ export default function PurchaseHistory() {
   ).length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: PH.screenBg, paddingBottom: 80 }}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+    <View style={{ flex: 1, backgroundColor: PH.screenBg }}>
+      <AppScreenStatusBar />
 
-      <View style={{ zIndex: 10, elevation: 10, backgroundColor: PH.headerGreen, width: screenW }} pointerEvents="box-none">
+      <View style={{ zIndex: 10, elevation: 10, backgroundColor: 'transparent', width: screenW }} pointerEvents="box-none">
         <View style={{ height: headerBlockH, width: '100%', overflow: 'hidden', backgroundColor: PH.headerGreen }}>
           <Image
             source={PH_ASSETS.headerBgShared}
@@ -921,7 +929,6 @@ export default function PurchaseHistory() {
               {
                 zIndex: 2,
                 flexDirection: 'column',
-                justifyContent: 'flex-start',
                 paddingTop: insets.top,
                 paddingBottom: headerOverlayBottomPad,
               },
@@ -929,7 +936,14 @@ export default function PurchaseHistory() {
             pointerEvents="box-none"
           >
             <View style={{ paddingHorizontal: insetX, width: '100%' }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', width: '100%' }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  alignSelf: 'stretch',
+                  marginTop: phU(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx),
+                }}
+              >
                 <Pressable
                   hitSlop={14}
                   accessibilityRole="button"
@@ -941,7 +955,12 @@ export default function PurchaseHistory() {
                       (navigation as any).navigate('home');
                     }
                   }}
-                  style={{ alignSelf: 'flex-start', paddingVertical: 2, paddingRight: 12, marginLeft: phU(8, sx) }}
+                  style={{
+                    alignSelf: 'flex-start',
+                    paddingVertical: 4,
+                    paddingRight: 12,
+                    marginLeft: phU(HEADER_BACK_MARGIN_LEFT_PT, sx),
+                  }}
                 >
                   <Image
                     source={PH_ASSETS.backChevron}
@@ -951,32 +970,29 @@ export default function PurchaseHistory() {
                   />
                 </Pressable>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-start', width: '100%', marginTop: phU(18, sx) }}>
-                <View style={{ flex: 1, minWidth: 0, marginRight: phU(12, sx) }}>
-                  <Text
-                    style={{
-                      fontFamily: 'Parkinsans_700Bold',
-                      color: '#ffffff',
-                      textTransform: 'capitalize',
-                      fontSize: phU(24, sx),
-                      lineHeight: phU(33, sx),
-                    }}
-                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                  >
-                    Purchase History
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: 'Parkinsans_400Regular',
-                      color: '#ffffff',
-                      fontSize: phU(14, sx),
-                      lineHeight: phU(25, sx),
-                      marginTop: phU(4, sx),
-                    }}
-                  >
-                    Track all your orders
-                  </Text>
-                </View>
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  width: '100%',
+                  marginTop: phU(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx),
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: 'Parkinsans_700Bold',
+                    color: '#ffffff',
+                    textTransform: 'capitalize',
+                    fontSize: phU(24, sx),
+                    lineHeight: phU(33, sx),
+                    flexShrink: 1,
+                  }}
+                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                >
+                  Purchase History
+                </Text>
+                <View style={{ flex: 1, minWidth: phU(8, sx) }} />
                 <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: phU(14, sx) }}>
                   <Pressable
                     accessibilityRole="button"
@@ -1004,6 +1020,20 @@ export default function PurchaseHistory() {
                   </Pressable>
                 </View>
               </View>
+
+              <Text
+                style={{
+                  fontFamily: 'Inter_400Regular',
+                  color: '#ffffff',
+                  fontSize: phU(14, sx),
+                  lineHeight: phU(25, sx),
+                  marginTop: phU(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, sx),
+                }}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              >
+                Track all your orders
+              </Text>
+
               <View
                 style={{
                   flexDirection: 'row',
@@ -1011,7 +1041,7 @@ export default function PurchaseHistory() {
                   alignSelf: 'center',
                   width: contentW,
                   maxWidth: '100%',
-                  marginTop: phU(18, sx),
+                  marginTop: phU(FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT, sx),
                   gap: miniStatCardGap,
                 }}
               >
@@ -1047,18 +1077,25 @@ export default function PurchaseHistory() {
       </View>
 
       <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: navInset + phU(16, sx) }}
+        style={{ flex: 1, backgroundColor: 'transparent' }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingBottom: navInset + phU(16, sx),
+          minHeight: Math.max(bodyGradH, screenH - headerTotalH - navInset),
+        }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={[PH.headerGreen]} tintColor={PH.headerGreen} />
         }
       >
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1, height: bodyGradH }} pointerEvents="none">
+        <View
+          style={{ position: 'absolute', left: 0, right: 0, top: 0, zIndex: -1, minHeight: bodyGradH }}
+          pointerEvents="none"
+        >
           <Image
             source={PH_ASSETS.bodyGradientBg}
-            style={{ width: screenW, height: bodyGradH }}
+            style={{ width: screenW, minHeight: bodyGradH, height: bodyGradH }}
             resizeMode="cover"
             accessibilityIgnoresInvertColors
           />

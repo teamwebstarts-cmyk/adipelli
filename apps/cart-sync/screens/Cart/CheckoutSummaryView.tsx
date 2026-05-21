@@ -5,7 +5,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -14,15 +13,18 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppScreenStatusBar } from '../components/AppScreenHeader';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
   HEADER_BAND_SCALE,
-  FIGMA_CART_HEADER_BACK_TOP_GAP_PT,
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
   FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT,
   FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
+  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT,
   FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT,
+  FIGMA_CHECKOUT_SUMMARY_HEADER_EXTRA_BOTTOM_PAD_PT,
   FIGMA_SHOP_CART_STAT_CARD_H_PT,
 } from '../constants/screenHeader';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
@@ -409,9 +411,11 @@ export default function CheckoutSummaryView({
 
   const contentW = u(385, sx);
   const insetX = u(22.03, sx);
-  const headerImgH = u(FIGMA_HEADER_H, sx);
+  const headerExtraBottomPad = u(FIGMA_CHECKOUT_SUMMARY_HEADER_EXTRA_BOTTOM_PAD_PT, sx);
+  const headerImgH = u(FIGMA_HEADER_H, sx) + headerExtraBottomPad;
   const headerBlockH = insets.top + headerImgH;
-  const headerOverlayBottomPad = u(FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT, sx);
+  const headerOverlayBottomPad =
+    u(FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT, sx) + headerExtraBottomPad;
   const miniStatCardMinH = u(FIGMA_SHOP_CART_STAT_CARD_H_PT, sx);
   const backIconH = u(15, sx);
   const bodyGradH = screenW * (960 / 428);
@@ -425,7 +429,7 @@ export default function CheckoutSummaryView({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <AppScreenStatusBar />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
           <Image
@@ -451,52 +455,50 @@ export default function CheckoutSummaryView({
             pointerEvents="box-none"
           >
             <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={styles.headerChromeTop}>
-                <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_GAP_PT, sx) }]}>
-                  <Pressable
-                    hitSlop={14}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                    onPress={onBack}
-                    style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-                  >
-                    <Image
-                      source={ASSETS.backChevron}
-                      style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                      resizeMode="contain"
-                      accessibilityIgnoresInvertColors
-                    />
-                  </Pressable>
-                </View>
+              <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx) }]}>
+                <Pressable
+                  hitSlop={14}
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
+                  onPress={onBack}
+                  style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+                >
+                  <Image
+                    source={ASSETS.backChevron}
+                    style={{ height: backIconH, aspectRatio: 23 / 18 }}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
+              </View>
 
-                <View style={[styles.heroTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
-                  <View style={[styles.heroTextCol, { marginRight: u(12, sx) }]}>
-                    <Text
-                      style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}
-                      {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                    >
-                      Checkout Summary
-                    </Text>
-                    <Text style={[styles.subtitleSingle, { fontSize: u(14, sx), lineHeight: u(25, sx), marginTop: u(4, sx) }]}>
-                      Check all your products
-                    </Text>
-                  </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      notificationCount > 0 ? 'Notifications, unread' : 'Notifications'
-                    }
-                    style={[styles.bellHit, { marginTop: u(4, sx) }]}
-                    hitSlop={6}
-                    onPress={onPressNotifications}
+              <View style={[styles.heroTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
+                <View style={[styles.heroTextCol, { marginRight: u(12, sx) }]}>
+                  <Text
+                    style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}
+                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                   >
-                    <FigmaNotificationBellGraphic
-                      width={u(52, sx)}
-                      height={u(51, sx)}
-                      showUnreadDot={notificationCount > 0}
-                    />
-                  </Pressable>
+                    Checkout Summary
+                  </Text>
+                  <Text style={[styles.subtitleSingle, { fontSize: u(14, sx), lineHeight: u(25, sx), marginTop: u(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, sx) }]}>
+                    Check all your products
+                  </Text>
                 </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    notificationCount > 0 ? 'Notifications, unread' : 'Notifications'
+                  }
+                  style={[styles.bellHit, { marginTop: u(4, sx) }]}
+                  hitSlop={6}
+                  onPress={onPressNotifications}
+                >
+                  <FigmaNotificationBellGraphic
+                    width={u(52, sx)}
+                    height={u(51, sx)}
+                    showUnreadDot={notificationCount > 0}
+                  />
+                </Pressable>
               </View>
 
               <View
@@ -700,8 +702,7 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     justifyContent: 'flex-start',
   },
-  headerInner: { width: '100%', flex: 1, justifyContent: 'space-between' },
-  headerChromeTop: { width: '100%' },
+  headerInner: { width: '100%' },
   headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   backHit: { paddingVertical: 4, paddingRight: 12 },
   bellHit: { position: 'relative', alignItems: 'center', justifyContent: 'center', flexShrink: 0 },

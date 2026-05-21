@@ -47,6 +47,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { styles } from "./styles"
 import { storeService, uploadService, userService, categoryService, companyService } from "../../services";
 import { locationService } from "../../services/location";
+import { AppScreenStatusBar } from "../components/AppScreenHeader";
 import { useAuth } from "../../hooks/useAuth";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { useEffect } from "react";
@@ -56,6 +57,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   HEADER_BAND_PT,
   HEADER_BACK_MARGIN_LEFT_PT,
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
+  FIGMA_CART_HEADER_BOTTOM_PAD_PT,
+  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
 } from "../constants/screenHeader";
 import { u, FIGMA_W, FIGMA_ASSETS, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
 import { figmaStyles } from "./storeSetupFigmaStyles";
@@ -2193,11 +2198,7 @@ const StoreSetupWizard = () => {
 
   return (
     <View style={figmaStyles.root}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent={true}
-      />
+      <AppScreenStatusBar />
       <View style={[figmaStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[figmaStyles.headerBlock, { height: insets.top + HEADER_PX }]}>
           <Image
@@ -2207,7 +2208,7 @@ const StoreSetupWizard = () => {
             accessibilityIgnoresInvertColors
           />
 
-          <View style={[figmaStyles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(18, figmaSx) }]} pointerEvents="box-none">
+          <View style={[figmaStyles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(FIGMA_CART_HEADER_BOTTOM_PAD_PT, figmaSx) }]} pointerEvents="box-none">
             <View style={[figmaStyles.headerInner, { paddingHorizontal: u(21.37939453125, figmaSx) }]}>
               <Pressable
                 hitSlop={14}
@@ -2222,7 +2223,7 @@ const StoreSetupWizard = () => {
                     navigation.goBack();
                   }
                 }}
-                style={[figmaStyles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, figmaSx) }]}
+                style={[figmaStyles.backHit, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, figmaSx), marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, figmaSx) }]}
               >
                 <FIGMA_ASSETS_SVG.BackChevron
                   width={u(15 * 23 / 18, figmaSx)}
@@ -2230,7 +2231,7 @@ const StoreSetupWizard = () => {
                   preserveAspectRatio="xMidYMid meet"
                 />
               </Pressable>
-              <View style={[figmaStyles.headerTitleRow, { marginTop: u(18, figmaSx) }]}>
+              <View style={[figmaStyles.headerTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, figmaSx) }]}>
                 <Text style={[figmaStyles.heroTitleFlex, { fontSize: u(24, figmaSx), lineHeight: u(33, figmaSx), flexShrink: 1 }]}>Store Setup</Text>
                 <View style={figmaStyles.headerTitleRowSpacer} />
                 <Text
@@ -2246,7 +2247,7 @@ const StoreSetupWizard = () => {
               <Text
                 style={[
                   figmaStyles.subtitleNeue,
-                  { marginTop: u(2, figmaSx), maxWidth: u(309.145263671875, figmaSx), color: "#ffffff" },
+                  { marginTop: u(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, figmaSx), maxWidth: u(309.145263671875, figmaSx), color: "#ffffff" },
                 ]}
                 {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
               >

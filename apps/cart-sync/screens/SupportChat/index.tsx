@@ -7,7 +7,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -40,13 +39,10 @@ import type { IIssue, IssueStatus } from '@adipeli/shared-types/src/issue';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { SupportChatContentSkeleton } from '../../components/SkeletonLoader';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
-import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import {
-  HEADER_BACK_MARGIN_LEFT_PT,
-  HEADER_BAND_SCALE,
-  FIGMA_RECEIPT_SCAN_HEADER_BAND_PT,
-  FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT,
-} from '../constants/screenHeader';
+  AppScreenHeader,
+  useAppScreenHeaderMetrics,
+} from '../components/AppScreenHeader';
 
 export type SupportChatRouteParams = {
   issueId: string;
@@ -56,11 +52,6 @@ export type SupportChatRouteParams = {
 };
 
 type SupportChatRoute = RouteProp<{ SupportChat: SupportChatRouteParams }, 'SupportChat'>;
-
-const HEADER_ASSETS = {
-  headerBg: require('../../assets/images/cart/header-bg.png'),
-  backChevron: require('../../assets/images/cart/back-chevron-figma.png'),
-};
 
 const FIGMA_ISSUE_CARD_H = 92;
 const INPUT_BAR_MIN_H = 44;
@@ -75,7 +66,7 @@ export default function SupportChatScreen() {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / REPORT_ISSUE_FIGMA_W;
-  const insetX = u(22, sx);
+  const { insetX } = useAppScreenHeaderMetrics(screenW, insets.top);
 
   const [issue, setIssue] = useState<IIssue | null>(null);
   const [loading, setLoading] = useState(true);
@@ -83,11 +74,6 @@ export default function SupportChatScreen() {
   const [commentText, setCommentText] = useState('');
   const [addingComment, setAddingComment] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  const headerImgH = u(FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
-  const headerBlockH = insets.top + headerImgH;
-  const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
-  const backIconH = u(15, sx);
 
   const inputBarPadV = u(12, sx);
   const inputBarH = inputBarPadV * 2 + u(INPUT_BAR_MIN_H, sx);
@@ -186,60 +172,20 @@ export default function SupportChatScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-
-      <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
-          <Image
-            source={HEADER_ASSETS.headerBg}
-            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerBlockH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-          <View
-            style={[
-              styles.headerOverlay,
-              { paddingTop: insets.top, paddingBottom: headerOverlayBottomPad },
-            ]}
-            pointerEvents="box-none"
-          >
-            <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
-                <Pressable
-                  hitSlop={14}
-                  accessibilityRole="button"
-                  accessibilityLabel="Go back"
-                  onPress={() => navigation.goBack()}
-                  style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-                >
-                  <Image
-                    source={HEADER_ASSETS.backChevron}
-                    style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
-                </Pressable>
-              </View>
-              <Text
-                style={[styles.headerTitle, { fontSize: u(24, sx), lineHeight: u(33, sx), marginTop: u(6, sx) }]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                Support Chat
+      <AppScreenHeader
+        title="Support Chat"
+        subtitle={
+          <View style={styles.headerSupportRow}>
+            <SupportChatHeaderIcon width={u(40, sx)} height={u(40, sx)} />
+            <View style={[styles.headerSupportTextCol, { marginLeft: u(10, sx) }]}>
+              <Text style={[styles.headerSubtitle, { fontSize: u(16, sx), lineHeight: u(22, sx) }]}>
+                Adipelli Support
               </Text>
-              <View style={[styles.headerSupportRow, { marginTop: u(6, sx) }]}>
-                <SupportChatHeaderIcon width={u(40, sx)} height={u(40, sx)} />
-                <View style={[styles.headerSupportTextCol, { marginLeft: u(10, sx) }]}>
-                  <Text style={[styles.headerSubtitle, { fontSize: u(16, sx), lineHeight: u(22, sx) }]}>
-                    Adipelli Support
-                  </Text>
-                  <Text style={[styles.headerOnline, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}>Online</Text>
-                </View>
-              </View>
+              <Text style={[styles.headerOnline, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}>Online</Text>
             </View>
           </View>
-        </View>
-        <HeaderBottomAccentStrip width={screenW} sx={sx} />
-      </View>
+        }
+      />
 
       {!issue ? (
         showChatSkeleton ? (

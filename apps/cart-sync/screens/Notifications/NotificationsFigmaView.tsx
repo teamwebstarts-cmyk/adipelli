@@ -5,26 +5,21 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Bell } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { Skeleton } from '../../components/SkeletonLoader';
 import { FigmaListEmptyState } from '../../components/FigmaListEmptyState';
 import FigmaBottomSheetModal from '../../components/FigmaBottomSheetModal';
 import {
-  HEADER_BACK_MARGIN_LEFT_PT,
-  HEADER_BAND_SCALE,
-  FIGMA_RECEIPT_SCAN_HEADER_BAND_PT,
-  FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT,
-} from '../constants/screenHeader';
+  AppScreenHeader,
+  useAppScreenHeaderMetrics,
+} from '../components/AppScreenHeader';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   NOTIFICATION_ROW_DIVIDER_COLOR,
@@ -46,9 +41,7 @@ const C = {
 };
 
 const ASSETS = {
-  headerBg: require('../../assets/images/cart/header-bg.png'),
   bodyGradientBg: require('../../assets/images/cart/body-gradient-bg.png'),
-  backChevronFigma: require('../../assets/images/cart/back-chevron-figma.png'),
 };
 
 export type NotificationAccent = 'alert' | 'pending' | 'success';
@@ -104,7 +97,7 @@ type ShellProps = {
 export function NotificationsFigmaShell({ onBack, showBackButton = true, children, scrollProps }: ShellProps) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const sx = screenW / FIGMA_W;
+  const { sx } = useAppScreenHeaderMetrics(screenW, insets.top);
 
   useEffect(() => {
     if (!onBack) return undefined;
@@ -115,116 +108,24 @@ export function NotificationsFigmaShell({ onBack, showBackButton = true, childre
     return () => sub.remove();
   }, [onBack]);
 
-  const insetX = u(22.03, sx);
-  const heroH = u(FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
-  const accentH = u(3, sx);
-  const stickyUnderlayH = insets.top + heroH + accentH;
   const scrollLeadAfterChrome = u(16, sx);
-  const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
   const bodyGradH = screenW * (1040 / 428);
-  const backIconH = u(15, sx);
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-
-      <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={{ height: insets.top + heroH }}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: heroH }]}>
-            <Image
-              source={ASSETS.headerBg}
-              style={{ width: screenW, height: heroH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(8,59,48,0.22)', 'rgba(8,59,48,0)']}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: insets.top,
-              height: Math.max(0, heroH - insets.top * 0.3),
-              zIndex: 1,
-            }}
-          />
-
-          <View
-            pointerEvents="box-none"
-            style={[
-              styles.headerOverlay,
-              {
-                paddingTop: insets.top,
-                paddingBottom: headerOverlayBottomPad,
-              },
-            ]}
-          >
-            <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              {showBackButton && onBack ? (
-                <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
-                  <Pressable
-                    hitSlop={14}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back"
-                    onPress={onBack}
-                    style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-                  >
-                    <Image
-                      source={ASSETS.backChevronFigma}
-                      style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                      resizeMode="contain"
-                      accessibilityIgnoresInvertColors
-                    />
-                  </Pressable>
-                </View>
-              ) : (
-                <View style={{ height: u(8, sx) }} />
-              )}
-              <Text
-                style={[
-                  styles.heroTitle,
-                  {
-                    fontSize: u(24, sx),
-                    lineHeight: u(33, sx),
-                    marginTop: showBackButton && onBack ? u(6, sx) : u(8, sx),
-                  },
-                ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                Notification
-              </Text>
-              <Text
-                style={[
-                  styles.subtitleNeue,
-                  {
-                    marginTop: u(4, sx),
-                    fontSize: u(16, sx),
-                    lineHeight: u(25, sx),
-                    letterSpacing: 0.32,
-                    maxWidth: u(320, sx),
-                  },
-                ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                Stay Update with alerts
-              </Text>
-            </View>
-          </View>
-        </View>
-        <HeaderBottomAccentStrip width={screenW} sx={sx} />
-      </View>
+      <AppScreenHeader
+        title="Notification"
+        subtitle="Stay Update with alerts"
+        onBack={onBack}
+        hideBack={!showBackButton || !onBack}
+      />
 
       <ScrollView
         style={[styles.scroll, { width: screenW }]}
         contentContainerStyle={{
           width: screenW,
           flexGrow: 1,
-          paddingTop: stickyUnderlayH + scrollLeadAfterChrome,
+          paddingTop: scrollLeadAfterChrome,
           paddingBottom: u(28, sx) + bottomNavContentInset(sx, insets.bottom),
         }}
         showsVerticalScrollIndicator={false}
@@ -550,14 +451,6 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  stickyHeaderWrap: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    zIndex: 10,
-    elevation: 10,
-    backgroundColor: C.headerGreen,
-  },
   scroll: { flex: 1 },
   decorAnchor: {
     position: 'absolute',
@@ -565,39 +458,5 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: -1,
-  },
-  headerStatusFill: { backgroundColor: C.headerGreen },
-  headerImageWell: {
-    position: 'absolute',
-    bottom: 0,
-    overflow: 'hidden',
-    backgroundColor: C.headerGreen,
-  },
-  headerOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 4,
-    flexDirection: 'column',
-    justifyContent: 'flex-end',
-  },
-  headerInner: {
-    width: '100%',
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-  },
-  backHit: {
-    paddingVertical: 4,
-    paddingRight: 8,
-  },
-  heroTitle: {
-    fontFamily: 'Parkinsans_700Bold',
-    color: '#ffffff',
-    textTransform: 'capitalize',
-  },
-  subtitleNeue: {
-    fontFamily: 'Inter_400Regular',
-    color: '#ffffff',
   },
 });

@@ -7,7 +7,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -20,6 +19,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 import { InventoryListProductCard } from '../../components/InventoryListProductCard';
 import type { InventoryUiProduct } from '../../utils/inventoryUiProduct';
+import { AppScreenStatusBar } from '../components/AppScreenHeader';
+import {
+  HEADER_BACK_MARGIN_LEFT_PT,
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
+  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
+} from '../constants/screenHeader';
 import {
   FIGMA_COLORS as C,
   FIGMA_W,
@@ -64,7 +70,6 @@ const FIGMA_PAGER_GAP = 6;
 
 /** Title + subtitle + yellow accent (Margin & Profit modal header). */
 const FIGMA_MARGIN_HEADER_BAND_PT = 160;
-const HEADER_BACK_MARGIN_LEFT_PT = 4;
 
 type BannerItem = { id: string; imageUrl: string; link?: string };
 
@@ -886,7 +891,7 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
 
   return (
     <View style={[mStyles.root, { backgroundColor: C.screenBg }]}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <AppScreenStatusBar />
       <View style={[mStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[mStyles.headerBlock, { height: headerBlockH, width: screenW }]}>
           <Image
@@ -902,11 +907,11 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
                 accessibilityRole="button"
                 accessibilityLabel="Go back"
                 onPress={p.onBack}
-                style={[mStyles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+                style={[mStyles.backHit, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx), marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
               >
                 <Image source={BACK_CHEVRON} style={{ height: backIconH, aspectRatio: 23 / 18 }} resizeMode="contain" accessibilityIgnoresInvertColors />
               </Pressable>
-              <View style={[mStyles.headerTitleRow, { marginTop: u(10, sx) }]}>
+              <View style={[mStyles.headerTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
                 <Text style={[mStyles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]} {...androidNoFontPadding}>
                   Margin & Profit
                 </Text>
@@ -915,11 +920,10 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
                 style={[
                   mStyles.subtitleNeue,
                   {
-                    marginTop: u(2, sx),
+                    marginTop: u(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, sx),
                     marginBottom: u(14, sx),
-                    fontSize: u(16, sx),
+                    fontSize: u(14, sx),
                     lineHeight: u(25, sx),
-                    letterSpacing: 0.32,
                     maxWidth: '100%',
                     color: '#ffffff',
                   },
@@ -1190,11 +1194,11 @@ const mStyles = StyleSheet.create({
   scroll: { flex: 1 },
   decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
   headerBlock: { zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, justifyContent: 'flex-end' },
+  headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2 },
   /** Title block above the yellow accent; accent sits flush on the bottom of the green header. */
   headerOverlayColumn: { width: '100%' },
   headerTitleRow: { flexDirection: 'row', alignItems: 'baseline', width: '100%' },
-  backHit: { alignSelf: 'flex-start', paddingVertical: 2, paddingRight: 12 },
+  backHit: { alignSelf: 'flex-start', paddingVertical: 4, paddingRight: 12 },
   heroTitle: { color: '#ffffff', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
   subtitleNeue: { fontFamily: 'Parkinsans_400Regular', fontWeight: '400' },
   sectionTitle: { color: '#070606', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },

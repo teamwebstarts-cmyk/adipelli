@@ -9,13 +9,13 @@ import {
   Text,
   TextInput,
   View,
-  StatusBar,
   useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HEADER_BAND_SCALE, HEADER_BACK_MARGIN_LEFT_PT } from "../constants/screenHeader";
+import { HEADER_BAND_SCALE, HEADER_BACK_MARGIN_LEFT_PT, FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, FIGMA_CART_HEADER_BOTTOM_PAD_PT, FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT } from "../constants/screenHeader";
+import { AppScreenStatusBar } from "../components/AppScreenHeader";
 import { getCurrentLocation, reverseGeocode } from "../../utils/locationHelper";
 import { locationService } from "../../services/location";
 import { FIGMA_COLORS as S, u, FIGMA_W, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
@@ -162,7 +162,7 @@ export default function StoreSetupSelectLocationScreen({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <AppScreenStatusBar />
 
       <View style={[styles.headerWrap, { height: headerTotalH, width: screenW }]}>
         <Image
@@ -172,7 +172,7 @@ export default function StoreSetupSelectLocationScreen({
           accessibilityIgnoresInvertColors
         />
         <View
-          style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(18, sx) }]}
+          style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(FIGMA_CART_HEADER_BOTTOM_PAD_PT, sx) }]}
           pointerEvents="box-none"
         >
           <View style={[styles.headerInner, { paddingHorizontal: headerInsetX }]}>
@@ -181,12 +181,12 @@ export default function StoreSetupSelectLocationScreen({
               accessibilityRole="button"
               accessibilityLabel="Go back"
               onPress={onBack}
-              style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+              style={[styles.backHit, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx), marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
             >
               <FIGMA_ASSETS_SVG.BackChevron width={u(15 * 23 / 18, sx)} height={u(15, sx)} preserveAspectRatio="xMidYMid meet" />
             </Pressable>
             <Text
-              style={[styles.heroTitle, { marginTop: u(18, sx), fontSize: u(24, sx), lineHeight: u(33, sx) }]}
+              style={[styles.heroTitle, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx), fontSize: u(24, sx), lineHeight: u(33, sx) }]}
               {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
             >
               Select Location

@@ -109,6 +109,7 @@ import ProductDetailsFigmaView, {
 } from './ProductDetailsFigmaView';
 import InventoryProductDetailSections from './InventoryProductDetailSections';
 import { bottomNavContentInset } from '../constants/bottomNav';
+import { AppScreenStatusBar } from '../components/AppScreenHeader';
 import { categoriesMatch } from '../Cart/categoryFilterUtils';
 import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
 import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
@@ -130,6 +131,10 @@ import {
   HEADER_BACK_MARGIN_LEFT_PT,
   FIGMA_SEARCH_FIELD_H_PT,
   FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT,
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
+  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
+  FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT,
 } from '../constants/screenHeader';
 
 /** Figma Inventory frame 101:2484 — header band height scales with shared raster (see screenHeader). */
@@ -2816,7 +2821,7 @@ const InventoryManagement = () => {
     return (
       <View style={styles.app}>
         <View style={{ flex: 1, backgroundColor: INV.screenBg }}>
-          <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+          <AppScreenStatusBar />
 
           <View style={{ zIndex: 10, elevation: 10, backgroundColor: 'transparent', width: windowWidth }} pointerEvents="box-none">
             <View style={{ height: invHeaderBlockH, width: windowWidth, overflow: 'hidden', backgroundColor: INV.headerGreen }}>
@@ -2835,14 +2840,20 @@ const InventoryManagement = () => {
                   bottom: 0,
                   zIndex: 2,
                   flexDirection: 'column',
-                  justifyContent: 'flex-end',
                   paddingTop: insets.top,
                   paddingBottom: invHeaderOverlayBottomPad,
                 }}
                 pointerEvents="box-none"
               >
                 <View style={{ paddingHorizontal: invInsetX, width: '100%' }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      alignSelf: 'stretch',
+                      marginTop: invU(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, invSx),
+                    }}
+                  >
                     <Pressable
                       hitSlop={14}
                       accessibilityRole="button"
@@ -2863,7 +2874,7 @@ const InventoryManagement = () => {
                     </Pressable>
                   </View>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', marginTop: invU(18, invSx) }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', marginTop: invU(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, invSx) }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
                       <Text
                         style={{
@@ -2928,7 +2939,7 @@ const InventoryManagement = () => {
                     style={{
                       fontFamily: 'Parkinsans_400Regular',
                       color: '#ffffff',
-                      marginTop: invU(4, invSx),
+                      marginTop: invU(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, invSx),
                       fontSize: invU(14, invSx),
                       lineHeight: invU(25, invSx),
                     }}
@@ -2936,7 +2947,7 @@ const InventoryManagement = () => {
                     {`${searchQuery.trim() ? products.length : (totalInventoryProducts ?? products.length)} products`}
                   </Text>
 
-                  <View ref={searchBarRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', marginTop: invU(18, invSx) }}>
+                  <View ref={searchBarRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', marginTop: invU(FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT, invSx) }}>
                     <View
                       style={{
                         flexDirection: 'row',

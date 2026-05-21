@@ -40,8 +40,68 @@ export const FIGMA_CHECKOUT_SUMMARY_HEADER_BOTTOM_GAP_PT =
     FIGMA_CHECKOUT_SUMMARY_STAT_CARD_H_PT) *
   HEADER_BAND_SCALE;
 
-/** Gap above checkout header stat row — matches shopping cart stats row. */
+/** Extra space below checkout mini stat cards before the accent strip. */
+export const FIGMA_CHECKOUT_SUMMARY_HEADER_EXTRA_BOTTOM_PAD_PT = 14;
+
+/** Small inset from `headerInner` left padding so the chevron doesn’t hug the edge. */
+export const HEADER_BACK_MARGIN_LEFT_PT = 4;
+
+/**
+ * Locked green-header chrome — every screen with a hero header must use these values
+ * so back / title / subtitle stay pixel-aligned when switching tabs or navigating.
+ * Top-anchored layout: `marginTop: FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT` on the back row.
+ */
+
+/** Shopping Cart / Shopping Mode / Checkout — back row below safe area, then title. */
+export const FIGMA_CART_HEADER_BACK_TOP_GAP_PT = 12;
+/** Gap between the back-arrow row and the title row. */
+export const FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT = 8;
+/** Gap between the title row and the subtitle row. */
+export const FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT = 2;
+/** Gap above search / header stat row below subtitle. */
 export const FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT = 18;
+
+/** Locked typography — identical on every green header screen. */
+export const FIGMA_CART_HEADER_BACK_ICON_H_PT = 15;
+export const FIGMA_CART_HEADER_TITLE_SIZE_PT = 24;
+export const FIGMA_CART_HEADER_TITLE_LINE_PT = 33;
+export const FIGMA_CART_HEADER_SUBTITLE_SIZE_PT = 14;
+export const FIGMA_CART_HEADER_SUBTITLE_LINE_PT = 25;
+export const FIGMA_CART_HEADER_BOTTOM_PAD_PT = 18;
+
+/** Purchase History (101:11464) — 120×90 mini stat cards (taller than checkout 85pt tiles). */
+export const FIGMA_PH_STAT_CARD_H_PT = 90;
+
+/**
+ * Self Cart (101:11050) — locked header chrome anchor.
+ * Back / title / subtitle sit at the same Y on Self Cart and Purchase History;
+ * only the row below the subtitle (search vs stat cards) changes.
+ */
+export const FIGMA_SELF_CART_EXTRAS_TOP_PT = 121.93;
+/** Back chevron row: 15pt icon + 4pt vertical padding × 2. */
+export const FIGMA_CART_HEADER_BACK_ROW_H_PT = 23;
+/** Title + subtitle stack below back row (8 + 33 + 2 + 25). */
+export const FIGMA_CART_HEADER_CHROME_STACK_PT =
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT +
+  33 +
+  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT +
+  25;
+
+/** Back row top offset from green band top (below status bar). */
+export const FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT =
+  FIGMA_SELF_CART_EXTRAS_TOP_PT -
+  FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT -
+  FIGMA_CART_HEADER_CHROME_STACK_PT -
+  FIGMA_CART_HEADER_BACK_ROW_H_PT;
+
+export const FIGMA_PH_HEADER_BOTTOM_GAP_PT =
+  (FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT -
+    FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT -
+    FIGMA_CART_HEADER_BACK_ROW_H_PT -
+    FIGMA_CART_HEADER_CHROME_STACK_PT -
+    FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT -
+    FIGMA_PH_STAT_CARD_H_PT) *
+  HEADER_BAND_SCALE;
 
 /**
  * Receipt Scan (101:12668): shorter green band 192pt; title + subtitle only.
@@ -61,10 +121,3 @@ export const FIGMA_COFFEE_STREAK_HEADER_BOTTOM_GAP_PT =
     FIGMA_COFFEE_STREAK_STATS_TOP_PT -
     FIGMA_COFFEE_STREAK_STAT_CARD_H_PT) *
   HEADER_BAND_SCALE;
-
-/** Small inset from `headerInner` left padding so the chevron doesn’t hug the edge. */
-export const HEADER_BACK_MARGIN_LEFT_PT = 4;
-
-/** Shopping Cart / Shopping Mode / Checkout — back row below safe area, then title. */
-export const FIGMA_CART_HEADER_BACK_TOP_GAP_PT = 12;
-export const FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT = 10;

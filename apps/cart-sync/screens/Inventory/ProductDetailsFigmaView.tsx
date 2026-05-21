@@ -5,16 +5,14 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
+import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
 import {
   ProductDetailFlagIcon,
   ProductDetailInStockIcon,
@@ -31,16 +29,9 @@ import { ProductDetailInfoSection } from './ProductDetailInfoSection';
 import { ProductDetailShadowCard } from './ProductDetailShadowCard';
 import { productDetailU as u } from './productDetailsShared';
 import { bottomNavContentInset } from '../constants/bottomNav';
-import {
-  HEADER_BACK_MARGIN_LEFT_PT,
-  HEADER_BAND_SCALE,
-  FIGMA_RECEIPT_SCAN_HEADER_BAND_PT,
-  FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT,
-} from '../constants/screenHeader';
+import { HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
 
 /** Figma 335:1120 — Product Details */
-const FIGMA_W = 428;
-const FIGMA_HEADER_IMG_H_PT = FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE;
 
 const C = {
   screenBg: '#ffffff',
@@ -62,9 +53,7 @@ const STOCK_DOT: Record<ProductDetailFigmaStatus, string> = {
 };
 
 const ASSETS = {
-  headerBg: require('../../assets/images/cart/header-bg.png'),
   bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
-  backChevron: require('../../assets/images/cart/back-chevron-figma.png'),
   productThumb: require('../../assets/images/store-dashboard/product-thumb-twisted-hemp.png'),
 };
 
@@ -286,20 +275,13 @@ export default function ProductDetailsFigmaView({
 }: Props) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const sx = screenW / FIGMA_W;
+  const { sx, stickyHeaderH, contentW } = useAppScreenHeaderMetrics(screenW, insets.top);
 
-  const insetX = u(22.03, sx);
-  const contentW = u(385, sx);
   const contentInsetX = (screenW - contentW) / 2;
   const flagW = u(FIGMA_PRODUCT_DETAIL_FLAG_W_PT, sx);
   const flagH = u(FIGMA_PRODUCT_DETAIL_FLAG_H_PT, sx);
-  const heroH = u(FIGMA_HEADER_IMG_H_PT, sx);
-  const accentH = u(3, sx);
-  const stickyUnderlayH = insets.top + heroH + accentH;
   const scrollLeadAfterChrome = u(14, sx);
-  const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
   const bodyGradH = screenW * (1040 / 428);
-  const backIconH = u(15, sx);
   const navInset = bottomNavContentInset(sx, insets.bottom);
   const imageCardH = u(243.1578826904297, sx);
 
@@ -325,122 +307,54 @@ export default function ProductDetailsFigmaView({
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={{ height: insets.top + heroH }}>
-          <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-          <View style={[styles.headerImageWell, { width: screenW, height: heroH }]}>
-            <Image
-              source={ASSETS.headerBg}
-              style={{ width: screenW, height: heroH }}
-              resizeMode="stretch"
-              accessibilityIgnoresInvertColors
-            />
-          </View>
-          <LinearGradient
-            pointerEvents="none"
-            colors={['rgba(8,59,48,0.22)', 'rgba(8,59,48,0)']}
-            start={{ x: 0.5, y: 0 }}
-            end={{ x: 0.5, y: 1 }}
-            style={{
-              position: 'absolute',
-              left: 0,
-              right: 0,
-              top: insets.top,
-              height: Math.max(0, heroH - insets.top * 0.3),
-              zIndex: 1,
-            }}
-          />
-
-          <View
-            pointerEvents="box-none"
-            style={[
-              styles.headerOverlay,
-              {
-                paddingTop: insets.top,
-                paddingBottom: headerOverlayBottomPad,
-              },
-            ]}
-          >
-            <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
-                <Pressable
-                  hitSlop={14}
-                  accessibilityRole="button"
-                  accessibilityLabel="Go back"
-                  onPress={onBack}
-                  style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-                >
-                  <Image
-                    source={ASSETS.backChevron}
-                    style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
-                </Pressable>
-              </View>
-
+        <AppScreenHeader
+          title="Product Details"
+          subtitle={
+            <View
+              style={[
+                styles.heroSubtitleRow,
+                { minHeight: flagH, paddingRight: u(HEADER_BACK_MARGIN_LEFT_PT, sx) },
+              ]}
+            >
               <Text
                 style={[
-                  styles.heroTitle,
+                  styles.heroSubtitle,
                   {
-                    marginTop: u(6, sx),
-                    fontSize: u(24, sx),
-                    lineHeight: u(33, sx),
+                    flex: 1,
+                    marginRight: u(12, sx),
+                    fontSize: u(16, sx),
+                    lineHeight: u(25, sx),
+                    letterSpacing: 0.32,
                   },
                 ]}
                 {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
               >
-                Product Details
+                Scan UPC to search inventory
               </Text>
-
-              <View
-                style={[
-                  styles.heroSubtitleRow,
-                  { marginTop: u(4, sx), minHeight: flagH, paddingRight: u(HEADER_BACK_MARGIN_LEFT_PT, sx) },
-                ]}
-              >
-                <Text
+              {onFlag ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Report issue"
+                  hitSlop={14}
+                  onPress={onFlag}
                   style={[
-                    styles.heroSubtitle,
+                    styles.flagHit,
                     {
-                      flex: 1,
-                      marginRight: u(12, sx),
-                      fontSize: u(16, sx),
-                      lineHeight: u(25, sx),
-                      letterSpacing: 0.32,
+                      minWidth: flagW,
+                      minHeight: flagH,
+                      justifyContent: 'flex-end',
+                      alignItems: 'flex-end',
                     },
                   ]}
-                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                 >
-                  Scan UPC to search inventory
-                </Text>
-                {onFlag ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Report issue"
-                    hitSlop={14}
-                    onPress={onFlag}
-                    style={[
-                      styles.flagHit,
-                      {
-                        minWidth: flagW,
-                        minHeight: flagH,
-                        justifyContent: 'flex-end',
-                        alignItems: 'flex-end',
-                      },
-                    ]}
-                  >
-                    <ProductDetailFlagIcon width={flagW} height={flagH} />
-                  </Pressable>
-                ) : null}
-              </View>
+                  <ProductDetailFlagIcon width={flagW} height={flagH} />
+                </Pressable>
+              ) : null}
             </View>
-          </View>
-        </View>
-
-        <HeaderBottomAccentStrip width={screenW} sx={sx} />
+          }
+          onBack={onBack}
+        />
       </View>
 
       <ScrollView
@@ -448,7 +362,7 @@ export default function ProductDetailsFigmaView({
         contentContainerStyle={{
           width: screenW,
           flexGrow: 1,
-          paddingTop: stickyUnderlayH + scrollLeadAfterChrome,
+          paddingTop: stickyHeaderH + scrollLeadAfterChrome,
           paddingBottom: u(40, sx) + navInset,
         }}
         showsVerticalScrollIndicator={false}
@@ -595,43 +509,15 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: -1,
   },
-  headerStatusFill: { backgroundColor: C.headerGreen },
-  headerImageWell: {
-    position: 'absolute',
-    bottom: 0,
-    overflow: 'hidden',
-    backgroundColor: C.headerGreen,
-  },
-  headerOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 4,
-    flexDirection: 'column',
-    justifyContent: 'flex-end',
-  },
-  headerInner: { width: '100%' },
-  headerTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'stretch',
-  },
   heroSubtitleRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     justifyContent: 'space-between',
     width: '100%',
   },
-  backHit: {
-    paddingVertical: 4,
-    paddingRight: 12,
-  },
   flagHit: {
     paddingVertical: 0,
     alignSelf: 'flex-end',
-  },
-  heroTitle: {
-    fontFamily: 'Parkinsans_700Bold',
-    color: '#ffffff',
-    textTransform: 'capitalize',
   },
   heroSubtitle: {
     fontFamily: 'Inter_400Regular',

@@ -7,12 +7,12 @@ import {
   StyleSheet,
   Text,
   View,
-  StatusBar,
   useWindowDimensions,
 } from "react-native";
 import { Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HEADER_BAND_PT, HEADER_BACK_MARGIN_LEFT_PT, HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
+import { HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
+import { AppScreenHeader } from "../components/AppScreenHeader";
 import { u, FIGMA_W, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
 import { DiceBearAvatarSquare } from "../../components/DiceBearAvatar";
 
@@ -157,66 +157,18 @@ export default function ManageStoreSetupCompleteScreen({
   const narrowW = u(330, sx);
   const managerInnerW = u(355, sx);
   const contentInsetX = (screenW - contentW) / 2;
-  const HEADER_PX = HEADER_BAND_PT;
-  const headerBottom = insets.top + HEADER_PX;
   const progressH = u(4, sx);
   const progressW = screenW;
   const bodyGradH = screenW * (1040 / 428);
-  const backIconH = u(15, sx);
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent={true}
-      />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBottom, overflow: 'hidden' }]}>
-          <Image
-            source={ASSETS.headerBg}
-            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerBottom }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-
-
-          <View style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(18, sx) }]} pointerEvents="box-none">
-            <View style={[styles.headerInner, { paddingHorizontal: u(21.37939453125, sx) }]}>
-              <Pressable
-                hitSlop={14}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                onPress={onBack}
-                style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-              >
-                <FIGMA_ASSETS_SVG.BackChevron
-                  width={u(15 * 23 / 18, sx)}
-                  height={backIconH}
-                  preserveAspectRatio="xMidYMid meet"
-                />
-              </Pressable>
-              <View style={[styles.headerTitleRow, { marginTop: u(18, sx) }]}>
-                <Text style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}>Manage Store</Text>
-              </View>
-              <Text
-                style={[
-                  styles.subtitleNeue,
-                  {
-                    marginTop: u(2, sx),
-                    fontSize: u(16, sx),
-                    lineHeight: u(25, sx),
-                    letterSpacing: 0.32,
-                    maxWidth: u(320, sx),
-                    color: "#ffffff",
-                  },
-                ]}
-              >
-                Stay Update with alerts
-              </Text>
-            </View>
-          </View>
-        </View>
+        <AppScreenHeader
+          title="Manage Store"
+          subtitle="Stay Update with alerts"
+          onBack={onBack}
+        />
 
         <View style={[styles.progressTrack, { height: progressH, width: screenW }]}>
           <View style={[styles.progressFillBar, { width: progressW, height: progressH, marginLeft: u(-0.375, sx) }]} />

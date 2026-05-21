@@ -51,7 +51,6 @@ export const figmaStyles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 2,
     flexDirection: "column",
-    justifyContent: "flex-end",
   },
   headerInner: {
     width: "100%",
@@ -67,7 +66,7 @@ export const figmaStyles = StyleSheet.create({
   },
   backHit: {
     alignSelf: "flex-start",
-    paddingVertical: 2,
+    paddingVertical: 4,
     paddingRight: 12,
   },
   stepNavText: {

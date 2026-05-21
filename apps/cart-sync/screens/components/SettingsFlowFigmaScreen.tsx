@@ -5,7 +5,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -15,13 +14,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { bottomNavContentInset } from '../constants/bottomNav';
-import {
-  HEADER_BACK_MARGIN_LEFT_PT,
-  HEADER_BAND_SCALE,
-  FIGMA_RECEIPT_SCAN_HEADER_BAND_PT,
-  FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT,
-} from '../constants/screenHeader';
-import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import { AppScreenHeader, useAppScreenHeaderMetrics } from './AppScreenHeader';
 
 /** Shared 428pt Figma shell for Help Center, Contact Support, Privacy, Terms. */
 export const FIGMA_SETTINGS_FLOW_W = 428;
@@ -38,9 +31,7 @@ export const SETTINGS_FLOW_COLORS = {
 };
 
 const ASSETS = {
-  headerBg: require('../../assets/images/cart/header-bg.png'),
   bodyGradientBg: require('../../assets/images/cart/body-gradient-bg.png'),
-  backChevron: require('../../assets/images/cart/back-chevron-figma.png'),
 };
 
 export function u(n: number, scale: number) {
@@ -75,13 +66,8 @@ export function SettingsFlowFigmaScreen({
   const navigation = useNavigation();
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const sx = screenW / FIGMA_SETTINGS_FLOW_W;
+  const { sx, insetX } = useAppScreenHeaderMetrics(screenW, insets.top);
 
-  const insetX = u(22.03, sx);
-  const headerImgH = u(FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
-  const headerBlockH = insets.top + headerImgH;
-  const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
-  const backIconH = u(15, sx);
   const bodyGradH = screenW * (1040 / 428);
   const navInset = bottomNavContentInset(sx, insets.bottom);
   const cardGap = u(16, sx);
@@ -98,72 +84,7 @@ export function SettingsFlowFigmaScreen({
 
   return (
     <View style={[shellStyles.root, { backgroundColor: SETTINGS_FLOW_COLORS.screenBg }]}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <View style={[shellStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[shellStyles.headerBlock, { height: headerBlockH, width: screenW }]}>
-          <Image
-            source={ASSETS.headerBg}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: screenW,
-              height: headerBlockH,
-            }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-          <View
-            style={[
-              shellStyles.headerOverlay,
-              {
-                paddingTop: insets.top,
-                paddingBottom: headerOverlayBottomPad,
-              },
-            ]}
-            pointerEvents="box-none"
-          >
-            <View style={[shellStyles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[shellStyles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
-                <Pressable
-                  hitSlop={14}
-                  accessibilityRole="button"
-                  accessibilityLabel="Go back"
-                  onPress={handleBack}
-                  style={[shellStyles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-                >
-                  <Image
-                    source={ASSETS.backChevron}
-                    style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
-                </Pressable>
-              </View>
-              <Text
-                style={[shellStyles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx), marginTop: u(6, sx) }]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                {title}
-              </Text>
-              <Text
-                style={[
-                  shellStyles.subtitle,
-                  {
-                    marginTop: u(4, sx),
-                    fontSize: u(16, sx),
-                    lineHeight: u(25, sx),
-                    letterSpacing: 0.32,
-                  },
-                ]}
-              >
-                {subtitle}
-              </Text>
-            </View>
-          </View>
-        </View>
-        <HeaderBottomAccentStrip width={screenW} sx={sx} />
-      </View>
+      <AppScreenHeader title={title} subtitle={subtitle} onBack={handleBack} />
 
       <ScrollView
         style={shellStyles.scroll}
@@ -346,22 +267,9 @@ export function useSettingsFlowLayout() {
 
 const shellStyles = StyleSheet.create({
   root: { flex: 1 },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: 'transparent' },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
-  headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: SETTINGS_FLOW_COLORS.headerGreen },
-  headerOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 2,
-    flexDirection: 'column',
-    justifyContent: 'flex-end',
-  },
-  headerInner: { width: '100%' },
-  headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
-  backHit: { paddingVertical: 4, paddingRight: 8 },
-  heroTitle: { fontFamily: 'Parkinsans_700Bold', color: '#ffffff', textTransform: 'capitalize' },
-  subtitle: { fontFamily: 'Inter_400Regular', color: '#ffffff' },
   sectionKicker: {
     fontFamily: 'Parkinsans_400Regular',
     color: SETTINGS_FLOW_COLORS.sectionKicker,

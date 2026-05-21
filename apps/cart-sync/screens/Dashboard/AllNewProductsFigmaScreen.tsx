@@ -23,6 +23,9 @@ import {
   HEADER_BAND_SCALE,
   FIGMA_SEARCH_FIELD_H_PT,
   FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT,
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
+  FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT,
 } from '../constants/screenHeader';
 import {
   FIGMA_COLORS as C,
@@ -182,7 +185,7 @@ export function AllNewProductsFigmaScreen({
             ]}
           >
             <View style={[styles.headerInner, { paddingHorizontal: headerInsetX }]}>
-              <View style={styles.headerTopRow}>
+              <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx) }]}>
                 <Pressable
                   hitSlop={14}
                   accessibilityRole="button"
@@ -199,7 +202,7 @@ export function AllNewProductsFigmaScreen({
                 </Pressable>
               </View>
 
-              <View style={[styles.titleRow, { marginTop: u(18, sx) }]}>
+              <View style={[styles.titleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
                 <Text
                   style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}
                   {...androidNoFontPadding}
@@ -208,7 +211,7 @@ export function AllNewProductsFigmaScreen({
                 </Text>
               </View>
 
-              <View style={[styles.searchRow, { marginTop: u(18, sx) }]}>
+              <View style={[styles.searchRow, { marginTop: u(FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT, sx) }]}>
                 <View
                   style={[
                     styles.searchShell,
@@ -383,7 +386,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 4,
     flexDirection: 'column',
-    justifyContent: 'flex-end',
   },
   headerInner: { width: '100%' },
   headerTopRow: {

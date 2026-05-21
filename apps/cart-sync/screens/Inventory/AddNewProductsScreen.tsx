@@ -6,7 +6,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +18,14 @@ import { Ionicons } from '@expo/vector-icons';
 
 import UploadProductImageIcon from '../../assets/images/add new product/upload podcut imge icons.svg';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
+import { AppScreenStatusBar } from '../components/AppScreenHeader';
+import {
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
+  FIGMA_CART_HEADER_BOTTOM_PAD_PT,
+  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
+  HEADER_BACK_MARGIN_LEFT_PT,
+} from '../constants/screenHeader';
 
 const FIGMA_W = 428;
 /** Figma add-product step 1 — upload drop zone */
@@ -258,7 +265,7 @@ export default function AddNewProductsScreen({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <AppScreenStatusBar />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH }]}>
           <Image
@@ -267,17 +274,17 @@ export default function AddNewProductsScreen({
             resizeMode="cover"
             accessibilityIgnoresInvertColors
           />
-          <View style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(18, sx) }]} pointerEvents="box-none">
+          <View style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(FIGMA_CART_HEADER_BOTTOM_PAD_PT, sx) }]} pointerEvents="box-none">
             <View style={[styles.headerInner, { paddingHorizontal: u(21.38, sx) }]}>
-              <Pressable onPress={handleHeaderBack} style={[styles.backHit, { marginLeft: u(8, sx) }]}>
+              <Pressable onPress={handleHeaderBack} style={[styles.backHit, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx), marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}>
                 <Image source={ASSETS.backChevron} style={{ height: u(15, sx), aspectRatio: 23 / 18 }} resizeMode="contain" />
               </Pressable>
-              <View style={[styles.headerTitleRow, { marginTop: u(18, sx) }]}>
+              <View style={[styles.headerTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
                 <Text style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}>Add New Product</Text>
                 <View style={styles.headerTitleRowSpacer} />
                 <Text style={[styles.stepNavText, { fontSize: u(16, sx), lineHeight: u(20, sx) }]}>Step {flowStep} of 4</Text>
               </View>
-              <Text style={[styles.subtitleNeue, { marginTop: u(4, sx), fontSize: u(16, sx), lineHeight: u(25, sx), letterSpacing: 0.32, maxWidth: u(309, sx), color: '#ffffff' }]}>
+              <Text style={[styles.subtitleNeue, { marginTop: u(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, sx), fontSize: u(14, sx), lineHeight: u(25, sx), maxWidth: u(309, sx), color: '#ffffff' }]}>
                 Set up your store in minutes.
               </Text>
             </View>
@@ -515,7 +522,7 @@ const styles = StyleSheet.create({
   scrollContent: { width: '100%' },
   decorAnchor: { position: 'absolute', left: 0, top: 0, zIndex: -1 },
   headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'column', justifyContent: 'flex-end' },
+  headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'column' },
   headerInner: { width: '100%' },
   backHit: { alignSelf: 'flex-start', paddingVertical: 2, paddingRight: 12 },
   headerTitleRow: { flexDirection: 'row', alignItems: 'baseline', width: '100%' },

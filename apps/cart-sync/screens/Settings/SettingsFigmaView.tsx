@@ -4,7 +4,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Switch,
   Text,
@@ -14,8 +13,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { bottomNavContentInset } from '../constants/bottomNav';
-import { HEADER_BAND_PT, HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
-import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import {
+  AppScreenHeader,
+  useAppScreenHeaderMetrics,
+} from '../components/AppScreenHeader';
 import { Skeleton, SkeletonCard } from '../../components/SkeletonLoader';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { DiceBearAvatarSquare } from '../../components/DiceBearAvatar';
@@ -131,15 +132,9 @@ export default function SettingsFigmaView({
 
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const sx = screenW / FIGMA_W;
-
-  const contentW = u(385, sx);
+  const { sx, contentW } = useAppScreenHeaderMetrics(screenW, insets.top);
   const contentInsetX = (screenW - contentW) / 2;
-  const headerImgH = u(HEADER_BAND_PT, sx);
-  const headerBlockH = insets.top + headerImgH;
-  const headerOverlayBottomPad = u(18, sx);
   const bodyGradH = screenW * (1040 / 428);
-  const backIconH = u(15, sx);
 
   const iconGlyph = u(22, sx);
   const tile = u(40, sx);
@@ -148,72 +143,11 @@ export default function SettingsFigmaView({
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
-          <Image
-            source={ASSETS.headerBg}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: screenW,
-              height: headerBlockH,
-            }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-          <View
-            style={[
-              styles.headerOverlay,
-              {
-                paddingTop: insets.top,
-                paddingBottom: headerOverlayBottomPad,
-              },
-            ]}
-            pointerEvents="box-none"
-          >
-            <View style={[styles.headerInner, { paddingHorizontal: u(21, sx) }]}>
-              <Pressable
-                hitSlop={14}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                onPress={onBack}
-                style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-              >
-                <Image
-                  source={ASSETS.backChevronFigma}
-                  style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                  resizeMode="contain"
-                  accessibilityIgnoresInvertColors
-                />
-              </Pressable>
-              <View style={[styles.headerTitleRow, { marginTop: u(18, sx) }]}>
-                <Text style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}>
-                  Settings
-                </Text>
-              </View>
-              <Text
-                style={[
-                  styles.subtitleNeue,
-                  {
-                    marginTop: u(2, sx),
-                    fontSize: u(16, sx),
-                    lineHeight: u(25, sx),
-                    letterSpacing: 0.32,
-                    maxWidth: u(320, sx),
-                    color: '#ffffff',
-                  },
-                ]}
-              >
-                Account, store & preferences
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <HeaderBottomAccentStrip width={screenW} sx={sx} />
-      </View>
+      <AppScreenHeader
+        title="Settings"
+        subtitle="Account, store & preferences"
+        onBack={onBack}
+      />
 
       <ScrollView
         style={styles.scroll}

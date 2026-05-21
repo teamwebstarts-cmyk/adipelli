@@ -5,7 +5,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Text,
   View,
@@ -15,12 +14,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppScreenStatusBar } from '../components/AppScreenHeader';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
   HEADER_BAND_SCALE,
-  FIGMA_CART_HEADER_BACK_TOP_GAP_PT,
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
   FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
+  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
+  FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT,
   FIGMA_SHOP_CART_HEADER_BAND_PT,
   FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT,
 } from '../constants/screenHeader';
@@ -164,7 +166,7 @@ export default function ShoppingModeView({
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <AppScreenStatusBar />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH }]}>
           <Image
@@ -190,7 +192,7 @@ export default function ShoppingModeView({
             pointerEvents="box-none"
           >
             <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_GAP_PT, sx) }]}>
+              <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx) }]}>
                 <Pressable
                   hitSlop={14}
                   accessibilityRole="button"
@@ -215,7 +217,7 @@ export default function ShoppingModeView({
                   >
                     Shopping Mode
                   </Text>
-                  <View style={[styles.subtitleRow, { marginTop: u(4, sx) }]}>
+                  <View style={[styles.subtitleRow, { marginTop: u(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, sx) }]}>
                     <Text style={[styles.subtitleText, { fontSize: u(14, sx), lineHeight: u(25, sx) }]}>
                       {checkedItems}/{totalLineItems} checked
                     </Text>
@@ -246,7 +248,7 @@ export default function ShoppingModeView({
                 </Pressable>
               </View>
 
-              <View style={[styles.statsRow, { marginTop: u(18, sx), gap: u(10, sx) }]}>
+              <View style={[styles.statsRow, { marginTop: u(FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT, sx), gap: u(10, sx) }]}>
                 <View
                   style={[
                     styles.statCard,
@@ -671,7 +673,6 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 2,
     flexDirection: 'column',
-    justifyContent: 'flex-end',
   },
   headerInner: { width: '100%' },
   headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },

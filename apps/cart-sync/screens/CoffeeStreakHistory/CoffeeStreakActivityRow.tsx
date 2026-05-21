@@ -3,11 +3,12 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { CS_FIGMA, csU } from "../CoffeeStreakProgram/coffeeStreakFigmaTheme";
 import {
-  CsTabFlameIcon,
-  CsTabTrophyIcon,
+  CsActivityRowFlameIcon,
+  CsStatRewardIcon,
 } from "../CoffeeStreakProgram/coffeeStreakAssets";
 import { ProductDetailShadowCard } from "../Inventory/ProductDetailShadowCard";
 import type { CoffeeStreakHistoryTab } from "./coffeeStreakHistoryTypes";
+
 const androidNoFontPadding = Platform.OS === "android" ? { includeFontPadding: false as const } : {};
 
 function initialsFromName(name: string): string {
@@ -30,10 +31,7 @@ type RowTokens = {
   trailing: "flame" | "trophy" | null;
 };
 
-function tokensForTab(
-  tab: CoffeeStreakHistoryTab,
-  streakDay?: number
-): RowTokens {
+function tokensForTab(tab: CoffeeStreakHistoryTab, streakDay?: number): RowTokens {
   if (tab === "rewards") {
     return {
       border: CS_FIGMA.rowTagRewardBorder,
@@ -45,7 +43,7 @@ function tokensForTab(
       tagText: CS_FIGMA.rowTagRewardText,
       tagBorder: CS_FIGMA.rowTagRewardBorder,
       tagLabel: "Reward",
-      trailing: "trophy",
+      trailing: null,
     };
   }
   if (tab === "scans") {
@@ -103,6 +101,7 @@ export function CoffeeStreakActivityRow({
   const avatar = csU(48, sx);
   const radius = csU(10, sx);
   const pad = csU(12, sx);
+
   return (
     <ProductDetailShadowCard
       shadow="soft"
@@ -170,9 +169,9 @@ export function CoffeeStreakActivityRow({
               ]}
             >
               {tab === "rewards" ? (
-                <CsTabTrophyIcon
-                  width={csU(12, sx)}
-                  height={csU(12, sx)}
+                <CsStatRewardIcon
+                  width={csU(10, sx)}
+                  height={csU(10, sx)}
                   style={{ marginRight: csU(4, sx) }}
                 />
               ) : null}
@@ -206,16 +205,16 @@ export function CoffeeStreakActivityRow({
         </View>
 
         {t.trailing === "flame" ? (
-          <CsTabFlameIcon
-            width={csU(20, sx)}
+          <CsActivityRowFlameIcon
+            width={csU(16, sx)}
             height={csU(20, sx)}
-            style={{ marginLeft: csU(6, sx) }}
+            style={{ marginLeft: csU(8, sx) }}
           />
         ) : t.trailing === "trophy" ? (
-          <CsTabTrophyIcon
-            width={csU(20, sx)}
-            height={csU(20, sx)}
-            style={{ marginLeft: csU(6, sx) }}
+          <CsStatRewardIcon
+            width={csU(18, sx)}
+            height={csU(18, sx)}
+            style={{ marginLeft: csU(8, sx) }}
           />
         ) : null}
       </View>

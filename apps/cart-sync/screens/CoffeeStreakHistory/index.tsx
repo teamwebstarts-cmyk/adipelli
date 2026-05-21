@@ -5,7 +5,6 @@ import {
   Image,
   Platform,
   RefreshControl,
-  StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -22,6 +21,7 @@ import {
 } from "../CoffeeStreakProgram/coffeeStreakFigmaTheme";
 import {
   CoffeeStreakFigmaHeader,
+  CoffeeStreakStatusBar,
   useCoffeeStreakHeaderMetrics,
 } from "../CoffeeStreakProgram/CoffeeStreakFigmaHeader";
 import { CoffeeStreakActivityEmptyState } from "./CoffeeStreakActivityEmptyState";
@@ -239,7 +239,7 @@ export default function CoffeeStreakHistoryScreen() {
 
   return (
     <View style={styles.screenRoot}>
-      <StatusBar barStyle="light-content" backgroundColor={CS_FIGMA.headerGreen} />
+      <CoffeeStreakStatusBar />
 
       <CoffeeStreakFigmaHeader
         screenW={screenW}

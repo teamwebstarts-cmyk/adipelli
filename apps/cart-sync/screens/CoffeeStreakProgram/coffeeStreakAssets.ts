@@ -26,9 +26,10 @@ export { default as CsTabFlameIcon } from '../../assets/images/coffien streak/ac
 export { default as CsTabTrophyIcon } from '../../assets/images/coffien streak/reward icons.svg';
 export { default as CsTabScansIcon } from '../../assets/images/coffien streak/scans today.svg';
 
-export { default as CsEmptyActiveIcon } from '../../assets/images/coffien streak/active streak.svg';
-export { default as CsEmptyRewardsIcon } from '../../assets/images/coffien streak/reward icons.svg';
-export { default as CsEmptyScansIcon } from '../../assets/images/coffien streak/scans today.svg';
+export { default as CsEmptyActiveIcon } from '../../assets/images/coffien streak/activity-empty-active.svg';
+export { default as CsEmptyRewardsIcon } from '../../assets/images/coffien streak/activity-empty-rewards.svg';
+export { default as CsEmptyScansIcon } from '../../assets/images/coffien streak/activity-empty-scans.svg';
+export { default as CsActivityRowFlameIcon } from '../../assets/images/coffien streak/activity-row-flame.svg';
 
 /** Bottom bar — reuse scan receipt glyph until dedicated exports exist */
 export { default as CsCameraIcon } from '../../assets/images/coffien streak/scan recipti iocno.svg';
@@ -40,6 +41,9 @@ export const CS_FIGMA_NODES = {
   programActive: '101:13467',
   activity: '101:13495',
   emptyActive: '101:13556',
-  emptyRewards: '101:13599',
+  emptyRewards: '101:13093',
   emptyScans: '101:13153',
+  rowActive: '606:874',
+  rowReward: '606:969',
+  rowScan: '607:1056',
 } as const;

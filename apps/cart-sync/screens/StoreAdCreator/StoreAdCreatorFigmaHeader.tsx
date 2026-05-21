@@ -1,5 +1,7 @@
-import React from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useCallback } from "react";
+import { Image, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "@react-navigation/native";
+import { LinearGradient } from "expo-linear-gradient";
 import HeaderBottomAccentStrip from "../Inventory/HeaderBottomAccentStrip";
 import {
   FIGMA_RECEIPT_SCAN_HEADER_BAND_PT,
@@ -8,6 +10,23 @@ import {
   HEADER_BAND_SCALE,
 } from "../constants/screenHeader";
 import { DEALS_ASSETS, DEALS_C, u } from "./storeAdCreatorTheme";
+
+/** Translucent status bar — header paints safe area green (matches Coffee Streak / cart screens). */
+export function SpecialDealsStatusBar() {
+  useFocusEffect(
+    useCallback(() => {
+      StatusBar.setBarStyle("light-content");
+      if (Platform.OS === "android") {
+        StatusBar.setTranslucent(true);
+        StatusBar.setBackgroundColor("transparent");
+      }
+    }, []),
+  );
+
+  return (
+    <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+  );
+}
 
 type MainTab = "create" | "running";
 
@@ -37,20 +56,25 @@ export function StoreAdCreatorFigmaHeader({
   onSelectTab,
 }: Props) {
   const tabH = u(58.539, sx);
-  const underlineW = screenW / 2;
+  const underlineH = Math.max(2, u(2, sx));
 
   return (
     <View style={[styles.wrap, { width: screenW }]} pointerEvents="box-none">
-      <View style={[styles.headerBlock, { height: headerBlockH }]}>
+      <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
         <View style={[styles.statusFill, { height: insetsTop, width: screenW }]} />
-        <View style={[styles.imageWell, { width: screenW, height: headerImgH }]}>
-          <Image
-            source={DEALS_ASSETS.headerBg}
-            style={{ width: screenW, height: headerImgH }}
-            resizeMode="stretch"
-            accessibilityIgnoresInvertColors
-          />
-        </View>
+        <Image
+          source={DEALS_ASSETS.headerBg}
+          style={[styles.headerBgImage, { width: screenW, height: headerBlockH }]}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={["rgba(8,59,48,0.22)", "rgba(8,59,48,0)"]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[styles.headerGradient, { top: insetsTop, height: Math.max(0, headerImgH - insetsTop * 0.3) }]}
+        />
         <View
           style={[
             styles.overlay,
@@ -138,8 +162,7 @@ export function StoreAdCreatorFigmaHeader({
                   style={[
                     styles.tabUnderline,
                     {
-                      width: underlineW,
-                      marginTop: u(9, sx),
+                      height: underlineH,
                       backgroundColor: DEALS_C.headerGreen,
                     },
                   ]}
@@ -176,15 +199,28 @@ const styles = StyleSheet.create({
     backgroundColor: DEALS_C.headerGreen,
   },
   statusFill: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 1,
     backgroundColor: DEALS_C.headerGreen,
   },
-  imageWell: {
-    overflow: "hidden",
-    backgroundColor: DEALS_C.headerGreen,
+  headerBgImage: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    zIndex: 0,
+  },
+  headerGradient: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    zIndex: 2,
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    zIndex: 2,
+    zIndex: 3,
     justifyContent: "flex-end",
   },
   inner: {
@@ -221,12 +257,15 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 10,
+    position: "relative",
   },
   tabLabel: {
     textAlign: "center",
   },
   tabUnderline: {
-    height: StyleSheet.hairlineWidth * 2,
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
   },
 });

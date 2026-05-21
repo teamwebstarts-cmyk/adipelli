@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TouchableOpacity,
-  StatusBar,
   Modal,
   TextInput,
   ScrollView,
@@ -23,6 +22,7 @@ import { ModalDimmedBackdrop } from "../../components/ModalDimmedBackdrop";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import {
   CoffeeStreakFigmaHeader,
+  CoffeeStreakStatusBar,
   useCoffeeStreakHeaderMetrics,
 } from "../CoffeeStreakProgram/CoffeeStreakFigmaHeader";
 import { CS_FIGMA, csU } from "../CoffeeStreakProgram/coffeeStreakFigmaTheme";
@@ -113,7 +113,7 @@ export default function StreakRewardScannerScreen() {
   if (permission === null) {
     return (
       <View style={styles.screenRoot}>
-        <StatusBar barStyle="light-content" backgroundColor={CS_FIGMA.headerGreen} />
+        <CoffeeStreakStatusBar />
         {renderHeader()}
         <View style={styles.centerWrap}>
           <Text style={styles.permissionLoadingText}>Camera…</Text>
@@ -125,7 +125,7 @@ export default function StreakRewardScannerScreen() {
   if (!permission.granted) {
     return (
       <View style={styles.screenRoot}>
-        <StatusBar barStyle="light-content" backgroundColor={CS_FIGMA.headerGreen} />
+        <CoffeeStreakStatusBar />
         {renderHeader()}
         <View style={styles.permissionWrap}>
           <View style={styles.permissionCard}>
@@ -160,7 +160,7 @@ export default function StreakRewardScannerScreen() {
 
   return (
     <View style={styles.screenRoot}>
-      <StatusBar barStyle="light-content" backgroundColor={CS_FIGMA.headerGreen} />
+      <CoffeeStreakStatusBar />
       {renderHeader()}
 
       <View style={styles.scannerBody}>

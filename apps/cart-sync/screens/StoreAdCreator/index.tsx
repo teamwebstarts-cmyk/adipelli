@@ -8,7 +8,6 @@ import {
   ActivityIndicator,
   StyleSheet,
   Platform,
-  StatusBar,
   SectionList,
   RefreshControl,
   Pressable,
@@ -18,12 +17,7 @@ import {
 import Alert from "../../utils/figmaAlert";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import {
-  Calendar,
-  ImagePlus,
-  Sparkles,
-  Upload,
-} from "lucide-react-native";
+import { Calendar } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickImage, PickedFile } from "../../utils/imagePickerHelper";
 import { adCampaignService, uploadService } from "../../services";
@@ -39,11 +33,21 @@ import {
   u,
 } from "./storeAdCreatorTheme";
 import {
+  SpecialDealsStatusBar,
   StoreAdCreatorFigmaHeader,
   useStoreAdCreatorHeaderMetrics,
 } from "./StoreAdCreatorFigmaHeader";
 import { StoreDealListCard } from "./StoreDealListCard";
 import { StoreDealsEmptyState } from "./StoreDealsEmptyState";
+import {
+  DealsAiTabIcon,
+  DealsChoosePhotoIcon,
+  DealsPhotoTabIcon,
+  FIGMA_DEALS_AI_ICON_H_PT,
+  FIGMA_DEALS_AI_ICON_W_PT,
+  FIGMA_DEALS_CHOOSE_PHOTO_ICON_PT,
+  FIGMA_DEALS_PHOTO_ICON_PT,
+} from "./storeAdCreatorSvgAssets";
 
 type MainTab = "create" | "running";
 type CreateSubTab = "upload" | "generate";
@@ -667,10 +671,9 @@ export default function StoreAdCreatorScreen() {
             },
           ]}
         >
-          <ImagePlus
-            size={u(16, sx)}
-            color={createSubTab === "upload" ? "#FFFFFF" : DEALS_C.primaryText}
-            strokeWidth={2}
+          <DealsPhotoTabIcon
+            size={u(FIGMA_DEALS_PHOTO_ICON_PT, sx)}
+            active={createSubTab === "upload"}
           />
           <Text
             style={[
@@ -698,10 +701,10 @@ export default function StoreAdCreatorScreen() {
             },
           ]}
         >
-          <Sparkles
-            size={u(16, sx)}
-            color={createSubTab === "generate" ? "#FFFFFF" : DEALS_C.tabInactive}
-            strokeWidth={2}
+          <DealsAiTabIcon
+            width={u(FIGMA_DEALS_AI_ICON_W_PT, sx)}
+            height={u(FIGMA_DEALS_AI_ICON_H_PT, sx)}
+            active={createSubTab === "generate"}
           />
           <Text
             style={[
@@ -754,18 +757,7 @@ export default function StoreAdCreatorScreen() {
           <ActivityIndicator size="large" color={DEALS_C.uploadBorder} />
         ) : (
           <>
-            <View
-              style={[
-                styles.uploadIconBox,
-                {
-                  width: u(41, sx),
-                  height: u(41, sx),
-                  borderRadius: u(8, sx),
-                },
-              ]}
-            >
-              <Upload size={u(20, sx)} color={DEALS_C.uploadBorder} strokeWidth={2} />
-            </View>
+            <DealsChoosePhotoIcon size={u(FIGMA_DEALS_CHOOSE_PHOTO_ICON_PT, sx)} />
             <Text
               style={[
                 shared.sectionTitle,
@@ -854,7 +846,7 @@ export default function StoreAdCreatorScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <SpecialDealsStatusBar />
 
       <StoreAdCreatorFigmaHeader
         screenW={screenW}

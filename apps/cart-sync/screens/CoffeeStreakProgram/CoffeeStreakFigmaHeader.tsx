@@ -1,6 +1,7 @@
-import React from "react";
-import { Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import React, { useCallback } from "react";
+import { Image, Platform, Pressable, StatusBar, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useNavigation } from "@react-navigation/native";
+import { LinearGradient } from "expo-linear-gradient";
 import HeaderBottomAccentStrip from "../Inventory/HeaderBottomAccentStrip";
 import {
   FIGMA_COFFEE_STREAK_HEADER_BAND_PT,
@@ -21,6 +22,23 @@ import {
   CS_STAT_CARD_W_PT,
   csU,
 } from "./coffeeStreakFigmaTheme";
+
+/** Translucent status bar — header `statusFill` paints the safe area green (matches Program / cart screens). */
+export function CoffeeStreakStatusBar() {
+  useFocusEffect(
+    useCallback(() => {
+      StatusBar.setBarStyle("light-content");
+      if (Platform.OS === "android") {
+        StatusBar.setTranslucent(true);
+        StatusBar.setBackgroundColor("transparent");
+      }
+    }, [])
+  );
+
+  return (
+    <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+  );
+}
 
 export type CoffeeStreakHeaderStats = {
   active: number;
@@ -71,16 +89,38 @@ export function CoffeeStreakFigmaHeader({
 
   return (
     <View style={[styles.wrap, { width: screenW }]} pointerEvents="box-none">
-      <View style={[styles.headerBlock, { height: headerBlockH }]}>
-        <View style={[styles.statusFill, { height: insetsTop, width: screenW }]} />
-        <View style={[styles.imageWell, { width: screenW, height: headerImgH }]}>
-          <Image
-            source={CS_FIGMA_ASSETS.headerBg}
-            style={{ width: screenW, height: headerImgH }}
-            resizeMode="stretch"
-            accessibilityIgnoresInvertColors
-          />
-        </View>
+      <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
+        <Image
+          source={CS_FIGMA_ASSETS.headerBg}
+          style={[styles.headerBgImage, { width: screenW, height: headerBlockH }]}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={["rgba(8,59,48,0.22)", "rgba(8,59,48,0)"]}
+          start={{ x: 0.5, y: 0 }}
+          end={{ x: 0.5, y: 1 }}
+          style={[
+            styles.headerGradientV,
+            {
+              top: insetsTop,
+              height: Math.max(0, headerBlockH - insetsTop * 0.3),
+            },
+          ]}
+        />
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            "rgba(8,59,48,0)",
+            "rgba(255,197,8,0.12)",
+            "rgba(255,197,8,0.28)",
+          ]}
+          locations={[0.45, 0.78, 1]}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={styles.headerGradientRight}
+        />
         <View
           style={[
             styles.overlay,
@@ -214,18 +254,25 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: CS_FIGMA.headerGreen,
   },
-  statusFill: {
-    backgroundColor: CS_FIGMA.headerGreen,
+  headerBgImage: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    zIndex: 0,
   },
-  imageWell: {
+  headerGradientV: {
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 0,
-    overflow: "hidden",
+    zIndex: 1,
+  },
+  headerGradientRight: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 2,
   },
   overlay: {
-    flex: 1,
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 3,
     justifyContent: "flex-end",
   },
   inner: {

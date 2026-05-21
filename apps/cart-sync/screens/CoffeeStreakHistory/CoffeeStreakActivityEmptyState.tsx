@@ -5,7 +5,6 @@ import {
   CsEmptyActiveIcon,
   CsEmptyRewardsIcon,
   CsEmptyScansIcon,
-  CsCameraIcon,
 } from "../CoffeeStreakProgram/coffeeStreakAssets";
 import {
   CS_FIGMA,
@@ -37,7 +36,7 @@ const COPY: Record<CoffeeStreakHistoryTab, EmptyCopy> = {
     subtitle: "Scan a customer's reward barcode when they claim a free drink.",
     Icon: CsEmptyRewardsIcon,
     showScanCta: true,
-    figmaNode: "101:13599",
+    figmaNode: "101:13093",
   },
   scans: {
     title: "No Scans Found",
@@ -48,7 +47,7 @@ const COPY: Record<CoffeeStreakHistoryTab, EmptyCopy> = {
   },
 };
 
-/** Figma 101:13556 (active) · 101:13599 (rewards) · 101:13153 (scans). */
+/** Figma 101:13556 · 101:13093 · 101:13153 — Activity empty states (75×75 halo icons). */
 export function CoffeeStreakActivityEmptyState({
   variant,
   sx,
@@ -65,7 +64,7 @@ export function CoffeeStreakActivityEmptyState({
   const copy = COPY[variant];
   const { Icon } = copy;
   const contentMaxW = maxWidth ?? csU(340, sx);
-  const iconSize = csU(80, sx);
+  const iconSize = csU(75, sx);
 
   return (
     <View
@@ -125,10 +124,7 @@ export function CoffeeStreakActivityEmptyState({
           ]}
         >
           <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
-          <View style={styles.ctaInner}>
-            <CsCameraIcon width={csU(20, sx)} height={csU(20, sx)} />
-            <Text style={[shared.ctaLabel, { fontSize: csU(16, sx) }]}>Scan reward</Text>
-          </View>
+          <Text style={[shared.ctaLabel, { fontSize: csU(16, sx), zIndex: 1 }]}>Scan reward</Text>
         </Pressable>
       ) : null}
     </View>
@@ -157,12 +153,5 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
-  },
-  ctaInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    zIndex: 1,
   },
 });

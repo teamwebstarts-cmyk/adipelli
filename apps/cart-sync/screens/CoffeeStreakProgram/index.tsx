@@ -6,7 +6,6 @@ import {
   Platform,
   RefreshControl,
   ScrollView,
-  StatusBar,
   StyleSheet,
   Switch,
   Text,
@@ -20,7 +19,7 @@ import {
 } from "react-native";
 import Alert from "../../utils/figmaAlert";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { CheckCircle2, ChevronDown } from "lucide-react-native";
+import { ChevronDown, Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
@@ -28,6 +27,7 @@ import type { OwnerStreakDashboard } from "../../services/streak";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import {
   CoffeeStreakFigmaHeader,
+  CoffeeStreakStatusBar,
   useCoffeeStreakHeaderMetrics,
 } from "./CoffeeStreakFigmaHeader";
 import {
@@ -83,7 +83,6 @@ export default function CoffeeStreakProgramScreen() {
   );
   const [aliasDrafts, setAliasDrafts] = useState<Record<string, string>>({});
   const [expandedHowItWorks, setExpandedHowItWorks] = useState(false);
-  const [showAliasConfig, setShowAliasConfig] = useState(false);
   const howItWorksAnim = useRef(new Animated.Value(0)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
@@ -199,11 +198,6 @@ export default function CoffeeStreakProgramScreen() {
     }).start();
   };
 
-  const toggleAliasConfig = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setShowAliasConfig(!showAliasConfig);
-  };
-
   const handleRefresh = () => {
     setRefreshing(true);
     loadDashboard(false);
@@ -290,7 +284,7 @@ export default function CoffeeStreakProgramScreen() {
   if (loading) {
     return (
       <View style={styles.container}>
-        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+        <CoffeeStreakStatusBar />
         <CoffeeStreakFigmaHeader
           screenW={screenW}
           sx={sx}
@@ -322,7 +316,7 @@ export default function CoffeeStreakProgramScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <CoffeeStreakStatusBar />
 
       <CoffeeStreakFigmaHeader
         screenW={screenW}
@@ -541,11 +535,7 @@ export default function CoffeeStreakProgramScreen() {
               style={{ width: contentW, marginTop: csU(16, sx) }}
               surfaceStyle={{ overflow: "hidden" }}
             >
-              <TouchableOpacity
-                style={styles.receiptNamesCard}
-                onPress={toggleAliasConfig}
-                activeOpacity={0.82}
-              >
+              <View style={styles.receiptNamesCard}>
                 <View style={styles.howItWorksHeader}>
                   <View style={styles.howItWorksLeft}>
                     <CsReceiptNamesIcon
@@ -561,27 +551,25 @@ export default function CoffeeStreakProgramScreen() {
                     </View>
                   </View>
 
-                  <View style={styles.aliasToggleRight}>
-                    {(aliasDrafts[storeId] || "").trim().length > 0 && (
-                      <View style={styles.aliasConfiguredBadge}>
-                        <CheckCircle2 size={10} color="#166534" />
-                        <Text style={styles.aliasConfiguredText}>Configured</Text>
-                      </View>
-                    )}
-                    <ChevronDown
-                      size={16}
-                      color="#9CA3AF"
-                      style={
-                        showAliasConfig
-                          ? { transform: [{ rotate: "180deg" }] }
-                          : undefined
-                      }
-                    />
-                  </View>
+                  {(aliasDrafts[storeId] || "").trim().length > 0 && (
+                    <View
+                      style={[
+                        styles.aliasConfiguredBadge,
+                        {
+                          borderRadius: csU(6, sx),
+                          paddingHorizontal: csU(8, sx),
+                          paddingVertical: csU(4, sx),
+                        },
+                      ]}
+                    >
+                      <Clock size={csU(12, sx)} color={CS_FIGMA.liveText} strokeWidth={2.2} />
+                      <Text style={[styles.aliasConfiguredText, { fontSize: csU(10, sx) }]}>
+                        Configured
+                      </Text>
+                    </View>
+                  )}
                 </View>
-              </TouchableOpacity>
 
-              {showAliasConfig && (
                 <View style={styles.aliasContent}>
                   <Text style={styles.aliasHint}>
                     Same names as on receipts. Separate with commas.
@@ -622,7 +610,7 @@ export default function CoffeeStreakProgramScreen() {
                     )}
                   </TouchableOpacity>
                 </View>
-              )}
+              </View>
             </ProductDetailShadowCard>
           )}
 
@@ -809,8 +797,7 @@ const styles = StyleSheet.create({
   receiptNamesCard: {
     paddingHorizontal: 16,
     paddingTop: 18,
-    paddingBottom: 18,
-    minHeight: 88,
+    paddingBottom: 16,
   },
   howItWorksHeader: {
     flexDirection: "row",
@@ -897,29 +884,21 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 
-  aliasToggleRight: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
   aliasConfiguredBadge: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: "#DCFCE7",
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    backgroundColor: CS_FIGMA.configuredBadgeBg,
+    borderWidth: 1,
+    borderColor: CS_FIGMA.configuredBadgeBorder,
   },
   aliasConfiguredText: {
-    fontSize: 10,
     fontFamily: "Parkinsans_600SemiBold",
     color: CS_FIGMA.liveText,
+    textTransform: "capitalize",
   },
   aliasContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    paddingTop: 0,
+    paddingTop: 12,
   },
   aliasHint: {
     fontSize: 12,

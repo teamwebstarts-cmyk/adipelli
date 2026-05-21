@@ -18,6 +18,8 @@ export const CS_FIGMA = {
   liveText: "#0b5d1b",
   programActiveBg: "rgba(4, 193, 41, 0.08)",
   programActiveBorder: "rgba(4, 193, 41, 0.33)",
+  configuredBadgeBg: "rgba(4, 193, 41, 0.15)",
+  configuredBadgeBorder: "rgba(4, 193, 41, 0.33)",
   warningBg: "#fff6e9",
   warningBorder: "#b75f12",
   warningText: "#b75f12",
@@ -25,7 +27,7 @@ export const CS_FIGMA = {
   statGreenBorder: "rgba(4, 193, 41, 0.28)",
   statGradGreen: ["#ffffff", "#e3f8e6"] as const,
   statGradPending: ["#ffffff", "#fff5cd"] as const,
-  /** Activity empty states — Figma 101:13556 / 13599 / 13153 */
+  /** Activity empty states — Figma 101:13556 / 101:13093 / 101:13153 */
   emptyIconHalo: "rgba(4, 193, 41, 0.12)",
   emptyIconDisc: "#04c129",
   tabInactive: "#696969",
@@ -104,7 +106,7 @@ export const csSharedStyles = StyleSheet.create({
   },
 });
 
-/** Figma header stat row — three tiles at 120×90 with ~12.5 gap in 385 content */
+/** Figma 101:13468 — header stat tiles at 120×113.164 with ~12.5 gap in 385 content */
 export const CS_STAT_CARD_W_PT = 120;
-export const CS_STAT_CARD_H_PT = 90;
+export const CS_STAT_CARD_H_PT = 113.164;
 export const CS_STAT_CARD_GAP_PT = 12.5;

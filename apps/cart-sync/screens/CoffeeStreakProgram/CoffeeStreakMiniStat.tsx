@@ -102,7 +102,7 @@ const TOKENS: Record<
 
 
 
-/** Figma 101:13435 — header stat tiles (120×90) with bundled icon badges. */
+/** Figma 101:13468 — header stat tiles (120×113.164) with bundled icon badges. */
 
 export function CoffeeStreakMiniStat({
 

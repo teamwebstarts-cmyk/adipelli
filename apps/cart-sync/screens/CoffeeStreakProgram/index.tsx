@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState, useRef } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Animated,
   LayoutAnimation,
   Platform,
@@ -19,6 +18,7 @@ import {
   Image,
   Pressable,
 } from "react-native";
+import Alert from "../../utils/figmaAlert";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import {
   Camera,

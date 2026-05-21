@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect, useMemo, memo } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, FlatList, StyleSheet, StatusBar, Platform, ActivityIndicator, Alert, Modal, RefreshControl, AppState, AppStateStatus, Dimensions, Image } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Pressable, ScrollView, FlatList, StyleSheet, StatusBar, Platform, ActivityIndicator, Modal, RefreshControl, AppState, AppStateStatus, Dimensions, Image } from 'react-native';
+import Alert from '../../utils/figmaAlert';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useHardwareBackHandler } from '../../hooks/useHardwareBack';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter, Store, ArrowRight, ScanBarcode } from 'lucide-react-native';
@@ -264,49 +265,6 @@ const SelfCartSystem = () => {
     }, [fetchUnreadNotificationCount])
   );
 
-  const handleCartHardwareBack = useCallback((): boolean => {
-    if (showUpcScanner) {
-      setShowUpcScanner(false);
-      return true;
-    }
-    if (cartFilterVisible) {
-      setCartFilterVisible(false);
-      return true;
-    }
-    if (showCartView) {
-      setShowCartView(false);
-      return true;
-    }
-    if (currentScreen === 'checkout') {
-      setCurrentScreen('shopping');
-      return true;
-    }
-    if (currentScreen === 'shopping') {
-      isInShoppingModeRef.current = false;
-      setCurrentScreen('create');
-      setShowCartView(true);
-      return true;
-    }
-    if (currentScreen === 'create' && user && store && store.verified) {
-      const nav = navigation as { canGoBack?: () => boolean; goBack?: () => void };
-      if (nav.canGoBack?.()) {
-        nav.goBack?.();
-        return true;
-      }
-    }
-    return false;
-  }, [
-    showUpcScanner,
-    cartFilterVisible,
-    showCartView,
-    currentScreen,
-    user,
-    store,
-    navigation,
-  ]);
-
-  useHardwareBackHandler(handleCartHardwareBack);
-
   // Stable handler for search input - updates input immediately, filters after delay
   const handleSearchChange = useCallback((text: string) => {
     // Update input value immediately for responsive UI
@@ -438,6 +396,50 @@ const SelfCartSystem = () => {
   const isLoadingCartRef = useRef(false);
   const lastSavedCartRef = useRef<string>('');
   const isInShoppingModeRef = useRef(false);
+
+  const handleCartHardwareBack = useCallback((): boolean => {
+    if (showUpcScanner) {
+      setShowUpcScanner(false);
+      return true;
+    }
+    if (cartFilterVisible) {
+      setCartFilterVisible(false);
+      return true;
+    }
+    if (showCartView) {
+      setShowCartView(false);
+      return true;
+    }
+    if (currentScreen === 'checkout') {
+      setCurrentScreen('shopping');
+      return true;
+    }
+    if (currentScreen === 'shopping') {
+      isInShoppingModeRef.current = false;
+      setCurrentScreen('create');
+      setShowCartView(true);
+      return true;
+    }
+    if (currentScreen === 'create' && user && store && store.verified) {
+      const nav = navigation as { canGoBack?: () => boolean; goBack?: () => void };
+      if (nav.canGoBack?.()) {
+        nav.goBack?.();
+        return true;
+      }
+    }
+    return false;
+  }, [
+    showUpcScanner,
+    cartFilterVisible,
+    showCartView,
+    currentScreen,
+    user,
+    store,
+    navigation,
+  ]);
+
+  useHardwareBackHandler(handleCartHardwareBack);
+
   const isLoadingMoreRef = useRef(false);
   const scrollOffsetBeforeLoadRef = useRef(0);
   const isFetchingProductsRef = useRef(false);
@@ -2183,14 +2185,21 @@ const SelfCartSystem = () => {
     return Number.isFinite(total) ? total : 0;
   };
 
-  const saveHistory = async () => {
+  const acknowledgePurchaseSaved = async () => {
+    isInShoppingModeRef.current = false;
+    setCurrentScreen('create');
+    setShoppingItems([]);
+    lastSavedCartRef.current = '';
+    await loadCartFromStorage();
+  };
+
+  const saveHistory = async (): Promise<{ success: boolean; message?: string } | void> => {
     try {
       setIsLoading(true);
       setError(null);
 
       if (!user?._id || !store?._id) {
         Alert.alert('Error', 'User or store information is missing');
-        setIsLoading(false);
         return;
       }
 
@@ -2199,7 +2208,6 @@ const SelfCartSystem = () => {
 
       if (takenItems.length === 0) {
         Alert.alert('Info', 'No items were collected to save');
-        setIsLoading(false);
         return;
       }
 
@@ -2350,27 +2358,12 @@ const SelfCartSystem = () => {
         inventoryUpdateFailed = true;
       }
 
-      Alert.alert(
-        'Success',
-        inventoryUpdateFailed
+      return {
+        success: true,
+        message: inventoryUpdateFailed
           ? 'Purchase saved! Some items could not be added to inventory—you can update inventory manually.'
           : 'Purchase saved successfully!',
-        [
-          {
-            text: 'OK',
-            onPress: async () => {
-              // Return to create screen but keep cart with forgotten/not available items
-              isInShoppingModeRef.current = false;
-              setCurrentScreen('create');
-              setShoppingItems([]);
-              // Don't clear cartItems or currentCartId - they contain forgotten/not available items
-              // Reset the last saved cart hash to allow reloading
-              lastSavedCartRef.current = '';
-              // Reload cart to sync with backend
-              await loadCartFromStorage();
-            }
-          }
-        ]);
+      };
     } catch (err: any) {
       console.error('Error saving purchase:', err);
       setError(err?.response?.data?.message || err?.message || 'Failed to save purchase');
@@ -2381,48 +2374,28 @@ const SelfCartSystem = () => {
   };
 
   const reorder = async () => {
-    // Show confirmation dialog
-    Alert.alert(
-      'Confirm Reorder',
-      'Are you sure you want to reorder?',
-      [
-        {
-          text: 'No',
-          style: 'cancel',
-        },
-        {
-          text: 'Yes',
-          onPress: async () => {
-            try {
-              setIsLoading(true);
-              // Clear current cart
-              if (currentCartId) {
-                await cartService.clearItems(currentCartId);
-              }
-              isInShoppingModeRef.current = false;
-              setCurrentScreen('create');
-              setCartItems([]);
-              setShoppingItems([]);
-              updateCurrentCartId(null);
-              // Clear cart from storage
-              await clearCartFromStorage();
-            } catch (err: any) {
-              console.error('Error reordering:', err);
-              // Still reset UI even if API fails
-              isInShoppingModeRef.current = false;
-              setCurrentScreen('create');
-              setCartItems([]);
-              setShoppingItems([]);
-              updateCurrentCartId(null);
-              // Clear cart from storage even on error
-              await clearCartFromStorage();
-            } finally {
-              setIsLoading(false);
-            }
-          },
-        },
-      ]
-    );
+    try {
+      setIsLoading(true);
+      if (currentCartId) {
+        await cartService.clearItems(currentCartId);
+      }
+      isInShoppingModeRef.current = false;
+      setCurrentScreen('create');
+      setCartItems([]);
+      setShoppingItems([]);
+      updateCurrentCartId(null);
+      await clearCartFromStorage();
+    } catch (err: any) {
+      console.error('Error reordering:', err);
+      isInShoppingModeRef.current = false;
+      setCurrentScreen('create');
+      setCartItems([]);
+      setShoppingItems([]);
+      updateCurrentCartId(null);
+      await clearCartFromStorage();
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const retryLater = async () => {
@@ -3146,6 +3119,7 @@ const SelfCartSystem = () => {
               forgottenItems={checkoutForgottenLines}
               onReorder={reorder}
               onSaveHistory={saveHistory}
+              onPurchaseSavedAcknowledge={acknowledgePurchaseSaved}
               isSaving={isLoading}
               onPressNotifications={handlePressNotifications}
               notificationCount={unreadNotificationCount}

@@ -10,7 +10,6 @@ import {
   SafeAreaView,
   Modal,
   RefreshControl,
-  Alert,
   Dimensions,
   Image,
   Platform,
@@ -28,6 +27,7 @@ import { IPurchase, PaymentType, PurchaseStatus } from '@adipeli/shared-types/sr
 import { useAuth } from '../../hooks/useAuth';
 import { AlertCircle, Store, ArrowRight, Clock } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
+import Alert from '../../utils/figmaAlert';
 import { Skeleton } from '../../components/SkeletonLoader';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { PurchaseHistoryChart } from './PurchaseHistoryChart';

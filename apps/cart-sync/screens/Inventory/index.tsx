@@ -11,7 +11,6 @@ import {
   Modal,
   StyleSheet,
   StatusBar,
-  Alert,
   ActivityIndicator,
   RefreshControl,
   Dimensions,
@@ -25,6 +24,7 @@ import {
   Image,
   useWindowDimensions,
 } from 'react-native';
+import Alert from '../../utils/figmaAlert';
 
 // Hide RN warning about FlatList inside ScrollView (dropdown/list overlays).
 LogBox.ignoreLogs([

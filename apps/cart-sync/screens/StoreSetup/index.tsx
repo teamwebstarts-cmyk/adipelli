@@ -9,7 +9,6 @@ import {
   StyleSheet,
   Platform,
   ActivityIndicator,
-  Alert,
   Modal,
   StatusBar,
   Keyboard,
@@ -17,6 +16,7 @@ import {
   Image,
   useWindowDimensions,
 } from "react-native";
+import Alert from "../../utils/figmaAlert";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 // import { Camera, MapPin, Upload, CheckCircle, Clock, ChevronRight, Store, FileText } from 'lucide-react';
 import {

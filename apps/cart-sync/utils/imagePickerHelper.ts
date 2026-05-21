@@ -1,4 +1,4 @@
-import { Alert } from 'react-native';
+import Alert from './figmaAlert';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 

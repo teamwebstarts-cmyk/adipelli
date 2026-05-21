@@ -30,7 +30,7 @@ interface ToastConfig {
   };
 }
 
-interface AlertConfig {
+export interface AlertConfig {
   title: string;
   message: string;
   type: FeedbackType;
@@ -326,6 +326,9 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
   // Initialize global error handler and API error handler once (value is stable due to useMemo above).
   // interceptConsoleErrors is called only on first mount to avoid stacking console.error wrappers.
   React.useEffect(() => {
+    import('../../utils/figmaAlert').then(({ initFigmaAlert }) => {
+      initFigmaAlert(showAlert);
+    });
     import('../../utils/globalErrorHandler').then(({ initGlobalErrorHandler, interceptConsoleErrors }) => {
       initGlobalErrorHandler(value);
       interceptConsoleErrors();
@@ -333,7 +336,7 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
     import('../../utils/apiErrorHandler').then(({ initApiErrorHandler }) => {
       initApiErrorHandler(value);
     });
-  }, [value]);
+  }, [value, showAlert]);
 
   return (
     <FeedbackContext.Provider value={value}>

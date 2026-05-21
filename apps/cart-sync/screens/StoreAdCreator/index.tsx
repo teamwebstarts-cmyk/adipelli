@@ -6,7 +6,6 @@ import {
   TextInput,
   Image,
   ActivityIndicator,
-  Alert,
   StyleSheet,
   Platform,
   StatusBar,
@@ -16,6 +15,7 @@ import {
   useWindowDimensions,
   KeyboardAvoidingView,
 } from "react-native";
+import Alert from "../../utils/figmaAlert";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import {

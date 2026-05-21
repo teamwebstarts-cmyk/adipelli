@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { Alert } from 'react-native';
+import Alert from './figmaAlert';
 
 export interface LocationData {
   latitude: number;

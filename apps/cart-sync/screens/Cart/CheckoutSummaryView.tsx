@@ -29,6 +29,7 @@ import {
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import ReorderConfirmModal from './ReorderConfirmModal';
+import PurchaseSavedModal from './PurchaseSavedModal';
 import { FigmaNotificationBellGraphic } from './shopping-cart/FigmaShoppingCartAssets';
 
 import AvailableStatIcon from '../../assets/images/shoppin mode/availabe icons.svg';
@@ -103,6 +104,11 @@ export type CheckoutSummaryLine = {
 
 export type CheckoutSummaryListFilter = 'available' | 'not_available' | 'forgotten';
 
+export type SaveHistoryResult = {
+  success: boolean;
+  message?: string;
+};
+
 type Props = {
   onBack: () => void;
   availableCount: number;
@@ -111,8 +117,9 @@ type Props = {
   availableItems: CheckoutSummaryLine[];
   notAvailableItems: CheckoutSummaryLine[];
   forgottenItems: CheckoutSummaryLine[];
-  onReorder: () => void;
-  onSaveHistory: () => void;
+  onReorder: () => void | Promise<void>;
+  onSaveHistory: () => Promise<SaveHistoryResult | void>;
+  onPurchaseSavedAcknowledge: () => void | Promise<void>;
   isSaving?: boolean;
   onPressNotifications?: () => void;
   notificationCount?: number;
@@ -243,6 +250,7 @@ export default function CheckoutSummaryView({
   forgottenItems,
   onReorder,
   onSaveHistory,
+  onPurchaseSavedAcknowledge,
   isSaving,
   onPressNotifications,
   notificationCount = 0,
@@ -251,6 +259,8 @@ export default function CheckoutSummaryView({
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const [reorderModalOpen, setReorderModalOpen] = useState(false);
+  const [purchaseSavedModalOpen, setPurchaseSavedModalOpen] = useState(false);
+  const [purchaseSavedMessage, setPurchaseSavedMessage] = useState('');
 
   useEffect(() => {
     if (!reorderModalOpen) return;
@@ -260,6 +270,23 @@ export default function CheckoutSummaryView({
     });
     return () => sub.remove();
   }, [reorderModalOpen]);
+
+  useEffect(() => {
+    if (!purchaseSavedModalOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setPurchaseSavedModalOpen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [purchaseSavedModalOpen]);
+
+  const handleSaveHistoryPress = async () => {
+    const result = await onSaveHistory();
+    if (result?.success) {
+      setPurchaseSavedMessage(result.message ?? 'Purchase saved successfully!');
+      setPurchaseSavedModalOpen(true);
+    }
+  };
   const [listDropdownOpen, setListDropdownOpen] = useState(false);
 
   const defaultListFilter = useMemo((): CheckoutSummaryListFilter => {
@@ -652,7 +679,7 @@ export default function CheckoutSummaryView({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Save history"
-            onPress={onSaveHistory}
+            onPress={handleSaveHistoryPress}
             disabled={isSaving}
             style={({ pressed }) => [
               styles.saveHistoryBtn,
@@ -695,6 +722,13 @@ export default function CheckoutSummaryView({
         visible={reorderModalOpen}
         onRequestClose={() => setReorderModalOpen(false)}
         onConfirm={onReorder}
+      />
+
+      <PurchaseSavedModal
+        visible={purchaseSavedModalOpen}
+        message={purchaseSavedMessage}
+        onRequestClose={() => setPurchaseSavedModalOpen(false)}
+        onOk={onPurchaseSavedAcknowledge}
       />
     </View>
   );

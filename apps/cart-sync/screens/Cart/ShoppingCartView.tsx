@@ -239,7 +239,11 @@ export default function ShoppingCartView({
   const statCardH = u(85, sx);
   const statCardPadX = u(14.82, sx);
   const cardInsetX = u(15.26, sx);
-  const footerReserve = u(168, sx);
+  const footerPadTop = u(14, sx);
+  const footerTotalRowH = u(33, sx);
+  const footerCtaGap = u(14, sx);
+  const footerCtaH = u(55, sx);
+  const footerHeight = footerPadTop + footerTotalRowH + footerCtaGap + footerCtaH + navInset;
   const cardBottomH = u(FIGMA_CARD_BOTTOM_H_PT, sx);
   const cardColQtyW = u(FIGMA_CARD_COL_QTY_W_PT, sx);
   const cardColPriceW = u(FIGMA_CARD_COL_PRICE_W_PT, sx);
@@ -485,18 +489,18 @@ export default function ShoppingCartView({
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: footerReserve + navInset },
-        ]}
+        contentContainerStyle={{
+          paddingBottom: footerHeight + u(8, sx),
+          minHeight: bodyGradH,
+        }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
       >
-        <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
+        <View style={[styles.decorAnchor, { minHeight: bodyGradH }]} pointerEvents="none">
           <Image
             source={ASSETS.bodyGradientBg}
-            style={{ width: screenW, height: bodyGradH }}
+            style={{ width: screenW, minHeight: bodyGradH, height: bodyGradH }}
             resizeMode="cover"
             accessibilityIgnoresInvertColors
           />
@@ -659,9 +663,9 @@ export default function ShoppingCartView({
         style={[
           styles.footer,
           {
-            paddingBottom: Math.max(insets.bottom, u(12, sx)) + navInset,
+            paddingBottom: navInset,
             paddingHorizontal: insetX,
-            paddingTop: u(14, sx),
+            paddingTop: footerPadTop,
           },
         ]}
         pointerEvents="box-none"
@@ -672,7 +676,7 @@ export default function ShoppingCartView({
             ${(totalAmount ?? 0).toFixed(2)}
           </Text>
         </View>
-        <View style={{ width: contentW, height: u(55, sx), marginTop: u(14, sx) }}>
+        <View style={{ width: contentW, height: footerCtaH, marginTop: footerCtaGap }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Start shopping"
@@ -720,13 +724,12 @@ const styles = StyleSheet.create({
     elevation: 10,
     backgroundColor: 'transparent',
   },
-  scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
   decorAnchor: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
+    top: 0,
     zIndex: -1,
   },
   headerBlock: {

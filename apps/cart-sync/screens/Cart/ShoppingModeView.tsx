@@ -148,7 +148,9 @@ export default function ShoppingModeView({
   const statCardH = u(85, sx);
   const statCardPadX = u(14.82, sx);
   const cardInsetX = u(15.26, sx);
-  const footerReserve = u(100, sx);
+  const footerPadTop = u(14, sx);
+  const footerCtaH = u(55, sx);
+  const footerHeight = footerPadTop + footerCtaH + navInset;
   const btnRowGap = u(10, sx);
 
 
@@ -384,17 +386,17 @@ export default function ShoppingModeView({
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: footerReserve + navInset },
-        ]}
+        contentContainerStyle={{
+          paddingBottom: footerHeight + u(8, sx),
+          minHeight: bodyGradH,
+        }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
+        <View style={[styles.decorAnchor, { minHeight: bodyGradH }]} pointerEvents="none">
           <Image
             source={ASSETS.bodyGradientBg}
-            style={{ width: screenW, height: bodyGradH }}
+            style={{ width: screenW, minHeight: bodyGradH, height: bodyGradH }}
             resizeMode="cover"
             accessibilityIgnoresInvertColors
           />
@@ -584,14 +586,14 @@ export default function ShoppingModeView({
         style={[
           styles.footer,
           {
-            paddingBottom: Math.max(insets.bottom, u(12, sx)) + navInset,
+            paddingBottom: navInset,
             paddingHorizontal: insetX,
-            paddingTop: u(14, sx),
+            paddingTop: footerPadTop,
           },
         ]}
         pointerEvents="box-none"
       >
-        <View style={{ width: contentW, height: u(55, sx) }}>
+        <View style={{ width: contentW, height: footerCtaH }}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Proceed to checkout"
@@ -662,9 +664,8 @@ function notAvailStyleDims(style: NotAvailBtnStyle, sx: number, pressed: boolean
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.screenBg },
   stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: 'transparent' },
-  scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
-  decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
+  decorAnchor: { position: 'absolute', left: 0, right: 0, top: 0, zIndex: -1 },
   headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,

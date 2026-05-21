@@ -5,11 +5,8 @@ import {
   TouchableOpacity,
   Modal,
   TextInput,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
 } from 'react-native';
-import { Trash2, X, Mail } from 'lucide-react-native';
+import { Mail } from 'lucide-react-native';
 import { useNavigation, NavigationProp } from '@react-navigation/native';
 import { styles } from './styles';
 import { useAuth } from '../../hooks/useAuth';
@@ -20,6 +17,8 @@ import Alert from '../../utils/figmaAlert';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { userService } from '../../services';
 import { ModalDimmedBackdrop } from '../../components/ModalDimmedBackdrop';
+import DeleteAccountConfirmModal from './DeleteAccountConfirmModal';
+import DeleteAccountOtpModal from './DeleteAccountOtpModal';
 import {
   getPushNotificationsEnabled,
   pushNotificationService,
@@ -78,8 +77,9 @@ const SettingsScreen = () => {
     useRef<TextInput>(null),
   ];
 
-  // OTP Modal State
+  // Delete account modals
   const [showOtpModal, setShowOtpModal] = useState(false);
+  const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
@@ -277,12 +277,7 @@ const SettingsScreen = () => {
     setOtpError('');
     try {
       await userService.sendVerificationCodeForDeletion();
-      setCountdown(60); // 60 seconds countdown
-      Alert.alert(
-        'OTP Sent',
-        `A verification code has been sent to ${user.email}. Please check your email.`,
-        [{ text: 'OK' }]
-      );
+      setCountdown(60);
     } catch (error: any) {
       const errorMessage =
         error?.response?.data?.message ||
@@ -351,8 +346,15 @@ const SettingsScreen = () => {
     }
   };
 
-  // Show delete confirmation after OTP verification
   const showDeleteConfirmation = () => {
+    if (!user?._id) {
+      Alert.alert('Error', 'User information not available');
+      return;
+    }
+    setShowDeleteConfirmModal(true);
+  };
+
+  const performDeleteAccount = async () => {
     if (!user?._id) {
       Alert.alert('Error', 'User information not available');
       return;
@@ -360,86 +362,69 @@ const SettingsScreen = () => {
 
     const userId = user._id;
 
-    Alert.alert(
-      'Delete Account',
-      'Are you sure you want to delete your account? This action cannot be undone.\n\nThis will permanently delete:\n• Your store\n• All inventory\n• All carts\n• All purchase history\n• Your account\n\nYour account will be completely removed from the system.',
-      [
-        {
-          text: 'Cancel',
-          style: 'cancel',
-        },
-        {
-          text: 'Delete Account',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setIsDeletingAccount(true);
-              console.log('[Settings] Starting account deletion...');
+    try {
+      setIsDeletingAccount(true);
+      console.log('[Settings] Starting account deletion...');
 
-              // Call backend to delete account and all related data
-              await userService.deleteAccount(userId);
-              console.log('[Settings] Account deleted successfully');
+      await userService.deleteAccount(userId);
+      console.log('[Settings] Account deleted successfully');
 
-              // Clear local storage
-              try {
-                await AsyncStorage.removeItem('authInfo');
-                const keys = await AsyncStorage.getAllKeys();
-                const authKeys = keys.filter(
-                  (key) =>
-                    key.includes('auth') ||
-                    key.includes('token') ||
-                    key.includes('session') ||
-                    (key.includes('user_') && key.includes('_has_logged_in')) ||
-                    key.includes('cart_')
-                );
-                if (authKeys.length > 0) {
-                  await AsyncStorage.multiRemove(authKeys);
-                  console.log('[Settings] Cleared all local data');
-                }
-              } catch (storageError) {
-                console.error('[Settings] Error clearing storage:', storageError);
-              }
+      try {
+        await AsyncStorage.removeItem('authInfo');
+        const keys = await AsyncStorage.getAllKeys();
+        const authKeys = keys.filter(
+          (key) =>
+            key.includes('auth') ||
+            key.includes('token') ||
+            key.includes('session') ||
+            (key.includes('user_') && key.includes('_has_logged_in')) ||
+            key.includes('cart_'),
+        );
+        if (authKeys.length > 0) {
+          await AsyncStorage.multiRemove(authKeys);
+          console.log('[Settings] Cleared all local data');
+        }
+      } catch (storageError) {
+        console.error('[Settings] Error clearing storage:', storageError);
+      }
 
-              // End session
-              try {
-                await session.end();
-              } catch (sessionError) {
-                console.error('[Settings] Error ending session:', sessionError);
-              }
+      try {
+        await session.end();
+      } catch (sessionError) {
+        console.error('[Settings] Error ending session:', sessionError);
+      }
 
-              // Refresh session state
-              await refreshSession();
+      await refreshSession();
+      setShowDeleteConfirmModal(false);
 
-              // Show success message
-              Alert.alert(
-                'Account Deleted',
-                'Your account and all associated data have been permanently deleted.',
-                [
-                  {
-                    text: 'OK',
-                    onPress: () => {
-                      navigation.navigate('sign-in');
-                    },
-                  },
-                ],
-                { cancelable: false }
-              );
-            } catch (error: any) {
-              console.error('[Settings] Error deleting account:', error);
-              Alert.alert(
-                'Error',
-                error?.response?.data?.message ||
-                error?.message ||
-                'Failed to delete account. Please try again.'
-              );
-            } finally {
-              setIsDeletingAccount(false);
-            }
+      Alert.alert(
+        'Account Deleted',
+        'Your account and all associated data have been permanently deleted.',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              navigation.navigate('sign-in');
+            },
           },
-        },
-      ],
-      { cancelable: true }
-    );
+        ],
+        { cancelable: false },
+      );
+    } catch (error: any) {
+      console.error('[Settings] Error deleting account:', error);
+      Alert.alert(
+        'Error',
+        error?.response?.data?.message ||
+          error?.message ||
+          'Failed to delete account. Please try again.',
+      );
+    } finally {
+      setIsDeletingAccount(false);
+    }
+  };
+
+  const handleDeleteConfirm = () => {
+    performDeleteAccount();
   };
 
   // Handle delete account button press - show OTP modal first
@@ -497,8 +482,6 @@ const SettingsScreen = () => {
   const handleChooseChangePassword = () => {
     setShowProfileActionModal(false);
     setChangePasswordError('');
-    setNewPasswordFieldError('');
-    setConfirmPasswordFieldError('');
     setShowChangePasswordModal(true);
   };
 
@@ -792,113 +775,30 @@ const SettingsScreen = () => {
         onUpdate={handleUpdatePassword}
       />
 
-      {/* Delete Account – OTP Verification Modal */}
-      <Modal
+      <DeleteAccountOtpModal
         visible={showOtpModal}
-        transparent
-        animationType="fade"
+        email={user?.email ?? ''}
+        otp={otp}
+        onOtpChange={handleOtpChange}
+        onOtpKeyPress={handleOtpKeyPress}
+        otpRefs={otpRefs}
+        error={otpError}
+        countdown={countdown}
+        isSending={isSendingOtp}
+        isVerifying={isVerifyingOtp}
         onRequestClose={handleCloseOtpModal}
-        statusBarTranslucent
-      >
-        <ModalDimmedBackdrop onRequestClose={handleCloseOtpModal}>
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-            style={{ width: '100%' }}
-            keyboardVerticalOffset={0}
-            pointerEvents="box-none"
-          >
-            <View style={styles.deleteModalContent}>
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }}
-              >
-                <View style={styles.changeEmailModalInner}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 }}>
-                    <TouchableOpacity onPress={handleCloseOtpModal} style={{ padding: 6 }} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
-                      <X size={22} color="#9CA3AF" strokeWidth={2} />
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.changeEmailModalHeader}>
-                    <View style={styles.deleteModalIconWrap}>
-                      <Trash2 size={28} color="#DC2626" strokeWidth={2} />
-                    </View>
-                    <Text style={styles.changeEmailModalTitle}>Verify your email</Text>
-                    <Text style={styles.changeEmailModalSubtitle}>
-                      We sent a 6-digit code to {user?.email}. Enter it below to confirm account deletion.
-                    </Text>
-                  </View>
+        onVerify={handleVerifyOtp}
+        onResend={handleSendOtp}
+      />
 
-                  <View style={styles.changeEmailOtpRow}>
-                    {otp.map((digit, index) => (
-                      <View
-                        key={index}
-                        style={[
-                          styles.changeEmailOtpBox,
-                          digit ? styles.deleteOtpBoxFilled : null,
-                          otpError ? styles.changeEmailOtpBoxError : null,
-                        ]}
-                      >
-                        <TextInput
-                          ref={otpRefs[index]}
-                          style={styles.changeEmailOtpInput}
-                          value={digit}
-                          onChangeText={(value) => handleOtpChange(index, value)}
-                          onKeyPress={({ nativeEvent }) => handleOtpKeyPress(index, nativeEvent.key)}
-                          keyboardType="number-pad"
-                          maxLength={1}
-                          selectTextOnFocus
-                          placeholder=""
-                          autoFocus={index === 0 && !otp[0]}
-                        />
-                      </View>
-                    ))}
-                  </View>
-                  {otpError ? (
-                    <Text style={[styles.changeEmailErrorText, { textAlign: 'center' }]}>{otpError}</Text>
-                  ) : null}
-                  <View style={styles.changeEmailResendRow}>
-                    <Text style={styles.changeEmailResendText}>Didn't receive the code?</Text>
-                    <TouchableOpacity
-                      onPress={handleSendOtp}
-                      disabled={countdown > 0 || isSendingOtp}
-                      style={{ opacity: countdown > 0 || isSendingOtp ? 0.5 : 1 }}
-                    >
-                      <Text style={[styles.changeEmailResendLink, { color: '#DC2626' }]}>
-                        {countdown > 0 ? `Resend in ${countdown}s` : isSendingOtp ? 'Sending...' : 'Resend code'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.changeEmailModalActions}>
-                    <TouchableOpacity
-                      style={[styles.modalButton, styles.modalButtonCancel]}
-                      onPress={handleCloseOtpModal}
-                      disabled={isVerifyingOtp}
-                    >
-                      <Text style={styles.modalButtonCancelText}>Cancel</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[
-                        styles.modalButton,
-                        styles.modalButtonConfirm,
-                        (otp.some((d) => !d) || isVerifyingOtp) && styles.modalButtonDisabled,
-                      ]}
-                      onPress={handleVerifyOtp}
-                      disabled={otp.some((d) => !d) || isVerifyingOtp}
-                    >
-                      {isVerifyingOtp ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.modalButtonConfirmText}>Verify & delete</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
-        </ModalDimmedBackdrop>
-      </Modal>
+      <DeleteAccountConfirmModal
+        visible={showDeleteConfirmModal}
+        isDeleting={isDeletingAccount}
+        onRequestClose={() => {
+          if (!isDeletingAccount) setShowDeleteConfirmModal(false);
+        }}
+        onConfirm={handleDeleteConfirm}
+      />
 
       {/* Confirm update email modal */}
       <Modal

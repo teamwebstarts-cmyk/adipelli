@@ -63,7 +63,6 @@ const ASSETS = {
   backChevron: require('../../assets/images/cart/back-chevron-figma.png'),
   iconSearch: require('../../assets/images/cart/icon-search.png'),
   iconFilter: require('../../assets/images/inventory/icon-filter-tile.png'),
-  iconCartEnd: require('../../assets/images/inventory/icon-cart-end.png'),
   tileQtyMinus: require('../../assets/images/inventory/tile-qty-minus.png'),
   tileQtyPlus: require('../../assets/images/inventory/tile-qty-plus.png'),
   dotInStock: require('../../assets/images/inventory/dot-in-stock.png'),
@@ -185,12 +184,6 @@ export default function SelfCartView({
   const ringSize = u(54.14, sx);
   const ringRadius = ringSize / 2;
 
-  const [selectedProductId, setSelectedProductId] = React.useState<string | null>(null);
-
-  React.useEffect(() => {
-    setSelectedProductId((prev) => (prev && products.some((p) => p.id === prev) ? prev : null));
-  }, [products]);
-
   useEffect(() => {
     if (!onBack) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -200,12 +193,8 @@ export default function SelfCartView({
     return () => sub.remove();
   }, [onBack]);
 
-  const cardBorderColor = (productId: string, pressed: boolean) =>
-    pressed || selectedProductId === productId ? C.cardHighlight : C.cardBorder;
-
-  const selectProduct = (productId: string) => {
-    setSelectedProductId(productId);
-  };
+  const cardBorderColor = (row: SelfCartProductRow, pressed: boolean) =>
+    pressed || row.inCart ? C.cardHighlight : C.cardBorder;
 
   const gridColumnWrapperStyle = useMemo(
     () => ({
@@ -232,8 +221,7 @@ export default function SelfCartView({
     ({ item: row, index }: { item: SelfCartProductRow; index: number }) => (
       <Pressable
         onPress={() => {
-          selectProduct(row.id);
-          if (!row.inCart) onAddToCart(row.id);
+          if (!row.outOfStock) onAddToCart(row.id);
         }}
         style={({ pressed }) => [
           styles.cartCard,
@@ -244,7 +232,7 @@ export default function SelfCartView({
             marginBottom: index < products.length - 1 ? u(10, sx) : 0,
             paddingVertical: u(14, sx),
             paddingHorizontal: u(14, sx),
-            borderColor: cardBorderColor(row.id, pressed),
+            borderColor: cardBorderColor(row, pressed),
           },
           cardShadow(),
         ]}
@@ -330,8 +318,8 @@ export default function SelfCartView({
             <Pressable
               style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
               accessibilityLabel="Decrease quantity"
-              onPress={() => {
-                selectProduct(row.id);
+              onPress={(e) => {
+                e.stopPropagation();
                 onUpdateQuantity(row.id, -1);
               }}
             >
@@ -341,8 +329,8 @@ export default function SelfCartView({
             <Pressable
               style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
               accessibilityLabel="Increase quantity"
-              onPress={() => {
-                selectProduct(row.id);
+              onPress={(e) => {
+                e.stopPropagation();
                 if (row.inCart) onUpdateQuantity(row.id, 1);
                 else onAddToCart(row.id);
               }}
@@ -353,7 +341,7 @@ export default function SelfCartView({
         </View>
       </Pressable>
     ),
-    [cardBorderColor, contentW, onAddToCart, onUpdateQuantity, products.length, selectProduct, sx],
+    [cardBorderColor, contentW, onAddToCart, onUpdateQuantity, products.length, sx],
   );
 
   const renderGridRow = useCallback(
@@ -363,14 +351,13 @@ export default function SelfCartView({
       return (
         <Pressable
           onPress={() => {
-            selectProduct(row.id);
-            if (!row.inCart && !row.outOfStock) onAddToCart(row.id);
+            if (!row.outOfStock) onAddToCart(row.id);
           }}
           style={({ pressed }) => ({
             width: tileColW,
             borderRadius: u(10, sx),
             borderWidth: 1,
-            borderColor: cardBorderColor(row.id, pressed),
+            borderColor: cardBorderColor(row, pressed),
             backgroundColor: '#ffffff',
             overflow: 'hidden',
             minHeight: u(FIGMA_TILE_H_PT, sx),
@@ -402,21 +389,6 @@ export default function SelfCartView({
                   accessibilityIgnoresInvertColors
                 />
               </View>
-              <Pressable
-                style={{ position: 'absolute', top: u(6, sx), right: u(6, sx), zIndex: 2, padding: 2 }}
-                onPress={() => {
-                  selectProduct(row.id);
-                  if (!row.outOfStock) onAddToCart(row.id);
-                }}
-                disabled={row.outOfStock}
-                accessibilityLabel="Add to cart"
-              >
-                <Image
-                  source={ASSETS.iconCartEnd}
-                  style={{ width: u(22, sx), height: u(22, sx) }}
-                  resizeMode="contain"
-                />
-              </Pressable>
             </View>
           </View>
           <View style={{ paddingHorizontal: tilePadX, marginTop: u(10, sx) }}>
@@ -481,8 +453,8 @@ export default function SelfCartView({
           <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', height: u(44, sx) }}>
             <Pressable
               style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
-              onPress={() => {
-                selectProduct(row.id);
+              onPress={(e) => {
+                e.stopPropagation();
                 onUpdateQuantity(row.id, -1);
               }}
               accessibilityLabel="Decrease quantity"
@@ -521,8 +493,8 @@ export default function SelfCartView({
             />
             <Pressable
               style={{ flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 40 }}
-              onPress={() => {
-                selectProduct(row.id);
+              onPress={(e) => {
+                e.stopPropagation();
                 if (row.inCart) onUpdateQuantity(row.id, 1);
                 else onAddToCart(row.id);
               }}
@@ -535,7 +507,7 @@ export default function SelfCartView({
         </Pressable>
       );
     },
-    [cardBorderColor, onAddToCart, onUpdateQuantity, selectProduct, sx, tileColW, tileImageInset, tileImageWellH, tileImageWellW, tilePadX],
+    [cardBorderColor, onAddToCart, onUpdateQuantity, sx, tileColW, tileImageInset, tileImageWellH, tileImageWellW, tilePadX],
   );
 
   return (

@@ -11,7 +11,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -102,7 +101,7 @@ export type CheckoutSummaryLine = {
   imageUri?: string | null;
 };
 
-export type CheckoutSummaryListFilter = 'available' | 'not_available' | 'forgotten';
+type ItemSectionKind = 'available' | 'not_available' | 'forgotten';
 
 export type SaveHistoryResult = {
   success: boolean;
@@ -234,11 +233,111 @@ function MiniStatCard({
   );
 }
 
-const FILTER_LABEL: Record<CheckoutSummaryListFilter, string> = {
+const SECTION_TITLE: Record<ItemSectionKind, string> = {
   available: 'Available',
   not_available: 'Not Available',
   forgotten: 'Forgotten',
 };
+
+function StatusPill({ kind, sx }: { kind: ItemSectionKind; sx: number }) {
+  if (kind === 'available') {
+    return (
+      <View style={styles.statusPillAvailable}>
+        <View style={[styles.statusDotAvailable, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
+        <Text style={[styles.statusTextAvailable, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
+          Collected
+        </Text>
+      </View>
+    );
+  }
+  if (kind === 'not_available') {
+    return (
+      <View style={styles.statusPillNotAvail}>
+        <View style={[styles.statusDotNotAvail, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
+        <Text style={[styles.statusTextNotAvail, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
+          Not Available
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.statusPill}>
+      <View style={[styles.statusDot, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
+      <Text style={[styles.statusText, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
+        Not Collected
+      </Text>
+    </View>
+  );
+}
+
+function LineCard({
+  line,
+  kind,
+  isLast,
+  contentW,
+  cardThumbSize,
+  sx,
+}: {
+  line: CheckoutSummaryLine;
+  kind: ItemSectionKind;
+  isLast: boolean;
+  contentW: number;
+  cardThumbSize: number;
+  sx: number;
+}) {
+  return (
+    <View
+      style={[
+        styles.lineCard,
+        {
+          width: contentW,
+          minHeight: u(81, sx),
+          borderRadius: u(10, sx),
+          marginBottom: isLast ? 0 : u(10, sx),
+          borderColor: C.cardBorder,
+          paddingVertical: u(12, sx),
+          paddingHorizontal: u(12, sx),
+        },
+        cardShadow(),
+      ]}
+    >
+      <View style={styles.lineRow}>
+        <View
+          style={[
+            styles.thumbWell,
+            {
+              width: u(60, sx),
+              height: u(60, sx),
+              borderRadius: u(10, sx),
+            },
+          ]}
+        >
+          <Image
+            source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
+            style={{ width: cardThumbSize, height: cardThumbSize, borderRadius: u(6, sx) }}
+            resizeMode="cover"
+          />
+        </View>
+        <View style={[styles.lineTextCol, { marginLeft: u(12, sx) }]}>
+          <Text style={[styles.lineTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={2}>
+            {line.title}
+          </Text>
+          <View style={[styles.metaRow, { marginTop: u(8, sx), columnGap: u(12, sx) }]}>
+            <Text style={[styles.lineCategory, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
+              {line.category}
+            </Text>
+            {line.unitsLabel ? (
+              <Text style={[styles.lineUnits, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
+                {line.unitsLabel}
+              </Text>
+            ) : null}
+            <StatusPill kind={kind} sx={sx} />
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
 
 export default function CheckoutSummaryView({
   onBack,
@@ -287,35 +386,26 @@ export default function CheckoutSummaryView({
       setPurchaseSavedModalOpen(true);
     }
   };
-  const [listDropdownOpen, setListDropdownOpen] = useState(false);
-
-  const defaultListFilter = useMemo((): CheckoutSummaryListFilter => {
-    if (availableCount > 0) return 'available';
-    if (notAvailableCount > 0) return 'not_available';
-    return 'forgotten';
-  }, [availableCount, notAvailableCount, forgottenCount]);
-
-  const [listFilter, setListFilter] = useState<CheckoutSummaryListFilter>(defaultListFilter);
-
-  useEffect(() => {
-    setListFilter(defaultListFilter);
-  }, [defaultListFilter]);
-
-  const visibleLines = useMemo(() => {
-    if (listFilter === 'available') return availableItems;
-    if (listFilter === 'not_available') return notAvailableItems;
-    return forgottenItems;
-  }, [listFilter, availableItems, notAvailableItems, forgottenItems]);
-
-  const filterOptions = useMemo(
-    () =>
-      [
-        { key: 'available' as const, label: FILTER_LABEL.available, count: availableCount },
-        { key: 'not_available' as const, label: FILTER_LABEL.not_available, count: notAvailableCount },
-        { key: 'forgotten' as const, label: FILTER_LABEL.forgotten, count: forgottenCount },
-      ] as const,
-    [availableCount, notAvailableCount, forgottenCount],
-  );
+  const itemSections = useMemo(() => {
+    const sections: { kind: ItemSectionKind; items: CheckoutSummaryLine[] }[] = [];
+    if (availableCount > 0 && availableItems.length > 0) {
+      sections.push({ kind: 'available', items: availableItems });
+    }
+    if (notAvailableCount > 0 && notAvailableItems.length > 0) {
+      sections.push({ kind: 'not_available', items: notAvailableItems });
+    }
+    if (forgottenCount > 0 && forgottenItems.length > 0) {
+      sections.push({ kind: 'forgotten', items: forgottenItems });
+    }
+    return sections;
+  }, [
+    availableCount,
+    notAvailableCount,
+    forgottenCount,
+    availableItems,
+    notAvailableItems,
+    forgottenItems,
+  ]);
 
   const contentW = u(385, sx);
   const insetX = u(22.03, sx);
@@ -327,11 +417,10 @@ export default function CheckoutSummaryView({
   const bodyGradH = screenW * (960 / 428);
   const navInset = bottomNavContentInset(sx, insets.bottom);
   const cardThumbSize = u(46.685, sx);
-  const footerReserve = u(120, sx);
   const dualBtnH = u(55, sx);
   const dualBtnGap = u(10, sx);
-
-
+  const footerPadTop = u(14, sx);
+  const footerHeight = footerPadTop + dualBtnH + navInset;
   const btnIconSize = u(20, sx);
 
   return (
@@ -434,204 +523,63 @@ export default function CheckoutSummaryView({
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: footerReserve + navInset },
-        ]}
+        contentContainerStyle={{
+          paddingBottom: footerHeight + u(8, sx),
+          minHeight: bodyGradH,
+        }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        onScrollBeginDrag={() => setListDropdownOpen(false)}
       >
-        <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
+        <View style={[styles.decorAnchor, { minHeight: bodyGradH }]} pointerEvents="none">
           <Image
             source={ASSETS.bodyGradientBg}
-            style={{ width: screenW, height: bodyGradH }}
+            style={{ width: screenW, minHeight: bodyGradH, height: bodyGradH }}
             resizeMode="cover"
             accessibilityIgnoresInvertColors
           />
         </View>
 
-        <View style={{ paddingHorizontal: insetX, marginTop: u(20, sx) }}>
-          <Text style={[styles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginBottom: u(10, sx) }]}>
+        <View style={{ paddingHorizontal: insetX, paddingTop: u(20, sx), paddingBottom: u(8, sx) }}>
+          <Text style={[styles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginBottom: u(16, sx) }]}>
             Items
           </Text>
 
-          <View style={{ marginBottom: u(14, sx), zIndex: 20, elevation: 20 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: listDropdownOpen }}
-              accessibilityLabel={`Filter items, ${FILTER_LABEL[listFilter]}`}
-              onPress={() => setListDropdownOpen((o) => !o)}
-              style={[
-                styles.dropdownTrigger,
-                {
-                  width: contentW,
-                  minHeight: u(48, sx),
-                  borderRadius: u(10, sx),
-                  paddingVertical: u(12, sx),
-                  paddingHorizontal: u(14, sx),
-                  borderColor: C.cardBorder,
-                },
-                cardShadow(),
-              ]}
-            >
-              <Text
-                style={[styles.dropdownTriggerLabel, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}
-                numberOfLines={1}
-              >
-                {FILTER_LABEL[listFilter]}
-              </Text>
-              <Ionicons
-                name={listDropdownOpen ? 'chevron-up' : 'chevron-down'}
-                size={Math.round(u(22, sx))}
-                color={C.bodyText}
-              />
-            </Pressable>
-
-            {listDropdownOpen ? (
-              <View
-                style={[
-                  styles.dropdownPanel,
-                  {
-                    width: contentW,
-                    marginTop: u(8, sx),
-                    borderRadius: u(10, sx),
-                    borderColor: C.cardBorder,
-                    paddingVertical: u(4, sx),
-                  },
-                  cardShadow(),
-                ]}
-              >
-                {filterOptions.map((opt, i) => {
-                  const selected = listFilter === opt.key;
-                  return (
-                    <Pressable
-                      key={opt.key}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => {
-                        setListFilter(opt.key);
-                        setListDropdownOpen(false);
-                      }}
-                      style={[
-                        styles.dropdownOption,
-                        {
-                          paddingVertical: u(12, sx),
-                          paddingHorizontal: u(14, sx),
-                          backgroundColor: selected ? 'rgba(8,59,48,0.06)' : 'transparent',
-                          borderBottomWidth: i < filterOptions.length - 1 ? StyleSheet.hairlineWidth : 0,
-                          borderBottomColor: 'rgba(0,0,0,0.06)',
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.dropdownOptionLabel,
-                          { fontSize: u(14, sx), lineHeight: u(20, sx) },
-                          selected && styles.dropdownOptionLabelSelected,
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {opt.label}
-                      </Text>
-                      <Text style={[styles.dropdownOptionCount, { fontSize: u(12, sx), lineHeight: u(18, sx) }]}>
-                        {opt.count}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-          </View>
-
-          {visibleLines.length === 0 ? (
-            <Text style={[styles.emptyListHint, { fontSize: u(14, sx), lineHeight: u(22, sx), marginBottom: u(12, sx) }]}>
-              No items in this category.
+          {itemSections.length === 0 ? (
+            <Text style={[styles.emptyListHint, { fontSize: u(14, sx), lineHeight: u(22, sx) }]}>
+              No items to review.
             </Text>
           ) : null}
 
-          {visibleLines.map((line, idx) => {
-            const pill =
-              listFilter === 'available' ? (
-                <View style={styles.statusPillAvailable}>
-                  <View style={[styles.statusDotAvailable, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
-                  <Text style={[styles.statusTextAvailable, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
-                    Collected
-                  </Text>
-                </View>
-              ) : listFilter === 'not_available' ? (
-                <View style={styles.statusPillNotAvail}>
-                  <View style={[styles.statusDotNotAvail, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
-                  <Text style={[styles.statusTextNotAvail, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
-                    Not Available
-                  </Text>
-                </View>
-              ) : (
-                <View style={styles.statusPill}>
-                  <View style={[styles.statusDot, { width: u(7, sx), height: u(7, sx), borderRadius: u(4, sx) }]} />
-                  <Text style={[styles.statusText, { fontSize: u(12, sx), lineHeight: u(20, sx), marginLeft: u(8, sx) }]}>
-                    Not Collected
-                  </Text>
-                </View>
-              );
-
-            return (
-              <View
-                key={line.id}
+          {itemSections.map((section, sectionIndex) => (
+            <View
+              key={section.kind}
+              style={{ marginBottom: sectionIndex < itemSections.length - 1 ? u(22, sx) : 0 }}
+            >
+              <Text
                 style={[
-                  styles.lineCard,
+                  styles.groupTitle,
                   {
-                    width: contentW,
-                    minHeight: u(81, sx),
-                    borderRadius: u(10, sx),
-                    marginBottom: idx < visibleLines.length - 1 ? u(10, sx) : 0,
-                    borderColor: C.cardBorder,
-                    paddingVertical: u(12, sx),
-                    paddingHorizontal: u(12, sx),
+                    fontSize: u(16, sx),
+                    lineHeight: u(24, sx),
+                    marginBottom: u(12, sx),
                   },
-                  cardShadow(),
                 ]}
               >
-                <View style={styles.lineRow}>
-                  <View
-                    style={[
-                      styles.thumbWell,
-                      {
-                        width: u(60, sx),
-                        height: u(60, sx),
-                        borderRadius: u(10, sx),
-                      },
-                    ]}
-                  >
-                    <Image
-                      source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
-                      style={{ width: cardThumbSize, height: cardThumbSize, borderRadius: u(6, sx) }}
-                      resizeMode="cover"
-                    />
-                  </View>
-                  <View style={[styles.lineTextCol, { marginLeft: u(12, sx) }]}>
-                    <Text
-                      style={[styles.lineTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}
-                      numberOfLines={2}
-                    >
-                      {line.title}
-                    </Text>
-                    <View style={[styles.metaRow, { marginTop: u(8, sx), columnGap: u(12, sx) }]}>
-                      <Text style={[styles.lineCategory, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
-                        {line.category}
-                      </Text>
-                      {line.unitsLabel ? (
-                        <Text style={[styles.lineUnits, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
-                          {line.unitsLabel}
-                        </Text>
-                      ) : null}
-                      {pill}
-                    </View>
-                  </View>
-                </View>
-              </View>
-            );
-          })}
+                {SECTION_TITLE[section.kind]} ({section.items.length})
+              </Text>
+              {section.items.map((line, idx) => (
+                <LineCard
+                  key={`${section.kind}-${line.id}`}
+                  line={line}
+                  kind={section.kind}
+                  isLast={idx === section.items.length - 1}
+                  contentW={contentW}
+                  cardThumbSize={cardThumbSize}
+                  sx={sx}
+                />
+              ))}
+            </View>
+          ))}
         </View>
       </ScrollView>
 
@@ -639,9 +587,9 @@ export default function CheckoutSummaryView({
         style={[
           styles.footer,
           {
-            paddingBottom: Math.max(insets.bottom, u(12, sx)) + navInset,
+            paddingBottom: navInset,
             paddingHorizontal: insetX,
-            paddingTop: u(14, sx),
+            paddingTop: footerPadTop,
           },
         ]}
         pointerEvents="box-none"
@@ -737,9 +685,14 @@ export default function CheckoutSummaryView({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.screenBg },
   stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: 'transparent' },
-  scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1 },
-  decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
+  scroll: { flex: 1, backgroundColor: 'transparent' },
+  decorAnchor: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    zIndex: -1,
+  },
   headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
   headerOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -771,19 +724,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   sectionTitle: { fontFamily: 'Parkinsans_600SemiBold', color: C.primaryText },
-  dropdownTrigger: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: C.screenBg,
-    borderWidth: 1,
-  },
-  dropdownTriggerLabel: { fontFamily: 'Parkinsans_500Medium', color: C.primaryText, flex: 1, marginRight: 8 },
-  dropdownPanel: { backgroundColor: C.screenBg, borderWidth: 1, overflow: 'hidden' },
-  dropdownOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  dropdownOptionLabel: { fontFamily: 'Parkinsans_400Regular', color: C.bodyText, flex: 1, marginRight: 8 },
-  dropdownOptionLabelSelected: { fontFamily: 'Parkinsans_500Medium', color: C.primaryText },
-  dropdownOptionCount: { fontFamily: 'Parkinsans_500Medium', color: C.muted, fontVariant: ['tabular-nums'] },
+  groupTitle: { fontFamily: 'Parkinsans_600SemiBold', color: C.primaryText, textTransform: 'capitalize' },
   emptyListHint: { fontFamily: 'Parkinsans_400Regular', color: C.muted },
   lineCard: { backgroundColor: C.screenBg, borderWidth: 1 },
   lineRow: { flexDirection: 'row', alignItems: 'center' },

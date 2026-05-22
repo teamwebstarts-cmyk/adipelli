@@ -6,6 +6,8 @@ import { useHardwareBackHandler } from '../../hooks/useHardwareBack';
 import { Plus, Minus, ShoppingCart, Check, X, AlertCircle, ArrowLeft, Search, Package, Clock, Grid3x3, List, ChevronRight, TrendingUp, Filter, Store, ArrowRight, ScanBarcode } from 'lucide-react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { styles } from "./styles"
+import { StoreNotSetupScreen } from '../../components/StoreNotSetupScreen';
+import { storeNotSetupPresetSelfCart } from '../../components/storeNotSetupScreenPresets';
 import {
   storeNotFoundTitleStyle,
   storeNotFoundSubtitleStyle,
@@ -2745,9 +2747,9 @@ const SelfCartSystem = () => {
   return (
     <>
       {showCartView ? (
-        cartItems.length > 0 ? (
           <ShoppingCartView
             onBack={() => setShowCartView(false)}
+            onBrowseCatalog={() => setShowCartView(false)}
             onStartShopping={startShopping}
             totalProducts={cartViewTotalProducts}
             totalItems={cartViewTotalItems}
@@ -2769,17 +2771,6 @@ const SelfCartSystem = () => {
               />
             }
           />
-        ) : (
-          <View style={styles.cartContainer}>
-            <StatusBar barStyle="light-content" backgroundColor="#083b30" />
-            <View style={styles.emptyCartContainer}>
-              <Text style={styles.emptyCartTitle}>Your cart is empty</Text>
-              <TouchableOpacity style={styles.emptyCartBtn} onPress={() => setShowCartView(false)}>
-                <Text style={styles.emptyCartBtnText}>Browse Catalog</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )
       ) : (
         <>
           {currentScreen === 'create' && (
@@ -2794,155 +2785,13 @@ const SelfCartSystem = () => {
                   </Text>
                 </View>
               </View>
-            ) : (!user || !store) ? (
-              <View style={styles.container}>
-                <StatusBar barStyle="light-content" backgroundColor="#166534" />
-                <View style={styles.header}>
-                  {/* Decorative Pattern Circles */}
-                  <View style={styles.headerPattern}>
-                    <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-                    <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-                    <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-                  </View>
-                  <View style={styles.headerContent}>
-                    <View style={styles.headerLeft}>
-                      <Text style={styles.headerTitle}>Self Cart</Text>
-                      <Text style={styles.headerSubtitle}>{!user ? 'Authentication required' : 'Store setup required'}</Text>
-                    </View>
-                  </View>
-                </View>
-                <ScrollView
-                  style={{ flex: 1 }}
-                  contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24, paddingVertical: isShortScreen ? 16 : 24 }}
-                  showsVerticalScrollIndicator={false}
-                  bounces={false}
-                >
-                  {/* Decorative Background Circles */}
-                  <View style={StyleSheet.absoluteFill} pointerEvents="none">
-                    <View style={{
-                      position: 'absolute',
-                      width: 200,
-                      height: 200,
-                      borderRadius: 100,
-                      backgroundColor: 'rgba(22, 101, 52, 0.05)',
-                      top: -50,
-                      right: -50,
-                    }} />
-                    <View style={{
-                      position: 'absolute',
-                      width: 150,
-                      height: 150,
-                      borderRadius: 75,
-                      backgroundColor: 'rgba(22, 101, 52, 0.03)',
-                      bottom: -30,
-                      left: -30,
-                    }} />
-                  </View>
-
-                  {/* Icon Container with Gradient */}
-                  {(() => {
-                    const iconContainerSize = isSmallScreen || isShortScreen ? 100 : 120;
-                    const iconInnerSize = isSmallScreen || isShortScreen ? 84 : 100;
-                    const iconSize = isSmallScreen || isShortScreen ? 40 : 48;
-                    return (
-                      <View style={{
-                        width: iconContainerSize,
-                        height: iconContainerSize,
-                        borderRadius: iconContainerSize / 2,
-                        marginBottom: isShortScreen ? 16 : 24,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        shadowColor: '#166534',
-                        shadowOffset: { width: 0, height: 8 },
-                        shadowOpacity: 0.25,
-                        shadowRadius: 16,
-                        elevation: 10,
-                      }}>
-                        <LinearGradient
-                          colors={['#15803d', '#166534', '#14532d']}
-                          start={{ x: 0, y: 0 }}
-                          end={{ x: 1, y: 1 }}
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            borderRadius: iconContainerSize / 2,
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                          }}
-                        >
-                          <View style={{
-                            width: iconInnerSize,
-                            height: iconInnerSize,
-                            borderRadius: iconInnerSize / 2,
-                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                            justifyContent: 'center',
-                            alignItems: 'center',
-                            borderWidth: 2,
-                            borderColor: 'rgba(255, 255, 255, 0.3)',
-                          }}>
-                            {!user ? (
-                              <AlertCircle color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
-                            ) : (
-                              <Store color="#FFFFFF" size={iconSize} strokeWidth={2.5} />
-                            )}
-                          </View>
-                        </LinearGradient>
-                      </View>
-                    );
-                  })()}
-
-                  {/* Title */}
-                  <Text style={storeNotFoundTitleStyle(isSmallScreen, isShortScreen)}>
-                    {!user ? 'Please Log In' : 'Store Not Found'}
-                  </Text>
-
-                  {/* Subtitle */}
-                  <Text style={storeNotFoundSubtitleStyle(isSmallScreen, isShortScreen)}>
-                    {!user
-                      ? 'You need to be logged in to use the cart feature and manage your products.'
-                      : 'Set up your store to start using the cart feature, manage inventory, and grow your business.'}
-                  </Text>
-
-                  {/* Action Button */}
-                  {user && !store && (
-                    <TouchableOpacity
-                      style={{
-                        width: '100%',
-                        maxWidth: 300,
-                        marginTop: 4,
-                      }}
-                      onPress={() => (navigation as any).navigate('store-setup')}
-                      activeOpacity={0.9}
-                    >
-                      <LinearGradient
-                        colors={['#15803d', '#166534', '#14532d']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 1 }}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          paddingVertical: isSmallScreen || isShortScreen ? 13 : 15,
-                          paddingHorizontal: 24,
-                          borderRadius: 16,
-                          gap: 10,
-                          shadowColor: '#166534',
-                          shadowOffset: { width: 0, height: 6 },
-                          shadowOpacity: 0.35,
-                          shadowRadius: 12,
-                          elevation: 8,
-                        }}
-                      >
-                        <Store color="#FFFFFF" size={18} strokeWidth={2.5} />
-                        <Text style={storeNotFoundCtaLabelStyle(isSmallScreen, isShortScreen)}>
-                          Set Up Store
-                        </Text>
-                        <ArrowRight color="#FFFFFF" size={16} strokeWidth={2.5} />
-                      </LinearGradient>
-                    </TouchableOpacity>
-                  )}
-                </ScrollView>
-              </View>
+            ) : !user || !store ? (
+              <StoreNotSetupScreen
+                {...storeNotSetupPresetSelfCart({
+                  needsAuth: !user,
+                  onPressSetUpStore: () => (navigation as any).navigate('store-setup'),
+                })}
+              />
             ) : user && store && !store.verified ? (
               <View style={styles.container}>
                 <StatusBar barStyle="light-content" backgroundColor="#166534" />

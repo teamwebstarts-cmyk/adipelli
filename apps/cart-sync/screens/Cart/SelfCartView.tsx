@@ -22,7 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { AppScreenStatusBar } from '../components/AppScreenHeader';
 import { bottomNavContentInset } from '../constants/bottomNav';
-import { HEADER_BAND_SCALE, HEADER_BACK_MARGIN_LEFT_PT, FIGMA_SEARCH_FIELD_H_PT, FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT, FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT } from '../constants/screenHeader';
+import { HEADER_BAND_SCALE, HEADER_BACK_MARGIN_LEFT_PT, FIGMA_SEARCH_FIELD_H_PT, FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT, FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT } from '../constants/screenHeader';
 
 import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
 import SelfCartFullViewIcon from '../../assets/images/cart/sleft cardt rite side full view icon.svg';
@@ -533,7 +533,7 @@ export default function SelfCartView({
             pointerEvents="box-none"
           >
             <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-              <View style={[styles.headerTopRow, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx) }]}>
+              <View style={styles.headerTopRow}>
                 {onBack ? (
                   <Pressable
                     hitSlop={14}
@@ -898,6 +898,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     zIndex: 2,
     flexDirection: 'column',
+    justifyContent: 'flex-end',
   },
   headerInner: {
     width: '100%',

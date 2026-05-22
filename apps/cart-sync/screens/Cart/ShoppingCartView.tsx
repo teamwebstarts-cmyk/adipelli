@@ -36,6 +36,7 @@ import {
   FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT,
 } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
+import { ShoppingCartEmptyState } from './ShoppingCartEmptyState';
 
 /**
  * Figma: Shopping Cart 101:6127 — same chrome patterns as Self Cart / Inventory (428pt).
@@ -206,6 +207,7 @@ type Props = {
   refreshControl?: React.ReactElement<import('react-native').RefreshControlProps>;
   onPressNotifications?: () => void;
   notificationCount?: number;
+  onBrowseCatalog?: () => void;
 };
 
 export default function ShoppingCartView({
@@ -223,6 +225,7 @@ export default function ShoppingCartView({
   refreshControl,
   onPressNotifications,
   notificationCount = 0,
+  onBrowseCatalog,
 }: Props) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -251,6 +254,7 @@ export default function ShoppingCartView({
   const cardColPriceW = u(FIGMA_CARD_COL_PRICE_W_PT, sx);
   const cardColDeleteW = u(FIGMA_CARD_COL_DELETE_W_PT, sx);
   const cartDeleteIconSize = Math.round(u(22, sx));
+  const isEmpty = items.length === 0;
   /** Figma notification SVG viewBox 52×51 — badge circle cx=43 cy=9 r=8 */
 
   useEffect(() => {
@@ -489,6 +493,24 @@ export default function ShoppingCartView({
         <HeaderBottomAccentStrip width={screenW} sx={sx} />
       </View>
 
+      {isEmpty ? (
+        <View style={styles.emptyBody}>
+          <Image
+            source={ASSETS.bodyGradientBg}
+            style={StyleSheet.absoluteFillObject}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+          <View
+            style={[
+              styles.emptyBodyCenter,
+              { paddingBottom: navInset + u(16, sx), paddingHorizontal: insetX },
+            ]}
+          >
+            <ShoppingCartEmptyState sx={sx} onBrowseCatalog={onBrowseCatalog ?? onBack} />
+          </View>
+        </View>
+      ) : (
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={{
@@ -508,32 +530,33 @@ export default function ShoppingCartView({
           />
         </View>
 
-        <ScrollView
-          horizontal
-          nestedScrollEnabled
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          style={[styles.chipScroll, { marginTop: u(20.76, sx) }]}
-          contentContainerStyle={[
-            styles.chipScrollContent,
-            { paddingHorizontal: insetX, gap: u(10, sx) },
-          ]}
-        >
-          {categories.map((cat) => (
-            <CartCategoryChip
-              key={cat}
-              label={cat === 'All' ? 'ALL' : cat.replace(/_/g, ' ')}
-              selected={selectedCategory === cat}
-              onPress={() => onSelectCategory(cat)}
-              sx={sx}
-              minWPt={cat === 'All' ? 62 : 100}
-              labelTransform={cat === 'All' ? 'uppercase' : 'capitalize'}
-            />
-          ))}
-        </ScrollView>
+        <>
+            <ScrollView
+              horizontal
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              style={[styles.chipScroll, { marginTop: u(20.76, sx) }]}
+              contentContainerStyle={[
+                styles.chipScrollContent,
+                { paddingHorizontal: insetX, gap: u(10, sx) },
+              ]}
+            >
+              {categories.map((cat) => (
+                <CartCategoryChip
+                  key={cat}
+                  label={cat === 'All' ? 'ALL' : cat.replace(/_/g, ' ')}
+                  selected={selectedCategory === cat}
+                  onPress={() => onSelectCategory(cat)}
+                  sx={sx}
+                  minWPt={cat === 'All' ? 62 : 100}
+                  labelTransform={cat === 'All' ? 'uppercase' : 'capitalize'}
+                />
+              ))}
+            </ScrollView>
 
-        <View style={{ paddingHorizontal: insetX, marginTop: u(20.27, sx) }}>
-          {items.map((line, idx) => (
+            <View style={{ paddingHorizontal: insetX, marginTop: u(20.27, sx) }}>
+              {items.map((line, idx) => (
             <View
               key={line.id}
               style={[
@@ -657,10 +680,13 @@ export default function ShoppingCartView({
                 </View>
               </View>
             </View>
-          ))}
-        </View>
+              ))}
+            </View>
+        </>
       </ScrollView>
+      )}
 
+      {!isEmpty ? (
       <View
         style={[
           styles.footer,
@@ -712,6 +738,7 @@ export default function ShoppingCartView({
           </Pressable>
         </View>
       </View>
+      ) : null}
     </View>
   );
 }
@@ -727,6 +754,16 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
   },
   scroll: { flex: 1, backgroundColor: 'transparent' },
+  emptyBody: {
+    flex: 1,
+    overflow: 'hidden',
+    backgroundColor: C.screenBg,
+  },
+  emptyBodyCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   decorAnchor: {
     position: 'absolute',
     left: 0,

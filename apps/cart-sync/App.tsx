@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LogBox } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import SplashScreen from "./components/SplashScreen";
 import { useFonts } from "expo-font";
@@ -305,9 +306,21 @@ function AppContent() {
               component={AppTabs}
               options={{ gestureEnabled: false }}
             />
-            <Stack.Screen name="CoffeeStreakProgram" component={CoffeeStreakProgramScreen} />
-            <Stack.Screen name="CoffeeStreakHistory" component={CoffeeStreakHistoryScreen} />
-            <Stack.Screen name="StreakRewardScanner" component={StreakRewardScannerScreen} />
+            <Stack.Screen
+              name="CoffeeStreakProgram"
+              component={CoffeeStreakProgramScreen}
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen
+              name="CoffeeStreakHistory"
+              component={CoffeeStreakHistoryScreen}
+              options={{ gestureEnabled: false }}
+            />
+            <Stack.Screen
+              name="StreakRewardScanner"
+              component={StreakRewardScannerScreen}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+            />
             <Stack.Screen name="StoreAdCreator" component={StoreAdCreatorScreen} />
             <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
             <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
@@ -336,12 +349,14 @@ export default function App() {
   }
 
   return (
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <SessionProvider>
-          <AppContent />
-        </SessionProvider>
-      </QueryClientProvider>
-    </ErrorBoundary>
+    <SafeAreaProvider>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <SessionProvider>
+            <AppContent />
+          </SessionProvider>
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </SafeAreaProvider>
   );
 }

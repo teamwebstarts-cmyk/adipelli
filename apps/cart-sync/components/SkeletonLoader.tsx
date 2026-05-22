@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Dimensions, ViewStyle, StyleProp, DimensionValue, Easing, StatusBar, ScrollView } from 'react-native';
+import { View, StyleSheet, Animated, Dimensions, ViewStyle, StyleProp, DimensionValue, Easing, StatusBar, ScrollView, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -28,22 +28,17 @@ export const Skeleton: React.FC<SkeletonProps> = ({
     Animated.loop(
       Animated.timing(shimmerAnim, {
         toValue: 1,
-        duration: 1500,
-        easing: Easing.linear,
+        duration: 1400,
+        easing: Easing.bezier(0.4, 0, 0.2, 1),
         useNativeDriver: true,
       })
     ).start();
   }, [shimmerAnim]);
 
-  // Smooth shimmer effect with gradient-like animation
+  // Smooth diagonal shimmer sweep spanning the window width
   const shimmerTranslateX = shimmerAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [-200, 200],
-  });
-
-  const shimmerOpacity = shimmerAnim.interpolate({
-    inputRange: [0, 0.3, 0.5, 0.7, 1],
-    outputRange: [0.3, 0.6, 0.9, 0.6, 0.3],
+    outputRange: [-SCREEN_WIDTH, SCREEN_WIDTH],
   });
 
   return (
@@ -53,7 +48,7 @@ export const Skeleton: React.FC<SkeletonProps> = ({
           width,
           height,
           borderRadius,
-          backgroundColor: '#F3F4F6',
+          backgroundColor: '#F5F5F7',
           overflow: 'hidden',
         },
         style,
@@ -61,21 +56,23 @@ export const Skeleton: React.FC<SkeletonProps> = ({
     >
       <Animated.View
         style={[
+          StyleSheet.absoluteFillObject,
           {
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(255, 255, 255, 0.85)',
             transform: [{ translateX: shimmerTranslateX }],
-            opacity: shimmerOpacity,
           },
         ]}
-      />
+      >
+        <LinearGradient
+          colors={['rgba(245, 245, 247, 0)', 'rgba(255, 255, 255, 0.95)', 'rgba(245, 245, 247, 0)']}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+      </Animated.View>
     </View>
   );
 };
+
 
 // ============================================
 // SKELETON CARD COMPONENT
@@ -850,60 +847,227 @@ const SkeletonDot: React.FC<{ delay: number }> = ({ delay }) => {
 // PRODUCT CARD SKELETON (for individual card loading)
 // ============================================
 
-export const ProductCardSkeleton: React.FC<{ variant?: 'grid' | 'list' }> = ({ variant = 'grid' }) => {
+export interface ProductCardSkeletonProps {
+  variant?: 'grid' | 'list';
+  isUnwrapped?: boolean;
+  invSx?: number;
+  invTilePadX?: number;
+  invTileImageWellW?: number;
+  invTileImageWellH?: number;
+}
+
+export const ProductCardSkeleton: React.FC<ProductCardSkeletonProps> = ({
+  variant = 'grid',
+  isUnwrapped = false,
+  invSx,
+  invTilePadX,
+  invTileImageWellW,
+  invTileImageWellH,
+}) => {
+  const sx = invSx ?? (isSmallScreen ? 0.9 : 1.0);
+
   if (variant === 'list') {
-    return (
-      <SkeletonCard style={skeletonStyles.listProductCard}>
-        <View style={skeletonStyles.productCardContent}>
-          <Skeleton width={56} height={56} borderRadius={14} />
-          <View style={{ flex: 1, marginLeft: 14 }}>
-            <Skeleton width="80%" height={16} borderRadius={4} />
-            <Skeleton width="50%" height={12} borderRadius={4} style={{ marginTop: 6 }} />
-          </View>
-          <Skeleton width={36} height={36} borderRadius={10} />
+    const listContent = (
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+        {/* Thumbnail Image Placeholder */}
+        <View
+          style={{
+            width: 60 * sx,
+            height: 60 * sx,
+            borderRadius: 10 * sx,
+            borderWidth: 1,
+            borderColor: '#f8f8f8',
+            backgroundColor: '#ffffff',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+          }}
+        >
+          <Skeleton
+            width={46.685 * sx}
+            height={46.685 * sx}
+            borderRadius={6 * sx}
+          />
         </View>
-      </SkeletonCard>
+
+        {/* Text/Details Placeholder */}
+        <View style={{ flex: 1, marginLeft: 10 * sx, justifyContent: 'center' }}>
+          <Skeleton
+            width="78%"
+            height={14 * sx}
+            borderRadius={3 * sx}
+          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: 4 * sx }}>
+            <Skeleton
+              width="45%"
+              height={12 * sx}
+              borderRadius={3 * sx}
+            />
+            <View
+              style={{
+                width: 3 * sx,
+                height: 3 * sx,
+                borderRadius: 1.5 * sx,
+                backgroundColor: '#e6e6e6',
+                marginHorizontal: 5 * sx,
+              }}
+            />
+            <Skeleton
+              width="25%"
+              height={12 * sx}
+              borderRadius={3 * sx}
+            />
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 * sx }}>
+            <Skeleton
+              width={40 * sx}
+              height={12 * sx}
+              borderRadius={3 * sx}
+            />
+          </View>
+        </View>
+      </View>
+    );
+
+    if (isUnwrapped) {
+      return listContent;
+    }
+
+    return (
+      <View
+        style={{
+          backgroundColor: '#ffffff',
+          borderColor: '#f3f3f3',
+          borderWidth: 1,
+          borderRadius: 10 * sx,
+          marginBottom: 10.7 * sx,
+          overflow: 'hidden',
+          padding: 12 * sx,
+          shadowColor: '#e9e9e9',
+          shadowOffset: { width: 15, height: 20 },
+          shadowOpacity: 0.62,
+          shadowRadius: 45,
+          elevation: 4,
+        }}
+      >
+        {listContent}
+      </View>
     );
   }
 
-  // Grid variant is rendered inside Inventory's `gridCard` container,
-  // so we only render the inner layout (image + text + footer) here.
-  return (
+  // Grid variant layout
+  const tilePadX = invTilePadX ?? (isSmallScreen ? 10 : 14);
+  const tileImageWellW = invTileImageWellW ?? (isSmallScreen ? 120 : 140);
+  const tileImageWellH = invTileImageWellH ?? (isSmallScreen ? 108 : 120);
+  const tileImageInset = tileImageWellW * (110.272 / 167.381);
+
+  const gridContent = (
     <View style={{ width: '100%' }}>
-      {/* Image area */}
-      <View style={skeletonStyles.gridProductImage}>
-        <Skeleton
-          width="76%"
-          height={isSmallScreen ? 58 : 70}
-          borderRadius={isSmallScreen ? 16 : 18}
-        />
+      {/* Thumbnail area */}
+      <View style={{ paddingHorizontal: tilePadX, paddingTop: 12 * sx }}>
+        <View style={{ position: 'relative', alignSelf: 'center' }}>
+          <View
+            style={{
+              width: tileImageWellW,
+              height: tileImageWellH,
+              borderRadius: 12 * sx,
+              borderWidth: 1,
+              borderColor: '#f8f8f8',
+              backgroundColor: '#ffffff',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Skeleton
+              width={tileImageInset}
+              height={tileImageInset}
+              borderRadius={8 * sx}
+            />
+          </View>
+        </View>
       </View>
-      {/* Text area */}
-      <View style={skeletonStyles.gridProductContent}>
-        <Skeleton
-          width="88%"
-          height={isSmallScreen ? 14 : 15}
-          borderRadius={5}
-        />
-        <Skeleton
-          width="64%"
-          height={isSmallScreen ? 11 : 12}
-          borderRadius={5}
-          style={{ marginTop: isSmallScreen ? 6 : 8 }}
-        />
-        <View style={skeletonStyles.gridProductFooter}>
+
+      {/* Details Area */}
+      <View style={{ paddingHorizontal: tilePadX, marginTop: 10 * sx }}>
+        {/* Status indicator row */}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Skeleton
-            width="32%"
-            height={isSmallScreen ? 13 : 14}
-            borderRadius={6}
+            width={6 * sx}
+            height={6 * sx}
+            borderRadius={3 * sx}
+            style={{ marginRight: 6 * sx }}
           />
           <Skeleton
-            width="26%"
-            height={isSmallScreen ? 11 : 12}
-            borderRadius={999}
+            width={50 * sx}
+            height={12 * sx}
+            borderRadius={3 * sx}
+          />
+        </View>
+
+        {/* Product details and stock */}
+        <View style={{ marginTop: 10 * sx }}>
+          <Skeleton
+            width="88%"
+            height={12 * sx}
+            borderRadius={3 * sx}
+          />
+          <Skeleton
+            width="64%"
+            height={12 * sx}
+            borderRadius={3 * sx}
+            style={{ marginTop: 6 * sx }}
           />
         </View>
       </View>
+
+      {/* Controls / Footer */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          width: '100%',
+          height: 44 * sx,
+          marginTop: 14 * sx,
+          borderTopWidth: 1,
+          borderTopColor: '#f3f3f3',
+        }}
+      >
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={18 * sx} height={18 * sx} borderRadius={9 * sx} />
+        </View>
+        <View style={{ width: StyleSheet.hairlineWidth, height: 28 * sx, backgroundColor: '#e6e6e6' }} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={45 * sx} height={12 * sx} borderRadius={3 * sx} />
+        </View>
+        <View style={{ width: StyleSheet.hairlineWidth, height: 28 * sx, backgroundColor: '#e6e6e6' }} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={18 * sx} height={18 * sx} borderRadius={9 * sx} />
+        </View>
+      </View>
+    </View>
+  );
+
+  if (isUnwrapped) {
+    return gridContent;
+  }
+
+  return (
+    <View
+      style={{
+        width: '100%',
+        borderRadius: 10 * sx,
+        borderWidth: 1,
+        borderColor: '#f3f3f3',
+        backgroundColor: '#ffffff',
+        overflow: 'hidden',
+        shadowColor: '#e9e9e9',
+        shadowOffset: { width: 15, height: 20 },
+        shadowOpacity: 0.25,
+        shadowRadius: 45,
+        elevation: 4,
+      }}
+    >
+      {gridContent}
     </View>
   );
 };
@@ -912,16 +1076,112 @@ export const ProductCardSkeleton: React.FC<{ variant?: 'grid' | 'list' }> = ({ v
 // INVENTORY LIST SKELETON (grid / list — render-only)
 // ============================================
 
-export const InventoryListSkeleton: React.FC<{
+export interface InventoryListSkeletonProps {
   variant?: 'grid' | 'list';
   count?: number;
-}> = ({ variant = 'grid', count = 6 }) => {
+  invSx?: number;
+  invInsetX?: number;
+  invTileGap?: number;
+  invTileRowGap?: number;
+  invTileColW?: number;
+  invTilePadX?: number;
+  invTileImageWellW?: number;
+  invTileImageWellH?: number;
+}
+
+export const InventoryListSkeleton: React.FC<InventoryListSkeletonProps> = ({
+  variant = 'grid',
+  count = 6,
+  invSx,
+  invInsetX,
+  invTileGap,
+  invTileRowGap,
+  invTileColW,
+  invTilePadX,
+  invTileImageWellW,
+  invTileImageWellH,
+}) => {
+  const sx = invSx ?? (isSmallScreen ? 0.9 : 1.0);
+  const insetX = invInsetX ?? (isSmallScreen ? 14 : 18);
+  const tileGap = invTileGap ?? (12 * sx);
+  const tileRowGap = invTileRowGap ?? (12 * sx);
+  const gridContentW = SCREEN_WIDTH - insetX * 2;
+  const tileColW = invTileColW ?? (gridContentW - tileGap) / 2;
+
   if (variant === 'list') {
     return (
-      <View style={skeletonStyles.inventoryListSkeletonList}>
+      <View style={{ flex: 1, paddingTop: 2 * sx }}>
         {Array.from({ length: count }, (_, i) => (
-          <View key={i} style={skeletonStyles.inventoryListSkeletonListRow}>
-            <ProductCardSkeleton variant="list" />
+          <View
+            key={i}
+            style={{
+              backgroundColor: '#ffffff',
+              borderColor: '#f3f3f3',
+              borderWidth: 1,
+              borderRadius: 10 * sx,
+              marginBottom: 10.7 * sx,
+              overflow: 'hidden',
+              shadowColor: '#e9e9e9',
+              shadowOffset: { width: 15, height: 20 },
+              shadowOpacity: 0.62,
+              shadowRadius: 45,
+              elevation: 4,
+            }}
+          >
+            {/* Swiped/inner touch panel skeleton */}
+            <View
+              style={{
+                paddingHorizontal: 12 * sx,
+                paddingTop: 12 * sx,
+                paddingBottom: 10 * sx,
+              }}
+            >
+              <ProductCardSkeleton
+                variant="list"
+                isUnwrapped={true}
+                invSx={sx}
+              />
+            </View>
+
+            {/* Quick Actions Panel skeleton */}
+            <View
+              style={{
+                flexDirection: 'row',
+                borderTopWidth: 1,
+                borderTopColor: '#f3f3f3',
+                padding: 12 * sx,
+                gap: 8 * sx,
+              }}
+            >
+              <View
+                style={{
+                  flex: 1,
+                  height: 40 * sx,
+                  backgroundColor: '#FAFAFA',
+                  borderRadius: 10 * sx,
+                  borderWidth: 1,
+                  borderColor: '#f3f3f3',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Skeleton width="60%" height={12 * sx} borderRadius={3 * sx} />
+              </View>
+              <View
+                style={{
+                  flex: 1.1,
+                  height: 40 * sx,
+                  backgroundColor: '#FAFAFA',
+                  borderRadius: 10 * sx,
+                  borderWidth: 1,
+                  borderColor: '#f3f3f3',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Skeleton width="70%" height={12 * sx} borderRadius={3 * sx} />
+              </View>
+            </View>
           </View>
         ))}
       </View>
@@ -929,10 +1189,42 @@ export const InventoryListSkeleton: React.FC<{
   }
 
   return (
-    <View style={skeletonStyles.gridContainer}>
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        width: '100%',
+        paddingTop: 2 * sx,
+      }}
+    >
       {Array.from({ length: count }, (_, i) => (
-        <View key={i} style={skeletonStyles.gridCard}>
-          <ProductCardSkeleton variant="grid" />
+        <View
+          key={i}
+          style={{
+            width: tileColW,
+            marginRight: i % 2 === 0 ? tileGap : 0,
+            marginBottom: tileRowGap,
+            borderRadius: 10 * sx,
+            borderWidth: 1,
+            borderColor: '#f3f3f3',
+            backgroundColor: '#ffffff',
+            overflow: 'hidden',
+            shadowColor: '#e9e9e9',
+            shadowOffset: { width: 15, height: 20 },
+            shadowOpacity: 0.25,
+            shadowRadius: 45,
+            elevation: 4,
+          }}
+        >
+          <ProductCardSkeleton
+            variant="grid"
+            isUnwrapped={true}
+            invSx={sx}
+            invTilePadX={invTilePadX}
+            invTileImageWellW={invTileImageWellW}
+            invTileImageWellH={invTileImageWellH}
+          />
         </View>
       ))}
     </View>
@@ -1159,6 +1451,220 @@ export const StoreSetupAuthSkeleton: React.FC<{ padX?: number }> = ({ padX = 20 
     </SkeletonCard>
   </View>
 );
+
+// ============================================
+// SELF CART LIST SKELETON (perfectly matching list and grid modes)
+// ============================================
+
+function selfCartU(n: number, scale: number) {
+  return (n * scale * 1000) / 1000;
+}
+
+function selfCartCardShadow() {
+  return {
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.62,
+    shadowRadius: 45,
+    elevation: 6,
+  };
+}
+
+function selfCartTileCardShadow() {
+  return {
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.25,
+    shadowRadius: 45,
+    elevation: 4,
+  };
+}
+
+export const SelfCartListSkeleton: React.FC<{
+  variant?: 'grid' | 'list';
+  count?: number;
+}> = ({ variant = 'grid', count = 6 }) => {
+  const { width: screenW } = useWindowDimensions();
+  const sx = screenW / 428;
+  
+  const contentW = selfCartU(385, sx);
+  const insetX = selfCartU(22.03, sx);
+  const tileGap = selfCartU(10.09, sx);
+  const tileRowGap = selfCartU(9.745, sx);
+  
+  const gridContentW = screenW - insetX * 2;
+  const tileColW = (gridContentW - tileGap) / 2;
+  const tilePadX = (tileColW * 11.3095) / 190;
+  const tileImageWellW = tileColW - 2 * tilePadX;
+  const tileImageWellH = selfCartU(120, sx);
+  const tileImageInset = tileImageWellW * (167.381 / 190);
+
+  if (variant === 'list') {
+    return (
+      <View style={{ width: '100%', paddingTop: selfCartU(8, sx) }}>
+        {Array.from({ length: count }).map((_, i) => (
+          <View
+            key={i}
+            style={[
+              {
+                width: contentW,
+                height: selfCartU(90, sx),
+                borderRadius: selfCartU(10, sx),
+                borderWidth: 1,
+                borderColor: '#f3f3f3',
+                backgroundColor: '#ffffff',
+                marginBottom: selfCartU(10, sx),
+                paddingVertical: selfCartU(14, sx),
+                paddingHorizontal: selfCartU(14, sx),
+                flexDirection: 'row',
+                alignItems: 'center',
+              },
+              selfCartCardShadow(),
+            ]}
+          >
+            {/* Left Image Thumbnail Placeholder */}
+            <View
+              style={{
+                width: selfCartU(60, sx),
+                height: selfCartU(60, sx),
+                borderRadius: selfCartU(10, sx),
+                borderWidth: 1,
+                borderColor: '#f8f8f8',
+                backgroundColor: '#ffffff',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Skeleton
+                width={selfCartU(46.685, sx)}
+                height={selfCartU(46.685, sx)}
+                borderRadius={selfCartU(6, sx)}
+              />
+            </View>
+            
+            {/* Title / Category text placeholders */}
+            <View style={{ flex: 1, marginLeft: selfCartU(10, sx), marginRight: selfCartU(8, sx), justifyContent: 'center' }}>
+              <Skeleton width="85%" height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />
+              <Skeleton width="55%" height={selfCartU(12, sx)} borderRadius={selfCartU(4, sx)} style={{ marginTop: selfCartU(6, sx) }} />
+            </View>
+
+            {/* Quantity box placeholder */}
+            <View
+              style={{
+                width: selfCartU(90, sx),
+                height: selfCartU(35, sx),
+                borderRadius: selfCartU(6, sx),
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                borderWidth: 1,
+                borderColor: '#e6e6e6',
+                paddingHorizontal: selfCartU(4, sx),
+              }}
+            >
+              <Skeleton width={selfCartU(18, sx)} height={selfCartU(18, sx)} borderRadius={selfCartU(4, sx)} />
+              <Skeleton width={selfCartU(20, sx)} height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />
+              <Skeleton width={selfCartU(18, sx)} height={selfCartU(18, sx)} borderRadius={selfCartU(4, sx)} />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  }
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        width: '100%',
+        paddingTop: selfCartU(8, sx),
+      }}
+    >
+      {Array.from({ length: count }).map((_, i) => (
+        <View
+          key={i}
+          style={[
+            {
+              width: tileColW,
+              height: selfCartU(248.935, sx),
+              borderRadius: selfCartU(10, sx),
+              borderWidth: 1,
+              borderColor: '#f3f3f3',
+              backgroundColor: '#ffffff',
+              overflow: 'hidden',
+              marginBottom: tileRowGap,
+            },
+            selfCartTileCardShadow(),
+          ]}
+        >
+          {/* Image well placeholder */}
+          <View style={{ paddingHorizontal: tilePadX, paddingTop: selfCartU(12, sx) }}>
+            <View
+              style={{
+                width: tileImageWellW,
+                height: tileImageWellH,
+                borderRadius: selfCartU(12, sx),
+                borderWidth: 1,
+                borderColor: '#f8f8f8',
+                backgroundColor: '#ffffff',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Skeleton
+                width={tileImageInset}
+                height={tileImageInset}
+                borderRadius={selfCartU(8, sx)}
+              />
+            </View>
+          </View>
+
+          {/* Info section placeholders */}
+          <View style={{ paddingHorizontal: tilePadX, marginTop: selfCartU(10, sx) }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Skeleton width={selfCartU(5, sx)} height={selfCartU(5, sx)} borderRadius={selfCartU(2.5, sx)} style={{ marginRight: selfCartU(6, sx) }} />
+              <Skeleton width={selfCartU(50, sx)} height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
+            </View>
+            <View style={{ marginTop: selfCartU(10, sx) }}>
+              <Skeleton width="85%" height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
+              <Skeleton width="60%" height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} style={{ marginTop: selfCartU(6, sx) }} />
+            </View>
+          </View>
+
+          {/* Bottom quantity selector actions placeholder */}
+          <View
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              flexDirection: 'row',
+              alignItems: 'center',
+              width: '100%',
+              height: selfCartU(44, sx),
+              borderTopWidth: 1,
+              borderTopColor: '#e6e6e6',
+            }}
+          >
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <Skeleton width={selfCartU(14, sx)} height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />
+            </View>
+            <View style={{ width: StyleSheet.hairlineWidth, height: selfCartU(28, sx), backgroundColor: '#e6e6e6' }} />
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <Skeleton width={selfCartU(45, sx)} height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
+            </View>
+            <View style={{ width: StyleSheet.hairlineWidth, height: selfCartU(28, sx), backgroundColor: '#e6e6e6' }} />
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+              <Skeleton width={selfCartU(14, sx)} height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+};
 
 // ============================================
 // STYLES
@@ -1878,4 +2384,5 @@ export default {
   PurchaseHistoryListSkeleton,
   SupportChatContentSkeleton,
   StoreSetupAuthSkeleton,
+  SelfCartListSkeleton,
 };

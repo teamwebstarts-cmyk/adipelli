@@ -21,6 +21,8 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
+import DownloadIcon from '../../assets/images/purchase-history/download.svg';
+import ActivityIcon from '../../assets/images/purchase-history/activity-icon.svg';
 
 /** Same Figma width token as PurchaseHistoryActivityModal */
 const FIGMA_W = 428;
@@ -37,9 +39,6 @@ const M = {
   graphWell: 'rgba(4,193,41,0.11)',
 };
 
-const ASSETS = {
-  headerIcon: require('../../assets/images/quick-add/quick-add-header-icon.png'),
-};
 
 function u(n: number, scale: number) {
   return (n * scale * 1000) / 1000;
@@ -194,12 +193,7 @@ export function PurchaseHistoryDetailModal({
                     },
                   ]}
                 >
-                  <Image
-                    source={ASSETS.headerIcon}
-                    style={{ width: u(32, sx), height: u(30, sx) }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
+                  <ActivityIcon width={u(28, sx)} height={u(27, sx)} />
                 </View>
                 <View style={{ flex: 1, marginLeft: u(12, sx), minWidth: 0, flexDirection: 'row', alignItems: 'flex-start' }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -218,32 +212,17 @@ export function PurchaseHistoryDetailModal({
                     accessibilityLabel="Download purchase PDF"
                     onPress={() => onDownloadPdf(purchase)}
                     style={({ pressed }) => ({
-                      flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'center',
                       marginLeft: u(8, sx),
-                      paddingVertical: u(8, sx),
-                      paddingHorizontal: u(10, sx),
+                      width: u(36, sx),
+                      height: u(36, sx),
                       borderRadius: u(8, sx),
-                      borderWidth: 1,
-                      borderColor: M.cardBorder,
-                      backgroundColor: '#ffffff',
+                      backgroundColor: 'rgba(4,193,41,0.15)',
                       opacity: pressed ? 0.88 : 1,
-                      ...cardShadow(),
                     })}
                   >
-                    <Ionicons name="download-outline" size={Math.round(u(18, sx))} color={M.headerGreen} />
-                    <Text
-                      style={{
-                        marginLeft: u(4, sx),
-                        fontFamily: 'Parkinsans_600SemiBold',
-                        fontSize: u(12, sx),
-                        color: M.headerGreen,
-                        textTransform: 'uppercase',
-                      }}
-                    >
-                      PDF
-                    </Text>
+                    <DownloadIcon width={Math.round(u(18, sx))} height={Math.round(u(18, sx))} />
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -333,19 +312,10 @@ export function PurchaseHistoryDetailModal({
               </Text>
 
               <View
-                style={[
-                  styles.graphWell,
-                  {
-                    width: contentW,
-                    borderRadius: u(10, sx),
-                    marginTop: 0,
-                    borderColor: M.cardBorder,
-                    paddingHorizontal: u(10, sx),
-                    paddingTop: u(10, sx),
-                    paddingBottom: u(12, sx),
-                  },
-                  cardShadow(),
-                ]}
+                style={{
+                  width: contentW,
+                  marginTop: 0,
+                }}
               >
                 <View>
                   {items.map((line: any, index: number) => {
@@ -357,16 +327,17 @@ export function PurchaseHistoryDetailModal({
                     return (
                       <View
                         key={index}
-                        style={{
-                          flexDirection: 'row',
-                          alignItems: 'flex-start',
-                          backgroundColor: '#ffffff',
-                          borderRadius: u(10, sx),
-                          borderWidth: 1,
-                          borderColor: M.cardBorder,
-                          padding: u(12, sx),
-                          marginBottom: index < items.length - 1 ? u(8, sx) : 0,
-                        }}
+                        style={[
+                          styles.statsCard,
+                          {
+                            flexDirection: 'row',
+                            alignItems: 'flex-start',
+                            borderRadius: u(10, sx),
+                            padding: u(12, sx),
+                            marginBottom: index < items.length - 1 ? u(10, sx) : 0,
+                          },
+                          cardShadow(),
+                        ]}
                       >
                         <View
                           style={{

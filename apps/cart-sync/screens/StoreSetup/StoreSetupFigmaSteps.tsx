@@ -14,7 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { MapPin, Upload, X } from "lucide-react-native";
+import { MapPin, Upload, X, Image as ImageIcon } from "lucide-react-native";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import { FIGMA_ASSETS, FIGMA_ASSETS_SVG, FIGMA_COLORS as C, figmaCardShadow, figmaInnerSegmentShadow, u } from "./storeSetupFigmaTheme";
 import { figmaStyles } from "./storeSetupFigmaStyles";
@@ -1142,7 +1142,6 @@ export function StoreSetupFigmaStep2(props: {
       <View
         style={{
           marginTop: u(11.32, sx),
-          paddingHorizontal: contentInsetX,
           alignSelf: "center",
           width: contentW,
           borderRadius: u(16, sx),
@@ -1239,6 +1238,184 @@ export function StoreSetupFigmaStep2(props: {
   );
 }
 
+function PhotoSkeletonLoader({ sx, progress }: { sx: number; progress: number }) {
+  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 0.9,
+          duration: 750,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 0.3,
+          duration: 750,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    ).start();
+  }, [pulseAnim]);
+
+  return (
+    <View
+      style={{
+        width: u(120, sx),
+        height: u(120, sx),
+        borderRadius: u(12, sx),
+        overflow: "hidden",
+        backgroundColor: "#F2F4F7",
+        justifyContent: "center",
+        alignItems: "center",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+      }}
+    >
+      <Animated.View
+        style={{
+          ...StyleSheet.absoluteFillObject,
+          backgroundColor: "#FFFFFF",
+          opacity: pulseAnim,
+        }}
+      />
+      <View style={{ alignItems: "center", justifyContent: "center", zIndex: 1 }}>
+        <Upload size={u(26, sx)} color="#9CA3AF" />
+        <Text
+          style={{
+            marginTop: u(6, sx),
+            fontFamily: "Parkinsans_600SemiBold",
+            fontSize: u(12, sx),
+            color: "#4B5563",
+            textAlign: "center",
+          }}
+        >
+          {progress}%
+        </Text>
+      </View>
+      <View
+        style={{
+          position: "absolute",
+          bottom: u(10, sx),
+          left: u(10, sx),
+          right: u(10, sx),
+          height: u(5, sx),
+          backgroundColor: "rgba(0,0,0,0.06)",
+          borderRadius: u(2.5, sx),
+          overflow: "hidden",
+          zIndex: 1,
+        }}
+      >
+        <View
+          style={{
+            height: "100%",
+            width: `${progress}%`,
+            backgroundColor: C.headerGreen || "#00B4D8",
+            borderRadius: u(2.5, sx),
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+function UploadedPhotoCard({
+  photo,
+  sx,
+  onRemove,
+}: {
+  photo: { url: string; originalName: string };
+  sx: number;
+  onRemove: () => void;
+}) {
+  const [isLoaded, setIsLoaded] = useState(false);
+  const pulseAnim = useRef(new Animated.Value(0.3)).current;
+
+  useEffect(() => {
+    let animation: Animated.CompositeAnimation | null = null;
+    if (!isLoaded) {
+      animation = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulseAnim, {
+            toValue: 0.9,
+            duration: 750,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+          Animated.timing(pulseAnim, {
+            toValue: 0.3,
+            duration: 750,
+            easing: Easing.inOut(Easing.ease),
+            useNativeDriver: true,
+          }),
+        ])
+      );
+      animation.start();
+    }
+    return () => {
+      if (animation) animation.stop();
+    };
+  }, [isLoaded, pulseAnim]);
+
+  return (
+    <View
+      style={{
+        width: u(120, sx),
+        height: u(120, sx),
+        borderRadius: u(12, sx),
+        overflow: "hidden",
+        backgroundColor: "#F2F4F7",
+        borderWidth: 1,
+        borderColor: "#E5E7EB",
+      }}
+    >
+      <Image
+        source={{ uri: photo.url }}
+        style={{ width: "100%", height: "100%", opacity: isLoaded ? 1 : 0 }}
+        resizeMode="cover"
+        onLoad={() => setIsLoaded(true)}
+        onLoadEnd={() => setIsLoaded(true)}
+      />
+
+      {!isLoaded && (
+        <View style={StyleSheet.absoluteFillObject}>
+          <Animated.View
+            style={{
+              ...StyleSheet.absoluteFillObject,
+              backgroundColor: "#FFFFFF",
+              opacity: pulseAnim,
+            }}
+          />
+          <View style={{ ...StyleSheet.absoluteFillObject, justifyContent: "center", alignItems: "center" }}>
+            <ImageIcon size={u(28, sx)} color="#D1D5DB" />
+          </View>
+        </View>
+      )}
+
+      <Pressable
+        onPress={onRemove}
+        hitSlop={8}
+        style={{
+          position: "absolute",
+          top: u(4, sx),
+          right: u(4, sx),
+          width: u(22, sx),
+          height: u(22, sx),
+          borderRadius: u(11, sx),
+          backgroundColor: "rgba(0,0,0,0.55)",
+          justifyContent: "center",
+          alignItems: "center",
+          zIndex: 2,
+        }}
+      >
+        <X size={u(13, sx)} color="#fff" />
+      </Pressable>
+    </View>
+  );
+}
+
 export function StoreSetupFigmaStep3(props: {
   sx: number;
   contentW: number;
@@ -1302,47 +1479,24 @@ export function StoreSetupFigmaStep3(props: {
         <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>Store Photo</Text>
         <Text style={[figmaStyles.step3Hint, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(4, sx) }]}>Upload up to 3 photos of your store</Text>
 
-        {uploadingType && uploadProgress > 0 && uploadProgress < 100 ? (
+        {uploadingType && uploadProgress > 0 && uploadProgress < 100 && uploadingType !== "photo" ? (
           <Text style={{ marginTop: u(8, sx), fontFamily: "Parkinsans_400Regular", fontSize: u(12, sx), color: C.hint }}>
-            {uploadingType === "photo" ? "Uploading photo" : uploadingType === "gst" ? "Uploading GST" : "Uploading license"}… {uploadProgress}%
+            {uploadingType === "gst" ? "Uploading GST" : "Uploading license"}… {uploadProgress}%
           </Text>
         ) : null}
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: u(10, sx), marginTop: u(14, sx) }}>
-          {formData.storePhotos.map((photo, index) => (
-            <View
+          {formData.storePhotos.map((photo) => (
+            <UploadedPhotoCard
               key={photo.url}
-              style={{
-                width: u(120, sx),
-                height: u(120, sx),
-                borderRadius: u(12, sx),
-                overflow: "hidden",
-              }}
-            >
-              <Image
-                source={{ uri: photo.url }}
-                style={{ width: "100%", height: "100%" }}
-                resizeMode="cover"
-              />
-              <Pressable
-                onPress={() => onRemovePhoto(photo.url)}
-                hitSlop={8}
-                style={{
-                  position: "absolute",
-                  top: u(4, sx),
-                  right: u(4, sx),
-                  width: u(22, sx),
-                  height: u(22, sx),
-                  borderRadius: u(11, sx),
-                  backgroundColor: "rgba(0,0,0,0.55)",
-                  justifyContent: "center",
-                  alignItems: "center",
-                }}
-              >
-                <X size={u(13, sx)} color="#fff" />
-              </Pressable>
-            </View>
+              photo={photo}
+              sx={sx}
+              onRemove={() => onRemovePhoto(photo.url)}
+            />
           ))}
-          {formData.storePhotos.length < 3 ? (
+          {uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? (
+            <PhotoSkeletonLoader sx={sx} progress={uploadProgress} />
+          ) : null}
+          {formData.storePhotos.length + (uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? 1 : 0) < 3 ? (
             <Pressable
               onPress={onAddPhoto}
               disabled={uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100}
@@ -1355,18 +1509,13 @@ export function StoreSetupFigmaStep3(props: {
                   borderWidth: u(1.5, sx),
                   paddingTop: u(8, sx),
                   paddingBottom: u(10, sx),
+                  opacity: uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? 0.5 : 1,
                 },
                 figmaCardShadow(),
               ]}
             >
-              {uploadingType === "photo" && uploadProgress > 0 && uploadProgress < 100 ? (
-                <ActivityIndicator color={C.headerGreen} />
-              ) : (
-                <>
-                  <FIGMA_ASSETS_SVG.AddPhoto width={u(32, sx)} height={u(31, sx)} preserveAspectRatio="xMidYMid meet" />
-                  <Text style={[figmaStyles.addPhotoLabel, { fontSize: u(15, sx), marginTop: u(8, sx) }]}>Add Photo</Text>
-                </>
-              )}
+              <FIGMA_ASSETS_SVG.AddPhoto width={u(32, sx)} height={u(31, sx)} preserveAspectRatio="xMidYMid meet" />
+              <Text style={[figmaStyles.addPhotoLabel, { fontSize: u(15, sx), marginTop: u(8, sx) }]}>Add Photo</Text>
             </Pressable>
           ) : null}
         </View>

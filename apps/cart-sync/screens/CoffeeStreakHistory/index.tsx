@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHardwareBack } from "../../hooks/useHardwareBack";
 import {
   CS_FIGMA,
   CS_FIGMA_ASSETS,
@@ -37,20 +38,89 @@ import type {
 } from "@adipeli/shared-types/src/streakOwner";
 import { streakService } from "../../services";
 
+
 const PAGE_SIZE = 20;
 const androidNoFontPadding = Platform.OS === "android" ? { includeFontPadding: false as const } : {};
 
-function formatDateTime(iso: string): string {
+function cleanAMPM(str: string): string {
+  return str
+    .replace(/a\.m\./gi, "AM")
+    .replace(/p\.m\./gi, "PM")
+    .replace(/am/gi, "AM")
+    .replace(/pm/gi, "PM");
+}
+
+
+function formatDateOnly(isoOrDateStr: string): string {
+  if (!isoOrDateStr) return "";
   try {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso;
-    return d.toLocaleString(undefined, {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(isoOrDateStr)) {
+      const [y, m, d] = isoOrDateStr.split("-").map(Number);
+      const date = new Date(y, m - 1, d);
+      return date.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+    }
+    const date = new Date(isoOrDateStr);
+    if (Number.isNaN(date.getTime())) return isoOrDateStr;
+    return date.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
+    });
+  } catch {
+    return isoOrDateStr;
+  }
+}
+
+function formatTimeOnly(isoStr: string): string {
+  if (!isoStr) return "";
+  if (/(AM|PM)/i.test(isoStr)) {
+    return cleanAMPM(isoStr);
+  }
+
+  // Handle HH:mm or HH:mm:ss format
+  const match = isoStr.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (match) {
+    const h24 = parseInt(match[1], 10);
+    const m = match[2];
+    const ampm = h24 >= 12 ? "PM" : "AM";
+    const h12 = h24 % 12 || 12;
+    return `${h12}:${m} ${ampm}`;
+  }
+
+  try {
+    const date = new Date(isoStr);
+    if (Number.isNaN(date.getTime())) return isoStr;
+    const timePart = date.toLocaleTimeString("en-US", {
       hour: "numeric",
       minute: "2-digit",
+      hour12: true,
     });
+    return cleanAMPM(timePart);
+  } catch {
+    return isoStr;
+  }
+}
+
+function formatDateTime(iso: string): string {
+  if (!iso) return "";
+  try {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return iso;
+    const datePart = date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+    const timePart = date.toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+    return cleanAMPM(`${datePart}, ${timePart}`);
   } catch {
     return iso;
   }
@@ -63,6 +133,8 @@ function listSectionTitle(tab: CoffeeStreakHistoryTab): string {
 }
 
 export default function CoffeeStreakHistoryScreen() {
+
+
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const insets = useSafeAreaInsets();
@@ -71,6 +143,12 @@ export default function CoffeeStreakHistoryScreen() {
     screenW,
     insets.top
   );
+  const handleBack = useCallback(() => {
+    navigation.navigate("CoffeeStreakProgram");
+  }, [navigation]);
+
+  useHardwareBack(handleBack);
+
   const bodyGradH = screenW * (1040 / 428);
   const emptyMinH = Math.max(csU(320, sx), screenH * 0.42);
   const rowGap = csU(12, sx);
@@ -92,6 +170,7 @@ export default function CoffeeStreakHistoryScreen() {
   const fetchPage = useCallback(
     async (pageNum: number, append: boolean) => {
       const params = { page: pageNum, limit: PAGE_SIZE };
+
       if (tab === "active") {
         const res = await streakService.getOwnerActiveStreaks(params);
         setTotal(res.total);
@@ -104,6 +183,7 @@ export default function CoffeeStreakHistoryScreen() {
         setItems((prev) => (append ? [...prev, ...res.items] : res.items));
         return;
       }
+      // scans today
       const res = await streakService.getOwnerScansToday(params);
       setTotal(res.total);
       setItems((prev) => (append ? [...prev, ...res.items] : res.items));
@@ -170,7 +250,7 @@ export default function CoffeeStreakHistoryScreen() {
     if (tab === "active") {
       const row = item as OwnerStreakActiveItem;
       const meta = row.lastScanDate
-        ? `Last scan ${formatDateTime(row.lastScanDate)}`
+        ? `Last scan ${formatDateOnly(row.lastScanDate)}`
         : "No scan date";
       return (
         <CoffeeStreakActivityRow
@@ -194,13 +274,15 @@ export default function CoffeeStreakHistoryScreen() {
           sx={sx}
           contentW={contentW}
           marginTop={marginTop}
-          metaLine={formatDateTime(row.redeemedAt)}
+          metaLine={`Redeemed ${formatDateTime(row.redeemedAt)}`}
           storeName={row.storeName}
         />
       );
     }
     const row = item as OwnerStreakScanTodayItem;
-    const meta = `${formatDateTime(row.scannedAt)}${row.receiptTime ? ` · ${row.receiptTime}` : ""}`;
+    const scanTime = formatTimeOnly(row.scannedAt);
+    const receiptTime = row.receiptTime ? formatTimeOnly(row.receiptTime) : "";
+    const meta = `Scanned at ${scanTime}${receiptTime ? ` · Receipt: ${receiptTime}` : ""}`;
     return (
       <CoffeeStreakActivityRow
         tab="scans"
@@ -251,11 +333,14 @@ export default function CoffeeStreakHistoryScreen() {
         insetsTop={insets.top}
         title="Activity"
         subtitle="Who’s streaking, rewards & scans"
+        onBack={handleBack}
       />
 
       <CoffeeStreakActivityTabBar screenW={screenW} sx={sx} tab={tab} onSelect={setTab} />
 
-      <View style={styles.body}>
+      <View
+        style={styles.body}
+      >
         <View style={[styles.bodyGrad, { width: screenW, height: bodyGradH }]} pointerEvents="none">
           <Image
             source={CS_FIGMA_ASSETS.bodyGradientBg}

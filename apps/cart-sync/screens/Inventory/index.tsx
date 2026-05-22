@@ -109,7 +109,7 @@ import ProductDetailsFigmaView, {
 } from './ProductDetailsFigmaView';
 import InventoryProductDetailSections from './InventoryProductDetailSections';
 import { bottomNavContentInset } from '../constants/bottomNav';
-import { AppScreenStatusBar } from '../components/AppScreenHeader';
+import { AppScreenHeader } from '../components/AppScreenHeader';
 import { categoriesMatch } from '../Cart/categoryFilterUtils';
 import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right side scnner icons ,.svg';
 import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
@@ -162,7 +162,7 @@ const INV = {
 };
 
 const INV_ASSETS = {
-  bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
+  bodyGradientBg: require('../../assets/images/store-setup/body-gradient-bg.png'),
   headerBgShared: require('../../assets/images/dashboard/header-bg.png'),
   backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
   fabBg: require('../../assets/images/inventory/fab-bg.png'),
@@ -2791,7 +2791,6 @@ const InventoryManagement = () => {
     const invInsetX = invU(22.03, invSx);
     const invHeaderImgH = invU(FIGMA_INV_HEADER_H, invSx);
     const invHeaderBlockH = insets.top + invHeaderImgH;
-    const invHeaderOverlayBottomPad = invU(FIGMA_INV_HEADER_BOTTOM_PAD, invSx);
     const invSearchH = invU(FIGMA_SEARCH_FIELD_H_PT, invSx);
     const invSearchW = invU(322.094, invSx);
     const invFilterW = invU(55, invSx);
@@ -2819,224 +2818,182 @@ const InventoryManagement = () => {
     const invTileImageInset = invTileImageWellW * (110.272 / 167.381);
 
     return (
-      <View style={styles.app}>
-        <View style={{ flex: 1, backgroundColor: INV.screenBg }}>
-          <AppScreenStatusBar />
-
-          <View style={{ zIndex: 10, elevation: 10, backgroundColor: 'transparent', width: windowWidth }} pointerEvents="box-none">
-            <View style={{ height: invHeaderBlockH, width: windowWidth, overflow: 'hidden', backgroundColor: INV.headerGreen }}>
-              <Image
-                source={INV_ASSETS.headerBgShared}
-                style={{ position: 'absolute', top: 0, left: 0, width: windowWidth, height: invHeaderBlockH }}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-              />
-              <View
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  right: 0,
-                  top: 0,
-                  bottom: 0,
-                  zIndex: 2,
-                  flexDirection: 'column',
-                  paddingTop: insets.top,
-                  paddingBottom: invHeaderOverlayBottomPad,
-                }}
-                pointerEvents="box-none"
-              >
-                <View style={{ paddingHorizontal: invInsetX, width: '100%' }}>
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      alignSelf: 'stretch',
-                      marginTop: invU(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, invSx),
-                    }}
+      <View style={[styles.app, { backgroundColor: 'transparent' }]}>
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+            zIndex: 0,
+          }}
+          pointerEvents="none"
+        >
+          <Image
+            source={INV_ASSETS.bodyGradientBg}
+            style={{ width: windowWidth, height: invBodyGradH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </View>
+        <View style={{ flex: 1, backgroundColor: 'transparent', zIndex: 1 }}>
+          {/* ── Header ── */}
+          {(() => {
+            const titleRight = (
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: invU(10, invSx) }}>
+                <View style={{ marginRight: invU(4, invSx), justifyContent: 'center' }}>
+                  <Pressable
+                    hitSlop={10}
+                    accessibilityRole="button"
+                    accessibilityLabel="Show tour guide again"
+                    onPress={() => setShowTourGuide(true)}
                   >
-                    <Pressable
-                      hitSlop={14}
-                      accessibilityRole="button"
-                      accessibilityLabel="Go back"
-                      onPress={() => {
-                        if ((navigation as any).canGoBack?.()) {
-                          navigation.goBack();
-                        }
-                      }}
-                      style={{ paddingVertical: 4, paddingRight: 12, marginLeft: invU(HEADER_BACK_MARGIN_LEFT_PT, invSx) }}
-                    >
-                      <Image
-                        source={INV_ASSETS.backChevron}
-                        style={{ height: invBackIconH, aspectRatio: 23 / 18 }}
-                        resizeMode="contain"
-                        accessibilityIgnoresInvertColors
-                      />
-                    </Pressable>
-                  </View>
-
-                  <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%', marginTop: invU(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, invSx) }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-                      <Text
-                        style={{
-                          fontFamily: 'Parkinsans_700Bold',
-                          color: '#ffffff',
-                          textTransform: 'capitalize',
-                          fontSize: invU(24, invSx),
-                          lineHeight: invU(33, invSx),
-                        }}
-                        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                      >
-                        Inventory
-                      </Text>
-                      <View style={{ marginLeft: invU(6, invSx), justifyContent: 'center', transform: [{ translateY: invU(-1.5, invSx) }] }}>
-                        <Pressable
-                          hitSlop={10}
-                          accessibilityRole="button"
-                          accessibilityLabel="Show tour guide again"
-                          onPress={() => setShowTourGuide(true)}
-                        >
-                          <Image
-                            source={INV_ASSETS.iconHelpComposite}
-                            style={{ width: invU(19.307, invSx), height: invU(19.307, invSx) }}
-                            resizeMode="contain"
-                            accessibilityIgnoresInvertColors
-                          />
-                        </Pressable>
-                      </View>
-                    </View>
-                    <View style={{ flex: 1, minWidth: 10 }} />
-                    <View ref={headerQuickAddRef} collapsable={false}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Quick add"
-                        onPress={() => {
-                          setAutoPopulateVisible(true);
-                          if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
-                            fetchAllProducts();
-                          }
-                        }}
-                        style={{ flexShrink: 0 }}
-                      >
-                        <Text
-                          style={{
-                            fontFamily: 'Parkinsans_600SemiBold',
-                            color: INV.accentYellow,
-                            textDecorationLine: 'underline',
-                            textTransform: 'capitalize',
-                            fontSize: invU(16, invSx),
-                            lineHeight: invU(23, invSx),
-                            textAlign: 'right',
-                          }}
-                          numberOfLines={1}
-                        >
-                          Quick Add
-                        </Text>
-                      </Pressable>
-                    </View>
-                  </View>
-
-                  <Text
-                    style={{
-                      fontFamily: 'Parkinsans_400Regular',
-                      color: '#ffffff',
-                      marginTop: invU(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, invSx),
-                      fontSize: invU(14, invSx),
-                      lineHeight: invU(25, invSx),
+                    <Image
+                      source={INV_ASSETS.iconHelpComposite}
+                      style={{ width: invU(19.307, invSx), height: invU(19.307, invSx) }}
+                      resizeMode="contain"
+                      accessibilityIgnoresInvertColors
+                    />
+                  </Pressable>
+                </View>
+                <View ref={headerQuickAddRef} collapsable={false}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Quick add"
+                    onPress={() => {
+                      setAutoPopulateVisible(true);
+                      if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
+                        fetchAllProducts();
+                      }
                     }}
+                    style={{ flexShrink: 0 }}
                   >
-                    {`${searchQuery.trim() ? products.length : (totalInventoryProducts ?? products.length)} products`}
-                  </Text>
-
-                  <View ref={searchBarRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', marginTop: invU(FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT, invSx) }}>
-                    <View
+                    <Text
                       style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        backgroundColor: '#ffffff',
-                        borderWidth: 1,
-                        borderColor: 'rgba(255,255,255,0.18)',
-                        width: invSearchW,
-                        height: invSearchH,
-                        borderRadius: invU(10, invSx),
-                        paddingLeft: invU(14, invSx),
-                        paddingRight: invU(12, invSx),
+                        fontFamily: 'Parkinsans_600SemiBold',
+                        color: INV.accentYellow,
+                        textDecorationLine: 'underline',
+                        textTransform: 'capitalize',
+                        fontSize: invU(16, invSx),
+                        lineHeight: invU(23, invSx),
+                        textAlign: 'right',
                       }}
+                      numberOfLines={1}
                     >
-                      <View style={{ marginRight: invU(8, invSx) }}>
-                        <InvSearchIcon width={invU(15, invSx)} height={invU(15, invSx)} />
-                      </View>
-                      <TextInput
-                        placeholder="search products, SKU or UPC..."
-                        placeholderTextColor={INV.muted}
-                        style={{
-                          fontFamily: 'Parkinsans_400Regular',
-                          color: INV.primaryText,
-                          paddingVertical: 0,
-                          fontSize: invU(14, invSx),
-                          letterSpacing: 0.14,
-                          flex: 1,
-                        }}
-                        value={searchInputValue}
-                        onChangeText={handleSearchChange}
-                        onFocus={() => setSearchFocused(true)}
-                        onBlur={() => setSearchFocused(false)}
-                        blurOnSubmit={false}
-                        autoCorrect={false}
-                        autoCapitalize="none"
-                        returnKeyType="search"
-                        underlineColorAndroid="transparent"
-                      />
-                      {searchInputValue.length > 0 ? (
-                        <Pressable onPress={handleClearSearch} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ padding: 4 }}>
-                          <X color="#6B7280" size={20} strokeWidth={2.5} />
-                        </Pressable>
-                      ) : (
-                        <Pressable
-                          onPress={() => setShowUpcScanner(true)}
-                          hitSlop={8}
-                          accessibilityRole="button"
-                          accessibilityLabel="Scan barcode"
-                          style={{ padding: 2 }}
-                        >
-                          <SearchScannerIcon width={invU(24, invSx)} height={invU(24, invSx)} />
-                        </Pressable>
-                      )}
-                    </View>
-                    <View ref={filterButtonRef} collapsable={false}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Filter products"
-                        onPress={() => setFilterVisible(true)}
-                        style={{
-                          width: invFilterW,
-                          height: invFilterW,
-                          marginLeft: invFilterGap,
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <InventoryFilterIcon width={invFilterW} height={invFilterW} />
-                        {(selectedCategory !== 'All' || selectedStatus !== 'All') ? (
-                          <View
-                            style={{
-                              position: 'absolute',
-                              top: 4,
-                              right: 4,
-                              width: 8,
-                              height: 8,
-                              borderRadius: 4,
-                              backgroundColor: INV.accentYellow,
-                            }}
-                          />
-                        ) : null}
-                      </Pressable>
-                    </View>
-                  </View>
+                      Quick Add
+                    </Text>
+                  </Pressable>
                 </View>
               </View>
-            </View>
-            <HeaderBottomAccentStrip width={windowWidth} sx={invSx} />
-          </View>
+            );
+
+            const searchExtras = (
+              <View ref={searchBarRef} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: '#ffffff',
+                    borderWidth: 1,
+                    borderColor: 'rgba(255,255,255,0.18)',
+                    width: invSearchW,
+                    height: invSearchH,
+                    borderRadius: invU(10, invSx),
+                    paddingLeft: invU(14, invSx),
+                    paddingRight: invU(12, invSx),
+                  }}
+                >
+                  <View style={{ marginRight: invU(8, invSx) }}>
+                    <InvSearchIcon width={invU(15, invSx)} height={invU(15, invSx)} />
+                  </View>
+                  <TextInput
+                    placeholder="search products, SKU or UPC..."
+                    placeholderTextColor={INV.muted}
+                    style={{
+                      fontFamily: 'Parkinsans_400Regular',
+                      color: INV.primaryText,
+                      paddingVertical: 0,
+                      fontSize: invU(14, invSx),
+                      letterSpacing: 0.14,
+                      flex: 1,
+                    }}
+                    value={searchInputValue}
+                    onChangeText={handleSearchChange}
+                    onFocus={() => setSearchFocused(true)}
+                    onBlur={() => setSearchFocused(false)}
+                    blurOnSubmit={false}
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    returnKeyType="search"
+                    underlineColorAndroid="transparent"
+                  />
+                  {searchInputValue.length > 0 ? (
+                    <Pressable onPress={handleClearSearch} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ padding: 4 }}>
+                      <X color="#6B7280" size={20} strokeWidth={2.5} />
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      onPress={() => setShowUpcScanner(true)}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel="Scan barcode"
+                      style={{ padding: 2 }}
+                    >
+                      <SearchScannerIcon width={invU(24, invSx)} height={invU(24, invSx)} />
+                    </Pressable>
+                  )}
+                </View>
+                <View ref={filterButtonRef} collapsable={false}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Filter products"
+                    onPress={() => setFilterVisible(true)}
+                    style={{
+                      width: invFilterW,
+                      height: invFilterW,
+                      marginLeft: invFilterGap,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <InventoryFilterIcon width={invFilterW} height={invFilterW} />
+                    {(selectedCategory !== 'All' || selectedStatus !== 'All') ? (
+                      <View
+                        style={{
+                          position: 'absolute',
+                          top: 4,
+                          right: 4,
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: INV.accentYellow,
+                        }}
+                      />
+                    ) : null}
+                  </Pressable>
+                </View>
+              </View>
+            );
+
+            return (
+              <AppScreenHeader
+                title="Inventory"
+                subtitle={`${searchQuery.trim() ? products.length : (totalInventoryProducts ?? products.length)} products`}
+                onBack={() => {
+                  if ((navigation as any).canGoBack?.()) {
+                    navigation.goBack();
+                  }
+                }}
+                titleRowRight={titleRight}
+                extras={searchExtras}
+                extraBandHeightPt={Math.round(FIGMA_INV_HEADER_H - 152)}
+                bottomPadPt={FIGMA_INV_HEADER_BOTTOM_PAD}
+                headerBgSource={INV_ASSETS.headerBgShared}
+                backChevronSource={INV_ASSETS.backChevron}
+              />
+            );
+          })()}
 
           <View
             style={{
@@ -3045,7 +3002,7 @@ const InventoryManagement = () => {
               paddingHorizontal: invInsetX,
               paddingTop: invU(14, invSx),
               paddingBottom: invU(12, invSx),
-              backgroundColor: INV.screenBg,
+              backgroundColor: 'transparent',
             }}
           >
             {canViewPendingQueue ? (
@@ -3128,24 +3085,6 @@ const InventoryManagement = () => {
           />
 
           <View ref={productListRef} collapsable={false} style={{ flex: 1 }}>
-            <View
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: 0,
-                bottom: 0,
-                zIndex: -1,
-              }}
-              pointerEvents="none"
-            >
-              <Image
-                source={INV_ASSETS.bodyGradientBg}
-                style={{ width: windowWidth, height: invBodyGradH }}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
-              />
-            </View>
             <FlatList
               ref={listRef}
               data={filteredProducts}
@@ -3163,7 +3102,7 @@ const InventoryManagement = () => {
               maxToRenderPerBatch={10}
               windowSize={6}
               removeClippedSubviews={true}
-              style={{ flex: 1, marginTop: 0, backgroundColor: 'transparent' }}
+              style={{ flex: 1, marginTop: 0, backgroundColor: 'transparent', zIndex: 1 }}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={[
                 styles.productListContent,
@@ -3197,14 +3136,17 @@ const InventoryManagement = () => {
               columnWrapperStyle={gridColumnWrapperStyle}
               ListEmptyComponent={
                 showInventoryListSkeleton ? (
-                  <View
-                    style={[
-                      styles.productListContent,
-                      viewMode !== 'grid' ? { paddingHorizontal: invInsetX } : undefined,
-                    ]}
-                  >
-                    <InventoryListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} />
-                  </View>
+                  <InventoryListSkeleton
+                    variant={viewMode === 'grid' ? 'grid' : 'list'}
+                    invSx={invSx}
+                    invInsetX={invInsetX}
+                    invTileGap={invTileGap}
+                    invTileRowGap={invTileRowGap}
+                    invTileColW={invTileColW}
+                    invTilePadX={invTilePadX}
+                    invTileImageWellW={invTileImageWellW}
+                    invTileImageWellH={invTileImageWellH}
+                  />
                 ) : filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
                   <InventoryListEmptyState
                     sx={invSx}

@@ -1,15 +1,15 @@
 import React from 'react';
 
-import CartSyncLogoSvg from '../../assets/images/app logo icon/app favi or main icon cartsync.svg';
+import FlashScreenLogoSvg from '../../assets/images/flash screeen/flash screee n logo.svg';
 
-const FIGMA_MARK_W = 1024;
-const FIGMA_MARK_H = 1024;
+const FIGMA_MARK_W = 242;
+const FIGMA_MARK_H = 157;
 
 export function CartSyncMarkSvg({ width }: { width: number }) {
   const height = (width * FIGMA_MARK_H) / FIGMA_MARK_W;
 
   return (
-    <CartSyncLogoSvg
+    <FlashScreenLogoSvg
       accessibilityLabel="CartSync"
       width={width}
       height={height}

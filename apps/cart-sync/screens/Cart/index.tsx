@@ -24,7 +24,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCartQuery } from '../../hooks/useCartQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { InventoryListSkeleton } from '../../components/SkeletonLoader';
+import { InventoryListSkeleton, SelfCartListSkeleton } from '../../components/SkeletonLoader';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { cartEvents } from '../../utils/cartEvents';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
@@ -3048,9 +3048,7 @@ const SelfCartSystem = () => {
                   onScroll={handleListScroll}
                   listEmpty={
                     showCatalogSkeleton ? (
-                      <View style={{ paddingHorizontal: 22, paddingTop: 8 }}>
-                        <InventoryListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} />
-                      </View>
+                      <SelfCartListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} />
                     ) : isLoadingCategoryFilter ? (
                       <View style={{ padding: 32, alignItems: 'center' }}>
                         <ActivityIndicator size="small" color="#083b30" />

@@ -21,6 +21,7 @@ import {
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
 import { PurchaseHistoryChart } from './PurchaseHistoryChart';
+import ActivityIcon from '../../assets/images/purchase-history/activity-icon.svg';
 
 /** Figma 101:11949 — Purchase report / Activity over time bottom sheet */
 const FIGMA_W = 428;
@@ -36,9 +37,7 @@ const M = {
   graphWell: 'rgba(4,193,41,0.11)',
 };
 
-const ASSETS = {
-  headerIcon: require('../../assets/images/quick-add/quick-add-header-icon.png'),
-};
+
 
 function u(n: number, scale: number) {
   return (n * scale * 1000) / 1000;
@@ -146,12 +145,7 @@ export function PurchaseHistoryActivityModal({
                     },
                   ]}
                 >
-                  <Image
-                    source={ASSETS.headerIcon}
-                    style={{ width: u(32, sx), height: u(30, sx) }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
+                  <ActivityIcon width={u(28, sx)} height={u(27, sx)} />
                 </View>
                 <View style={{ flex: 1, marginLeft: u(12, sx) }}>
                   <Text

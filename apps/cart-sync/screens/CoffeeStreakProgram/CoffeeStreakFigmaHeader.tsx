@@ -45,6 +45,7 @@ type Props = {
   contentW?: number;
   title?: string;
   subtitle?: string;
+  onBack?: () => void;
   /** When set, renders Active / Rewards / Scans Today row below the locked chrome (Figma 101:13435). */
   stats?: CoffeeStreakHeaderStats | null;
 };
@@ -55,6 +56,7 @@ export function CoffeeStreakFigmaHeader({
   stats,
   sx: sxFromProps,
   contentW: contentWFromProps,
+  onBack,
 }: Props) {
   // Stat cards live below the locked chrome — we derive their layout from props OR
   // from a local scale so callers can still rely on the legacy API without changes.
@@ -121,6 +123,7 @@ export function CoffeeStreakFigmaHeader({
     <AppScreenHeader
       title={title}
       subtitle={subtitle}
+      onBack={onBack}
       extras={extras}
       extraBandHeightPt={stats ? COFFEE_STREAK_STATS_BAND_EXTRA_PT : 0}
     />

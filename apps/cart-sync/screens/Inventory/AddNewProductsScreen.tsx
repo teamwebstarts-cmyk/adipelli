@@ -18,14 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import UploadProductImageIcon from '../../assets/images/add new product/upload podcut imge icons.svg';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
-import { AppScreenStatusBar } from '../components/AppScreenHeader';
-import {
-  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
-  FIGMA_CART_HEADER_BOTTOM_PAD_PT,
-  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
-  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
-  HEADER_BACK_MARGIN_LEFT_PT,
-} from '../constants/screenHeader';
+import { AppScreenHeader } from '../components/AppScreenHeader';
 
 const FIGMA_W = 428;
 /** Figma add-product step 1 — upload drop zone */
@@ -56,7 +49,7 @@ const C = {
 
 const ASSETS = {
   headerBg: require('../../assets/images/dashboard/header-bg.png'),
-  bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
+  bodyGradientBg: require('../../assets/images/store-setup/body-gradient-bg.png'),
   backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
 };
 
@@ -223,7 +216,6 @@ export default function AddNewProductsScreen({
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
-  const HEADER_PX = u(174, sx);
   const contentW = u(FIGMA_UPLOAD_W_PT, sx);
   const contentInsetX = u(FIGMA_UPLOAD_LEFT_PT, sx);
   const uploadZoneH = u(FIGMA_UPLOAD_H_PT, sx);
@@ -261,35 +253,25 @@ export default function AddNewProductsScreen({
     else goToStep((flowStep - 1) as FlowStep);
   };
 
-  const headerBlockH = insets.top + HEADER_PX;
+  const stepCounter = (
+    <Text style={[styles.stepNavText, { fontSize: u(16, sx), lineHeight: u(20, sx) }]}>
+      Step {flowStep} of 4
+    </Text>
+  );
 
   return (
     <View style={styles.root}>
-      <AppScreenStatusBar />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[styles.headerBlock, { height: headerBlockH }]}>
-          <Image
-            source={ASSETS.headerBg}
-            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerBlockH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-          <View style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(FIGMA_CART_HEADER_BOTTOM_PAD_PT, sx) }]} pointerEvents="box-none">
-            <View style={[styles.headerInner, { paddingHorizontal: u(21.38, sx) }]}>
-              <Pressable onPress={handleHeaderBack} style={[styles.backHit, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx), marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}>
-                <Image source={ASSETS.backChevron} style={{ height: u(15, sx), aspectRatio: 23 / 18 }} resizeMode="contain" />
-              </Pressable>
-              <View style={[styles.headerTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
-                <Text style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]}>Add New Product</Text>
-                <View style={styles.headerTitleRowSpacer} />
-                <Text style={[styles.stepNavText, { fontSize: u(16, sx), lineHeight: u(20, sx) }]}>Step {flowStep} of 4</Text>
-              </View>
-              <Text style={[styles.subtitleNeue, { marginTop: u(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, sx), fontSize: u(14, sx), lineHeight: u(25, sx), maxWidth: u(309, sx), color: '#ffffff' }]}>
-                Set up your store in minutes.
-              </Text>
-            </View>
-          </View>
-        </View>
+        <AppScreenHeader
+          title="Add New Product"
+          subtitle="Set up your store in minutes."
+          onBack={handleHeaderBack}
+          titleRowRight={stepCounter}
+          extraBandHeightPt={22}
+          hideAccentStrip
+          headerBgSource={ASSETS.headerBg}
+          backChevronSource={ASSETS.backChevron}
+        />
         <View style={[styles.progressTrack, { height: progressH, width: screenW }]}>
           <View style={[styles.progressFillBar, { width: progressFillW, height: progressH }]} />
         </View>
@@ -521,15 +503,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1, width: '100%' },
   scrollContent: { width: '100%' },
   decorAnchor: { position: 'absolute', left: 0, top: 0, zIndex: -1 },
-  headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2, flexDirection: 'column' },
-  headerInner: { width: '100%' },
-  backHit: { alignSelf: 'flex-start', paddingVertical: 2, paddingRight: 12 },
-  headerTitleRow: { flexDirection: 'row', alignItems: 'baseline', width: '100%' },
-  headerTitleRowSpacer: { flex: 1, minWidth: 10 },
-  heroTitle: { fontFamily: 'Parkinsans_700Bold', color: '#ffffff', flexShrink: 1 },
   stepNavText: { fontFamily: 'Parkinsans_400Regular', color: '#ffffff', flexShrink: 0, textAlign: 'right' },
-  subtitleNeue: { fontFamily: 'Inter_400Regular' },
   progressTrack: { backgroundColor: '#ffffff', zIndex: 1 },
   progressFillBar: { backgroundColor: C.accentYellow },
   uploadZone: {

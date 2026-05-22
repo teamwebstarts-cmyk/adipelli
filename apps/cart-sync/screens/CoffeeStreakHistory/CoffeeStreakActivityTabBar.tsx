@@ -18,7 +18,7 @@ type Props = {
 
 /** Figma 101:13495 — Activity tab bar (text only, no icons). */
 export function CoffeeStreakActivityTabBar({ screenW, sx, tab, onSelect }: Props) {
-  const tabH = csU(48, sx);
+  const tabH = csU(58.54, sx);
   const underlineW = screenW / 3;
 
   return (
@@ -48,19 +48,16 @@ export function CoffeeStreakActivityTabBar({ screenW, sx, tab, onSelect }: Props
             >
               {label}
             </Text>
-            {active ? (
+            {active && (
               <View
                 style={[
                   styles.underline,
                   {
                     width: underlineW,
-                    marginTop: csU(6, sx),
-                    height: csU(2, sx),
+                    height: csU(2.5, sx),
                   },
                 ]}
               />
-            ) : (
-              <View style={{ height: csU(8, sx) }} />
             )}
           </Pressable>
         );
@@ -89,7 +86,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: 6,
+    position: "relative",
   },
   label: {
     textAlign: "center",
@@ -97,5 +94,7 @@ const styles = StyleSheet.create({
   },
   underline: {
     backgroundColor: CS_FIGMA.headerGreen,
+    position: "absolute",
+    bottom: 0,
   },
 });

@@ -18,62 +18,6 @@ function initialsFromName(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-type RowTokens = {
-  border: string;
-  accent: string;
-  avatarGrad: readonly [string, string];
-  avatarBorder: string;
-  initialsColor: string;
-  tagBg: string;
-  tagText: string;
-  tagBorder: string;
-  tagLabel: string;
-  trailing: "flame" | "trophy" | null;
-};
-
-function tokensForTab(tab: CoffeeStreakHistoryTab, streakDay?: number): RowTokens {
-  if (tab === "rewards") {
-    return {
-      border: CS_FIGMA.rowTagRewardBorder,
-      accent: CS_FIGMA.rowAccentYellow,
-      avatarGrad: CS_FIGMA.avatarGradReward,
-      avatarBorder: CS_FIGMA.rowTagRewardBorder,
-      initialsColor: CS_FIGMA.rowTagRewardText,
-      tagBg: CS_FIGMA.rowTagRewardBg,
-      tagText: CS_FIGMA.rowTagRewardText,
-      tagBorder: CS_FIGMA.rowTagRewardBorder,
-      tagLabel: "Reward",
-      trailing: null,
-    };
-  }
-  if (tab === "scans") {
-    return {
-      border: CS_FIGMA.rowTagScanBorder,
-      accent: CS_FIGMA.rowAccentGreen,
-      avatarGrad: CS_FIGMA.avatarGradGreen,
-      avatarBorder: CS_FIGMA.rowTagActiveBorder,
-      initialsColor: CS_FIGMA.rowTagActiveText,
-      tagBg: CS_FIGMA.rowTagScanBg,
-      tagText: CS_FIGMA.rowTagScanText,
-      tagBorder: CS_FIGMA.rowTagScanBorder,
-      tagLabel: "Today",
-      trailing: null,
-    };
-  }
-  return {
-    border: CS_FIGMA.rowTagActiveBorder,
-    accent: CS_FIGMA.rowAccentGreen,
-    avatarGrad: CS_FIGMA.avatarGradGreen,
-    avatarBorder: CS_FIGMA.rowTagActiveBorder,
-    initialsColor: CS_FIGMA.rowTagActiveText,
-    tagBg: CS_FIGMA.rowTagActiveBg,
-    tagText: CS_FIGMA.rowTagActiveText,
-    tagBorder: CS_FIGMA.rowTagActiveBorder,
-    tagLabel: streakDay != null ? `Day ${streakDay}` : "Active",
-    trailing: "flame",
-  };
-}
-
 type Props = {
   tab: CoffeeStreakHistoryTab;
   customerName: string;
@@ -96,11 +40,9 @@ export function CoffeeStreakActivityRow({
   metaLine,
   storeName,
 }: Props) {
-  const t = tokensForTab(tab, streakDay);
   const initials = initialsFromName(customerName || "?");
-  const avatar = csU(48, sx);
+  const avatar = csU(45, sx);
   const radius = csU(10, sx);
-  const pad = csU(12, sx);
 
   return (
     <ProductDetailShadowCard
@@ -111,34 +53,33 @@ export function CoffeeStreakActivityRow({
         styles.cardSurface,
         {
           borderRadius: radius,
-          borderColor: t.border,
-          minHeight: csU(88, sx),
+          borderColor: CS_FIGMA.cardBorder,
+          minHeight: csU(98, sx),
         },
       ]}
     >
-      <View style={[styles.rowInner, { padding: pad }]}>
+      <View style={[styles.rowInner, { paddingHorizontal: csU(15, sx), paddingVertical: csU(18, sx) }]}>
         <View
           style={[
             styles.avatarRing,
             {
               width: avatar,
               height: avatar,
-              borderRadius: csU(12, sx),
-              borderColor: t.avatarBorder,
-              marginRight: csU(12, sx),
+              borderRadius: csU(8, sx),
+              marginRight: csU(15, sx),
             },
           ]}
         >
           <LinearGradient
-            colors={[...t.avatarGrad]}
+            colors={CS_FIGMA.avatarGradGreen}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={[StyleSheet.absoluteFillObject, { borderRadius: csU(11, sx) }]}
+            style={[StyleSheet.absoluteFillObject, { borderRadius: csU(8, sx) }]}
           />
           <Text
             style={[
               styles.initials,
-              { fontSize: csU(16, sx), color: t.initialsColor },
+              { fontSize: csU(16, sx), color: CS_FIGMA.rowTagActiveText },
             ]}
             {...androidNoFontPadding}
           >
@@ -147,55 +88,23 @@ export function CoffeeStreakActivityRow({
         </View>
 
         <View style={styles.body}>
-          <View style={styles.titleRow}>
-            <Text
-              style={[styles.name, { fontSize: csU(14, sx), lineHeight: csU(18, sx) }]}
-              numberOfLines={1}
-              {...androidNoFontPadding}
-            >
-              {customerName}
-            </Text>
-            <View
-              style={[
-                styles.tag,
-                {
-                  backgroundColor: t.tagBg,
-                  borderColor: t.tagBorder,
-                  paddingHorizontal: csU(8, sx),
-                  paddingVertical: csU(4, sx),
-                  borderRadius: csU(6, sx),
-                  marginLeft: csU(8, sx),
-                },
-              ]}
-            >
-              {tab === "rewards" ? (
-                <CsStatRewardIcon
-                  width={csU(10, sx)}
-                  height={csU(10, sx)}
-                  style={{ marginRight: csU(4, sx) }}
-                />
-              ) : null}
-              <Text
-                style={[
-                  styles.tagText,
-                  { fontSize: csU(10, sx), color: t.tagText },
-                ]}
-                {...androidNoFontPadding}
-              >
-                {t.tagLabel.toUpperCase()}
-              </Text>
-            </View>
-          </View>
           <Text
-            style={[styles.meta, { fontSize: csU(12, sx), lineHeight: csU(17, sx), marginTop: csU(6, sx) }]}
-            numberOfLines={2}
+            style={[styles.name, { fontSize: csU(18, sx), lineHeight: csU(24, sx) }]}
+            numberOfLines={1}
+            {...androidNoFontPadding}
+          >
+            {customerName}
+          </Text>
+          <Text
+            style={[styles.meta, { fontSize: csU(14, sx), lineHeight: csU(20, sx), marginTop: csU(2, sx) }]}
+            numberOfLines={1}
             {...androidNoFontPadding}
           >
             {metaLine}
           </Text>
           {storeName ? (
             <Text
-              style={[styles.store, { fontSize: csU(11, sx), marginTop: csU(4, sx) }]}
+              style={[styles.store, { fontSize: csU(12, sx), lineHeight: csU(20, sx) }]}
               numberOfLines={1}
               {...androidNoFontPadding}
             >
@@ -204,34 +113,30 @@ export function CoffeeStreakActivityRow({
           ) : null}
         </View>
 
-        {t.trailing === "flame" ? (
-          <CsActivityRowFlameIcon
-            width={csU(16, sx)}
-            height={csU(20, sx)}
-            style={{ marginLeft: csU(8, sx) }}
-          />
-        ) : t.trailing === "trophy" ? (
-          <CsStatRewardIcon
-            width={csU(18, sx)}
-            height={csU(18, sx)}
-            style={{ marginLeft: csU(8, sx) }}
-          />
-        ) : null}
+        <View style={styles.rightContent}>
+          {tab === "active" ? (
+            <View style={styles.activeRight}>
+              <CsActivityRowFlameIcon width={csU(15, sx)} height={csU(19, sx)} />
+              <Text style={[styles.activeRightText, { fontSize: csU(14, sx) }]} {...androidNoFontPadding}>
+                Day {streakDay}
+              </Text>
+            </View>
+          ) : tab === "rewards" ? (
+            <View style={styles.rewardRight}>
+              <CsStatRewardIcon width={csU(14, sx)} height={csU(14, sx)} style={{ marginRight: csU(4, sx) }} />
+              <Text style={[styles.rewardRightText, { fontSize: csU(14, sx) }]} {...androidNoFontPadding}>
+                Rewards
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.todayRight}>
+              <Text style={[styles.todayRightText, { fontSize: csU(14, sx) }]} {...androidNoFontPadding}>
+                Today
+              </Text>
+            </View>
+          )}
+        </View>
       </View>
-
-      <View
-        pointerEvents="none"
-        style={{
-          position: "absolute",
-          right: 0,
-          top: csU(14, sx),
-          bottom: csU(14, sx),
-          width: csU(3, sx),
-          backgroundColor: t.accent,
-          borderTopRightRadius: radius,
-          borderBottomRightRadius: radius,
-        }}
-      />
     </ProductDetailShadowCard>
   );
 }
@@ -242,17 +147,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     overflow: "hidden",
-    position: "relative",
   },
   rowInner: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
   },
   avatarRing: {
     overflow: "hidden",
-    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "#f5f5f5",
   },
   initials: {
     fontFamily: "Parkinsans_600SemiBold",
@@ -261,34 +165,52 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     minWidth: 0,
-  },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    justifyContent: "flex-start",
+    paddingTop: 1,
   },
   name: {
-    flex: 1,
     fontFamily: "Parkinsans_600SemiBold",
     color: CS_FIGMA.primaryText,
     textTransform: "capitalize",
   },
-  tag: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    flexShrink: 0,
-  },
-  tagText: {
-    fontFamily: "Parkinsans_600SemiBold",
-    letterSpacing: 0.4,
-  },
   meta: {
     fontFamily: "Parkinsans_400Regular",
-    color: CS_FIGMA.hint,
-    textTransform: "capitalize",
+    color: "#666666",
   },
   store: {
     fontFamily: "Parkinsans_400Regular",
     color: CS_FIGMA.muted,
+  },
+  rightContent: {
+    marginLeft: 12,
+    alignItems: "flex-end",
+    justifyContent: "flex-start",
+    paddingTop: 2,
+  },
+  activeRight: {
+    alignItems: "center",
+  },
+  activeRightText: {
+    color: CS_FIGMA.liveGreen,
+    fontFamily: "Parkinsans_400Regular",
+    marginTop: 2,
+    textTransform: "capitalize",
+  },
+  rewardRight: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  rewardRightText: {
+    color: CS_FIGMA.accentYellow,
+    fontFamily: "Parkinsans_400Regular",
+    textTransform: "capitalize",
+  },
+  todayRight: {
+    justifyContent: "center",
+  },
+  todayRightText: {
+    color: CS_FIGMA.liveGreen,
+    fontFamily: "Parkinsans_400Regular",
+    textTransform: "capitalize",
   },
 });

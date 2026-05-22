@@ -17,12 +17,12 @@ const getResponsivePadding = () => {
 export const styles = StyleSheet.create({
   app: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: '#ffffff',
     paddingBottom: isSmallScreen ? 70 : 80,
   },
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'transparent',
   },
 
   header: {
@@ -221,13 +221,13 @@ export const styles = StyleSheet.create({
   productList: {
     flex: 1,
     marginTop: isSmallScreen ? 12 : 16,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'transparent',
   },
   productListContent: {
     paddingHorizontal: getResponsivePadding(),
     paddingTop: isSmallScreen ? 8 : 12,
     paddingBottom: isSmallScreen ? 70 : 80,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: 'transparent',
   },
 
   gridContainer: {

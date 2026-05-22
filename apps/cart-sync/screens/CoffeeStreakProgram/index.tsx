@@ -23,6 +23,7 @@ import { ChevronDown, Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
+import { useHardwareBack } from "../../hooks/useHardwareBack";
 import type { OwnerStreakDashboard } from "../../services/streak";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import {
@@ -48,6 +49,8 @@ import {
   csU,
 } from "./coffeeStreakFigmaTheme";
 import { ProductDetailShadowCard } from "../Inventory/ProductDetailShadowCard";
+import { CsSwitch } from "./components/CsSwitch";
+import { ConfiguredBadgeSvg } from "./components/ConfiguredBadgeSvg";
 
 /** Space for bottom Scan + Activity bar (above safe area) */
 const BOTTOM_BAR_INNER_HEIGHT = 56;
@@ -82,9 +85,15 @@ export default function CoffeeStreakProgramScreen() {
     {}
   );
   const [aliasDrafts, setAliasDrafts] = useState<Record<string, string>>({});
-  const [expandedHowItWorks, setExpandedHowItWorks] = useState(false);
-  const howItWorksAnim = useRef(new Animated.Value(0)).current;
+  const [expandedHowItWorks, setExpandedHowItWorks] = useState(true);
+  const howItWorksAnim = useRef(new Animated.Value(1)).current;
   const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  const handleBack = useCallback(() => {
+    navigation.navigate("AppTabs", { screen: "profile" });
+  }, [navigation]);
+
+  useHardwareBack(handleBack);
 
   const startPulse = useCallback(() => {
     Animated.loop(
@@ -164,21 +173,21 @@ export default function CoffeeStreakProgramScreen() {
         iconSize: 37,
       },
       {
-        title: "Scan receipt",
-        desc: "In Find — once per day.",
+        title: "Scan Receipt",
+        desc: "In find- once per day.",
         Icon: CsScanReceiptIcon,
         IconBg: CsScanReceiptIconBg,
         iconSize: 37,
       },
       {
-        title: "6 days straight",
-        desc: "Then a free drink unlocks.",
+        title: "6 Days Straight",
+        desc: "Then a free drink unlocks",
         Icon: CsSixDaysStraightIcon,
         iconSize: 37,
       },
       {
-        title: "Day 7: you scan them",
-        desc: "They show a barcode — use Scan below.",
+        title: "Day 7- you Scan them",
+        desc: "They show a barcode - use Scan below",
         Icon: CsDay7ScanIcon,
         iconSize: 37,
       },
@@ -302,6 +311,7 @@ export default function CoffeeStreakProgramScreen() {
             onScans: () => navigateHistory("scans"),
             disabled: true,
           }}
+          onBack={handleBack}
         />
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color={CS_FIGMA.headerGreen} />
@@ -335,6 +345,7 @@ export default function CoffeeStreakProgramScreen() {
           onScans: () => navigateHistory("scans"),
           disabled: isApprovalPending,
         }}
+        onBack={handleBack}
       />
 
       <View style={styles.bodyWrap}>
@@ -352,7 +363,7 @@ export default function CoffeeStreakProgramScreen() {
             styles.content,
             {
               paddingHorizontal: insetX,
-              paddingBottom: 36 + bottomBarReserve,
+              paddingBottom: 8,
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -413,14 +424,10 @@ export default function CoffeeStreakProgramScreen() {
               {toggleLoading[storeId] ? (
                 <ActivityIndicator size="small" color={CS_FIGMA.headerGreen} />
               ) : (
-                <Switch
+                <CsSwitch
                   value={isStreakActive}
-                  onValueChange={(enabled) => handleToggle(storeId, enabled)}
+                  onValueChange={(enabled: boolean) => handleToggle(storeId, enabled)}
                   disabled={isApprovalPending}
-                  trackColor={{ false: CS_FIGMA.fieldBorder, true: "rgba(4, 193, 41, 0.45)" }}
-                  thumbColor={isStreakActive ? CS_FIGMA.headerGreen : "#FFFFFF"}
-                  ios_backgroundColor={CS_FIGMA.fieldBorder}
-                  style={styles.programSwitch}
                 />
               )}
             </View>
@@ -446,7 +453,7 @@ export default function CoffeeStreakProgramScreen() {
             shadow="soft"
             sx={sx}
             style={{ width: contentW, marginTop: csU(16, sx) }}
-            surfaceStyle={{ overflow: "hidden" }}
+            surfaceStyle={[styles.howItWorksCardSurface, { overflow: "hidden" }]}
           >
             <TouchableOpacity
               style={styles.howItWorksCard}
@@ -461,34 +468,25 @@ export default function CoffeeStreakProgramScreen() {
                     style={{ marginRight: csU(12, sx) }}
                   />
                   <View style={styles.howItWorksTitleBlock}>
-                    <Text style={styles.howItWorksTitle}>How it works</Text>
+                    <Text style={styles.howItWorksTitle}>How It Works</Text>
                     <Text style={styles.howItWorksSubtext}>
-                      {expandedHowItWorks ? "Tap to close" : "Tap for steps"}
+                      {expandedHowItWorks ? "Tap to close" : "Tap to open"}
                     </Text>
                   </View>
                 </View>
-
                 <Animated.View
                   style={{
-                    transform: [
-                      {
-                        rotate: howItWorksAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: ["0deg", "180deg"],
-                        }),
-                      },
-                    ],
+                    transform: [{
+                      rotate: howItWorksAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: ["0deg", "180deg"],
+                      }),
+                    }],
                   }}
                 >
-                  <ChevronDown size={18} color="#94A3B8" strokeWidth={2.2} />
+                  <ChevronDown size={csU(20, sx)} color={CS_FIGMA.hint} strokeWidth={2} />
                 </Animated.View>
               </View>
-
-              {!expandedHowItWorks && (
-                <Text style={styles.howItWorksPreview} numberOfLines={2}>
-                  Visit → scan receipt → 6 days → free drink
-                </Text>
-              )}
             </TouchableOpacity>
 
             {expandedHowItWorks ? (
@@ -544,29 +542,16 @@ export default function CoffeeStreakProgramScreen() {
                       style={{ marginRight: csU(12, sx) }}
                     />
                     <View style={styles.howItWorksTitleBlock}>
-                      <Text style={styles.howItWorksTitle}>Receipt names</Text>
+                      <Text style={styles.howItWorksTitle}>Receipt Names</Text>
                       <Text style={styles.howItWorksSubtext}>
-                        Match printed receipts
+                        Match Printed Receipts
                       </Text>
                     </View>
                   </View>
 
-                  {(aliasDrafts[storeId] || "").trim().length > 0 && (
-                    <View
-                      style={[
-                        styles.aliasConfiguredBadge,
-                        {
-                          borderRadius: csU(6, sx),
-                          paddingHorizontal: csU(8, sx),
-                          paddingVertical: csU(4, sx),
-                        },
-                      ]}
-                    >
-                      <Clock size={csU(12, sx)} color={CS_FIGMA.liveText} strokeWidth={2.2} />
-                      <Text style={[styles.aliasConfiguredText, { fontSize: csU(10, sx) }]}>
-                        Configured
-                      </Text>
-                    </View>
+                  {((aliasDrafts[storeId] || "").trim().length > 0 ||
+                    (store.streakConfig?.aliases?.length ?? 0) > 0) && (
+                    <ConfiguredBadgeSvg />
                   )}
                 </View>
 
@@ -600,6 +585,7 @@ export default function CoffeeStreakProgramScreen() {
                     disabled={configLoading[storeId] || isApprovalPending}
                     activeOpacity={0.84}
                   >
+                    <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                     {configLoading[storeId] ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
@@ -689,7 +675,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   content: {
-    paddingTop: 16,
+    paddingTop: 8,
     gap: 0,
   },
   pendingBanner: {
@@ -732,6 +718,9 @@ const styles = StyleSheet.create({
   },
 
   programCardSurface: {
+    backgroundColor: "#FFFFFF",
+  },
+  howItWorksCardSurface: {
     backgroundColor: "#FFFFFF",
   },
   programCardTop: {
@@ -782,17 +771,17 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   programStatusTextActive: {
-    color: CS_FIGMA.liveText,
+    color: "#000000",
   },
   programSwitch: {
     marginLeft: 10,
   },
 
   howItWorksCard: {
+    backgroundColor: "rgba(237, 255, 241, 0.85)",
     paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 18,
-    minHeight: 88,
+    paddingTop: 14,
+    paddingBottom: 14,
   },
   receiptNamesCard: {
     paddingHorizontal: 16,
@@ -803,6 +792,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    paddingVertical: 8,
   },
   howItWorksLeft: {
     flexDirection: "row",
@@ -826,20 +816,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: CS_FIGMA.hint,
   },
-  howItWorksPreview: {
-    fontFamily: "Parkinsans_400Regular",
-    fontSize: 13,
-    color: CS_FIGMA.muted,
-    marginTop: 12,
-    lineHeight: 19,
-  },
   howItWorksExpanded: {
-    backgroundColor: "rgba(243, 255, 245, 0.6)",
     paddingHorizontal: 16,
-    paddingTop: 4,
+    paddingTop: 16,
     paddingBottom: 16,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: "rgba(4,193,41,0.15)",
   },
   howStep: {
     flexDirection: "row",
@@ -925,7 +907,6 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 10,
     paddingHorizontal: 22,
-    backgroundColor: CS_FIGMA.headerGreen,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",

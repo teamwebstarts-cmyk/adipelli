@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import {
   View,
   Text,
@@ -15,6 +15,8 @@ import {
 import { CheckCircle, XCircle } from "lucide-react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
+import { useHardwareBack } from "../../hooks/useHardwareBack";
 import { streakService } from "../../services";
 import type { RedeemBarcodeResult } from "../../services/streak";
 import { isSmallScreen } from "../../utils/responsive";
@@ -34,6 +36,13 @@ import {
 } from "../CoffeeStreakProgram/coffeeStreakAssets";
 
 export default function StreakRewardScannerScreen() {
+  const navigation = useNavigation<any>();
+  const handleBack = useCallback(() => {
+    navigation.navigate("CoffeeStreakProgram");
+  }, [navigation]);
+
+  useHardwareBack(handleBack);
+
   const insets = useSafeAreaInsets();
   const { width: screenW } = useWindowDimensions();
   const { sx, headerBlockH, headerImgH, insetX, contentW } = useCoffeeStreakHeaderMetrics(
@@ -107,6 +116,7 @@ export default function StreakRewardScannerScreen() {
       insetsTop={insets.top}
       title="Scan reward"
       subtitle="Customer's free-drink barcode"
+      onBack={handleBack}
     />
   );
 

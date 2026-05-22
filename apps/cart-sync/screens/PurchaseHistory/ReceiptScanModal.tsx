@@ -27,7 +27,12 @@ import {
   HEADER_BAND_SCALE,
   FIGMA_RECEIPT_SCAN_HEADER_BAND_PT,
   FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT,
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
+  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
 } from "../constants/screenHeader";
+import { AppScreenStatusBar } from "../components/AppScreenHeader";
+import ChooseFromLibraryIcon from "../../assets/images/purchase-history/choose-from-library.svg";
+import TakeAPhotoIcon from "../../assets/images/purchase-history/take-a-photo.svg";
 
 /** Figma 101:12668 — Receipt Scan (full-screen modal) */
 const FIGMA_W = 428;
@@ -43,8 +48,7 @@ const C = {
 const ASSETS = {
   bodyGradientBg: require("../../assets/images/dashboard/body-gradient-bg.png"),
   headerBgShared: require("../../assets/images/dashboard/header-bg.png"),
-  iconLibrary: require("../../assets/images/purchase-history/receipt-scan-icon-library.png"),
-  iconCamera: require("../../assets/images/purchase-history/receipt-scan-icon-camera.png"),
+  backChevron: require("../../assets/images/dashboard/back-chevron-figma.png"),
 };
 
 function u(n: number, scale: number) {
@@ -88,7 +92,6 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
   const headerImgH = u(FIGMA_RECEIPT_SCAN_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
   const headerBlockH = insets.top + headerImgH;
   const headerOverlayBottomPad = u(FIGMA_RECEIPT_SCAN_HEADER_BOTTOM_GAP_PT, sx);
-  const backIconH = u(15, sx);
   const bodyGradH = screenW * (960 / 428);
   const navInset = bottomNavContentInset(sx, insets.bottom);
   const cardH = u(145.028, sx);
@@ -208,20 +211,23 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
   const bottomPad = Math.max(navInset + u(24, sx), insets.bottom + u(24, sx));
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={handleClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="fullScreen"
+      onRequestClose={handleClose}
+      statusBarTranslucent
+    >
       <View style={styles.root}>
-        <StatusBar barStyle="light-content" />
+        <AppScreenStatusBar />
         <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
           <View style={[styles.headerBlock, { height: headerBlockH }]}>
-            <View style={[styles.headerStatusFill, { height: insets.top, width: screenW }]} />
-            <View style={[styles.headerImageWell, { width: screenW, height: headerImgH }]}>
-              <Image
-                source={ASSETS.headerBgShared}
-                style={{ width: screenW, height: headerImgH }}
-                resizeMode="stretch"
-                accessibilityIgnoresInvertColors
-              />
-            </View>
+            <Image
+              source={ASSETS.headerBgShared}
+              style={[styles.headerBgImage, { width: screenW, height: headerBlockH }]}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+            />
             <View
               style={[
                 styles.headerOverlay,
@@ -232,21 +238,44 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
               ]}
               pointerEvents="box-none"
             >
-              <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-                <View style={[styles.headerTopRow, { marginTop: u(8, sx), marginBottom: u(6, sx) }]}>
-                  <View style={{ flex: 1 }} />
+              <View style={[styles.headerInner, { paddingHorizontal: insetX, width: "100%" }]}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    alignSelf: "stretch",
+                    marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx),
+                  }}
+                >
                   <Pressable
                     hitSlop={14}
                     accessibilityRole="button"
-                    accessibilityLabel="Close"
+                    accessibilityLabel="Go back"
                     onPress={handleClose}
-                    style={[styles.closeHit, { marginRight: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+                    style={{
+                      alignSelf: "flex-start",
+                      paddingVertical: 4,
+                      paddingRight: 12,
+                      marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx),
+                    }}
                   >
-                    <Ionicons name="close" size={Math.round(backIconH * 1.4)} color="#ffffff" />
+                    <Image
+                      source={ASSETS.backChevron}
+                      style={{ height: u(15, sx), aspectRatio: 23 / 18 }}
+                      resizeMode="contain"
+                      accessibilityIgnoresInvertColors
+                    />
                   </Pressable>
                 </View>
                 <Text
-                  style={[styles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx), marginTop: u(6, sx) }]}
+                  style={[
+                    styles.heroTitle,
+                    {
+                      fontSize: u(24, sx),
+                      lineHeight: u(33, sx),
+                      marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx),
+                    },
+                  ]}
                   {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
                 >
                   Receipt Scan
@@ -272,7 +301,7 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
 
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomPad }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: step === "pick" ? 0 : bottomPad }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -293,70 +322,84 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
           ) : null}
 
           {step === "pick" && (
-            <View style={{ paddingHorizontal: insetX, marginTop: u(20, sx), width: screenW }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Choose from library"
-                style={[
-                  styles.optionCard,
-                  {
-                    width: contentW,
-                    minHeight: cardH,
-                    borderRadius: u(10, sx),
-                    paddingVertical: u(18, sx),
-                    paddingHorizontal: u(16, sx),
-                  },
-                  cardShadow(),
-                ]}
-                onPress={pickFromLibrary}
-              >
-                <View style={[styles.iconWell, { width: iconWell, height: iconWell, borderRadius: u(8, sx) }]}>
-                  <Image source={ASSETS.iconLibrary} style={{ width: iconGlyph, height: iconGlyph }} resizeMode="contain" />
-                </View>
-                <Text style={[styles.cardTitle, { fontSize: u(18, sx), lineHeight: u(20, sx), marginTop: u(14, sx) }]}>
-                  Choose from Library
-                </Text>
-                <Text style={[styles.cardSub, { fontSize: u(14, sx), lineHeight: u(16, sx), marginTop: u(8, sx) }]}>
-                  Pick an existing photo of your receipt
-                </Text>
-              </Pressable>
+            <View style={{ flex: 1, justifyContent: "space-between", alignItems: "center", width: screenW }}>
+              <View style={{ alignItems: "center", width: "100%", marginTop: u(20, sx), paddingHorizontal: insetX }}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose from library"
+                  style={[
+                    styles.optionCard,
+                    {
+                      width: contentW,
+                      minHeight: cardH,
+                      borderRadius: u(10, sx),
+                      paddingVertical: u(18, sx),
+                      paddingHorizontal: u(16, sx),
+                    },
+                    cardShadow(),
+                  ]}
+                  onPress={pickFromLibrary}
+                >
+                  <View style={[styles.iconWell, { width: iconWell, height: iconWell, borderRadius: u(8, sx) }]}>
+                    <ChooseFromLibraryIcon width={iconGlyph * (17 / 19)} height={iconGlyph} />
+                  </View>
+                  <Text style={[styles.cardTitle, { fontSize: u(18, sx), lineHeight: u(20, sx), marginTop: u(14, sx) }]}>
+                    Choose from Library
+                  </Text>
+                  <Text style={[styles.cardSub, { fontSize: u(14, sx), lineHeight: u(16, sx), marginTop: u(8, sx) }]}>
+                    Pick an existing photo of your receipt
+                  </Text>
+                </Pressable>
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Take a photo"
-                style={[
-                  styles.optionCard,
-                  {
-                    width: contentW,
-                    minHeight: cardH,
-                    borderRadius: u(10, sx),
-                    marginTop: u(18, sx),
-                    paddingVertical: u(18, sx),
-                    paddingHorizontal: u(16, sx),
-                  },
-                  cardShadow(),
-                ]}
-                onPress={pickFromCamera}
-              >
-                <View style={[styles.iconWell, { width: iconWell, height: iconWell, borderRadius: u(8, sx) }]}>
-                  <Image source={ASSETS.iconCamera} style={{ width: iconGlyph, height: iconGlyph }} resizeMode="contain" />
-                </View>
-                <Text style={[styles.cardTitle, { fontSize: u(18, sx), lineHeight: u(20, sx), marginTop: u(14, sx) }]}>
-                  Take a Photo
-                </Text>
-                <Text style={[styles.cardSub, { fontSize: u(14, sx), lineHeight: u(16, sx), marginTop: u(8, sx) }]}>
-                  Use the camera for a new receipt
-                </Text>
-              </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Take a photo"
+                  style={[
+                    styles.optionCard,
+                    {
+                      width: contentW,
+                      minHeight: cardH,
+                      borderRadius: u(10, sx),
+                      marginTop: u(18, sx),
+                      paddingVertical: u(18, sx),
+                      paddingHorizontal: u(16, sx),
+                    },
+                    cardShadow(),
+                  ]}
+                  onPress={pickFromCamera}
+                >
+                  <View style={[styles.iconWell, { width: iconWell, height: iconWell, borderRadius: u(8, sx) }]}>
+                    <TakeAPhotoIcon width={iconGlyph * (20 / 19)} height={iconGlyph} />
+                  </View>
+                  <Text style={[styles.cardTitle, { fontSize: u(18, sx), lineHeight: u(20, sx), marginTop: u(14, sx) }]}>
+                    Take a Photo
+                  </Text>
+                  <Text style={[styles.cardSub, { fontSize: u(14, sx), lineHeight: u(16, sx), marginTop: u(8, sx) }]}>
+                    Use the camera for a new receipt
+                  </Text>
+                </Pressable>
+              </View>
 
-              <View style={[styles.howBlock, { marginTop: u(32, sx), width: contentW }]}>
+              <View
+                style={[
+                  styles.howBlockContainer,
+                  {
+                    width: screenW,
+                    marginTop: u(32, sx),
+                    paddingTop: u(32, sx),
+                    paddingBottom: insets.bottom + u(32, sx),
+                    paddingHorizontal: insetX,
+                    borderTopLeftRadius: u(30, sx),
+                    borderTopRightRadius: u(30, sx),
+                  },
+                ]}
+              >
                 <Text style={[styles.howKicker, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>HOW IT WORKS</Text>
-                <Text style={[styles.howTitle, { fontSize: u(18, sx), lineHeight: u(20, sx), marginTop: u(10, sx) }]}>
-                  Clear photo, best results
+                <Text style={[styles.howTitle, { fontSize: u(20, sx), lineHeight: u(24, sx), marginTop: u(10, sx) }]}>
+                  Clear Photo, Best Results
                 </Text>
-                <Text style={[styles.howBody, { fontSize: u(12, sx), lineHeight: u(16, sx), marginTop: u(12, sx) }]}>
-                  We read your receipt, match products to your catalog when possible, and record the purchase. Blurry or
-                  dark photos may fail.
+                <Text style={[styles.howBody, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(12, sx) }]}>
+                  We read your receipt, match products to your catalog when possible, and record the purchase. Blurry or dark photos may fail.
                 </Text>
               </View>
             </View>
@@ -459,6 +502,12 @@ const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1 },
   decorAnchor: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: -1 },
   headerBlock: { width: "100%", zIndex: 1, overflow: "hidden", backgroundColor: C.headerGreen },
+  headerBgImage: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    zIndex: 0,
+  },
   headerImageWell: { overflow: "hidden", backgroundColor: C.headerGreen },
   headerStatusFill: { backgroundColor: "#083b30" },
   headerOverlay: {
@@ -499,6 +548,10 @@ const styles = StyleSheet.create({
     maxWidth: 280,
   },
   howBlock: { alignSelf: "center" },
+  howBlockContainer: {
+    backgroundColor: "#ffffff",
+    alignSelf: "stretch",
+  },
   howKicker: { fontFamily: "Parkinsans_500Medium", color: C.headerGreen },
   howTitle: { fontFamily: "Parkinsans_600SemiBold", color: C.primaryText, textTransform: "capitalize" },
   howBody: { fontFamily: "Parkinsans_400Regular", color: C.muted },

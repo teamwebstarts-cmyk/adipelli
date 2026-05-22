@@ -940,6 +940,9 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={{
+                position: 'absolute',
+                bottom: 0,
+                left: 0,
                 height: u(2.5, sx),
                 width: screenW,
                 borderRadius: 0,

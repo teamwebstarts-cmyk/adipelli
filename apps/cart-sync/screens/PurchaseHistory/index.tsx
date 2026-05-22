@@ -23,7 +23,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import { purchaseService } from '../../services';
-import { AppScreenStatusBar } from '../components/AppScreenHeader';
+import { AppScreenHeader } from '../components/AppScreenHeader';
 import { IPurchase, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { AlertCircle, Store, ArrowRight, Clock } from 'lucide-react-native';
@@ -44,6 +44,9 @@ import StatTotalPurchaseIcon from '../../assets/images/purchas scree/purcheas to
 import StatThisMonthIcon from '../../assets/images/purchas scree/thie month card icons.svg';
 import StatPendingIcon from '../../assets/images/purchas scree/pending icons.svg';
 import PurchaseHistoryEmptyIcon from '../../assets/images/purchase-history/purchess history emptye screee icones.svg';
+import ExportReportsIcon from '../../assets/images/purchase-history/export-reports.svg';
+import DownloadIcon from '../../assets/images/purchase-history/download.svg';
+import DeleteIcon from '../../assets/images/purchase-history/delete.svg';
 import { FigmaListEmptyState } from '../../components/FigmaListEmptyState';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
@@ -880,7 +883,6 @@ export default function PurchaseHistory() {
   const insetX = phU(22.03, sx);
   const headerImgH = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
   const headerBlockH = insets.top + headerImgH;
-  const headerOverlayBottomPad = phU(FIGMA_PH_HEADER_BOTTOM_GAP_PT, sx);
   const miniStatCardH = phU(FIGMA_PH_STAT_CARD_H_PT, sx);
   const miniStatCardW = phU(FIGMA_PH_STAT_CARD_W_PT, sx);
   const miniStatCardGap = phU(FIGMA_PH_STAT_CARD_GAP_PT, sx);
@@ -907,174 +909,74 @@ export default function PurchaseHistory() {
 
   return (
     <View style={{ flex: 1, backgroundColor: PH.screenBg }}>
-      <AppScreenStatusBar />
-
-      <View style={{ zIndex: 10, elevation: 10, backgroundColor: 'transparent', width: screenW }} pointerEvents="box-none">
-        <View style={{ height: headerBlockH, width: '100%', overflow: 'hidden', backgroundColor: PH.headerGreen }}>
-          <Image
-            source={PH_ASSETS.headerBgShared}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: screenW,
-              height: headerBlockH,
-            }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-          <View
-            style={[
-              StyleSheet.absoluteFillObject,
-              {
-                zIndex: 2,
-                flexDirection: 'column',
-                paddingTop: insets.top,
-                paddingBottom: headerOverlayBottomPad,
-              },
-            ]}
-            pointerEvents="box-none"
-          >
-            <View style={{ paddingHorizontal: insetX, width: '100%' }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  alignSelf: 'stretch',
-                  marginTop: phU(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx),
-                }}
-              >
-                <Pressable
-                  hitSlop={14}
-                  accessibilityRole="button"
-                  accessibilityLabel="Go back"
-                  onPress={() => {
-                    if ((navigation as any).canGoBack?.()) {
-                      navigation.goBack();
-                    } else {
-                      (navigation as any).navigate('home');
-                    }
-                  }}
-                  style={{
-                    alignSelf: 'flex-start',
-                    paddingVertical: 4,
-                    paddingRight: 12,
-                    marginLeft: phU(HEADER_BACK_MARGIN_LEFT_PT, sx),
-                  }}
-                >
-                  <Image
-                    source={PH_ASSETS.backChevron}
-                    style={{ height: phU(15, sx), aspectRatio: 23 / 18 }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
-                </Pressable>
-              </View>
-
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  width: '100%',
-                  marginTop: phU(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx),
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: 'Parkinsans_700Bold',
-                    color: '#ffffff',
-                    textTransform: 'capitalize',
-                    fontSize: phU(24, sx),
-                    lineHeight: phU(33, sx),
-                    flexShrink: 1,
-                  }}
-                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                >
-                  Purchase History
-                </Text>
-                <View style={{ flex: 1, minWidth: phU(8, sx) }} />
-                <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: phU(14, sx) }}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Scan receipt with OCR"
-                    hitSlop={8}
-                    style={{
-                      width: phU(28, sx),
-                      height: phU(28, sx),
-                      borderRadius: phU(6, sx),
-                      backgroundColor: 'rgba(255,255,255,0.95)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                    onPress={() => setReceiptScanVisible(true)}
-                  >
-                    <SearchScannerIcon width={headerScannerSize} height={headerScannerSize} />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="View purchase history graph"
-                    hitSlop={8}
-                    onPress={() => setGraphModalVisible(true)}
-                  >
-                    <PurchaseHistoryTrendIcon width={headerTrendW} height={headerTrendH} />
-                  </Pressable>
-                </View>
-              </View>
-
-              <Text
-                style={{
-                  fontFamily: 'Inter_400Regular',
-                  color: '#ffffff',
-                  fontSize: phU(14, sx),
-                  lineHeight: phU(25, sx),
-                  marginTop: phU(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, sx),
-                }}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                Track all your orders
-              </Text>
-
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'stretch',
-                  alignSelf: 'center',
-                  width: contentW,
-                  maxWidth: '100%',
-                  marginTop: phU(FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT, sx),
-                  gap: miniStatCardGap,
-                }}
-              >
-                <PurchaseMiniStat
-                  kind="total"
-                  value={String(purchases.length)}
-                  label="Total Purchase"
-                  sx={sx}
-                  height={miniStatCardH}
-                  width={miniStatCardW}
-                />
-                <PurchaseMiniStat
-                  kind="month"
-                  value={String(thisMonthPurchaseCount)}
-                  label="This Month"
-                  sx={sx}
-                  height={miniStatCardH}
-                  width={miniStatCardW}
-                />
-                <PurchaseMiniStat
-                  kind="pending"
-                  value={String(pendingPurchaseCount)}
-                  label="Pending"
-                  sx={sx}
-                  height={miniStatCardH}
-                  width={miniStatCardW}
-                />
-              </View>
-            </View>
+      {/* ── Header ── */}
+      {(() => {
+        const titleIcons = (
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: phU(14, sx) }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Scan receipt with OCR"
+              hitSlop={8}
+              style={{
+                width: phU(28, sx),
+                height: phU(28, sx),
+                borderRadius: phU(6, sx),
+                backgroundColor: 'rgba(255,255,255,0.95)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              onPress={() => setReceiptScanVisible(true)}
+            >
+              <SearchScannerIcon width={headerScannerSize} height={headerScannerSize} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="View purchase history graph"
+              hitSlop={8}
+              onPress={() => setGraphModalVisible(true)}
+            >
+              <PurchaseHistoryTrendIcon width={headerTrendW} height={headerTrendH} />
+            </Pressable>
           </View>
-        </View>
-        <HeaderBottomAccentStrip width={screenW} sx={sx} />
-      </View>
+        );
+
+        const statCards = (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'stretch',
+              alignSelf: 'center',
+              width: contentW,
+              maxWidth: '100%',
+              gap: miniStatCardGap,
+            }}
+          >
+            <PurchaseMiniStat kind="total" value={String(purchases.length)} label="Total Purchase" sx={sx} height={miniStatCardH} width={miniStatCardW} />
+            <PurchaseMiniStat kind="month" value={String(thisMonthPurchaseCount)} label="This Month" sx={sx} height={miniStatCardH} width={miniStatCardW} />
+            <PurchaseMiniStat kind="pending" value={String(pendingPurchaseCount)} label="Pending" sx={sx} height={miniStatCardH} width={miniStatCardW} />
+          </View>
+        );
+
+        return (
+          <AppScreenHeader
+            title="Purchase History"
+            subtitle="Track all your orders"
+            onBack={() => {
+              if ((navigation as any).canGoBack?.()) {
+                navigation.goBack();
+              } else {
+                (navigation as any).navigate('home');
+              }
+            }}
+            titleRowRight={titleIcons}
+            extras={statCards}
+            extraBandHeightPt={Math.round(FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE - 152)}
+            bottomPadPt={32}
+            headerBgSource={PH_ASSETS.headerBgShared}
+            backChevronSource={PH_ASSETS.backChevron}
+          />
+        );
+      })()}
 
       <ScrollView
         style={{ flex: 1, backgroundColor: 'transparent' }}
@@ -1129,7 +1031,7 @@ export default function PurchaseHistory() {
                     justifyContent: 'center',
                   }}
                 >
-                  <Ionicons name="clipboard-outline" size={Math.round(phU(24, sx))} color={PH.inStock} />
+                  <ExportReportsIcon width={Math.round(phU(24, sx))} height={Math.round(phU(24, sx))} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0, marginLeft: phU(12, sx) }}>
                   <Text
@@ -1173,7 +1075,7 @@ export default function PurchaseHistory() {
                   onPress={handleDownloadRangePdf}
                   disabled={purchasesByRange.length === 0}
                 >
-                  <Ionicons name="download-outline" size={Math.round(phU(18, sx))} color={PH.inStock} />
+                  <DownloadIcon width={Math.round(phU(18, sx))} height={Math.round(phU(18, sx))} />
                 </TouchableOpacity>
               </View>
               <View style={{ flexDirection: 'row', marginTop: phU(14, sx), gap: phU(10, sx), alignSelf: 'stretch' }}>
@@ -1358,7 +1260,7 @@ export default function PurchaseHistory() {
                       justifyContent: 'center',
                     }}
                   >
-                    <Ionicons name="clipboard-outline" size={Math.round(phU(22, sx))} color={PH.inStock} />
+                    <ExportReportsIcon width={Math.round(phU(22, sx))} height={Math.round(phU(22, sx))} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0, marginLeft: phU(10, sx) }}>
                     <Text
@@ -1423,7 +1325,7 @@ export default function PurchaseHistory() {
                       }}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Ionicons name="download-outline" size={Math.round(phU(18, sx))} color={PH.inStock} />
+                      <DownloadIcon width={Math.round(phU(18, sx))} height={Math.round(phU(18, sx))} />
                     </TouchableOpacity>
                     <TouchableOpacity
                       style={{
@@ -1437,10 +1339,13 @@ export default function PurchaseHistory() {
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
-                      onPress={() => handleDeletePurchase(item)}
+                      onPress={(e) => {
+                        e?.stopPropagation?.();
+                        handleDeletePurchase(item);
+                      }}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                     >
-                      <Ionicons name="trash-outline" size={Math.round(phU(18, sx))} color="#ff6c6c" />
+                      <DeleteIcon width={Math.round(phU(18, sx))} height={Math.round(phU(18, sx))} />
                     </TouchableOpacity>
                   </View>
                 </View>

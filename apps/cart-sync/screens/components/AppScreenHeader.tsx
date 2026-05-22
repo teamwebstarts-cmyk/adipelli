@@ -456,8 +456,6 @@ export function AppScreenHeader({
 
                 style={{
 
-                  marginTop: backTop,
-
                   height: appU(T.backRowHPt, sx),
 
                 }}
@@ -481,8 +479,6 @@ export function AppScreenHeader({
                   styles.backHit,
 
                   {
-
-                    marginTop: backTop,
 
                     marginLeft: appU(T.backMarginLeftPt, sx),
 
@@ -685,6 +681,8 @@ const styles = StyleSheet.create({
     zIndex: 2,
 
     flexDirection: "column",
+
+    justifyContent: "flex-end",
 
   },
 

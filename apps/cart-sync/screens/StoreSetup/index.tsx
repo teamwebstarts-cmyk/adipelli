@@ -47,7 +47,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { styles } from "./styles"
 import { storeService, uploadService, userService, categoryService, companyService } from "../../services";
 import { locationService } from "../../services/location";
-import { AppScreenStatusBar } from "../components/AppScreenHeader";
+import { AppScreenHeader } from "../components/AppScreenHeader";
 import { useAuth } from "../../hooks/useAuth";
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { useEffect } from "react";
@@ -2196,66 +2196,40 @@ const StoreSetupWizard = () => {
     );
   }
 
+  const handleHeaderBack = () => {
+    if (currentStep > 1) {
+      prevStep();
+    } else if (isEditingExistingStore) {
+      setIsEditingExistingStore(false);
+    } else {
+      navigation.goBack();
+    }
+  };
+
+  const stepCounter = (
+    <Text
+      style={[figmaStyles.stepNavText, { fontSize: u(16, figmaSx), lineHeight: u(20, figmaSx) }]}
+      numberOfLines={1}
+      ellipsizeMode="tail"
+      adjustsFontSizeToFit={Platform.OS === "ios"}
+      minimumFontScale={0.82}
+    >
+      Step {currentStep} of 4
+    </Text>
+  );
+
   return (
     <View style={figmaStyles.root}>
-      <AppScreenStatusBar />
       <View style={[figmaStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[figmaStyles.headerBlock, { height: insets.top + HEADER_PX }]}>
-          <Image
-            source={FIGMA_ASSETS.headerBg}
-            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: insets.top + HEADER_PX }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-
-          <View style={[figmaStyles.headerOverlay, { paddingTop: insets.top, paddingBottom: u(FIGMA_CART_HEADER_BOTTOM_PAD_PT, figmaSx) }]} pointerEvents="box-none">
-            <View style={[figmaStyles.headerInner, { paddingHorizontal: u(21.37939453125, figmaSx) }]}>
-              <Pressable
-                hitSlop={14}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                onPress={() => {
-                  if (currentStep > 1) {
-                    prevStep();
-                  } else if (isEditingExistingStore) {
-                    setIsEditingExistingStore(false);
-                  } else {
-                    navigation.goBack();
-                  }
-                }}
-                style={[figmaStyles.backHit, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, figmaSx), marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, figmaSx) }]}
-              >
-                <FIGMA_ASSETS_SVG.BackChevron
-                  width={u(15 * 23 / 18, figmaSx)}
-                  height={u(15, figmaSx)}
-                  preserveAspectRatio="xMidYMid meet"
-                />
-              </Pressable>
-              <View style={[figmaStyles.headerTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, figmaSx) }]}>
-                <Text style={[figmaStyles.heroTitleFlex, { fontSize: u(24, figmaSx), lineHeight: u(33, figmaSx), flexShrink: 1 }]}>Store Setup</Text>
-                <View style={figmaStyles.headerTitleRowSpacer} />
-                <Text
-                  style={[figmaStyles.stepNavText, { fontSize: u(16, figmaSx), lineHeight: u(20, figmaSx) }]}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                  adjustsFontSizeToFit={Platform.OS === "ios"}
-                  minimumFontScale={0.82}
-                >
-                  Step {currentStep} of 4
-                </Text>
-              </View>
-              <Text
-                style={[
-                  figmaStyles.subtitleNeue,
-                  { marginTop: u(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, figmaSx), maxWidth: u(309.145263671875, figmaSx), color: "#ffffff" },
-                ]}
-                {...(Platform.OS === "android" ? { includeFontPadding: false } : {})}
-              >
-                Set up your store in minutes.
-              </Text>
-            </View>
-          </View>
-        </View>
+        <AppScreenHeader
+          title="Store Setup"
+          subtitle="Set up your store in minutes."
+          onBack={handleHeaderBack}
+          titleRowRight={stepCounter}
+          hideAccentStrip
+          headerBgSource={FIGMA_ASSETS.headerBg}
+          backChevronSource={FIGMA_ASSETS.backChevronFigma}
+        />
         <View style={[figmaStyles.progressTrack, { height: u(4, figmaSx), width: screenW }]}>
           <View style={[figmaStyles.progressFillBar, { width: progressWFigma, height: u(4, figmaSx), marginLeft: u(-0.375, figmaSx) }]} />
         </View>

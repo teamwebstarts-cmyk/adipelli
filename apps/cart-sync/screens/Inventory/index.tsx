@@ -3243,18 +3243,7 @@ const InventoryManagement = () => {
                                   resizeMode="cover"
                                   accessibilityIgnoresInvertColors
                                 />
-                              ) : (
-                                <Image
-                                  source={INV_ASSETS.productThumb}
-                                  style={{
-                                    width: invTileImageInset,
-                                    height: invTileImageInset,
-                                    borderRadius: invU(8, invSx),
-                                  }}
-                                  resizeMode="cover"
-                                  accessibilityIgnoresInvertColors
-                                />
-                              )}
+                              ) : null}
                             </View>
                             <Pressable
                               style={{ position: 'absolute', top: invU(6, invSx), right: invU(6, invSx), zIndex: 2, padding: 2 }}
@@ -3442,17 +3431,7 @@ const InventoryManagement = () => {
                                 }}
                                 resizeMode="cover"
                               />
-                            ) : (
-                              <Image
-                                source={INV_ASSETS.productThumb}
-                                style={{
-                                  width: invU(46.685, invSx),
-                                  height: invU(46.685, invSx),
-                                  borderRadius: invU(6, invSx),
-                                }}
-                                resizeMode="cover"
-                              />
-                            )}
+                            ) : null}
                           </View>
                           <View style={{ flex: 1, marginLeft: invU(10, invSx), justifyContent: 'center', minWidth: 0 }}>
                             <Text

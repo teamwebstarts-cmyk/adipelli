@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Package, Search } from 'lucide-react-native';
 
 import { IProduct } from '@adipeli/shared-types/src/product';
+import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
 import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
@@ -138,14 +139,12 @@ export default function QuickAddCategoryPickModal({
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
 
-  const insetX = u(22.03, sx);
-  const heroH = u(FIGMA_INV_HEADER_IMG_H_PT, sx);
-  const accentH = u(3, sx);
-  const stickyChromeH = insets.top + heroH + accentH;
-  const overlayBottomPad = u(FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT, sx);
+  const { stickyHeaderH: stickyChromeH, insetX, contentW } = useAppScreenHeaderMetrics(
+    screenW,
+    insets.top,
+    { extraBandHeightPt: Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152) }
+  );
   const searchH = u(FIGMA_SEARCH_FIELD_H_PT, sx);
-  const contentW = u(385, sx);
-  const backIconH = u(15, sx);
   const navBottom = bottomNavContentInset(sx, insets.bottom);
   const btnPairGap = u(14, sx);
   const footerBtnW = (contentW - btnPairGap) / 2;
@@ -173,7 +172,16 @@ export default function QuickAddCategoryPickModal({
     const bordered = isSelected;
 
     return (
-      <View
+      <Pressable
+        onPress={() => {
+          const next = Math.min(999, qty + 1);
+          if (!isSelected) {
+            onToggleSelect(productId);
+            if (next > 1) onStockChange(productId, String(next));
+          } else {
+            onStockChange(productId, String(next));
+          }
+        }}
         style={[
           {
             width: contentW,
@@ -307,17 +315,35 @@ export default function QuickAddCategoryPickModal({
           >
             <Ionicons name="remove" size={Math.round(u(22, sx))} color={P.primaryText} />
           </Pressable>
-          <Text
+          <TextInput
             style={{
               minWidth: u(28, sx),
               textAlign: 'center',
               fontFamily: 'Parkinsans_500Medium',
               fontSize: u(13, sx),
               color: P.primaryText,
+              padding: 0,
             }}
-          >
-            {qty}
-          </Text>
+            keyboardType="number-pad"
+            value={stockValue}
+            onChangeText={(val) => {
+              let cleaned = val.replace(/[^0-9]/g, '');
+              if (cleaned !== '') {
+                const num = parseInt(cleaned, 10);
+                if (num > 999) cleaned = '999';
+                else cleaned = String(num); // Remove leading zeros
+              }
+              
+              const numVal = parseInt(cleaned || '0', 10);
+              
+              if (numVal > 0 && !isSelected) {
+                onToggleSelect(productId);
+              } else if (numVal === 0 && isSelected) {
+                onToggleSelect(productId);
+              }
+              onStockChange(productId, cleaned);
+            }}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Increase quantity"
@@ -336,7 +362,7 @@ export default function QuickAddCategoryPickModal({
             <Ionicons name="add" size={Math.round(u(22, sx))} color={P.primaryText} />
           </Pressable>
         </View>
-      </View>
+      </Pressable>
     );
   };
 
@@ -430,158 +456,78 @@ export default function QuickAddCategoryPickModal({
       statusBarTranslucent={Platform.OS === 'android'}
     >
       <View style={[styles.root, { backgroundColor: P.screenBg }]}>
-        <View style={[styles.headerWrap, { width: screenW }]} pointerEvents="box-none">
-          <View style={{ height: insets.top + heroH }}>
-            <View style={[styles.statusFill, { height: insets.top, width: screenW }]} />
-            <View style={[styles.headerImgWell, { width: screenW, height: heroH }]}>
-              <Image
-                source={ASSETS.headerBg}
-                style={{ width: screenW, height: heroH }}
-                resizeMode="stretch"
-                accessibilityIgnoresInvertColors
-              />
-            </View>
-            <LinearGradient
-              pointerEvents="none"
-              colors={['rgba(8,59,48,0.22)', 'rgba(8,59,48,0)']}
-              start={{ x: 0.5, y: 0 }}
-              end={{ x: 0.5, y: 1 }}
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: insets.top,
-                height: Math.max(0, heroH - insets.top * 0.3),
-                zIndex: 1,
-              }}
-            />
-
-            <View
-              style={[styles.headerOverlay, { paddingTop: insets.top, paddingBottom: overlayBottomPad }]}
-              pointerEvents="box-none"
-            >
-              <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-                <View style={[styles.headerTopRow, { width: '100%' }]}>
-                  <Pressable
-                    hitSlop={14}
-                    accessibilityRole="button"
-                    accessibilityLabel="Go back to categories"
-                    onPress={onRequestClose}
-                    style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-                  >
-                    <Image
-                      source={ASSETS.backChevron}
-                      style={{ height: backIconH, aspectRatio: 23 / 18 }}
-                      resizeMode="contain"
-                      accessibilityIgnoresInvertColors
-                    />
-                  </Pressable>
-                </View>
-
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    marginTop: u(18, sx),
-                    width: '100%',
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }}>
-                    <Text
-                      style={{
-                        fontFamily: 'Parkinsans_700Bold',
-                        color: '#ffffff',
-                        fontSize: u(24, sx),
-                        lineHeight: u(33, sx),
-                        flexShrink: 1,
-                        textTransform: 'capitalize',
-                      }}
-                      numberOfLines={1}
-                      {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                    >
-                      {headlineTitle}
-                    </Text>
-                    {onShowTour ? (
-                      <Pressable
-                        hitSlop={10}
-                        accessibilityRole="button"
-                        accessibilityLabel="Show tour guide"
-                        onPress={onShowTour}
-                        style={{ marginLeft: u(6, sx), flexShrink: 0 }}
-                      >
-                        <Image
-                          source={ASSETS.iconHelpComposite}
-                          style={{ width: u(19, sx), height: u(19, sx) }}
-                          resizeMode="contain"
-                        />
-                      </Pressable>
-                    ) : null}
-                  </View>
-                </View>
-
-                <Text
-                  style={{
-                    fontFamily: 'Parkinsans_400Regular',
-                    color: 'rgba(255,255,255,0.88)',
-                    marginTop: u(10, sx),
-                    fontSize: u(14, sx),
-                    lineHeight: u(25, sx),
-                  }}
-                  numberOfLines={1}
-                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                >
-                  {selectedCount} selected • {totalProductsLabel}
-                </Text>
-
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    marginTop: u(18, sx),
-                    width: contentW,
-                    height: searchH,
-                    borderRadius: u(10, sx),
-                    paddingLeft: u(14, sx),
-                    paddingRight: u(12, sx),
-                    borderWidth: 1,
-                    borderColor: 'rgba(255,255,255,0.18)',
-                    backgroundColor: '#ffffff',
-                  }}
+        <AppScreenHeader
+          title={headlineTitle}
+          subtitle={`${selectedCount} selected • ${totalProductsLabel}`}
+          onBack={onRequestClose}
+          style={styles.headerWrap}
+          titleRowRight={
+            onShowTour ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Pressable
+                  hitSlop={10}
+                  onPress={onShowTour}
+                  style={{ position: 'relative' }}
                 >
                   <Image
-                    source={ASSETS.iconSearch}
-                    style={{ width: u(18, sx), height: u(18, sx), marginRight: u(8, sx) }}
+                    source={ASSETS.iconHelpComposite}
+                    style={{ width: u(20, sx), height: u(22, sx) }}
                     resizeMode="contain"
+                    accessibilityIgnoresInvertColors
                   />
-                  <TextInput
-                    placeholder="search products in this categories"
-                    placeholderTextColor={P.muted}
-                    style={{
-                      flex: 1,
-                      fontFamily: 'Parkinsans_400Regular',
-                      fontSize: u(14, sx),
-                      letterSpacing: 0.14,
-                      color: P.primaryText,
-                      paddingVertical: 0,
-                    }}
-                    value={searchQuery}
-                    onChangeText={onSearchChange}
-                    autoCorrect={false}
-                    autoCapitalize="none"
-                    returnKeyType="search"
-                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                  />
-                  {searchQuery.length > 0 ? (
-                    <Pressable onPress={() => onSearchChange('')} hitSlop={8} accessibilityLabel="Clear search">
-                      <Ionicons name="close-circle" size={Math.round(u(18, sx))} color={P.muted} />
-                    </Pressable>
-                  ) : null}
-                </View>
+                </Pressable>
               </View>
+            ) : null
+          }
+          extraBandHeightPt={Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152)}
+          bottomPadPt={FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT}
+          extras={
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginTop: u(18, sx),
+                width: contentW,
+                height: searchH,
+                borderRadius: u(10, sx),
+                paddingLeft: u(14, sx),
+                paddingRight: u(12, sx),
+                borderWidth: 1,
+                borderColor: 'rgba(255,255,255,0.18)',
+                backgroundColor: '#ffffff',
+              }}
+            >
+              <Image
+                source={ASSETS.iconSearch}
+                style={{ width: u(18, sx), height: u(18, sx), marginRight: u(8, sx) }}
+                resizeMode="contain"
+              />
+              <TextInput
+                placeholder="search products in this categories"
+                placeholderTextColor={P.muted}
+                style={{
+                  flex: 1,
+                  fontFamily: 'Parkinsans_400Regular',
+                  fontSize: u(14, sx),
+                  letterSpacing: 0.14,
+                  color: P.primaryText,
+                  paddingVertical: 0,
+                }}
+                value={searchQuery}
+                onChangeText={onSearchChange}
+                autoCorrect={false}
+                autoCapitalize="none"
+                returnKeyType="search"
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              />
+              {searchQuery.length > 0 ? (
+                <Pressable onPress={() => onSearchChange('')} hitSlop={8} accessibilityLabel="Clear search">
+                  <Ionicons name="close-circle" size={Math.round(u(18, sx))} color={P.muted} />
+                </Pressable>
+              ) : null}
             </View>
-          </View>
-          <HeaderBottomAccentStrip width={screenW} sx={sx} />
-        </View>
+          }
+        />
 
         <View style={[styles.bodyDecor, { height: bodyGradH }]} pointerEvents="none">
           <Image

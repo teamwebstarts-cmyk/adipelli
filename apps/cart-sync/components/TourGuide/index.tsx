@@ -70,13 +70,13 @@ export const TourGuide: React.FC<TourGuideProps> = ({
       Animated.parallel([
         Animated.timing(fadeAnim, {
           toValue: 1,
-          duration: 300,
+          duration: 150,
           useNativeDriver: true,
         }),
         Animated.spring(scaleAnim, {
           toValue: 1,
-          friction: 8,
-          tension: 40,
+          friction: 6,
+          tension: 60,
           useNativeDriver: true,
         }),
       ]).start();
@@ -91,11 +91,11 @@ export const TourGuide: React.FC<TourGuideProps> = ({
       // Use setTimeout to ensure the component is fully rendered before measuring
       const timer = setTimeout(() => {
         measureTarget();
-      }, 150);
+      }, 50);
       // Also remeasure after a longer delay to catch any layout changes
       const retryTimer = setTimeout(() => {
         measureTarget();
-      }, 400);
+      }, 200);
       return () => {
         clearTimeout(timer);
         clearTimeout(retryTimer);
@@ -164,12 +164,12 @@ export const TourGuide: React.FC<TourGuideProps> = ({
       Animated.parallel([
         Animated.timing(fadeAnim, {
           toValue: 0,
-          duration: 200,
+          duration: 100,
           useNativeDriver: true,
         }),
         Animated.timing(scaleAnim, {
-          toValue: 0.9,
-          duration: 200,
+          toValue: 0.95,
+          duration: 100,
           useNativeDriver: true,
         }),
       ]).start(() => {
@@ -177,13 +177,13 @@ export const TourGuide: React.FC<TourGuideProps> = ({
         Animated.parallel([
           Animated.timing(fadeAnim, {
             toValue: 1,
-            duration: 300,
+            duration: 150,
             useNativeDriver: true,
           }),
           Animated.spring(scaleAnim, {
             toValue: 1,
-            friction: 8,
-            tension: 40,
+            friction: 6,
+            tension: 60,
             useNativeDriver: true,
           }),
         ]).start();
@@ -196,12 +196,12 @@ export const TourGuide: React.FC<TourGuideProps> = ({
       Animated.parallel([
         Animated.timing(fadeAnim, {
           toValue: 0,
-          duration: 200,
+          duration: 100,
           useNativeDriver: true,
         }),
         Animated.timing(scaleAnim, {
-          toValue: 0.9,
-          duration: 200,
+          toValue: 0.95,
+          duration: 100,
           useNativeDriver: true,
         }),
       ]).start(() => {
@@ -209,13 +209,13 @@ export const TourGuide: React.FC<TourGuideProps> = ({
         Animated.parallel([
           Animated.timing(fadeAnim, {
             toValue: 1,
-            duration: 300,
+            duration: 150,
             useNativeDriver: true,
           }),
           Animated.spring(scaleAnim, {
             toValue: 1,
-            friction: 8,
-            tension: 40,
+            friction: 6,
+            tension: 60,
             useNativeDriver: true,
           }),
         ]).start();
@@ -227,12 +227,12 @@ export const TourGuide: React.FC<TourGuideProps> = ({
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 0,
-        duration: 300,
+        duration: 150,
         useNativeDriver: true,
       }),
       Animated.timing(scaleAnim, {
-        toValue: 0.9,
-        duration: 300,
+        toValue: 0.95,
+        duration: 150,
         useNativeDriver: true,
       }),
     ]).start(() => {
@@ -244,12 +244,12 @@ export const TourGuide: React.FC<TourGuideProps> = ({
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 0,
-        duration: 300,
+        duration: 150,
         useNativeDriver: true,
       }),
       Animated.timing(scaleAnim, {
-        toValue: 0.9,
-        duration: 300,
+        toValue: 0.95,
+        duration: 150,
         useNativeDriver: true,
       }),
     ]).start(() => {
@@ -417,7 +417,7 @@ export const TourGuide: React.FC<TourGuideProps> = ({
             <View style={styles.tooltipHeader}>
               <View style={styles.stepIndicator}>
                 <Text style={styles.stepIndicatorText}>
-                  {currentStep + 1} / {steps.length}
+                  {currentStep + 1}/{steps.length}
                 </Text>
               </View>
               <TouchableOpacity
@@ -425,7 +425,7 @@ export const TourGuide: React.FC<TourGuideProps> = ({
                 style={styles.closeButton}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <X color="#6B7280" size={20} />
+                <X color="#515151" size={20} />
               </TouchableOpacity>
             </View>
 
@@ -440,7 +440,6 @@ export const TourGuide: React.FC<TourGuideProps> = ({
                   onPress={handlePrevious}
                   style={styles.navButton}
                 >
-                  <ChevronLeft color="#166534" size={20} />
                   <Text style={styles.navButtonText}>Previous</Text>
                 </TouchableOpacity>
               )}
@@ -450,17 +449,14 @@ export const TourGuide: React.FC<TourGuideProps> = ({
                 activeOpacity={0.9}
               >
                 <LinearGradient
-                  colors={['#15803d', '#166534', '#14532d']}
+                  colors={['#083B30', '#FFC508']}
                   start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
+                  end={{ x: 1.8, y: 1.8 }}
                   style={styles.nextButton}
                 >
                   <Text style={styles.nextButtonText}>
                     {isLastStep ? 'Got it!' : 'Next'}
                   </Text>
-                  {!isLastStep && (
-                    <ChevronRight color="#FFFFFF" size={20} />
-                  )}
                 </LinearGradient>
               </TouchableOpacity>
             </View>

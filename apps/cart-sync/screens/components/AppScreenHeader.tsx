@@ -320,8 +320,6 @@ export type AppScreenHeaderProps = {
   headerBgSource?: ImageSourcePropType;
   /** Hide the green/yellow/green accent strip under the band. */
   hideAccentStrip?: boolean;
-  /** Reverse the background image/gradient direction (bottom to top). */
-  reverseGradient?: boolean;
 };
 
 /**
@@ -342,7 +340,6 @@ export function AppScreenHeader({
   backChevronSource = ASSETS.backChevron,
   headerBgSource = ASSETS.headerBg,
   hideAccentStrip,
-  reverseGradient,
 }: AppScreenHeaderProps) {
   const navigation = useNavigation();
   const { width: screenW } = useWindowDimensions();
@@ -363,11 +360,7 @@ export function AppScreenHeader({
       <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
         <Image
           source={headerBgSource}
-          style={[
-            styles.headerBgImage,
-            { width: screenW, height: headerBlockH },
-            reverseGradient ? { transform: [{ rotate: '180deg' }] } : null,
-          ]}
+          style={[styles.headerBgImage, { width: screenW, height: headerBlockH }]}
           resizeMode="cover"
           accessibilityIgnoresInvertColors
         />

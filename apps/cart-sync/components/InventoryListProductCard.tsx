@@ -5,6 +5,7 @@ import { formatInventoryProductName } from '../utils/inventoryUiProduct';
 import { InvDotInStockIcon, InvDotLowStockIcon } from '../screens/Inventory/inventorySvgAssets';
 import { InventoryProductCardActionRow } from '../screens/Inventory/InventoryProductCardActionRow';
 import { invListCardSurfaceStyle, invListU as invU } from '../screens/Inventory/inventoryListCardShared';
+import ProductFallbackIcon from '../assets/images/inventory/product-fallback.svg';
 
 const INV = {
   primaryText: '#070606',
@@ -75,23 +76,15 @@ function InventoryListProductCardInner({
                 resizeMode="cover"
               />
             ) : (
-              <Image
-                source={INV_ASSETS.productThumb}
-                style={{
-                  width: invU(46.685, sx),
-                  height: invU(46.685, sx),
-                  borderRadius: invU(6, sx),
-                }}
-                resizeMode="cover"
-              />
+              <ProductFallbackIcon width={invU(46.685, sx)} height={invU(46.685, sx)} />
             )}
           </View>
           <View style={{ flex: 1, marginLeft: invU(10, sx), justifyContent: 'center', minWidth: 0 }}>
             <Text
               style={{
                 fontFamily: 'Parkinsans_500Medium',
-                fontSize: invU(14, sx),
-                lineHeight: invU(20, sx),
+                fontSize: invU(12, sx),
+                lineHeight: invU(18, sx),
                 color: INV.primaryText,
                 textTransform: 'capitalize',
               }}

@@ -21,6 +21,7 @@ import {
   MODAL_SHEET_INNER_PAD_PT,
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 
 /** Figma: Quick Stock Update sheet — frame 101:8528 (node 101-8528). */
 
@@ -224,15 +225,7 @@ export default function QuickStockUpdateModal({
                       resizeMode="cover"
                     />
                   ) : (
-                    <Image
-                      source={ASSETS.productThumb}
-                      style={{
-                        width: u(47, sx),
-                        height: u(47, sx),
-                        borderRadius: u(7, sx),
-                      }}
-                      resizeMode="cover"
-                    />
+                    <ProductFallbackIcon width={u(47, sx)} height={u(47, sx)} />
                   )}
                 </View>
                 <View

@@ -18,7 +18,7 @@ export default function HeaderBottomAccentStrip({ width, sx }: Props) {
       locations={[0, 0.49, 1]}
       start={{ x: 0, y: 0.5 }}
       end={{ x: 1, y: 0.5 }}
-      style={{ width, height: u(1.5, sx) }}
+      style={{ width, height: u(3, sx) }}
     />
   );
 }

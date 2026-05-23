@@ -125,6 +125,7 @@ import {
   InvDotLowStockIcon,
   InvSearchIcon,
 } from './inventorySvgAssets';
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { InventoryProductCardActionRow } from './InventoryProductCardActionRow';
 import { invListCardSurfaceStyle, invListU } from './inventoryListCardShared';
 import {
@@ -2900,7 +2901,7 @@ const InventoryManagement = () => {
                     alignItems: 'center',
                     backgroundColor: '#ffffff',
                     borderWidth: 1,
-                    borderColor: 'rgba(8, 59, 48, 0.15)',
+                    borderColor: 'rgba(255,255,255,0.18)',
                     width: invSearchW,
                     height: invSearchH,
                     borderRadius: invU(10, invSx),
@@ -2992,11 +2993,10 @@ const InventoryManagement = () => {
                 titleRightIcon={helpIcon}
                 titleRowRight={titleRight}
                 extras={searchExtras}
-                extraBandHeightPt={Math.round(FIGMA_INV_HEADER_H - 152) - 10}
-                bottomPadPt={10}
+                extraBandHeightPt={Math.round(FIGMA_INV_HEADER_H - 152)}
+                bottomPadPt={FIGMA_INV_HEADER_BOTTOM_PAD}
                 headerBgSource={INV_ASSETS.headerBgShared}
                 backChevronSource={INV_ASSETS.backChevron}
-                reverseGradient={true}
               />
             );
           })()}
@@ -3244,7 +3244,9 @@ const InventoryManagement = () => {
                                   resizeMode="cover"
                                   accessibilityIgnoresInvertColors
                                 />
-                              ) : null}
+                              ) : (
+                                <ProductFallbackIcon width={invTileImageInset} height={invTileImageInset} />
+                              )}
                             </View>
                             <Pressable
                               style={{ position: 'absolute', top: invU(6, invSx), right: invU(6, invSx), zIndex: 2, padding: 2 }}
@@ -3432,7 +3434,9 @@ const InventoryManagement = () => {
                                 }}
                                 resizeMode="cover"
                               />
-                            ) : null}
+                            ) : (
+                              <ProductFallbackIcon width={invU(46.685, invSx)} height={invU(46.685, invSx)} />
+                            )}
                           </View>
                           <View style={{ flex: 1, marginLeft: invU(10, invSx), justifyContent: 'center', minWidth: 0 }}>
                             <Text

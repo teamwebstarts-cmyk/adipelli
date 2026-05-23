@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { FIGMA_PRIMARY_BTN_GRADIENT } from '../../constants/figmaPrimaryButtonGradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -259,15 +260,7 @@ export default function SelfCartView({
                 resizeMode="cover"
               />
             ) : (
-              <Image
-                source={ASSETS.productThumb}
-                style={{
-                  width: u(46.685, sx),
-                  height: u(46.685, sx),
-                  borderRadius: u(6, sx),
-                }}
-                resizeMode="cover"
-              />
+              <ProductFallbackIcon width={u(46.685, sx)} height={u(46.685, sx)} />
             )}
           </View>
           <View style={[styles.cardTextCol, { marginLeft: u(10, sx), marginRight: u(8, sx) }]}>
@@ -378,16 +371,20 @@ export default function SelfCartView({
                   justifyContent: 'center',
                 }}
               >
-                <Image
-                  source={row.imageUri ? { uri: row.imageUri } : ASSETS.productThumb}
-                  style={{
-                    width: tileImageInset,
-                    height: tileImageInset,
-                    borderRadius: u(8, sx),
-                  }}
-                  resizeMode="cover"
-                  accessibilityIgnoresInvertColors
-                />
+                {row.imageUri ? (
+                  <Image
+                    source={{ uri: row.imageUri }}
+                    style={{
+                      width: tileImageInset,
+                      height: tileImageInset,
+                      borderRadius: u(8, sx),
+                    }}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                ) : (
+                  <ProductFallbackIcon width={tileImageInset} height={tileImageInset} />
+                )}
               </View>
             </View>
           </View>

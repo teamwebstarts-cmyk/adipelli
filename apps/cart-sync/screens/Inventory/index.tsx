@@ -99,6 +99,7 @@ import { ModalDimmedBackdrop } from '../../components/ModalDimmedBackdrop';
 import { cartEvents } from '../../utils/cartEvents';
 import { CartItemStatus } from '@adipeli/shared-types/src/cart';
 import QuickAddModal from './QuickAddModal';
+import QuickAddCategoryPickModal from './QuickAddCategoryPickModal';
 import { ProductStockInput } from './ProductStockInput';
 import FilterProductsModal from './FilterProductsModal';
 import { InventoryListEmptyState } from './InventoryListEmptyState';
@@ -3464,10 +3465,9 @@ const InventoryManagement = () => {
           />
 
           {/* Category product list — bottom sheet Modal (same pattern as Quick Add) */}
-          <Modal
+          <QuickAddCategoryPickModal
             visible={categoryProductsVisible}
-            transparent
-            animationType="slide"
+            categoryTitle={selectedCategoryForView}
             onRequestClose={() => {
               setCategoryProductsSearchQuery('');
               setCategoryProductsVisible(false);
@@ -3475,245 +3475,30 @@ const InventoryManagement = () => {
               setSelectedProducts(new Set());
               setAutoPopulateVisible(true);
             }}
-            statusBarTranslucent
-          >
-            <View style={styles.categoryProductsModalRoot}>
-              <Pressable
-                style={styles.categoryProductsBackdrop}
-                accessibilityLabel="Dismiss category products"
-                onPress={() => {
-                  setCategoryProductsSearchQuery('');
-                  setCategoryProductsVisible(false);
-                  setProductStockInputs({});
-                  setSelectedProducts(new Set());
-                  setAutoPopulateVisible(true);
-                }}
-              />
-              <View
-                style={[
-                  styles.categoryProductsSheet,
-                  { height: categoryProductsSheetH, paddingBottom: insets.bottom },
-                ]}
-              >
-                <View style={styles.categoryProductsModalContent}>
-                  <View style={styles.modalHeaderOptimized}>
-                    <TouchableOpacity
-                      onPress={() => {
-                        setCategoryProductsSearchQuery('');
-                        setCategoryProductsVisible(false);
-                        setProductStockInputs({});
-                        setSelectedProducts(new Set());
-                        // Reopen category modal when going back
-                        setAutoPopulateVisible(true);
-                      }}
-                      style={styles.modalHeaderActionButton}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    >
-                      <ChevronLeft color="#6B7280" size={22} />
-                    </TouchableOpacity>
-
-                    <View style={styles.modalHeaderCenter}>
-                      <View style={styles.modalHeaderText}>
-                        <Text style={styles.modalTitle} numberOfLines={1}>{selectedCategoryForView}</Text>
-                        <Text style={styles.modalSubtitle}>
-                          {selectedProducts.size > 0
-                            ? `${selectedProducts.size} selected • ${(getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length)} products`
-                            : `${getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length} products • Select to add`
-                          }
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.modalHeaderRight}>
-                      <TouchableOpacity
-                        onPress={() => {
-                          Alert.alert(
-                            'Category Details',
-                            `Category: ${selectedCategoryForView}\n\nTotal Products: ${categoryProducts.length}\nSelected: ${selectedProducts.size}\n\nSelect products and set quantities to add them to your inventory.`,
-                            [{ text: 'OK' }]
-                          );
-                        }}
-                        style={styles.modalHeaderActionButton}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      >
-                        <Info color="#166534" size={20} />
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        onPress={() => {
-                          setCategoryProductsSearchQuery('');
-                          setCategoryProductsVisible(false);
-                          setProductStockInputs({});
-                          setSelectedProducts(new Set());
-                          // Close all modals when using X button
-                          setAutoPopulateVisible(false);
-                        }}
-                        style={styles.modalHeaderActionButton}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      >
-                        <X color="#6B7280" size={22} />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
-                  {categoryProducts.length > 0 && (
-                    <View style={styles.quickAddSearchWrapper}>
-                      <View style={styles.quickAddSearchContainer}>
-                        <Search color="#6B7280" size={20} />
-                        <TextInput
-                          style={styles.quickAddSearchInput}
-                          placeholder="Search products in this category..."
-                          placeholderTextColor="#9CA3AF"
-                          value={categoryProductsSearchQuery}
-                          onChangeText={setCategoryProductsSearchQuery}
-                          autoCorrect={false}
-                          autoCapitalize="none"
-                          returnKeyType="search"
-                          underlineColorAndroid="transparent"
-                        />
-                        {categoryProductsSearchQuery.length > 0 && (
-                          <TouchableOpacity
-                            onPress={() => setCategoryProductsSearchQuery('')}
-                            style={styles.quickAddSearchClear}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          >
-                            <X color="#6B7280" size={18} />
-                          </TouchableOpacity>
-                        )}
-                      </View>
-                    </View>
-                  )}
-
-                  <View style={styles.quickAddModalScrollWrapper}>
-                    {isLoadingCategoryProducts ? (
-                      <View style={[styles.loadingContainer, { minHeight: 200, paddingVertical: 40 }]}>
-                        <ActivityIndicator size="large" color="#166534" />
-                        <Text style={styles.loadingText}>Loading products...</Text>
-                      </View>
-                    ) : categoryProducts.length === 0 ? (
-                      <View style={[styles.emptyState, { minHeight: 200, paddingVertical: 40 }]}>
-                        <Package color="#9CA3AF" size={64} strokeWidth={1.5} />
-                        <Text style={styles.emptyStateTitle}>No Products Found</Text>
-                        <Text style={styles.emptyStateSubtitle}>
-                          No products available in this category.
-                        </Text>
-                      </View>
-                    ) : filteredCategoryProducts.length === 0 ? (
-                      <View style={[styles.emptyState, { minHeight: 160, paddingVertical: 24 }]}>
-                        <Search color="#9CA3AF" size={48} strokeWidth={1.5} />
-                        <Text style={styles.emptyStateTitle}>No matches</Text>
-                        <Text style={styles.emptyStateSubtitle}>
-                          No products match "{categoryProductsSearchQuery.trim()}". Try a different search.
-                        </Text>
-                        <TouchableOpacity
-                          style={[styles.emptyStateButton, { marginTop: 12 }]}
-                          onPress={() => setCategoryProductsSearchQuery('')}
-                        >
-                          <Text style={styles.emptyStateButtonText}>Clear search</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <View style={{ flex: 1, minHeight: 0, backgroundColor: '#FFFFFF' }}>
-                        {/* Select All Button */}
-                        <View style={styles.selectAllContainer}>
-                          <TouchableOpacity
-                            style={styles.selectAllButton}
-                            onPress={handleSelectAllInCategory}
-                            disabled={isSelectingAllInCategory}
-                            activeOpacity={0.7}
-                          >
-                            {isSelectingAllInCategory ? (
-                              <ActivityIndicator size="small" color="#166534" />
-                            ) : (
-                              <Text style={styles.selectAllButtonText}>
-                                {filteredCategoryProducts.every(p => selectedProducts.has(p._id as string))
-                                  ? 'Deselect All'
-                                  : 'Select All'}
-                              </Text>
-                            )}
-                          </TouchableOpacity>
-                        </View>
-                        <FlatList
-                          data={filteredCategoryProducts}
-                          keyExtractor={(item, index) => {
-                            const id = (item as any)._id ?? (item as any).id;
-                            return id ? String(id) : `cat-product-${index}`;
-                          }}
-                          renderItem={({ item: product }) => {
-                            const productId = product._id as string;
-                            const isSelected = selectedProducts.has(productId);
-                            const stockValue = productStockInputs[productId] || (isSelected ? '1' : '');
-                            return (
-                              <ProductStockInput
-                                product={product}
-                                productId={productId}
-                                stockValue={stockValue}
-                                isLoading={isLoading}
-                                isSelected={isSelected}
-                                onStockChange={(value) => handleCategoryProductStockChange(productId, value)}
-                                onToggleSelect={() => handleCategoryProductToggleSelect(productId)}
-                              />
-                            );
-                          }}
-                          style={{ flex: 1 }}
-                          contentContainerStyle={{ paddingTop: 20, paddingBottom: 20 }}
-                          showsVerticalScrollIndicator={true}
-                          keyboardShouldPersistTaps="handled"
-                          keyboardDismissMode="on-drag"
-                          initialNumToRender={12}
-                          maxToRenderPerBatch={16}
-                          updateCellsBatchingPeriod={50}
-                          windowSize={8}
-                          removeClippedSubviews={false}
-                          onEndReached={handleLoadMoreCategoryProducts}
-                          onEndReachedThreshold={0.4}
-                          ListFooterComponent={
-                            isLoadingMoreCategoryProducts ? (
-                              <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                                <ActivityIndicator size="small" color="#166534" />
-                              </View>
-                            ) : null
-                          }
-                        />
-
-                        <View style={[styles.modalActions, styles.categoryProductsFooter]}>
-                          <TouchableOpacity
-                            style={styles.cancelButton}
-                            onPress={() => {
-                              setCategoryProductsVisible(false);
-                              setProductStockInputs({});
-                              setSelectedProducts(new Set());
-                              // Reopen category modal when canceling
-                              setAutoPopulateVisible(true);
-                            }}
-                          >
-                            <Text style={styles.cancelButtonText}>Cancel</Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={[
-                              styles.applyButton,
-                              (selectedProducts.size === 0 || isAddingProductsToInventory) && { opacity: 0.6 }
-                            ]}
-                            onPress={handleAddProductsToInventory}
-                            disabled={selectedProducts.size === 0 || isAddingProductsToInventory}
-                          >
-                            {isAddingProductsToInventory ? (
-                              <ActivityIndicator size="small" color="#FFFFFF" />
-                            ) : (
-                              <PackagePlus color="#FFFFFF" size={20} />
-                            )}
-                            <Text style={styles.applyButtonText}>
-                              {isAddingProductsToInventory ? 'Adding to Inventory...' : 'Add to Inventory'}
-                            </Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              </View>
-            </View>
-          </Modal>
+            products={filteredCategoryProducts}
+            searchQuery={categoryProductsSearchQuery}
+            onSearchChange={setCategoryProductsSearchQuery}
+            selectedProductIds={selectedProducts}
+            stockInputs={productStockInputs}
+            onStockChange={(productId, value) => handleCategoryProductStockChange(productId, value)}
+            onToggleSelect={(productId) => handleCategoryProductToggleSelect(productId)}
+            onSelectAll={handleSelectAllInCategory}
+            isSelectingAll={isSelectingAllInCategory}
+            isLoading={isLoadingCategoryProducts}
+            isLoadingMore={isLoadingMoreCategoryProducts}
+            isAdding={isAddingProductsToInventory}
+            onLoadMore={handleLoadMoreCategoryProducts}
+            onAddToInventory={handleAddProductsToInventory}
+            selectedCount={selectedProducts.size}
+            totalProductsLabel={`${getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length} products`}
+            onShowTour={() => {
+              Alert.alert(
+                'Category Details',
+                `Category: ${selectedCategoryForView}\n\nTotal Products: ${categoryProducts.length}\nSelected: ${selectedProducts.size}\n\nSelect products and set quantities to add them to your inventory.`,
+                [{ text: 'OK' }]
+              );
+            }}
+          />
 
           <FilterProductsModal
             visible={filterVisible}

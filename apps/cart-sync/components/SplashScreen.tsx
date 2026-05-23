@@ -29,7 +29,7 @@ const HOME_PILL_TOP_FROM_BAND = 905.45654296875 - 890.61865234375;
 export default function SplashScreen() {
   const { width, height } = useWindowDimensions();
 
-  const scale = Math.min(width / FIGMA_W, height / FIGMA_H);
+  const scale = Math.max(width / FIGMA_W, height / FIGMA_H);
   const canvasW = FIGMA_W * scale;
   const canvasH = FIGMA_H * scale;
   const originX = (width - canvasW) / 2;

@@ -68,7 +68,7 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "pan",
-      "versionCode": 7,
+      "versionCode": 8,
       "notification": {
         "icon": "./assets/link-stores-notif-white.png",
         "color": "#166534"

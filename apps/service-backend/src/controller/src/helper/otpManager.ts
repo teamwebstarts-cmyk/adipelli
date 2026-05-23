@@ -151,21 +151,29 @@ export class OTPManager {
     }
 
     if (!latestOTPKey) {
-      throw new Exception('OTP expired or not found', Exception.Type.NotFound);
+      throw new Exception('OTP expired or not found', Exception.Type.AuthFailed);
     }
 
     const otpData = this.otpStore.get(latestOTPKey)!;
     if (otpData.attempts >= this.MAX_ATTEMPTS) {
       this.otpStore.delete(latestOTPKey);
-      throw new Exception('Maximum OTP attempts exceeded');
+      throw new Exception('Maximum OTP attempts exceeded', Exception.Type.AuthFailed);
     }
-    otpData.attempts++;
-    this.otpStore.set(latestOTPKey, otpData);
+
     const isValid = otpData.otp === inputOTP;
-    if (isValid && consumeOnSuccess) {
+    if (!isValid) {
+      otpData.attempts++;
+      this.otpStore.set(latestOTPKey, otpData);
+      if (otpData.attempts >= this.MAX_ATTEMPTS) {
+        this.otpStore.delete(latestOTPKey);
+      }
+      return false;
+    }
+
+    if (consumeOnSuccess) {
       this.otpStore.delete(latestOTPKey);
     }
-    return isValid;
+    return true;
   }
 
   /**

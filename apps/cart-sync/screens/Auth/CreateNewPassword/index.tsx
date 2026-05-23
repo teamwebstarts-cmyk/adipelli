@@ -74,10 +74,16 @@ export default function CreateNewPassword() {
       const serverMsg = err?.response?.data?.message;
       let msg = serverMsg || err?.message || "Failed to reset password";
 
-      if (status === 403 || (serverMsg && /invalid otp/i.test(serverMsg))) {
+      if (
+        status === 403 ||
+        (serverMsg &&
+          /invalid otp|otp expired|otp not found|maximum otp attempts/i.test(serverMsg))
+      ) {
         msg = "The OTP you entered is incorrect or has expired. Please go back and try again.";
-      } else if (status === 404) {
+      } else if (status === 404 && serverMsg && /account found/i.test(serverMsg)) {
         msg = "No account found with this email. Please start over from forgot password.";
+      } else if (status === 404) {
+        msg = serverMsg || "Reset session expired. Please start over from forgot password.";
       } else if (status === 429) {
         msg = "Too many attempts. Please wait a moment before trying again.";
       }

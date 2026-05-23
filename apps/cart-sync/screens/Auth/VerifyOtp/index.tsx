@@ -35,6 +35,7 @@ export default function VerifyOtp() {
   const route = useRoute<VerifyOtpRouteProp>();
   const feedback = useFeedback();
   const submittingRef = useRef(false);
+  const verifiedRef = useRef(false);
   const { width: screenW } = useWindowDimensions();
   const sx = screenW / FIGMA_W;
 
@@ -62,7 +63,7 @@ export default function VerifyOtp() {
         feedback.error("Email is required");
         return;
       }
-      if (submittingRef.current) {
+      if (submittingRef.current || verifiedRef.current) {
         return;
       }
       submittingRef.current = true;
@@ -73,6 +74,7 @@ export default function VerifyOtp() {
           username: email,
           otp: otpString,
         });
+        verifiedRef.current = true;
         Keyboard.dismiss();
         navigation.navigate("create-new-password", { email, otp: otpString });
       } catch (err: any) {
@@ -80,9 +82,13 @@ export default function VerifyOtp() {
         const serverMsg = err?.response?.data?.message;
         let msg = serverMsg || "Invalid or expired code. Please try again.";
 
-        if (status === 403 || (serverMsg && /invalid otp/i.test(serverMsg))) {
+        if (
+          status === 403 ||
+          (serverMsg &&
+            /invalid otp|otp expired|otp not found|maximum otp attempts/i.test(serverMsg))
+        ) {
           msg = "The OTP you entered is incorrect. Please check and try again.";
-        } else if (status === 404) {
+        } else if (status === 404 && serverMsg && /account found/i.test(serverMsg)) {
           msg = "No account found with this email. Please go back and try again.";
         } else if (status === 429) {
           msg = "Too many attempts. Please wait a moment before trying again.";
@@ -101,7 +107,7 @@ export default function VerifyOtp() {
 
   useEffect(() => {
     const code = otp.join("").replace(/\D/g, "");
-    if (code.length !== OTP_LENGTH || isVerifying) {
+    if (code.length !== OTP_LENGTH || isVerifying || verifiedRef.current) {
       return;
     }
     const t = setTimeout(() => {

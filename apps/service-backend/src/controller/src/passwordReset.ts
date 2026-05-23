@@ -116,8 +116,13 @@ const resetPassword = async (req: Request) => {
     throw new Exception('No account found with this email', Exception.Type.NotFound);
   }
 
-  // Validate OTP (keyed by email)
-  const isValidOTP = await otpManager.validateOTP(normalizedEmail, otp);
+  const otpCode = String(otp).replace(/\D/g, '').trim();
+  if (otpCode.length !== 6) {
+    throw new Exception('OTP must be 6 digits', Exception.Type.InvalidParam);
+  }
+
+  // Validate OTP (keyed by email); consumes OTP on success
+  const isValidOTP = await otpManager.validateOTP(normalizedEmail, otpCode);
   
   if (!isValidOTP) {
     const remainingAttempts = otpManager.getRemainingAttempts(normalizedEmail);

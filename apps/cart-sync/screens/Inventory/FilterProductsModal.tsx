@@ -279,7 +279,7 @@ export default function FilterProductsModal({
                 ...(scrollBody && scrollSheetH != null ? { height: scrollSheetH } : null),
                 borderTopLeftRadius: u(20, sx),
                 borderTopRightRadius: u(20, sx),
-                paddingBottom: insets.bottom,
+                paddingBottom: insets.bottom + u(16, sx),
               },
             ]}
           >

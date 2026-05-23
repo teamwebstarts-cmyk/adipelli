@@ -2900,7 +2900,7 @@ const InventoryManagement = () => {
                     alignItems: 'center',
                     backgroundColor: '#ffffff',
                     borderWidth: 1,
-                    borderColor: 'rgba(255,255,255,0.18)',
+                    borderColor: 'rgba(8, 59, 48, 0.15)',
                     width: invSearchW,
                     height: invSearchH,
                     borderRadius: invU(10, invSx),
@@ -2992,10 +2992,11 @@ const InventoryManagement = () => {
                 titleRightIcon={helpIcon}
                 titleRowRight={titleRight}
                 extras={searchExtras}
-                extraBandHeightPt={Math.round(FIGMA_INV_HEADER_H - 152)}
-                bottomPadPt={FIGMA_INV_HEADER_BOTTOM_PAD}
+                extraBandHeightPt={Math.round(FIGMA_INV_HEADER_H - 152) - 10}
+                bottomPadPt={10}
                 headerBgSource={INV_ASSETS.headerBgShared}
                 backChevronSource={INV_ASSETS.backChevron}
+                reverseGradient={true}
               />
             );
           })()}

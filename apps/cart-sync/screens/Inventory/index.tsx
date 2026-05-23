@@ -2842,22 +2842,7 @@ const InventoryManagement = () => {
           {/* ── Header ── */}
           {(() => {
             const titleRight = (
-              <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: invU(10, invSx) }}>
-                <View style={{ marginRight: invU(4, invSx), justifyContent: 'center' }}>
-                  <Pressable
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show tour guide again"
-                    onPress={() => setShowTourGuide(true)}
-                  >
-                    <Image
-                      source={INV_ASSETS.iconHelpComposite}
-                      style={{ width: invU(19.307, invSx), height: invU(19.307, invSx) }}
-                      resizeMode="contain"
-                      accessibilityIgnoresInvertColors
-                    />
-                  </Pressable>
-                </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
                 <View ref={headerQuickAddRef} collapsable={false}>
                   <Pressable
                     accessibilityRole="button"
@@ -2886,6 +2871,24 @@ const InventoryManagement = () => {
                     </Text>
                   </Pressable>
                 </View>
+              </View>
+            );
+
+            const helpIcon = (
+              <View style={{ marginLeft: invU(8, invSx), justifyContent: 'center' }}>
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Show tour guide again"
+                  onPress={() => setShowTourGuide(true)}
+                >
+                  <Image
+                    source={INV_ASSETS.iconHelpComposite}
+                    style={{ width: invU(19.307, invSx), height: invU(19.307, invSx) }}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
               </View>
             );
 
@@ -2986,6 +2989,7 @@ const InventoryManagement = () => {
                     navigation.goBack();
                   }
                 }}
+                titleRightIcon={helpIcon}
                 titleRowRight={titleRight}
                 extras={searchExtras}
                 extraBandHeightPt={Math.round(FIGMA_INV_HEADER_H - 152)}

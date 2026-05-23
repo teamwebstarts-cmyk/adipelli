@@ -2,9 +2,10 @@ import React from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Zap } from 'lucide-react-native';
 
-import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
+import { LinearGradient } from 'expo-linear-gradient';
+
 import InventoryEmptyIcon from '../../assets/images/inventory empty/inventory empty scree icon.svg';
-import InventoryPlusGreenIcon from '../../assets/images/inventory/icon-plus-green.svg';
+import { FigmaEmptyBoxIcon } from '../../components/FigmaEmptyBoxIcon';
 
 const INV_GREEN = '#083b30';
 const INV_MUTED = '#9f9e9e';
@@ -50,18 +51,21 @@ export function InventoryListEmptyState({
       style={({ pressed }) => [
         styles.primaryBtn,
         {
-          flex: isFiltered ? undefined : 1,
-          width: isFiltered ? '100%' : undefined,
-          maxWidth: maxW,
-          minHeight: u(55, sx),
+          width: 220,
+          height: 50,
           borderRadius: u(10, sx),
           opacity: pressed ? 0.92 : 1,
         },
       ]}
     >
-      <FigmaPrimaryButtonFill />
+      <LinearGradient
+        colors={['#ffc508', '#083b30']}
+        start={{ x: -0.688, y: -1.703 }}
+        end={{ x: 0.640, y: -0.685 }}
+        style={StyleSheet.absoluteFillObject}
+      />
       <View style={styles.btnInner}>
-        <InventoryPlusGreenIcon width={plusIconSize} height={plusIconSize} />
+        <FigmaEmptyBoxIcon width={plusIconSize} height={plusIconSize} />
         <Text
           style={[
             styles.primaryBtnLabel,
@@ -76,9 +80,7 @@ export function InventoryListEmptyState({
   );
 
   const title = 'No Products Found';
-  const subtitle = isFiltered
-    ? 'Try adjusting your filters or search query'
-    : 'Get started by adding your first product to inventory';
+  const subtitle = 'Get started by adding your first product to inventory';
 
   return (
     <View
@@ -97,10 +99,10 @@ export function InventoryListEmptyState({
         style={[
           styles.title,
           {
-            fontSize: u(24, sx),
-            lineHeight: u(32, sx),
+            fontSize: u(22, sx),
+            lineHeight: u(33, sx),
             marginTop: u(24, sx),
-            maxWidth: maxW,
+            maxWidth: u(248, sx),
           },
         ]}
         {...androidNoFontPadding}
@@ -108,51 +110,29 @@ export function InventoryListEmptyState({
         {title}
       </Text>
 
-      <Text
-        style={[
-          styles.subtitle,
-          {
-            fontSize: u(16, sx),
-            lineHeight: u(24, sx),
-            marginTop: u(8, sx),
-            marginBottom: u(32, sx),
-            maxWidth: maxW,
-          },
-        ]}
-        {...androidNoFontPadding}
-      >
-        {subtitle}
-      </Text>
-
-      {isFiltered ? (
-        addProductButton
+      {subtitle ? (
+        <Text
+          style={[
+            styles.subtitle,
+            {
+              fontSize: u(15, sx),
+              lineHeight: u(20, sx),
+              marginTop: u(8, sx),
+              marginBottom: u(32, sx),
+              maxWidth: u(286, sx),
+            },
+          ]}
+          {...androidNoFontPadding}
+        >
+          {subtitle}
+        </Text>
       ) : (
-        <View style={[styles.actionRow, { maxWidth: maxW, gap: u(12, sx) }]}>
-          {addProductButton}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Quick add"
-            onPress={onQuickAdd}
-            style={({ pressed }) => [
-              styles.outlineBtn,
-              {
-                flex: 1,
-                minHeight: u(55, sx),
-                borderRadius: u(10, sx),
-                opacity: pressed ? 0.9 : 1,
-              },
-            ]}
-          >
-            <View style={styles.btnInner}>
-              <Zap color={INV_GREEN} size={u(20, sx)} strokeWidth={2.5} />
-              <Text style={[styles.outlineBtnLabel, { fontSize: u(14, sx) }]} {...androidNoFontPadding}>
-                QUICK ADD
-              </Text>
-            </View>
-          </Pressable>
-        </View>
+        <View style={{ height: u(32, sx) }} />
       )}
+
+      <View style={{ alignItems: 'center', width: '100%' }}>
+        {addProductButton}
+      </View>
     </View>
   );
 }
@@ -165,14 +145,14 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   title: {
-    fontFamily: 'Parkinsans_700Bold',
+    fontFamily: 'Parkinsans_600SemiBold',
     color: INV_TITLE,
     textAlign: 'center',
     textTransform: 'capitalize',
   },
   subtitle: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: INV_MUTED,
+    fontFamily: 'Inter_400Regular',
+    color: '#5a5a5a',
     textAlign: 'center',
   },
   actionRow: {

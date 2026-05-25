@@ -14,6 +14,8 @@ export interface AuthInfo {
   user: IUser | null;
   store: IStore | null;
   isLoading: boolean;
+  /** True after the first post-login / session-restore auth+store fetch completes. */
+  isAuthReady: boolean;
   error: string | null;
   /** Refresh user and store. Use silent: true to avoid showing loading (e.g. after profile email change). */
   refreshAuthInfo: (options?: { silent?: boolean }) => Promise<void>;
@@ -25,7 +27,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { isLoggedIn } = useSession();
   const [user, setUser] = useState<IUser | null>(null);
   const [store, setStore] = useState<IStore | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  /** False by default — never block AppTabs; refreshAuthInfo can opt into loading UI. */
+  const [isLoading, setIsLoading] = useState(false);
+  const [isAuthReady, setIsAuthReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastAppStateRef = useRef<AppStateStatus>('active');
@@ -92,15 +96,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await loadAuthInfo(!silent, true);
   }, [loadAuthInfo]);
 
-  // Load auth when session says we're logged in (including right after login)
+  // Load auth when session says we're logged in — hydrate user from storage first for instant UI
   useEffect(() => {
     if (isLoggedIn === true) {
-      loadAuthInfo();
-    } else if (isLoggedIn === false) {
+      let cancelled = false;
+      setIsAuthReady(false);
+      (async () => {
+        try {
+          const cachedUser = await session.getUser();
+          if (cancelled) return;
+          if (cachedUser) {
+            setUser(cachedUser);
+          }
+          await loadAuthInfo(false, false);
+        } catch (err) {
+          console.warn('[AuthContext] Background auth load failed:', err);
+        } finally {
+          if (!cancelled) setIsAuthReady(true);
+        }
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }
+    if (isLoggedIn === false) {
       prefetchCache.clear();
       setUser(null);
       setStore(null);
       setIsLoading(false);
+      setIsAuthReady(false);
     }
   }, [isLoggedIn, loadAuthInfo]);
 
@@ -146,10 +170,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       user,
       store,
       isLoading,
+      isAuthReady,
       error,
       refreshAuthInfo,
     }),
-    [user, store, isLoading, error, refreshAuthInfo]
+    [user, store, isLoading, isAuthReady, error, refreshAuthInfo]
   );
 
   return (

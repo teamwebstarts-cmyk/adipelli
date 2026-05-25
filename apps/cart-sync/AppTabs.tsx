@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { useAuth } from "./hooks/useAuth";
 import { runPrefetch } from "./utils/prefetch";
-import { resolvePostLoginTab } from "./utils/postLoginNavigation";
 
 import HomeScreen from "./screens/Dashboard";
 import InventoryScreen from "./screens/Inventory";
@@ -12,30 +11,23 @@ import SettingsScreen from "./screens/Settings";
 import PurchaseHistoryScreen from "./screens/PurchaseHistory";
 import StoreSetupWizard from "./screens/StoreSetup";
 import BottomBar from "./components/BottomBar";
-import { AppSkeleton } from "./components/SkeletonLoader";
 
 const Tab = createBottomTabNavigator();
 
 export default function AppTabs() {
-  const { user, isLoading, store } = useAuth();
+  const { user, store } = useAuth();
   const hasPrefetchedRef = useRef(false);
 
-  // Prefetch Cart + Inventory as soon as auth is ready (data ready before user navigates)
+  // Prefetch Cart + Inventory when store is available (non-blocking; tabs render immediately)
   useEffect(() => {
-    if (isLoading || !user?._id || !store?._id || hasPrefetchedRef.current) return;
+    if (!user?._id || !store?._id || hasPrefetchedRef.current) return;
     hasPrefetchedRef.current = true;
     runPrefetch(store._id, user._id, user.role);
-  }, [isLoading, user?._id, store?._id]);
-
-  if (isLoading) {
-    return <AppSkeleton />;
-  }
-
-  const initialRoute = resolvePostLoginTab(store);
+  }, [user?._id, store?._id, user?.role]);
 
   return (
     <Tab.Navigator
-      initialRouteName={initialRoute}
+      initialRouteName="home"
       {...({ lazy: false } as any)}
       screenOptions={{
         headerShown: false,

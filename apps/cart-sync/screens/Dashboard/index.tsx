@@ -48,7 +48,6 @@ import { useDashboardQuery, dashboardQueryKeys } from '../../hooks/useDashboardQ
 import { useInventoryMarginQuery, inventoryMarginQueryKeys } from '../../hooks/useInventoryMarginQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { useSession } from '../../contexts/SessionContext';
-import { DashboardSkeleton } from '../../components/SkeletonLoader';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { cartEvents } from '../../utils/cartEvents';
@@ -168,7 +167,7 @@ export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
   const queryClient = useQueryClient();
-  const { user, store: authStore, isLoading: authLoading } = useAuth();
+  const { user, store: authStore, isLoading: authLoading, isAuthReady } = useAuth();
   const { isLoggedIn } = useSession();
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -267,7 +266,7 @@ export default function SellerDashboard() {
   // Treat prefetch cache or local state as "has data" so focus from Inventory shows content instantly
   const hasAnyData = hasCachedData || inventoryItems.length > 0 || carts.length > 0;
   // Show skeleton only when we have no data at all and are still loading
-  const isInitialDashboardLoading = !hasAnyData && (authLoading || dashboardQuery.isLoading || !dashboardQuery.isFetched);
+  const isInitialDashboardLoading = !hasAnyData && (dashboardQuery.isLoading || !dashboardQuery.isFetched);
   const showDashboardSectionSkeleton = useInitialSkeleton(isInitialDashboardLoading, hasAnyData);
 
   // --- Dynamic Ad Banners (audience: customers) ---
@@ -434,12 +433,15 @@ export default function SellerDashboard() {
     if (!user) hasShownStoreSetupToastRef.current = false;
   }, [user]);
 
-  // Show "setup your store" toast only when store does not exist at all (not when pending approval)
+  // Toast only after auth+store fetch completes with no store (not while store is still loading)
   useFocusEffect(
     useCallback(() => {
-      if (authLoading || !user) return;
-      const storeNotCreated = !authStore;
-      if (storeNotCreated && !hasShownStoreSetupToastRef.current) {
+      if (!user || !isAuthReady) return;
+      if (authStore) {
+        hasShownStoreSetupToastRef.current = true;
+        return;
+      }
+      if (!hasShownStoreSetupToastRef.current) {
         hasShownStoreSetupToastRef.current = true;
         feedback.showToast({
           message: 'First setup your store. Go to Profile → Manage Store and setup your store to start.',
@@ -447,7 +449,7 @@ export default function SellerDashboard() {
           duration: 7500,
         });
       }
-    }, [authLoading, user, authStore, feedback])
+    }, [user, isAuthReady, authStore, feedback])
   );
 
   useEffect(() => {
@@ -1016,16 +1018,6 @@ export default function SellerDashboard() {
         : formatUsd(marginSummary?.totalInventoryValue ?? 0);
 
 
-  // While auth/session is still loading, show dashboard-shaped skeleton (UI only)
-  if (!user && (authLoading || isLoggedIn === null)) {
-    return (
-      <View style={[styles.container, { backgroundColor: '#ffffff' }]}>
-        <StatusBar barStyle="light-content" backgroundColor="#083b30" />
-        <DashboardSkeleton />
-      </View>
-    );
-  }
-
   // Show error state only when we're sure user is not logged in (session explicitly logged out)
   if (!user && isLoggedIn === false) {
     return (
@@ -1147,8 +1139,8 @@ export default function SellerDashboard() {
     );
   }
 
-  // Use authStore (from AuthContext) for this check — local `store` state starts null and causes a flash
-  if (user && !authStore && !authLoading) {
+  // Only after auth+store fetch completes — avoids flashing setup while store loads in background
+  if (user && !authStore && isAuthReady) {
     return (
       <StoreNotSetupScreen
         {...storeNotSetupPresetDashboard({

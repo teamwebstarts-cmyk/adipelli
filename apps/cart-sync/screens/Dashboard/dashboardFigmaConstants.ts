@@ -22,6 +22,16 @@ export function u(n: number, scale: number) {
   return (n * scale * 1000) / 1000;
 }
 
+/** Brand + name — same as Inventory list/grid (`formatProductName`). */
+export function formatCatalogProductName(product: {
+  brand?: string;
+  name?: string;
+}): string {
+  const brand = (product.brand || '').trim();
+  const name = (product.name || 'Unknown Product').trim();
+  return brand ? `${brand} ${name}` : name;
+}
+
 export { bottomNavContentInset } from '../constants/bottomNav';
 
 export function tileCardShadow() {

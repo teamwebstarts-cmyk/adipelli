@@ -121,3 +121,11 @@ export const FIGMA_COFFEE_STREAK_HEADER_BOTTOM_GAP_PT =
     FIGMA_COFFEE_STREAK_STATS_TOP_PT -
     FIGMA_COFFEE_STREAK_STAT_CARD_H_PT) *
   HEADER_BAND_SCALE;
+
+/**
+ * Margin & Profit modal — title + subtitle only (no search).
+ * Chrome is bottom-anchored via AppScreenHeader `justifyContent: flex-end`.
+ */
+export const FIGMA_MARGIN_HEADER_BAND_PT = 160;
+export const FIGMA_MARGIN_HEADER_EXTRA_BAND_PT = FIGMA_MARGIN_HEADER_BAND_PT - HEADER_BAND_PT;
+export const FIGMA_MARGIN_HEADER_BOTTOM_GAP_PT = FIGMA_CART_HEADER_BOTTOM_PAD_PT;

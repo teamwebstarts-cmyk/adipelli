@@ -3606,7 +3606,7 @@ const InventoryManagement = () => {
             inventory={
               hasInventoryInfo
                 ? {
-                  stock: selectedProduct.stock,
+                  stock: Number.parseInt(String(selectedProduct.stock ?? 0), 10) || 0,
                   status: detailFigmaStatus,
                   statusLabel: selectedProduct.status,
                   isLoading,
@@ -3642,7 +3642,7 @@ const InventoryManagement = () => {
               imageEmoji: selectedProduct.image,
             }}
           >
-            {hasInventoryInfo && selectedProduct.inventoryId && (selectedProduct.productInventoryId || selectedProduct.productId) ? (
+            {hasInventoryInfo ? (
               <InventoryProductDetailSections
                 sx={windowWidth / 428}
                 contentW={(385 * (windowWidth / 428) * 1000) / 1000}

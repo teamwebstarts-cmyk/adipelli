@@ -19,12 +19,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 import { InventoryListProductCard } from '../../components/InventoryListProductCard';
 import type { InventoryUiProduct } from '../../utils/inventoryUiProduct';
-import { AppScreenStatusBar } from '../components/AppScreenHeader';
+import { AppScreenHeader } from '../components/AppScreenHeader';
 import {
-  HEADER_BACK_MARGIN_LEFT_PT,
-  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
-  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
-  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
+  FIGMA_MARGIN_HEADER_BOTTOM_GAP_PT,
+  FIGMA_MARGIN_HEADER_EXTRA_BAND_PT,
 } from '../constants/screenHeader';
 import {
   FIGMA_COLORS as C,
@@ -33,6 +31,7 @@ import {
   bottomNavContentInset,
   cardShadowStrong,
   countsShadow,
+  formatCatalogProductName,
   tileCardShadow,
   u,
 } from './dashboardFigmaConstants';
@@ -67,9 +66,6 @@ const FIGMA_PAGER_TOP = 346.78;
 const FIGMA_PAGER_BAR_W = 33;
 const FIGMA_PAGER_H = 6;
 const FIGMA_PAGER_GAP = 6;
-
-/** Title + subtitle + yellow accent (Margin & Profit modal header). */
-const FIGMA_MARGIN_HEADER_BAND_PT = 160;
 
 type BannerItem = { id: string; imageUrl: string; link?: string };
 
@@ -762,7 +758,10 @@ export const FigmaProductCard = memo(function FigmaProductCard({
 }) {
   const imageUri = product.images && Array.isArray(product.images) && product.images.length > 0 ? product.images[0] : null;
   const cat = (product.category || 'Uncategorized').replace(/_/g, ' ');
-  const name = (product.name || 'Unnamed Product').trim();
+  const displayName = formatCatalogProductName(product);
+  const variantSuffix = product.sizeOrVariant
+    ? ` • ${Array.isArray(product.sizeOrVariant) ? product.sizeOrVariant.join(', ') : product.sizeOrVariant}`
+    : '';
   const isNew = product.tags && product.tags.includes('new');
 
   return (
@@ -826,20 +825,15 @@ export const FigmaProductCard = memo(function FigmaProductCard({
           <ProductCartSvg width={cartIconW} height={cartIconH} />
         </TouchableOpacity>
       </View>
-      <View style={{ marginTop: u(16, sx), paddingHorizontal: u(10, sx), paddingBottom: u(18, sx) }}>
-        <Text
-          style={[styles.productCategory, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}
-          numberOfLines={1}
-        >
-          {cat}
-        </Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: u(2, sx) }}>
-          <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ flex: 1, maxWidth: u(125, sx), height: u(40, sx), marginBottom: u(8, sx) }}>
+      <View style={{ marginTop: u(10, sx), paddingHorizontal: u(10, sx), paddingBottom: u(14, sx) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ flex: 1, minWidth: 0, marginRight: u(4, sx) }}>
             <Text
-              style={[styles.productTitle, { fontSize: u(13, sx), lineHeight: u(18, sx) }]}
+              style={[styles.productTitle, { fontSize: u(12, sx), lineHeight: u(18, sx) }]}
               numberOfLines={2}
+              {...androidNoFontPadding}
             >
-              {name}
+              {displayName}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -847,11 +841,19 @@ export const FigmaProductCard = memo(function FigmaProductCard({
             disabled={disabled}
             hitSlop={8}
             accessibilityLabel="Add to inventory"
-            style={{ marginLeft: u(4, sx), marginBottom: u(8, sx) }}
+            style={{ flexShrink: 0 }}
           >
             <ProductAddSvg width={boxIconW} height={boxIconH} />
           </TouchableOpacity>
         </View>
+        <Text
+          style={[styles.productCategory, { fontSize: u(12, sx), lineHeight: u(18, sx), marginTop: u(4, sx) }]}
+          numberOfLines={1}
+          {...androidNoFontPadding}
+        >
+          {cat}
+          {variantSuffix}
+        </Text>
       </View>
     </View>
   );
@@ -878,10 +880,7 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
 
   const contentW = u(385, sx);
   const contentInsetX = (screenW - contentW) / 2;
-  const headerImgH = u(FIGMA_MARGIN_HEADER_BAND_PT, sx);
-  const headerBlockH = insets.top + headerImgH;
   const bodyGradH = screenW * (1040 / 428);
-  const backIconH = u(15, sx);
   const glanceCardH = u(74.659, sx);
   const iconBox = u(45, sx);
   const countsTileW = u(185, sx);
@@ -891,67 +890,15 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
 
   return (
     <View style={[mStyles.root, { backgroundColor: C.screenBg }]}>
-      <AppScreenStatusBar />
-      <View style={[mStyles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
-        <View style={[mStyles.headerBlock, { height: headerBlockH, width: screenW }]}>
-          <Image
-            source={HEADER_BG}
-            style={{ position: 'absolute', top: 0, left: 0, width: screenW, height: headerBlockH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-          <View style={[mStyles.headerOverlay, { paddingTop: insets.top, paddingBottom: 0 }]} pointerEvents="box-none">
-            <View style={[mStyles.headerOverlayColumn, { paddingHorizontal: u(21.38, sx) }]}>
-              <Pressable
-                hitSlop={14}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                onPress={p.onBack}
-                style={[mStyles.backHit, { marginTop: u(FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, sx), marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
-              >
-                <Image source={BACK_CHEVRON} style={{ height: backIconH, aspectRatio: 23 / 18 }} resizeMode="contain" accessibilityIgnoresInvertColors />
-              </Pressable>
-              <View style={[mStyles.headerTitleRow, { marginTop: u(FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT, sx) }]}>
-                <Text style={[mStyles.heroTitle, { fontSize: u(24, sx), lineHeight: u(33, sx) }]} {...androidNoFontPadding}>
-                  Margin & Profit
-                </Text>
-              </View>
-              <Text
-                style={[
-                  mStyles.subtitleNeue,
-                  {
-                    marginTop: u(FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT, sx),
-                    marginBottom: u(14, sx),
-                    fontSize: u(14, sx),
-                    lineHeight: u(25, sx),
-                    maxWidth: '100%',
-                    color: '#ffffff',
-                  },
-                ]}
-                numberOfLines={1}
-                {...androidNoFontPadding}
-              >
-                Based on your inventory and store prices
-              </Text>
-            </View>
-            <LinearGradient
-              colors={['rgba(255, 197, 8, 0)', 'rgba(255, 197, 8, 0.95)', C.accentYellow, 'rgba(255, 197, 8, 0.95)', 'rgba(255, 197, 8, 0)']}
-              locations={[0, 0.35, 0.5, 0.65, 1]}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={{
-                position: 'absolute',
-                bottom: 0,
-                left: 0,
-                height: u(2.5, sx),
-                width: screenW,
-                borderRadius: 0,
-              }}
-              accessibilityLabel="Accent"
-            />
-          </View>
-        </View>
-      </View>
+      <AppScreenHeader
+        title="Margin & Profit"
+        subtitle="Based on your inventory and store prices"
+        onBack={p.onBack}
+        extraBandHeightPt={FIGMA_MARGIN_HEADER_EXTRA_BAND_PT}
+        bottomPadPt={FIGMA_MARGIN_HEADER_BOTTOM_GAP_PT}
+        headerBgSource={HEADER_BG}
+        backChevronSource={BACK_CHEVRON}
+      />
 
       <ScrollView
         style={mStyles.scroll}
@@ -1117,9 +1064,31 @@ function CountsTile({
         >
           {icon}
         </View>
-        <View style={{ marginLeft: u(10, sx), justifyContent: 'center', flex: 1 }}>
-          <Text style={{ fontSize: u(23, sx), lineHeight: u(23, sx), color: C.primaryText, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600' }}>{value}</Text>
-          <Text style={{ fontSize: u(14, sx), lineHeight: u(23, sx), marginTop: u(4, sx), color: C.bodyMuted, fontFamily: 'Parkinsans_400Regular' }}>{label}</Text>
+        <View style={{ marginLeft: u(10, sx), justifyContent: 'center', flex: 1, paddingTop: u(2, sx) }}>
+          <Text
+            style={{
+              fontSize: u(23, sx),
+              lineHeight: u(28, sx),
+              color: C.primaryText,
+              fontFamily: 'Parkinsans_600SemiBold',
+              fontWeight: '600',
+            }}
+            {...androidNoFontPadding}
+          >
+            {value}
+          </Text>
+          <Text
+            style={{
+              fontSize: u(14, sx),
+              lineHeight: u(20, sx),
+              marginTop: u(2, sx),
+              color: C.bodyMuted,
+              fontFamily: 'Parkinsans_400Regular',
+            }}
+            {...androidNoFontPadding}
+          >
+            {label}
+          </Text>
         </View>
       </View>
     </View>
@@ -1187,23 +1156,24 @@ const styles = StyleSheet.create({
   viewAll: { color: C.linkGreen, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
   imageWellPhoto: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: C.imageWellBorder, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   imageWellNoPhoto: { overflow: 'hidden', borderWidth: 0 },
-  productCategory: { color: C.linkGreen, fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
-  productTitle: { color: C.primaryText, fontFamily: 'Parkinsans_500Medium', fontWeight: '500', textTransform: 'capitalize' },
+  /** Inventory grid tile — category line (Parkinsans_500Medium, body #2a2929). */
+  productCategory: {
+    color: C.bodyText,
+    fontFamily: 'Parkinsans_500Medium',
+    textTransform: 'capitalize',
+  },
+  /** Inventory grid tile — product name (Parkinsans_500Medium, primary #070606). */
+  productTitle: {
+    color: C.primaryText,
+    fontFamily: 'Parkinsans_500Medium',
+    textTransform: 'capitalize',
+  },
 });
 
 const mStyles = StyleSheet.create({
   root: { flex: 1 },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: C.screenBg },
   scroll: { flex: 1 },
   decorAnchor: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: -1 },
-  headerBlock: { zIndex: 1, overflow: 'hidden', backgroundColor: C.headerGreen },
-  headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 2 },
-  /** Title block above the yellow accent; accent sits flush on the bottom of the green header. */
-  headerOverlayColumn: { width: '100%' },
-  headerTitleRow: { flexDirection: 'row', alignItems: 'baseline', width: '100%' },
-  backHit: { alignSelf: 'flex-start', paddingVertical: 4, paddingRight: 12 },
-  heroTitle: { color: '#ffffff', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
-  subtitleNeue: { fontFamily: 'Parkinsans_400Regular', fontWeight: '400' },
   sectionTitle: { color: '#070606', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },
   glanceCard: { backgroundColor: '#ffffff', borderWidth: 1 },
   iconWellGreen: { backgroundColor: 'rgba(4, 193, 41, 0.06)', borderWidth: 1, borderColor: 'rgba(4, 193, 41, 0.08)', alignItems: 'center', justifyContent: 'center' },

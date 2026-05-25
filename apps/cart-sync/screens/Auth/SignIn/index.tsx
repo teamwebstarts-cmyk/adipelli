@@ -82,6 +82,7 @@ const SignIn = () => {
   const [toast, setToast] = useState<{
     visible: boolean;
     message: string;
+    title?: string;
     type: ToastType;
   }>({
     visible: false,
@@ -127,10 +128,12 @@ const SignIn = () => {
   const showFeedback = (type: 'success' | 'error', message: string) => {
     // Only show toast for errors, success will use animated screen
     if (type === 'error') {
+      const colonIdx = message.indexOf(':');
       setToast({
         visible: true,
-        message,
         type: 'error',
+        title: colonIdx > 0 ? message.slice(0, colonIdx).trim() : undefined,
+        message: colonIdx > 0 ? message.slice(colonIdx + 1).trim() : message,
       });
     }
   };
@@ -646,6 +649,7 @@ const SignIn = () => {
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
       <Toast
         visible={toast.visible}
+        title={toast.title}
         message={toast.message}
         type={toast.type}
         onHide={hideToast}

@@ -1,18 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import {
   View,
   Text,
-  Modal,
-  Animated,
   StyleSheet,
-  TouchableOpacity,
-  Dimensions,
+  Pressable,
+  Platform,
+  BackHandler,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import FigmaBottomSheetModal from '../FigmaBottomSheetModal';
+import { FigmaPrimaryButtonFill } from '../FigmaPrimaryButtonFill';
 
-const { width } = Dimensions.get('window');
+const FIGMA_W = 428;
+
+const P = {
+  green: '#083b30',
+  greenLight: '#04c129',
+  deviceBorder: '#04c129',
+  deviceIconBg: 'rgba(4,193,41,0.06)',
+  deviceName: '#1b1b1b',
+  lastSeen: '#9f9e9e',
+  warningRing: 'rgba(8,59,48,0.1)',
+  warningYellow: '#ffc508',
+};
+
+function u(n: number, scale: number) {
+  return (n * scale * 1000) / 1000;
+}
 
 export interface SessionConflictInfo {
   existingSession?: {
@@ -42,6 +58,71 @@ interface SessionConflictDialogProps {
   isLoading?: boolean;
 }
 
+function getDeviceInfo(sessionInfo: SessionConflictInfo | null) {
+  if (!sessionInfo?.existingSession) {
+    return null;
+  }
+
+  const session = sessionInfo.existingSession;
+  const device = session.device;
+  const deviceId = device?.deviceId || session.deviceId;
+
+  let deviceName = device?.deviceName || '';
+
+  if (!deviceName && device?.devicePlatform) {
+    const platform = device.devicePlatform;
+    if (platform === 'ios') deviceName = 'iPhone/iPad';
+    else if (platform === 'android') deviceName = 'Android Device';
+    else if (platform === 'web') deviceName = 'Web Browser';
+    else deviceName = platform;
+
+    if (device.deviceOS) {
+      deviceName += ` (${device.deviceOS})`;
+    }
+  }
+
+  if (!deviceName && device?.userAgent) {
+    const userAgent = device.userAgent;
+    if (userAgent.includes('iPhone')) deviceName = 'iPhone';
+    else if (userAgent.includes('iPad')) deviceName = 'iPad';
+    else if (userAgent.includes('Android')) deviceName = 'Android Device';
+    else if (userAgent.includes('Windows')) deviceName = 'Windows PC';
+    else if (userAgent.includes('Mac')) deviceName = 'Mac';
+    else if (userAgent.includes('Linux')) deviceName = 'Linux Device';
+  }
+
+  if (!deviceName) {
+    deviceName = 'Another Device';
+  }
+
+  let lastSeen = '';
+  const lastSeenDate = session.lastSeenAt || session.createdAt;
+  if (lastSeenDate) {
+    try {
+      const date = new Date(lastSeenDate);
+      const now = new Date();
+      const diffMs = now.getTime() - date.getTime();
+      const diffMins = Math.floor(diffMs / 60000);
+      const diffHours = Math.floor(diffMins / 60);
+      const diffDays = Math.floor(diffHours / 24);
+
+      if (diffMins < 1) {
+        lastSeen = 'Just now';
+      } else if (diffMins < 60) {
+        lastSeen = `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+      } else if (diffHours < 24) {
+        lastSeen = `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+      } else {
+        lastSeen = `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+      }
+    } catch {
+      lastSeen = '';
+    }
+  }
+
+  return { deviceName, lastSeen, deviceId };
+}
+
 const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
   visible,
   sessionInfo,
@@ -49,314 +130,220 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
   onStayLoggedIn,
   isLoading = false,
 }) => {
-  const [scaleAnim] = useState(new Animated.Value(0.8));
-  const [fadeAnim] = useState(new Animated.Value(0));
+  const { width: screenW } = useWindowDimensions();
+  const sx = screenW / FIGMA_W;
+  const deviceInfo = getDeviceInfo(sessionInfo);
 
-  React.useEffect(() => {
-    if (visible) {
-      Animated.parallel([
-        Animated.spring(scaleAnim, {
-          toValue: 1,
-          tension: 50,
-          friction: 7,
-          useNativeDriver: true,
-        }),
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]).start();
-    } else {
-      scaleAnim.setValue(0.8);
-      fadeAnim.setValue(0);
-    }
-  }, [visible]);
-
-  // Parse device info for display
-  const getDeviceInfo = () => {
-    if (!sessionInfo?.existingSession) {
-      return null;
-    }
-
-    const session = sessionInfo.existingSession;
-    const device = session.device;
-    const deviceId = device?.deviceId || session.deviceId;
-    
-    // Use the deviceName from custom headers, or fallback to parsing userAgent
-    let deviceName = device?.deviceName || '';
-    
-    if (!deviceName && device?.devicePlatform) {
-      // Fallback: use platform info
-      const platform = device.devicePlatform;
-      if (platform === 'ios') deviceName = 'iPhone/iPad';
-      else if (platform === 'android') deviceName = 'Android Device';
-      else if (platform === 'web') deviceName = 'Web Browser';
-      else deviceName = platform;
-      
-      if (device.deviceOS) {
-        deviceName += ` (${device.deviceOS})`;
+  useEffect(() => {
+    if (!visible) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!isLoading) {
+        onStayLoggedIn();
       }
-    }
-    
-    if (!deviceName && device?.userAgent) {
-      // Fallback: try to parse the user agent
-      const userAgent = device.userAgent;
-      if (userAgent.includes('iPhone')) deviceName = 'iPhone';
-      else if (userAgent.includes('iPad')) deviceName = 'iPad';
-      else if (userAgent.includes('Android')) deviceName = 'Android Device';
-      else if (userAgent.includes('Windows')) deviceName = 'Windows PC';
-      else if (userAgent.includes('Mac')) deviceName = 'Mac';
-      else if (userAgent.includes('Linux')) deviceName = 'Linux Device';
-    }
-    
-    // Final fallback
-    if (!deviceName) {
-      deviceName = 'Another Device';
-    }
+      return true;
+    });
+    return () => sub.remove();
+  }, [visible, isLoading, onStayLoggedIn]);
 
-    // Format the last seen time
-    let lastSeen = '';
-    const lastSeenDate = session.lastSeenAt || session.createdAt;
-    if (lastSeenDate) {
-      try {
-        const date = new Date(lastSeenDate);
-        const now = new Date();
-        const diffMs = now.getTime() - date.getTime();
-        const diffMins = Math.floor(diffMs / 60000);
-        const diffHours = Math.floor(diffMins / 60);
-        const diffDays = Math.floor(diffHours / 24);
+  const description =
+    sessionInfo?.description ||
+    'You are already logged in on another device. Choose an option to continue.';
 
-        if (diffMins < 1) {
-          lastSeen = 'Just now';
-        } else if (diffMins < 60) {
-          lastSeen = `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
-        } else if (diffHours < 24) {
-          lastSeen = `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
-        } else {
-          lastSeen = `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
-        }
-      } catch (e) {
-        lastSeen = '';
-      }
-    }
-
-    return { deviceName, lastSeen, deviceId };
-  };
-
-  const deviceInfo = getDeviceInfo();
+  const outerIcon = u(74.981, sx);
+  const innerIcon = u(57.84, sx);
 
   return (
-    <Modal transparent visible={visible} animationType="none">
-      <Animated.View style={[styles.modalOverlay, { opacity: fadeAnim }]}>
-        <Animated.View
+    <FigmaBottomSheetModal
+      visible={visible}
+      onRequestClose={onStayLoggedIn}
+      dismissOnBackdrop={!isLoading}
+      title="Already Logged In"
+      message={description}
+      minHeight={u(485.216, sx)}
+      leading={
+        <View
+          style={{
+            alignItems: 'center',
+            marginTop: u(8, sx),
+            marginBottom: u(4, sx),
+          }}
+        >
+          <View
+            style={{
+              width: outerIcon,
+              height: outerIcon,
+              borderRadius: outerIcon / 2,
+              backgroundColor: P.warningRing,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <View
+              style={{
+                width: innerIcon,
+                height: innerIcon,
+                borderRadius: innerIcon / 2,
+                backgroundColor: P.green,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Ionicons name="warning" size={u(28, sx)} color={P.warningYellow} />
+            </View>
+          </View>
+        </View>
+      }
+      hideActions
+      contentContainerStyle={{ alignItems: 'stretch' }}
+    >
+      {deviceInfo ? (
+        <View
           style={[
-            styles.dialogContainer,
-            { transform: [{ scale: scaleAnim }] },
+            styles.deviceCard,
+            {
+              marginTop: u(20, sx),
+              borderRadius: u(10, sx),
+              paddingVertical: u(10, sx),
+              paddingHorizontal: u(12, sx),
+              minHeight: u(80.938, sx),
+            },
           ]}
         >
-          {/* Header Icon */}
-          <View style={styles.iconContainer}>
-            <LinearGradient
-              colors={['#F59E0B', '#D97706']}
-              style={styles.iconGradient}
-            >
-              <Ionicons name="warning" size={32} color="#FFFFFF" />
-            </LinearGradient>
+          <View
+            style={[
+              styles.deviceIconWrap,
+              {
+                width: u(60, sx),
+                height: u(60.94, sx),
+                borderRadius: u(11, sx),
+                marginRight: u(12, sx),
+              },
+            ]}
+          >
+            <Ionicons name="phone-portrait-outline" size={u(24, sx)} color={P.greenLight} />
           </View>
-
-          {/* Title */}
-          <Text style={styles.title}>Already Logged In</Text>
-
-          {/* Description */}
-          <Text style={styles.description}>
-            {sessionInfo?.description || 
-              'Your account is currently logged in on another device.'}
-          </Text>
-
-          {/* Device Info Card */}
-          {deviceInfo && (
-            <View style={styles.deviceCard}>
-              <View style={styles.deviceIconContainer}>
-                <Ionicons name="phone-portrait-outline" size={24} color="#15803d" />
-              </View>
-              <View style={styles.deviceInfo}>
-                <Text style={styles.deviceName}>{deviceInfo.deviceName}</Text>
-                {deviceInfo.lastSeen && (
-                  <Text style={styles.lastSeen}>Last active: {deviceInfo.lastSeen}</Text>
-                )}
-              </View>
-            </View>
-          )}
-
-          {/* Action Buttons */}
-          <View style={styles.buttonContainer}>
-            {/* Stay Logged In (Cancel) Button */}
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={onStayLoggedIn}
-              disabled={isLoading}
+          <View style={styles.deviceTextCol}>
+            <Text
+              style={[
+                styles.deviceName,
+                { fontSize: u(16, sx), lineHeight: u(20, sx) },
+              ]}
+              numberOfLines={2}
+              {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
             >
-              <Text style={styles.cancelButtonText}>Keep Other Session</Text>
-            </TouchableOpacity>
-
-            {/* Continue Here (Force Login) Button */}
-            <TouchableOpacity
-              style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-              onPress={onContinueHere}
-              disabled={isLoading}
-            >
-              <LinearGradient
-                colors={['#15803d', '#166534']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.primaryButtonGradient}
+              {deviceInfo.deviceName}
+            </Text>
+            {deviceInfo.lastSeen ? (
+              <Text
+                style={[
+                  styles.lastSeen,
+                  { fontSize: u(14, sx), lineHeight: u(25, sx), marginTop: u(2, sx) },
+                ]}
               >
-                {isLoading ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <>
-                    <Ionicons name="log-in-outline" size={18} color="#FFFFFF" style={styles.buttonIcon} />
-                    <Text style={styles.primaryButtonText}>Login Here</Text>
-                  </>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
+                Last active {deviceInfo.lastSeen}
+              </Text>
+            ) : null}
           </View>
+        </View>
+      ) : null}
 
-          {/* Helper Text */}
-          <Text style={styles.helperText}>
-            Choosing "Login Here" will end your session on the other device.
+      <Pressable
+        onPress={onStayLoggedIn}
+        disabled={isLoading}
+        accessibilityRole="button"
+        accessibilityLabel="Keep other session"
+        style={({ pressed }) => [
+          styles.keepSessionBtn,
+          {
+            marginTop: u(18, sx),
+            opacity: pressed || isLoading ? 0.7 : 1,
+          },
+        ]}
+      >
+        <Text style={[styles.keepSessionText, { fontSize: u(16, sx), lineHeight: u(20, sx) }]}>
+          Keep other Session
+        </Text>
+      </Pressable>
+
+      <Pressable
+        onPress={onContinueHere}
+        disabled={isLoading}
+        accessibilityRole="button"
+        accessibilityLabel="Sign in here"
+        style={({ pressed }) => [
+          styles.primaryBtn,
+          {
+            marginTop: u(20, sx),
+            height: u(55, sx),
+            borderRadius: u(10, sx),
+            opacity: pressed || isLoading ? 0.92 : 1,
+          },
+        ]}
+      >
+        <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+        {isLoading ? (
+          <ActivityIndicator size="small" color="#ffffff" />
+        ) : (
+          <Text style={[styles.primaryBtnLabel, { fontSize: u(16, sx), lineHeight: u(23, sx), letterSpacing: u(1, sx) }]}>
+            SIGN IN HERE
           </Text>
-        </Animated.View>
-      </Animated.View>
-    </Modal>
+        )}
+      </Pressable>
+    </FigmaBottomSheetModal>
   );
 };
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  dialogContainer: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
-    width: width - 48,
-    maxWidth: 380,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  iconContainer: {
-    marginBottom: 16,
-  },
-  iconGradient: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#1F2937',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  description: {
-    fontSize: 15,
-    color: '#6B7280',
-    textAlign: 'center',
-    lineHeight: 22,
-    marginBottom: 20,
-    paddingHorizontal: 8,
-  },
   deviceCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 12,
-    padding: 16,
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: P.deviceBorder,
+    shadowColor: '#e9e9e9',
+    shadowOffset: { width: 15, height: 20 },
+    shadowOpacity: 0.25,
+    shadowRadius: 45,
+    elevation: 4,
     width: '100%',
-    marginBottom: 24,
   },
-  deviceIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#dcfce7',
-    justifyContent: 'center',
+  deviceIconWrap: {
+    backgroundColor: P.deviceIconBg,
     alignItems: 'center',
-    marginRight: 12,
+    justifyContent: 'center',
   },
-  deviceInfo: {
+  deviceTextCol: {
     flex: 1,
+    minWidth: 0,
   },
   deviceName: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1F2937',
-    marginBottom: 4,
+    fontFamily: 'Parkinsans_700Bold',
+    color: P.deviceName,
   },
   lastSeen: {
-    fontSize: 13,
-    color: '#9CA3AF',
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.lastSeen,
+    letterSpacing: 0.28,
   },
-  buttonContainer: {
+  keepSessionBtn: {
+    alignSelf: 'center',
+  },
+  keepSessionText: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: P.greenLight,
+    textDecorationLine: 'underline',
+    textAlign: 'center',
+  },
+  primaryBtn: {
     width: '100%',
-    gap: 12,
-  },
-  cancelButton: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    backgroundColor: '#F3F4F6',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-  },
-  cancelButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#6B7280',
-  },
-  primaryButton: {
-    borderRadius: 12,
     overflow: 'hidden',
-  },
-  primaryButtonGradient: {
-    flexDirection: 'row',
-    paddingVertical: 14,
-    paddingHorizontal: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonIcon: {
-    marginRight: 8,
-  },
-  primaryButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-  helperText: {
-    fontSize: 12,
-    color: '#9CA3AF',
-    textAlign: 'center',
-    marginTop: 16,
-    paddingHorizontal: 8,
+  primaryBtnLabel: {
+    fontFamily: 'Parkinsans_500Medium',
+    color: '#ffffff',
+    textTransform: 'uppercase',
   },
 });
 

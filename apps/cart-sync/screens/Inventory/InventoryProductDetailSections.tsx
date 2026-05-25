@@ -89,7 +89,7 @@ export default function InventoryProductDetailSections({
     </View>
   );
   return (
-    <>
+    <View>
       <View style={{ marginTop: u(28, sx) }}>
         <Text style={[figmaStyles.storeListingEyebrow, { fontSize: u(12, sx), lineHeight: u(20, sx) }]}>
           Store Listing
@@ -279,7 +279,8 @@ export default function InventoryProductDetailSections({
         >
           <ProductStockHistoryChart inventoryId={inventoryId} productId={productId} />
         </ProductDetailShadowCard>
-      </View>    </>
+      </View>
+    </View>
   );
 }
 

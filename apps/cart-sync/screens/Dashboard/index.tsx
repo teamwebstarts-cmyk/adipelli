@@ -62,6 +62,7 @@ import {
   type InventoryUiProduct,
 } from '../../utils/inventoryUiProduct';
 import { AllNewProductsFigmaScreen } from './AllNewProductsFigmaScreen';
+import QuickStockUpdateModal from '../Inventory/QuickStockUpdateModal';
 import { styles } from './styles';
 import {
   storeNotFoundTitleStyle,
@@ -118,7 +119,7 @@ const AllNewProductsModalContent = ({
   }, [onAddToCart, modalFeedback]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
+    <View style={{ flex: 1 }}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <AllNewProductsFigmaScreen
         products={products}
@@ -227,6 +228,9 @@ export default function SellerDashboard() {
   const [adBanners, setAdBanners] = useState<BannerItem[]>([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [marginModalVisible, setMarginModalVisible] = useState(false);
+  const [dashboardQuickStockVisible, setDashboardQuickStockVisible] = useState(false);
+  const [dashboardQuickStockProduct, setDashboardQuickStockProduct] = useState<InventoryUiProduct | null>(null);
+  const [dashboardQuickStockSubmitting, setDashboardQuickStockSubmitting] = useState(false);
 
   // Handle navigation resets
   const route = useRoute();
@@ -657,15 +661,41 @@ export default function SellerDashboard() {
       }
 
       const operation = adjustment > 0 ? 'add' : 'subtract';
-      inventoryService
-        .updateQuantity(inventoryId, productId, Math.abs(adjustment), operation)
-        .catch((err: unknown) => {
-          setInventoryItems(previousInventoryItems);
-          const errorMessage = getUserFriendlyErrorMessage(err);
-          feedback.error(errorMessage || 'Failed to update stock');
-        });
+      try {
+        await inventoryService.updateQuantity(inventoryId, productId, Math.abs(adjustment), operation);
+      } catch (err: unknown) {
+        setInventoryItems(previousInventoryItems);
+        const errorMessage = getUserFriendlyErrorMessage(err);
+        feedback.error(errorMessage || 'Failed to update stock');
+        throw err;
+      }
     },
     [inventoryItems, authStore?._id, feedback, queryClient],
+  );
+
+  const handleOpenDashboardQuickStock = useCallback((product: InventoryUiProduct) => {
+    setDashboardQuickStockProduct(product);
+    setDashboardQuickStockVisible(true);
+  }, []);
+
+  const handleDashboardQuickStockConfirm = useCallback(
+    async (adjustment: number) => {
+      const product = dashboardQuickStockProduct;
+      if (!product?.inventoryId || !(product.productInventoryId || product.productId) || !adjustment) {
+        return;
+      }
+      setDashboardQuickStockSubmitting(true);
+      try {
+        await handleDashboardInventoryQuickStock(product, adjustment);
+        setDashboardQuickStockVisible(false);
+        setDashboardQuickStockProduct(null);
+      } catch {
+        // Error toast handled in handleDashboardInventoryQuickStock
+      } finally {
+        setDashboardQuickStockSubmitting(false);
+      }
+    },
+    [dashboardQuickStockProduct, handleDashboardInventoryQuickStock],
   );
 
   // Update navigation params with alert badge count (out of stock + low stock)
@@ -1246,7 +1276,7 @@ export default function SellerDashboard() {
         onPressInventoryProduct={handlePressInventoryProduct}
         onInventoryMinus5={(p) => handleDashboardInventoryQuickStock(p, -5)}
         onInventoryPlus5={(p) => handleDashboardInventoryQuickStock(p, 5)}
-        onInventoryQuickAdd={handlePressInventoryProduct}
+        onInventoryQuickAdd={handleOpenDashboardQuickStock}
         onInventoryAddToCart={handleInventoryAddToCart}
         isAddingProduct={isAddingProduct}
         isInitialLoading={showDashboardSectionSkeleton}
@@ -1300,6 +1330,19 @@ export default function SellerDashboard() {
           />
         </View>
       </Modal>
+
+      <QuickStockUpdateModal
+        visible={dashboardQuickStockVisible}
+        onRequestClose={() => {
+          setDashboardQuickStockVisible(false);
+          setDashboardQuickStockProduct(null);
+        }}
+        productTitle={String(dashboardQuickStockProduct?.name ?? 'Product')}
+        currentStock={Number.parseInt(String(dashboardQuickStockProduct?.stock ?? 0), 10) || 0}
+        productImageUri={dashboardQuickStockProduct?.images?.[0]}
+        onConfirm={handleDashboardQuickStockConfirm}
+        isSubmitting={dashboardQuickStockSubmitting}
+      />
     </View>
   );
 }

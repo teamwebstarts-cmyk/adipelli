@@ -57,8 +57,12 @@ export type FigmaBottomSheetModalProps = {
   onRequestClose: () => void;
   title?: string;
   message?: string;
+  /** Renders after the drag handle and before title (e.g. warning icon). */
+  leading?: React.ReactNode;
   children?: React.ReactNode;
   actions?: FigmaSheetAction[];
+  /** When true, no action button row is rendered (use custom CTAs in children). */
+  hideActions?: boolean;
   minHeight?: number;
   dismissOnBackdrop?: boolean;
   sheetStyle?: StyleProp<ViewStyle>;
@@ -70,8 +74,10 @@ export default function FigmaBottomSheetModal({
   onRequestClose,
   title,
   message,
+  leading,
   children,
   actions,
+  hideActions = false,
   minHeight,
   dismissOnBackdrop = true,
   sheetStyle,
@@ -129,6 +135,8 @@ export default function FigmaBottomSheetModal({
             </View>
 
             <View style={[{ width: '100%', alignItems: 'center' }, contentContainerStyle]}>
+              {leading}
+
               {title ? (
                 <Text
                   style={[
@@ -150,8 +158,8 @@ export default function FigmaBottomSheetModal({
                   style={[
                     styles.body,
                     {
-                      fontSize: u(15, sx),
-                      lineHeight: u(20, sx),
+                      fontSize: u(14, sx),
+                      lineHeight: u(21, sx),
                       marginTop: title ? u(10, sx) : u(18, sx),
                       paddingHorizontal: u(8, sx),
                     },
@@ -163,6 +171,7 @@ export default function FigmaBottomSheetModal({
 
               {children}
 
+              {!hideActions ? (
               <View
                 style={[
                   styles.btnRow,
@@ -184,7 +193,9 @@ export default function FigmaBottomSheetModal({
                     flex: resolvedActions.length <= 2 ? 1 : 1,
                     flexBasis: resolvedActions.length > 2 ? '48%' as const : undefined,
                     minWidth: 0,
-                    maxWidth: resolvedActions.length <= 2 ? u(180, sx) : undefined,
+                    width: resolvedActions.length === 1 ? '100%' as const : undefined,
+                    maxWidth:
+                      resolvedActions.length === 2 ? u(180, sx) : undefined,
                     height: btnH,
                     borderRadius: u(10, sx),
                   };
@@ -241,6 +252,7 @@ export default function FigmaBottomSheetModal({
                   );
                 })}
               </View>
+              ) : null}
             </View>
           </LinearGradient>
         </View>
@@ -281,8 +293,8 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   body: {
-    fontFamily: 'Inter_400Regular',
-    color: P.body,
+    fontFamily: 'Parkinsans_400Regular',
+    color: '#1d1d1d',
     textAlign: 'center',
   },
   btnRow: {

@@ -65,6 +65,7 @@ const SignUp = () => {
   const [toast, setToast] = useState<{
     visible: boolean;
     message: string;
+    title?: string;
     type: ToastType;
   }>({
     visible: false,
@@ -151,10 +152,12 @@ const SignUp = () => {
   };
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
+    const colonIdx = message.indexOf(':');
     setToast({
       visible: true,
-      message,
       type: type === 'success' ? 'success' : 'error',
+      title: colonIdx > 0 ? message.slice(0, colonIdx).trim() : undefined,
+      message: colonIdx > 0 ? message.slice(colonIdx + 1).trim() : message,
     });
   };
   
@@ -483,6 +486,7 @@ const SignUp = () => {
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
       <Toast
         visible={toast.visible}
+        title={toast.title}
         message={toast.message}
         type={toast.type}
         onHide={hideToast}

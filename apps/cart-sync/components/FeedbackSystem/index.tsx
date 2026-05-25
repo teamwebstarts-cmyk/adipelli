@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import FigmaBottomSheetModal, { type FigmaSheetAction } from '../FigmaBottomSheetModal';
+import FigmaToast from '../FigmaToast';
 
 const { width } = Dimensions.get('window');
 
@@ -22,6 +23,7 @@ type FeedbackType = 'success' | 'error' | 'warning' | 'info' | 'loading';
 
 interface ToastConfig {
   message: string;
+  title?: string;
   type: FeedbackType;
   duration?: number;
   action?: {
@@ -53,10 +55,10 @@ interface FeedbackContextType {
   hideLoading: () => void;
   
   // Quick methods
-  success: (message: string) => void;
-  error: (message: string) => void;
-  warning: (message: string) => void;
-  info: (message: string) => void;
+  success: (message: string, title?: string) => void;
+  error: (message: string, title?: string) => void;
+  warning: (message: string, title?: string) => void;
+  info: (message: string, title?: string) => void;
 }
 
 // ============================================
@@ -77,108 +79,24 @@ export const useFeedback = () => {
 // Toast Component
 // ============================================
 
-const Toast: React.FC<{
+const FeedbackToast: React.FC<{
   config: ToastConfig | null;
   onHide: () => void;
 }> = ({ config, onHide }) => {
-  const [fadeAnim] = useState(new Animated.Value(0));
-  const [slideAnim] = useState(new Animated.Value(-100));
-
-  React.useEffect(() => {
-    if (config) {
-      Animated.parallel([
-        Animated.timing(fadeAnim, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.spring(slideAnim, {
-          toValue: 0,
-          tension: 50,
-          friction: 8,
-          useNativeDriver: true,
-        }),
-      ]).start();
-
-      const timer = setTimeout(() => {
-        hideToast();
-      }, config.duration || 3000);
-
-      return () => clearTimeout(timer);
-    }
-  }, [config]);
-
-  const hideToast = () => {
-    Animated.parallel([
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-      Animated.timing(slideAnim, {
-        toValue: -100,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start(() => onHide());
-  };
-
   if (!config) return null;
 
-  const getIconAndColor = () => {
-    switch (config.type) {
-      case 'success':
-        return { icon: '✓', color: '#10B981', bg: '#D1FAE5' };
-      case 'error':
-        return { icon: '✕', color: '#EF4444', bg: '#FEE2E2' };
-      case 'warning':
-        return { icon: '⚠', color: '#F59E0B', bg: '#FEF3C7' };
-      case 'info':
-        return { icon: 'ℹ', color: '#3B82F6', bg: '#DBEAFE' };
-      default:
-        return { icon: 'ℹ', color: '#15803d', bg: '#dcfce7' };
-    }
-  };
-
-  const { icon, color, bg } = getIconAndColor();
+  const toastType =
+    config.type === 'loading' ? 'info' : config.type;
 
   return (
-    <Animated.View
-      style={[
-        styles.toastContainer,
-        {
-          opacity: fadeAnim,
-          transform: [{ translateY: slideAnim }],
-        },
-      ]}
-    >
-      <View style={[styles.toast, { borderLeftColor: color }]}>
-        <View style={[styles.iconCircle, { backgroundColor: bg }]}>
-          <Text style={[styles.iconText, { color }]}>{icon}</Text>
-        </View>
-        
-        <View style={styles.toastContent}>
-          <Text style={styles.toastMessage}>{config.message}</Text>
-          {config.action && (
-            <TouchableOpacity
-              onPress={() => {
-                config.action?.onPress();
-                hideToast();
-              }}
-              style={styles.actionButton}
-            >
-              <Text style={[styles.actionText, { color }]}>
-                {config.action.label}
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <TouchableOpacity onPress={hideToast} style={styles.closeButton}>
-          <Text style={styles.closeText}>✕</Text>
-        </TouchableOpacity>
-      </View>
-    </Animated.View>
+    <FigmaToast
+      visible={!!config}
+      title={config.title}
+      message={config.message}
+      type={toastType}
+      duration={config.duration ?? 3000}
+      onHide={onHide}
+    />
   );
 };
 
@@ -294,21 +212,21 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   // Quick methods
-  const success = useCallback((message: string) => {
-    showToast({ message, type: 'success' });
-  }, []);
+  const success = useCallback((message: string, title?: string) => {
+    showToast({ message, title, type: 'success' });
+  }, [showToast]);
 
-  const error = useCallback((message: string) => {
-    showToast({ message, type: 'error', duration: 4000 });
-  }, []);
+  const error = useCallback((message: string, title?: string) => {
+    showToast({ message, title, type: 'error', duration: 4000 });
+  }, [showToast]);
 
-  const warning = useCallback((message: string) => {
-    showToast({ message, type: 'warning' });
-  }, []);
+  const warning = useCallback((message: string, title?: string) => {
+    showToast({ message, title, type: 'warning' });
+  }, [showToast]);
 
-  const info = useCallback((message: string) => {
-    showToast({ message, type: 'info' });
-  }, []);
+  const info = useCallback((message: string, title?: string) => {
+    showToast({ message, title, type: 'info' });
+  }, [showToast]);
 
   // Memoize value so context consumers don't re-render on every FeedbackProvider render.
   // All callbacks above have [] deps so they're stable — value is effectively created once.
@@ -341,7 +259,7 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
   return (
     <FeedbackContext.Provider value={value}>
       {children}
-      <Toast config={toastConfig} onHide={() => setToastConfig(null)} />
+      <FeedbackToast config={toastConfig} onHide={() => setToastConfig(null)} />
       <Alert config={alertConfig} onClose={() => setAlertConfig(null)} />
       <Loading config={loadingConfig} onClose={() => setLoadingConfig(null)} />
     </FeedbackContext.Provider>
@@ -353,63 +271,6 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
 // ============================================
 
 const styles = StyleSheet.create({
-  // Toast Styles
-  toastContainer: {
-    position: 'absolute',
-    top: 50,
-    left: 16,
-    right: 16,
-    zIndex: 9999,
-  },
-  toast: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderLeftWidth: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  iconText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-  toastContent: {
-    flex: 1,
-  },
-  toastMessage: {
-    fontSize: 15,
-    color: '#1F2937',
-    fontWeight: '500',
-  },
-  actionButton: {
-    marginTop: 8,
-  },
-  actionText: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  closeButton: {
-    padding: 4,
-    marginLeft: 8,
-  },
-  closeText: {
-    fontSize: 18,
-    color: '#9CA3AF',
-  },
-
   // Alert Styles
   modalOverlay: {
     flex: 1,

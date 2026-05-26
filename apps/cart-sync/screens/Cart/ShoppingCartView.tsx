@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { FigmaSelectedChipSurface } from '../../components/FigmaSelectedChipSurface';
 import { AppScreenStatusBar } from '../components/AppScreenHeader';
@@ -589,15 +590,19 @@ export default function ShoppingCartView({
                       },
                     ]}
                   >
-                    <Image
-                      source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
-                      style={{
-                        width: u(46.685, sx),
-                        height: u(46.685, sx),
-                        borderRadius: u(6, sx),
-                      }}
-                      resizeMode="cover"
-                    />
+                    {line.imageUri ? (
+                      <Image
+                        source={{ uri: line.imageUri }}
+                        style={{
+                          width: u(46.685, sx),
+                          height: u(46.685, sx),
+                          borderRadius: u(6, sx),
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <ProductFallbackIcon width={u(46.685, sx)} height={u(46.685, sx)} />
+                    )}
                   </View>
                   <View style={[styles.cardTextCol, { marginLeft: u(10, sx) }]}>
                     <Text

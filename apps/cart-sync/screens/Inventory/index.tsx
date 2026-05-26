@@ -127,6 +127,7 @@ import {
   InvDotLowStockIcon,
   InvSearchIcon,
 } from './inventorySvgAssets';
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { InventoryProductCardActionRow } from './InventoryProductCardActionRow';
 import { invListCardSurfaceStyle, invListU } from './inventoryListCardShared';
 import {
@@ -2702,22 +2703,7 @@ const InventoryManagement = () => {
           {/* ── Header ── */}
           {(() => {
             const titleRight = (
-              <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, gap: invU(10, invSx) }}>
-                <View style={{ marginRight: invU(4, invSx), justifyContent: 'center' }}>
-                  <Pressable
-                    hitSlop={10}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show tour guide again"
-                    onPress={() => setShowTourGuide(true)}
-                  >
-                    <Image
-                      source={INV_ASSETS.iconHelpComposite}
-                      style={{ width: invU(19.307, invSx), height: invU(19.307, invSx) }}
-                      resizeMode="contain"
-                      accessibilityIgnoresInvertColors
-                    />
-                  </Pressable>
-                </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0 }}>
                 <View ref={headerQuickAddRef} collapsable={false}>
                   <Pressable
                     accessibilityRole="button"
@@ -2746,6 +2732,24 @@ const InventoryManagement = () => {
                     </Text>
                   </Pressable>
                 </View>
+              </View>
+            );
+
+            const helpIcon = (
+              <View style={{ marginLeft: invU(8, invSx), justifyContent: 'center' }}>
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Show tour guide again"
+                  onPress={() => setShowTourGuide(true)}
+                >
+                  <Image
+                    source={INV_ASSETS.iconHelpComposite}
+                    style={{ width: invU(19.307, invSx), height: invU(19.307, invSx) }}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
               </View>
             );
 
@@ -2846,6 +2850,7 @@ const InventoryManagement = () => {
                     navigation.goBack();
                   }
                 }}
+                titleRightIcon={helpIcon}
                 titleRowRight={titleRight}
                 extras={searchExtras}
                 extraBandHeightPt={Math.round(FIGMA_INV_HEADER_H - 152)}
@@ -3100,16 +3105,7 @@ const InventoryManagement = () => {
                                   accessibilityIgnoresInvertColors
                                 />
                               ) : (
-                                <Image
-                                  source={INV_ASSETS.productThumb}
-                                  style={{
-                                    width: invTileImageInset,
-                                    height: invTileImageInset,
-                                    borderRadius: invU(8, invSx),
-                                  }}
-                                  resizeMode="cover"
-                                  accessibilityIgnoresInvertColors
-                                />
+                                <ProductFallbackIcon width={invTileImageInset} height={invTileImageInset} />
                               )}
                             </View>
                             <Pressable
@@ -3299,15 +3295,7 @@ const InventoryManagement = () => {
                                 resizeMode="cover"
                               />
                             ) : (
-                              <Image
-                                source={INV_ASSETS.productThumb}
-                                style={{
-                                  width: invU(46.685, invSx),
-                                  height: invU(46.685, invSx),
-                                  borderRadius: invU(6, invSx),
-                                }}
-                                resizeMode="cover"
-                              />
+                              <ProductFallbackIcon width={invU(46.685, invSx)} height={invU(46.685, invSx)} />
                             )}
                           </View>
                           <View style={{ flex: 1, marginLeft: invU(10, invSx), justifyContent: 'center', minWidth: 0 }}>

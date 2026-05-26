@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import PendingReviewClockIcon from '../../assets/images/purchas scree/pending icons.svg';
@@ -266,15 +267,7 @@ export default function PendingReviewModal({
                           resizeMode="cover"
                         />
                       ) : (
-                        <Image
-                          source={ASSETS.productThumb}
-                          style={{
-                            width: u(46.685, sx),
-                            height: u(46.685, sx),
-                            borderRadius: u(6, sx),
-                          }}
-                          resizeMode="cover"
-                        />
+                        <ProductFallbackIcon width={u(46.685, sx)} height={u(46.685, sx)} />
                       )}
                     </View>
                     <View style={{ flex: 1, marginLeft: u(10, sx), justifyContent: 'center', minWidth: 0 }}>

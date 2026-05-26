@@ -13,6 +13,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { AppScreenStatusBar } from '../components/AppScreenHeader';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
@@ -314,11 +315,15 @@ function LineCard({
             },
           ]}
         >
-          <Image
-            source={line.imageUri ? { uri: line.imageUri } : ASSETS.productThumb}
-            style={{ width: cardThumbSize, height: cardThumbSize, borderRadius: u(6, sx) }}
-            resizeMode="cover"
-          />
+          {line.imageUri ? (
+            <Image
+              source={{ uri: line.imageUri }}
+              style={{ width: cardThumbSize, height: cardThumbSize, borderRadius: u(6, sx) }}
+              resizeMode="cover"
+            />
+          ) : (
+            <ProductFallbackIcon width={cardThumbSize} height={cardThumbSize} />
+          )}
         </View>
         <View style={[styles.lineTextCol, { marginLeft: u(12, sx) }]}>
           <Text style={[styles.lineTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={2}>

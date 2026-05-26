@@ -30,6 +30,7 @@ import { ProductDetailShadowCard } from './ProductDetailShadowCard';
 import { productDetailU as u } from './productDetailsShared';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import { HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 
 /** Figma 335:1120 — Product Details */
 
@@ -402,15 +403,9 @@ export default function ProductDetailsFigmaView({
             ) : product.imageEmoji ? (
               <Text style={{ fontSize: u(64, sx) }}>{product.imageEmoji}</Text>
             ) : (
-              <Image
-                source={ASSETS.productThumb}
-                style={{
-                  width: Math.min(u(238, sx), contentW * 0.62),
-                  height: Math.min(u(238, sx), imageCardH * 0.98),
-                  alignSelf: 'center',
-                }}
-                resizeMode="contain"
-                accessibilityIgnoresInvertColors
+              <ProductFallbackIcon
+                width={Math.min(u(238, sx), contentW * 0.62)}
+                height={Math.min(u(238, sx), imageCardH * 0.98)}
               />
             )}
           </ProductDetailShadowCard>

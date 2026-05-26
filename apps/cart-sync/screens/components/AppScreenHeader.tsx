@@ -295,275 +295,146 @@ export type AppScreenHeaderProps = {
   subtitle?: string | React.ReactNode;
 
   /** Custom back handler (defaults to navigation.goBack). */
-
   onBack?: () => void;
-
   /** Hide the back arrow entirely. */
-
   hideBack?: boolean;
-
+  /** Icon rendered immediately to the right of the title text. */
+  titleRightIcon?: React.ReactNode;
   /** Right slot on the title row (notification bell, etc.). */
-
   titleRowRight?: React.ReactNode;
-
   /** Extra content rendered inside the band, below the subtitle (stat cards, tabs, search). */
-
   extras?: React.ReactNode;
-
   /**
-
    * Adds height to the green band to fit extras.
-
    * The default 152pt band fits chrome + 18pt bottom padding. Add the height
-
    * of your extras + any gap above them here.
-
    */
-
   extraBandHeightPt?: number;
-
   /** Override bottom padding (default 18pt — clearance from subtitle/extras to accent strip). */
-
   bottomPadPt?: number;
-
   /** Wrapper style overrides. */
-
   style?: StyleProp<ViewStyle>;
-
   /** Override the back chevron image source. */
-
   backChevronSource?: ImageSourcePropType;
-
   /** Override the header background image. */
-
   headerBgSource?: ImageSourcePropType;
-
   /** Hide the green/yellow/green accent strip under the band. */
-
   hideAccentStrip?: boolean;
-
 };
 
-
-
 /**
-
  * Renders the locked status bar + image background + chrome + accent strip.
-
  * Body content should be offset by `headerBlockH` from `useAppScreenHeaderMetrics`.
-
  */
-
 export function AppScreenHeader({
-
   title,
-
   subtitle,
-
   onBack,
-
   hideBack,
-
+  titleRightIcon,
   titleRowRight,
-
   extras,
-
   extraBandHeightPt,
-
   bottomPadPt = APP_SCREEN_HEADER_TOKENS.bottomPadPt,
-
   style,
-
   backChevronSource = ASSETS.backChevron,
-
   headerBgSource = ASSETS.headerBg,
-
   hideAccentStrip,
-
 }: AppScreenHeaderProps) {
-
   const navigation = useNavigation();
-
   const { width: screenW } = useWindowDimensions();
-
   const insets = useSafeAreaInsets();
-
   const { sx, headerBlockH, insetX } = useAppScreenHeaderMetrics(
-
     screenW,
-
     insets.top,
-
     { extraBandHeightPt },
-
   );
 
-
-
   const T = APP_SCREEN_HEADER_TOKENS;
-
   const handleBack = onBack ?? (() => navigation.goBack());
-
   const backTop = appU(T.backTopFromBandPt, sx);
 
-
-
   return (
-
     <View style={[styles.wrap, { width: screenW }, style]} pointerEvents="box-none">
-
       <AppScreenStatusBar />
-
       <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
-
         <Image
-
           source={headerBgSource}
-
           style={[styles.headerBgImage, { width: screenW, height: headerBlockH }]}
-
           resizeMode="cover"
-
           accessibilityIgnoresInvertColors
-
         />
-
         <View
-
           style={[
-
             styles.headerOverlay,
-
             {
-
               paddingTop: insets.top,
-
               paddingBottom: appU(bottomPadPt, sx),
-
             },
-
           ]}
-
           pointerEvents="box-none"
-
         >
-
           <View style={[styles.headerInner, { paddingHorizontal: insetX }]}>
-
             {hideBack ? (
-
               <View
-
                 style={{
-
                   height: appU(T.backRowHPt, sx),
-
                 }}
-
               />
-
             ) : (
-
               <Pressable
-
                 hitSlop={14}
-
                 accessibilityRole="button"
-
                 accessibilityLabel="Go back"
-
                 onPress={handleBack}
-
                 style={[
-
                   styles.backHit,
-
                   {
-
                     marginLeft: appU(T.backMarginLeftPt, sx),
-
                   },
-
                 ]}
-
               >
-
                 <Image
-
                   source={backChevronSource}
-
                   style={{
-
                     height: appU(T.backIconHPt, sx),
-
                     aspectRatio: T.backIconAspect,
-
                   }}
-
                   resizeMode="contain"
-
                   accessibilityIgnoresInvertColors
-
                 />
-
               </Pressable>
-
             )}
 
-
-
             <View
-
               style={[
-
                 styles.titleRow,
-
                 { marginTop: appU(T.gapBackToTitlePt, sx) },
-
               ]}
-
             >
-
-              <Text
-
-                style={[
-
-                  styles.title,
-
-                  {
-
-                    fontSize: appU(T.titleSizePt, sx),
-
-                    lineHeight: appU(T.titleLineHeightPt, sx),
-
-                    flex: titleRowRight ? 1 : 0,
-
-                  },
-
-                ]}
-
-                numberOfLines={1}
-
-                {...(Platform.OS === "android"
-
-                  ? { includeFontPadding: false }
-
-                  : {})}
-
-              >
-
-                {title}
-
-              </Text>
-
+              <View style={{ flex: titleRowRight ? 1 : 0, flexDirection: 'row', alignItems: 'center' }}>
+                <Text
+                  style={[
+                    styles.title,
+                    {
+                      fontSize: appU(T.titleSizePt, sx),
+                      lineHeight: appU(T.titleLineHeightPt, sx),
+                      flexShrink: 1,
+                    },
+                  ]}
+                  numberOfLines={1}
+                  {...(Platform.OS === "android"
+                    ? { includeFontPadding: false }
+                    : {})}
+                >
+                  {title}
+                </Text>
+                {titleRightIcon}
+              </View>
               {titleRowRight}
-
             </View>
 
-
-
             {subtitle != null ? (
-
               typeof subtitle === "string" ? (
 
                 <Text

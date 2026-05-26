@@ -2,9 +2,8 @@ import React, { memo } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Image } from 'react-native';
 import { Check } from 'lucide-react-native';
 import { IProduct } from '@adipeli/shared-types/src/product';
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { styles } from './styles';
-
-const PRODUCT_THUMB = require('../../assets/images/inventory/product-thumb.png');
 
 function formatProductName(product: IProduct): string {
   const brand = product.brand || '';
@@ -54,7 +53,7 @@ function ProductStockInputComponent({
               resizeMode="cover"
             />
           ) : (
-            <Image source={PRODUCT_THUMB} style={{ width: 36, height: 36 }} resizeMode="contain" />
+            <ProductFallbackIcon width={36} height={36} />
           )}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>

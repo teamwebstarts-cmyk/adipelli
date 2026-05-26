@@ -333,7 +333,8 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
                     width: avatarOuter,
                     height: avatarOuter,
                     borderRadius: avatarOuter / 2,
-                    padding: avatarRingStroke,
+                    borderWidth: u(1.2, sx),
+                    borderColor: C.accentYellow,
                   },
                 ]}
               >
@@ -1112,7 +1113,7 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
   },
   greetingRow: { flexDirection: 'row', alignItems: 'center' },
-  avatarRingWrap: { backgroundColor: C.accentYellow, overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
+  avatarRingWrap: { backgroundColor: 'transparent', overflow: 'hidden', flexShrink: 0, justifyContent: 'center', alignItems: 'center' },
   avatarPhotoClip: { overflow: 'hidden', backgroundColor: 'rgba(8, 59, 48, 0.65)', alignItems: 'center', justifyContent: 'center' },
   greetingTextCol: { justifyContent: 'center' },
   hiLine: { color: '#ffffff', fontFamily: 'Parkinsans_600SemiBold', fontWeight: '600', textTransform: 'capitalize' },

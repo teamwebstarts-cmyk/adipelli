@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Package, Search } from 'lucide-react-native';
 
 import { IProduct } from '@adipeli/shared-types/src/product';
+import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
 import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
 import { bottomNavContentInset } from '../constants/bottomNav';
@@ -246,11 +247,7 @@ export default function QuickAddCategoryPickModal({
               resizeMode="contain"
             />
           ) : (
-            <Image
-              source={ASSETS.productThumb}
-              style={{ width: u(47, sx), height: u(47, sx) }}
-              resizeMode="contain"
-            />
+            <ProductFallbackIcon width={u(47, sx)} height={u(47, sx)} />
           )}
         </View>
 

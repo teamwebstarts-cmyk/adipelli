@@ -13,7 +13,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -72,6 +71,7 @@ const ASSETS = {
   headerQuickAddIcon: require('../../assets/images/quick-add/quick-add-header-icon.png'),
   /** Same magnifier asset as Inventory search row (guaranteed correct). */
   dotStats: require('../../assets/images/quick-add/dot-stats.png'),
+  chevronRow: require('../../assets/images/quick-add/chevron-row.png'),
 };
 
 function u(n: number, scale: number) {
@@ -326,10 +326,11 @@ export default function QuickAddModal({
                             {available} products available
                           </Text>
                         </View>
-                        <Ionicons
-                          name="chevron-forward"
-                          size={Math.round(u(22, sx))}
-                          color="#b8b8b8"
+                        <Image
+                          source={ASSETS.chevronRow}
+                          style={{ width: u(22, sx), height: u(22, sx) }}
+                          resizeMode="contain"
+                          accessibilityIgnoresInvertColors
                         />
                       </Pressable>
                     );

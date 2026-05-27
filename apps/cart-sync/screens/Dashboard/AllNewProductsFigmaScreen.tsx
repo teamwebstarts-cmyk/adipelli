@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IProduct } from '@adipeli/shared-types/src/product';
-import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
+import { AppScreenHeader } from '../components/AppScreenHeader';
 import FilterProductsModal from '../Inventory/FilterProductsModal';
 import { categoriesMatch } from '../Cart/categoryFilterUtils';
 import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
@@ -65,7 +65,7 @@ export function AllNewProductsFigmaScreen({
   isAddingProduct,
   onViewDetails,
 }: AllNewProductsFigmaProps) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
   const [searchQuery, setSearchQuery] = useState('');
@@ -74,9 +74,6 @@ export function AllNewProductsFigmaScreen({
 
   const headerInsetX = u(22.03, sx);
   const invHeaderExtraBandPt = Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152);
-  const { stickyHeaderH } = useAppScreenHeaderMetrics(screenW, insets.top, {
-    extraBandHeightPt: invHeaderExtraBandPt,
-  });
   const scrollLeadAfterChrome = u(14, sx);
 
   const searchH = u(FIGMA_SEARCH_FIELD_H_PT, sx);
@@ -120,11 +117,7 @@ export function AllNewProductsFigmaScreen({
 
   const filterActive = selectedCategory !== 'All';
   const hasActiveFilters = filterActive || searchQuery.trim().length > 0;
-
-  const emptyAreaMinH = Math.max(
-    u(280, sx),
-    screenH - stickyHeaderH - navInset - u(48, sx) - scrollLeadAfterChrome,
-  );
+  const isListEmpty = filteredProducts.length === 0;
 
   const pairs = chunkPairs(filteredProducts);
 
@@ -221,6 +214,21 @@ export function AllNewProductsFigmaScreen({
           backChevronSource={dashboardFigmaImages.backChevronFigma}
         />
 
+        {isListEmpty ? (
+          <View style={styles.emptyBody}>
+            <View
+              style={[
+                styles.emptyBodyCenter,
+                { paddingBottom: navInset + u(16, sx), paddingHorizontal: u(24, sx) },
+              ]}
+            >
+              <ProductListEmptyState
+                sx={sx}
+                variant={hasActiveFilters ? 'filtered' : 'empty'}
+              />
+            </View>
+          </View>
+        ) : (
         <ScrollView
           style={styles.scrollFlex}
           contentContainerStyle={[
@@ -228,30 +236,14 @@ export function AllNewProductsFigmaScreen({
             {
               paddingTop: scrollLeadAfterChrome,
               paddingBottom: u(48, sx) + navInset,
-              minHeight: Math.max(bodyGradH, emptyAreaMinH + scrollLeadAfterChrome),
-              flexGrow: filteredProducts.length === 0 ? 1 : undefined,
+              minHeight: bodyGradH,
             },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={{ paddingHorizontal: headerInsetX }}>
-          {filteredProducts.length === 0 ? (
-            <ProductListEmptyState
-              sx={sx}
-              minHeight={emptyAreaMinH}
-              variant={hasActiveFilters ? 'filtered' : 'empty'}
-              onClearFilters={
-                hasActiveFilters
-                  ? () => {
-                    setSearchQuery('');
-                    setSelectedCategory('All');
-                  }
-                  : undefined
-              }
-            />
-          ) : (
-            pairs.map(({ first: a, second: b }) => (
+            <View style={{ paddingHorizontal: headerInsetX }}>
+            {pairs.map(({ first: a, second: b }) => (
               <View
                 key={a._id || a.name}
                 style={[styles.pairRow, { marginBottom: u(FIGMA_TILE_ROW_GAP_PT, sx), gap: productGap }]}
@@ -295,10 +287,10 @@ export function AllNewProductsFigmaScreen({
                   <View style={{ width: cardW }} />
                 )}
               </View>
-            ))
-          )}
-          </View>
+            ))}
+            </View>
         </ScrollView>
+        )}
 
         <FilterProductsModal
           visible={filterVisible}
@@ -351,6 +343,15 @@ const styles = StyleSheet.create({
   },
   scrollFlex: { flex: 1 },
   scrollContentGrow: { flexGrow: 1 },
+  emptyBody: {
+    flex: 1,
+    overflow: 'hidden',
+  },
+  emptyBodyCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
   pairRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',

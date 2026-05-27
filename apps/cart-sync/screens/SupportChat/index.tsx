@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
-  Image,
   Keyboard,
   Platform,
   Pressable,
@@ -17,19 +16,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import {
-  ReportIssueFlagIcon,
   SupportChatAdminIcon,
+  SupportChatFlagIcon,
   SupportChatHeaderIcon,
+  SupportChatMicIcon,
+  SupportChatSendIcon,
 } from '../../components/ReportIssue/reportIssueAssets';
 import {
   REPORT_ISSUE_FIGMA_W,
   REPORT_ISSUE_P as P,
   REPORT_ISSUE_STATUS as STATUS_CONFIG,
-  formatIssueDate,
+  formatIssueMessageTime,
   isOwnIssueComment,
-  reportIssueCardShadow,
   reportIssueU as u,
 } from '../../components/ReportIssue/reportIssueShared';
 import { useFeedback } from '../../components/FeedbackSystem';
@@ -53,8 +52,78 @@ export type SupportChatRouteParams = {
 
 type SupportChatRoute = RouteProp<{ SupportChat: SupportChatRouteParams }, 'SupportChat'>;
 
-const FIGMA_ISSUE_CARD_H = 92;
-const INPUT_BAR_MIN_H = 44;
+const FIGMA_ISSUE_FLAG_W_PT = 14;
+const FIGMA_ISSUE_FLAG_H_PT = 18;
+const FIGMA_ISSUE_FLAG_GAP_PT = 8;
+const FIGMA_ISSUE_KICKER_SIZE_PT = 12;
+const FIGMA_ISSUE_KICKER_LINE_PT = 16;
+const FIGMA_ISSUE_TITLE_SIZE_PT = 16;
+const FIGMA_ISSUE_TITLE_LINE_PT = 22;
+const FIGMA_ISSUE_TITLE_TOP_GAP_PT = 4;
+const FIGMA_ISSUE_STATUS_SIZE_PT = 12;
+const FIGMA_ISSUE_CARD_PAD_TOP_PT = 18;
+const FIGMA_ISSUE_CARD_PAD_BOTTOM_PT = 14;
+const FIGMA_CHAT_ADMIN_AVATAR_PT = 46;
+const FIGMA_CHAT_BUBBLE_RADIUS_PT = 10;
+const FIGMA_CHAT_BUBBLE_PAD_H_PT = 12;
+const FIGMA_CHAT_BUBBLE_PAD_V_PT = 10;
+const FIGMA_CHAT_AVATAR_GAP_PT = 8;
+const FIGMA_CHAT_ROW_GAP_PT = 12;
+const SUPPORT_WELCOME_MESSAGE =
+  "Hello! I'm from Adipelli Support Team. How can I help you today?";
+const FIGMA_CHAT_INPUT_MIN_H_PT = 48;
+const FIGMA_CHAT_INPUT_RADIUS_PT = 24;
+const FIGMA_CHAT_SEND_BTN_PT = 48;
+const FIGMA_CHAT_SEND_GAP_PT = 12;
+const FIGMA_CHAT_MIC_SIZE_PT = 20;
+const FIGMA_CHAT_SEND_ICON_PT = 22;
+const FIGMA_CHAT_INPUT_BORDER = '#dddddd';
+const FIGMA_CHAT_INPUT_PAD_H_PT = 14;
+const FIGMA_CHAT_MIC_GAP_PT = 10;
+
+type SupportChatBubbleProps = {
+  sx: number;
+  text: string;
+  time: Date | string;
+  variant: 'admin' | 'user';
+};
+
+function SupportChatBubble({ sx, text, time, variant }: SupportChatBubbleProps) {
+  const isAdmin = variant === 'admin';
+  return (
+    <View
+      style={[
+        styles.bubble,
+        isAdmin ? styles.bubbleAdmin : styles.bubbleUser,
+        {
+          maxWidth: '78%',
+          borderRadius: u(FIGMA_CHAT_BUBBLE_RADIUS_PT, sx),
+          paddingHorizontal: u(FIGMA_CHAT_BUBBLE_PAD_H_PT, sx),
+          paddingVertical: u(FIGMA_CHAT_BUBBLE_PAD_V_PT, sx),
+        },
+      ]}
+    >
+      <Text
+        style={[
+          isAdmin ? styles.bubbleTextAdmin : styles.bubbleTextUser,
+          { fontSize: u(14, sx), lineHeight: u(20, sx) },
+        ]}
+        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+      >
+        {text}
+      </Text>
+      <Text
+        style={[
+          isAdmin ? styles.bubbleTimeAdmin : styles.bubbleTimeUser,
+          { fontSize: u(11, sx), lineHeight: u(14, sx), marginTop: u(6, sx) },
+        ]}
+        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+      >
+        {formatIssueMessageTime(time)}
+      </Text>
+    </View>
+  );
+}
 
 export default function SupportChatScreen() {
   const navigation = useNavigation();
@@ -76,11 +145,15 @@ export default function SupportChatScreen() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const inputBarPadV = u(12, sx);
-  const inputBarH = inputBarPadV * 2 + u(INPUT_BAR_MIN_H, sx);
-  const keyboardLift =
-    keyboardHeight > 0 ? Math.max(0, keyboardHeight - insets.bottom) : 0;
-  const inputBarBottom = keyboardLift > 0 ? keyboardLift : Math.max(insets.bottom, u(12, sx));
-  const messagesBottomPad = inputBarH + inputBarBottom + u(8, sx);
+  const inputBarH = inputBarPadV * 2 + u(FIGMA_CHAT_INPUT_MIN_H_PT, sx);
+  const isKeyboardOpen = keyboardHeight > 0;
+  const keyboardBottomOffset = isKeyboardOpen
+    ? Platform.OS === 'ios'
+      ? Math.max(0, keyboardHeight - insets.bottom)
+      : keyboardHeight
+    : 0;
+  const inputBarSafeBottom = isKeyboardOpen ? u(12, sx) : Math.max(insets.bottom, u(12, sx));
+  const messagesBottomPad = inputBarH + inputBarSafeBottom + u(8, sx);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -193,35 +266,50 @@ export default function SupportChatScreen() {
         ) : null
       ) : (
         <View style={styles.body}>
-          <View style={[styles.issueCard, { minHeight: u(FIGMA_ISSUE_CARD_H, sx) }]}>
-            <View style={[styles.issueCardInner, { paddingHorizontal: insetX, paddingTop: u(22, sx), paddingBottom: u(14, sx) }]}>
-              <View style={styles.issueCardMainRow}>
-                <ReportIssueFlagIcon width={u(14, sx)} height={u(18, sx)} />
-                <View style={[styles.issueCardTextCol, { marginLeft: u(8, sx), flex: 1 }]}>
-                  <Text
-                    style={[styles.issueCardKicker, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}
-                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                  >
-                    Your Reported Issues
-                  </Text>
-                  <Text
-                    style={[styles.issueCardTitle, { fontSize: u(16, sx), lineHeight: u(22, sx), marginTop: u(4, sx) }]}
-                    numberOfLines={2}
-                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                  >
-                    {issueCardTitle}
-                  </Text>
-                </View>
+          <View style={styles.issueCard}>
+            <View
+              style={[
+                styles.issueCardInner,
+                {
+                  paddingHorizontal: insetX,
+                  paddingTop: u(FIGMA_ISSUE_CARD_PAD_TOP_PT, sx),
+                  paddingBottom: u(FIGMA_ISSUE_CARD_PAD_BOTTOM_PT, sx),
+                },
+              ]}
+            >
+              <View style={styles.issueCardKickerRow}>
+                <SupportChatFlagIcon
+                  width={u(FIGMA_ISSUE_FLAG_W_PT, sx)}
+                  height={u(FIGMA_ISSUE_FLAG_H_PT, sx)}
+                />
+                <Text
+                  style={[
+                    styles.issueCardKicker,
+                    {
+                      fontSize: u(FIGMA_ISSUE_KICKER_SIZE_PT, sx),
+                      lineHeight: u(FIGMA_ISSUE_KICKER_LINE_PT, sx),
+                      marginLeft: u(FIGMA_ISSUE_FLAG_GAP_PT, sx),
+                    },
+                  ]}
+                  numberOfLines={1}
+                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                >
+                  Your Reported Issues
+                </Text>
                 <View style={[styles.issueCardStatusRow, { marginLeft: u(8, sx) }]}>
                   <Ionicons
                     name="time-outline"
-                    size={Math.round(u(14, sx))}
+                    size={Math.round(u(FIGMA_ISSUE_STATUS_SIZE_PT, sx))}
                     color={cfg.color}
                   />
                   <Text
                     style={[
                       styles.issueCardStatusText,
-                      { color: cfg.color, fontSize: u(12, sx), marginLeft: u(4, sx) },
+                      {
+                        color: cfg.color,
+                        fontSize: u(FIGMA_ISSUE_STATUS_SIZE_PT, sx),
+                        marginLeft: u(4, sx),
+                      },
                     ]}
                     {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                   >
@@ -229,8 +317,21 @@ export default function SupportChatScreen() {
                   </Text>
                 </View>
               </View>
+              <Text
+                style={[
+                  styles.issueCardTitle,
+                  {
+                    fontSize: u(FIGMA_ISSUE_TITLE_SIZE_PT, sx),
+                    lineHeight: u(FIGMA_ISSUE_TITLE_LINE_PT, sx),
+                    marginTop: u(FIGMA_ISSUE_TITLE_TOP_GAP_PT, sx),
+                  },
+                ]}
+                numberOfLines={2}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              >
+                {issueCardTitle}
+              </Text>
             </View>
-            <View style={[styles.issueCardDivider, { marginHorizontal: insetX }]} />
           </View>
 
           <ScrollView
@@ -238,92 +339,70 @@ export default function SupportChatScreen() {
             style={[styles.messagesList, { backgroundColor: P.chatWell }]}
             contentContainerStyle={{
               paddingHorizontal: insetX,
-              paddingTop: u(12, sx),
+              paddingTop: u(FIGMA_CHAT_ROW_GAP_PT, sx),
               paddingBottom: messagesBottomPad,
             }}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
           >
-            <View style={styles.systemMsg}>
-              <Text style={[styles.systemMsgText, { fontSize: u(12, sx) }]}>
-                Issue reported · {formatIssueDate(issue.createdAt)}
-              </Text>
+            <View
+              style={[
+                styles.messageRow,
+                styles.messageRowAdmin,
+                { marginBottom: u(FIGMA_CHAT_ROW_GAP_PT, sx) },
+              ]}
+            >
+              <View style={[styles.messageAvatarSlot, { marginRight: u(FIGMA_CHAT_AVATAR_GAP_PT, sx) }]}>
+                <SupportChatAdminIcon
+                  width={u(FIGMA_CHAT_ADMIN_AVATAR_PT, sx)}
+                  height={u(FIGMA_CHAT_ADMIN_AVATAR_PT, sx)}
+                />
+              </View>
+              <SupportChatBubble
+                sx={sx}
+                variant="admin"
+                text={SUPPORT_WELCOME_MESSAGE}
+                time={issue.createdAt}
+              />
             </View>
 
-            <View style={[styles.messageRow, styles.messageRowUser]}>
-              <View
-                style={[
-                  styles.bubble,
-                  styles.bubbleUser,
-                  {
-                    maxWidth: '78%',
-                    borderRadius: u(10, sx),
-                    paddingHorizontal: u(12, sx),
-                    paddingVertical: u(10, sx),
-                  },
-                ]}
-              >
-                <FigmaPrimaryButtonFill />
-                <View style={styles.bubbleInner}>
-                  <Text style={[styles.bubbleTextUser, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}>
-                    {issue.description}
-                  </Text>
-                  <Text style={[styles.bubbleTimeUser, { fontSize: u(11, sx), marginTop: u(4, sx) }]}>
-                    {formatIssueDate(issue.createdAt)}
-                  </Text>
-                </View>
-              </View>
+            <View
+              style={[
+                styles.messageRow,
+                styles.messageRowUser,
+                { marginBottom: u(FIGMA_CHAT_ROW_GAP_PT, sx) },
+              ]}
+            >
+              <SupportChatBubble
+                sx={sx}
+                variant="user"
+                text={issue.description}
+                time={issue.createdAt}
+              />
             </View>
 
             {issue.comments?.map((c) => {
               const commentUid = (c.userId?._id ?? c.userId)?.toString();
               const isOwn = isOwnIssueComment(commentUid, issueUid, c.role, currentUserId);
               return (
-                <View key={c._id} style={[styles.messageRow, isOwn ? styles.messageRowUser : styles.messageRowAdmin]}>
+                <View
+                  key={c._id}
+                  style={[
+                    styles.messageRow,
+                    isOwn ? styles.messageRowUser : styles.messageRowAdmin,
+                    { marginBottom: u(FIGMA_CHAT_ROW_GAP_PT, sx) },
+                  ]}
+                >
                   {!isOwn ? (
-                    <View style={{ marginRight: u(8, sx), marginBottom: u(4, sx) }}>
-                      <SupportChatAdminIcon width={u(36, sx)} height={u(36, sx)} />
+                    <View style={[styles.messageAvatarSlot, { marginRight: u(FIGMA_CHAT_AVATAR_GAP_PT, sx) }]}>
+                      <SupportChatAdminIcon
+                        width={u(FIGMA_CHAT_ADMIN_AVATAR_PT, sx)}
+                        height={u(FIGMA_CHAT_ADMIN_AVATAR_PT, sx)}
+                      />
                     </View>
                   ) : null}
-                  <View
-                    style={[
-                      styles.bubble,
-                      isOwn ? styles.bubbleUser : styles.bubbleAdmin,
-                      {
-                        maxWidth: '78%',
-                        borderRadius: u(10, sx),
-                        paddingHorizontal: u(12, sx),
-                        paddingVertical: u(10, sx),
-                      },
-                      isOwn ? {} : reportIssueCardShadow(),
-                    ]}
-                  >
-                    {!isOwn ? (
-                      <Text style={[styles.bubbleSenderLabel, { fontSize: u(11, sx), marginBottom: u(4, sx) }]}>
-                        Support
-                      </Text>
-                    ) : null}
-                    {isOwn ? <FigmaPrimaryButtonFill /> : null}
-                    <View style={isOwn ? styles.bubbleInner : undefined}>
-                      <Text
-                        style={[
-                          isOwn ? styles.bubbleTextUser : styles.bubbleTextAdmin,
-                          { fontSize: u(14, sx), lineHeight: u(20, sx) },
-                        ]}
-                      >
-                        {c.text}
-                      </Text>
-                      <Text
-                        style={[
-                          isOwn ? styles.bubbleTimeUser : styles.bubbleTimeAdmin,
-                          { fontSize: u(11, sx), marginTop: u(4, sx) },
-                        ]}
-                      >
-                        {formatIssueDate(c.createdAt)}
-                      </Text>
-                    </View>
-                  </View>
+                  <SupportChatBubble sx={sx} variant={isOwn ? 'user' : 'admin'} text={c.text} time={c.createdAt} />
                 </View>
               );
             })}
@@ -335,31 +414,56 @@ export default function SupportChatScreen() {
               {
                 paddingHorizontal: insetX,
                 paddingTop: inputBarPadV,
-                paddingBottom: inputBarBottom,
+                paddingBottom: inputBarSafeBottom,
+                bottom: keyboardBottomOffset,
               },
             ]}
           >
-            <TextInput
+            <View
               style={[
-                styles.messageInput,
+                styles.inputShell,
                 {
-                  flex: 1,
-                  minHeight: u(INPUT_BAR_MIN_H, sx),
-                  maxHeight: u(100, sx),
-                  borderRadius: u(10, sx),
-                  paddingHorizontal: u(12, sx),
-                  paddingVertical: u(10, sx),
-                  fontSize: u(14, sx),
+                  minHeight: u(FIGMA_CHAT_INPUT_MIN_H_PT, sx),
+                  borderRadius: u(FIGMA_CHAT_INPUT_RADIUS_PT, sx),
+                  paddingLeft: u(FIGMA_CHAT_INPUT_PAD_H_PT, sx),
+                  paddingRight: u(12, sx),
+                  borderColor: FIGMA_CHAT_INPUT_BORDER,
                 },
               ]}
-              placeholder="Type a message..."
-              placeholderTextColor={P.placeholder}
-              value={commentText}
-              onChangeText={setCommentText}
-              multiline
-              maxLength={1000}
-              editable={!addingComment}
-            />
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Record voice message"
+                hitSlop={8}
+                style={[styles.recordBtn, { marginRight: u(FIGMA_CHAT_MIC_GAP_PT, sx) }]}
+              >
+                <SupportChatMicIcon
+                  width={u(FIGMA_CHAT_MIC_SIZE_PT, sx)}
+                  height={u(FIGMA_CHAT_MIC_SIZE_PT, sx)}
+                />
+              </Pressable>
+              <TextInput
+                style={[
+                  styles.messageInput,
+                  {
+                    fontSize: u(14, sx),
+                    lineHeight: u(20, sx),
+                    minHeight: u(FIGMA_CHAT_INPUT_MIN_H_PT - 24, sx),
+                    maxHeight: u(100, sx),
+                    paddingVertical: u(12, sx),
+                    paddingRight: u(4, sx),
+                  },
+                ]}
+                placeholder="Write a message..."
+                placeholderTextColor={P.placeholder}
+                value={commentText}
+                onChangeText={setCommentText}
+                onFocus={scrollToLatest}
+                multiline
+                maxLength={1000}
+                editable={!addingComment}
+              />
+            </View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send message"
@@ -368,25 +472,21 @@ export default function SupportChatScreen() {
               style={[
                 styles.sendBtnOuter,
                 {
-                  width: u(44, sx),
-                  height: u(44, sx),
-                  borderRadius: u(10, sx),
-                  marginLeft: u(10, sx),
+                  width: u(FIGMA_CHAT_SEND_BTN_PT, sx),
+                  height: u(FIGMA_CHAT_SEND_BTN_PT, sx),
+                  borderRadius: u(FIGMA_CHAT_SEND_BTN_PT / 2, sx),
+                  marginLeft: u(FIGMA_CHAT_SEND_GAP_PT, sx),
+                  borderColor: FIGMA_CHAT_INPUT_BORDER,
                 },
               ]}
             >
               {addingComment ? (
                 <ActivityIndicator size="small" color={P.green} />
               ) : (
-                <View style={styles.sendBtnInner}>
-                  {canSend ? <FigmaPrimaryButtonFill /> : <View style={styles.sendBtnDisabledBg} />}
-                  <Ionicons
-                    name="send"
-                    size={u(18, sx)}
-                    color={canSend ? '#ffffff' : P.muted}
-                    style={styles.sendIcon}
-                  />
-                </View>
+                <SupportChatSendIcon
+                  width={u(FIGMA_CHAT_SEND_ICON_PT, sx)}
+                  height={u(FIGMA_CHAT_SEND_ICON_PT, sx)}
+                />
               )}
             </Pressable>
           </View>
@@ -418,63 +518,61 @@ const styles = StyleSheet.create({
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   issueCard: {
     backgroundColor: '#ffffff',
-    borderBottomWidth: 0,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: P.cardBorder,
   },
-  issueCardInner: {},
-  issueCardMainRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  issueCardTextCol: { minWidth: 0 },
+  issueCardInner: { width: '100%' },
+  issueCardKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+  },
   issueCardKicker: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: P.muted,
+    flex: 1,
+    minWidth: 0,
+    fontFamily: 'Parkinsans_500Medium',
+    color: P.subtitle,
     textTransform: 'uppercase',
+    letterSpacing: 0.2,
   },
   issueCardTitle: {
-    fontFamily: 'Parkinsans_500Medium',
+    fontFamily: 'Parkinsans_700Bold',
     color: P.title,
     textTransform: 'capitalize',
   },
-  issueCardStatusRow: { flexDirection: 'row', alignItems: 'center', paddingTop: 2 },
+  issueCardStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  },
   issueCardStatusText: {
     fontFamily: 'Parkinsans_500Medium',
     textTransform: 'capitalize',
   },
-  issueCardDivider: {
-    height: 1,
-    backgroundColor: P.cardBorder,
-  },
   messagesList: { flex: 1 },
-  systemMsg: { alignItems: 'center', marginBottom: 14 },
-  systemMsgText: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: P.muted,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: P.cardBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-    overflow: 'hidden',
+  messageRow: { flexDirection: 'row', width: '100%' },
+  messageRowUser: { justifyContent: 'flex-end', alignItems: 'flex-end' },
+  messageRowAdmin: { justifyContent: 'flex-start', alignItems: 'flex-start' },
+  messageAvatarSlot: {
+    flexShrink: 0,
   },
-  messageRow: { flexDirection: 'row', marginBottom: 10, alignItems: 'flex-end' },
-  messageRowUser: { justifyContent: 'flex-end' },
-  messageRowAdmin: { justifyContent: 'flex-start' },
-  bubble: { overflow: 'hidden', position: 'relative' },
-  bubbleUser: { borderBottomRightRadius: 4 },
+  bubble: { flexShrink: 1 },
+  bubbleUser: {
+    backgroundColor: P.green,
+    borderBottomRightRadius: 4,
+  },
   bubbleAdmin: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: P.cardBorder,
     borderBottomLeftRadius: 4,
   },
-  bubbleInner: { zIndex: 1 },
-  bubbleSenderLabel: { fontFamily: 'Parkinsans_500Medium', color: P.green, textTransform: 'capitalize' },
-  bubbleTextUser: { fontFamily: 'Parkinsans_400Regular', color: '#ffffff', zIndex: 1 },
-  bubbleTextAdmin: { fontFamily: 'Parkinsans_400Regular', color: P.title },
+  bubbleTextUser: { fontFamily: 'Parkinsans_400Regular', color: '#ffffff' },
+  bubbleTextAdmin: { fontFamily: 'Parkinsans_400Regular', color: P.body },
   bubbleTimeUser: {
     fontFamily: 'Parkinsans_400Regular',
-    color: 'rgba(255,255,255,0.75)',
-    textAlign: 'right',
-    zIndex: 1,
+    color: 'rgba(255,255,255,0.65)',
   },
   bubbleTimeAdmin: { fontFamily: 'Parkinsans_400Regular', color: P.muted },
   inputBarDock: {
@@ -483,32 +581,38 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: P.cardBorder,
     zIndex: 20,
     elevation: 20,
   },
-  messageInput: {
-    fontFamily: 'Parkinsans_400Regular',
-    color: P.title,
-    borderColor: P.inputBorder,
+  inputShell: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
     backgroundColor: '#ffffff',
   },
-  sendBtnOuter: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  sendBtnInner: {
-    width: '100%',
-    height: '100%',
+  recordBtn: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendBtnDisabledBg: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#f3f3f3',
-    borderWidth: 1,
-    borderColor: P.cardBorder,
+  messageInput: {
+    flex: 1,
+    fontFamily: 'Parkinsans_400Regular',
+    color: P.title,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    textAlignVertical: 'center',
   },
-  sendIcon: { zIndex: 2 },
+  sendBtnOuter: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    backgroundColor: '#ffffff',
+    flexShrink: 0,
+  },
 });

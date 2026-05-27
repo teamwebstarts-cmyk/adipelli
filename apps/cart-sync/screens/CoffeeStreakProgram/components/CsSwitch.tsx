@@ -1,13 +1,24 @@
 import React from 'react';
 import { TouchableWithoutFeedback, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Rect } from 'react-native-svg';
 
-export const CsSwitch = ({ value, onValueChange, disabled }: any) => {
+type Props = {
+  value: boolean;
+  onValueChange: (next: boolean) => void;
+  disabled?: boolean;
+};
+
+/** Figma toggle — 38×23 track with sliding knob (101:13467). */
+export function CsSwitch({ value, onValueChange, disabled }: Props) {
+  const trackFill = value ? '#04C129' : '#CBD5E1';
+  const knobCx = value ? 26.5 : 11.5;
+
   return (
     <TouchableWithoutFeedback onPress={() => !disabled && onValueChange(!value)}>
-      <View style={{ opacity: disabled ? 0.5 : 1, transform: [{ scaleX: value ? 1 : -1 }] }}>
+      <View style={{ opacity: disabled ? 0.5 : 1 }}>
         <Svg width="38" height="23" viewBox="0 0 38 23" fill="none">
-          <Path d="M26.7425 0H11.213C8.23909 0 5.38703 1.18136 3.2842 3.2842C1.18136 5.38703 0 8.23909 0 11.213C0 14.1868 1.18136 17.0389 3.2842 19.1417C5.38703 21.2445 8.23909 22.4259 11.213 22.4259H26.7425C29.7164 22.4259 32.5685 21.2445 34.6713 19.1417C36.7741 17.0389 37.9555 14.1868 37.9555 11.213C37.9555 8.23909 36.7741 5.38703 34.6713 3.2842C32.5685 1.18136 29.7164 0 26.7425 0ZM26.7425 17.4853C25.502 17.4853 24.2893 17.1174 23.2578 16.4282C22.2264 15.739 21.4224 14.7594 20.9477 13.6133C20.4729 12.4671 20.3487 11.206 20.5908 9.98929C20.8328 8.77258 21.4301 7.65496 22.3073 6.77776C23.1845 5.90056 24.3022 5.30319 25.5189 5.06117C26.7356 4.81915 27.9967 4.94336 29.1428 5.4181C30.289 5.89283 31.2686 6.69677 31.9578 7.72825C32.647 8.75972 33.0148 9.97241 33.0148 11.213C33.0131 12.8759 32.3518 14.4703 31.1758 15.6463C29.9999 16.8222 28.4055 17.4836 26.7425 17.4853Z" fill={value ? "#04C129" : "#CBD5E1"} />
+          <Rect width="38" height="23" rx="11.5" fill={trackFill} />
+          <Circle cx={knobCx} cy="11.5" r="9.5" fill="#FFFFFF" />
         </Svg>
       </View>
     </TouchableWithoutFeedback>

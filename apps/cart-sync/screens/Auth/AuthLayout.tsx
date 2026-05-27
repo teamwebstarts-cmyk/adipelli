@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { AUTH_ASSETS } from './authAssets';
+import { AUTH_HEADER_ELLIPSE_STROKE } from './authFigmaUi';
 
 const FIGMA_W = 428;
 
@@ -130,6 +131,8 @@ export default function AuthLayout({
             <AUTH_ASSETS.headerEllipseDeco
               width={u(49.57, sx)}
               height={u(116, sx)}
+              stroke={AUTH_HEADER_ELLIPSE_STROKE}
+              strokeWidth={1.5}
               style={{
                 position: 'absolute',
                 top: u(97.19, sx),

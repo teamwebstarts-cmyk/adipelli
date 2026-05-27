@@ -1358,71 +1358,70 @@ export const SupportChatContentSkeleton: React.FC<{
     <View style={{ flex: 1 }}>
       <View
         style={{
-          minHeight: supportChatU(92, sx),
           backgroundColor: '#ffffff',
+          borderTopWidth: 1,
+          borderBottomWidth: 1,
+          borderColor: '#efefef',
           paddingHorizontal: insetX,
-          paddingTop: supportChatU(22, sx),
+          paddingTop: supportChatU(18, sx),
           paddingBottom: supportChatU(14, sx),
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
           <Skeleton width={supportChatU(14, sx)} height={supportChatU(18, sx)} borderRadius={4} />
-          <View style={{ flex: 1, marginLeft: supportChatU(8, sx) }}>
-            <Skeleton width={supportChatU(120, sx)} height={supportChatU(12, sx)} borderRadius={4} />
-            <Skeleton width="85%" height={supportChatU(16, sx)} borderRadius={4} style={{ marginTop: supportChatU(8, sx) }} />
-          </View>
-          <Skeleton width={supportChatU(72, sx)} height={supportChatU(14, sx)} borderRadius={4} />
+          <Skeleton
+            width={supportChatU(120, sx)}
+            height={supportChatU(12, sx)}
+            borderRadius={4}
+            style={{ marginLeft: supportChatU(8, sx), flex: 1 }}
+          />
+          <Skeleton width={supportChatU(72, sx)} height={supportChatU(12, sx)} borderRadius={4} />
         </View>
-        <Skeleton width="100%" height={1} borderRadius={0} style={{ marginTop: supportChatU(12, sx) }} />
+        <Skeleton
+          width="85%"
+          height={supportChatU(16, sx)}
+          borderRadius={4}
+          style={{ marginTop: supportChatU(4, sx) }}
+        />
       </View>
 
-      <View style={{ flex: 1, backgroundColor: '#f3fff5', paddingHorizontal: insetX, paddingTop: supportChatU(12, sx) }}>
-        <Skeleton
-          width={supportChatU(140, sx)}
-          height={supportChatU(12, sx)}
-          borderRadius={4}
-          style={{ alignSelf: 'center', marginBottom: supportChatU(14, sx) }}
-        />
+      <View style={{ flex: 1, backgroundColor: '#f7f7f7', paddingHorizontal: insetX, paddingTop: supportChatU(12, sx) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: supportChatU(12, sx) }}>
+          <Skeleton width={supportChatU(46, sx)} height={supportChatU(46, sx)} borderRadius={supportChatU(23, sx)} />
+          <Skeleton
+            width={adminBubbleW}
+            height={supportChatU(72, sx)}
+            borderRadius={supportChatU(10, sx)}
+            style={{ marginLeft: supportChatU(8, sx), flex: 1 }}
+          />
+        </View>
         <View style={{ alignItems: 'flex-end', marginBottom: supportChatU(12, sx) }}>
           <Skeleton width={bubbleW} height={supportChatU(56, sx)} borderRadius={supportChatU(10, sx)} />
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginBottom: supportChatU(12, sx) }}>
-          <Skeleton width={supportChatU(36, sx)} height={supportChatU(36, sx)} borderRadius={supportChatU(18, sx)} />
-          <Skeleton
-            width={adminBubbleW}
-            height={supportChatU(48, sx)}
-            borderRadius={supportChatU(10, sx)}
-            style={{ marginLeft: supportChatU(8, sx) }}
-          />
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
-          <Skeleton width={supportChatU(36, sx)} height={supportChatU(36, sx)} borderRadius={supportChatU(18, sx)} />
-          <Skeleton
-            width={adminBubbleW}
-            height={supportChatU(40, sx)}
-            borderRadius={supportChatU(10, sx)}
-            style={{ marginLeft: supportChatU(8, sx) }}
-          />
         </View>
       </View>
 
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'flex-end',
+          alignItems: 'center',
           paddingHorizontal: insetX,
           paddingVertical: supportChatU(12, sx),
           backgroundColor: '#ffffff',
           borderTopWidth: 1,
-          borderTopColor: '#f3f3f3',
+          borderTopColor: '#efefef',
         }}
       >
-        <Skeleton width="100%" height={supportChatU(44, sx)} borderRadius={supportChatU(10, sx)} style={{ flex: 1 }} />
         <Skeleton
-          width={supportChatU(44, sx)}
-          height={supportChatU(44, sx)}
-          borderRadius={supportChatU(10, sx)}
-          style={{ marginLeft: supportChatU(10, sx) }}
+          width="100%"
+          height={supportChatU(48, sx)}
+          borderRadius={supportChatU(24, sx)}
+          style={{ flex: 1 }}
+        />
+        <Skeleton
+          width={supportChatU(48, sx)}
+          height={supportChatU(48, sx)}
+          borderRadius={supportChatU(24, sx)}
+          style={{ marginLeft: supportChatU(12, sx) }}
         />
       </View>
     </View>

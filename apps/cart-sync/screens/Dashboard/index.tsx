@@ -152,14 +152,6 @@ const AllNewProductsModal = (props: {
 
 type BannerItem = { id: string; imageUrl: string; link?: string };
 
-const getGreeting = () => {
-  const h = new Date().getHours();
-  if (h >= 5 && h < 12) return 'Good Morning';
-  if (h >= 12 && h < 17) return 'Good Afternoon';
-  if (h >= 17 && h < 21) return 'Good Evening';
-  return 'Good Night';
-};
-
 const formatUsd = (n: number) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 
@@ -1233,7 +1225,7 @@ export default function SellerDashboard() {
       <StatusBar barStyle="light-content" backgroundColor="#083b30" />
 
       <DashboardFigmaMainScroll
-        greetingHi={`${getGreeting()}${user?.name ? `, ${normalizeDisplayName(user.name).split(' ')[0]}` : ''}! 👋`}
+        greetingHi={`Hi${user?.name ? `, ${normalizeDisplayName(user.name).split(' ')[0]}` : ''}! 👋`}
         greetingSub="Here's your store overview"
         userName={user?.name ? normalizeDisplayName(user.name) : (user?.email || 'User')}
         unreadNotificationCount={unreadNotificationCount}

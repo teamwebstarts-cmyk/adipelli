@@ -26,6 +26,9 @@ export const AUTH_FIGMA = {
   error: '#f51414',
 };
 
+/** Figma 101:888 — header ellipse arc stroke on yellow circle (Mask group top left). */
+export const AUTH_HEADER_ELLIPSE_STROKE = '#2C5B51';
+
 export function fieldShadow() {
   return {
     shadowColor: '#e9e9e9',

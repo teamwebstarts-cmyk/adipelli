@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -18,7 +18,16 @@ import { Ionicons } from '@expo/vector-icons';
 
 import UploadProductImageIcon from '../../assets/images/add new product/upload podcut imge icons.svg';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
+import { useFeedback } from '../../components/FeedbackSystem';
 import { AppScreenHeader } from '../components/AppScreenHeader';
+import {
+  addProductStepForField,
+  type AddProductFieldErrors,
+  type AddProductFieldKey,
+  type AddProductFormData,
+  validateAddProductForm,
+  validateAddProductStep,
+} from './addProductFormValidation';
 
 const FIGMA_W = 428;
 /** Figma add-product step 1 — upload drop zone */
@@ -53,29 +62,7 @@ const ASSETS = {
   backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
 };
 
-type FormDataType = {
-  name: string;
-  description: string;
-  category: string;
-  brand: string;
-  price: string;
-  costPrice: string;
-  stock: string;
-  minStock: string;
-  maxStock: string;
-  sku: string;
-  upc: string;
-  barcode: string;
-  variants: string;
-  weight: string;
-  dimensions: string;
-  manufacturer: string;
-  supplier: string;
-  warranty: string;
-  tags: string;
-  notes: string;
-  image: string;
-};
+type FormDataType = AddProductFormData;
 
 type Props = {
   formData: FormDataType;
@@ -114,6 +101,19 @@ function FieldLabel({ sx, text, required = true }: { sx: number; text: string; r
       {required ? <Text style={{ color: C.star }}>*</Text> : null}
     </Text>
   );
+}
+
+function FieldErrorMessage({ sx, message }: { sx: number; message?: string }) {
+  if (!message) return null;
+  return (
+    <Text style={[styles.fieldErrorText, { fontSize: u(12, sx), marginTop: u(6, sx) }]}>
+      {message}
+    </Text>
+  );
+}
+
+function fieldBorderColor(hasError: boolean) {
+  return hasError ? C.star : C.fieldBorder;
 }
 
 type ProductImageUploadZoneProps = {
@@ -221,7 +221,9 @@ export default function AddNewProductsScreen({
   const uploadZoneH = u(FIGMA_UPLOAD_H_PT, sx);
   const uploadZoneTop = u(FIGMA_UPLOAD_TOP_AFTER_HEADER_PT, sx);
   const progressH = u(4, sx);
+  const feedback = useFeedback();
   const [flowStep, setFlowStep] = useState<FlowStep>(1);
+  const [fieldErrors, setFieldErrors] = useState<AddProductFieldErrors>({});
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
   const progressFillW =
@@ -247,6 +249,48 @@ export default function AddNewProductsScreen({
     setFlowStep(step);
     goToTop();
   };
+
+  const handleFieldUpdate = useCallback(
+    (field: keyof FormDataType, value: string) => {
+      onUpdateField(field, value);
+      setFieldErrors((prev) => {
+        if (!prev[field]) return prev;
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    },
+    [onUpdateField],
+  );
+
+  const attemptContinue = useCallback(
+    (nextStep: FlowStep) => {
+      const result = validateAddProductStep(flowStep, formData);
+      if (!result.valid) {
+        setFieldErrors(result.errors);
+        feedback.error(result.message);
+        return;
+      }
+      setFieldErrors({});
+      goToStep(nextStep);
+    },
+    [flowStep, formData, feedback],
+  );
+
+  const handleSavePress = useCallback(() => {
+    const result = validateAddProductForm(formData);
+    if (!result.valid) {
+      setFieldErrors(result.errors);
+      feedback.error(result.message);
+      const firstKey = Object.keys(result.errors)[0] as AddProductFieldKey | undefined;
+      if (firstKey) {
+        goToStep(addProductStepForField(firstKey));
+      }
+      return;
+    }
+    setFieldErrors({});
+    onSave();
+  }, [formData, feedback, onSave]);
 
   const handleHeaderBack = () => {
     if (flowStep === 1) onBackToList();
@@ -321,19 +365,21 @@ export default function AddNewProductsScreen({
                 </Text>
                 <View style={{ marginTop: u(26, sx), paddingHorizontal: contentInsetX }}>
                   <FieldLabel sx={sx} text="Product Name" />
-                  <TextInput value={formData.name} onChangeText={(v) => onUpdateField('name', v)} placeholder="enter product name" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} />
+                  <TextInput value={formData.name} onChangeText={(v) => handleFieldUpdate('name', v)} placeholder="enter product name" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.name)) }, fieldShadow()]} />
+                  <FieldErrorMessage sx={sx} message={fieldErrors.name} />
                 </View>
                 <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
                   <FieldLabel sx={sx} text="Description" />
-                  <TextInput value={formData.description} onChangeText={(v) => onUpdateField('description', v)} placeholder="Enter product description" placeholderTextColor={C.placeholder} multiline textAlignVertical="top" style={[styles.inputShell, { width: contentW, minHeight: u(120, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), paddingTop: Platform.OS === 'ios' ? u(14, sx) : u(12, sx), paddingBottom: u(14, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} />
+                  <TextInput value={formData.description} onChangeText={(v) => handleFieldUpdate('description', v)} placeholder="Enter product description" placeholderTextColor={C.placeholder} multiline textAlignVertical="top" style={[styles.inputShell, { width: contentW, minHeight: u(120, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), paddingTop: Platform.OS === 'ios' ? u(14, sx) : u(12, sx), paddingBottom: u(14, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.description)) }, fieldShadow()]} />
+                  <FieldErrorMessage sx={sx} message={fieldErrors.description} />
                 </View>
                 <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX, zIndex: 20 }}>
                   <FieldLabel sx={sx} text="Category" />
-                  <View style={[styles.selectShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), borderRadius: u(10, sx) }, fieldShadow()]}>
+                  <View style={[styles.selectShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.category)) }, fieldShadow()]}>
                     <TextInput
                       value={formData.category}
                       onChangeText={(v) => {
-                        onUpdateField('category', v);
+                        handleFieldUpdate('category', v);
                         if (!isCategoryDropdownOpen) setIsCategoryDropdownOpen(true);
                       }}
                       onFocus={() => setIsCategoryDropdownOpen(true)}
@@ -356,7 +402,7 @@ export default function AddNewProductsScreen({
                             key={cat}
                             style={styles.optionRow}
                             onPress={() => {
-                              onUpdateField('category', cat);
+                              handleFieldUpdate('category', cat);
                               setIsCategoryDropdownOpen(false);
                             }}
                           >
@@ -369,7 +415,7 @@ export default function AddNewProductsScreen({
                             <TouchableOpacity
                               style={styles.optionRow}
                               onPress={() => {
-                                onUpdateField('category', (formData.category || '').trim());
+                                handleFieldUpdate('category', (formData.category || '').trim());
                                 setIsCategoryDropdownOpen(false);
                               }}
                             >
@@ -383,19 +429,21 @@ export default function AddNewProductsScreen({
                       </ScrollView>
                     </View>
                   )}
+                  <FieldErrorMessage sx={sx} message={fieldErrors.category} />
                 </View>
                 <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}>
                   <FieldLabel sx={sx} text="Brand" />
-                  <TextInput value={formData.brand} onChangeText={(v) => onUpdateField('brand', v)} placeholder="enter brand name" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} />
+                  <TextInput value={formData.brand} onChangeText={(v) => handleFieldUpdate('brand', v)} placeholder="enter brand name" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.brand)) }, fieldShadow()]} />
+                  <FieldErrorMessage sx={sx} message={fieldErrors.brand} />
                 </View>
                 <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}>
                   <FieldLabel sx={sx} text="Tags" required={false} />
-                  <TextInput value={formData.tags} onChangeText={(v) => onUpdateField('tags', v)} placeholder="e.g., wireless, premium, bestseller" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} />
+                  <TextInput value={formData.tags} onChangeText={(v) => handleFieldUpdate('tags', v)} placeholder="e.g., wireless, premium, bestseller" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} />
                   <Text style={[styles.tagsHelper, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>Separate tags with commas</Text>
                 </View>
                 <View style={{ alignSelf: 'center', width: contentW, marginTop: u(32, sx) }}>
                   <View style={{ height: u(55, sx) }}>
-                    <Pressable onPress={() => goToStep(2)} style={[styles.ctaGradient, { borderRadius: u(10, sx), overflow: 'hidden', width: '100%', height: '100%' }]}>
+                    <Pressable onPress={() => attemptContinue(2)} style={[styles.ctaGradient, { borderRadius: u(10, sx), overflow: 'hidden', width: '100%', height: '100%' }]}>
                       <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
                       <Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text>
                     </Pressable>
@@ -410,17 +458,19 @@ export default function AddNewProductsScreen({
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(12, sx), justifyContent: 'space-between' }}>
                   <View style={{ width: halfW }}>
                     <FieldLabel sx={sx} text="Selling Price" />
-                    <View style={[styles.moneyRow, { marginTop: u(10, sx), height: u(55, sx), borderRadius: u(10, sx), paddingLeft: u(18, sx), paddingRight: u(12, sx) }, fieldShadow()]}>
+                    <View style={[styles.moneyRow, { marginTop: u(10, sx), height: u(55, sx), borderRadius: u(10, sx), paddingLeft: u(18, sx), paddingRight: u(12, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.price)) }, fieldShadow()]}>
                       <Text style={[styles.dollarPrefix, { fontSize: u(16, sx) }]}>$</Text>
-                      <TextInput value={formData.price} onChangeText={(v) => onUpdateField('price', v)} placeholder="0.00" placeholderTextColor={C.numericPlaceholder} keyboardType="decimal-pad" style={[styles.moneyInput, { fontSize: u(16, sx) }]} />
+                      <TextInput value={formData.price} onChangeText={(v) => handleFieldUpdate('price', v)} placeholder="0.00" placeholderTextColor={C.numericPlaceholder} keyboardType="decimal-pad" style={[styles.moneyInput, { fontSize: u(16, sx) }]} />
                     </View>
+                    <FieldErrorMessage sx={sx} message={fieldErrors.price} />
                   </View>
                   <View style={{ width: halfW }}>
                     <FieldLabel sx={sx} text="Cost Price" required={false} />
-                    <View style={[styles.moneyRow, { marginTop: u(10, sx), height: u(55, sx), borderRadius: u(10, sx), paddingLeft: u(18, sx), paddingRight: u(12, sx) }, fieldShadow()]}>
+                    <View style={[styles.moneyRow, { marginTop: u(10, sx), height: u(55, sx), borderRadius: u(10, sx), paddingLeft: u(18, sx), paddingRight: u(12, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.costPrice)) }, fieldShadow()]}>
                       <Text style={[styles.dollarPrefix, { fontSize: u(16, sx) }]}>$</Text>
-                      <TextInput value={formData.costPrice} onChangeText={(v) => onUpdateField('costPrice', v)} placeholder="0.00" placeholderTextColor={C.numericPlaceholder} keyboardType="decimal-pad" style={[styles.moneyInput, { fontSize: u(16, sx) }]} />
+                      <TextInput value={formData.costPrice} onChangeText={(v) => handleFieldUpdate('costPrice', v)} placeholder="0.00" placeholderTextColor={C.numericPlaceholder} keyboardType="decimal-pad" style={[styles.moneyInput, { fontSize: u(16, sx) }]} />
                     </View>
+                    <FieldErrorMessage sx={sx} message={fieldErrors.costPrice} />
                   </View>
                 </View>
                 {profitMargin ? (
@@ -434,22 +484,25 @@ export default function AddNewProductsScreen({
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(12, sx), justifyContent: 'space-between' }}>
                   <View style={{ width: halfW }}>
                     <FieldLabel sx={sx} text="Current Stock" />
-                    <TextInput value={formData.stock} onChangeText={(v) => onUpdateField('stock', v)} placeholder="0" placeholderTextColor={C.numericPlaceholder} keyboardType="number-pad" style={[styles.inputShell, { width: halfW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(18, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} />
+                    <TextInput value={formData.stock} onChangeText={(v) => handleFieldUpdate('stock', v)} placeholder="0" placeholderTextColor={C.numericPlaceholder} keyboardType="number-pad" style={[styles.inputShell, { width: halfW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(18, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.stock)) }, fieldShadow()]} />
+                    <FieldErrorMessage sx={sx} message={fieldErrors.stock} />
                   </View>
                   <View style={{ width: halfW }}>
                     <FieldLabel sx={sx} text="Min Stock Alert" required={false} />
-                    <TextInput value={formData.minStock} onChangeText={(v) => onUpdateField('minStock', v)} placeholder="0" placeholderTextColor={C.numericPlaceholder} keyboardType="number-pad" style={[styles.inputShell, { width: halfW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(18, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} />
+                    <TextInput value={formData.minStock} onChangeText={(v) => handleFieldUpdate('minStock', v)} placeholder="0" placeholderTextColor={C.numericPlaceholder} keyboardType="number-pad" style={[styles.inputShell, { width: halfW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(18, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.minStock)) }, fieldShadow()]} />
+                    <FieldErrorMessage sx={sx} message={fieldErrors.minStock} />
                   </View>
                 </View>
 
                 <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
                   <FieldLabel sx={sx} text="Max Stock Capacity" required={false} />
-                  <TextInput value={formData.maxStock} onChangeText={(v) => onUpdateField('maxStock', v)} placeholder="0" placeholderTextColor={C.placeholder} keyboardType="number-pad" style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} />
+                  <TextInput value={formData.maxStock} onChangeText={(v) => handleFieldUpdate('maxStock', v)} placeholder="0" placeholderTextColor={C.placeholder} keyboardType="number-pad" style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.maxStock)) }, fieldShadow()]} />
+                  <FieldErrorMessage sx={sx} message={fieldErrors.maxStock} />
                 </View>
 
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(36, sx), justifyContent: 'space-between' }}>
                   <Pressable onPress={() => goToStep(1)} style={[styles.backStepBtn, { width: btnW, height: u(55, sx), borderRadius: u(10, sx) }]}><Text style={[styles.backStepBtnLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>BACK</Text></Pressable>
-                  <Pressable onPress={() => goToStep(3)} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden' }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} /><Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text></Pressable>
+                  <Pressable onPress={() => attemptContinue(3)} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden' }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} /><Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text></Pressable>
                 </View>
               </>
             )}
@@ -458,18 +511,22 @@ export default function AddNewProductsScreen({
               <>
                 <Text style={[styles.sectionHeading, { fontSize: u(20, sx), marginTop: u(28, sx), marginHorizontal: contentInsetX }]}>Product Identification</Text>
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(12, sx), justifyContent: 'space-between' }}>
-                  <View style={{ width: halfW }}><FieldLabel sx={sx} text="SKU (Optional)" required={false} /><TextInput value={formData.sku} onChangeText={(v) => onUpdateField('sku', v)} placeholder="optional" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: halfW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(18, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
-                  <View style={{ width: halfW }}><FieldLabel sx={sx} text="UPC" /><TextInput value={formData.upc} onChangeText={(v) => onUpdateField('upc', v)} placeholder="enter UPC" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: halfW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(18, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                  <View style={{ width: halfW }}><FieldLabel sx={sx} text="SKU (Optional)" required={false} /><TextInput value={formData.sku} onChangeText={(v) => handleFieldUpdate('sku', v)} placeholder="optional" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: halfW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(18, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                  <View style={{ width: halfW }}>
+                    <FieldLabel sx={sx} text="UPC" />
+                    <TextInput value={formData.upc} onChangeText={(v) => handleFieldUpdate('upc', v)} placeholder="enter UPC" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: halfW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(18, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.upc)) }, fieldShadow()]} />
+                    <FieldErrorMessage sx={sx} message={fieldErrors.upc} />
+                  </View>
                 </View>
-                <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Barcode/EAN" required={false} /><TextInput value={formData.barcode} onChangeText={(v) => onUpdateField('barcode', v)} placeholder="optional secondary barcode" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
-                <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Variants" required={false} /><TextInput value={formData.variants} onChangeText={(v) => onUpdateField('variants', v)} placeholder="e.g., small, medium, large OR black, white, red" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /><Text style={[styles.tagsHelper, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>Separate variants with commas</Text></View>
+                <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Barcode/EAN" required={false} /><TextInput value={formData.barcode} onChangeText={(v) => handleFieldUpdate('barcode', v)} placeholder="optional secondary barcode" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Variants" required={false} /><TextInput value={formData.variants} onChangeText={(v) => handleFieldUpdate('variants', v)} placeholder="e.g., small, medium, large OR black, white, red" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /><Text style={[styles.tagsHelper, { fontSize: u(12, sx), marginTop: u(8, sx) }]}>Separate variants with commas</Text></View>
                 <View style={{ width: screenW, height: 1, backgroundColor: '#e6e6e6', marginTop: u(22, sx) }} />
                 <Text style={[styles.sectionHeading, { fontSize: u(20, sx), marginTop: u(24, sx), marginHorizontal: contentInsetX }]}>Physical Properties</Text>
-                <View style={{ marginTop: u(12, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Weight" required={false} /><TextInput value={formData.weight} onChangeText={(v) => onUpdateField('weight', v)} placeholder="e.g., 500g or .5kg" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
-                <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Dimensions (L-W-H)" required={false} /><TextInput value={formData.dimensions} onChangeText={(v) => onUpdateField('dimensions', v)} placeholder="e.g., 20cm-5cm-10cm" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                <View style={{ marginTop: u(12, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Weight" required={false} /><TextInput value={formData.weight} onChangeText={(v) => handleFieldUpdate('weight', v)} placeholder="e.g., 500g or .5kg" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Dimensions (L-W-H)" required={false} /><TextInput value={formData.dimensions} onChangeText={(v) => handleFieldUpdate('dimensions', v)} placeholder="e.g., 20cm-5cm-10cm" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(36, sx), justifyContent: 'space-between' }}>
                   <Pressable onPress={() => goToStep(2)} style={[styles.backStepBtn, { width: btnW, height: u(55, sx), borderRadius: u(10, sx) }]}><Text style={[styles.backStepBtnLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>BACK</Text></Pressable>
-                  <Pressable onPress={() => goToStep(4)} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden' }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} /><Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text></Pressable>
+                  <Pressable onPress={() => attemptContinue(4)} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden' }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} /><Text style={[styles.ctaLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CONTINUE</Text></Pressable>
                 </View>
               </>
             )}
@@ -477,15 +534,15 @@ export default function AddNewProductsScreen({
             {flowStep === 4 && (
               <>
                 <Text style={[styles.sectionHeading, { fontSize: u(20, sx), marginTop: u(28, sx), marginHorizontal: contentInsetX }]}>Supplier & Manufacture</Text>
-                <View style={{ marginTop: u(12, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Manufacturer" required={false} /><TextInput value={formData.manufacturer} onChangeText={(v) => onUpdateField('manufacturer', v)} placeholder="enter manufacturer name" placeholderTextColor={C.numericPlaceholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
-                <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Supplier" required={false} /><TextInput value={formData.supplier} onChangeText={(v) => onUpdateField('supplier', v)} placeholder="enter supplier name" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
-                <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Warrant Period" required={false} /><TextInput value={formData.warranty} onChangeText={(v) => onUpdateField('warranty', v)} placeholder="e.g., 1 year, 6 months, No warranty" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                <View style={{ marginTop: u(12, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Manufacturer" required={false} /><TextInput value={formData.manufacturer} onChangeText={(v) => handleFieldUpdate('manufacturer', v)} placeholder="enter manufacturer name" placeholderTextColor={C.numericPlaceholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Supplier" required={false} /><TextInput value={formData.supplier} onChangeText={(v) => handleFieldUpdate('supplier', v)} placeholder="enter supplier name" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Warrant Period" required={false} /><TextInput value={formData.warranty} onChangeText={(v) => handleFieldUpdate('warranty', v)} placeholder="e.g., 1 year, 6 months, No warranty" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
                 <View style={{ width: screenW, height: 1, backgroundColor: '#e6e6e6', marginTop: u(24, sx) }} />
                 <Text style={[styles.sectionHeading, { fontSize: u(20, sx), marginTop: u(24, sx), marginHorizontal: contentInsetX }]}>Additional Notes</Text>
-                <View style={{ marginTop: u(12, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Internal Notes" required={false} /><TextInput value={formData.notes} onChangeText={(v) => onUpdateField('notes', v)} placeholder="add any internal notes or special instruction" placeholderTextColor={C.placeholder} multiline textAlignVertical="top" style={[styles.inputShell, { width: contentW, minHeight: u(120, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), paddingTop: Platform.OS === 'ios' ? u(14, sx) : u(12, sx), paddingBottom: u(14, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
+                <View style={{ marginTop: u(12, sx), paddingHorizontal: contentInsetX }}><FieldLabel sx={sx} text="Internal Notes" required={false} /><TextInput value={formData.notes} onChangeText={(v) => handleFieldUpdate('notes', v)} placeholder="add any internal notes or special instruction" placeholderTextColor={C.placeholder} multiline textAlignVertical="top" style={[styles.inputShell, { width: contentW, minHeight: u(120, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), paddingTop: Platform.OS === 'ios' ? u(14, sx) : u(12, sx), paddingBottom: u(14, sx), fontSize: u(16, sx), borderRadius: u(10, sx) }, fieldShadow()]} /></View>
                 <View style={{ flexDirection: 'row', width: contentW, alignSelf: 'center', marginTop: u(36, sx), justifyContent: 'space-between' }}>
                   <Pressable onPress={onBackToList} style={[styles.backStepBtn, { width: btnW, height: u(55, sx), borderRadius: u(10, sx) }]}><Text style={[styles.backStepBtnLabel, { fontSize: u(15, sx), letterSpacing: u(1, sx), lineHeight: u(23, sx) }]}>CANCEL</Text></Pressable>
-                  <Pressable disabled={isSaving} onPress={onSave} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden', opacity: isSaving ? 0.7 : 1 }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />{isSaving ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={[styles.ctaLabel, { fontSize: u(14, sx), letterSpacing: u(0.5, sx), lineHeight: u(20, sx) }]}>{selectedProduct ? 'UPDATE PRODUCT' : 'SAVE PRODUCT'}</Text>}</Pressable>
+                  <Pressable disabled={isSaving} onPress={handleSavePress} style={[styles.ctaGradient, { width: btnW, height: u(55, sx), borderRadius: u(10, sx), overflow: 'hidden', opacity: isSaving ? 0.7 : 1 }]}><FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />{isSaving ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={[styles.ctaLabel, { fontSize: u(14, sx), letterSpacing: u(0.5, sx), lineHeight: u(20, sx) }]}>{selectedProduct ? 'UPDATE PRODUCT' : 'SAVE PRODUCT'}</Text>}</Pressable>
                 </View>
               </>
             )}
@@ -520,6 +577,7 @@ const styles = StyleSheet.create({
   uploadHint: { fontFamily: 'Parkinsans_400Regular', color: C.hint, textAlign: 'center' },
   sectionHeading: { fontFamily: 'Parkinsans_600SemiBold', color: C.body, textTransform: 'capitalize' },
   fieldLabelText: { fontFamily: 'Parkinsans_400Regular', color: C.label },
+  fieldErrorText: { fontFamily: 'Parkinsans_400Regular', color: C.star },
   inputShell: { fontFamily: 'Parkinsans_400Regular', borderWidth: 1, borderColor: C.fieldBorder, backgroundColor: '#ffffff', color: C.body },
   selectShell: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.fieldBorder, backgroundColor: '#ffffff' },
   selectInput: { fontFamily: 'Parkinsans_400Regular', paddingVertical: 0, color: C.body },

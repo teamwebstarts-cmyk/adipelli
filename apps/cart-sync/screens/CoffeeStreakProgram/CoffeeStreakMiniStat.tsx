@@ -76,9 +76,9 @@ const TOKENS: Record<
 
   rewards: {
 
-    border: CS_FIGMA.statPendingBorder,
+    border: CS_FIGMA.statGreenBorder,
 
-    grad: CS_FIGMA.statGradPending,
+    grad: CS_FIGMA.statGradGreen,
 
     Icon: CsStatRewardIcon,
 

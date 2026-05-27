@@ -178,7 +178,8 @@ export default function SelfCartView({
   const tilePadX = (tileColW * FIGMA_TILE_PADDING_X_PT) / FIGMA_TILE_W;
   const tileImageWellW = tileColW - 2 * tilePadX;
   const tileImageWellH = u(120, sx);
-  const tileImageInset = tileImageWellW * (167.381 / 190);
+  const tileImageSize = Math.min(tileImageWellW, tileImageWellH) * 0.72;
+  const tilePlaceholderSize = tileImageSize * 0.84;
 
   const fabSize = u(65.9, sx);
   const fabRadius = fabSize / 2;
@@ -375,15 +376,15 @@ export default function SelfCartView({
                   <Image
                     source={{ uri: row.imageUri }}
                     style={{
-                      width: tileImageInset,
-                      height: tileImageInset,
+                      width: tileImageSize,
+                      height: tileImageSize,
                       borderRadius: u(8, sx),
                     }}
-                    resizeMode="cover"
+                    resizeMode="contain"
                     accessibilityIgnoresInvertColors
                   />
                 ) : (
-                  <ProductFallbackIcon width={tileImageInset} height={tileImageInset} />
+                  <ProductFallbackIcon width={tilePlaceholderSize} height={tilePlaceholderSize} />
                 )}
               </View>
             </View>
@@ -504,7 +505,18 @@ export default function SelfCartView({
         </Pressable>
       );
     },
-    [cardBorderColor, onAddToCart, onUpdateQuantity, sx, tileColW, tileImageInset, tileImageWellH, tileImageWellW, tilePadX],
+    [
+      cardBorderColor,
+      onAddToCart,
+      onUpdateQuantity,
+      sx,
+      tileColW,
+      tileImageSize,
+      tilePlaceholderSize,
+      tileImageWellH,
+      tileImageWellW,
+      tilePadX,
+    ],
   );
 
   return (

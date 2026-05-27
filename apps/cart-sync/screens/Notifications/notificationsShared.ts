@@ -14,7 +14,7 @@ export const NOTIFICATION_ROW_ICON_PT = 45;
 export const NOTIFICATION_ROW_H_PAD_PT = 16;
 export const NOTIFICATION_ROW_V_PAD_PT = 16;
 export const NOTIFICATION_ROW_DIVIDER_COLOR = 'rgba(233, 233, 233, 0.95)';
-export const NOTIFICATION_ROW_REVIEW_BG = '#fff7de';
+export const NOTIFICATION_ROW_REVIEW_BG = '#fffbf0';
 export const NOTIFICATION_BODY_TALL_CHARS = 95;
 
 export function notificationU(n: number, scale: number) {

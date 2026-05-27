@@ -2,7 +2,10 @@ import type { ComponentProps } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
 /**
- * Figma Webstart toast components (730:1234 error / 725:1212, 730:2087 success).
+ * Figma Webstart toast components:
+ * - 730:1234 / 725:1212 — error
+ * - 730:1534 — info
+ * - 730:2087 — success
  * Shared paint: linear-gradient(-67.044deg, #fff 17.534%, accent 91.246%).
  */
 
@@ -12,6 +15,13 @@ export const FIGMA_TOAST_MIN_HEIGHT_PT = 80;
 export const FIGMA_TOAST_RADIUS_PT = 15;
 export const FIGMA_TOAST_ICON_PT = 35;
 export const FIGMA_TOAST_ICON_RADIUS_PT = 8;
+/** Status glyph inside the 35pt icon tile (Figma 730:1534). */
+export const FIGMA_TOAST_ICON_GLYPH_PT = 22;
+/** Close (×) glyph — Figma 730:1534. */
+export const FIGMA_TOAST_CLOSE_PT = 24;
+/** Touch target around the close control. */
+export const FIGMA_TOAST_CLOSE_HIT_PT = 28;
+export const FIGMA_TOAST_CONTENT_GAP_PT = 12;
 
 /** CSS linear-gradient angle from Figma dev mode */
 export const FIGMA_TOAST_GRADIENT_ANGLE_DEG = -67.043682;
@@ -79,6 +89,7 @@ const WARNING_THEME: FigmaToastTheme = {
   closeColor: '#9f9e9e',
 };
 
+/** 730:1534 — info (white → #eef8f2) */
 const INFO_THEME: FigmaToastTheme = {
   colors: ['#ffffff', '#eef8f2'],
   locations: FIGMA_TOAST_GRADIENT_LOCATIONS,

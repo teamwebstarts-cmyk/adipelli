@@ -7,7 +7,6 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   TouchableOpacity,
@@ -19,7 +18,7 @@ import {
 } from "react-native";
 import Alert from "../../utils/figmaAlert";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
-import { ChevronDown, Clock } from "lucide-react-native";
+import { ChevronDown } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { streakService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
@@ -41,6 +40,8 @@ import {
   CsScanReceiptIcon,
   CsScanReceiptIconBg,
   CsSixDaysStraightIcon,
+  CsBottomActivityIcon,
+  CsBottomScanIcon,
 } from "./coffeeStreakAssets";
 import {
   CS_FIGMA,
@@ -51,9 +52,6 @@ import {
 import { ProductDetailShadowCard } from "../Inventory/ProductDetailShadowCard";
 import { CsSwitch } from "./components/CsSwitch";
 import { ConfiguredBadgeSvg } from "./components/ConfiguredBadgeSvg";
-
-/** Space for bottom Scan + Activity bar (above safe area) */
-const BOTTOM_BAR_INNER_HEIGHT = 56;
 
 if (
   Platform.OS === "android" &&
@@ -67,12 +65,9 @@ type DashboardState = OwnerStreakDashboard | null;
 export default function CoffeeStreakProgramScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
-  const { width: screenW } = useWindowDimensions();
-  const { sx, headerBlockH, headerImgH, insetX, contentW } = useCoffeeStreakHeaderMetrics(
-    screenW,
-    insets.top,
-    { withStats: true }
-  );
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { sx, headerBlockH, headerImgH, insetX, contentW, stickyHeaderH } =
+    useCoffeeStreakHeaderMetrics(screenW, insets.top, { withStats: true });
   const bodyGradH = screenW * (1040 / 428);
   const { store: authStore, isLoading: authLoading } = useAuth();
   const [dashboard, setDashboard] = useState<DashboardState>(null);
@@ -321,8 +316,9 @@ export default function CoffeeStreakProgramScreen() {
     );
   }
 
+  const bottomBarPadBottom = Math.max(csU(10, sx), insets.bottom);
   const bottomBarReserve =
-    BOTTOM_BAR_INNER_HEIGHT + Math.max(insets.bottom, 12) + 12;
+    csU(55, sx) + csU(12, sx) + bottomBarPadBottom;
 
   return (
     <View style={styles.container}>
@@ -363,7 +359,11 @@ export default function CoffeeStreakProgramScreen() {
             styles.content,
             {
               paddingHorizontal: insetX,
-              paddingBottom: 8,
+              paddingBottom: bottomBarReserve + csU(8, sx),
+              minHeight: Math.max(
+                bodyGradH,
+                screenH - stickyHeaderH - bottomBarReserve
+              ),
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -380,7 +380,11 @@ export default function CoffeeStreakProgramScreen() {
             shadow="soft"
             sx={sx}
             style={{ width: contentW }}
-            surfaceStyle={[styles.programCardSurface, { padding: csU(16, sx) }]}
+            surfaceStyle={[
+              styles.programCardSurface,
+              { padding: csU(16, sx) },
+              isStreakActive && styles.programCardSurfaceActive,
+            ]}
           >
             <View style={styles.programCardTop}>
               <View style={styles.programCardLeft}>
@@ -388,7 +392,7 @@ export default function CoffeeStreakProgramScreen() {
                   {isStreakActive ? (
                     <CsRunningIcon width={csU(50, sx)} height={csU(50, sx)} />
                   ) : (
-                    <CsBuyAtShopIcon width={csU(37, sx)} height={csU(37, sx)} />
+                    <CsBuyAtShopIcon width={csU(50, sx)} height={csU(50, sx)} />
                   )}
                 </View>
 
@@ -570,7 +574,7 @@ export default function CoffeeStreakProgramScreen() {
                       }))
                     }
                     placeholder="e.g. Joe's Cafe, JOES #104"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor={CS_FIGMA.hint}
                     autoCapitalize="words"
                     multiline
                   />
@@ -609,7 +613,7 @@ export default function CoffeeStreakProgramScreen() {
           style={[
             styles.bottomActionBar,
             {
-              paddingBottom: Math.max(csU(10, sx), insets.bottom),
+              paddingBottom: bottomBarPadBottom,
               paddingHorizontal: insetX,
               gap: csU(12, sx),
             },
@@ -628,6 +632,7 @@ export default function CoffeeStreakProgramScreen() {
             ]}
             onPress={() => navigateHistory("active")}
           >
+            <CsBottomActivityIcon width={csU(20, sx)} height={csU(20, sx)} />
             <Text style={[shared.secondaryCtaLabel, { fontSize: csU(16, sx) }]}>Activity</Text>
           </Pressable>
           <Pressable
@@ -645,6 +650,7 @@ export default function CoffeeStreakProgramScreen() {
           >
             <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
             <View style={styles.bottomActionPrimary}>
+              <CsBottomScanIcon width={csU(20, sx)} height={csU(20, sx)} />
               <Text style={[shared.ctaLabel, { fontSize: csU(16, sx) }]}>Scan reward</Text>
             </View>
           </Pressable>
@@ -675,7 +681,7 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   content: {
-    paddingTop: 8,
+    paddingTop: 16,
     gap: 0,
   },
   pendingBanner: {
@@ -719,6 +725,10 @@ const styles = StyleSheet.create({
 
   programCardSurface: {
     backgroundColor: "#FFFFFF",
+  },
+  programCardSurfaceActive: {
+    backgroundColor: CS_FIGMA.programActiveBg,
+    borderColor: CS_FIGMA.programActiveBorder,
   },
   howItWorksCardSurface: {
     backgroundColor: "#FFFFFF",
@@ -883,11 +893,11 @@ const styles = StyleSheet.create({
     paddingTop: 12,
   },
   aliasHint: {
+    fontFamily: "Parkinsans_400Regular",
     fontSize: 12,
-    color: "#64748B",
+    color: CS_FIGMA.hint,
     lineHeight: 17,
     marginBottom: 12,
-    fontWeight: "500",
   },
   aliasInput: {
     minHeight: 52,
@@ -918,9 +928,11 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   aliasSaveBtnText: {
+    fontFamily: "Parkinsans_600SemiBold",
     color: "#FFFFFF",
     fontSize: 13,
-    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
   },
 
   bottomActionBar: {
@@ -939,8 +951,10 @@ const styles = StyleSheet.create({
   },
   bottomActionPrimary: {
     flex: 1,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
     paddingVertical: 14,
   },
   bottomActionSecondary: {

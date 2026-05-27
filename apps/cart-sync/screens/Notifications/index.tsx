@@ -276,7 +276,7 @@ const NotificationsScreen = () => {
       showBackButton={canGoBack}
       scrollProps={{
         refreshControl: (
-          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={["#083b30"]} tintColor="#083b30" />
+          <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={["#2a8a75"]} tintColor="#2a8a75" />
         ),
       }}
     >

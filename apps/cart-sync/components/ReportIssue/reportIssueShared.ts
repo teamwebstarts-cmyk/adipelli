@@ -19,7 +19,7 @@ export const REPORT_ISSUE_P = {
   handle: '#d9d9d9',
   iconBadgeBg: 'rgba(4,193,41,0.15)',
   iconBadgeBorder: 'rgba(4,193,41,0.15)',
-  chatWell: '#f3fff5',
+  chatWell: '#f7f7f7',
   bannerBg: 'rgba(4,193,41,0.08)',
   bannerBorder: 'rgba(4,193,41,0.2)',
   headerOnline: '#04c129',
@@ -61,6 +61,12 @@ export function formatIssueDate(d: Date | string) {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} Day${days === 1 ? '' : 's'} Ago`;
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/** Chat bubble timestamp — Figma 338:2289 (e.g. 12:45 PM). */
+export function formatIssueMessageTime(d: Date | string) {
+  const date = typeof d === 'string' ? new Date(d) : d;
+  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 
 export function formatIssueMessageCount(comments?: unknown[]) {

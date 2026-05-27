@@ -12,17 +12,15 @@ import {
   CS_STAT_CARD_W_PT,
   csU,
 } from "./coffeeStreakFigmaTheme";
-import { FIGMA_COFFEE_STREAK_STAT_CARD_H_PT } from "../constants/screenHeader";
+import {
+  FIGMA_COFFEE_STREAK_HEADER_BOTTOM_GAP_PT,
+  FIGMA_COFFEE_STREAK_HEADER_EXTRA_BAND_PT,
+  FIGMA_COFFEE_STREAK_STAT_CARD_H_PT,
+} from "../constants/screenHeader";
 
 /** Re-export for callers that already import this from the Coffee Streak module. */
 export { AppScreenStatusBar as CoffeeStreakStatusBar };
 
-/** Gap between subtitle baseline and top of the stat-card row. */
-const COFFEE_STREAK_STATS_TOP_GAP_PT = 18;
-
-/** Extra band height (pt) needed to fit the 3-stat row below the locked chrome. */
-const COFFEE_STREAK_STATS_BAND_EXTRA_PT =
-  COFFEE_STREAK_STATS_TOP_GAP_PT + FIGMA_COFFEE_STREAK_STAT_CARD_H_PT;
 
 export type CoffeeStreakHeaderStats = {
   active: number;
@@ -61,14 +59,16 @@ export function CoffeeStreakFigmaHeader({
   // Stat cards live below the locked chrome — we derive their layout from props OR
   // from a local scale so callers can still rely on the legacy API without changes.
   const sx = sxFromProps;
+  const statsRowW =
+    contentWFromProps ?? (sx != null ? csU(385, sx) : undefined);
 
   const extras = stats ? (
     <View
       style={[
         styles.statsRow,
-        sx != null
+        sx != null && statsRowW != null
           ? {
-            width: contentWFromProps,
+            width: statsRowW,
             gap: csU(CS_STAT_CARD_GAP_PT, sx),
           }
           : null,
@@ -125,7 +125,8 @@ export function CoffeeStreakFigmaHeader({
       subtitle={subtitle}
       onBack={onBack}
       extras={extras}
-      extraBandHeightPt={stats ? COFFEE_STREAK_STATS_BAND_EXTRA_PT : 0}
+      extraBandHeightPt={stats ? FIGMA_COFFEE_STREAK_HEADER_EXTRA_BAND_PT : 0}
+      bottomPadPt={stats ? FIGMA_COFFEE_STREAK_HEADER_BOTTOM_GAP_PT : undefined}
     />
   );
 }
@@ -138,7 +139,7 @@ export function useCoffeeStreakHeaderMetrics(
 ) {
   const withStats = options?.withStats ?? false;
   return useAppScreenHeaderMetrics(screenW, insetsTop, {
-    extraBandHeightPt: withStats ? COFFEE_STREAK_STATS_BAND_EXTRA_PT : 0,
+    extraBandHeightPt: withStats ? FIGMA_COFFEE_STREAK_HEADER_EXTRA_BAND_PT : 0,
   });
 }
 

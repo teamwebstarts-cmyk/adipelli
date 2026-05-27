@@ -252,6 +252,8 @@ export default function FilterProductsModal({
 
   const actionGap = u(12, sx);
   const actionBtnW = (contentW - actionGap) / 2;
+  const chipsBottomSpace = showStatusSection ? u(14, sx) : u(24, sx);
+  const footerTopSpace = showStatusSection ? u(12, sx) : u(18, sx);
 
   return (
     <Modal
@@ -311,7 +313,7 @@ export default function FilterProductsModal({
               style={scrollBody ? { flexGrow: 1, flexShrink: 1 } : undefined}
               contentContainerStyle={{
                 paddingHorizontal: insetX,
-                paddingBottom: scrollBody ? u(16, sx) : u(4, sx),
+                paddingBottom: scrollBody ? u(16, sx) : chipsBottomSpace,
                 flexGrow: scrollBody ? 1 : 0,
               }}
               scrollEnabled={scrollBody}
@@ -322,7 +324,16 @@ export default function FilterProductsModal({
               <Text style={[styles.sectionLabel, { fontSize: u(18, sx), marginTop: u(20, sx) }]}>
                 Category
               </Text>
-              <View style={[styles.chipWrap, { marginTop: u(12, sx), gap: u(10, sx) }]}>
+              <View
+                style={[
+                  styles.chipWrap,
+                  {
+                    marginTop: u(16, sx),
+                    rowGap: u(10, sx),
+                    columnGap: u(10, sx),
+                  },
+                ]}
+              >
                 {categoryOptions.map((opt) => (
                   <Chip
                     key={opt}
@@ -339,7 +350,16 @@ export default function FilterProductsModal({
                   <Text style={[styles.sectionLabel, { fontSize: u(18, sx), marginTop: u(24, sx) }]}>
                     Status
                   </Text>
-                  <View style={[styles.chipWrap, { marginTop: u(12, sx), gap: u(10, sx) }]}>
+                  <View
+                    style={[
+                      styles.chipWrap,
+                      {
+                        marginTop: u(12, sx),
+                        rowGap: u(10, sx),
+                        columnGap: u(10, sx),
+                      },
+                    ]}
+                  >
                     {statusOptions.map((opt) => (
                       <Chip
                         key={opt}
@@ -360,7 +380,7 @@ export default function FilterProductsModal({
                 width: contentW,
                 alignSelf: 'center',
                 justifyContent: 'space-between',
-                paddingTop: u(10, sx),
+                paddingTop: footerTopSpace,
                 gap: actionGap,
               }}
             >

@@ -29,7 +29,6 @@ import { ProductDetailInfoSection } from './ProductDetailInfoSection';
 import { ProductDetailShadowCard } from './ProductDetailShadowCard';
 import { productDetailU as u } from './productDetailsShared';
 import { bottomNavContentInset } from '../constants/bottomNav';
-import { HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
 import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 
 /** Figma 335:1120 — Product Details */
@@ -311,50 +310,29 @@ export default function ProductDetailsFigmaView({
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <AppScreenHeader
           title="Product Details"
-          subtitle={
-            <View
-              style={[
-                styles.heroSubtitleRow,
-                { minHeight: flagH, paddingRight: u(HEADER_BACK_MARGIN_LEFT_PT, sx) },
-              ]}
-            >
-              <Text
+          subtitle="Scan UPC to search inventory"
+          onBack={onBack}
+          titleRowRight={
+            onFlag ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Report issue"
+                hitSlop={14}
+                onPress={onFlag}
                 style={[
-                  styles.heroSubtitle,
+                  styles.flagHit,
                   {
-                    flex: 1,
-                    marginRight: u(12, sx),
-                    fontSize: u(16, sx),
-                    lineHeight: u(25, sx),
-                    letterSpacing: 0.32,
+                    width: flagW,
+                    height: flagH,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                   },
                 ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
               >
-                Scan UPC to search inventory
-              </Text>
-              {onFlag ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Report issue"
-                  hitSlop={14}
-                  onPress={onFlag}
-                  style={[
-                    styles.flagHit,
-                    {
-                      minWidth: flagW,
-                      minHeight: flagH,
-                      justifyContent: 'flex-end',
-                      alignItems: 'flex-end',
-                    },
-                  ]}
-                >
-                  <ProductDetailFlagIcon width={flagW} height={flagH} />
-                </Pressable>
-              ) : null}
-            </View>
+                <ProductDetailFlagIcon width={flagW} height={flagH} />
+              </Pressable>
+            ) : undefined
           }
-          onBack={onBack}
         />
       </View>
 
@@ -504,19 +482,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: -1,
   },
-  heroSubtitleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
   flagHit: {
-    paddingVertical: 0,
-    alignSelf: 'flex-end',
-  },
-  heroSubtitle: {
-    fontFamily: 'Inter_400Regular',
-    color: '#ffffff',
+    flexShrink: 0,
   },
   imageCard: {
     borderWidth: 1,

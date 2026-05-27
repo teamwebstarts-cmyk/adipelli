@@ -107,6 +107,7 @@ import PendingReviewModal from './PendingReviewModal';
 import QuickStockUpdateModal from './QuickStockUpdateModal';
 import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
 import AddNewProductsScreen from './AddNewProductsScreen';
+import { validateAddProductForm } from './addProductFormValidation';
 import ProductDetailsFigmaView, {
   type ProductDetailFigmaStatus,
 } from './ProductDetailsFigmaView';
@@ -1564,7 +1565,10 @@ const InventoryManagement = () => {
         });
       } else {
         newSet.add(productId);
-        setProductStockInputs(prevInputs => ({ ...prevInputs, [productId]: '1' }));
+        setProductStockInputs(prevInputs => ({
+          ...prevInputs,
+          [productId]: prevInputs[productId] ?? '0',
+        }));
       }
       return newSet;
     });
@@ -1835,14 +1839,9 @@ const InventoryManagement = () => {
     try {
       setIsLoading(true);
 
-      // Validate required fields
-      if (!formData.name) {
-        Alert.alert('Error', 'Product name is required');
-        setIsLoading(false);
-        return;
-      }
-      if (!(formData.upc || '').trim()) {
-        Alert.alert('Error', 'UPC is required');
+      const validation = validateAddProductForm(formData);
+      if (!validation.valid) {
+        Alert.alert('Error', validation.message);
         setIsLoading(false);
         return;
       }
@@ -2677,7 +2676,8 @@ const InventoryManagement = () => {
     const invTilePadX = (invTileColW * FIGMA_TILE_PADDING_X_PT) / FIGMA_TILE_W;
     const invTileImageWellW = invTileColW - 2 * invTilePadX;
     const invTileImageWellH = invU(120, invSx);
-    const invTileImageInset = invTileImageWellW * (110.272 / 167.381);
+    const invTileImageSize = Math.min(invTileImageWellW, invTileImageWellH) * 0.72;
+    const invTilePlaceholderSize = invTileImageSize * 0.84;
 
     return (
       <View style={[styles.app, { backgroundColor: 'transparent' }]}>
@@ -3097,15 +3097,18 @@ const InventoryManagement = () => {
                                 <Image
                                   source={{ uri: product.images[0] }}
                                   style={{
-                                    width: invTileImageInset,
-                                    height: invTileImageInset,
+                                    width: invTileImageSize,
+                                    height: invTileImageSize,
                                     borderRadius: invU(8, invSx),
                                   }}
-                                  resizeMode="cover"
+                                  resizeMode="contain"
                                   accessibilityIgnoresInvertColors
                                 />
                               ) : (
-                                <ProductFallbackIcon width={invTileImageInset} height={invTileImageInset} />
+                                <ProductFallbackIcon
+                                  width={invTilePlaceholderSize}
+                                  height={invTilePlaceholderSize}
+                                />
                               )}
                             </View>
                             <Pressable
@@ -3479,12 +3482,10 @@ const InventoryManagement = () => {
             onAddToInventory={handleAddProductsToInventory}
             selectedCount={selectedProducts.size}
             totalProductsLabel={`${getCategoryProductCount(selectedCategoryForView) || filteredCategoryProducts.length} products`}
-            onShowTour={() => {
-              Alert.alert(
-                'Category Details',
-                `Category: ${selectedCategoryForView}\n\nTotal Products: ${categoryProducts.length}\nSelected: ${selectedProducts.size}\n\nSelect products and set quantities to add them to your inventory.`,
-                [{ text: 'OK' }]
-              );
+            onPressNotifications={() => {
+              (navigation as NavigationProp<Record<string, object>>).navigate('AppTabs', {
+                screen: 'alerts',
+              });
             }}
           />
 

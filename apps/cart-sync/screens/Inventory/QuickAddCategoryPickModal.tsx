@@ -13,7 +13,6 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,19 +21,23 @@ import { Package, Search } from 'lucide-react-native';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
-import HeaderBottomAccentStrip from './HeaderBottomAccentStrip';
+import { FigmaNotificationBellGraphic } from '../Cart/shopping-cart/FigmaShoppingCartAssets';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BAND_SCALE,
-  HEADER_BACK_MARGIN_LEFT_PT,
   FIGMA_SEARCH_FIELD_H_PT,
   FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT,
 } from '../constants/screenHeader';
+import { InvSearchIcon } from './inventorySvgAssets';
 
 /** Figma category product pick — frame 101:5737 (BakingGoods chrome). */
 
 const FIGMA_W = 428;
 const FIGMA_INV_HEADER_IMG_H_PT = 262 * HEADER_BAND_SCALE;
+
+/** Figma 101:5737 — vertical padding around the “Select all” row. */
+const FIGMA_SELECT_ALL_GAP_TOP_PT = 14;
+const FIGMA_SELECT_ALL_GAP_BOTTOM_PT = 12;
 
 const P = {
   screenBg: '#ffffff',
@@ -48,16 +51,12 @@ const P = {
   thumbBorder: '#f8f8f8',
   qtyBorder: '#e6e6e6',
   checkboxBorder: '#bdbdbd',
-  dotMeta: '#c5c5c5',
 };
 
 const ASSETS = {
   headerBg: require('../../assets/images/dashboard/header-bg.png'),
   backChevron: require('../../assets/images/dashboard/back-chevron-figma.png'),
-  iconSearch: require('../../assets/images/inventory/icon-search.png'),
-  productThumb: require('../../assets/images/inventory/product-thumb.png'),
-  iconHelpComposite: require('../../assets/images/inventory/icon-help-composite.png'),
-  bodyGradientBg: require('../../assets/images/dashboard/body-gradient-bg.png'),
+  bodyGradientBg: require('../../assets/images/store-setup/body-gradient-bg.png'),
 };
 
 function u(n: number, scale: number) {
@@ -111,7 +110,8 @@ export type Props = {
   onAddToInventory: () => void;
   selectedCount: number;
   totalProductsLabel: string;
-  onShowTour?: () => void;
+  onPressNotifications?: () => void;
+  unreadNotificationCount?: number;
 };
 
 export default function QuickAddCategoryPickModal({
@@ -134,22 +134,25 @@ export default function QuickAddCategoryPickModal({
   onAddToInventory,
   selectedCount,
   totalProductsLabel,
-  onShowTour,
+  onPressNotifications,
+  unreadNotificationCount = 0,
 }: Props) {
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const sx = screenW / FIGMA_W;
+  const invHeaderExtraBandPt = Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152);
+  const { stickyHeaderH, insetX, contentW, sx } = useAppScreenHeaderMetrics(screenW, insets.top, {
+    extraBandHeightPt: invHeaderExtraBandPt,
+  });
 
-  const { stickyHeaderH: stickyChromeH, insetX, contentW } = useAppScreenHeaderMetrics(
-    screenW,
-    insets.top,
-    { extraBandHeightPt: Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152) }
-  );
   const searchH = u(FIGMA_SEARCH_FIELD_H_PT, sx);
+  const bellW = u(46, sx);
+  const bellH = u(45, sx);
   const navBottom = bottomNavContentInset(sx, insets.bottom);
   const btnPairGap = u(14, sx);
   const footerBtnW = (contentW - btnPairGap) / 2;
-  const bodyGradH = screenH * 0.55;
+  const bodyGradH = screenW * (960 / FIGMA_W);
+  const selectAllGapTop = u(FIGMA_SELECT_ALL_GAP_TOP_PT, sx);
+  const selectAllGapBottom = u(FIGMA_SELECT_ALL_GAP_BOTTOM_PT, sx);
 
   const headlineTitle = heroCategoryTitle(categoryTitle) || categoryTitle;
   const allSelected =
@@ -167,22 +170,13 @@ export default function QuickAddCategoryPickModal({
   const renderProduct = ({ item: product }: { item: IProduct }) => {
     const productId = String(product._id ?? '');
     const isSelected = selectedProductIds.has(productId);
-    const stockValue = stockInputs[productId] || (isSelected ? '1' : '');
+    const stockValue = stockInputs[productId] ?? '0';
     const qty = Math.max(0, parseInt(stockValue || '0', 10) || 0);
     const meta = productMetaLine(product);
     const bordered = isSelected;
 
     return (
-      <Pressable
-        onPress={() => {
-          const next = Math.min(999, qty + 1);
-          if (!isSelected) {
-            onToggleSelect(productId);
-            if (next > 1) onStockChange(productId, String(next));
-          } else {
-            onStockChange(productId, String(next));
-          }
-        }}
+      <View
         style={[
           {
             width: contentW,
@@ -270,6 +264,7 @@ export default function QuickAddCategoryPickModal({
               style={{
                 fontFamily: 'Parkinsans_400Regular',
                 fontSize: u(12, sx),
+                lineHeight: u(20, sx),
                 color: P.body,
                 marginTop: u(8, sx),
                 textTransform: 'capitalize',
@@ -302,15 +297,24 @@ export default function QuickAddCategoryPickModal({
             hitSlop={6}
             onPress={() => {
               if (qty <= 1) {
+                onStockChange(productId, '0');
                 if (isSelected) onToggleSelect(productId);
-                else onStockChange(productId, '0');
               } else {
                 onStockChange(productId, String(qty - 1));
               }
             }}
             style={{ flex: 1, height: '100%', justifyContent: 'center', alignItems: 'center' }}
           >
-            <Ionicons name="remove" size={Math.round(u(22, sx))} color={P.primaryText} />
+            <Text
+              style={{
+                fontFamily: 'Parkinsans_500Medium',
+                fontSize: u(22, sx),
+                lineHeight: u(22, sx),
+                color: P.primaryText,
+              }}
+            >
+              −
+            </Text>
           </Pressable>
           <TextInput
             style={{
@@ -328,17 +332,17 @@ export default function QuickAddCategoryPickModal({
               if (cleaned !== '') {
                 const num = parseInt(cleaned, 10);
                 if (num > 999) cleaned = '999';
-                else cleaned = String(num); // Remove leading zeros
+                else cleaned = String(num);
               }
-              
+
               const numVal = parseInt(cleaned || '0', 10);
-              
+
               if (numVal > 0 && !isSelected) {
                 onToggleSelect(productId);
               } else if (numVal === 0 && isSelected) {
                 onToggleSelect(productId);
               }
-              onStockChange(productId, cleaned);
+              onStockChange(productId, cleaned === '' ? '0' : cleaned);
             }}
           />
           <Pressable
@@ -349,17 +353,26 @@ export default function QuickAddCategoryPickModal({
               const next = Math.min(999, qty + 1);
               if (!isSelected) {
                 onToggleSelect(productId);
-                if (next > 1) onStockChange(productId, String(next));
+                onStockChange(productId, String(next));
               } else {
                 onStockChange(productId, String(next));
               }
             }}
             style={{ flex: 1, height: '100%', justifyContent: 'center', alignItems: 'center' }}
           >
-            <Ionicons name="add" size={Math.round(u(22, sx))} color={P.primaryText} />
+            <Text
+              style={{
+                fontFamily: 'Parkinsans_500Medium',
+                fontSize: u(22, sx),
+                lineHeight: u(22, sx),
+                color: P.primaryText,
+              }}
+            >
+              +
+            </Text>
           </Pressable>
         </View>
-      </Pressable>
+      </View>
     );
   };
 
@@ -444,6 +457,66 @@ export default function QuickAddCategoryPickModal({
     );
   };
 
+  const searchExtras = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        width: contentW,
+        height: searchH,
+        borderRadius: u(10, sx),
+        paddingLeft: u(14, sx),
+        paddingRight: u(12, sx),
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.18)',
+        backgroundColor: '#ffffff',
+      }}
+    >
+      <View style={{ marginRight: u(8, sx) }}>
+        <InvSearchIcon width={u(15, sx)} height={u(15, sx)} />
+      </View>
+      <TextInput
+        placeholder="search products in this categories"
+        placeholderTextColor={P.muted}
+        style={{
+          flex: 1,
+          fontFamily: 'Parkinsans_400Regular',
+          fontSize: u(14, sx),
+          letterSpacing: 0.14,
+          color: P.primaryText,
+          paddingVertical: 0,
+        }}
+        value={searchQuery}
+        onChangeText={onSearchChange}
+        autoCorrect={false}
+        autoCapitalize="none"
+        returnKeyType="search"
+        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+      />
+      {searchQuery.length > 0 ? (
+        <Pressable onPress={() => onSearchChange('')} hitSlop={8} accessibilityLabel="Clear search">
+          <Ionicons name="close-circle" size={Math.round(u(18, sx))} color={P.muted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
+  const notificationBell = onPressNotifications ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={unreadNotificationCount > 0 ? 'Notifications, unread' : 'Notifications'}
+      hitSlop={8}
+      onPress={onPressNotifications}
+      style={{ marginTop: u(4, sx), flexShrink: 0 }}
+    >
+      <FigmaNotificationBellGraphic
+        width={bellW}
+        height={bellH}
+        showUnreadDot={unreadNotificationCount > 0}
+      />
+    </Pressable>
+  ) : null;
+
   return (
     <Modal
       visible={visible}
@@ -453,80 +526,7 @@ export default function QuickAddCategoryPickModal({
       statusBarTranslucent={Platform.OS === 'android'}
     >
       <View style={[styles.root, { backgroundColor: P.screenBg }]}>
-        <AppScreenHeader
-          title={headlineTitle}
-          subtitle={`${selectedCount} selected • ${totalProductsLabel}`}
-          onBack={onRequestClose}
-          style={styles.headerWrap}
-          titleRowRight={
-            onShowTour ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Pressable
-                  hitSlop={10}
-                  onPress={onShowTour}
-                  style={{ position: 'relative' }}
-                >
-                  <Image
-                    source={ASSETS.iconHelpComposite}
-                    style={{ width: u(20, sx), height: u(22, sx) }}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
-                </Pressable>
-              </View>
-            ) : null
-          }
-          extraBandHeightPt={Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152)}
-          bottomPadPt={FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT}
-          extras={
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                marginTop: u(18, sx),
-                width: contentW,
-                height: searchH,
-                borderRadius: u(10, sx),
-                paddingLeft: u(14, sx),
-                paddingRight: u(12, sx),
-                borderWidth: 1,
-                borderColor: 'rgba(255,255,255,0.18)',
-                backgroundColor: '#ffffff',
-              }}
-            >
-              <Image
-                source={ASSETS.iconSearch}
-                style={{ width: u(18, sx), height: u(18, sx), marginRight: u(8, sx) }}
-                resizeMode="contain"
-              />
-              <TextInput
-                placeholder="search products in this categories"
-                placeholderTextColor={P.muted}
-                style={{
-                  flex: 1,
-                  fontFamily: 'Parkinsans_400Regular',
-                  fontSize: u(14, sx),
-                  letterSpacing: 0.14,
-                  color: P.primaryText,
-                  paddingVertical: 0,
-                }}
-                value={searchQuery}
-                onChangeText={onSearchChange}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="search"
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              />
-              {searchQuery.length > 0 ? (
-                <Pressable onPress={() => onSearchChange('')} hitSlop={8} accessibilityLabel="Clear search">
-                  <Ionicons name="close-circle" size={Math.round(u(18, sx))} color={P.muted} />
-                </Pressable>
-              ) : null}
-            </View>
-          }
-        />
-
-        <View style={[styles.bodyDecor, { height: bodyGradH }]} pointerEvents="none">
+        <View style={styles.bodyGradientLayer} pointerEvents="none">
           <Image
             source={ASSETS.bodyGradientBg}
             style={{ width: screenW, height: bodyGradH }}
@@ -535,146 +535,165 @@ export default function QuickAddCategoryPickModal({
           />
         </View>
 
-        <FlatList
-          data={products}
-          keyExtractor={(item, index) => {
-            const id = item._id ?? (item as { id?: string }).id;
-            return id ? String(id) : `cat-product-${index}`;
-          }}
-          renderItem={renderProduct}
-          ListHeaderComponent={
-            products.length > 0 ? (
-              <Pressable
-                onPress={onSelectAll}
-                disabled={isSelectingAll}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: allSelected }}
-                style={{ paddingHorizontal: insetX, paddingTop: u(14, sx), paddingBottom: u(4, sx) }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View
-                    style={{
-                      width: u(20, sx),
-                      height: u(20, sx),
-                      borderRadius: u(4, sx),
-                      borderWidth: 1.5,
-                      borderColor: allSelected ? P.inStock : P.checkboxBorder,
-                      backgroundColor: allSelected ? P.inStock : '#ffffff',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                    }}
-                  >
-                    {isSelectingAll ? (
-                      <ActivityIndicator size="small" color="#ffffff" />
-                    ) : allSelected ? (
-                      <Ionicons name="checkmark-sharp" size={Math.round(u(14, sx))} color="#ffffff" />
-                    ) : null}
-                  </View>
-                  <Text
-                    style={{
-                      marginLeft: u(12, sx),
-                      fontSize: u(16, sx),
-                      fontFamily: 'Parkinsans_500Medium',
-                      color: P.headerGreen,
-                      textTransform: 'capitalize',
-                    }}
-                  >
-                    {allSelected ? 'Deselect all' : 'Select all'}
-                  </Text>
-                </View>
-              </Pressable>
-            ) : null
-          }
-          ListEmptyComponent={listEmpty}
-          ListFooterComponent={
-            isLoadingMore ? (
-              <View style={{ paddingVertical: u(16, sx), alignItems: 'center' }}>
-                <ActivityIndicator size="small" color={P.inStock} />
-              </View>
-            ) : (
-              <View style={{ height: u(24, sx) }} />
-            )
-          }
-          style={{ flex: 1, width: screenW }}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingTop: stickyChromeH + u(8, sx),
-            paddingBottom: u(132, sx) + navBottom,
-            paddingHorizontal: insetX,
-          }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          onEndReached={onLoadMore}
-          onEndReachedThreshold={0.4}
-          ListHeaderComponentStyle={{ width: screenW, marginLeft: -insetX }}
-        />
+        <View style={styles.contentLayer}>
+          <AppScreenHeader
+            title={headlineTitle}
+            subtitle={`${selectedCount} selected • ${totalProductsLabel}`}
+            onBack={onRequestClose}
+            titleRowRight={notificationBell}
+            extras={searchExtras}
+            extraBandHeightPt={invHeaderExtraBandPt}
+            bottomPadPt={FIGMA_INV_HEADER_SEARCH_BOTTOM_GAP_PT}
+            headerBgSource={ASSETS.headerBg}
+            backChevronSource={ASSETS.backChevron}
+            style={styles.headerWrap}
+          />
 
-        <View
-          style={[
-            styles.bottomBar,
-            {
-              paddingBottom: Math.max(insets.bottom + u(8, sx), u(20, sx)),
-              paddingHorizontal: insetX,
-            },
-          ]}
-          pointerEvents="box-none"
-        >
-          <View
-            style={{
-              flexDirection: 'row',
-              width: contentW,
-              alignSelf: 'center',
-              justifyContent: 'space-between',
-              gap: btnPairGap,
+          <FlatList
+            data={products}
+            keyExtractor={(item, index) => {
+              const id = item._id ?? (item as { id?: string }).id;
+              return id ? String(id) : `cat-product-${index}`;
             }}
-          >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Cancel"
-              onPress={onRequestClose}
-              style={[
-                styles.footerOutlineBtn,
-                {
-                  width: footerBtnW,
-                  height: u(55, sx),
-                  borderRadius: u(10, sx),
-                  borderColor: 'rgba(8,59,48,0.17)',
-                },
-              ]}
-            >
-              <Text style={[styles.footerOutlineLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>
-                Cancel
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add to inventory"
-              onPress={onAddToInventory}
-              disabled={selectedCount === 0 || isAdding}
-              style={[
-                styles.primaryCtaOuter,
-                {
-                  width: footerBtnW,
-                  height: u(55, sx),
-                  borderRadius: u(10, sx),
-                  opacity: selectedCount === 0 || isAdding ? 0.55 : 1,
-                },
-              ]}
-            >
-              <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
-              {isAdding ? (
-                <ActivityIndicator color="#ffffff" />
-              ) : (
-                <Text
-                  style={[styles.primaryCtaLabel, { fontSize: u(13, sx), letterSpacing: u(0.65, sx) }]}
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
+            renderItem={renderProduct}
+            ListHeaderComponent={
+              products.length > 0 ? (
+                <Pressable
+                  onPress={onSelectAll}
+                  disabled={isSelectingAll}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: allSelected }}
+                  style={{
+                    paddingTop: selectAllGapTop,
+                    paddingBottom: selectAllGapBottom,
+                  }}
                 >
-                  Add to inventory
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View
+                      style={{
+                        width: u(20, sx),
+                        height: u(20, sx),
+                        borderRadius: u(4, sx),
+                        borderWidth: 1.5,
+                        borderColor: allSelected ? P.inStock : P.checkboxBorder,
+                        backgroundColor: allSelected ? P.inStock : '#ffffff',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                      }}
+                    >
+                      {isSelectingAll ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : allSelected ? (
+                        <Ionicons name="checkmark-sharp" size={Math.round(u(14, sx))} color="#ffffff" />
+                      ) : null}
+                    </View>
+                    <Text
+                      style={{
+                        marginLeft: u(12, sx),
+                        fontSize: u(16, sx),
+                        lineHeight: u(20, sx),
+                        fontFamily: 'Parkinsans_500Medium',
+                        color: P.headerGreen,
+                        textTransform: 'capitalize',
+                      }}
+                    >
+                      {allSelected ? 'Deselect all' : 'Select all'}
+                    </Text>
+                  </View>
+                </Pressable>
+              ) : null
+            }
+            ListEmptyComponent={listEmpty}
+            ListFooterComponent={
+              isLoadingMore ? (
+                <View style={{ paddingVertical: u(16, sx), alignItems: 'center' }}>
+                  <ActivityIndicator size="small" color={P.inStock} />
+                </View>
+              ) : (
+                <View style={{ height: u(24, sx) }} />
+              )
+            }
+            style={styles.list}
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingTop: stickyHeaderH,
+              paddingBottom: u(132, sx) + navBottom,
+              paddingHorizontal: insetX,
+              minHeight: bodyGradH,
+            }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            onEndReached={onLoadMore}
+            onEndReachedThreshold={0.4}
+          />
+
+          <View
+            style={[
+              styles.bottomBar,
+              {
+                paddingBottom: Math.max(insets.bottom + u(8, sx), u(20, sx)),
+                paddingHorizontal: insetX,
+              },
+            ]}
+            pointerEvents="box-none"
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                width: contentW,
+                alignSelf: 'center',
+                justifyContent: 'space-between',
+                gap: btnPairGap,
+              }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Cancel"
+                onPress={onRequestClose}
+                style={[
+                  styles.footerOutlineBtn,
+                  {
+                    width: footerBtnW,
+                    height: u(55, sx),
+                    borderRadius: u(10, sx),
+                    borderColor: 'rgba(8,59,48,0.17)',
+                  },
+                ]}
+              >
+                <Text style={[styles.footerOutlineLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>
+                  Cancel
                 </Text>
-              )}
-            </Pressable>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add to inventory"
+                onPress={onAddToInventory}
+                disabled={selectedCount === 0 || isAdding}
+                style={[
+                  styles.primaryCtaOuter,
+                  {
+                    width: footerBtnW,
+                    height: u(55, sx),
+                    borderRadius: u(10, sx),
+                    opacity: selectedCount === 0 || isAdding ? 0.55 : 1,
+                  },
+                ]}
+              >
+                <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+                {isAdding ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text
+                    style={[styles.primaryCtaLabel, { fontSize: u(13, sx), letterSpacing: u(0.65, sx) }]}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                  >
+                    Add to inventory
+                  </Text>
+                )}
+              </Pressable>
+            </View>
           </View>
         </View>
       </View>
@@ -684,12 +703,18 @@ export default function QuickAddCategoryPickModal({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  bodyDecor: {
+  bodyGradientLayer: {
     position: 'absolute',
     left: 0,
+    top: 0,
     right: 0,
     bottom: 0,
-    zIndex: -1,
+    zIndex: 0,
+  },
+  contentLayer: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    zIndex: 1,
   },
   headerWrap: {
     position: 'absolute',
@@ -697,14 +722,8 @@ const styles = StyleSheet.create({
     top: 0,
     zIndex: 12,
     elevation: 12,
-    backgroundColor: P.headerGreen,
   },
-  statusFill: { backgroundColor: '#083530' },
-  headerImgWell: { position: 'absolute', bottom: 0, left: 0, overflow: 'hidden' },
-  headerOverlay: { ...StyleSheet.absoluteFillObject, zIndex: 4, justifyContent: 'flex-end' },
-  headerInner: { width: '100%' },
-  headerTopRow: { flexDirection: 'row', alignItems: 'center' },
-  backHit: { paddingVertical: 4 },
+  list: { flex: 1 },
   bottomBar: {
     position: 'absolute',
     left: 0,

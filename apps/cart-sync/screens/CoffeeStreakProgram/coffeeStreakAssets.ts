@@ -31,9 +31,12 @@ export { default as CsEmptyRewardsIcon } from '../../assets/images/coffien strea
 export { default as CsEmptyScansIcon } from '../../assets/images/coffien streak/activity-empty-scans.svg';
 export { default as CsActivityRowFlameIcon } from '../../assets/images/coffien streak/activity-row-flame.svg';
 
-/** Bottom bar — reuse scan receipt glyph until dedicated exports exist */
 export { default as CsCameraIcon } from '../../assets/images/coffien streak/scan recipti iocno.svg';
 export { default as CsActivityIcon } from '../../assets/images/coffien streak/how it works.svg';
+
+/** Bottom action bar — Figma 101:13435 */
+export { default as CsBottomActivityIcon } from '../../assets/images/coffee-streak/icon-activity.svg';
+export { default as CsBottomScanIcon } from '../../assets/images/coffee-streak/icon-camera.svg';
 
 export const CS_FIGMA_NODES = {
   program: '101:13435',

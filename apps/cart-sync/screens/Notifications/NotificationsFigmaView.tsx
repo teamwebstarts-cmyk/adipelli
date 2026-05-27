@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import {
   BackHandler,
-  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -34,14 +33,9 @@ import { NotificationTypeIcon, type NotificationIconKind } from './notificationS
 const FIGMA_W = 428;
 
 const C = {
-  headerGreen: '#083b30',
-  primaryText: '#070606',
-  muted: '#9f9e9e',
+  primaryText: '#1f2a28',
+  muted: '#7e8987',
   screenBg: '#ffffff',
-};
-
-const ASSETS = {
-  bodyGradientBg: require('../../assets/images/cart/body-gradient-bg.png'),
 };
 
 export type NotificationAccent = 'alert' | 'pending' | 'success';
@@ -73,9 +67,9 @@ export function accentTokens(accent: NotificationAccent) {
       };
     case 'pending':
       return {
-        border: 'rgba(255, 197, 8, 0.33)',
-        bar: '#ffc508',
-        dot: '#ffc508',
+        border: 'rgba(255, 197, 8, 0.20)',
+        bar: '#e6ab00',
+        dot: '#e6ab00',
       };
     case 'success':
     default:
@@ -109,7 +103,6 @@ export function NotificationsFigmaShell({ onBack, showBackButton = true, childre
   }, [onBack]);
 
   const scrollLeadAfterChrome = u(16, sx);
-  const bodyGradH = screenW * (1040 / 428);
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
@@ -131,16 +124,7 @@ export function NotificationsFigmaShell({ onBack, showBackButton = true, childre
         showsVerticalScrollIndicator={false}
         {...scrollProps}
       >
-        <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
-          <Image
-            source={ASSETS.bodyGradientBg}
-            style={{ width: screenW, height: bodyGradH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-        </View>
-
-        <View style={{ width: screenW, zIndex: 1 }}>{children}</View>
+        <View style={{ width: screenW }}>{children}</View>
       </ScrollView>
     </View>
   );
@@ -165,8 +149,7 @@ export function NotificationFigmaCard({ item, sx, onPress, showDivider = true }:
       onPress={onPress}
       style={{
         backgroundColor: item.reviewTint ? NOTIFICATION_ROW_REVIEW_BG : '#ffffff',
-        opacity: item.read ? 0.86 : 1,
-        borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
+        borderBottomWidth: showDivider ? 1 : 0,
         borderBottomColor: NOTIFICATION_ROW_DIVIDER_COLOR,
       }}
     >
@@ -351,8 +334,8 @@ export function NotificationDetailSheet({
 }
 
 export function NotificationFigmaSkeleton({ sx, screenW }: { sx: number; screenW: number }) {
-  const contentW = u(385, sx);
-  const contentInsetX = (screenW - contentW) / 2;
+  const contentW = screenW;
+  const contentInsetX = 0;
   const padX = u(NOTIFICATION_ROW_H_PAD_PT, sx);
   const padY = u(NOTIFICATION_ROW_V_PAD_PT, sx);
   const iconSize = u(NOTIFICATION_ROW_ICON_PT, sx);
@@ -442,8 +425,8 @@ export function NotificationFigmaEmpty({ sx, screenW }: { sx: number; screenW: n
 export function useNotificationsFigmaLayout() {
   const { width: screenW } = useWindowDimensions();
   const sx = screenW / FIGMA_W;
-  const contentW = u(385, sx);
-  const contentInsetX = (screenW - contentW) / 2;
+  const contentW = screenW;
+  const contentInsetX = 0;
   return { screenW, sx, contentW, contentInsetX };
 }
 
@@ -452,11 +435,4 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scroll: { flex: 1 },
-  decorAnchor: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: -1,
-  },
 });

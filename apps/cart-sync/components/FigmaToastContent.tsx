@@ -1,9 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
 import {
+  FIGMA_TOAST_CLOSE_HIT_PT,
+  FIGMA_TOAST_CLOSE_PT,
+  FIGMA_TOAST_CONTENT_GAP_PT,
   FIGMA_TOAST_GRADIENT,
+  FIGMA_TOAST_ICON_GLYPH_PT,
   FIGMA_TOAST_ICON_PT,
   FIGMA_TOAST_ICON_RADIUS_PT,
   FIGMA_TOAST_MIN_HEIGHT_PT,
@@ -13,6 +16,7 @@ import {
   type FigmaToastVariant,
   uFigmaToast,
 } from '../constants/figmaToastTheme';
+import { FigmaToastCloseIcon, FigmaToastTypeIcon } from './toastSvgAssets';
 
 export type FigmaToastContentProps = {
   title: string;
@@ -34,6 +38,9 @@ export function FigmaToastContent({
 }: FigmaToastContentProps) {
   const theme = FIGMA_TOAST_THEMES[type];
   const toastW = width ?? uFigmaToast(FIGMA_TOAST_WIDTH_PT, sx);
+  const iconGlyph = uFigmaToast(FIGMA_TOAST_ICON_GLYPH_PT, sx);
+  const closeGlyph = uFigmaToast(FIGMA_TOAST_CLOSE_PT, sx);
+  const closeHit = uFigmaToast(FIGMA_TOAST_CLOSE_HIT_PT, sx);
 
   return (
     <LinearGradient
@@ -59,16 +66,12 @@ export function FigmaToastContent({
             width: uFigmaToast(FIGMA_TOAST_ICON_PT, sx),
             height: uFigmaToast(FIGMA_TOAST_ICON_PT, sx),
             borderRadius: uFigmaToast(FIGMA_TOAST_ICON_RADIUS_PT, sx),
-            marginRight: uFigmaToast(12, sx),
+            marginRight: uFigmaToast(FIGMA_TOAST_CONTENT_GAP_PT, sx),
             borderColor: theme.iconBorder,
           },
         ]}
       >
-        <Ionicons
-          name={theme.icon}
-          size={uFigmaToast(20, sx)}
-          color={theme.iconColor}
-        />
+        <FigmaToastTypeIcon type={type} size={iconGlyph} />
       </View>
 
       <View style={styles.textCol}>
@@ -109,15 +112,19 @@ export function FigmaToastContent({
       {onDismiss ? (
         <Pressable
           onPress={onDismiss}
-          hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Dismiss notification"
           style={({ pressed }) => [
             styles.closeBtn,
-            { opacity: pressed ? 0.6 : 1, marginLeft: uFigmaToast(8, sx) },
+            {
+              width: closeHit,
+              height: closeHit,
+              marginLeft: uFigmaToast(FIGMA_TOAST_CONTENT_GAP_PT, sx),
+              opacity: pressed ? 0.6 : 1,
+            },
           ]}
         >
-          <Ionicons name="close" size={uFigmaToast(18, sx)} color={theme.closeColor} />
+          <FigmaToastCloseIcon size={closeGlyph} />
         </Pressable>
       ) : null}
     </LinearGradient>

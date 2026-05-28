@@ -24,7 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import { purchaseService } from '../../services';
 import { AppScreenHeader } from '../components/AppScreenHeader';
-import { IPurchase, PaymentType, PurchaseStatus } from '@adipeli/shared-types/src/purchase';
+import { IPurchase, PaymentType } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
 import { AlertCircle, Store, ArrowRight, Clock } from 'lucide-react-native';
 import { useFeedback } from '../../components/FeedbackSystem';
@@ -42,7 +42,6 @@ import SearchScannerIcon from '../../assets/images/cart/search bar inpurte right
 import PurchaseHistoryTrendIcon from '../../assets/images/purchas scree/purches histoyr icons.svg';
 import StatTotalPurchaseIcon from '../../assets/images/purchas scree/purcheas total purcheas  icons.svg';
 import StatThisMonthIcon from '../../assets/images/purchas scree/thie month card icons.svg';
-import StatPendingIcon from '../../assets/images/purchas scree/pending icons.svg';
 import PurchaseHistoryEmptyIcon from '../../assets/images/purchase-history/purchess history emptye screee icones.svg';
 import ExportReportsIcon from '../../assets/images/purchase-history/export-reports.svg';
 import DownloadIcon from '../../assets/images/purchase-history/download.svg';
@@ -52,13 +51,9 @@ import { bottomNavContentInset } from '../constants/bottomNav';
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
   HEADER_BAND_SCALE,
-  FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT,
-  FIGMA_PH_HEADER_BOTTOM_GAP_PT,
-  FIGMA_PH_STAT_CARD_H_PT,
-  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT,
-  FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT,
-  FIGMA_CART_HEADER_SUBTITLE_AFTER_TITLE_GAP_PT,
-  FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT,
+  FIGMA_SHOP_CART_HEADER_BAND_PT,
+  FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT,
+  FIGMA_SHOP_CART_STAT_CARD_H_PT,
 } from '../constants/screenHeader';
 import { StoreNotSetupScreen } from '../../components/StoreNotSetupScreen';
 import { storeNotSetupPresetPurchaseHistory } from '../../components/storeNotSetupScreenPresets';
@@ -148,9 +143,17 @@ const PH_ASSETS = {
   dotSep: require('../../assets/images/inventory/dot-in-stock.png'),
 };
 
-/** Figma 101:11464 — three stat cards at 120×90 with ~12.5px gaps in 385pt content */
-const FIGMA_PH_STAT_CARD_W_PT = 120;
-const FIGMA_PH_STAT_CARD_GAP_PT = 12.5;
+/** Figma 101:6127 — stat card strokes & icon wells (same as Shopping Cart). */
+const STAT_CARD = {
+  leftBorder: 'rgba(4,193,41,0.28)',
+  rightBorder: 'rgba(255,197,8,0.35)',
+  iconWellL: 'rgba(4,193,41,0.15)',
+  iconWellR: '#ffc508',
+  statText: '#1a2624',
+} as const;
+
+const FIGMA_PH_STAT_CARD_W_PT = 185;
+const FIGMA_PH_STAT_CARD_GAP_PT = 10;
 
 function phU(n: number, scale: number) {
   return (n * scale * 1000) / 1000;
@@ -177,14 +180,15 @@ function phStatMiniShadow() {
 }
 
 const phStyles = StyleSheet.create({
-  miniStatCard: { borderWidth: 1 },
-  miniStatIconRow: { width: '100%', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center' },
-  miniStatIconWell: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  miniStatValue: { fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText },
-  miniStatLabel: { fontFamily: 'Parkinsans_400Regular', color: PH.muted },
+  statCard: { borderWidth: 1 },
+  statCardFg: { flex: 1 },
+  statCardInner: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  statIconTile: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  statValue: { fontFamily: 'Parkinsans_600SemiBold' },
+  statLabel: { fontFamily: 'Parkinsans_400Regular', textTransform: 'capitalize' },
 });
 
-type MiniKind = 'total' | 'month' | 'pending';
+type MiniKind = 'total' | 'month';
 
 function PurchaseMiniStat({
   kind,
@@ -201,69 +205,79 @@ function PurchaseMiniStat({
   height: number;
   width: number;
 }) {
-  const border =
-    kind === 'pending' ? 'rgba(255,197,8,0.35)' : 'rgba(4,193,41,0.28)';
-  const grad =
-    kind === 'pending'
-      ? (['#ffffff', '#fff5cd'] as const)
-      : (['#ffffff', '#e3f8e6'] as const);
-  const iconBorder = kind === 'pending' ? PH.forgottenAccent : PH.inStock;
-  const iconWell = phU(28, sx);
-  const iconSize = Math.round(phU(15, sx));
-  const iconInner = (() => {
-    switch (kind) {
-      case 'total':
-        return <StatTotalPurchaseIcon width={iconSize} height={iconSize * (15 / 16)} />;
-      case 'month':
-        return <StatThisMonthIcon width={iconSize} height={iconSize} />;
-      default:
-        return <StatPendingIcon width={iconSize} height={iconSize} />;
-    }
-  })();
+  const isLeft = kind === 'total';
+  const borderColor = isLeft ? STAT_CARD.leftBorder : STAT_CARD.rightBorder;
+  const iconWellBorder = isLeft ? STAT_CARD.iconWellL : STAT_CARD.iconWellR;
+  const grad = isLeft ? (['#ffffff', '#e3f8e6'] as const) : (['#ffffff', '#fff5cd'] as const);
+  const iconTile = phU(40, sx);
+  const iconSize = Math.round(phU(24, sx));
+  const iconInner =
+    kind === 'total' ? (
+      <StatTotalPurchaseIcon width={iconSize} height={iconSize * (15 / 16)} />
+    ) : (
+      <StatThisMonthIcon width={iconSize} height={iconSize} />
+    );
 
   return (
     <View
       style={[
-        phStyles.miniStatCard,
+        phStyles.statCard,
         {
           width,
-          height,
+          minHeight: height,
           borderRadius: phU(10, sx),
-          borderColor: border,
-          paddingHorizontal: phU(8, sx),
-          paddingTop: phU(8, sx),
-          paddingBottom: phU(8, sx),
+          paddingHorizontal: phU(14.82, sx),
+          paddingVertical: phU(10, sx),
+          borderColor,
           overflow: 'hidden',
         },
         phStatMiniShadow(),
       ]}
     >
-      <LinearGradient colors={[...grad]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
-      <View style={phStyles.miniStatIconRow}>
-        <View
-          style={[
-            phStyles.miniStatIconWell,
-            {
-              width: iconWell,
-              height: iconWell,
-              borderRadius: phU(8, sx),
-              borderColor: iconBorder,
-              backgroundColor: 'rgba(255,255,255,0.9)',
-            },
-          ]}
-        >
-          {iconInner}
+      <LinearGradient colors={[...grad]} locations={[0, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
+      <View style={phStyles.statCardFg}>
+        <View style={phStyles.statCardInner}>
+          <View
+            style={[
+              phStyles.statIconTile,
+              {
+                width: iconTile,
+                height: iconTile,
+                borderRadius: phU(10, sx),
+                marginRight: phU(8, sx),
+                backgroundColor: 'rgba(255,255,255,0.9)',
+                borderColor: iconWellBorder,
+              },
+            ]}
+          >
+            {iconInner}
+          </View>
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <Text
+              style={[
+                phStyles.statValue,
+                {
+                  fontSize: phU(20, sx),
+                  lineHeight: phU(26, sx),
+                  marginBottom: phU(2, sx),
+                  color: STAT_CARD.statText,
+                },
+              ]}
+            >
+              {value}
+            </Text>
+            <Text
+              style={[
+                phStyles.statLabel,
+                { fontSize: phU(13, sx), lineHeight: phU(18, sx), color: STAT_CARD.statText },
+              ]}
+              numberOfLines={1}
+            >
+              {label}
+            </Text>
+          </View>
         </View>
       </View>
-      <Text style={[phStyles.miniStatValue, { fontSize: phU(16, sx), lineHeight: phU(20, sx), marginTop: phU(4, sx) }]}>
-        {value}
-      </Text>
-      <Text
-        style={[phStyles.miniStatLabel, { fontSize: phU(11, sx), lineHeight: phU(14, sx), marginTop: phU(2, sx) }]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
     </View>
   );
 }
@@ -749,11 +763,11 @@ export default function PurchaseHistory() {
   const sx = screenW / FIGMA_W;
   const contentW = phU(385, sx);
   const insetX = phU(22.03, sx);
-  const headerImgH = phU(FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
+  const headerImgH = phU(FIGMA_SHOP_CART_HEADER_BAND_PT * HEADER_BAND_SCALE, sx);
   const headerBlockH = insets.top + headerImgH;
-  const miniStatCardH = phU(FIGMA_PH_STAT_CARD_H_PT, sx);
-  const miniStatCardW = phU(FIGMA_PH_STAT_CARD_W_PT, sx);
-  const miniStatCardGap = phU(FIGMA_PH_STAT_CARD_GAP_PT, sx);
+  const statCardH = phU(FIGMA_SHOP_CART_STAT_CARD_H_PT, sx);
+  const statCardW = phU(FIGMA_PH_STAT_CARD_W_PT, sx);
+  const statCardGap = phU(FIGMA_PH_STAT_CARD_GAP_PT, sx);
   const headerScannerSize = phU(25, sx);
   const headerTrendW = phU(33, sx);
   const headerTrendH = phU(28, sx);
@@ -771,9 +785,6 @@ export default function PurchaseHistory() {
     const purchaseDate = new Date(p.createdAt || '');
     return purchaseDate.getMonth() === now.getMonth() && purchaseDate.getFullYear() === now.getFullYear();
   }).length;
-  const pendingPurchaseCount = purchases.filter(
-    (p) => p.status === PurchaseStatus.CREATED || p.status === PurchaseStatus.PARTIAL,
-  ).length;
 
   return (
     <View style={{ flex: 1, backgroundColor: PH.screenBg }}>
@@ -816,12 +827,11 @@ export default function PurchaseHistory() {
               alignSelf: 'center',
               width: contentW,
               maxWidth: '100%',
-              gap: miniStatCardGap,
+              gap: statCardGap,
             }}
           >
-            <PurchaseMiniStat kind="total" value={String(purchases.length)} label="Total Purchase" sx={sx} height={miniStatCardH} width={miniStatCardW} />
-            <PurchaseMiniStat kind="month" value={String(thisMonthPurchaseCount)} label="This Month" sx={sx} height={miniStatCardH} width={miniStatCardW} />
-            <PurchaseMiniStat kind="pending" value={String(pendingPurchaseCount)} label="Pending" sx={sx} height={miniStatCardH} width={miniStatCardW} />
+            <PurchaseMiniStat kind="total" value={String(purchases.length)} label="Total Purchase" sx={sx} height={statCardH} width={statCardW} />
+            <PurchaseMiniStat kind="month" value={String(thisMonthPurchaseCount)} label="This Month" sx={sx} height={statCardH} width={statCardW} />
           </View>
         );
 
@@ -838,8 +848,8 @@ export default function PurchaseHistory() {
             }}
             titleRowRight={titleIcons}
             extras={statCards}
-            extraBandHeightPt={Math.round(FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT * HEADER_BAND_SCALE - 152)}
-            bottomPadPt={32}
+            extraBandHeightPt={Math.round(FIGMA_SHOP_CART_HEADER_BAND_PT * HEADER_BAND_SCALE - 152)}
+            bottomPadPt={FIGMA_SHOP_CART_HEADER_BOTTOM_GAP_PT}
             headerBgSource={PH_ASSETS.headerBgShared}
             backChevronSource={PH_ASSETS.backChevron}
           />

@@ -11,8 +11,7 @@ import {
 } from "react-native";
 import { Clock } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
-import { AppScreenHeader } from "../components/AppScreenHeader";
+import { AppScreenHeader, useAppScreenHeaderMetrics } from "../components/AppScreenHeader";
 import { u, FIGMA_W, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
 import { DiceBearAvatarSquare } from "../../components/DiceBearAvatar";
 
@@ -152,13 +151,13 @@ export default function ManageStoreSetupCompleteScreen({
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
+  const { stickyHeaderH } = useAppScreenHeaderMetrics(screenW, insets.top);
 
   const contentW = u(385, sx);
   const narrowW = u(330, sx);
   const managerInnerW = u(355, sx);
   const contentInsetX = (screenW - contentW) / 2;
-  const progressH = u(4, sx);
-  const progressW = screenW;
+  const scrollLeadAfterChrome = u(14, sx);
   const bodyGradH = screenW * (1040 / 428);
 
   return (
@@ -168,16 +167,20 @@ export default function ManageStoreSetupCompleteScreen({
           title="Manage Store"
           subtitle="Stay Update with alerts"
           onBack={onBack}
+          headerBgSource={ASSETS.headerBg}
+          backChevronSource={ASSETS.backChevronFigma}
         />
-
-        <View style={[styles.progressTrack, { height: progressH, width: screenW }]}>
-          <View style={[styles.progressFillBar, { width: progressW, height: progressH, marginLeft: u(-0.375, sx) }]} />
-        </View>
       </View>
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, u(28, sx)) + u(24, sx) }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: stickyHeaderH + scrollLeadAfterChrome,
+            paddingBottom: Math.max(insets.bottom, u(28, sx)) + u(24, sx),
+          },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.decorAnchor, { height: bodyGradH }]} pointerEvents="none">
@@ -185,7 +188,7 @@ export default function ManageStoreSetupCompleteScreen({
         </View>
 
         <View style={{ width: screenW, zIndex: 1 }}>
-          <View style={{ alignItems: "center", marginTop: u(225.26 - HEADER_PROGRESS_ANCHOR_PT, sx) }}>
+          <View style={{ alignItems: "center", marginTop: u(14, sx) }}>
             {verified ? (
               <FIGMA_ASSETS_SVG.ApproveCheckIcon
                 width={u(75, sx)}
@@ -459,7 +462,14 @@ export default function ManageStoreSetupCompleteScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: "transparent" },
+  stickyHeaderWrap: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    zIndex: 10,
+    elevation: 10,
+    backgroundColor: C.headerGreen,
+  },
   scroll: { flex: 1 },
   scrollContent: { flexGrow: 1 },
   decorAnchor: { position: "absolute", left: 0, right: 0, bottom: 0, zIndex: -1 },
@@ -534,8 +544,6 @@ const styles = StyleSheet.create({
   avatarWrap: { overflow: "hidden", borderWidth: 1, borderColor: C.iconTileBorder, backgroundColor: "#eee" },
   managerName: { fontFamily: "Parkinsans_600SemiBold", color: C.primaryText },
   managerEmail: { fontFamily: "Parkinsans_400Regular" },
-  progressTrack: { backgroundColor: "#ffffff", zIndex: 1 },
-  progressFillBar: { backgroundColor: C.accentYellow, marginLeft: 0 },
   trashBtn: {
     backgroundColor: C.trashBg,
     borderWidth: 1,

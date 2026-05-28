@@ -15,11 +15,12 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { X } from 'lucide-react-native';
 
 import UploadProductImageIcon from '../../assets/images/add new product/upload podcut imge icons.svg';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { AppScreenHeader } from '../components/AppScreenHeader';
+import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
 import {
   addProductStepForField,
   type AddProductFieldErrors,
@@ -34,7 +35,6 @@ const FIGMA_W = 428;
 const FIGMA_UPLOAD_W_PT = 385;
 const FIGMA_UPLOAD_H_PT = 156.34;
 const FIGMA_UPLOAD_LEFT_PT = 21.5;
-const FIGMA_UPLOAD_TOP_AFTER_HEADER_PT = 40.76;
 const FIGMA_UPLOAD_RADIUS_PT = 15;
 const FIGMA_UPLOAD_BORDER_PT = 1.5;
 
@@ -160,25 +160,31 @@ function ProductImageUploadZone({
       ]}
     >
       {uploadedImageUrl ? (
-        <View style={styles.uploadPreviewWrap}>
+        <View style={[styles.uploadPreviewWrap, { borderRadius: radius - borderW }]}>
           <Image
             source={{ uri: uploadedImageUrl }}
             style={{ width: width - borderW * 2, height: height - borderW * 2, borderRadius: radius - borderW }}
             resizeMode="cover"
           />
           <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Remove image"
             onPress={onRemoveImage}
             hitSlop={8}
             style={{
               position: 'absolute',
-              bottom: u(8, sx),
-              paddingHorizontal: u(10, sx),
-              paddingVertical: u(4, sx),
-              backgroundColor: 'rgba(255,255,255,0.92)',
-              borderRadius: u(6, sx),
+              top: u(4, sx),
+              right: u(4, sx),
+              width: u(22, sx),
+              height: u(22, sx),
+              borderRadius: u(11, sx),
+              backgroundColor: 'rgba(0,0,0,0.55)',
+              justifyContent: 'center',
+              alignItems: 'center',
+              zIndex: 2,
             }}
           >
-            <Text style={[styles.uploadRemoveLabel, { fontSize: u(12, sx) }]}>Remove Image</Text>
+            <X size={u(13, sx)} color="#ffffff" />
           </Pressable>
         </View>
       ) : isUploadingImage ? (
@@ -215,12 +221,15 @@ export default function AddNewProductsScreen({
 }: Props) {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const { headerBlockH } = useAppScreenHeaderMetrics(screenW, insets.top);
   const sx = screenW / FIGMA_W;
   const contentW = u(FIGMA_UPLOAD_W_PT, sx);
   const contentInsetX = u(FIGMA_UPLOAD_LEFT_PT, sx);
   const uploadZoneH = u(FIGMA_UPLOAD_H_PT, sx);
-  const uploadZoneTop = u(FIGMA_UPLOAD_TOP_AFTER_HEADER_PT, sx);
+  const scrollLeadAfterChrome = u(14, sx);
+  const uploadZoneTop = u(26, sx);
   const progressH = u(4, sx);
+  const fixedHeaderH = headerBlockH + progressH;
   const feedback = useFeedback();
   const [flowStep, setFlowStep] = useState<FlowStep>(1);
   const [fieldErrors, setFieldErrors] = useState<AddProductFieldErrors>({});
@@ -311,7 +320,6 @@ export default function AddNewProductsScreen({
           subtitle="Set up your store in minutes."
           onBack={handleHeaderBack}
           titleRowRight={stepCounter}
-          extraBandHeightPt={22}
           hideAccentStrip
           headerBgSource={ASSETS.headerBg}
           backChevronSource={ASSETS.backChevron}
@@ -334,6 +342,7 @@ export default function AddNewProductsScreen({
             {
               flexGrow: 1,
               minHeight: scrollMinHeight,
+              paddingTop: fixedHeaderH + scrollLeadAfterChrome,
               paddingBottom: Math.max(insets.bottom, u(120, sx)),
             },
           ]}
@@ -556,7 +565,14 @@ export default function AddNewProductsScreen({
 const styles = StyleSheet.create({
   root: { flex: 1, width: '100%', height: '100%', backgroundColor: '#ffffff' },
   keyboardAvoid: { flex: 1 },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: 'transparent' },
+  stickyHeaderWrap: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    zIndex: 10,
+    elevation: 10,
+    backgroundColor: C.headerGreen,
+  },
   scroll: { flex: 1, width: '100%' },
   scrollContent: { width: '100%' },
   decorAnchor: { position: 'absolute', left: 0, top: 0, zIndex: -1 },
@@ -571,8 +587,7 @@ const styles = StyleSheet.create({
     borderColor: C.uploadBorder,
     overflow: 'hidden',
   },
-  uploadPreviewWrap: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
-  uploadRemoveLabel: { color: C.headerGreen, fontFamily: 'Parkinsans_500Medium' },
+  uploadPreviewWrap: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   uploadTitle: { fontFamily: 'Parkinsans_600SemiBold', color: C.body, textAlign: 'center', textTransform: 'capitalize' },
   uploadHint: { fontFamily: 'Parkinsans_400Regular', color: C.hint, textAlign: 'center' },
   sectionHeading: { fontFamily: 'Parkinsans_600SemiBold', color: C.body, textTransform: 'capitalize' },

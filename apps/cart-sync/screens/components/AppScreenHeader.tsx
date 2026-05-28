@@ -286,9 +286,15 @@ export function useAppScreenHeaderMetrics(
 
 export type AppScreenHeaderProps = {
 
-  /** Hero title (e.g. "Settings"). */
+  /** Hero title (e.g. "Settings"). Omit when using `titleRowContent`. */
 
-  title: string;
+  title?: string;
+
+  /**
+   * Replaces the default title row — e.g. Support Chat avatar + stacked title/subtitle.
+   * When set, `subtitle` is not rendered unless also passed explicitly.
+   */
+  titleRowContent?: React.ReactNode;
 
   /** Subtitle line below the title. */
 
@@ -320,6 +326,11 @@ export type AppScreenHeaderProps = {
   headerBgSource?: ImageSourcePropType;
   /** Hide the green/yellow/green accent strip under the band. */
   hideAccentStrip?: boolean;
+  /**
+   * Pin header chrome from the top of the green band (back near status bar).
+   * Default bottom-anchors chrome; use for Support Chat–style tall avatar rows.
+   */
+  anchorChromeFromTop?: boolean;
 };
 
 /**
@@ -327,7 +338,8 @@ export type AppScreenHeaderProps = {
  * Body content should be offset by `headerBlockH` from `useAppScreenHeaderMetrics`.
  */
 export function AppScreenHeader({
-  title,
+  title = "",
+  titleRowContent,
   subtitle,
   onBack,
   hideBack,
@@ -340,6 +352,7 @@ export function AppScreenHeader({
   backChevronSource = ASSETS.backChevron,
   headerBgSource = ASSETS.headerBg,
   hideAccentStrip,
+  anchorChromeFromTop,
 }: AppScreenHeaderProps) {
   const navigation = useNavigation();
   const { width: screenW } = useWindowDimensions();
@@ -367,6 +380,7 @@ export function AppScreenHeader({
         <View
           style={[
             styles.headerOverlay,
+            anchorChromeFromTop ? styles.headerOverlayTop : styles.headerOverlayBottom,
             {
               paddingTop: insets.top,
               paddingBottom: appU(bottomPadPt, sx),
@@ -409,32 +423,41 @@ export function AppScreenHeader({
             <View
               style={[
                 styles.titleRow,
-                { marginTop: appU(T.gapBackToTitlePt, sx) },
+                titleRowContent ? styles.titleRowCustom : null,
+                {
+                  marginTop: appU(T.gapBackToTitlePt, sx),
+                },
               ]}
             >
-              <View style={{ flex: titleRowRight ? 1 : 0, flexDirection: 'row', alignItems: 'center' }}>
-                <Text
-                  style={[
-                    styles.title,
-                    {
-                      fontSize: appU(T.titleSizePt, sx),
-                      lineHeight: appU(T.titleLineHeightPt, sx),
-                      flexShrink: 1,
-                    },
-                  ]}
-                  numberOfLines={1}
-                  {...(Platform.OS === "android"
-                    ? { includeFontPadding: false }
-                    : {})}
-                >
-                  {title}
-                </Text>
-                {titleRightIcon}
-              </View>
-              {titleRowRight}
+              {titleRowContent ? (
+                <View style={styles.titleRowCustomInner}>{titleRowContent}</View>
+              ) : (
+                <>
+                  <View style={{ flex: titleRowRight ? 1 : 0, flexDirection: 'row', alignItems: 'center' }}>
+                    <Text
+                      style={[
+                        styles.title,
+                        {
+                          fontSize: appU(T.titleSizePt, sx),
+                          lineHeight: appU(T.titleLineHeightPt, sx),
+                          flexShrink: 1,
+                        },
+                      ]}
+                      numberOfLines={1}
+                      {...(Platform.OS === "android"
+                        ? { includeFontPadding: false }
+                        : {})}
+                    >
+                      {title}
+                    </Text>
+                    {titleRightIcon}
+                  </View>
+                  {titleRowRight}
+                </>
+              )}
             </View>
 
-            {subtitle != null ? (
+            {subtitle != null && titleRowContent == null ? (
               typeof subtitle === "string" ? (
 
                 <Text
@@ -553,7 +576,17 @@ const styles = StyleSheet.create({
 
     flexDirection: "column",
 
+  },
+
+  headerOverlayBottom: {
+
     justifyContent: "flex-end",
+
+  },
+
+  headerOverlayTop: {
+
+    justifyContent: "flex-start",
 
   },
 
@@ -568,6 +601,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
 
     alignItems: "center",
+
+    width: "100%",
+
+  },
+
+  titleRowCustom: {
+
+    alignItems: "flex-start",
+
+  },
+
+  titleRowCustomInner: {
 
     width: "100%",
 

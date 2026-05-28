@@ -136,7 +136,6 @@ export function InventoryListEmptyState({
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   root: {
     flexGrow: 1,
@@ -191,3 +190,4 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
 });
+

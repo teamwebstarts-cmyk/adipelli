@@ -25,6 +25,7 @@ import {
   type QuickAddCategoryIcon,
 } from './quickAddCategoryIcons';
 import { InvSearchIcon } from './inventorySvgAssets';
+import { ProductListEmptyState } from '../Dashboard/ProductListEmptyState';
 
 function QuickAddCategoryRowIcon({
   icon,
@@ -127,6 +128,8 @@ export default function QuickAddModal({
   const contentW = sheetW - insetX * 2;
   /** Figma sheet ≈80% of 926pt frame; bound so list scrolls on short phones. */
   const sheetH = Math.min(screenH * 0.9, Math.max(screenH * 0.62, u(620, sx)));
+  const isCategoryListEmpty = !loading && categories.length === 0;
+  const emptyVariant = searchQuery.trim() ? 'quickAddFiltered' : 'quickAddEmpty';
 
   return (
     <Modal
@@ -255,6 +258,8 @@ export default function QuickAddModal({
             <ScrollView
               style={styles.scroll}
               contentContainerStyle={{
+                flexGrow: isCategoryListEmpty ? 1 : undefined,
+                justifyContent: isCategoryListEmpty ? 'center' : undefined,
                 paddingHorizontal: insetX,
                 paddingTop: u(18, sx),
                 paddingBottom: u(16, sx),
@@ -270,6 +275,8 @@ export default function QuickAddModal({
                       Loading categories…
                     </Text>
                   </View>
+                ) : isCategoryListEmpty ? (
+                  <ProductListEmptyState sx={sx} variant={emptyVariant} />
                 ) : (
                   categories.map((name, idx) => {
                     const available = getProductCountForCategory(name);

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { IProduct } from '@adipeli/shared-types/src/product';
-import { AppScreenHeader } from '../components/AppScreenHeader';
+import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
 import FilterProductsModal from '../Inventory/FilterProductsModal';
 import { categoriesMatch } from '../Cart/categoryFilterUtils';
 import InventoryFilterIcon from '../../assets/images/inventory/inventry screen filter icons.svg';
@@ -67,13 +67,15 @@ export function AllNewProductsFigmaScreen({
 }: AllNewProductsFigmaProps) {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const sx = screenW / FIGMA_W;
+  const invHeaderExtraBandPt = Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152);
+  const { sx } = useAppScreenHeaderMetrics(screenW, insets.top, {
+    extraBandHeightPt: invHeaderExtraBandPt,
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [filterVisible, setFilterVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
 
   const headerInsetX = u(22.03, sx);
-  const invHeaderExtraBandPt = Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152);
   const scrollLeadAfterChrome = u(14, sx);
 
   const searchH = u(FIGMA_SEARCH_FIELD_H_PT, sx);
@@ -219,7 +221,7 @@ export function AllNewProductsFigmaScreen({
             <View
               style={[
                 styles.emptyBodyCenter,
-                { paddingBottom: navInset + u(16, sx), paddingHorizontal: u(24, sx) },
+                { paddingBottom: navInset + u(16, sx) },
               ]}
             >
               <ProductListEmptyState

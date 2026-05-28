@@ -40,8 +40,14 @@ import { SupportChatContentSkeleton } from '../../components/SkeletonLoader';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import {
   AppScreenHeader,
+  APP_SCREEN_HEADER_TOKENS,
+  appU,
   useAppScreenHeaderMetrics,
 } from '../components/AppScreenHeader';
+import {
+  FIGMA_SUPPORT_CHAT_HEADER_ICON_GAP_PT,
+  FIGMA_SUPPORT_CHAT_HEADER_ICON_PT,
+} from '../constants/screenHeader';
 
 export type SupportChatRouteParams = {
   issueId: string;
@@ -135,6 +141,7 @@ export default function SupportChatScreen() {
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / REPORT_ISSUE_FIGMA_W;
+  const headerT = APP_SCREEN_HEADER_TOKENS;
   const { insetX } = useAppScreenHeaderMetrics(screenW, insets.top);
 
   const [issue, setIssue] = useState<IIssue | null>(null);
@@ -246,15 +253,52 @@ export default function SupportChatScreen() {
   return (
     <View style={styles.root}>
       <AppScreenHeader
-        title="Support Chat"
-        subtitle={
-          <View style={styles.headerSupportRow}>
-            <SupportChatHeaderIcon width={u(40, sx)} height={u(40, sx)} />
-            <View style={[styles.headerSupportTextCol, { marginLeft: u(10, sx) }]}>
-              <Text style={[styles.headerSubtitle, { fontSize: u(16, sx), lineHeight: u(22, sx) }]}>
-                Adipelli Support
+        onBack={() => navigation.goBack()}
+        titleRowContent={
+          <View
+            style={styles.headerSupportRow}
+            accessibilityRole="header"
+            accessibilityLabel="Support Chat, Adipelli Support Team"
+          >
+            <View style={styles.headerIconSlot}>
+              <SupportChatHeaderIcon
+                width={u(FIGMA_SUPPORT_CHAT_HEADER_ICON_PT, sx)}
+                height={u(FIGMA_SUPPORT_CHAT_HEADER_ICON_PT, sx)}
+              />
+            </View>
+            <View
+              style={[
+                styles.headerSupportTextCol,
+                { marginLeft: u(FIGMA_SUPPORT_CHAT_HEADER_ICON_GAP_PT, sx) },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.headerTitle,
+                  {
+                    fontSize: appU(headerT.titleSizePt, sx),
+                    lineHeight: appU(headerT.titleLineHeightPt, sx),
+                  },
+                ]}
+                numberOfLines={1}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              >
+                Support Chat
               </Text>
-              <Text style={[styles.headerOnline, { fontSize: u(14, sx), lineHeight: u(20, sx) }]}>Online</Text>
+              <Text
+                style={[
+                  styles.headerSubtitle,
+                  {
+                    fontSize: appU(headerT.subtitleSizePt, sx),
+                    lineHeight: appU(headerT.subtitleLineHeightPt, sx),
+                    marginTop: appU(headerT.gapTitleToSubtitlePt, sx),
+                  },
+                ]}
+                numberOfLines={2}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              >
+                Adipelli Support Team
+              </Text>
             </View>
           </View>
         }
@@ -511,10 +555,10 @@ const styles = StyleSheet.create({
   headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   backHit: { paddingVertical: 4, paddingRight: 8 },
   headerTitle: { fontFamily: 'Parkinsans_700Bold', color: '#ffffff', textTransform: 'capitalize' },
-  headerSupportRow: { flexDirection: 'row', alignItems: 'center' },
-  headerSupportTextCol: { flex: 1 },
+  headerSupportRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
+  headerIconSlot: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
+  headerSupportTextCol: { flex: 1, minWidth: 0, justifyContent: 'center' },
   headerSubtitle: { fontFamily: 'Inter_400Regular', color: '#ffffff' },
-  headerOnline: { fontFamily: 'Inter_400Regular', color: P.headerOnline },
   loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   issueCard: {
     backgroundColor: '#ffffff',

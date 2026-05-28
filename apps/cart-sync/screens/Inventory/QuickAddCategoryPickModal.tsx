@@ -16,10 +16,10 @@ import {
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Package, Search } from 'lucide-react-native';
 
 import { IProduct } from '@adipeli/shared-types/src/product';
 import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
+import { ProductListEmptyState } from '../Dashboard/ProductListEmptyState';
 import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
 import { FigmaNotificationBellGraphic } from '../Cart/shopping-cart/FigmaShoppingCartAssets';
 import { bottomNavContentInset } from '../constants/bottomNav';
@@ -137,7 +137,7 @@ export default function QuickAddCategoryPickModal({
   onPressNotifications,
   unreadNotificationCount = 0,
 }: Props) {
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const invHeaderExtraBandPt = Math.round(FIGMA_INV_HEADER_IMG_H_PT - 152);
   const { stickyHeaderH, insetX, contentW, sx } = useAppScreenHeaderMetrics(screenW, insets.top, {
@@ -153,6 +153,10 @@ export default function QuickAddCategoryPickModal({
   const bodyGradH = screenW * (960 / FIGMA_W);
   const selectAllGapTop = u(FIGMA_SELECT_ALL_GAP_TOP_PT, sx);
   const selectAllGapBottom = u(FIGMA_SELECT_ALL_GAP_BOTTOM_PT, sx);
+  const categoryEmptyMinH = Math.max(
+    u(280, sx),
+    windowHeight - stickyHeaderH - navBottom - u(132, sx) - u(24, sx),
+  );
 
   const headlineTitle = heroCategoryTitle(categoryTitle) || categoryTitle;
   const allSelected =
@@ -396,64 +400,19 @@ export default function QuickAddCategoryPickModal({
     }
     if (searchQuery.trim()) {
       return (
-        <View style={{ paddingVertical: u(40, sx), alignItems: 'center', paddingHorizontal: insetX }}>
-          <Search color={P.muted} size={48} strokeWidth={1.5} />
-          <Text
-            style={{
-              marginTop: u(16, sx),
-              fontFamily: 'Parkinsans_600SemiBold',
-              fontSize: u(16, sx),
-              color: P.primaryText,
-              textAlign: 'center',
-            }}
-          >
-            No matches
-          </Text>
-          <Text
-            style={{
-              marginTop: u(8, sx),
-              fontFamily: 'Parkinsans_400Regular',
-              fontSize: u(13, sx),
-              color: P.muted,
-              textAlign: 'center',
-            }}
-          >
-            Try a different search in this category.
-          </Text>
-          <Pressable onPress={() => onSearchChange('')} style={{ marginTop: u(16, sx) }}>
-            <Text style={{ fontFamily: 'Parkinsans_600SemiBold', fontSize: u(14, sx), color: P.headerGreen }}>
-              Clear search
-            </Text>
-          </Pressable>
-        </View>
+        <ProductListEmptyState
+          sx={sx}
+          minHeight={categoryEmptyMinH}
+          variant="categoryFiltered"
+        />
       );
     }
     return (
-      <View style={{ paddingVertical: u(40, sx), alignItems: 'center' }}>
-        <Package color={P.muted} size={56} strokeWidth={1.5} />
-        <Text
-          style={{
-            marginTop: u(12, sx),
-            fontFamily: 'Parkinsans_600SemiBold',
-            fontSize: u(16, sx),
-            color: P.primaryText,
-          }}
-        >
-          No products found
-        </Text>
-        <Text
-          style={{
-            marginTop: u(6, sx),
-            fontFamily: 'Parkinsans_400Regular',
-            fontSize: u(13, sx),
-            color: P.muted,
-            textAlign: 'center',
-            paddingHorizontal: insetX,
-          }}
-        >
-          No products available in this category.
-        </Text>
-      </View>
+      <ProductListEmptyState
+        sx={sx}
+        minHeight={categoryEmptyMinH}
+        variant="categoryEmpty"
+      />
     );
   };
 

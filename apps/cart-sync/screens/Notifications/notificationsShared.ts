@@ -10,9 +10,13 @@ export const NOTIFICATION_FIGMA_NODES = {
   emptyOrDetail: '420:886',
 } as const;
 
-export const NOTIFICATION_ROW_ICON_PT = 45;
+/** Figma 420:854 — type icon tile (SVG artboard 45×45, rendered smaller on device). */
+export const NOTIFICATION_ROW_ICON_PT = 40;
+export const NOTIFICATION_ROW_ICON_GAP_PT = 12;
 export const NOTIFICATION_ROW_H_PAD_PT = 16;
-export const NOTIFICATION_ROW_V_PAD_PT = 16;
+export const NOTIFICATION_ROW_V_PAD_PT = 14;
+/** Body mint gradient height ratio (428 × 1040), same as Settings / Help Center. */
+export const NOTIFICATION_BODY_GRAD_H_RATIO = 1040 / 428;
 export const NOTIFICATION_ROW_DIVIDER_COLOR = 'rgba(233, 233, 233, 0.95)';
 export const NOTIFICATION_ROW_REVIEW_BG = '#fffbf0';
 export const NOTIFICATION_BODY_TALL_CHARS = 95;

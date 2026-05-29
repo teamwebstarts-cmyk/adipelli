@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { View } from 'react-native';
 import type { SvgProps } from 'react-native-svg';
 
 import IconInventoryDocument from '../../assets/images/notifications/icon-inventory-document.svg';
@@ -30,5 +31,17 @@ export function NotificationTypeIcon({
   size: number;
 }) {
   const Icon = NOTIFICATION_ICON_MAP[kind];
-  return <Icon width={size} height={size} />;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        flexShrink: 0,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Icon width={size} height={size} />
+    </View>
+  );
 }

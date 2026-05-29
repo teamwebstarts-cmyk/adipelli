@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import {
   BackHandler,
+  Image,
   Platform,
   Pressable,
   ScrollView,
@@ -21,8 +22,10 @@ import {
 } from '../components/AppScreenHeader';
 import { bottomNavContentInset } from '../constants/bottomNav';
 import {
+  NOTIFICATION_BODY_GRAD_H_RATIO,
   NOTIFICATION_ROW_DIVIDER_COLOR,
   NOTIFICATION_ROW_H_PAD_PT,
+  NOTIFICATION_ROW_ICON_GAP_PT,
   NOTIFICATION_ROW_ICON_PT,
   NOTIFICATION_ROW_REVIEW_BG,
   NOTIFICATION_ROW_V_PAD_PT,
@@ -36,6 +39,10 @@ const C = {
   primaryText: '#1f2a28',
   muted: '#7e8987',
   screenBg: '#ffffff',
+};
+
+const ASSETS = {
+  bodyGradientBg: require('../../assets/images/cart/body-gradient-bg.png'),
 };
 
 export type NotificationAccent = 'alert' | 'pending' | 'success';
@@ -102,29 +109,41 @@ export function NotificationsFigmaShell({ onBack, showBackButton = true, childre
     return () => sub.remove();
   }, [onBack]);
 
-  const scrollLeadAfterChrome = u(16, sx);
+  const bodyGradH = screenW * NOTIFICATION_BODY_GRAD_H_RATIO;
+  const scrollLeadAfterChrome = u(12, sx);
 
   return (
     <View style={[styles.root, { backgroundColor: C.screenBg }]}>
       <AppScreenHeader
         title="Notification"
-        subtitle="Stay Update with alerts"
+        subtitle="Stay Updated with alerts"
         onBack={onBack}
         hideBack={!showBackButton || !onBack}
       />
 
       <ScrollView
         style={[styles.scroll, { width: screenW }]}
-        contentContainerStyle={{
-          width: screenW,
-          flexGrow: 1,
-          paddingTop: scrollLeadAfterChrome,
-          paddingBottom: u(28, sx) + bottomNavContentInset(sx, insets.bottom),
-        }}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            width: screenW,
+            paddingTop: scrollLeadAfterChrome,
+            paddingBottom: u(28, sx) + bottomNavContentInset(sx, insets.bottom),
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         {...scrollProps}
       >
-        <View style={{ width: screenW }}>{children}</View>
+        <View style={[styles.bodyGradientLayer, { height: bodyGradH }]} pointerEvents="none">
+          <Image
+            source={ASSETS.bodyGradientBg}
+            style={{ width: screenW, height: bodyGradH }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </View>
+
+        <View style={styles.scrollForeground}>{children}</View>
       </ScrollView>
     </View>
   );
@@ -142,6 +161,7 @@ export function NotificationFigmaCard({ item, sx, onPress, showDivider = true }:
   const padX = u(NOTIFICATION_ROW_H_PAD_PT, sx);
   const padY = u(NOTIFICATION_ROW_V_PAD_PT, sx);
   const iconSize = u(NOTIFICATION_ROW_ICON_PT, sx);
+  const iconGap = u(NOTIFICATION_ROW_ICON_GAP_PT, sx);
   const showDot = Boolean(item.showTitleDot);
 
   return (
@@ -163,8 +183,8 @@ export function NotificationFigmaCard({ item, sx, onPress, showDivider = true }:
       >
         <NotificationTypeIcon kind={item.iconKind} size={iconSize} />
 
-        <View style={{ flex: 1, marginLeft: u(12, sx), minWidth: 0 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flex: 1, marginLeft: iconGap, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
             {showDot ? (
               <View
                 style={{
@@ -173,6 +193,7 @@ export function NotificationFigmaCard({ item, sx, onPress, showDivider = true }:
                   borderRadius: u(3, sx),
                   backgroundColor: t.dot,
                   marginRight: u(8, sx),
+                  marginTop: u(6, sx),
                 }}
               />
             ) : null}
@@ -234,7 +255,6 @@ export function NotificationFigmaList({ items, sx, contentW, contentInsetX, onPr
       style={{
         width: contentW,
         marginLeft: contentInsetX,
-        backgroundColor: '#ffffff',
         overflow: 'hidden',
       }}
     >
@@ -345,13 +365,13 @@ export function NotificationFigmaSkeleton({ sx, screenW }: { sx: number; screenW
       style={{
         width: contentW,
         marginLeft: contentInsetX,
-        backgroundColor: '#ffffff',
       }}
     >
       {[0, 1, 2, 3, 4].map((index) => (
         <View
           key={index}
           style={{
+            backgroundColor: '#ffffff',
             borderBottomWidth: index < 4 ? StyleSheet.hairlineWidth : 0,
             borderBottomColor: NOTIFICATION_ROW_DIVIDER_COLOR,
           }}
@@ -364,8 +384,8 @@ export function NotificationFigmaSkeleton({ sx, screenW }: { sx: number; screenW
               paddingVertical: padY,
             }}
           >
-            <Skeleton width={iconSize} height={iconSize} borderRadius={u(10, sx)} />
-            <View style={{ flex: 1, marginLeft: u(12, sx) }}>
+            <Skeleton width={iconSize} height={iconSize} borderRadius={u(9, sx)} />
+            <View style={{ flex: 1, marginLeft: u(NOTIFICATION_ROW_ICON_GAP_PT, sx) }}>
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Skeleton width={u(6, sx)} height={u(6, sx)} borderRadius={u(3, sx)} />
                 <Skeleton width="72%" height={u(14, sx)} borderRadius={4} style={{ marginLeft: u(8, sx), flex: 1 }} />
@@ -435,4 +455,18 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scroll: { flex: 1 },
+  scrollContent: {
+    flexGrow: 1,
+  },
+  bodyGradientLayer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    zIndex: 0,
+  },
+  scrollForeground: {
+    width: '100%',
+    zIndex: 1,
+  },
 });

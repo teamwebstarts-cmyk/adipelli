@@ -414,7 +414,8 @@ export default function ProductDetailsFigmaView({
                   lineHeight: u(28, sx),
                 },
               ]}
-              numberOfLines={3}
+              numberOfLines={2}
+              ellipsizeMode="tail"
             >
               {product.name}
             </Text>

@@ -19,7 +19,7 @@ export const REPORT_ISSUE_P = {
   handle: '#d9d9d9',
   iconBadgeBg: 'rgba(4,193,41,0.15)',
   iconBadgeBorder: 'rgba(4,193,41,0.15)',
-  chatWell: '#f7f7f7',
+  chatWell: '#fafafa',
   bannerBg: 'rgba(4,193,41,0.08)',
   bannerBorder: 'rgba(4,193,41,0.2)',
   headerOnline: '#04c129',

@@ -1350,9 +1350,10 @@ function supportChatU(n: number, scale: number) {
 export const SupportChatContentSkeleton: React.FC<{
   sx: number;
   insetX: number;
-}> = ({ sx, insetX }) => {
-  const bubbleW = supportChatU(200, sx);
-  const adminBubbleW = supportChatU(180, sx);
+  footerBottomPad?: number;
+}> = ({ sx, insetX, footerBottomPad = 0 }) => {
+  const adminBubbleW = supportChatU(200, sx);
+  const userBubbleW = supportChatU(99, sx);
 
   return (
     <View style={{ flex: 1 }}>
@@ -1363,15 +1364,15 @@ export const SupportChatContentSkeleton: React.FC<{
           borderBottomWidth: 1,
           borderColor: '#efefef',
           paddingHorizontal: insetX,
-          paddingTop: supportChatU(18, sx),
+          paddingTop: supportChatU(22, sx),
           paddingBottom: supportChatU(14, sx),
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
-          <Skeleton width={supportChatU(14, sx)} height={supportChatU(18, sx)} borderRadius={4} />
+          <Skeleton width={supportChatU(11, sx)} height={supportChatU(15, sx)} borderRadius={4} />
           <Skeleton
             width={supportChatU(120, sx)}
-            height={supportChatU(12, sx)}
+            height={supportChatU(14, sx)}
             borderRadius={4}
             style={{ marginLeft: supportChatU(8, sx), flex: 1 }}
           />
@@ -1385,18 +1386,25 @@ export const SupportChatContentSkeleton: React.FC<{
         />
       </View>
 
-      <View style={{ flex: 1, backgroundColor: '#f7f7f7', paddingHorizontal: insetX, paddingTop: supportChatU(12, sx) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: supportChatU(12, sx) }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: '#fafafa',
+          paddingHorizontal: insetX,
+          paddingTop: supportChatU(22, sx),
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginBottom: supportChatU(26, sx) }}>
           <Skeleton width={supportChatU(46, sx)} height={supportChatU(46, sx)} borderRadius={supportChatU(23, sx)} />
           <Skeleton
             width={adminBubbleW}
-            height={supportChatU(72, sx)}
+            height={supportChatU(98, sx)}
             borderRadius={supportChatU(10, sx)}
             style={{ marginLeft: supportChatU(8, sx), flex: 1 }}
           />
         </View>
-        <View style={{ alignItems: 'flex-end', marginBottom: supportChatU(12, sx) }}>
-          <Skeleton width={bubbleW} height={supportChatU(56, sx)} borderRadius={supportChatU(10, sx)} />
+        <View style={{ alignItems: 'flex-end', marginBottom: supportChatU(26, sx) }}>
+          <Skeleton width={userBubbleW} height={supportChatU(63, sx)} borderRadius={supportChatU(10, sx)} />
         </View>
       </View>
 
@@ -1405,22 +1413,22 @@ export const SupportChatContentSkeleton: React.FC<{
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: insetX,
-          paddingVertical: supportChatU(12, sx),
+          paddingTop: supportChatU(12, sx),
+          paddingBottom: footerBottomPad,
           backgroundColor: '#ffffff',
           borderTopWidth: 1,
           borderTopColor: '#efefef',
         }}
       >
         <Skeleton
-          width="100%"
-          height={supportChatU(48, sx)}
-          borderRadius={supportChatU(24, sx)}
+          height={supportChatU(60, sx)}
+          borderRadius={supportChatU(30, sx)}
           style={{ flex: 1 }}
         />
         <Skeleton
-          width={supportChatU(48, sx)}
-          height={supportChatU(48, sx)}
-          borderRadius={supportChatU(24, sx)}
+          width={supportChatU(62, sx)}
+          height={supportChatU(60, sx)}
+          borderRadius={supportChatU(30, sx)}
           style={{ marginLeft: supportChatU(12, sx) }}
         />
       </View>
@@ -1485,12 +1493,12 @@ export const SelfCartListSkeleton: React.FC<{
 }> = ({ variant = 'grid', count = 6 }) => {
   const { width: screenW } = useWindowDimensions();
   const sx = screenW / 428;
-  
+
   const contentW = selfCartU(385, sx);
   const insetX = selfCartU(22.03, sx);
   const tileGap = selfCartU(10.09, sx);
   const tileRowGap = selfCartU(9.745, sx);
-  
+
   const gridContentW = screenW - insetX * 2;
   const tileColW = (gridContentW - tileGap) / 2;
   const tilePadX = (tileColW * 11.3095) / 190;
@@ -1540,7 +1548,7 @@ export const SelfCartListSkeleton: React.FC<{
                 borderRadius={selfCartU(6, sx)}
               />
             </View>
-            
+
             {/* Title / Category text placeholders */}
             <View style={{ flex: 1, marginLeft: selfCartU(10, sx), marginRight: selfCartU(8, sx), justifyContent: 'center' }}>
               <Skeleton width="85%" height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />

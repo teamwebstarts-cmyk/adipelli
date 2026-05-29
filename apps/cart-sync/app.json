@@ -69,7 +69,7 @@
     },
     "android": {
       "backgroundColor": "#012c23",
-      "softwareKeyboardLayoutMode": "pan",
+      "softwareKeyboardLayoutMode": "resize",
       "versionCode": 10,
       "notification": {
         "icon": "./assets/link-stores-notif-white.png",

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
-  Keyboard,
+  KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
@@ -13,7 +13,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { RouteProp, useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -29,7 +29,6 @@ import {
   REPORT_ISSUE_STATUS as STATUS_CONFIG,
   formatIssueMessageTime,
   isOwnIssueComment,
-  reportIssueU as u,
 } from '../../components/ReportIssue/reportIssueShared';
 import { useFeedback } from '../../components/FeedbackSystem';
 import { useAuth } from '../../hooks/useAuth';
@@ -38,6 +37,7 @@ import type { IIssue, IssueStatus } from '@adipeli/shared-types/src/issue';
 import { getUserFriendlyErrorMessage } from '../../utils/errorHandler';
 import { SupportChatContentSkeleton } from '../../components/SkeletonLoader';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
+import { useKeyboardComposerInset } from '../../hooks/useKeyboardVisible';
 import {
   AppScreenHeader,
   APP_SCREEN_HEADER_TOKENS,
@@ -48,6 +48,7 @@ import {
   FIGMA_SUPPORT_CHAT_HEADER_ICON_GAP_PT,
   FIGMA_SUPPORT_CHAT_HEADER_ICON_PT,
 } from '../constants/screenHeader';
+import { SUPPORT_CHAT_FIGMA as F, u } from './supportChatFigma';
 
 export type SupportChatRouteParams = {
   issueId: string;
@@ -58,35 +59,6 @@ export type SupportChatRouteParams = {
 
 type SupportChatRoute = RouteProp<{ SupportChat: SupportChatRouteParams }, 'SupportChat'>;
 
-const FIGMA_ISSUE_FLAG_W_PT = 14;
-const FIGMA_ISSUE_FLAG_H_PT = 18;
-const FIGMA_ISSUE_FLAG_GAP_PT = 8;
-const FIGMA_ISSUE_KICKER_SIZE_PT = 12;
-const FIGMA_ISSUE_KICKER_LINE_PT = 16;
-const FIGMA_ISSUE_TITLE_SIZE_PT = 16;
-const FIGMA_ISSUE_TITLE_LINE_PT = 22;
-const FIGMA_ISSUE_TITLE_TOP_GAP_PT = 4;
-const FIGMA_ISSUE_STATUS_SIZE_PT = 12;
-const FIGMA_ISSUE_CARD_PAD_TOP_PT = 18;
-const FIGMA_ISSUE_CARD_PAD_BOTTOM_PT = 14;
-const FIGMA_CHAT_ADMIN_AVATAR_PT = 46;
-const FIGMA_CHAT_BUBBLE_RADIUS_PT = 10;
-const FIGMA_CHAT_BUBBLE_PAD_H_PT = 12;
-const FIGMA_CHAT_BUBBLE_PAD_V_PT = 10;
-const FIGMA_CHAT_AVATAR_GAP_PT = 8;
-const FIGMA_CHAT_ROW_GAP_PT = 12;
-const SUPPORT_WELCOME_MESSAGE =
-  "Hello! I'm from Adipelli Support Team. How can I help you today?";
-const FIGMA_CHAT_INPUT_MIN_H_PT = 48;
-const FIGMA_CHAT_INPUT_RADIUS_PT = 24;
-const FIGMA_CHAT_SEND_BTN_PT = 48;
-const FIGMA_CHAT_SEND_GAP_PT = 12;
-const FIGMA_CHAT_MIC_SIZE_PT = 20;
-const FIGMA_CHAT_SEND_ICON_PT = 22;
-const FIGMA_CHAT_INPUT_BORDER = '#dddddd';
-const FIGMA_CHAT_INPUT_PAD_H_PT = 14;
-const FIGMA_CHAT_MIC_GAP_PT = 10;
-
 type SupportChatBubbleProps = {
   sx: number;
   text: string;
@@ -96,23 +68,38 @@ type SupportChatBubbleProps = {
 
 function SupportChatBubble({ sx, text, time, variant }: SupportChatBubbleProps) {
   const isAdmin = variant === 'admin';
+  const radius = u(F.bubbleRadiusPt, sx);
+
   return (
     <View
       style={[
         styles.bubble,
         isAdmin ? styles.bubbleAdmin : styles.bubbleUser,
         {
-          maxWidth: '78%',
-          borderRadius: u(FIGMA_CHAT_BUBBLE_RADIUS_PT, sx),
-          paddingHorizontal: u(FIGMA_CHAT_BUBBLE_PAD_H_PT, sx),
-          paddingVertical: u(FIGMA_CHAT_BUBBLE_PAD_V_PT, sx),
+          maxWidth: u(isAdmin ? F.bubbleMaxWidthPt : F.userBubbleMaxWidthPt, sx),
+          borderRadius: radius,
+          paddingHorizontal: u(F.bubblePadHPt, sx),
+          paddingVertical: u(F.bubblePadVPt, sx),
         },
+        isAdmin
+          ? {
+            backgroundColor: F.adminBubbleBg,
+            borderColor: F.adminBubbleBorder,
+            borderBottomLeftRadius: 4,
+          }
+          : {
+            backgroundColor: F.userBubbleBg,
+            borderBottomRightRadius: 4,
+          },
       ]}
     >
       <Text
         style={[
           isAdmin ? styles.bubbleTextAdmin : styles.bubbleTextUser,
-          { fontSize: u(14, sx), lineHeight: u(20, sx) },
+          {
+            fontSize: u(F.bubbleBodySizePt, sx),
+            lineHeight: u(F.bubbleBodyLinePt, sx),
+          },
         ]}
         {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
       >
@@ -121,12 +108,126 @@ function SupportChatBubble({ sx, text, time, variant }: SupportChatBubbleProps) 
       <Text
         style={[
           isAdmin ? styles.bubbleTimeAdmin : styles.bubbleTimeUser,
-          { fontSize: u(11, sx), lineHeight: u(14, sx), marginTop: u(6, sx) },
+          {
+            fontSize: u(F.bubbleTimeSizePt, sx),
+            lineHeight: u(F.bubbleTimeLinePt, sx),
+            marginTop: u(F.bubbleTimeTopGapPt, sx),
+          },
         ]}
         {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
       >
         {formatIssueMessageTime(time)}
       </Text>
+    </View>
+  );
+}
+
+type SupportChatInputBarProps = {
+  sx: number;
+  insetX: number;
+  bottomPad: number;
+  commentText: string;
+  addingComment: boolean;
+  canSend: boolean;
+  onChangeText: (text: string) => void;
+  onFocus: () => void;
+  onSend: () => void;
+};
+
+function SupportChatInputBar({
+  sx,
+  insetX,
+  bottomPad,
+  commentText,
+  addingComment,
+  canSend,
+  onChangeText,
+  onFocus,
+  onSend,
+}: SupportChatInputBarProps) {
+  const inputBarPadV = u(F.inputBarPadVPt, sx);
+
+  return (
+    <View
+      style={[
+        styles.inputBar,
+        {
+          paddingHorizontal: insetX,
+          paddingTop: inputBarPadV,
+          paddingBottom: bottomPad,
+        },
+      ]}
+    >
+      <View
+        style={[
+          styles.inputShell,
+          {
+            minHeight: u(F.inputMinHPt, sx),
+            borderRadius: u(F.inputRadiusPt, sx),
+            paddingLeft: u(F.inputPadHPt, sx),
+            paddingRight: u(12, sx),
+            borderColor: F.inputBorder,
+          },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Record voice message"
+          hitSlop={8}
+          style={[styles.recordBtn, { marginRight: u(F.micGapPt, sx) }]}
+        >
+          <SupportChatMicIcon
+            width={u(F.micSizePt, sx)}
+            height={u(F.micSizePt, sx)}
+          />
+        </Pressable>
+        <TextInput
+          style={[
+            styles.messageInput,
+            {
+              fontSize: u(F.placeholderSizePt, sx),
+              lineHeight: u(22, sx),
+              minHeight: u(F.inputMinHPt - 24, sx),
+              maxHeight: u(100, sx),
+              paddingVertical: u(14, sx),
+              paddingRight: u(4, sx),
+            },
+          ]}
+          placeholder="Write a message…"
+          placeholderTextColor={F.placeholderColor}
+          value={commentText}
+          onChangeText={onChangeText}
+          onFocus={onFocus}
+          multiline
+          maxLength={1000}
+          editable={!addingComment}
+        />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Send message"
+        disabled={!canSend}
+        onPress={onSend}
+        style={[
+          styles.sendBtnOuter,
+          {
+            width: u(F.sendBtnWPt, sx),
+            height: u(F.sendBtnHPt, sx),
+            borderRadius: u(F.sendBtnHPt / 2, sx),
+            marginLeft: u(F.sendGapPt, sx),
+            borderColor: F.inputBorder,
+          },
+        ]}
+      >
+        {addingComment ? (
+          <ActivityIndicator size="small" color={P.green} />
+        ) : (
+          <SupportChatSendIcon
+            width={u(F.sendIconPt, sx)}
+            height={u(F.sendIconPt, sx)}
+          />
+        )}
+      </Pressable>
     </View>
   );
 }
@@ -138,6 +239,7 @@ export default function SupportChatScreen() {
   const { user } = useAuth();
   const feedback = useFeedback();
   const scrollRef = useRef<ScrollView>(null);
+  const stickToBottomRef = useRef(true);
   const { width: screenW } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / REPORT_ISSUE_FIGMA_W;
@@ -149,51 +251,59 @@ export default function SupportChatScreen() {
   const showChatSkeleton = useInitialSkeleton(loading, Boolean(issue));
   const [commentText, setCommentText] = useState('');
   const [addingComment, setAddingComment] = useState(false);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const { isKeyboardVisible, composerBottom } = useKeyboardComposerInset();
 
-  const inputBarPadV = u(12, sx);
-  const inputBarH = inputBarPadV * 2 + u(FIGMA_CHAT_INPUT_MIN_H_PT, sx);
-  const isKeyboardOpen = keyboardHeight > 0;
-  const keyboardBottomOffset = isKeyboardOpen
-    ? Platform.OS === 'ios'
-      ? Math.max(0, keyboardHeight - insets.bottom)
-      : keyboardHeight
-    : 0;
-  const inputBarSafeBottom = isKeyboardOpen ? u(12, sx) : Math.max(insets.bottom, u(12, sx));
-  const messagesBottomPad = inputBarH + inputBarSafeBottom + u(8, sx);
+  const footerBottomPad = isKeyboardVisible
+    ? u(F.inputBarPadVPt, sx)
+    : Math.max(insets.bottom, u(F.inputBarPadVPt, sx));
 
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (e) => {
-      setKeyboardHeight(e.endCoordinates.height);
-    });
-    const hideSub = Keyboard.addListener(hideEvent, () => {
-      setKeyboardHeight(0);
-    });
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-      setKeyboardHeight(0);
-    };
+  const composerHeight = u(F.inputMinHPt + F.inputBarPadVPt * 2 + 8, sx);
+  /** Reserve space for the docked composer + keyboard lift so messages scroll above input. */
+  const scrollViewportInset = composerHeight + composerBottom;
+
+  const scrollToLatest = useCallback((animated = true) => {
+    const run = () => scrollRef.current?.scrollToEnd({ animated });
+    requestAnimationFrame(run);
+    setTimeout(run, 60);
+    setTimeout(run, 200);
+    setTimeout(run, 350);
   }, []);
 
-  const loadIssue = useCallback(async () => {
-    setLoading(true);
+  const loadIssue = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await issueService.get(issueId);
-      setIssue(data);
+      setIssue((prev) => {
+        const prevLen = prev?.comments?.length ?? 0;
+        const nextLen = data.comments?.length ?? 0;
+        if (nextLen > prevLen && stickToBottomRef.current) {
+          setTimeout(() => scrollToLatest(), 100);
+        }
+        return data;
+      });
     } catch (err: unknown) {
-      feedback.error(getUserFriendlyErrorMessage(err));
-      navigation.goBack();
+      if (!silent) {
+        feedback.error(getUserFriendlyErrorMessage(err));
+        navigation.goBack();
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [issueId, feedback, navigation]);
+  }, [issueId, feedback, navigation, scrollToLatest]);
 
   useEffect(() => {
     loadIssue();
   }, [loadIssue]);
+
+  useFocusEffect(
+    useCallback(() => {
+      const pollMs = 5000;
+      const id = setInterval(() => {
+        void loadIssue(true);
+      }, pollMs);
+      return () => clearInterval(id);
+    }, [loadIssue]),
+  );
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -216,28 +326,36 @@ export default function SupportChatScreen() {
     issue?.description?.trim() ||
     'Reported issue';
 
-  const scrollToLatest = useCallback(() => {
-    requestAnimationFrame(() => {
-      scrollRef.current?.scrollToEnd({ animated: true });
-    });
-  }, []);
+  const commentCount = issue?.comments?.length ?? 0;
 
   useEffect(() => {
-    if (!loading && issue) {
-      scrollToLatest();
+    if (!loading && issue && stickToBottomRef.current) {
+      scrollToLatest(false);
     }
-  }, [loading, issue, scrollToLatest]);
+  }, [loading, issue, commentCount, scrollToLatest]);
 
   useEffect(() => {
-    if (keyboardHeight > 0) {
+    if (isKeyboardVisible && issue) {
+      stickToBottomRef.current = true;
       scrollToLatest();
     }
-  }, [keyboardHeight, scrollToLatest]);
+  }, [isKeyboardVisible, composerBottom, issue, scrollToLatest]);
+
+  const handleMessagesScroll = useCallback(
+    (event: { nativeEvent: { contentOffset: { y: number }; contentSize: { height: number }; layoutMeasurement: { height: number } } }) => {
+      const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+      const distFromBottom =
+        contentSize.height - layoutMeasurement.height - contentOffset.y;
+      stickToBottomRef.current = distFromBottom < u(96, sx);
+    },
+    [sx],
+  );
 
   const handleSend = async () => {
     const text = commentText.trim();
     if (!text || !issue?._id) return;
     setAddingComment(true);
+    stickToBottomRef.current = true;
     try {
       const updated = await issueService.addComment(issue._id, text);
       setIssue(updated);
@@ -294,7 +412,8 @@ export default function SupportChatScreen() {
                     marginTop: appU(headerT.gapTitleToSubtitlePt, sx),
                   },
                 ]}
-                numberOfLines={2}
+                numberOfLines={1}
+                ellipsizeMode="tail"
                 {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
               >
                 Adipelli Support Team
@@ -306,33 +425,35 @@ export default function SupportChatScreen() {
 
       {!issue ? (
         showChatSkeleton ? (
-          <SupportChatContentSkeleton sx={sx} insetX={insetX} />
+          <View style={styles.chatAvoid}>
+            <SupportChatContentSkeleton sx={sx} insetX={insetX} footerBottomPad={footerBottomPad} />
+          </View>
         ) : null
       ) : (
-        <View style={styles.body}>
+        <>
           <View style={styles.issueCard}>
             <View
               style={[
                 styles.issueCardInner,
                 {
                   paddingHorizontal: insetX,
-                  paddingTop: u(FIGMA_ISSUE_CARD_PAD_TOP_PT, sx),
-                  paddingBottom: u(FIGMA_ISSUE_CARD_PAD_BOTTOM_PT, sx),
+                  paddingTop: u(F.issueCardPadTopPt, sx),
+                  paddingBottom: u(F.issueCardPadBottomPt, sx),
                 },
               ]}
             >
               <View style={styles.issueCardKickerRow}>
                 <SupportChatFlagIcon
-                  width={u(FIGMA_ISSUE_FLAG_W_PT, sx)}
-                  height={u(FIGMA_ISSUE_FLAG_H_PT, sx)}
+                  width={u(F.issueFlagWPt, sx)}
+                  height={u(F.issueFlagHPt, sx)}
                 />
                 <Text
                   style={[
                     styles.issueCardKicker,
                     {
-                      fontSize: u(FIGMA_ISSUE_KICKER_SIZE_PT, sx),
-                      lineHeight: u(FIGMA_ISSUE_KICKER_LINE_PT, sx),
-                      marginLeft: u(FIGMA_ISSUE_FLAG_GAP_PT, sx),
+                      fontSize: u(F.issueKickerSizePt, sx),
+                      lineHeight: u(F.issueKickerLinePt, sx),
+                      marginLeft: u(F.issueFlagGapPt, sx),
                     },
                   ]}
                   numberOfLines={1}
@@ -343,7 +464,7 @@ export default function SupportChatScreen() {
                 <View style={[styles.issueCardStatusRow, { marginLeft: u(8, sx) }]}>
                   <Ionicons
                     name="time-outline"
-                    size={Math.round(u(FIGMA_ISSUE_STATUS_SIZE_PT, sx))}
+                    size={Math.round(u(F.issueStatusSizePt, sx))}
                     color={cfg.color}
                   />
                   <Text
@@ -351,7 +472,7 @@ export default function SupportChatScreen() {
                       styles.issueCardStatusText,
                       {
                         color: cfg.color,
-                        fontSize: u(FIGMA_ISSUE_STATUS_SIZE_PT, sx),
+                        fontSize: u(F.issueStatusSizePt, sx),
                         marginLeft: u(4, sx),
                       },
                     ]}
@@ -365,12 +486,13 @@ export default function SupportChatScreen() {
                 style={[
                   styles.issueCardTitle,
                   {
-                    fontSize: u(FIGMA_ISSUE_TITLE_SIZE_PT, sx),
-                    lineHeight: u(FIGMA_ISSUE_TITLE_LINE_PT, sx),
-                    marginTop: u(FIGMA_ISSUE_TITLE_TOP_GAP_PT, sx),
+                    fontSize: u(F.issueTitleSizePt, sx),
+                    lineHeight: u(F.issueTitleLinePt, sx),
+                    marginTop: u(F.issueTitleTopGapPt, sx),
                   },
                 ]}
-                numberOfLines={2}
+                numberOfLines={1}
+                ellipsizeMode="tail"
                 {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
               >
                 {issueCardTitle}
@@ -378,163 +500,130 @@ export default function SupportChatScreen() {
             </View>
           </View>
 
-          <ScrollView
-            ref={scrollRef}
-            style={[styles.messagesList, { backgroundColor: P.chatWell }]}
-            contentContainerStyle={{
-              paddingHorizontal: insetX,
-              paddingTop: u(FIGMA_CHAT_ROW_GAP_PT, sx),
-              paddingBottom: messagesBottomPad,
-            }}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
+          <KeyboardAvoidingView
+            style={styles.chatAvoid}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           >
-            <View
-              style={[
-                styles.messageRow,
-                styles.messageRowAdmin,
-                { marginBottom: u(FIGMA_CHAT_ROW_GAP_PT, sx) },
-              ]}
-            >
-              <View style={[styles.messageAvatarSlot, { marginRight: u(FIGMA_CHAT_AVATAR_GAP_PT, sx) }]}>
-                <SupportChatAdminIcon
-                  width={u(FIGMA_CHAT_ADMIN_AVATAR_PT, sx)}
-                  height={u(FIGMA_CHAT_ADMIN_AVATAR_PT, sx)}
-                />
-              </View>
-              <SupportChatBubble
-                sx={sx}
-                variant="admin"
-                text={SUPPORT_WELCOME_MESSAGE}
-                time={issue.createdAt}
-              />
-            </View>
-
-            <View
-              style={[
-                styles.messageRow,
-                styles.messageRowUser,
-                { marginBottom: u(FIGMA_CHAT_ROW_GAP_PT, sx) },
-              ]}
-            >
-              <SupportChatBubble
-                sx={sx}
-                variant="user"
-                text={issue.description}
-                time={issue.createdAt}
-              />
-            </View>
-
-            {issue.comments?.map((c) => {
-              const commentUid = (c.userId?._id ?? c.userId)?.toString();
-              const isOwn = isOwnIssueComment(commentUid, issueUid, c.role, currentUserId);
-              return (
-                <View
-                  key={c._id}
-                  style={[
-                    styles.messageRow,
-                    isOwn ? styles.messageRowUser : styles.messageRowAdmin,
-                    { marginBottom: u(FIGMA_CHAT_ROW_GAP_PT, sx) },
-                  ]}
-                >
-                  {!isOwn ? (
-                    <View style={[styles.messageAvatarSlot, { marginRight: u(FIGMA_CHAT_AVATAR_GAP_PT, sx) }]}>
-                      <SupportChatAdminIcon
-                        width={u(FIGMA_CHAT_ADMIN_AVATAR_PT, sx)}
-                        height={u(FIGMA_CHAT_ADMIN_AVATAR_PT, sx)}
-                      />
-                    </View>
-                  ) : null}
-                  <SupportChatBubble sx={sx} variant={isOwn ? 'user' : 'admin'} text={c.text} time={c.createdAt} />
-                </View>
-              );
-            })}
-          </ScrollView>
-
-          <View
-            style={[
-              styles.inputBarDock,
-              {
-                paddingHorizontal: insetX,
-                paddingTop: inputBarPadV,
-                paddingBottom: inputBarSafeBottom,
-                bottom: keyboardBottomOffset,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.inputShell,
-                {
-                  minHeight: u(FIGMA_CHAT_INPUT_MIN_H_PT, sx),
-                  borderRadius: u(FIGMA_CHAT_INPUT_RADIUS_PT, sx),
-                  paddingLeft: u(FIGMA_CHAT_INPUT_PAD_H_PT, sx),
-                  paddingRight: u(12, sx),
-                  borderColor: FIGMA_CHAT_INPUT_BORDER,
-                },
-              ]}
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Record voice message"
-                hitSlop={8}
-                style={[styles.recordBtn, { marginRight: u(FIGMA_CHAT_MIC_GAP_PT, sx) }]}
-              >
-                <SupportChatMicIcon
-                  width={u(FIGMA_CHAT_MIC_SIZE_PT, sx)}
-                  height={u(FIGMA_CHAT_MIC_SIZE_PT, sx)}
-                />
-              </Pressable>
-              <TextInput
+            <View style={styles.chatBody}>
+              <ScrollView
+                ref={scrollRef}
                 style={[
-                  styles.messageInput,
+                  styles.messagesList,
                   {
-                    fontSize: u(14, sx),
-                    lineHeight: u(20, sx),
-                    minHeight: u(FIGMA_CHAT_INPUT_MIN_H_PT - 24, sx),
-                    maxHeight: u(100, sx),
-                    paddingVertical: u(12, sx),
-                    paddingRight: u(4, sx),
+                    backgroundColor: F.chatWell,
+                    marginBottom: scrollViewportInset,
                   },
                 ]}
-                placeholder="Write a message..."
-                placeholderTextColor={P.placeholder}
-                value={commentText}
-                onChangeText={setCommentText}
-                onFocus={scrollToLatest}
-                multiline
-                maxLength={1000}
-                editable={!addingComment}
-              />
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Send message"
-              disabled={!canSend}
-              onPress={handleSend}
-              style={[
-                styles.sendBtnOuter,
-                {
-                  width: u(FIGMA_CHAT_SEND_BTN_PT, sx),
-                  height: u(FIGMA_CHAT_SEND_BTN_PT, sx),
-                  borderRadius: u(FIGMA_CHAT_SEND_BTN_PT / 2, sx),
-                  marginLeft: u(FIGMA_CHAT_SEND_GAP_PT, sx),
-                  borderColor: FIGMA_CHAT_INPUT_BORDER,
-                },
-              ]}
-            >
-              {addingComment ? (
-                <ActivityIndicator size="small" color={P.green} />
-              ) : (
-                <SupportChatSendIcon
-                  width={u(FIGMA_CHAT_SEND_ICON_PT, sx)}
-                  height={u(FIGMA_CHAT_SEND_ICON_PT, sx)}
+                contentContainerStyle={{
+                  paddingHorizontal: insetX,
+                  paddingTop: u(F.messagesPadTopPt, sx),
+                  paddingBottom: u(F.messagesPadBottomPt, sx),
+                }}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="interactive"
+                onScroll={handleMessagesScroll}
+                scrollEventThrottle={16}
+                onLayout={() => {
+                  if (stickToBottomRef.current) scrollToLatest(false);
+                }}
+                onContentSizeChange={() => {
+                  if (stickToBottomRef.current) {
+                    scrollToLatest(false);
+                  }
+                }}
+              >
+                <View
+                  style={[
+                    styles.messageRow,
+                    styles.messageRowAdmin,
+                    { marginBottom: u(F.messageRowGapPt, sx) },
+                  ]}
+                >
+                  <View style={[styles.messageAvatarSlot, { marginRight: u(F.avatarGapPt, sx) }]}>
+                    <SupportChatAdminIcon
+                      width={u(F.adminAvatarPt, sx)}
+                      height={u(F.adminAvatarPt, sx)}
+                    />
+                  </View>
+                  <SupportChatBubble
+                    sx={sx}
+                    variant="admin"
+                    text={F.welcomeMessage}
+                    time={issue.createdAt}
+                  />
+                </View>
+
+                <View
+                  style={[
+                    styles.messageRow,
+                    styles.messageRowUser,
+                    { marginBottom: u(F.messageRowGapPt, sx) },
+                  ]}
+                >
+                  <SupportChatBubble
+                    sx={sx}
+                    variant="user"
+                    text={issue.description}
+                    time={issue.createdAt}
+                  />
+                </View>
+
+                {issue.comments?.map((c) => {
+                  const commentUid = (
+                    (c.userId as { _id?: string })?._id ?? c.userId
+                  )?.toString();
+                  const isOwn = isOwnIssueComment(commentUid, issueUid, c.role, currentUserId);
+                  return (
+                    <View
+                      key={c._id}
+                      style={[
+                        styles.messageRow,
+                        isOwn ? styles.messageRowUser : styles.messageRowAdmin,
+                        { marginBottom: u(F.messageRowGapPt, sx) },
+                      ]}
+                    >
+                      {!isOwn ? (
+                        <View style={[styles.messageAvatarSlot, { marginRight: u(F.avatarGapPt, sx) }]}>
+                          <SupportChatAdminIcon
+                            width={u(F.adminAvatarPt, sx)}
+                            height={u(F.adminAvatarPt, sx)}
+                          />
+                        </View>
+                      ) : null}
+                      <SupportChatBubble
+                        sx={sx}
+                        variant={isOwn ? 'user' : 'admin'}
+                        text={c.text}
+                        time={c.createdAt}
+                      />
+                    </View>
+                  );
+                })}
+              </ScrollView>
+
+              <View style={[styles.inputDock, { bottom: composerBottom }]}>
+                <SupportChatInputBar
+                  sx={sx}
+                  insetX={insetX}
+                  bottomPad={footerBottomPad}
+                  commentText={commentText}
+                  addingComment={addingComment}
+                  canSend={canSend}
+                  onChangeText={(text) => {
+                    setCommentText(text);
+                    if (stickToBottomRef.current) scrollToLatest(false);
+                  }}
+                  onFocus={() => {
+                    stickToBottomRef.current = true;
+                    scrollToLatest();
+                  }}
+                  onSend={handleSend}
                 />
-              )}
-            </Pressable>
-          </View>
-        </View>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </>
       )}
     </View>
   );
@@ -542,24 +631,19 @@ export default function SupportChatScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#ffffff' },
-  body: { flex: 1 },
-  stickyHeaderWrap: { zIndex: 10, elevation: 10, backgroundColor: 'transparent' },
-  headerBlock: { width: '100%', zIndex: 1, overflow: 'hidden', backgroundColor: P.green },
-  headerOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 2,
-    flexDirection: 'column',
-    justifyContent: 'flex-end',
+  chatAvoid: { flex: 1, minHeight: 0 },
+  chatBody: { flex: 1, minHeight: 0, position: 'relative' },
+  inputDock: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    backgroundColor: '#ffffff',
   },
-  headerInner: { width: '100%' },
-  headerTopRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
-  backHit: { paddingVertical: 4, paddingRight: 8 },
   headerTitle: { fontFamily: 'Parkinsans_700Bold', color: '#ffffff', textTransform: 'capitalize' },
   headerSupportRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   headerIconSlot: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },
   headerSupportTextCol: { flex: 1, minWidth: 0, justifyContent: 'center' },
   headerSubtitle: { fontFamily: 'Inter_400Regular', color: '#ffffff' },
-  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   issueCard: {
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
@@ -575,13 +659,13 @@ const styles = StyleSheet.create({
   issueCardKicker: {
     flex: 1,
     minWidth: 0,
-    fontFamily: 'Parkinsans_500Medium',
+    fontFamily: 'Parkinsans_400Regular',
     color: P.subtitle,
     textTransform: 'uppercase',
     letterSpacing: 0.2,
   },
   issueCardTitle: {
-    fontFamily: 'Parkinsans_700Bold',
+    fontFamily: 'Parkinsans_500Medium',
     color: P.title,
     textTransform: 'capitalize',
   },
@@ -594,43 +678,27 @@ const styles = StyleSheet.create({
     fontFamily: 'Parkinsans_500Medium',
     textTransform: 'capitalize',
   },
-  messagesList: { flex: 1 },
+  messagesList: { flex: 1, minHeight: 0 },
   messageRow: { flexDirection: 'row', width: '100%' },
   messageRowUser: { justifyContent: 'flex-end', alignItems: 'flex-end' },
   messageRowAdmin: { justifyContent: 'flex-start', alignItems: 'flex-start' },
-  messageAvatarSlot: {
-    flexShrink: 0,
-  },
+  messageAvatarSlot: { flexShrink: 0 },
   bubble: { flexShrink: 1 },
-  bubbleUser: {
-    backgroundColor: P.green,
-    borderBottomRightRadius: 4,
-  },
-  bubbleAdmin: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: P.cardBorder,
-    borderBottomLeftRadius: 4,
-  },
+  bubbleUser: {},
+  bubbleAdmin: { borderWidth: 1 },
   bubbleTextUser: { fontFamily: 'Parkinsans_400Regular', color: '#ffffff' },
-  bubbleTextAdmin: { fontFamily: 'Parkinsans_400Regular', color: P.body },
+  bubbleTextAdmin: { fontFamily: 'Parkinsans_400Regular', color: '#2c2c2c' },
   bubbleTimeUser: {
-    fontFamily: 'Parkinsans_400Regular',
+    fontFamily: 'Inter_400Regular',
     color: 'rgba(255,255,255,0.65)',
   },
-  bubbleTimeAdmin: { fontFamily: 'Parkinsans_400Regular', color: P.muted },
-  inputBarDock: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+  bubbleTimeAdmin: { fontFamily: 'Inter_400Regular', color: P.muted },
+  inputBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderTopWidth: 1,
     borderTopColor: P.cardBorder,
-    zIndex: 20,
-    elevation: 20,
   },
   inputShell: {
     flex: 1,

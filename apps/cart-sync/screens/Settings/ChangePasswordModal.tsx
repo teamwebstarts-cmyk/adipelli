@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -14,6 +13,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useModalKeyboardInset } from '../../hooks/useModalKeyboardInset';
 
 import {
   MODAL_SHEET_EDGE_INSET_PT,
@@ -76,6 +77,9 @@ export default function ChangePasswordModal({
 }: Props) {
   const { width: screenW, height: screenH } = useStableModalLayout(visible);
   const insets = useSafeAreaInsets();
+  const { keyboardHeight, keyboardBottomOffset } = useModalKeyboardInset(
+    visible && Platform.OS === 'ios',
+  );
   const sx = screenW / FIGMA_W;
   const sheetW = Math.min(
     u(MODAL_SHEET_MAX_WIDTH_PT, sx),
@@ -105,8 +109,14 @@ export default function ChangePasswordModal({
   const btnW = (contentW - btnGap) / 2;
   const iconBox = u(24, sx);
   const heroIconSize = u(75, sx);
+  const sheetKeyboardLift = Platform.OS === 'ios' ? keyboardBottomOffset : 0;
   const sheetMaxH = Math.min(screenH * 0.88, Math.max(u(540, sx), screenH * 0.62));
-  const scrollBottomPad = Math.max(insets.bottom, u(12, sx)) + u(8, sx);
+  const effectiveSheetMaxH =
+    keyboardHeight > 0 && Platform.OS === 'ios'
+      ? Math.min(sheetMaxH, screenH - keyboardHeight - u(24, sx))
+      : sheetMaxH;
+  const scrollBottomPad =
+    Math.max(insets.bottom, u(12, sx)) + u(8, sx) + (keyboardHeight > 0 ? u(12, sx) : 0);
 
   const handleUpdatePress = () => {
     onUpdate(currentPassword, newPassword, confirmPassword);
@@ -132,13 +142,8 @@ export default function ChangePasswordModal({
           onPress={onRequestClose}
           accessibilityLabel="Dismiss change password"
         />
-        <KeyboardAvoidingView
-          style={styles.sheetAvoid}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? insets.bottom : 0}
-          pointerEvents="box-none"
-        >
-          <View style={styles.sheetOuter}>
+        <View style={styles.sheetAvoid} pointerEvents="box-none">
+          <View style={[styles.sheetOuter, { marginBottom: sheetKeyboardLift }]}>
             <LinearGradient
               colors={[M.sheetBgBottom, M.sheetBgTop]}
               locations={[0, 0.87]}
@@ -146,7 +151,7 @@ export default function ChangePasswordModal({
                 styles.sheet,
                 {
                   width: sheetW,
-                  maxHeight: sheetMaxH,
+                  maxHeight: effectiveSheetMaxH,
                   borderTopLeftRadius: u(20, sx),
                   borderTopRightRadius: u(20, sx),
                 },
@@ -308,7 +313,7 @@ export default function ChangePasswordModal({
               </ScrollView>
             </LinearGradient>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   );

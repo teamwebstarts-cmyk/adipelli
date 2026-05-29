@@ -1,8 +1,6 @@
 import React from 'react';
 import {
   ActivityIndicator,
-  Image,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -15,6 +13,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useModalKeyboardInset } from '../../hooks/useModalKeyboardInset';
 
 import {
   MODAL_SHEET_EDGE_INSET_PT,
@@ -97,8 +97,11 @@ export default function ChangeEmailModal({
   onVerify,
   onResend,
 }: Props) {
-  const { width: screenW } = useStableModalLayout(visible);
+  const { width: screenW, height: screenH } = useStableModalLayout(visible);
   const insets = useSafeAreaInsets();
+  const { keyboardHeight, keyboardBottomOffset } = useModalKeyboardInset(
+    visible && Platform.OS === 'ios',
+  );
   const sx = screenW / FIGMA_W;
   const sheetW = Math.min(
     u(MODAL_SHEET_MAX_WIDTH_PT, sx),
@@ -111,8 +114,14 @@ export default function ChangeEmailModal({
   const btnW = (contentW - btnGap) / 2;
   const iconBox = u(24, sx);
   const heroIconSize = u(75, sx);
+  const sheetKeyboardLift = Platform.OS === 'ios' ? keyboardBottomOffset : 0;
   const sheetMaxH = step === 'email' ? u(420, sx) + insets.bottom : u(480, sx) + insets.bottom;
-  const scrollBottomPad = Math.max(insets.bottom, u(12, sx)) + u(8, sx);
+  const effectiveSheetMaxH =
+    keyboardHeight > 0 && Platform.OS === 'ios'
+      ? Math.min(sheetMaxH, screenH - keyboardHeight - u(24, sx))
+      : sheetMaxH;
+  const scrollBottomPad =
+    Math.max(insets.bottom, u(12, sx)) + u(8, sx) + (keyboardHeight > 0 ? u(12, sx) : 0);
 
   return (
     <Modal
@@ -128,13 +137,8 @@ export default function ChangeEmailModal({
           onPress={onRequestClose}
           accessibilityLabel="Dismiss change email"
         />
-        <KeyboardAvoidingView
-          style={styles.sheetAvoid}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          keyboardVerticalOffset={0}
-          pointerEvents="box-none"
-        >
-          <View style={styles.sheetOuter}>
+        <View style={styles.sheetAvoid} pointerEvents="box-none">
+          <View style={[styles.sheetOuter, { marginBottom: sheetKeyboardLift }]}>
             <LinearGradient
               colors={[M.sheetBgBottom, M.sheetBgTop]}
               locations={[0, 0.87]}
@@ -142,7 +146,7 @@ export default function ChangeEmailModal({
                 styles.sheet,
                 {
                   width: sheetW,
-                  maxHeight: sheetMaxH,
+                  maxHeight: effectiveSheetMaxH,
                   borderTopLeftRadius: u(20, sx),
                   borderTopRightRadius: u(20, sx),
                 },
@@ -372,7 +376,7 @@ export default function ChangeEmailModal({
               </ScrollView>
             </LinearGradient>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   );

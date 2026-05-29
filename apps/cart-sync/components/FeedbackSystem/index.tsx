@@ -12,6 +12,10 @@ import {
 } from 'react-native';
 import FigmaBottomSheetModal, { type FigmaSheetAction } from '../FigmaBottomSheetModal';
 import FigmaToast from '../FigmaToast';
+import {
+  prepareToastPresentation,
+  toastDurationForMessage,
+} from '../../utils/toastPresentation';
 
 const { width } = Dimensions.get('window');
 
@@ -53,7 +57,7 @@ interface FeedbackContextType {
   showAlert: (config: AlertConfig) => void;
   showLoading: (config?: LoadingConfig) => void;
   hideLoading: () => void;
-  
+
   // Quick methods
   success: (message: string, title?: string) => void;
   error: (message: string, title?: string) => void;
@@ -113,25 +117,25 @@ const Alert: React.FC<{
   const actions: FigmaSheetAction[] =
     config.buttons && config.buttons.length > 0
       ? config.buttons.map((button) => ({
-          label: button.text.toUpperCase(),
-          variant:
-            button.style === 'danger'
-              ? 'danger'
-              : button.style === 'primary'
-                ? 'primary'
-                : 'outline',
-          onPress: () => {
-            button.onPress?.();
-            onClose();
-          },
-        }))
+        label: button.text.toUpperCase(),
+        variant:
+          button.style === 'danger'
+            ? 'danger'
+            : button.style === 'primary'
+              ? 'primary'
+              : 'outline',
+        onPress: () => {
+          button.onPress?.();
+          onClose();
+        },
+      }))
       : [
-          {
-            label: 'OK',
-            variant: config.type === 'error' ? 'danger' : 'primary',
-            onPress: onClose,
-          },
-        ];
+        {
+          label: 'OK',
+          variant: config.type === 'error' ? 'danger' : 'primary',
+          onPress: onClose,
+        },
+      ];
 
   return (
     <FigmaBottomSheetModal
@@ -196,7 +200,22 @@ export const FeedbackProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loadingConfig, setLoadingConfig] = useState<LoadingConfig | null>(null);
 
   const showToast = useCallback((config: ToastConfig) => {
-    setToastConfig(config);
+    const toastType =
+      config.type === 'loading' ? 'info' : config.type;
+    const prepared = prepareToastPresentation(
+      toastType,
+      config.message,
+      config.title,
+    );
+    setToastConfig({
+      ...config,
+      type: toastType,
+      message: prepared.message,
+      title: prepared.title,
+      duration:
+        config.duration ??
+        toastDurationForMessage(toastType, prepared.message, prepared.title),
+    });
   }, []);
 
   const showAlert = useCallback((config: AlertConfig) => {

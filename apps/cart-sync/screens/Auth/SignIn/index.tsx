@@ -41,7 +41,6 @@ import { useFeedback } from "../../../components/FeedbackSystem";
 import { authenticateWithGoogle } from "../../../utils/googleAuth";
 import SessionConflictDialog, { SessionConflictInfo } from "../../../components/SessionConflictDialog";
 import { useSession } from "../../../contexts/SessionContext";
-import Toast, { ToastType } from "../../../components/Toast";
 import CustomAlert from "../../../components/CustomAlert";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 
@@ -77,18 +76,6 @@ const SignIn = () => {
       navigation.navigate("Onboarding" as never);
     }
   }, [navigation]);
-
-  // Toast State
-  const [toast, setToast] = useState<{
-    visible: boolean;
-    message: string;
-    title?: string;
-    type: ToastType;
-  }>({
-    visible: false,
-    message: '',
-    type: 'info',
-  });
 
   // Success Screen Animations
   const successScale = useRef(new Animated.Value(0)).current;
@@ -126,23 +113,16 @@ const SignIn = () => {
   };
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
-    // Only show toast for errors, success will use animated screen
-    if (type === 'error') {
-      const colonIdx = message.indexOf(':');
-      setToast({
-        visible: true,
-        type: 'error',
-        title: colonIdx > 0 ? message.slice(0, colonIdx).trim() : undefined,
-        message: colonIdx > 0 ? message.slice(colonIdx + 1).trim() : message,
-      });
+    if (type !== 'error') return;
+    const colonIdx = message.indexOf(':');
+    if (colonIdx > 0 && colonIdx < 48) {
+      feedback.error(message.slice(colonIdx + 1).trim(), message.slice(0, colonIdx).trim());
+    } else {
+      feedback.error(message);
     }
   };
 
-  const hideToast = () => {
-    setToast(prev => ({ ...prev, visible: false }));
-  };
-
-  // Animated Success Screen
+  // Success Screen Animations
   useEffect(() => {
     if (showSuccessScreen) {
       // Reset and start animations immediately
@@ -531,7 +511,7 @@ const SignIn = () => {
         errorText2 = errorMessage;
       }
 
-      feedback.error(`${errorText1}: ${errorText2}`);
+      feedback.error(errorText2, errorText1);
     } finally {
       setIsLoading(false);
     }
@@ -639,7 +619,7 @@ const SignIn = () => {
 
       // Handle Genuine Errors
       console.error('Google signin error:', err);
-      feedback.error(`Google Sign In Failed: ${errorMessage}`);
+      feedback.error(errorMessage, 'Google Sign In Failed');
     } finally {
       setIsLoading(false);
     }
@@ -647,14 +627,6 @@ const SignIn = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
-      <Toast
-        visible={toast.visible}
-        title={toast.title}
-        message={toast.message}
-        type={toast.type}
-        onHide={hideToast}
-        duration={4000}
-      />
       <View style={styles.flex1}>
         <AuthLayout
           title="Sign In"

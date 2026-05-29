@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import type { BaseToastProps } from 'react-native-toast-message';
+import type { ToastConfigParams } from 'react-native-toast-message';
 import { FigmaToastContent } from './FigmaToastContent';
 import {
   FIGMA_TOAST_REF_W,
@@ -10,17 +10,17 @@ import {
 } from '../constants/figmaToastTheme';
 
 function FigmaToastMessage({
-  props,
+  params,
   type,
 }: {
-  props: BaseToastProps;
+  params: ToastConfigParams<object>;
   type: FigmaToastVariant;
 }) {
   const { width: screenW } = useWindowDimensions();
   const sx = screenW / FIGMA_TOAST_REF_W;
   const toastW = Math.min(uFigmaToast(385, sx), screenW - uFigmaToast(32, sx));
-  const text1 = props.text1 ?? '';
-  const text2 = props.text2 ?? '';
+  const text1 = params.text1 ?? '';
+  const text2 = params.text2 ?? '';
   const { title, body } = text2
     ? { title: text1, body: text2 }
     : parseFigmaToastCopy(text1);
@@ -33,24 +33,24 @@ function FigmaToastMessage({
         type={type}
         scale={sx}
         width={toastW}
-        onDismiss={props.hide}
+        onDismiss={() => params.hide()}
       />
     </View>
   );
 }
 
-/** react-native-toast-message config — matches Figma 730:1234 / 730:2087 */
+/** react-native-toast-message config — Figma 730:1495 / 1496 / 1801 / 2076 / 2346 */
 export const toastConfig = {
-  success: (props: BaseToastProps) => (
-    <FigmaToastMessage props={props} type="success" />
+  success: (params: ToastConfigParams<object>) => (
+    <FigmaToastMessage params={params} type="success" />
   ),
-  error: (props: BaseToastProps) => (
-    <FigmaToastMessage props={props} type="error" />
+  error: (params: ToastConfigParams<object>) => (
+    <FigmaToastMessage params={params} type="error" />
   ),
-  info: (props: BaseToastProps) => (
-    <FigmaToastMessage props={props} type="info" />
+  info: (params: ToastConfigParams<object>) => (
+    <FigmaToastMessage params={params} type="info" />
   ),
-  warning: (props: BaseToastProps) => (
-    <FigmaToastMessage props={props} type="warning" />
+  warning: (params: ToastConfigParams<object>) => (
+    <FigmaToastMessage params={params} type="warning" />
   ),
 };

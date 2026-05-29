@@ -31,7 +31,6 @@ import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import { useFeedback } from "../../../components/FeedbackSystem";
 import { authenticateWithGoogle } from "../../../utils/googleAuth";
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Toast, { ToastType } from "../../../components/Toast";
 import { useSession } from "../../../contexts/SessionContext";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
 import { getPushNotificationsEnabled } from "../../../services/pushNotification";
@@ -60,18 +59,7 @@ const SignUp = () => {
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [resendTimer, setResendTimer] = useState(0);
   const [isResending, setIsResending] = useState(false);
-  
-  // Toast State
-  const [toast, setToast] = useState<{
-    visible: boolean;
-    message: string;
-    title?: string;
-    type: ToastType;
-  }>({
-    visible: false,
-    message: '',
-    type: 'info',
-  });
+
   const otpRefs = [
     useRef<TextInput>(null),
     useRef<TextInput>(null),
@@ -153,16 +141,21 @@ const SignUp = () => {
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
     const colonIdx = message.indexOf(':');
-    setToast({
-      visible: true,
-      type: type === 'success' ? 'success' : 'error',
-      title: colonIdx > 0 ? message.slice(0, colonIdx).trim() : undefined,
-      message: colonIdx > 0 ? message.slice(colonIdx + 1).trim() : message,
-    });
-  };
-  
-  const hideToast = () => {
-    setToast(prev => ({ ...prev, visible: false }));
+    if (colonIdx > 0 && colonIdx < 48) {
+      const title = message.slice(0, colonIdx).trim();
+      const body = message.slice(colonIdx + 1).trim();
+      if (type === 'success') {
+        feedback.success(body, title);
+      } else {
+        feedback.error(body, title);
+      }
+      return;
+    }
+    if (type === 'success') {
+      feedback.success(message);
+    } else {
+      feedback.error(message);
+    }
   };
 
   const handleOtpChange = (value: string, index: number) => {
@@ -198,7 +191,7 @@ const SignUp = () => {
 
   const handleResendCode = async () => {
     if (resendTimer > 0 || isResending) return;
-    
+
     setIsResending(true);
     try {
       await userService.sendVerificationCode(email);
@@ -272,7 +265,7 @@ const SignUp = () => {
       } catch (verifyError: any) {
         const errorMsg = getErrorMessage(verifyError);
         console.error("Email verification error:", verifyError);
-        
+
         // Check if it's an invalid/expired OTP
         if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
           showFeedback('error', "Invalid or expired verification code. Please request a new code.");
@@ -308,7 +301,7 @@ const SignUp = () => {
           await session.start(authResponse.authToken);
           // Immediately mark session as logged-in so AuthContext can load user/store
           setLoggedInFromLogin();
-          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
           if (authResponse.user?._id) {
             const notificationsEnabled = await getPushNotificationsEnabled();
             if (notificationsEnabled) {
@@ -346,9 +339,9 @@ const SignUp = () => {
       console.error("Registration Error", err);
 
       // Handle specific error cases
-      if (errorMsg.toLowerCase().includes("already registered") || 
-          errorMsg.toLowerCase().includes("already exists") ||
-          errorMsg.toLowerCase().includes("sign in instead")) {
+      if (errorMsg.toLowerCase().includes("already registered") ||
+        errorMsg.toLowerCase().includes("already exists") ||
+        errorMsg.toLowerCase().includes("sign in instead")) {
         showFeedback('error', "This email is already registered. Please sign in instead.");
         setTimeout(() => {
           navigation.navigate("sign-in" as any);
@@ -395,14 +388,14 @@ const SignUp = () => {
         // The response structure from backend is { authToken, user }
         const authToken = (response as any).authToken || response.user?._id;
         const user = response.user || (response as any).user;
-        
+
         if (authToken && user) {
           // Use force=true for new user signups to avoid any session conflicts
           await session.start(authToken, true);
           // Immediately mark session as logged-in so AuthContext can load user/store
           setLoggedInFromLogin();
-          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => {});
-          
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
+
           const hasLoggedInKey = `user_${user._id}_has_logged_in`;
           const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
 
@@ -444,10 +437,10 @@ const SignUp = () => {
       } catch (createError: any) {
         // Check if error is due to user already existing
         const errorMessage = createError?.response?.data?.message || createError?.message || '';
-        
-        if (errorMessage.toLowerCase().includes('already exists') || 
-            errorMessage.toLowerCase().includes('email') && 
-            errorMessage.toLowerCase().includes('phone')) {
+
+        if (errorMessage.toLowerCase().includes('already exists') ||
+          errorMessage.toLowerCase().includes('email') &&
+          errorMessage.toLowerCase().includes('phone')) {
           showFeedback('error', "This email is already registered. Please sign in instead.");
           setTimeout(() => {
             try {
@@ -464,7 +457,7 @@ const SignUp = () => {
     } catch (err: any) {
       // Use console.log instead of console.error to avoid triggering LogBox in dev mode
       console.log('[SignUp] Google signup error:', err?.response?.data || err?.message);
-      
+
       // Only show user-friendly error messages via toast, no system errors
       if (err?.message?.toLowerCase().includes('navigator') || err?.message?.toLowerCase().includes('payload')) {
         // Silently ignore navigation/payload errors - they're handled elsewhere
@@ -484,14 +477,6 @@ const SignUp = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
-      <Toast
-        visible={toast.visible}
-        title={toast.title}
-        message={toast.message}
-        type={toast.type}
-        onHide={hideToast}
-        duration={toast.type === 'error' ? 4000 : 3000}
-      />
       <View style={styles.flex1}>
         {step === "form" ? (
           <AuthLayout

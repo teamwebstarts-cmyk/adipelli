@@ -25,6 +25,7 @@ import {
   type QuickAddCategoryIcon,
 } from './quickAddCategoryIcons';
 import { InvSearchIcon } from './inventorySvgAssets';
+import QuickAddFeatureIcon from '../../assets/images/quick-add/quick-add-feature-icon.svg';
 import { ProductListEmptyState } from '../Dashboard/ProductListEmptyState';
 
 function QuickAddCategoryRowIcon({
@@ -68,9 +69,6 @@ const Q = {
 };
 
 const ASSETS = {
-  /** Raster of inventory/icon-add-box.svg (same artwork as Figma box+). */
-  headerQuickAddIcon: require('../../assets/images/quick-add/quick-add-header-icon.png'),
-  /** Same magnifier asset as Inventory search row (guaranteed correct). */
   dotStats: require('../../assets/images/quick-add/dot-stats.png'),
   chevronRow: require('../../assets/images/quick-add/chevron-row.png'),
 };
@@ -182,11 +180,7 @@ export default function QuickAddModal({
                     },
                   ]}
                 >
-                  <Image
-                    source={ASSETS.headerQuickAddIcon}
-                    style={{ width: u(32, sx), height: u(30, sx) }}
-                    resizeMode="contain"
-                  />
+                  <QuickAddFeatureIcon width={u(32, sx)} height={u(32, sx)} />
                 </View>
                 <View style={{ flex: 1, marginLeft: u(12, sx) }}>
                   <Text

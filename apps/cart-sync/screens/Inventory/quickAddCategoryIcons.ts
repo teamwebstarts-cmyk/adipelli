@@ -1,6 +1,8 @@
 import type { ComponentType } from 'react';
 import type { ImageStyle } from 'react-native';
 
+import QuickAddFeatureIcon from '../../assets/images/quick-add/quick-add-feature-icon.svg';
+
 import IconApparel from '../../assets/images/quick add catagires icons copy/Apparel.svg';
 import IconAutomotive from '../../assets/images/quick add catagires icons copy/Automotive.svg';
 import IconBakery from '../../assets/images/quick add catagires icons copy/Bakery.svg';
@@ -38,7 +40,8 @@ import IconTobaccoMisc from '../../assets/images/quick add catagires icons copy/
 
 type SvgIcon = ComponentType<{ width?: number; height?: number }>;
 
-const DEFAULT_PNG = require('../../assets/images/quick-add/quick-add-header-icon.png');
+/** Unknown categories — same add-to-inventory mark as Quick Add header (brand colors). */
+const DEFAULT_ICON = QuickAddFeatureIcon;
 
 /** Canonical keys → SVG component (34 product categories). */
 const ICON_BY_KEY: Record<string, SvgIcon> = {
@@ -161,5 +164,5 @@ export const QUICK_ADD_SVG_CATEGORY_COUNT = 34;
 export function getQuickAddCategoryIcon(category: string): QuickAddCategoryIcon {
   const Icon = resolveIcon(category);
   if (Icon) return { Icon };
-  return { source: DEFAULT_PNG };
+  return { Icon: DEFAULT_ICON };
 }

@@ -231,46 +231,28 @@ export function AllNewProductsFigmaScreen({
             </View>
           </View>
         ) : (
-        <ScrollView
-          style={styles.scrollFlex}
-          contentContainerStyle={[
-            styles.scrollContentGrow,
-            {
-              paddingTop: scrollLeadAfterChrome,
-              paddingBottom: u(48, sx) + navInset,
-              minHeight: bodyGradH,
-            },
-          ]}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
+          <ScrollView
+            style={styles.scrollFlex}
+            contentContainerStyle={[
+              styles.scrollContentGrow,
+              {
+                paddingTop: scrollLeadAfterChrome,
+                paddingBottom: u(48, sx) + navInset,
+                minHeight: bodyGradH,
+              },
+            ]}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={{ paddingHorizontal: headerInsetX }}>
-            {pairs.map(({ first: a, second: b }) => (
-              <View
-                key={a._id || a.name}
-                style={[styles.pairRow, { marginBottom: u(FIGMA_TILE_ROW_GAP_PT, sx), gap: productGap }]}
-              >
-                <FigmaProductCard
-                  sx={sx}
-                  product={a}
-                  cardW={cardW}
-                  cardH={cardH}
-                  imageWellW={imageWellW}
-                  imageWellH={imageWellH}
-                  thumbSize={thumbSize}
-                  cartIconW={cartIconW}
-                  cartIconH={cartIconH}
-                  boxIconW={boxIconW}
-                  boxIconH={boxIconH}
-                  onPress={() => onViewDetails?.(a)}
-                  onAddToInventory={() => onAddToInventory(a)}
-                  onAddToCart={() => onAddToCart(a)}
-                  disabled={isAddingProduct}
-                />
-                {b ? (
+              {pairs.map(({ first: a, second: b }) => (
+                <View
+                  key={a._id || a.name}
+                  style={[styles.pairRow, { marginBottom: u(FIGMA_TILE_ROW_GAP_PT, sx), gap: productGap }]}
+                >
                   <FigmaProductCard
                     sx={sx}
-                    product={b}
+                    product={a}
                     cardW={cardW}
                     cardH={cardH}
                     imageWellW={imageWellW}
@@ -280,18 +262,36 @@ export function AllNewProductsFigmaScreen({
                     cartIconH={cartIconH}
                     boxIconW={boxIconW}
                     boxIconH={boxIconH}
-                    onPress={() => onViewDetails?.(b)}
-                    onAddToInventory={() => onAddToInventory(b)}
-                    onAddToCart={() => onAddToCart(b)}
+                    onPress={() => onViewDetails?.(a)}
+                    onAddToInventory={() => onAddToInventory(a)}
+                    onAddToCart={() => onAddToCart(a)}
                     disabled={isAddingProduct}
                   />
-                ) : (
-                  <View style={{ width: cardW }} />
-                )}
-              </View>
-            ))}
+                  {b ? (
+                    <FigmaProductCard
+                      sx={sx}
+                      product={b}
+                      cardW={cardW}
+                      cardH={cardH}
+                      imageWellW={imageWellW}
+                      imageWellH={imageWellH}
+                      thumbSize={thumbSize}
+                      cartIconW={cartIconW}
+                      cartIconH={cartIconH}
+                      boxIconW={boxIconW}
+                      boxIconH={boxIconH}
+                      onPress={() => onViewDetails?.(b)}
+                      onAddToInventory={() => onAddToInventory(b)}
+                      onAddToCart={() => onAddToCart(b)}
+                      disabled={isAddingProduct}
+                    />
+                  ) : (
+                    <View style={{ width: cardW }} />
+                  )}
+                </View>
+              ))}
             </View>
-        </ScrollView>
+          </ScrollView>
         )}
 
         <FilterProductsModal

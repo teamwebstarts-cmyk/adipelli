@@ -6,24 +6,21 @@ import {
   Pressable,
   Platform,
   BackHandler,
-  ActivityIndicator,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import FigmaBottomSheetModal from '../FigmaBottomSheetModal';
-import { FigmaPrimaryButtonFill } from '../FigmaPrimaryButtonFill';
+import SessionConflictWarningIcon from '../../assets/images/auth/session-conflict-warning-icon.svg';
+import { AUTH_FIGMA, PrimaryCta, fieldShadow, figmaAuthStyles } from '../../screens/Auth/authFigmaUi';
 
 const FIGMA_W = 428;
 
 const P = {
   green: '#083b30',
-  greenLight: '#04c129',
   deviceBorder: '#04c129',
   deviceIconBg: 'rgba(4,193,41,0.06)',
   deviceName: '#1b1b1b',
   lastSeen: '#9f9e9e',
-  warningRing: 'rgba(8,59,48,0.1)',
-  warningYellow: '#ffc508',
 };
 
 function u(n: number, scale: number) {
@@ -107,7 +104,7 @@ function getDeviceInfo(sessionInfo: SessionConflictInfo | null) {
       const diffDays = Math.floor(diffHours / 24);
 
       if (diffMins < 1) {
-        lastSeen = 'Just now';
+        lastSeen = 'just now';
       } else if (diffMins < 60) {
         lastSeen = `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
       } else if (diffHours < 24) {
@@ -147,10 +144,9 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
 
   const description =
     sessionInfo?.description ||
-    'You are already logged in on another device. Choose an option to continue.';
+    'You Are Already Logged In On Another Device. Choose An Option To Continue.';
 
-  const outerIcon = u(74.981, sx);
-  const innerIcon = u(57.84, sx);
+  const iconSize = u(74.981, sx);
 
   return (
     <FigmaBottomSheetModal
@@ -168,29 +164,7 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
             marginBottom: u(4, sx),
           }}
         >
-          <View
-            style={{
-              width: outerIcon,
-              height: outerIcon,
-              borderRadius: outerIcon / 2,
-              backgroundColor: P.warningRing,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <View
-              style={{
-                width: innerIcon,
-                height: innerIcon,
-                borderRadius: innerIcon / 2,
-                backgroundColor: P.green,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Ionicons name="warning" size={u(28, sx)} color={P.warningYellow} />
-            </View>
-          </View>
+          <SessionConflictWarningIcon width={iconSize} height={iconSize} />
         </View>
       }
       hideActions
@@ -200,6 +174,7 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
         <View
           style={[
             styles.deviceCard,
+            fieldShadow(),
             {
               marginTop: u(20, sx),
               borderRadius: u(10, sx),
@@ -220,7 +195,7 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
               },
             ]}
           >
-            <Ionicons name="phone-portrait-outline" size={u(24, sx)} color={P.greenLight} />
+            <Ionicons name="phone-portrait-outline" size={u(24, sx)} color={P.green} />
           </View>
           <View style={styles.deviceTextCol}>
             <Text
@@ -260,35 +235,26 @@ const SessionConflictDialog: React.FC<SessionConflictDialogProps> = ({
           },
         ]}
       >
-        <Text style={[styles.keepSessionText, { fontSize: u(16, sx), lineHeight: u(20, sx) }]}>
+        <Text
+          style={[
+            figmaAuthStyles.forgotLink,
+            styles.keepSessionText,
+            { fontSize: u(16, sx), lineHeight: u(20, sx), color: AUTH_FIGMA.link },
+          ]}
+        >
           Keep other Session
         </Text>
       </Pressable>
 
-      <Pressable
-        onPress={onContinueHere}
-        disabled={isLoading}
-        accessibilityRole="button"
-        accessibilityLabel="Sign in here"
-        style={({ pressed }) => [
-          styles.primaryBtn,
-          {
-            marginTop: u(20, sx),
-            height: u(55, sx),
-            borderRadius: u(10, sx),
-            opacity: pressed || isLoading ? 0.92 : 1,
-          },
-        ]}
-      >
-        <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
-        {isLoading ? (
-          <ActivityIndicator size="small" color="#ffffff" />
-        ) : (
-          <Text style={[styles.primaryBtnLabel, { fontSize: u(16, sx), lineHeight: u(23, sx), letterSpacing: u(1, sx) }]}>
-            SIGN IN HERE
-          </Text>
-        )}
-      </Pressable>
+      <View style={[{ width: '100%' }, fieldShadow(), { borderRadius: u(10, sx) }]}>
+        <PrimaryCta
+          sx={sx}
+          label="SIGN IN HERE"
+          onPress={onContinueHere}
+          loading={isLoading}
+          disabled={isLoading}
+        />
+      </View>
     </FigmaBottomSheetModal>
   );
 };
@@ -300,11 +266,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: P.deviceBorder,
-    shadowColor: '#e9e9e9',
-    shadowOffset: { width: 15, height: 20 },
-    shadowOpacity: 0.25,
-    shadowRadius: 45,
-    elevation: 4,
     width: '100%',
   },
   deviceIconWrap: {
@@ -329,21 +290,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   keepSessionText: {
-    fontFamily: 'Parkinsans_500Medium',
-    color: P.greenLight,
-    textDecorationLine: 'underline',
     textAlign: 'center',
-  },
-  primaryBtn: {
-    width: '100%',
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBtnLabel: {
-    fontFamily: 'Parkinsans_500Medium',
-    color: '#ffffff',
-    textTransform: 'uppercase',
   },
 });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { LogBox } from "react-native";
+import { Dimensions, LogBox, StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import SplashScreen from "./components/SplashScreen";
@@ -44,6 +44,26 @@ import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { pushNotificationService } from "./services/pushNotification";
 import { triggerAuthRefresh } from "./utils/authRefreshRegistry";
+
+const SPLASH_BG = "#012c23";
+
+/** Full physical screen width on Android edge-to-edge (avoids right-side letterboxing). */
+function SplashGate({ children }: { children: React.ReactNode }) {
+  const { width, height } = Dimensions.get("screen");
+  return (
+    <View style={[splashGateStyles.gate, { width, height, minWidth: width }]}>
+      {children}
+    </View>
+  );
+}
+
+const splashGateStyles = StyleSheet.create({
+  gate: {
+    flex: 1,
+    backgroundColor: SPLASH_BG,
+    overflow: "hidden",
+  },
+});
 
 // Suppress navigation-related error messages in LogBox
 // These errors are handled gracefully and don't need to be shown to users
@@ -248,7 +268,11 @@ function AppContent() {
 
   // Wait until we know the auth state before rendering navigator to prevent screen flash
   if (!initialRouteDetermined || !splashMinDone) {
-    return <SplashScreen />;
+    return (
+      <SplashGate>
+        <SplashScreen />
+      </SplashGate>
+    );
   }
 
   const initialRouteName =
@@ -345,7 +369,11 @@ export default function App() {
   });
 
   if (!fontsLoaded) {
-    return <SplashScreen />;
+    return (
+      <SplashGate>
+        <SplashScreen />
+      </SplashGate>
+    );
   }
 
   return (

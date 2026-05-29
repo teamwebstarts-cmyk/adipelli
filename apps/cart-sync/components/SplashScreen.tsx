@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useEffect, useMemo } from 'react';
+import * as NavigationBar from 'expo-navigation-bar';
 import {
+  Dimensions,
   Image,
+  Platform,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -17,7 +20,6 @@ const BRAND_Y = 384.83349609375;
 const BRAND_W = 241.9554443359375;
 const BRAND_H = 156.33297729492188;
 
-const DECORATION_NATURAL_W = 428;
 const DECORATION_NATURAL_H = 706;
 const DECORATION_TOP = 165.16854858398438;
 
@@ -26,91 +28,135 @@ const HOME_PILL_H = 5.706666946411133;
 const HOME_BAND_H = 35.3813362121582;
 const HOME_PILL_TOP_FROM_BAND = 905.45654296875 - 890.61865234375;
 
-export default function SplashScreen() {
-  const { width, height } = useWindowDimensions();
+function useSplashMetrics() {
+  const { width: winW, height: winH } = useWindowDimensions();
+  const screen = Dimensions.get('screen');
 
-  const scale = Math.max(width / FIGMA_W, height / FIGMA_H);
-  const canvasW = FIGMA_W * scale;
-  const canvasH = FIGMA_H * scale;
-  const originX = (width - canvasW) / 2;
-  const originY = (height - canvasH) / 2;
+  return useMemo(() => {
+    const layoutW = Math.max(winW, screen.width);
+    const layoutH = Math.max(winH, screen.height);
+    const scale = layoutW / FIGMA_W;
+    const canvasH = FIGMA_H * scale;
+    const canvasTop = (layoutH - canvasH) / 2;
+    const androidBleed =
+      Platform.OS === 'android' && screen.width > winW + 0.5
+        ? screen.width / winW
+        : 1;
+
+    return {
+      layoutW,
+      layoutH,
+      scale,
+      canvasH,
+      canvasTop,
+      androidBleed,
+      winW,
+    };
+  }, [winW, winH, screen.width, screen.height]);
+}
+
+export default function SplashScreen() {
+  const { layoutW, layoutH, scale, canvasH, canvasTop, androidBleed, winW } =
+    useSplashMetrics();
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    void NavigationBar.setBackgroundColorAsync('#012c23');
+    void NavigationBar.setButtonStyleAsync('light');
+  }, []);
 
   const logoW = BRAND_W * scale;
 
+  const bleedTransform =
+    androidBleed > 1
+      ? ([
+        { translateX: -winW / 2 },
+        { scaleX: androidBleed },
+        { translateX: winW / 2 },
+      ] as const)
+      : undefined;
+
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { width: layoutW, height: layoutH }]}>
       <View
         style={[
-          styles.canvas,
-          {
-            left: originX,
-            top: originY,
-            width: canvasW,
-            height: canvasH,
-          },
+          styles.bleedWrap,
+          { width: androidBleed > 1 ? winW : layoutW },
+          bleedTransform ? { transform: [...bleedTransform] } : null,
         ]}>
-        <Image
-          accessibilityIgnoresInvertColors
-          accessibilityRole="image"
-          source={require('../assets/images/splash-hero-figma.png')}
-          style={styles.canvasFill}
-          resizeMode="cover"
-        />
-
-        <View
-          pointerEvents="none"
-          style={[
-            styles.homeBand,
-            { height: HOME_BAND_H * scale, paddingTop: HOME_PILL_TOP_FROM_BAND * scale },
-          ]}>
-          <View
-            style={[
-              styles.homePill,
-              { width: HOME_PILL_W * scale, height: HOME_PILL_H * scale },
-            ]}
-          />
-        </View>
-
-        <LinearGradient
-          colors={[
-            'rgba(1, 44, 35, 0)',
-            'rgba(1, 44, 35, 0.55)',
-            'rgba(1, 44, 35, 0.98)',
-            '#012c23',
-            '#012c23',
-          ]}
-          end={{ x: 0.5, y: 1 }}
-          locations={[0.041491, 0.33723, 0.62517, 0.7471, 1]}
-          pointerEvents="none"
-          start={{ x: 0.5, y: 0 }}
-          style={[styles.gradient, { top: 272 * scale }]}
-        />
-
         <View
           style={[
-            styles.brandRegion,
+            styles.canvas,
             {
-              left: BRAND_X * scale,
-              top: BRAND_Y * scale,
-              width: BRAND_W * scale,
-              minHeight: BRAND_H * scale,
+              left: 0,
+              top: canvasTop,
+              width: layoutW,
+              height: canvasH,
             },
           ]}>
-          <LinkStoresMarkSvg width={logoW} />
-        </View>
+          <Image
+            accessibilityIgnoresInvertColors
+            accessibilityRole="image"
+            source={require('../assets/images/splash-hero-figma.png')}
+            style={styles.canvasFill}
+            resizeMode="cover"
+          />
 
-        <Image
-          accessibilityIgnoresInvertColors
-          source={require('../assets/images/splash-decoration-figma.png')}
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: DECORATION_TOP * scale,
-            width: DECORATION_NATURAL_W * scale,
-            height: DECORATION_NATURAL_H * scale,
-          }}
-          resizeMode="contain"
-        />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.homeBand,
+              { height: HOME_BAND_H * scale, paddingTop: HOME_PILL_TOP_FROM_BAND * scale },
+            ]}>
+            <View
+              style={[
+                styles.homePill,
+                { width: HOME_PILL_W * scale, height: HOME_PILL_H * scale },
+              ]}
+            />
+          </View>
+
+          <LinearGradient
+            colors={[
+              'rgba(1, 44, 35, 0)',
+              'rgba(1, 44, 35, 0.55)',
+              'rgba(1, 44, 35, 0.98)',
+              '#012c23',
+              '#012c23',
+            ]}
+            end={{ x: 0.5, y: 1 }}
+            locations={[0.041491, 0.33723, 0.62517, 0.7471, 1]}
+            pointerEvents="none"
+            start={{ x: 0.5, y: 0 }}
+            style={[styles.gradient, { top: 272 * scale }]}
+          />
+
+          <View
+            style={[
+              styles.brandRegion,
+              {
+                left: BRAND_X * scale,
+                top: BRAND_Y * scale,
+                width: BRAND_W * scale,
+                minHeight: BRAND_H * scale,
+              },
+            ]}>
+            <LinkStoresMarkSvg width={logoW} />
+          </View>
+
+          <Image
+            accessibilityIgnoresInvertColors
+            source={require('../assets/images/splash-decoration-figma.png')}
+            style={{
+              position: 'absolute',
+              left: 0,
+              right: 0,
+              top: DECORATION_TOP * scale,
+              height: DECORATION_NATURAL_H * scale,
+            }}
+            resizeMode="cover"
+          />
+        </View>
       </View>
     </View>
   );
@@ -120,6 +166,12 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#012c23',
+    overflow: 'hidden',
+  },
+  bleedWrap: {
+    flex: 1,
+    backgroundColor: '#012c23',
+    overflow: 'hidden',
   },
   canvas: {
     position: 'absolute',

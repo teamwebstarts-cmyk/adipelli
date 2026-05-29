@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { IProduct } from '@adipeli/shared-types/src/product';
 import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
 import { ProductListEmptyState } from '../Dashboard/ProductListEmptyState';
+import { QuickAddProductListSkeleton, InlineSkeleton } from '../../components/SkeletonLoader';
 import { AppScreenHeader, useAppScreenHeaderMetrics } from '../components/AppScreenHeader';
 import { FigmaNotificationBellGraphic } from '../Cart/shopping-cart/FigmaShoppingCartAssets';
 import { bottomNavContentInset } from '../constants/bottomNav';
@@ -382,21 +383,7 @@ export default function QuickAddCategoryPickModal({
 
   const listEmpty = () => {
     if (isLoading) {
-      return (
-        <View style={{ paddingVertical: u(48, sx), alignItems: 'center' }}>
-          <ActivityIndicator size="large" color={P.inStock} />
-          <Text
-            style={{
-              marginTop: u(12, sx),
-              fontFamily: 'Parkinsans_400Regular',
-              fontSize: u(14, sx),
-              color: P.body,
-            }}
-          >
-            Loading products…
-          </Text>
-        </View>
-      );
+      return <QuickAddProductListSkeleton sx={sx} contentW={contentW} />;
     }
     if (searchQuery.trim()) {
       return (
@@ -565,9 +552,7 @@ export default function QuickAddCategoryPickModal({
             ListEmptyComponent={listEmpty}
             ListFooterComponent={
               isLoadingMore ? (
-                <View style={{ paddingVertical: u(16, sx), alignItems: 'center' }}>
-                  <ActivityIndicator size="small" color={P.inStock} />
-                </View>
+                <InlineSkeleton />
               ) : (
                 <View style={{ height: u(24, sx) }} />
               )

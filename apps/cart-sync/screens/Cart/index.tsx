@@ -26,8 +26,9 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCartQuery } from '../../hooks/useCartQuery';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { InventoryListSkeleton, SelfCartListSkeleton } from '../../components/SkeletonLoader';
+import { InventoryListSkeleton, SelfCartListSkeleton, InlineSkeleton } from '../../components/SkeletonLoader';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
+import { ProductListEmptyState } from '../Dashboard/ProductListEmptyState';
 import { cartEvents } from '../../utils/cartEvents';
 import { UPCScannerModal } from '../../components/UPCScannerModal';
 import { useSession } from '../../contexts/SessionContext';
@@ -1028,6 +1029,10 @@ const SelfCartSystem = () => {
     !isLoadingMoreProducts &&
     !isLoadingCategoryFilter;
   const showCatalogSkeleton = useInitialSkeleton(isCatalogInitialFetch, hasCatalogProducts);
+  const catalogListSx = SCREEN_WIDTH / 428;
+  const isActiveProductSearch = searchQuery.trim().length >= 2;
+  const showProductSearchSkeleton =
+    isActiveProductSearch && isSearching && availableProducts.length === 0;
 
   // Fetch products on mount - use prefetch cache for instant display (like Inventory), then refresh in background
   React.useEffect(() => {
@@ -2747,30 +2752,30 @@ const SelfCartSystem = () => {
   return (
     <>
       {showCartView ? (
-          <ShoppingCartView
-            onBack={() => setShowCartView(false)}
-            onBrowseCatalog={() => setShowCartView(false)}
-            onStartShopping={startShopping}
-            totalProducts={cartViewTotalProducts}
-            totalItems={cartViewTotalItems}
-            totalAmount={cartViewTotalAmount > 0 ? cartViewTotalAmount : undefined}
-            categories={sortedCartCategories}
-            selectedCategory={selectedCartCategory}
-            onSelectCategory={setSelectedCartCategory}
-            items={cartViewLineItems}
-            onUpdateQuantity={(id, delta) => updateCartQuantity(id, delta)}
-            onRemoveItem={(id) => removeFromCart(id)}
-            onPressNotifications={handlePressNotifications}
-            notificationCount={unreadNotificationCount}
-            refreshControl={
-              <RefreshControl
-                refreshing={isRefreshing}
-                onRefresh={() => fetchAllProducts(true)}
-                colors={['#083b30']}
-                tintColor="#083b30"
-              />
-            }
-          />
+        <ShoppingCartView
+          onBack={() => setShowCartView(false)}
+          onBrowseCatalog={() => setShowCartView(false)}
+          onStartShopping={startShopping}
+          totalProducts={cartViewTotalProducts}
+          totalItems={cartViewTotalItems}
+          totalAmount={cartViewTotalAmount > 0 ? cartViewTotalAmount : undefined}
+          categories={sortedCartCategories}
+          selectedCategory={selectedCartCategory}
+          onSelectCategory={setSelectedCartCategory}
+          items={cartViewLineItems}
+          onUpdateQuantity={(id, delta) => updateCartQuantity(id, delta)}
+          onRemoveItem={(id) => removeFromCart(id)}
+          onPressNotifications={handlePressNotifications}
+          notificationCount={unreadNotificationCount}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => fetchAllProducts(true)}
+              colors={['#083b30']}
+              tintColor="#083b30"
+            />
+          }
+        />
       ) : (
         <>
           {currentScreen === 'create' && (
@@ -2896,23 +2901,28 @@ const SelfCartSystem = () => {
                   onEndReached={searchResults === null ? handleLoadMore : undefined}
                   onScroll={handleListScroll}
                   listEmpty={
-                    showCatalogSkeleton ? (
-                      <SelfCartListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} />
+                    showCatalogSkeleton || showProductSearchSkeleton ? (
+                      <SelfCartListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} count={showProductSearchSkeleton ? 4 : 6} />
                     ) : isLoadingCategoryFilter ? (
-                      <View style={{ padding: 32, alignItems: 'center' }}>
-                        <ActivityIndicator size="small" color="#083b30" />
-                      </View>
+                      <SelfCartListSkeleton variant={viewMode === 'grid' ? 'grid' : 'list'} count={4} />
                     ) : availableProducts.length === 0 ? (
-                      <View style={{ padding: 24, alignItems: 'center' }}>
-                        <Text style={{ fontFamily: 'Parkinsans_500Medium', color: '#2a2929' }}>No products found</Text>
-                      </View>
+                      <ProductListEmptyState
+                        sx={catalogListSx}
+                        variant={
+                          isActiveProductSearch
+                            ? selectedProductCategory !== 'All'
+                              ? 'categoryFiltered'
+                              : 'filtered'
+                            : selectedProductCategory !== 'All'
+                              ? 'categoryEmpty'
+                              : 'empty'
+                        }
+                      />
                     ) : null
                   }
                   listFooter={
                     searchResults === null && selectedProductCategory === 'All' && isLoadingMoreProducts ? (
-                      <View style={{ padding: 20, alignItems: 'center' }}>
-                        <ActivityIndicator size="small" color="#083b30" />
-                      </View>
+                      <InlineSkeleton />
                     ) : null
                   }
                 />

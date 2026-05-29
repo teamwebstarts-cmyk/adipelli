@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
   Platform,
@@ -27,6 +26,7 @@ import {
 import { InvSearchIcon } from './inventorySvgAssets';
 import QuickAddFeatureIcon from '../../assets/images/quick-add/quick-add-feature-icon.svg';
 import { ProductListEmptyState } from '../Dashboard/ProductListEmptyState';
+import { QuickAddCategoryListSkeleton } from '../../components/SkeletonLoader';
 
 function QuickAddCategoryRowIcon({
   icon,
@@ -263,12 +263,7 @@ export default function QuickAddModal({
             >
               <View style={{ width: contentW, alignSelf: 'center' }}>
                 {loading ? (
-                  <View style={{ paddingVertical: u(40, sx), alignItems: 'center' }}>
-                    <ActivityIndicator size="large" color="#04c129" />
-                    <Text style={{ marginTop: u(12, sx), fontFamily: 'Parkinsans_400Regular', fontSize: u(14, sx), color: Q.stats }}>
-                      Loading categories…
-                    </Text>
-                  </View>
+                  <QuickAddCategoryListSkeleton sx={sx} contentW={contentW} />
                 ) : isCategoryListEmpty ? (
                   <ProductListEmptyState sx={sx} variant={emptyVariant} />
                 ) : (

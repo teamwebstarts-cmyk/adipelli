@@ -1235,6 +1235,155 @@ export const InventoryListSkeleton: React.FC<InventoryListSkeletonProps> = ({
 // DASHBOARD SECTION SKELETONS (Figma-aligned, render-only)
 // ============================================
 
+const DASHBOARD_HEADER_SKEL = 'rgba(255,255,255,0.24)';
+
+export const DashboardHeaderGreetingSkeleton: React.FC<{
+  avatarSize: number;
+  bellW: number;
+  bellH: number;
+  textGap: number;
+  hiLineW: number;
+  hiLineH: number;
+  subLineW: number;
+  subLineH: number;
+  subLineMarginTop: number;
+}> = ({
+  avatarSize,
+  bellW,
+  bellH,
+  textGap,
+  hiLineW,
+  hiLineH,
+  subLineW,
+  subLineH,
+  subLineMarginTop,
+}) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Skeleton
+        width={avatarSize}
+        height={avatarSize}
+        borderRadius={avatarSize / 2}
+        style={{ backgroundColor: DASHBOARD_HEADER_SKEL }}
+      />
+      <View style={{ flex: 1, marginLeft: textGap }}>
+        <Skeleton width={hiLineW} height={hiLineH} borderRadius={6} style={{ backgroundColor: DASHBOARD_HEADER_SKEL }} />
+        <Skeleton
+          width={subLineW}
+          height={subLineH}
+          borderRadius={4}
+          style={{ marginTop: subLineMarginTop, backgroundColor: 'rgba(255,255,255,0.18)' }}
+        />
+      </View>
+      <Skeleton
+        width={bellW}
+        height={bellH}
+        borderRadius={bellH / 2}
+        style={{ marginLeft: textGap - 4, backgroundColor: DASHBOARD_HEADER_SKEL }}
+      />
+    </View>
+  );
+
+export const DashboardHeaderBannerSkeleton: React.FC<{
+  width: number;
+  height: number;
+  borderRadius: number;
+}> = ({ width, height, borderRadius }) => (
+  <Skeleton width={width} height={height} borderRadius={borderRadius} style={{ backgroundColor: 'rgba(255,255,255,0.2)' }} />
+);
+
+export const DashboardHeaderPagerSkeleton: React.FC<{
+  barW: number;
+  dotH: number;
+  gap: number;
+  borderRadius: number;
+}> = ({ barW, dotH, gap, borderRadius }) => (
+  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+    <Skeleton width={barW} height={dotH} borderRadius={borderRadius} style={{ backgroundColor: DASHBOARD_HEADER_SKEL }} />
+    {[0, 1].map((i) => (
+      <Skeleton
+        key={i}
+        width={dotH}
+        height={dotH}
+        borderRadius={borderRadius}
+        style={{ marginLeft: gap, backgroundColor: 'rgba(255,255,255,0.16)' }}
+      />
+    ))}
+  </View>
+);
+
+export const DashboardStatTileSkeleton: React.FC<{
+  w: number;
+  h: number;
+  iconSize: number;
+  padX: number;
+  padTop: number;
+  padBottom: number;
+  valueToLabel: number;
+  borderRadius: number;
+}> = ({ w, h, iconSize, padX, padTop, padBottom, valueToLabel, borderRadius }) => (
+  <View
+    style={{
+      width: w,
+      height: h,
+      borderRadius,
+      borderWidth: 1,
+      borderColor: '#f3f3f3',
+      backgroundColor: '#ffffff',
+      overflow: 'hidden',
+    }}
+  >
+    <View style={{ flex: 1, paddingLeft: padX, paddingRight: padX, paddingTop: padTop, paddingBottom: padBottom }}>
+      <Skeleton width={iconSize} height={iconSize} borderRadius={6} />
+      <View style={{ marginTop: 'auto' }}>
+        <Skeleton width={Math.round(w * 0.52)} height={18} borderRadius={4} />
+        <Skeleton width={Math.round(w * 0.68)} height={12} borderRadius={4} style={{ marginTop: valueToLabel }} />
+      </View>
+    </View>
+  </View>
+);
+
+export const DashboardStatRowSkeleton: React.FC<{
+  cardW: number;
+  cardH: number;
+  iconSize: number;
+  padX: number;
+  padTop: number;
+  padBottom: number;
+  valueToLabel: number;
+  gap: number;
+  borderRadius: number;
+  padHorizontal?: number;
+  marginTop?: number;
+}> = ({
+  cardW,
+  cardH,
+  iconSize,
+  padX,
+  padTop,
+  padBottom,
+  valueToLabel,
+  gap,
+  borderRadius,
+  padHorizontal = 0,
+  marginTop = 0,
+}) => (
+    <View style={{ flexDirection: 'row', gap, paddingHorizontal: padHorizontal, marginTop, alignSelf: 'center' }}>
+      {[0, 1, 2].map((i) => (
+        <DashboardStatTileSkeleton
+          key={i}
+          w={cardW}
+          h={cardH}
+          iconSize={iconSize}
+          padX={padX}
+          padTop={padTop}
+          padBottom={padBottom}
+          valueToLabel={valueToLabel}
+          borderRadius={borderRadius}
+        />
+      ))}
+    </View>
+  );
+
 export const DashboardNewProductsRowSkeleton: React.FC<{
   cardW: number;
   cardH: number;
@@ -1672,6 +1821,134 @@ export const SelfCartListSkeleton: React.FC<{
     </View>
   );
 };
+
+// ============================================
+// QUICK ADD — category list & product pick skeletons
+// ============================================
+
+function quickAddU(n: number, sx: number) {
+  return (n * sx * 1000) / 1000;
+}
+
+export const QuickAddCategoryListSkeleton: React.FC<{
+  sx: number;
+  contentW: number;
+  count?: number;
+}> = ({ sx, contentW, count = 6 }) => (
+  <View style={{ width: contentW, alignSelf: 'center' }}>
+    {Array.from({ length: count }).map((_, i) => (
+      <View
+        key={i}
+        style={{
+          width: contentW,
+          minHeight: quickAddU(81, sx),
+          borderRadius: quickAddU(10, sx),
+          borderWidth: 1,
+          borderColor: '#efefef',
+          backgroundColor: '#ffffff',
+          paddingVertical: quickAddU(10, sx),
+          paddingHorizontal: quickAddU(12, sx),
+          marginBottom: i < count - 1 ? quickAddU(10, sx) : 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          shadowColor: '#e9e9e9',
+          shadowOffset: { width: 15, height: 20 },
+          shadowOpacity: 0.43,
+          shadowRadius: 45,
+          elevation: 5,
+        }}
+      >
+        <View
+          style={{
+            width: quickAddU(60, sx),
+            height: quickAddU(60, sx),
+            borderRadius: quickAddU(10, sx),
+            borderWidth: 1,
+            borderColor: '#f3f3f3',
+            marginRight: quickAddU(12, sx),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Skeleton width={quickAddU(32, sx)} height={quickAddU(32, sx)} borderRadius={quickAddU(8, sx)} />
+        </View>
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <Skeleton width="72%" height={quickAddU(16, sx)} borderRadius={quickAddU(4, sx)} />
+          <Skeleton
+            width="48%"
+            height={quickAddU(12, sx)}
+            borderRadius={quickAddU(4, sx)}
+            style={{ marginTop: quickAddU(6, sx) }}
+          />
+        </View>
+        <Skeleton width={quickAddU(22, sx)} height={quickAddU(22, sx)} borderRadius={quickAddU(6, sx)} />
+      </View>
+    ))}
+  </View>
+);
+
+export const QuickAddProductListSkeleton: React.FC<{
+  sx: number;
+  contentW: number;
+  count?: number;
+}> = ({ sx, contentW, count = 5 }) => (
+  <View style={{ width: contentW, alignSelf: 'center' }}>
+    {Array.from({ length: count }).map((_, i) => (
+      <View
+        key={i}
+        style={{
+          width: contentW,
+          minHeight: quickAddU(90, sx),
+          borderRadius: quickAddU(10, sx),
+          borderWidth: 1,
+          borderColor: '#f3f3f3',
+          backgroundColor: '#ffffff',
+          paddingHorizontal: quickAddU(14, sx),
+          paddingVertical: quickAddU(13, sx),
+          marginBottom: quickAddU(12, sx),
+          flexDirection: 'row',
+          alignItems: 'center',
+          shadowColor: '#e9e9e9',
+          shadowOffset: { width: 15, height: 20 },
+          shadowOpacity: 0.43,
+          shadowRadius: 45,
+          elevation: 4,
+        }}
+      >
+        <Skeleton
+          width={quickAddU(20, sx)}
+          height={quickAddU(20, sx)}
+          borderRadius={quickAddU(4, sx)}
+          style={{ marginRight: quickAddU(12, sx) }}
+        />
+        <View
+          style={{
+            width: quickAddU(46, sx),
+            height: quickAddU(46, sx),
+            borderRadius: quickAddU(8, sx),
+            borderWidth: 1,
+            borderColor: '#f8f8f8',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: quickAddU(10, sx),
+          }}
+        >
+          <Skeleton width={quickAddU(36, sx)} height={quickAddU(36, sx)} borderRadius={quickAddU(6, sx)} />
+        </View>
+        <View style={{ flex: 1, marginRight: quickAddU(8, sx) }}>
+          <Skeleton width="88%" height={quickAddU(14, sx)} borderRadius={quickAddU(4, sx)} />
+          <Skeleton
+            width="55%"
+            height={quickAddU(12, sx)}
+            borderRadius={quickAddU(4, sx)}
+            style={{ marginTop: quickAddU(6, sx) }}
+          />
+        </View>
+        <Skeleton width={quickAddU(90, sx)} height={quickAddU(35, sx)} borderRadius={quickAddU(6, sx)} />
+      </View>
+    ))}
+  </View>
+);
 
 // ============================================
 // STYLES
@@ -2386,10 +2663,17 @@ export default {
   InlineSkeleton,
   ProductCardSkeleton,
   InventoryListSkeleton,
+  DashboardHeaderGreetingSkeleton,
+  DashboardHeaderBannerSkeleton,
+  DashboardHeaderPagerSkeleton,
+  DashboardStatTileSkeleton,
+  DashboardStatRowSkeleton,
   DashboardNewProductsRowSkeleton,
   DashboardInventoryListSkeleton,
   PurchaseHistoryListSkeleton,
   SupportChatContentSkeleton,
   StoreSetupAuthSkeleton,
   SelfCartListSkeleton,
+  QuickAddCategoryListSkeleton,
+  QuickAddProductListSkeleton,
 };

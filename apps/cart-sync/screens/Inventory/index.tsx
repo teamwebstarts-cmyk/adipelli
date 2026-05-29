@@ -83,7 +83,7 @@ import { queryClient } from '../../lib/queryClient';
 import { dashboardQueryKeys } from '../../hooks/useDashboardQuery';
 import { pickPhotoForStore, validateFileSize } from '../../utils/imagePickerHelper';
 import { useFeedback } from '../../components/FeedbackSystem';
-import { InventoryListSkeleton } from '../../components/SkeletonLoader';
+import { InventoryListSkeleton, InlineSkeleton } from '../../components/SkeletonLoader';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
 import { useNavigation, useRoute, NavigationProp, useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1834,6 +1834,9 @@ const InventoryManagement = () => {
 
   const hasInventoryProducts = products.length > 0;
   const showInventoryListSkeleton = useInitialSkeleton(isInitialLoading, hasInventoryProducts);
+  const isActiveInventorySearch = searchQuery.trim().length >= 2;
+  const showInventorySearchSkeleton =
+    isActiveInventorySearch && isSearchingInventory && filteredProducts.length === 0;
 
   const handleSaveProduct = async () => {
     try {
@@ -2986,9 +2989,7 @@ const InventoryManagement = () => {
               onEndReachedThreshold={0.4}
               ListFooterComponent={
                 isLoadingMoreInventory && !searchQuery.trim() ? (
-                  <View style={{ paddingVertical: 16, alignItems: 'center' }}>
-                    <ActivityIndicator size="small" color={INV.headerGreen} />
-                  </View>
+                  <InlineSkeleton />
                 ) : null
               }
               refreshControl={
@@ -3001,9 +3002,10 @@ const InventoryManagement = () => {
               }
               columnWrapperStyle={gridColumnWrapperStyle}
               ListEmptyComponent={
-                showInventoryListSkeleton ? (
+                showInventoryListSkeleton || showInventorySearchSkeleton ? (
                   <InventoryListSkeleton
                     variant={viewMode === 'grid' ? 'grid' : 'list'}
+                    count={showInventorySearchSkeleton ? 4 : 6}
                     invSx={invSx}
                     invInsetX={invInsetX}
                     invTileGap={invTileGap}

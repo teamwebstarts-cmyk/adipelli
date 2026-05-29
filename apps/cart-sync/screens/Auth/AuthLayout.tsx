@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HEADER_BACK_MARGIN_LEFT_PT } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { AUTH_ASSETS } from './authAssets';
-import { AUTH_HEADER_ELLIPSE_STROKE } from './authFigmaUi';
+import { AUTH_HEADER_DECO } from './authFigmaUi';
 
 const FIGMA_W = 428;
 
@@ -127,19 +127,34 @@ export default function AuthLayout({
             resizeMode="cover"
             accessibilityIgnoresInvertColors
           />
-          {AUTH_ASSETS.headerEllipseDeco && (
-            <AUTH_ASSETS.headerEllipseDeco
-              width={u(49.57, sx)}
-              height={u(116, sx)}
-              stroke={AUTH_HEADER_ELLIPSE_STROKE}
-              strokeWidth={1.5}
-              style={{
-                position: 'absolute',
-                top: u(97.19, sx),
-                left: u(377.93, sx),
-              }}
-            />
-          )}
+          <AUTH_ASSETS.headerDecoEllipseGlow
+            width={u(AUTH_HEADER_DECO.glow.width, sx)}
+            height={u(AUTH_HEADER_DECO.glow.height, sx)}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: u(AUTH_HEADER_DECO.glow.left, sx),
+              top: u(AUTH_HEADER_DECO.glow.top, sx),
+              zIndex: 1,
+            }}
+          />
+          <AUTH_ASSETS.headerDecoMaskGroup
+            width={u(
+              AUTH_HEADER_DECO.maskGroup.width + AUTH_HEADER_DECO.maskGroup.widthExtra,
+              sx,
+            )}
+            height={u(
+              AUTH_HEADER_DECO.maskGroup.height + AUTH_HEADER_DECO.maskGroup.heightExtra,
+              sx,
+            )}
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              top: u(AUTH_HEADER_DECO.maskGroup.top, sx),
+              left: u(AUTH_HEADER_DECO.maskGroup.left, sx),
+              zIndex: 2,
+            }}
+          />
           <View
             style={[
               styles.headerOverlay,

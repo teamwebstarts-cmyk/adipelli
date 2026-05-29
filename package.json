@@ -14,7 +14,8 @@
     "start:web-admin": "pnpm --filter web-admin dev",
     "start:web-warehouse": "pnpm --filter web-warehouse dev",
     "start:web-manufacturer": "pnpm --filter web-manufacturer dev",
-    "start:backend": "pnpm --filter service-backend dev"
+    "start:backend": "pnpm --filter service-backend dev",
+    "start:fingo-ui": "pnpm --filter fingo-ui start"
   },
   "keywords": [],
   "author": "",

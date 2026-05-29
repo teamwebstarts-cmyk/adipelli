@@ -8,7 +8,8 @@ import IconEnvelope from '../../assets/images/auth/gmail input icon.svg';
 import IconLock from '../../assets/images/auth/input lock pasword icon.svg';
 import IconEye from '../../assets/images/auth/icon Eye.svg';
 import IconGoogle from '../../assets/images/auth/googel icon.svg';
-import HeaderEllipseDeco from '../../assets/images/auth/Mask group top left side icons.svg';
+import HeaderDecoEllipseGlow from '../../assets/images/auth/header-deco-ellipse-glow.svg';
+import HeaderDecoMaskGroup from '../../assets/images/auth/header-deco-mask-group.svg';
 
 export const AUTH_ASSETS = {
   backChevron: BackChevron,
@@ -18,7 +19,10 @@ export const AUTH_ASSETS = {
   iconEye: IconEye,
   iconGoogle: IconGoogle,
   lineOrDivider: require('../../assets/images/auth/line-or-divider.png'),
-  headerEllipseDeco: HeaderEllipseDeco,
+  /** Figma 101:664 — soft yellow blur behind header pin deco. */
+  headerDecoEllipseGlow: HeaderDecoEllipseGlow,
+  /** Figma 101:687 — yellow dot + green ring header decoration (right edge). */
+  headerDecoMaskGroup: HeaderDecoMaskGroup,
   headerAccentFill: require('../../assets/images/auth/header-accent-fill.png'),
   bodyGradientFill: require('../../assets/images/auth/body-gradient-fill.png'),
   resetSuccessMaskTop: require('../../assets/images/auth/reset-success-mask-top.png'),

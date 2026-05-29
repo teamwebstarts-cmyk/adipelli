@@ -26,8 +26,23 @@ export const AUTH_FIGMA = {
   error: '#f51414',
 };
 
-/** Figma 101:888 — header ellipse arc stroke on yellow circle (Mask group top left). */
-export const AUTH_HEADER_ELLIPSE_STROKE = '#2C5B51';
+/** Figma 101:664 / 101:687 — header decorative pin + glow (428pt frame). */
+export const AUTH_HEADER_DECO = {
+  glow: {
+    left: 208.5,
+    top: -118.539,
+    width: 357,
+    height: 442,
+  },
+  maskGroup: {
+    left: 382.93310546875,
+    top: 79,
+    width: 49.56689453125,
+    height: 116.00116729736328,
+    heightExtra: 28,
+    widthExtra: -5,
+  },
+} as const;
 
 export function fieldShadow() {
   return {

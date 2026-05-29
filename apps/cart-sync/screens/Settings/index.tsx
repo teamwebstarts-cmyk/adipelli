@@ -30,7 +30,6 @@ import ChangeEmailModal from './ChangeEmailModal';
 import ChangePasswordModal from './ChangePasswordModal';
 import FigmaBottomSheetModal from '../../components/FigmaBottomSheetModal';
 import { normalizeDisplayName } from '../../utils/personName';
-import { getPasswordErrorMessage } from '../../utils/passwordValidation';
 import { useFeedback } from '../../components/FeedbackSystem';
 
 // ----------------------
@@ -415,8 +414,8 @@ const SettingsScreen = () => {
       Alert.alert(
         'Error',
         error?.response?.data?.message ||
-          error?.message ||
-          'Failed to delete account. Please try again.',
+        error?.message ||
+        'Failed to delete account. Please try again.',
       );
     } finally {
       setIsDeletingAccount(false);
@@ -498,31 +497,13 @@ const SettingsScreen = () => {
   const handleUpdatePassword = async (
     oldPassword: string,
     newPassword: string,
-    confirmPassword: string,
+    _confirmPassword: string,
   ) => {
     const current = oldPassword.trim();
     const newP = newPassword.trim();
-    const confirm = confirmPassword.trim();
     setChangePasswordError('');
-    if (!current) {
-      feedback.error('Please enter your current password');
-      return;
-    }
-    if (!newP) {
-      feedback.error('Please enter a new password');
-      return;
-    }
-    const passwordValidationError = getPasswordErrorMessage(newP);
-    if (passwordValidationError) {
-      feedback.error(passwordValidationError);
-      return;
-    }
-    if (newP !== confirm) {
-      feedback.error('New password and confirm password do not match');
-      return;
-    }
     if (!user?._id) {
-      Alert.alert('Error', 'User information not available');
+      setChangePasswordError('User information not available. Please sign in again.');
       return;
     }
     setIsUpdatingPassword(true);
@@ -536,7 +517,6 @@ const SettingsScreen = () => {
         error?.message ||
         'Failed to update password. Please try again.';
       setChangePasswordError(msg);
-      Alert.alert('Error', msg);
     } finally {
       setIsUpdatingPassword(false);
     }

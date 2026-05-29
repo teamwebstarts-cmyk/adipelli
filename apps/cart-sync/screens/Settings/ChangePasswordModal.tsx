@@ -15,6 +15,7 @@ import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useModalKeyboardInset } from '../../hooks/useModalKeyboardInset';
+import { getPasswordErrorMessage } from '../../utils/passwordValidation';
 
 import {
   MODAL_SHEET_EDGE_INSET_PT,
@@ -31,7 +32,7 @@ const FIGMA_W = 428;
 const M = {
   sheetBgTop: '#ffffff',
   sheetBgBottom: '#f3fff5',
-  overlay: 'rgba(0,0,0,0.35)',
+  overlay: 'rgba(0,0,0,0.55)',
   title: '#070606',
   subtitle: '#2a2929',
   label: '#282727',
@@ -57,6 +58,8 @@ function fieldShadow() {
     elevation: 4,
   };
 }
+
+type PasswordField = 'current' | 'new' | 'confirm';
 
 type Props = {
   visible: boolean;
@@ -94,6 +97,7 @@ export default function ChangePasswordModal({
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<PasswordField, string>>>({});
 
   useEffect(() => {
     if (!visible) return;
@@ -103,6 +107,7 @@ export default function ChangePasswordModal({
     setShowCurrent(false);
     setShowNew(false);
     setShowConfirm(false);
+    setFieldErrors({});
   }, [visible]);
 
   const btnGap = u(15, sx);
@@ -110,23 +115,65 @@ export default function ChangePasswordModal({
   const iconBox = u(24, sx);
   const heroIconSize = u(75, sx);
   const sheetKeyboardLift = Platform.OS === 'ios' ? keyboardBottomOffset : 0;
-  const sheetMaxH = Math.min(screenH * 0.88, Math.max(u(540, sx), screenH * 0.62));
+  const sheetMaxH = Math.min(screenH * 0.92, screenH - u(48, sx));
   const effectiveSheetMaxH =
-    keyboardHeight > 0 && Platform.OS === 'ios'
-      ? Math.min(sheetMaxH, screenH - keyboardHeight - u(24, sx))
+    keyboardHeight > 0
+      ? Math.min(sheetMaxH, screenH - keyboardHeight - u(16, sx))
       : sheetMaxH;
-  const scrollBottomPad =
-    Math.max(insets.bottom, u(12, sx)) + u(8, sx) + (keyboardHeight > 0 ? u(12, sx) : 0);
+  const scrollBottomPad = Math.max(insets.bottom, u(16, sx));
+
+  const clearFieldError = (field: PasswordField) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+    if (error) onClearErrors();
+  };
+
+  const touchField =
+    (field: PasswordField, setter: (value: string) => void) => (value: string) => {
+      setter(value);
+      clearFieldError(field);
+    };
+
+  const validateFields = (): boolean => {
+    const current = currentPassword.trim();
+    const newP = newPassword.trim();
+    const confirm = confirmPassword.trim();
+    const next: Partial<Record<PasswordField, string>> = {};
+
+    if (!current) {
+      next.current = 'Please enter your current password';
+    }
+    if (!newP) {
+      next.new = 'Please enter a new password';
+    } else {
+      const passwordRuleError = getPasswordErrorMessage(newP);
+      if (passwordRuleError) {
+        next.new = passwordRuleError;
+      }
+    }
+    if (!confirm) {
+      next.confirm = 'Please confirm your new password';
+    } else if (newP && confirm !== newP) {
+      next.confirm = 'Passwords do not match';
+    }
+
+    setFieldErrors(next);
+    if (Object.keys(next).length > 0 && error) {
+      onClearErrors();
+    }
+    return Object.keys(next).length === 0;
+  };
 
   const handleUpdatePress = () => {
+    if (!validateFields()) return;
     onUpdate(currentPassword, newPassword, confirmPassword);
   };
 
-  const hasErrors = !!error;
-  const touchField = (setter: (value: string) => void) => (value: string) => {
-    setter(value);
-    if (hasErrors) onClearErrors();
-  };
+  const apiError = error || undefined;
 
   return (
     <Modal
@@ -154,6 +201,7 @@ export default function ChangePasswordModal({
                   maxHeight: effectiveSheetMaxH,
                   borderTopLeftRadius: u(20, sx),
                   borderTopRightRadius: u(20, sx),
+                  paddingBottom: scrollBottomPad,
                 },
               ]}
             >
@@ -161,8 +209,7 @@ export default function ChangePasswordModal({
                 style={styles.sheetScroll}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
-                  paddingBottom: scrollBottomPad,
-                  flexGrow: 1,
+                  paddingBottom: u(4, sx),
                 }}
                 keyboardShouldPersistTaps="handled"
                 keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
@@ -216,12 +263,14 @@ export default function ChangePasswordModal({
                   <PasswordRow
                     sx={sx}
                     value={currentPassword}
-                    onChangeText={touchField(setCurrentPassword)}
+                    onChangeText={touchField('current', setCurrentPassword)}
                     visible={showCurrent}
                     onToggleVisible={() => setShowCurrent((p) => !p)}
                     iconBox={iconBox}
                     contentW={contentW}
+                    hasError={!!fieldErrors.current}
                   />
+                  <FieldError sx={sx} message={fieldErrors.current} />
 
                   <Label sx={sx} style={{ marginTop: u(20, sx) }}>
                     New Password
@@ -229,12 +278,14 @@ export default function ChangePasswordModal({
                   <PasswordRow
                     sx={sx}
                     value={newPassword}
-                    onChangeText={touchField(setNewPassword)}
+                    onChangeText={touchField('new', setNewPassword)}
                     visible={showNew}
                     onToggleVisible={() => setShowNew((p) => !p)}
                     iconBox={iconBox}
                     contentW={contentW}
+                    hasError={!!fieldErrors.new}
                   />
+                  <FieldError sx={sx} message={fieldErrors.new} />
 
                   <Label sx={sx} style={{ marginTop: u(20, sx) }}>
                     Confirm Password
@@ -242,16 +293,18 @@ export default function ChangePasswordModal({
                   <PasswordRow
                     sx={sx}
                     value={confirmPassword}
-                    onChangeText={touchField(setConfirmPassword)}
+                    onChangeText={touchField('confirm', setConfirmPassword)}
                     visible={showConfirm}
                     onToggleVisible={() => setShowConfirm((p) => !p)}
                     iconBox={iconBox}
                     contentW={contentW}
+                    hasError={!!fieldErrors.confirm}
                   />
+                  <FieldError sx={sx} message={fieldErrors.confirm} />
 
-                  {error ? (
+                  {apiError ? (
                     <Text style={[styles.errorText, { fontSize: u(13, sx), marginTop: u(10, sx) }]}>
-                      {error}
+                      {apiError}
                     </Text>
                   ) : null}
                 </View>
@@ -262,7 +315,8 @@ export default function ChangePasswordModal({
                     width: contentW,
                     alignSelf: 'center',
                     justifyContent: 'space-between',
-                    marginTop: u(24, sx),
+                    marginTop: u(20, sx),
+                    marginBottom: u(4, sx),
                   }}
                 >
                   <Pressable
@@ -398,6 +452,19 @@ function Label({
       {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
     >
       {children}
+    </Text>
+  );
+}
+
+function FieldError({ sx, message }: { sx: number; message?: string }) {
+  if (!message) return null;
+  return (
+    <Text
+      style={[styles.errorText, { fontSize: u(12, sx), marginTop: u(6, sx), lineHeight: u(16, sx) }]}
+      accessibilityLiveRegion="polite"
+      {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+    >
+      {message}
     </Text>
   );
 }

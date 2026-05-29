@@ -39,8 +39,12 @@ import { dashboardFigmaImages } from '../../components/dashboardFigmaImages';
 import { FigmaNotificationBellGraphic } from '../Cart/shopping-cart/FigmaShoppingCartAssets';
 import { DiceBearAvatarCircle } from '../../components/DiceBearAvatar';
 import {
+  DashboardHeaderBannerSkeleton,
+  DashboardHeaderGreetingSkeleton,
+  DashboardHeaderPagerSkeleton,
   DashboardInventoryListSkeleton,
   DashboardNewProductsRowSkeleton,
+  DashboardStatRowSkeleton,
 } from '../../components/SkeletonLoader';
 
 import LowStockSvg from '../../assets/images/dashboard/low stock icons.svg';
@@ -195,6 +199,8 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
   const [bannerIndex, setBannerIndex] = useState(0);
   const bannerSnap = bannerW + u(16, sx);
   const hasPromoBanner = adBanners.length > 0;
+  /** During initial load, keep banner-style header so skeleton matches the loaded layout. */
+  const useBannerHeaderLayout = isInitialLoading || hasPromoBanner;
   const pagerCount = adBanners.length;
 
   const onBannerScroll = (e: { nativeEvent: { contentOffset: { x: number } } }) => {
@@ -316,146 +322,180 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
             style={[
               styles.headerContent,
               {
-                height: hasPromoBanner ? undefined : heroBandContentH,
+                height: useBannerHeaderLayout ? undefined : heroBandContentH,
                 paddingHorizontal: padXGreeting,
-                paddingTop: hasPromoBanner ? heroContentPadTop : heroContentPadTopNoBanner,
-                paddingBottom: hasPromoBanner ? 0 : heroContentPadBottomNoBanner,
-                justifyContent: hasPromoBanner ? 'flex-start' : 'flex-end',
+                paddingTop: useBannerHeaderLayout ? heroContentPadTop : heroContentPadTopNoBanner,
+                paddingBottom: useBannerHeaderLayout ? 0 : heroContentPadBottomNoBanner,
+                justifyContent: useBannerHeaderLayout ? 'flex-start' : 'flex-end',
               },
             ]}
             pointerEvents="box-none"
           >
-            <View style={styles.greetingRow}>
-              <View
-                style={[
-                  styles.avatarRingWrap,
-                  {
-                    width: avatarOuter,
-                    height: avatarOuter,
-                    borderRadius: avatarOuter / 2,
-                    borderWidth: u(1.2, sx),
-                    borderColor: C.accentYellow,
-                  },
-                ]}
-              >
+            {isInitialLoading ? (
+              <DashboardHeaderGreetingSkeleton
+                avatarSize={avatarOuter}
+                bellW={bellW}
+                bellH={bellH}
+                textGap={u(10, sx)}
+                hiLineW={u(120, sx)}
+                hiLineH={u(18, sx)}
+                subLineW={u(190, sx)}
+                subLineH={u(16, sx)}
+                subLineMarginTop={u(4, sx)}
+              />
+            ) : (
+              <View style={styles.greetingRow}>
                 <View
                   style={[
-                    styles.avatarPhotoClip,
+                    styles.avatarRingWrap,
                     {
-                      width: avatarPhotoD,
-                      height: avatarPhotoD,
-                      borderRadius: avatarPhotoD / 2,
+                      width: avatarOuter,
+                      height: avatarOuter,
+                      borderRadius: avatarOuter / 2,
+                      borderWidth: u(1.2, sx),
+                      borderColor: C.accentYellow,
                     },
                   ]}
                 >
-                  <DiceBearAvatarCircle
-                    seed={userName || userInitial || 'User'}
-                    size={avatarPhotoD}
-                  />
+                  <View
+                    style={[
+                      styles.avatarPhotoClip,
+                      {
+                        width: avatarPhotoD,
+                        height: avatarPhotoD,
+                        borderRadius: avatarPhotoD / 2,
+                      },
+                    ]}
+                  >
+                    <DiceBearAvatarCircle
+                      seed={userName || userInitial || 'User'}
+                      size={avatarPhotoD}
+                    />
+                  </View>
                 </View>
-              </View>
 
-              <View style={[styles.greetingTextCol, { marginLeft: u(10, sx), flex: 1 }]}>
-                <Text style={[styles.hiLine, { fontSize: u(18, sx), lineHeight: u(23, sx) }]} {...androidNoFontPadding}>
-                  {greetingHi}
-                </Text>
-                <Text
-                  style={[styles.subHi, { fontSize: u(16, sx), lineHeight: u(23, sx), marginTop: u(4, sx) }]}
-                  {...androidNoFontPadding}
+                <View style={[styles.greetingTextCol, { marginLeft: u(10, sx), flex: 1 }]}>
+                  <Text style={[styles.hiLine, { fontSize: u(18, sx), lineHeight: u(23, sx) }]} {...androidNoFontPadding}>
+                    {greetingHi}
+                  </Text>
+                  <Text
+                    style={[styles.subHi, { fontSize: u(16, sx), lineHeight: u(23, sx), marginTop: u(4, sx) }]}
+                    {...androidNoFontPadding}
+                  >
+                    {greetingSub}
+                  </Text>
+                </View>
+
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    unreadNotificationCount > 0 ? 'Notifications, unread' : 'Notifications'
+                  }
+                  style={{ marginLeft: u(6, sx) }}
+                  onPress={onPressNotifications}
                 >
-                  {greetingSub}
-                </Text>
+                  <FigmaNotificationBellGraphic
+                    width={bellW}
+                    height={bellH}
+                    showUnreadDot={unreadNotificationCount > 0}
+                  />
+                </Pressable>
               </View>
-
-              <Pressable
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  unreadNotificationCount > 0 ? 'Notifications, unread' : 'Notifications'
-                }
-                style={{ marginLeft: u(6, sx) }}
-                onPress={onPressNotifications}
-              >
-                <FigmaNotificationBellGraphic
-                  width={bellW}
-                  height={bellH}
-                  showUnreadDot={unreadNotificationCount > 0}
-                />
-              </Pressable>
-            </View>
+            )}
 
             <View
               style={[
-                hasPromoBanner ? styles.bannerWrap : styles.heroStatWrap,
+                useBannerHeaderLayout ? styles.bannerWrap : styles.heroStatWrap,
                 {
-                  marginTop: hasPromoBanner ? bannerAfterGreeting : bannerAfterGreetingNoBanner,
-                  marginBottom: hasPromoBanner ? bannerBeforePager : 0,
-                  width: hasPromoBanner ? bannerW : screenW,
+                  marginTop: useBannerHeaderLayout ? bannerAfterGreeting : bannerAfterGreetingNoBanner,
+                  marginBottom: useBannerHeaderLayout ? bannerBeforePager : 0,
+                  width: useBannerHeaderLayout ? bannerW : screenW,
                   alignSelf: 'center',
-                  paddingHorizontal: hasPromoBanner ? 0 : statRowPadX,
+                  paddingHorizontal: useBannerHeaderLayout ? 0 : statRowPadX,
                 },
               ]}
             >
-              {hasPromoBanner ? (
-                <>
-                  <ScrollView
-                    ref={bannerScrollRef}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    pagingEnabled={false}
-                    snapToInterval={bannerSnap}
-                    snapToAlignment="start"
-                    decelerationRate="fast"
-                    contentContainerStyle={{ paddingHorizontal: 0, paddingBottom: u(15, sx) }}
-                    style={{ overflow: 'visible', marginBottom: -u(15, sx) }}
-                    onScroll={onBannerScroll}
-                    scrollEventThrottle={16}
-                  >
-                    {adBanners.map((b) => {
-                      const uri = b.imageUrl.startsWith('http') ? b.imageUrl : b.imageUrl;
-                      const inner = (
-                        <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
-                          <LinearGradient
-                            colors={['#ffffff', '#ffc50b']}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 1 }}
-                            pointerEvents="none"
-                            style={{
-                              position: 'absolute',
-                              width: u(345, sx),
-                              height: u(165, sx),
-                              borderRadius: u(15, sx),
-                              opacity: 0.2,
-                              bottom: -u(10, sx),
-                              alignSelf: 'center',
-                              zIndex: 0,
-                              elevation: 0,
-                            }}
-                          />
-                          <Image
-                            source={{ uri }}
-                            style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
-                            resizeMode="cover"
-                          />
-                        </View>
-                      );
-                      return (
-                        <View key={b.id} style={{ width: bannerSnap, paddingRight: u(16, sx) }}>
-                          {b.link ? (
-                            <TouchableOpacity
-                              activeOpacity={0.9}
-                              onPress={() => Linking.openURL(b.link!).catch(() => undefined)}
-                            >
-                              {inner}
-                            </TouchableOpacity>
-                          ) : (
-                            inner
-                          )}
-                        </View>
-                      );
-                    })}
-                  </ScrollView>
-                </>
+              {useBannerHeaderLayout ? (
+                isInitialLoading ? (
+                  <DashboardHeaderBannerSkeleton
+                    width={bannerW}
+                    height={bannerH}
+                    borderRadius={u(15, sx)}
+                  />
+                ) : (
+                  <>
+                    <ScrollView
+                      ref={bannerScrollRef}
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      pagingEnabled={false}
+                      snapToInterval={bannerSnap}
+                      snapToAlignment="start"
+                      decelerationRate="fast"
+                      contentContainerStyle={{ paddingHorizontal: 0, paddingBottom: u(15, sx) }}
+                      style={{ overflow: 'visible', marginBottom: -u(15, sx) }}
+                      onScroll={onBannerScroll}
+                      scrollEventThrottle={16}
+                    >
+                      {adBanners.map((b) => {
+                        const uri = b.imageUrl.startsWith('http') ? b.imageUrl : b.imageUrl;
+                        const inner = (
+                          <View style={{ width: bannerW, height: bannerH, position: 'relative' }}>
+                            <LinearGradient
+                              colors={['#ffffff', '#ffc50b']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                              pointerEvents="none"
+                              style={{
+                                position: 'absolute',
+                                width: u(345, sx),
+                                height: u(165, sx),
+                                borderRadius: u(15, sx),
+                                opacity: 0.2,
+                                bottom: -u(10, sx),
+                                alignSelf: 'center',
+                                zIndex: 0,
+                                elevation: 0,
+                              }}
+                            />
+                            <Image
+                              source={{ uri }}
+                              style={{ width: bannerW, height: bannerH, borderRadius: u(15, sx) }}
+                              resizeMode="cover"
+                            />
+                          </View>
+                        );
+                        return (
+                          <View key={b.id} style={{ width: bannerSnap, paddingRight: u(16, sx) }}>
+                            {b.link ? (
+                              <TouchableOpacity
+                                activeOpacity={0.9}
+                                onPress={() => Linking.openURL(b.link!).catch(() => undefined)}
+                              >
+                                {inner}
+                              </TouchableOpacity>
+                            ) : (
+                              inner
+                            )}
+                          </View>
+                        );
+                      })}
+                    </ScrollView>
+                  </>
+                )
+              ) : isInitialLoading ? (
+                <DashboardStatRowSkeleton
+                  cardW={statCardW}
+                  cardH={statCardH}
+                  iconSize={statGlyph}
+                  padX={statPadX}
+                  padTop={statPadTop}
+                  padBottom={statPadBottom}
+                  valueToLabel={statValueToLabel}
+                  gap={statGap}
+                  borderRadius={u(10, sx)}
+                />
               ) : (
                 <View style={[styles.statRow, { gap: statGap, width: bannerW, alignSelf: 'center' }]}>{kpiStatRow}</View>
               )}
@@ -489,37 +529,59 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
             accessibilityIgnoresInvertColors
           />
 
-          {hasPromoBanner ? (
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                left: 0,
-                top: pagerTop,
-                width: screenW,
-                height: pagerH,
-                zIndex: 12,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                ...(Platform.OS === 'android' ? { elevation: 12 } : {}),
-              }}
-            >
-              {Array.from({ length: pagerCount }).map((_, i) => (
-                <View
-                  key={i}
-                  style={[
-                    i === bannerIndex ? styles.pagerBar : styles.pagerDot,
-                    {
-                      width: i === bannerIndex ? pagerBarW : pagerH,
-                      height: pagerH,
-                      borderRadius: u(100, sx),
-                      marginLeft: i === 0 ? 0 : pagerGap,
-                    },
-                  ]}
+          {useBannerHeaderLayout ? (
+            isInitialLoading ? (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: pagerTop,
+                  width: screenW,
+                  height: pagerH,
+                  zIndex: 12,
+                  ...(Platform.OS === 'android' ? { elevation: 12 } : {}),
+                }}
+              >
+                <DashboardHeaderPagerSkeleton
+                  barW={pagerBarW}
+                  dotH={pagerH}
+                  gap={pagerGap}
+                  borderRadius={u(100, sx)}
                 />
-              ))}
-            </View>
+              </View>
+            ) : (
+              <View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: pagerTop,
+                  width: screenW,
+                  height: pagerH,
+                  zIndex: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  ...(Platform.OS === 'android' ? { elevation: 12 } : {}),
+                }}
+              >
+                {Array.from({ length: pagerCount }).map((_, i) => (
+                  <View
+                    key={i}
+                    style={[
+                      i === bannerIndex ? styles.pagerBar : styles.pagerDot,
+                      {
+                        width: i === bannerIndex ? pagerBarW : pagerH,
+                        height: pagerH,
+                        borderRadius: u(100, sx),
+                        marginLeft: i === 0 ? 0 : pagerGap,
+                      },
+                    ]}
+                  />
+                ))}
+              </View>
+            )
           ) : null}
         </View>
       </View>
@@ -542,16 +604,32 @@ export function DashboardFigmaMainScroll(props: DashboardFigmaMainProps) {
         </View>
 
         <View style={{ zIndex: 1 }}>
-          {hasPromoBanner ? (
-            <View style={[styles.statRow, { paddingHorizontal: statRowPadX, marginTop: u(4, sx), gap: statGap }]}>
-              {kpiStatRow}
-            </View>
+          {useBannerHeaderLayout ? (
+            isInitialLoading ? (
+              <DashboardStatRowSkeleton
+                cardW={statCardW}
+                cardH={statCardH}
+                iconSize={statGlyph}
+                padX={statPadX}
+                padTop={statPadTop}
+                padBottom={statPadBottom}
+                valueToLabel={statValueToLabel}
+                gap={statGap}
+                borderRadius={u(10, sx)}
+                padHorizontal={statRowPadX}
+                marginTop={u(4, sx)}
+              />
+            ) : (
+              <View style={[styles.statRow, { paddingHorizontal: statRowPadX, marginTop: u(4, sx), gap: statGap }]}>
+                {kpiStatRow}
+              </View>
+            )
           ) : null}
 
           <View
             style={[
               styles.newProductsHeader,
-              { marginTop: hasPromoBanner ? u(14, sx) : u(4, sx), paddingHorizontal: productListPadX },
+              { marginTop: useBannerHeaderLayout ? u(14, sx) : u(4, sx), paddingHorizontal: productListPadX },
             ]}
           >
             <View style={styles.newTitleRow}>

@@ -1231,7 +1231,7 @@ export default function SellerDashboard() {
         unreadNotificationCount={unreadNotificationCount}
         onPressNotifications={() => navigation.navigate("AppTabs", { screen: "alerts" })}
         adBanners={adBanners}
-        totalInventoryValue={showDashboardSectionSkeleton ? '…' : totalInventoryValue}
+        totalInventoryValue={totalInventoryValue}
         outOfStock={stats.outOfStock}
         lowStock={stats.lowStock}
         onPressTotalInventory={() => {

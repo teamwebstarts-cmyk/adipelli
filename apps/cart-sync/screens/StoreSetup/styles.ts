@@ -789,9 +789,22 @@ export const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 10,
   },
-  gasPriceGradeLabel: {
+  gasPriceGradeLetterBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.04)",
+  },
+  gasPriceGradeLetterText: {
     fontSize: 13,
-    fontWeight: "600",
+    fontWeight: "800",
+  },
+  gasPriceGradeLabel: {
+    fontSize: 15,
+    fontWeight: "700",
     color: "#374151",
   },
   gasPriceOctaneBadge: {
@@ -815,12 +828,10 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   gasPriceGradeCellLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: "600",
-    color: "#9CA3AF",
-    letterSpacing: 0.6,
-    marginBottom: 5,
-    textTransform: "uppercase",
+    color: "#64748B",
+    marginBottom: 6,
   },
   gasPriceGradeInputWrapper: {
     flexDirection: "row",

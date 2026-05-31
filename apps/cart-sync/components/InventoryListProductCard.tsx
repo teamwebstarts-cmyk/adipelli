@@ -6,6 +6,11 @@ import { InvDotInStockIcon, InvDotLowStockIcon } from '../screens/Inventory/inve
 import { InventoryProductCardActionRow } from '../screens/Inventory/InventoryProductCardActionRow';
 import { invListCardSurfaceStyle, invListU as invU } from '../screens/Inventory/inventoryListCardShared';
 import ProductFallbackIcon from '../assets/images/inventory/product-fallback.svg';
+import {
+  formatProductCardSubtitle,
+  PRODUCT_CARD_SUBTITLE_LINES,
+  PRODUCT_CARD_TITLE_LINES,
+} from '../utils/productCardText';
 
 const INV = {
   primaryText: '#070606',
@@ -43,6 +48,10 @@ function InventoryListProductCardInner({
 }: InventoryListProductCardProps) {
   const canAdjust =
     !disabled && Boolean(product.inventoryId && (product.productInventoryId || product.productId));
+  const subtitle = formatProductCardSubtitle({
+    category: product.category,
+    sizeOrVariant: product.sizeOrVariant,
+  });
 
   return (
     <View style={invListCardSurfaceStyle(sx)}>
@@ -88,26 +97,32 @@ function InventoryListProductCardInner({
                 color: INV.primaryText,
                 textTransform: 'capitalize',
               }}
-              numberOfLines={2}
+              numberOfLines={PRODUCT_CARD_TITLE_LINES}
+              ellipsizeMode="tail"
             >
               {formatInventoryProductName(product)}
             </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: invU(4, sx) }}>
-              <Text
-                style={{
-                  fontFamily: 'Parkinsans_400Regular',
-                  fontSize: invU(12, sx),
-                  lineHeight: invU(20, sx),
-                  color: INV.bodyText,
-                  textTransform: 'capitalize',
-                }}
-              >
-                {product.category.replace(/_/g, ' ')}
-                {product.sizeOrVariant
-                  ? ` • ${Array.isArray(product.sizeOrVariant) ? product.sizeOrVariant.join(', ') : product.sizeOrVariant}`
-                  : ''}
-              </Text>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: invU(6, sx) }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: invU(4, sx), minWidth: 0 }}>
+              {subtitle ? (
+                <Text
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontFamily: 'Parkinsans_400Regular',
+                    fontSize: invU(12, sx),
+                    lineHeight: invU(16, sx),
+                    color: INV.bodyText,
+                    textTransform: 'capitalize',
+                  }}
+                  numberOfLines={PRODUCT_CARD_SUBTITLE_LINES}
+                  ellipsizeMode="tail"
+                >
+                  {subtitle}
+                </Text>
+              ) : (
+                <View style={{ flex: 1, minWidth: 0 }} />
+              )}
+              <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, marginLeft: invU(6, sx) }}>
                 {product.status === 'Out of Stock' ? (
                   <View
                     style={{

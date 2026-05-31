@@ -32,8 +32,6 @@ type Props = {
 
   sx: number;
 
-  width: number;
-
   height: number;
 
   onPress: () => void;
@@ -70,7 +68,7 @@ const TOKENS: Record<
 
     Icon: CsStatActiveIcon,
 
-    iconSize: 36,
+    iconSize: 36.697,
 
   },
 
@@ -82,7 +80,7 @@ const TOKENS: Record<
 
     Icon: CsStatRewardIcon,
 
-    iconSize: 36,
+    iconSize: 36.697,
 
   },
 
@@ -94,7 +92,7 @@ const TOKENS: Record<
 
     Icon: CsStatScansTodayIcon,
 
-    iconSize: 36,
+    iconSize: 36.697,
 
   },
 
@@ -113,8 +111,6 @@ export function CoffeeStreakMiniStat({
   label,
 
   sx,
-
-  width,
 
   height,
 
@@ -150,7 +146,9 @@ export function CoffeeStreakMiniStat({
 
         {
 
-          width,
+          flex: 1,
+
+          minWidth: 0,
 
           height,
 
@@ -158,9 +156,11 @@ export function CoffeeStreakMiniStat({
 
           borderColor: t.border,
 
-          paddingHorizontal: csU(8, sx),
+          paddingHorizontal: csU(10, sx),
 
-          paddingVertical: csU(8, sx),
+          paddingTop: csU(10, sx),
+
+          paddingBottom: csU(8, sx),
 
         },
 
@@ -174,19 +174,19 @@ export function CoffeeStreakMiniStat({
 
       <LinearGradient colors={[...t.grad]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
 
-      <View style={styles.iconRow}>
+      <View style={[styles.iconRow, { minHeight: iconSize }]}>
 
         <Icon width={iconSize} height={iconSize} />
 
       </View>
 
-      <Text style={[styles.value, { fontSize: csU(16, sx), lineHeight: csU(20, sx), marginTop: csU(4, sx) }]}>
+      <Text style={[styles.value, { fontSize: csU(18, sx), lineHeight: csU(22, sx), marginTop: csU(8, sx) }]}>
 
         {value}
 
       </Text>
 
-      <Text style={[styles.label, { fontSize: csU(12, sx), lineHeight: csU(16, sx), marginTop: csU(4, sx) }]}>
+      <Text style={[styles.label, { fontSize: csU(13, sx), lineHeight: csU(18, sx), marginTop: csU(2, sx) }]}>
 
         {label}
 

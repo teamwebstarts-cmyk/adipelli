@@ -7,6 +7,8 @@ export const PRODUCT_DETAIL_FIGMA_NODES = {
   stockHistory: '338:1463',
 } as const;
 
+export const PRODUCT_DETAIL_CONFIG_CARD_BORDER = 'rgba(8,59,48,0.16)';
+
 export const PRODUCT_DETAIL_BLOCK_SHADOW_COLOR = '#083B30';
 export const PRODUCT_DETAIL_BLOCK_SHADOW_H_PT = 5;
 /** Horizontal inset on each side so the 3D lip is narrower than the card (Figma). */

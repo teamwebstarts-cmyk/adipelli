@@ -43,8 +43,11 @@ import {
 } from "lucide-react-native";
 import { Dropdown } from "react-native-element-dropdown";
 import { useNavigation, useFocusEffect, NavigationProp } from "@react-navigation/native";
+import { useHardwareBackHandler } from "../../hooks/useHardwareBack";
 import { LinearGradient } from "expo-linear-gradient";
 import { styles } from "./styles"
+import { GasPriceGradesInput } from "./GasPriceGradesInput";
+import type { GasPriceField } from "./gasPriceGrades";
 import { storeService, uploadService, userService, categoryService, companyService } from "../../services";
 import { locationService } from "../../services/location";
 import { AppScreenHeader } from "../components/AppScreenHeader";
@@ -335,6 +338,49 @@ const StoreSetupWizard = () => {
       ...prev,
       [field]: parseGasPriceFromDigits(text),
     }));
+  }, []);
+
+  const modalGasPriceValues = useMemo<Record<GasPriceField, string>>(
+    () => ({
+      gasStationPriceRegularCash: gasPriceRegularCash,
+      gasStationPriceRegularCredit: gasPriceRegularCredit,
+      gasStationPriceMidgradeCash: gasPriceMidgradeCash,
+      gasStationPriceMidgradeCredit: gasPriceMidgradeCredit,
+      gasStationPriceDieselCash: gasPriceDieselCash,
+      gasStationPriceDieselCredit: gasPriceDieselCredit,
+    }),
+    [
+      gasPriceRegularCash,
+      gasPriceRegularCredit,
+      gasPriceMidgradeCash,
+      gasPriceMidgradeCredit,
+      gasPriceDieselCash,
+      gasPriceDieselCredit,
+    ],
+  );
+
+  const handleModalGasPriceChange = useCallback((field: GasPriceField, text: string) => {
+    const parsed = parseGasPriceFromDigits(text);
+    switch (field) {
+      case "gasStationPriceRegularCash":
+        setGasPriceRegularCash(parsed);
+        break;
+      case "gasStationPriceRegularCredit":
+        setGasPriceRegularCredit(parsed);
+        break;
+      case "gasStationPriceMidgradeCash":
+        setGasPriceMidgradeCash(parsed);
+        break;
+      case "gasStationPriceMidgradeCredit":
+        setGasPriceMidgradeCredit(parsed);
+        break;
+      case "gasStationPriceDieselCash":
+        setGasPriceDieselCash(parsed);
+        break;
+      case "gasStationPriceDieselCredit":
+        setGasPriceDieselCredit(parsed);
+        break;
+    }
   }, []);
 
   // Track keyboard visibility via ref only — avoids re-renders during keyboard animation
@@ -1011,6 +1057,49 @@ const StoreSetupWizard = () => {
   const prevStep = () => {
     if (currentStep > 1) setCurrentStep(currentStep - 1);
   };
+
+  const isStoreVerified = !!existingStore?.verified;
+  const isManageStoreScreen =
+    (existingStore && !isEditingExistingStore) || (!existingStore && isSubmitted);
+
+  useHardwareBackHandler(
+    useCallback(() => {
+      if (showLocationPicker) {
+        setShowLocationPicker(false);
+        isLocationPickerOpen.current = false;
+        return true;
+      }
+
+      if (isManageStoreScreen) {
+        if (isStoreVerified) {
+          navigation.goBack();
+        }
+        return true;
+      }
+
+      if (currentStep > 1) {
+        prevStep();
+        return true;
+      }
+      if (isEditingExistingStore) {
+        setIsEditingExistingStore(false);
+        return true;
+      }
+      if (!isStoreVerified) {
+        return true;
+      }
+      navigation.goBack();
+      return true;
+    }, [
+      showLocationPicker,
+      isManageStoreScreen,
+      isStoreVerified,
+      currentStep,
+      isEditingExistingStore,
+      navigation,
+    ]),
+    Boolean(user),
+  );
 
   const handleOpenLocationPicker = async () => {
     // Set flag to prevent navigation
@@ -1763,125 +1852,13 @@ const StoreSetupWizard = () => {
                         <X color="#6B7280" size={20} strokeWidth={2.5} />
                       </TouchableOpacity>
                     </View>
-                    <Text style={styles.gasPriceModalHint}>Set fuel prices per gallon (Regular, Midgrade, Diesel — Cash and Credit). Customers may also report prices in the Find app.</Text>
-                    <ScrollView style={{ maxHeight: 320, width: '100%' }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingRight: 4 }}>
-                      <View style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>Regular</Text>
-                        <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                              <TextInput
-                                style={(styles as Record<string, object>).gasPriceInputRtl}
-                                placeholder="0.00"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="number-pad"
-                                value={gasPriceRegularCash}
-                                onChangeText={(text) => setGasPriceRegularCash(parseGasPriceFromDigits(text))}
-                                autoCorrect={false}
-                                maxLength={4}
-                              />
-                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                            </View>
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                              <TextInput
-                                style={(styles as Record<string, object>).gasPriceInputRtl}
-                                placeholder="0.00"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="number-pad"
-                                value={gasPriceRegularCredit}
-                                onChangeText={(text) => setGasPriceRegularCredit(parseGasPriceFromDigits(text))}
-                                autoCorrect={false}
-                                maxLength={4}
-                              />
-                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                            </View>
-                          </View>
-                        </View>
-                      </View>
-                      <View style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>Midgrade</Text>
-                        <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                              <TextInput
-                                style={(styles as Record<string, object>).gasPriceInputRtl}
-                                placeholder="0.00"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="number-pad"
-                                value={gasPriceMidgradeCash}
-                                onChangeText={(text) => setGasPriceMidgradeCash(parseGasPriceFromDigits(text))}
-                                autoCorrect={false}
-                                maxLength={4}
-                              />
-                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                            </View>
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                              <TextInput
-                                style={(styles as Record<string, object>).gasPriceInputRtl}
-                                placeholder="0.00"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="number-pad"
-                                value={gasPriceMidgradeCredit}
-                                onChangeText={(text) => setGasPriceMidgradeCredit(parseGasPriceFromDigits(text))}
-                                autoCorrect={false}
-                                maxLength={4}
-                              />
-                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                            </View>
-                          </View>
-                        </View>
-                      </View>
-                      <View style={styles.inputGroup}>
-                        <Text style={styles.inputLabel}>Diesel</Text>
-                        <View style={{ flexDirection: "row", gap: 12, marginTop: 6 }}>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Cash</Text>
-                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                              <TextInput
-                                style={(styles as Record<string, object>).gasPriceInputRtl}
-                                placeholder="0.00"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="number-pad"
-                                value={gasPriceDieselCash}
-                                onChangeText={(text) => setGasPriceDieselCash(parseGasPriceFromDigits(text))}
-                                autoCorrect={false}
-                                maxLength={4}
-                              />
-                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                            </View>
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={[styles.inputLabel, { fontSize: 12, marginBottom: 4 }]}>Credit</Text>
-                            <View style={(styles as Record<string, object>).gasPriceInputWrapper}>
-                              <Text style={(styles as Record<string, object>).gasPriceCurrency}>$</Text>
-                              <TextInput
-                                style={(styles as Record<string, object>).gasPriceInputRtl}
-                                placeholder="0.00"
-                                placeholderTextColor="#9CA3AF"
-                                keyboardType="number-pad"
-                                value={gasPriceDieselCredit}
-                                onChangeText={(text) => setGasPriceDieselCredit(parseGasPriceFromDigits(text))}
-                                autoCorrect={false}
-                                maxLength={4}
-                              />
-                              <Text style={(styles as Record<string, object>).gasPriceTrailingNine}>⁹</Text>
-                            </View>
-                          </View>
-                        </View>
-                      </View>
+                    <Text style={styles.gasPriceModalHint}>Set fuel prices per gallon. Customers may also report prices in the Find app.</Text>
+                    <ScrollView style={{ maxHeight: 380, width: '100%' }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingRight: 4 }}>
+                      <GasPriceGradesInput
+                        showSectionHeader={false}
+                        getValue={(field) => modalGasPriceValues[field]}
+                        onChangeValue={handleModalGasPriceChange}
+                      />
                     </ScrollView>
                     <View style={styles.modalActions}>
                       <TouchableOpacity onPress={() => setShowGasPriceModal(false)} style={styles.cancelButton} activeOpacity={0.7}>
@@ -2201,10 +2178,13 @@ const StoreSetupWizard = () => {
       prevStep();
     } else if (isEditingExistingStore) {
       setIsEditingExistingStore(false);
-    } else {
+    } else if (existingStore?.verified) {
       navigation.goBack();
     }
   };
+
+  const hideSetupHeaderBack =
+    !isStoreVerified && currentStep === 1 && !isEditingExistingStore;
 
   const stepCounter = (
     <Text
@@ -2225,6 +2205,7 @@ const StoreSetupWizard = () => {
           title="Store Setup"
           subtitle="Set up your store in minutes."
           onBack={handleHeaderBack}
+          hideBack={hideSetupHeaderBack}
           titleRowRight={stepCounter}
           hideAccentStrip
           headerBgSource={FIGMA_ASSETS.headerBg}

@@ -40,6 +40,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
 import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { AuthProvider } from "./contexts/AuthContext";
+import { StoreAccessNavigationGuard } from "./components/StoreAccessNavigationGuard";
 import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { pushNotificationService } from "./services/pushNotification";
@@ -141,6 +142,7 @@ function AppContent() {
   const [hasSeenOnboarding, setHasSeenOnboarding] = useState<boolean | null>(null);
   const hasInitializedRef = useRef(false);
   const notificationListenersCleanupRef = useRef<(() => void) | null>(null);
+  const enforceStoreAccessRef = useRef<(() => void) | null>(null);
 
   // Enforce minimum splash screen duration
   useEffect(() => {
@@ -288,8 +290,17 @@ function AppContent() {
       onReady={() => {
         setIsNavigationReady(true);
       }}
+      onStateChange={() => {
+        enforceStoreAccessRef.current?.();
+      }}
     >
       <AuthProvider>
+        <StoreAccessNavigationGuard
+          navigationRef={navigationRef}
+          onRegisterEnforce={(fn) => {
+            enforceStoreAccessRef.current = fn;
+          }}
+        />
         <FeedbackProvider>
           <Stack.Navigator
             screenOptions={{

@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, View, useWindowDimensions } from "react-native";
 
 import {
   AppScreenHeader,
@@ -8,14 +8,13 @@ import {
 } from "../components/AppScreenHeader";
 import { CoffeeStreakMiniStat } from "./CoffeeStreakMiniStat";
 import {
+  CS_FIGMA_W,
   CS_STAT_CARD_GAP_PT,
-  CS_STAT_CARD_W_PT,
+  CS_STAT_CARD_H_PT,
   csU,
 } from "./coffeeStreakFigmaTheme";
 import {
-  FIGMA_COFFEE_STREAK_HEADER_BOTTOM_GAP_PT,
   FIGMA_COFFEE_STREAK_HEADER_EXTRA_BAND_PT,
-  FIGMA_COFFEE_STREAK_STAT_CARD_H_PT,
 } from "../constants/screenHeader";
 
 /** Re-export for callers that already import this from the Coffee Streak module. */
@@ -50,41 +49,33 @@ type Props = {
 
 export function CoffeeStreakFigmaHeader({
   title = "Coffee Streak",
-  subtitle = "7-day streak → free drink",
+  subtitle = "7-day streak - free drink",
   stats,
   sx: sxFromProps,
   contentW: contentWFromProps,
   onBack,
 }: Props) {
-  // Stat cards live below the locked chrome — we derive their layout from props OR
-  // from a local scale so callers can still rely on the legacy API without changes.
-  const sx = sxFromProps;
-  const statsRowW =
-    contentWFromProps ?? (sx != null ? csU(385, sx) : undefined);
+  const { width: screenWFromHook } = useWindowDimensions();
+  const sx = sxFromProps ?? screenWFromHook / CS_FIGMA_W;
+  const contentW = contentWFromProps ?? csU(385, sx);
+  const statCardH = csU(CS_STAT_CARD_H_PT, sx);
 
   const extras = stats ? (
     <View
       style={[
         styles.statsRow,
-        sx != null && statsRowW != null
-          ? {
-            width: statsRowW,
-            gap: csU(CS_STAT_CARD_GAP_PT, sx),
-          }
-          : null,
+        {
+          width: contentW,
+          gap: csU(CS_STAT_CARD_GAP_PT, sx),
+        },
       ]}
     >
       <CoffeeStreakMiniStat
         kind="active"
         value={stats.active}
         label="Active Streaks"
-        sx={sx ?? 1}
-        width={sx != null ? csU(CS_STAT_CARD_W_PT, sx) : CS_STAT_CARD_W_PT}
-        height={
-          sx != null
-            ? csU(FIGMA_COFFEE_STREAK_STAT_CARD_H_PT, sx)
-            : FIGMA_COFFEE_STREAK_STAT_CARD_H_PT
-        }
+        sx={sx}
+        height={statCardH}
         onPress={stats.onActive}
         disabled={stats.disabled}
       />
@@ -92,13 +83,8 @@ export function CoffeeStreakFigmaHeader({
         kind="rewards"
         value={stats.redeemed}
         label="Rewards"
-        sx={sx ?? 1}
-        width={sx != null ? csU(CS_STAT_CARD_W_PT, sx) : CS_STAT_CARD_W_PT}
-        height={
-          sx != null
-            ? csU(FIGMA_COFFEE_STREAK_STAT_CARD_H_PT, sx)
-            : FIGMA_COFFEE_STREAK_STAT_CARD_H_PT
-        }
+        sx={sx}
+        height={statCardH}
         onPress={stats.onRewards}
         disabled={stats.disabled}
       />
@@ -106,13 +92,8 @@ export function CoffeeStreakFigmaHeader({
         kind="scans"
         value={stats.today}
         label="Scans Today"
-        sx={sx ?? 1}
-        width={sx != null ? csU(CS_STAT_CARD_W_PT, sx) : CS_STAT_CARD_W_PT}
-        height={
-          sx != null
-            ? csU(FIGMA_COFFEE_STREAK_STAT_CARD_H_PT, sx)
-            : FIGMA_COFFEE_STREAK_STAT_CARD_H_PT
-        }
+        sx={sx}
+        height={statCardH}
         onPress={stats.onScans}
         disabled={stats.disabled}
       />
@@ -126,7 +107,6 @@ export function CoffeeStreakFigmaHeader({
       onBack={onBack}
       extras={extras}
       extraBandHeightPt={stats ? FIGMA_COFFEE_STREAK_HEADER_EXTRA_BAND_PT : 0}
-      bottomPadPt={stats ? FIGMA_COFFEE_STREAK_HEADER_BOTTOM_GAP_PT : undefined}
     />
   );
 }

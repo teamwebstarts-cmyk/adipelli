@@ -458,6 +458,7 @@ export const styles = StyleSheet.create({
     paddingTop: isSmallScreen ? 8 : 10,
     paddingBottom: isSmallScreen ? 10 : 12,
     flex: 1,
+    minWidth: 0,
   },
   productName: {
     fontSize: isSmallScreen ? 12 : 13,

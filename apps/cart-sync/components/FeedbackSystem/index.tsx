@@ -45,6 +45,7 @@ export interface AlertConfig {
     onPress?: () => void;
     style?: 'default' | 'primary' | 'danger';
   }[];
+  onDismiss?: () => void;
 }
 
 interface LoadingConfig {
@@ -114,6 +115,13 @@ const Alert: React.FC<{
 }> = ({ config, onClose }) => {
   if (!config) return null;
 
+  const dismissAlert = (runOnDismiss = false) => {
+    if (runOnDismiss) {
+      config.onDismiss?.();
+    }
+    onClose();
+  };
+
   const actions: FigmaSheetAction[] =
     config.buttons && config.buttons.length > 0
       ? config.buttons.map((button) => ({
@@ -125,22 +133,28 @@ const Alert: React.FC<{
               ? 'primary'
               : 'outline',
         onPress: () => {
-          button.onPress?.();
+          const handler = button.onPress;
           onClose();
+          // Defer so the sheet closes before camera / gallery opens.
+          if (handler) {
+            requestAnimationFrame(() => {
+              void Promise.resolve(handler());
+            });
+          }
         },
       }))
       : [
         {
           label: 'OK',
           variant: config.type === 'error' ? 'danger' : 'primary',
-          onPress: onClose,
+          onPress: () => dismissAlert(false),
         },
       ];
 
   return (
     <FigmaBottomSheetModal
       visible={!!config}
-      onRequestClose={onClose}
+      onRequestClose={() => dismissAlert(true)}
       title={config.title}
       message={config.message}
       actions={actions}

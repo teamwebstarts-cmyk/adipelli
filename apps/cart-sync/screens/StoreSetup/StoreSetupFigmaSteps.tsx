@@ -12,14 +12,18 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { MapPin, Upload, X, Image as ImageIcon } from "lucide-react-native";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import { FIGMA_ASSETS, FIGMA_ASSETS_SVG, FIGMA_COLORS as C, figmaCardShadow, figmaInnerSegmentShadow, u } from "./storeSetupFigmaTheme";
 import { figmaStyles } from "./storeSetupFigmaStyles";
 import { HEADER_PROGRESS_ANCHOR_PT } from "../constants/screenHeader";
 import StoreSetupInteractiveMap from "./StoreSetupInteractiveMap";
+import { GasPriceGradesInput } from "./GasPriceGradesInput";
+import type { GasPriceField } from "./gasPriceGrades";
 
 export type FigmaFormSlice = {
   storeName: string;
@@ -469,84 +473,10 @@ export function StoreSetupFigmaStep1(props: {
 
       {formData.categories?.some(isGasStationCategory) && (
         <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
-          <Text style={[figmaStyles.fieldLabel, { fontSize: u(16, sx) }]}>Fuel prices *</Text>
-          <NeueBody sx={sx} style={{ marginTop: 6, color: C.hint, fontSize: u(13, sx) }}>
-            At least one price required (per gallon)
-          </NeueBody>
-          {(
-            [
-              { label: "Regular", cashField: "gasStationPriceRegularCash" as const, creditField: "gasStationPriceRegularCredit" as const },
-              { label: "Midgrade", cashField: "gasStationPriceMidgradeCash" as const, creditField: "gasStationPriceMidgradeCredit" as const },
-              { label: "Diesel", cashField: "gasStationPriceDieselCash" as const, creditField: "gasStationPriceDieselCredit" as const },
-            ] as const
-          ).map(({ label, cashField, creditField }) => (
-            <View
-              key={label}
-              style={{
-                marginTop: u(12, sx),
-                padding: u(12, sx),
-                borderRadius: u(10, sx),
-                borderWidth: 1,
-                borderColor: C.border,
-                backgroundColor: "#fff",
-                ...figmaCardShadow(),
-              }}
-            >
-              <Text style={{ fontFamily: "Parkinsans_600SemiBold", fontSize: u(14, sx), marginBottom: u(8, sx) }}>{label}</Text>
-              <View style={{ flexDirection: "row", gap: u(10, sx) }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(11, sx), color: C.hint, marginBottom: 4 }}>CASH</Text>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      borderWidth: 1,
-                      borderColor: C.border,
-                      borderRadius: u(8, sx),
-                      paddingHorizontal: u(8, sx),
-                      height: u(44, sx),
-                    }}
-                  >
-                    <Text style={{ fontFamily: "Parkinsans_500Medium", marginRight: 4 }}>$</Text>
-                    <TextInput
-                      style={{ flex: 1, fontFamily: "Parkinsans_400Regular", fontSize: u(15, sx), paddingVertical: 0, color: "#000" }}
-                      placeholder="0.00"
-                      placeholderTextColor={C.placeholder}
-                      keyboardType="number-pad"
-                      value={formData[cashField] as string}
-                      onChangeText={(t) => updateGasPriceRaw(cashField, t)}
-                      maxLength={4}
-                    />
-                  </View>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(11, sx), color: C.hint, marginBottom: 4 }}>CREDIT</Text>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      borderWidth: 1,
-                      borderColor: C.border,
-                      borderRadius: u(8, sx),
-                      paddingHorizontal: u(8, sx),
-                      height: u(44, sx),
-                    }}
-                  >
-                    <Text style={{ fontFamily: "Parkinsans_500Medium", marginRight: 4 }}>$</Text>
-                    <TextInput
-                      style={{ flex: 1, fontFamily: "Parkinsans_400Regular", fontSize: u(15, sx), paddingVertical: 0, color: "#000" }}
-                      placeholder="0.00"
-                      placeholderTextColor={C.placeholder}
-                      keyboardType="number-pad"
-                      value={formData[creditField] as string}
-                      onChangeText={(t) => updateGasPriceRaw(creditField, t)}
-                      maxLength={4}
-                    />
-                  </View>
-                </View>
-              </View>
-            </View>
-          ))}
+          <GasPriceGradesInput
+            getValue={(field: GasPriceField) => formData[field] as string}
+            onChangeValue={(field, text) => updateGasPriceRaw(field as keyof FigmaFormSlice, text)}
+          />
         </View>
       )}
 
@@ -555,73 +485,47 @@ export function StoreSetupFigmaStep1(props: {
         {isLoadingCompanies ? (
           <ActivityIndicator style={{ marginTop: 8 }} color={C.headerGreen} />
         ) : (
-          <View
-            style={[
-              figmaStyles.inputWrap,
-              {
-                width: contentW,
-                marginTop: u(8, sx),
-                paddingRight: u(21.25 + 385 - 372.55615234375 - 15.098100096276994, sx),
-                borderRadius: u(10, sx),
-                position: "relative",
-                borderWidth: 1,
-                borderColor: validationErrors.companyId ? "#ef4444" : C.border,
-                backgroundColor: "#fff",
-              },
-              figmaCardShadow(),
-            ]}
-          >
+          <>
             <Pressable
               onPress={() => setCompanyMenuOpen((o) => !o)}
-              style={{ minHeight: u(55, sx), paddingHorizontal: u(12, sx), justifyContent: "center" }}
+              accessibilityRole="button"
+              accessibilityLabel="Select company"
+              style={[
+                companyDropdownStyles.triggerShell,
+                {
+                  width: contentW,
+                  height: u(55, sx),
+                  marginTop: u(10, sx),
+                  paddingHorizontal: u(22, sx),
+                  borderRadius: u(10, sx),
+                  borderColor: validationErrors.companyId ? "#ef4444" : C.border,
+                },
+                figmaCardShadow(),
+              ]}
             >
               <Text
-                style={
-                  selectedCompany
-                    ? { fontFamily: "Parkinsans_400Regular", fontSize: u(16, sx), color: "#000" }
-                    : { fontFamily: "Parkinsans_400Regular", fontSize: u(16, sx), color: C.placeholder }
-                }
+                style={[
+                  companyDropdownStyles.triggerText,
+                  { fontSize: u(16, sx), flex: 1 },
+                  !selectedCompany && { color: C.placeholder },
+                ]}
                 numberOfLines={1}
               >
                 {selectedCompany?.name ?? "Search or select company"}
               </Text>
-              <FIGMA_ASSETS_SVG.DropdownArrow
-                width={u(15.098100096276994, sx)}
-                height={u(8.870000545517996, sx)}
-                style={{
-                  position: "absolute",
-                  right: u(14, sx),
-                  top: "50%",
-                  marginTop: u(-4.435000272758998, sx),
-                }}
-              />
+              <Ionicons name="chevron-down" size={Math.round(u(18, sx))} color="#8a8a8a" pointerEvents="none" />
             </Pressable>
             {companyMenuOpen ? (
-              <View
-                style={{
-                  borderTopWidth: StyleSheet.hairlineWidth,
-                  borderTopColor: C.border,
-                  maxHeight: u(280, sx),
-                  paddingHorizontal: u(14, sx),
-                  paddingBottom: u(8, sx),
-                  backgroundColor: "#fff",
-                  zIndex: 10,
-                  elevation: 10,
-                }}
-              >
+              <View style={companyDropdownStyles.panel}>
                 <TextInput
-                  style={{
-                    fontFamily: "Parkinsans_400Regular",
-                    paddingVertical: u(10, sx),
-                    fontSize: u(15, sx),
-                    color: "#111827",
-                  }}
+                  style={[companyDropdownStyles.searchInput, { fontSize: u(14, sx), paddingVertical: u(10, sx), paddingHorizontal: u(12, sx) }]}
                   placeholder="Search company"
                   placeholderTextColor={C.placeholder}
                   value={companySearch}
                   onChangeText={setCompanySearch}
                   autoCorrect={false}
                 />
+                <View style={companyDropdownStyles.divider} />
                 <FlatList
                   data={filteredCompanies}
                   keyExtractor={(item) => item.id}
@@ -630,27 +534,21 @@ export function StoreSetupFigmaStep1(props: {
                   style={{ maxHeight: u(220, sx) }}
                   showsVerticalScrollIndicator
                   renderItem={({ item }) => (
-                    <Pressable
+                    <TouchableOpacity
+                      style={companyDropdownStyles.optionRow}
                       onPress={() => {
                         updateField("companyId", item.id);
                         setCompanyMenuOpen(false);
                         setCompanySearch("");
                       }}
-                      style={({ pressed }) => [
-                        {
-                          paddingVertical: u(12, sx),
-                          paddingHorizontal: u(4, sx),
-                          backgroundColor: pressed ? "rgba(4, 193, 41, 0.08)" : "transparent",
-                        },
-                      ]}
                     >
-                      <Text style={{ fontFamily: "Parkinsans_400Regular", fontSize: u(15, sx), color: "#111" }}>{item.name}</Text>
-                    </Pressable>
+                      <Text style={[companyDropdownStyles.optionText, { fontSize: u(14, sx) }]}>{item.name}</Text>
+                    </TouchableOpacity>
                   )}
                 />
               </View>
             ) : null}
-          </View>
+          </>
         )}
         {validationErrors.companyId ? (
           <Text style={{ marginTop: 4, fontSize: u(12, sx), color: "#ef4444", fontFamily: "Parkinsans_400Regular" }}>{validationErrors.companyId}</Text>
@@ -1757,3 +1655,49 @@ export function StoreSetupFigmaStep4(props: {
     </>
   );
 }
+
+const companyDropdownStyles = StyleSheet.create({
+  triggerShell: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderWidth: 1,
+    backgroundColor: "#ffffff",
+  },
+  triggerText: {
+    fontFamily: "Parkinsans_400Regular",
+    color: "#070606",
+  },
+  panel: {
+    marginTop: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    backgroundColor: "#FFFFFF",
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
+    overflow: "hidden",
+  },
+  searchInput: {
+    fontFamily: "Parkinsans_400Regular",
+    color: "#111827",
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "#F3F4F6",
+    marginHorizontal: 12,
+  },
+  optionRow: {
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  optionText: {
+    fontFamily: "Parkinsans_500Medium",
+    color: "#111827",
+  },
+});

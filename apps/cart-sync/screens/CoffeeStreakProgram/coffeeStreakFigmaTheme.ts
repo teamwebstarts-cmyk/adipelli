@@ -18,8 +18,9 @@ export const CS_FIGMA = {
   liveText: "#0b5d1b",
   programActiveBg: "rgba(4, 193, 41, 0.08)",
   programActiveBorder: "rgba(4, 193, 41, 0.33)",
-  configuredBadgeBg: "rgba(4, 193, 41, 0.15)",
-  configuredBadgeBorder: "rgba(4, 193, 41, 0.33)",
+  configuredBadgeBg: "#E8F5E9",
+  configuredBadgeBorder: "rgba(4, 193, 41, 0.2)",
+  configuredBadgeText: "#083b30",
   warningBg: "#fff6e9",
   warningBorder: "#b75f12",
   warningText: "#b75f12",
@@ -106,7 +107,8 @@ export const csSharedStyles = StyleSheet.create({
   },
 });
 
-/** Figma 101:13468 — header stat tiles at 120×113.164 with ~12.5 gap in 385 content */
+/** Figma 101:13093 — empty Rewards scan CTA width (compact, not full content row). */
+export const CS_EMPTY_REWARDS_CTA_W_PT = 246;
 export const CS_STAT_CARD_W_PT = 120;
 export const CS_STAT_CARD_H_PT = 113.164;
 export const CS_STAT_CARD_GAP_PT = 12.5;

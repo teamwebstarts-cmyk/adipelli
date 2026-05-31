@@ -1,15 +1,30 @@
 import React from 'react';
+import { Image, StyleSheet, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { FIGMA_PRIMARY_BTN_GRADIENT } from '../constants/figmaPrimaryButtonGradient';
 
+const CTA_BG = require('../assets/images/cta-bg.png');
+
 type Props = {
-  style?: StyleProp<ViewStyle>;
+  style?: StyleProp<ViewStyle | ImageStyle>;
+  /** Product detail save CTA — Figma 338:1510 bitmap (olive left accent, mostly forest green). */
+  fromLeft?: boolean;
 };
 
 /** Stretched primary CTA gradient — use inside `overflow: 'hidden'` pressables (height ~55, radius ~10). */
-export function FigmaPrimaryButtonFill({ style }: Props) {
+export function FigmaPrimaryButtonFill({ style, fromLeft = false }: Props) {
+  if (fromLeft) {
+    return (
+      <Image
+        source={CTA_BG}
+        style={[StyleSheet.absoluteFillObject, style] as StyleProp<ImageStyle>}
+        resizeMode="stretch"
+        accessibilityIgnoresInvertColors
+      />
+    );
+  }
+
   return (
     <LinearGradient
       colors={[...FIGMA_PRIMARY_BTN_GRADIENT.colors]}

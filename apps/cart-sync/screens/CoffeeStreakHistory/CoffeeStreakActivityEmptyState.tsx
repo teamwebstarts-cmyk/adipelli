@@ -2,12 +2,14 @@ import React from "react";
 import { View, Text, StyleSheet, Platform, Pressable } from "react-native";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import {
+  CsBottomScanIcon,
   CsEmptyActiveIcon,
   CsEmptyRewardsIcon,
   CsEmptyScansIcon,
 } from "../CoffeeStreakProgram/coffeeStreakAssets";
 import {
   CS_FIGMA,
+  CS_EMPTY_REWARDS_CTA_W_PT,
   csSharedStyles as shared,
   csU,
 } from "../CoffeeStreakProgram/coffeeStreakFigmaTheme";
@@ -32,7 +34,7 @@ const COPY: Record<CoffeeStreakHistoryTab, EmptyCopy> = {
     figmaNode: "101:13556",
   },
   rewards: {
-    title: "No Rewards Found",
+    title: "No Rewards yet",
     subtitle: "Scan a customer's reward barcode when they claim a free drink.",
     Icon: CsEmptyRewardsIcon,
     showScanCta: true,
@@ -64,6 +66,7 @@ export function CoffeeStreakActivityEmptyState({
   const copy = COPY[variant];
   const { Icon } = copy;
   const contentMaxW = maxWidth ?? csU(340, sx);
+  const scanCtaW = csU(CS_EMPTY_REWARDS_CTA_W_PT, sx);
   const iconSize = csU(75, sx);
 
   return (
@@ -116,15 +119,20 @@ export function CoffeeStreakActivityEmptyState({
           style={({ pressed }) => [
             styles.ctaWrap,
             {
-              width: contentMaxW,
+              width: scanCtaW,
               borderRadius: csU(10, sx),
-              minHeight: csU(55, sx),
+              height: csU(55, sx),
               opacity: pressed ? 0.92 : 1,
             },
           ]}
         >
-          <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
-          <Text style={[shared.ctaLabel, { fontSize: csU(16, sx), zIndex: 1 }]}>Scan reward</Text>
+          <FigmaPrimaryButtonFill fromLeft style={StyleSheet.absoluteFillObject} />
+          <View style={[styles.ctaContent, { gap: csU(8, sx), paddingHorizontal: csU(4, sx) }]}>
+            <CsBottomScanIcon width={csU(20, sx)} height={csU(19, sx)} />
+            <Text style={[shared.ctaLabel, { fontSize: csU(16, sx), letterSpacing: csU(1, sx) }]}>
+              Scan reward
+            </Text>
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -153,5 +161,11 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
+  },
+  ctaContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 1,
   },
 });

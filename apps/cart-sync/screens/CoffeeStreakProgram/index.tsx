@@ -40,8 +40,6 @@ import {
   CsScanReceiptIcon,
   CsScanReceiptIconBg,
   CsSixDaysStraightIcon,
-  CsBottomActivityIcon,
-  CsBottomScanIcon,
 } from "./coffeeStreakAssets";
 import {
   CS_FIGMA,
@@ -360,10 +358,6 @@ export default function CoffeeStreakProgramScreen() {
             {
               paddingHorizontal: insetX,
               paddingBottom: bottomBarReserve + csU(8, sx),
-              minHeight: Math.max(
-                bodyGradH,
-                screenH - stickyHeaderH - bottomBarReserve
-              ),
             },
           ]}
           showsVerticalScrollIndicator={false}
@@ -383,7 +377,6 @@ export default function CoffeeStreakProgramScreen() {
             surfaceStyle={[
               styles.programCardSurface,
               { padding: csU(16, sx) },
-              isStreakActive && styles.programCardSurfaceActive,
             ]}
           >
             <View style={styles.programCardTop}>
@@ -535,37 +528,48 @@ export default function CoffeeStreakProgramScreen() {
               shadow="soft"
               sx={sx}
               style={{ width: contentW, marginTop: csU(16, sx) }}
-              surfaceStyle={{ overflow: "hidden" }}
+              surfaceStyle={[styles.receiptNamesCardSurface, { overflow: "hidden" }]}
             >
-              <View style={styles.receiptNamesCard}>
-                <View style={styles.howItWorksHeader}>
-                  <View style={styles.howItWorksLeft}>
+              <View style={{ paddingHorizontal: csU(16, sx), paddingTop: csU(18, sx), paddingBottom: csU(16, sx) }}>
+                <View style={styles.receiptNamesHeader}>
+                  <View style={[styles.receiptNamesHeaderMain, { paddingRight: csU(8, sx) }]}>
                     <CsReceiptNamesIcon
                       width={csU(45, sx)}
                       height={csU(45, sx)}
                       style={{ marginRight: csU(12, sx) }}
                     />
-                    <View style={styles.howItWorksTitleBlock}>
-                      <Text style={styles.howItWorksTitle}>Receipt Names</Text>
-                      <Text style={styles.howItWorksSubtext}>
+                    <View style={styles.receiptNamesTitleBlock}>
+                      <Text style={[styles.receiptNamesTitle, { fontSize: csU(16, sx), lineHeight: csU(22, sx) }]}>
+                        Receipt Names
+                      </Text>
+                      <Text style={[styles.receiptNamesSubtext, { fontSize: csU(12, sx), lineHeight: csU(16, sx), marginTop: csU(3, sx) }]}>
                         Match Printed Receipts
                       </Text>
                     </View>
                   </View>
 
-                  {((aliasDrafts[storeId] || "").trim().length > 0 ||
-                    (store.streakConfig?.aliases?.length ?? 0) > 0) && (
-                    <ConfiguredBadgeSvg />
-                  )}
+                  <View style={[styles.receiptNamesBadgeWrap, { marginLeft: csU(8, sx) }]}>
+                    <ConfiguredBadgeSvg sx={sx} />
+                  </View>
                 </View>
 
-                <View style={styles.aliasContent}>
-                  <Text style={styles.aliasHint}>
+                <View style={[styles.aliasContent, { paddingTop: csU(12, sx) }]}>
+                  <Text style={[styles.aliasHint, { fontSize: csU(12, sx), lineHeight: csU(17, sx), marginBottom: csU(12, sx) }]}>
                     Same names as on receipts. Separate with commas.
                   </Text>
 
                   <TextInput
-                    style={styles.aliasInput}
+                    style={[
+                      styles.aliasInput,
+                      {
+                        minHeight: csU(52, sx),
+                        borderRadius: csU(10, sx),
+                        paddingHorizontal: csU(14, sx),
+                        paddingVertical: csU(12, sx),
+                        fontSize: csU(14, sx),
+                        lineHeight: csU(20, sx),
+                      },
+                    ]}
                     value={aliasDrafts[storeId] || ""}
                     onChangeText={(value) =>
                       setAliasDrafts((current) => ({
@@ -573,7 +577,7 @@ export default function CoffeeStreakProgramScreen() {
                         [storeId]: value,
                       }))
                     }
-                    placeholder="e.g. Joe's Cafe, JOES #104"
+                    placeholder="e.g. joe's cafe, joes"
                     placeholderTextColor={CS_FIGMA.hint}
                     autoCapitalize="words"
                     multiline
@@ -582,6 +586,13 @@ export default function CoffeeStreakProgramScreen() {
                   <TouchableOpacity
                     style={[
                       styles.aliasSaveBtn,
+                      {
+                        marginTop: csU(14, sx),
+                        height: csU(48, sx),
+                        borderRadius: csU(10, sx),
+                        paddingHorizontal: csU(22, sx),
+                        gap: csU(7, sx),
+                      },
                       (configLoading[storeId] || isApprovalPending) &&
                       styles.aliasSaveBtnDisabled,
                     ]}
@@ -595,7 +606,9 @@ export default function CoffeeStreakProgramScreen() {
                     ) : (
                       <>
                         <CsSaveIcon width={csU(19, sx)} height={csU(15, sx)} />
-                        <Text style={styles.aliasSaveBtnText}>Save</Text>
+                        <Text style={[styles.aliasSaveBtnText, { fontSize: csU(13, sx), letterSpacing: csU(0.5, sx) }]}>
+                          SAVE
+                        </Text>
                       </>
                     )}
                   </TouchableOpacity>
@@ -603,10 +616,6 @@ export default function CoffeeStreakProgramScreen() {
               </View>
             </ProductDetailShadowCard>
           )}
-
-          <Text style={[styles.footerText, { fontSize: csU(11, sx), marginTop: csU(12, sx) }]}>
-            Coffee Streak · FIND
-          </Text>
         </ScrollView>
 
         <View
@@ -624,7 +633,7 @@ export default function CoffeeStreakProgramScreen() {
               styles.bottomActionSecondary,
               {
                 borderRadius: csU(10, sx),
-                minHeight: csU(55, sx),
+                height: csU(55, sx),
                 borderColor: CS_FIGMA.fieldBorder,
               },
               isApprovalPending && styles.actionDisabled,
@@ -632,13 +641,17 @@ export default function CoffeeStreakProgramScreen() {
             ]}
             onPress={() => navigateHistory("active")}
           >
-            <CsBottomActivityIcon width={csU(20, sx)} height={csU(20, sx)} />
-            <Text style={[shared.secondaryCtaLabel, { fontSize: csU(16, sx) }]}>Activity</Text>
+            <Text style={[shared.secondaryCtaLabel, { fontSize: csU(16, sx), letterSpacing: csU(1, sx) }]}>
+              Activity
+            </Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [
               styles.bottomActionPrimaryWrap,
-              { borderRadius: csU(10, sx), minHeight: csU(55, sx) },
+              {
+                borderRadius: csU(10, sx),
+                height: csU(55, sx),
+              },
               isApprovalPending && styles.actionDisabled,
               pressed && !isApprovalPending ? { opacity: 0.92 } : null,
             ]}
@@ -648,11 +661,10 @@ export default function CoffeeStreakProgramScreen() {
                 : navigation.navigate("StreakRewardScanner")
             }
           >
-            <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
-            <View style={styles.bottomActionPrimary}>
-              <CsBottomScanIcon width={csU(20, sx)} height={csU(20, sx)} />
-              <Text style={[shared.ctaLabel, { fontSize: csU(16, sx) }]}>Scan reward</Text>
-            </View>
+            <FigmaPrimaryButtonFill fromLeft style={StyleSheet.absoluteFillObject} />
+            <Text style={[shared.ctaLabel, { fontSize: csU(16, sx), letterSpacing: csU(1, sx) }]}>
+              Scan reward
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -726,12 +738,37 @@ const styles = StyleSheet.create({
   programCardSurface: {
     backgroundColor: "#FFFFFF",
   },
-  programCardSurfaceActive: {
-    backgroundColor: CS_FIGMA.programActiveBg,
-    borderColor: CS_FIGMA.programActiveBorder,
-  },
   howItWorksCardSurface: {
     backgroundColor: "#FFFFFF",
+  },
+  receiptNamesCardSurface: {
+    backgroundColor: "#FFFFFF",
+  },
+  receiptNamesHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  receiptNamesHeaderMain: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    minWidth: 0,
+  },
+  receiptNamesTitleBlock: {
+    flex: 1,
+    minWidth: 0,
+  },
+  receiptNamesBadgeWrap: {
+    flexShrink: 0,
+  },
+  receiptNamesTitle: {
+    fontFamily: "Parkinsans_600SemiBold",
+    color: CS_FIGMA.primaryText,
+  },
+  receiptNamesSubtext: {
+    fontFamily: "Parkinsans_400Regular",
+    color: CS_FIGMA.hint,
   },
   programCardTop: {
     flexDirection: "row",
@@ -793,11 +830,6 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 14,
   },
-  receiptNamesCard: {
-    paddingHorizontal: 16,
-    paddingTop: 18,
-    paddingBottom: 16,
-  },
   howItWorksHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -824,7 +856,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
     fontFamily: "Parkinsans_400Regular",
     fontSize: 12,
-    color: CS_FIGMA.hint,
+    color: CS_FIGMA.primaryText,
   },
   howItWorksExpanded: {
     paddingHorizontal: 16,
@@ -872,30 +904,17 @@ const styles = StyleSheet.create({
   howStepDesc: {
     fontFamily: "Parkinsans_400Regular",
     fontSize: 13,
-    color: CS_FIGMA.hint,
+    color: CS_FIGMA.primaryText,
     lineHeight: 18,
   },
 
-  aliasConfiguredBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: CS_FIGMA.configuredBadgeBg,
-    borderWidth: 1,
-    borderColor: CS_FIGMA.configuredBadgeBorder,
-  },
-  aliasConfiguredText: {
-    fontFamily: "Parkinsans_600SemiBold",
-    color: CS_FIGMA.liveText,
-    textTransform: "capitalize",
-  },
   aliasContent: {
     paddingTop: 12,
   },
   aliasHint: {
     fontFamily: "Parkinsans_400Regular",
     fontSize: 12,
-    color: CS_FIGMA.hint,
+    color: CS_FIGMA.primaryText,
     lineHeight: 17,
     marginBottom: 12,
   },
@@ -928,7 +947,7 @@ const styles = StyleSheet.create({
     opacity: 0.65,
   },
   aliasSaveBtnText: {
-    fontFamily: "Parkinsans_600SemiBold",
+    fontFamily: "Parkinsans_500Medium",
     color: "#FFFFFF",
     fontSize: 13,
     textTransform: "uppercase",
@@ -948,23 +967,14 @@ const styles = StyleSheet.create({
   bottomActionPrimaryWrap: {
     flex: 1,
     overflow: "hidden",
-  },
-  bottomActionPrimary: {
-    flex: 1,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingVertical: 14,
   },
   bottomActionSecondary: {
     flex: 1,
-    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
     backgroundColor: "#FFFFFF",
-    paddingVertical: 12,
     borderWidth: 1,
   },
   actionDisabled: {

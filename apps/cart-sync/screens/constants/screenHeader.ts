@@ -125,19 +125,24 @@ export const FIGMA_SUPPORT_CHAT_HEADER_NAME_SIZE_PT = FIGMA_CART_HEADER_SUBTITLE
 export const FIGMA_SUPPORT_CHAT_HEADER_NAME_LINE_PT = FIGMA_CART_HEADER_SUBTITLE_LINE_PT;
 
 /**
- * Coffee Streak Program (101:13435): tall band with Active / Rewards / Scans Today tiles under subtitle.
+ * Coffee Streak Program (101:13435): locked chrome + 120×113.164 stat tiles under subtitle.
+ * Band height is bottom-anchored like Purchase History — extra grows downward so back/title
+ * stay at FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT (~12.93pt from band top).
  */
-export const FIGMA_COFFEE_STREAK_HEADER_BAND_PT =
-  FIGMA_CHECKOUT_SUMMARY_HEADER_BAND_PT + (113.164 - 90);
-const FIGMA_COFFEE_STREAK_STATS_TOP_PT = FIGMA_CHECKOUT_SUMMARY_STATS_TOP_PT;
+export const FIGMA_COFFEE_STREAK_STATS_TOP_PT =
+  FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT +
+  FIGMA_CART_HEADER_BACK_ROW_H_PT +
+  FIGMA_CART_HEADER_CHROME_STACK_PT +
+  FIGMA_CART_HEADER_STATS_AFTER_TITLE_GAP_PT;
 export const FIGMA_COFFEE_STREAK_STAT_CARD_H_PT = 113.164;
+/** Full green band height in the same pt space as HEADER_BAND_PT (152). */
+export const FIGMA_COFFEE_STREAK_HEADER_BAND_PT =
+  FIGMA_COFFEE_STREAK_STATS_TOP_PT +
+  FIGMA_COFFEE_STREAK_STAT_CARD_H_PT +
+  FIGMA_CART_HEADER_BOTTOM_PAD_PT;
+/** Extra band height passed to AppScreenHeader — do not multiply by HEADER_BAND_SCALE again. */
 export const FIGMA_COFFEE_STREAK_HEADER_EXTRA_BAND_PT =
-  FIGMA_COFFEE_STREAK_HEADER_BAND_PT * HEADER_BAND_SCALE - HEADER_BAND_PT;
-export const FIGMA_COFFEE_STREAK_HEADER_BOTTOM_GAP_PT =
-  (FIGMA_COFFEE_STREAK_HEADER_BAND_PT -
-    FIGMA_COFFEE_STREAK_STATS_TOP_PT -
-    FIGMA_COFFEE_STREAK_STAT_CARD_H_PT) *
-  HEADER_BAND_SCALE;
+  FIGMA_COFFEE_STREAK_HEADER_BAND_PT - HEADER_BAND_PT;
 
 /**
  * Margin & Profit modal — title + subtitle only (no search).

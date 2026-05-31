@@ -17,6 +17,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
+import {
+  formatProductCardSkuLabel,
+  formatProductCardSubtitle,
+  PRODUCT_CARD_SKU_LINES,
+  PRODUCT_CARD_SUBTITLE_LINES,
+  PRODUCT_CARD_TITLE_LINES,
+} from '../../utils/productCardText';
 import { FIGMA_PRIMARY_BTN_GRADIENT } from '../../constants/figmaPrimaryButtonGradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -220,7 +227,14 @@ export default function SelfCartView({
   }, [onEndReached]);
 
   const renderListRow = useCallback(
-    ({ item: row, index }: { item: SelfCartProductRow; index: number }) => (
+    ({ item: row, index }: { item: SelfCartProductRow; index: number }) => {
+      const subtitle = formatProductCardSubtitle({
+        category: row.category,
+        sizeOrVariant: row.sizeOrVariant,
+      });
+      const skuLabel = formatProductCardSkuLabel(row.sku);
+
+      return (
       <Pressable
         onPress={() => {
           if (!row.outOfStock) onAddToCart(row.id);
@@ -264,40 +278,32 @@ export default function SelfCartView({
               <ProductFallbackIcon width={u(46.685, sx)} height={u(46.685, sx)} />
             )}
           </View>
-          <View style={[styles.cardTextCol, { marginLeft: u(10, sx), marginRight: u(8, sx) }]}>
+          <View style={[styles.cardTextCol, { marginLeft: u(10, sx), marginRight: u(8, sx), minWidth: 0 }]}>
             <Text
               style={[styles.productTitle, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}
-              numberOfLines={2}
+              numberOfLines={PRODUCT_CARD_TITLE_LINES}
+              ellipsizeMode="tail"
             >
               {row.title}
             </Text>
-            <View style={[styles.metaRow, { marginTop: u(6, sx) }]}>
-              {row.category ? (
-                <>
-                  <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>{row.category}</Text>
-                  {(row.sizeOrVariant || row.sku) && (
-                    <Image
-                      source={ASSETS.dotSep}
-                      style={[styles.metaDot, { marginHorizontal: u(6, sx) }]}
-                      resizeMode="contain"
-                    />
-                  )}
-                </>
-              ) : null}
-              {row.sizeOrVariant ? (
-                <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>{row.sizeOrVariant}</Text>
-              ) : null}
-              {row.sku ? (
-                <>
-                  <Image
-                    source={ASSETS.dotSep}
-                    style={[styles.metaDot, { marginHorizontal: u(6, sx) }]}
-                    resizeMode="contain"
-                  />
-                  <Text style={[styles.metaText, { fontSize: u(12, sx) }]}>SKU: {row.sku}</Text>
-                </>
-              ) : null}
-            </View>
+            {subtitle ? (
+              <Text
+                style={[styles.metaText, { fontSize: u(12, sx), lineHeight: u(16, sx), marginTop: u(4, sx) }]}
+                numberOfLines={PRODUCT_CARD_SUBTITLE_LINES}
+                ellipsizeMode="tail"
+              >
+                {subtitle}
+              </Text>
+            ) : null}
+            {skuLabel ? (
+              <Text
+                style={[styles.metaText, { fontSize: u(11, sx), lineHeight: u(15, sx), marginTop: u(2, sx), color: C.muted }]}
+                numberOfLines={PRODUCT_CARD_SKU_LINES}
+                ellipsizeMode="tail"
+              >
+                {skuLabel}
+              </Text>
+            ) : null}
           </View>
           <View
             style={[
@@ -306,6 +312,7 @@ export default function SelfCartView({
                 width: u(90, sx),
                 height: u(35, sx),
                 borderRadius: u(6, sx),
+                alignSelf: 'center',
               },
             ]}
           >
@@ -334,7 +341,8 @@ export default function SelfCartView({
           </View>
         </View>
       </Pressable>
-    ),
+      );
+    },
     [cardBorderColor, contentW, onAddToCart, onUpdateQuantity, products.length, sx],
   );
 
@@ -420,7 +428,7 @@ export default function SelfCartView({
                 {statusLabel}
               </Text>
             </View>
-            <View style={{ marginTop: u(10, sx) }}>
+            <View style={{ marginTop: u(10, sx), minWidth: 0 }}>
               <Text
                 style={{
                   fontFamily: 'Parkinsans_500Medium',
@@ -429,7 +437,8 @@ export default function SelfCartView({
                   color: C.primaryText,
                   textTransform: 'capitalize',
                 }}
-                numberOfLines={1}
+                numberOfLines={PRODUCT_CARD_TITLE_LINES}
+                ellipsizeMode="tail"
               >
                 {row.title}
               </Text>
@@ -440,11 +449,12 @@ export default function SelfCartView({
                   lineHeight: u(18, sx),
                   color: C.bodyText,
                   textTransform: 'capitalize',
+                  marginTop: u(4, sx),
                 }}
-                numberOfLines={1}
+                numberOfLines={PRODUCT_CARD_SUBTITLE_LINES}
+                ellipsizeMode="tail"
               >
-                {row.category ?? 'Uncategorized'}
-                {row.sizeOrVariant ? ` • ${row.sizeOrVariant}` : ''}
+                {formatProductCardSubtitle({ category: row.category ?? 'Uncategorized', sizeOrVariant: row.sizeOrVariant })}
               </Text>
             </View>
           </View>
@@ -953,7 +963,7 @@ const styles = StyleSheet.create({
   },
   cardRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   thumbWrap: {
     borderWidth: 1,
@@ -964,6 +974,7 @@ const styles = StyleSheet.create({
   },
   cardTextCol: {
     flex: 1,
+    minWidth: 0,
     justifyContent: 'center',
   },
   productTitle: {

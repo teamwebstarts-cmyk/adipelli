@@ -234,7 +234,13 @@ export default function AddNewProductsScreen({
   const [flowStep, setFlowStep] = useState<FlowStep>(1);
   const [fieldErrors, setFieldErrors] = useState<AddProductFieldErrors>({});
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const categoryInputRef = useRef<TextInput>(null);
   const scrollRef = useRef<ScrollView>(null);
+
+  const openCategoryDropdown = useCallback(() => {
+    setIsCategoryDropdownOpen(true);
+    categoryInputRef.current?.focus();
+  }, []);
   const progressFillW =
     flowStep === 1 ? u(107, sx) : flowStep === 2 ? u(214, sx) : flowStep === 3 ? u(321, sx) : screenW;
 
@@ -384,21 +390,30 @@ export default function AddNewProductsScreen({
                 </View>
                 <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX, zIndex: 20 }}>
                   <FieldLabel sx={sx} text="Category" />
-                  <View style={[styles.selectShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.category)) }, fieldShadow()]}>
+                  <Pressable
+                    onPress={openCategoryDropdown}
+                    style={[styles.selectShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.category)) }, fieldShadow()]}
+                    accessibilityRole="button"
+                    accessibilityLabel="Select category"
+                  >
                     <TextInput
+                      ref={categoryInputRef}
                       value={formData.category}
                       onChangeText={(v) => {
                         handleFieldUpdate('category', v);
                         if (!isCategoryDropdownOpen) setIsCategoryDropdownOpen(true);
                       }}
                       onFocus={() => setIsCategoryDropdownOpen(true)}
+                      onPressIn={() => {
+                        if (!isCategoryDropdownOpen) setIsCategoryDropdownOpen(true);
+                      }}
                       onBlur={() => setTimeout(() => setIsCategoryDropdownOpen(false), 200)}
                       placeholder="select category"
                       placeholderTextColor={C.placeholder}
-                      style={[styles.selectInput, { fontSize: u(16, sx), flex: 1 }]}
+                      style={[styles.selectInput, { fontSize: u(16, sx), flex: 1, height: '100%' }]}
                     />
-                    <Ionicons name="chevron-down" size={Math.round(u(18, sx))} color="#8a8a8a" />
-                  </View>
+                    <Ionicons name="chevron-down" size={Math.round(u(18, sx))} color="#8a8a8a" pointerEvents="none" />
+                  </Pressable>
                   {isCategoryDropdownOpen && (availableCategoryOptions.length > 0 || showCreateCategoryOption) && (
                     <View style={styles.dropdownPanel}>
                       <ScrollView

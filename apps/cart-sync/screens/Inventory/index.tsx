@@ -129,6 +129,13 @@ import {
   InvSearchIcon,
 } from './inventorySvgAssets';
 import ProductFallbackIcon from '../../assets/images/inventory/product-fallback.svg';
+import {
+  formatProductCardSkuLabel,
+  formatProductCardSubtitle,
+  PRODUCT_CARD_SKU_LINES,
+  PRODUCT_CARD_SUBTITLE_LINES,
+  PRODUCT_CARD_TITLE_LINES,
+} from '../../utils/productCardText';
 import { InventoryProductCardActionRow } from './InventoryProductCardActionRow';
 import { invListCardSurfaceStyle, invListU } from './inventoryListCardShared';
 import {
@@ -3166,7 +3173,7 @@ const InventoryManagement = () => {
                             </Text>
                           </View>
 
-                          <View style={{ marginTop: invU(10, invSx) }}>
+                          <View style={{ marginTop: invU(10, invSx), minWidth: 0 }}>
                             <Text
                               style={{
                                 fontFamily: 'Parkinsans_500Medium',
@@ -3175,7 +3182,8 @@ const InventoryManagement = () => {
                                 color: INV.primaryText,
                                 textTransform: 'capitalize',
                               }}
-                              numberOfLines={1}
+                              numberOfLines={PRODUCT_CARD_TITLE_LINES}
+                              ellipsizeMode="tail"
                             >
                               {formatProductName(product)}
                             </Text>
@@ -3186,11 +3194,15 @@ const InventoryManagement = () => {
                                 lineHeight: invU(18, invSx),
                                 color: INV.bodyText,
                                 textTransform: 'capitalize',
+                                marginTop: invU(4, invSx),
                               }}
-                              numberOfLines={1}
+                              numberOfLines={PRODUCT_CARD_SUBTITLE_LINES}
+                              ellipsizeMode="tail"
                             >
-                              {product.category.replace(/_/g, ' ')}
-                              {product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}
+                              {formatProductCardSubtitle({
+                                category: product.category,
+                                sizeOrVariant: product.sizeOrVariant,
+                              })}
                             </Text>
                           </View>
                         </View>
@@ -3312,24 +3324,31 @@ const InventoryManagement = () => {
                                 color: INV.primaryText,
                                 textTransform: 'capitalize',
                               }}
-                              numberOfLines={2}
+                              numberOfLines={PRODUCT_CARD_TITLE_LINES}
+                              ellipsizeMode="tail"
                             >
                               {formatProductName(product)}
                             </Text>
-                            <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: invU(4, invSx) }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: invU(4, invSx), minWidth: 0 }}>
                               <Text
                                 style={{
+                                  flex: 1,
+                                  minWidth: 0,
                                   fontFamily: 'Parkinsans_400Regular',
                                   fontSize: invU(12, invSx),
-                                  lineHeight: invU(20, invSx),
+                                  lineHeight: invU(16, invSx),
                                   color: INV.bodyText,
                                   textTransform: 'capitalize',
                                 }}
+                                numberOfLines={PRODUCT_CARD_SUBTITLE_LINES}
+                                ellipsizeMode="tail"
                               >
-                                {product.category.replace(/_/g, ' ')}
-                                {product.sizeOrVariant ? ` • ${product.sizeOrVariant}` : ''}
+                                {formatProductCardSubtitle({
+                                  category: product.category,
+                                  sizeOrVariant: product.sizeOrVariant,
+                                })}
                               </Text>
-                              <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: invU(6, invSx) }}>
+                              <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 0, marginLeft: invU(6, invSx) }}>
                                 {product.status === 'Out of Stock' ? (
                                   <View
                                     style={{

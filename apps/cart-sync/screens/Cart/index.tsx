@@ -43,6 +43,13 @@ import {
   normalizeProductFindResponse,
   resolveCategoryForProductQuery,
 } from './categoryFilterUtils';
+import {
+  formatProductCardSkuLabel,
+  formatProductCardSubtitle,
+  PRODUCT_CARD_SKU_LINES,
+  PRODUCT_CARD_SUBTITLE_LINES,
+  PRODUCT_CARD_TITLE_LINES,
+} from '../../utils/productCardText';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -127,21 +134,20 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
         )}
       </View>
       <View style={styles.productInfo}>
-        <Text style={styles.productName} numberOfLines={2}>{formatProductName(item)}</Text>
-        <View style={styles.productMetaRow}>
-          <Text style={styles.productCategory} numberOfLines={1}>
-            {item.category || 'Uncategorized'}
+        <Text style={styles.productName} numberOfLines={PRODUCT_CARD_TITLE_LINES} ellipsizeMode="tail">
+          {formatProductName(item)}
+        </Text>
+        <Text style={styles.productCategory} numberOfLines={PRODUCT_CARD_SUBTITLE_LINES} ellipsizeMode="tail">
+          {formatProductCardSubtitle({
+            category: item.category || 'Uncategorized',
+            sizeOrVariant: item.sizeOrVariant,
+          })}
+        </Text>
+        {formatProductCardSkuLabel(item.sku || item.upc) ? (
+          <Text style={styles.productSku} numberOfLines={PRODUCT_CARD_SKU_LINES} ellipsizeMode="tail">
+            {formatProductCardSkuLabel(item.sku || item.upc)}
           </Text>
-          {(item.sku || item.upc) && (
-            <Text style={styles.productSku} numberOfLines={1}>
-              {item.sku && `• SKU: ${item.sku} `}
-              {item.upc && `• UPC: ${item.upc}`}
-            </Text>
-          )}
-        </View>
-        {item.sizeOrVariant && (
-          <Text style={styles.productVariant} numberOfLines={1}>{item.sizeOrVariant}</Text>
-        )}
+        ) : null}
         <Text style={styles.productPriceGrid}>${priceText}</Text>
         {(isLowStock || item.stock) && !isOutOfStock && (
           <Text style={styles.productStock}>
@@ -175,13 +181,20 @@ const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
       )}
     </View>
     <View style={styles.productInfoList}>
-      <Text style={styles.productNameList} numberOfLines={2}>{formatProductName(item)}</Text>
-      <Text style={styles.productCategoryList} numberOfLines={1}>
-        {item.category || 'Uncategorized'}
-        {item.sizeOrVariant ? ` • ${item.sizeOrVariant}` : ''}
-        {item.sku && ` • SKU: ${item.sku}`}
-        {item.upc && ` • UPC: ${item.upc}`}
+      <Text style={styles.productNameList} numberOfLines={PRODUCT_CARD_TITLE_LINES} ellipsizeMode="tail">
+        {formatProductName(item)}
       </Text>
+      <Text style={styles.productCategoryList} numberOfLines={PRODUCT_CARD_SUBTITLE_LINES} ellipsizeMode="tail">
+        {formatProductCardSubtitle({
+          category: item.category || 'Uncategorized',
+          sizeOrVariant: item.sizeOrVariant,
+        })}
+      </Text>
+      {formatProductCardSkuLabel(item.sku || item.upc) ? (
+        <Text style={styles.productSku} numberOfLines={PRODUCT_CARD_SKU_LINES} ellipsizeMode="tail">
+          {formatProductCardSkuLabel(item.sku || item.upc)}
+        </Text>
+      ) : null}
       {(() => {
         const pn = typeof item.price === 'number' ? item.price : parseFloat(String(item.price ?? 0));
         const display = Number.isFinite(pn) ? pn.toFixed(2) : '0.00';

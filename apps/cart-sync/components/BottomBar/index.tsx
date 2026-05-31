@@ -15,6 +15,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useAuth } from "../../hooks/useAuth";
 import { cartService } from "../../services";
 import { isBottomTabBarVisible } from "../../screens/constants/bottomNav";
+import { canAccessTabRoute, MANAGE_STORE_TAB } from "../../utils/storeAccessNavigation";
 import {
   styles,
   BAR_HEIGHT,
@@ -92,7 +93,7 @@ const BottomBar = ({ state, navigation }: BottomTabBarProps) => {
     TAB_IDS.reduce((acc, id) => ({ ...acc, [id]: new Animated.Value(1) }), {} as Record<TabId, Animated.Value>)
   ).current;
 
-  const { user, store } = useAuth();
+  const { user, store, isAuthReady } = useAuth();
   const userStoreRef = useRef<{ userId?: string; storeId?: string }>({});
   const currentRoute = state.routes[state.index]?.name;
 
@@ -188,6 +189,12 @@ const BottomBar = ({ state, navigation }: BottomTabBarProps) => {
 
   // ── Tab press — smooth, no-bounce animation on the pressed tab only ───────
   const handlePress = useCallback((tabId: TabId) => {
+    if (isAuthReady && !canAccessTabRoute(tabId, store, { authReady: true })) {
+      setActiveTab(MANAGE_STORE_TAB);
+      (navigation as any).navigate(MANAGE_STORE_TAB);
+      return;
+    }
+
     const isActive = state.routes[state.index]?.name === tabId;
     setActiveTab(tabId);
 
@@ -209,7 +216,7 @@ const BottomBar = ({ state, navigation }: BottomTabBarProps) => {
     // Animate ONLY the pressed tab — gentle scale in → smooth ease out
     const anim = scaleAnims[tabId];
     Animated.sequence([pressIn(anim), pressOut(anim)]).start();
-  }, [state.index, navigation, scaleAnims]);
+  }, [state.index, navigation, scaleAnims, isAuthReady, store?._id, store?.verified, store]);
 
   if (!isBottomTabBarVisible(currentRoute)) return null;
 

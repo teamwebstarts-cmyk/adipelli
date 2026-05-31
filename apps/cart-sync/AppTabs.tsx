@@ -1,7 +1,10 @@
 import React, { useEffect, useRef } from "react";
+import { View, StyleSheet } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { CommonActions, useNavigation } from "@react-navigation/native";
 import { useAuth } from "./hooks/useAuth";
 import { runPrefetch } from "./utils/prefetch";
+import { canAccessTabRoute, resolvePostLoginTab } from "./utils/storeAccessNavigation";
 
 import HomeScreen from "./screens/Dashboard";
 import InventoryScreen from "./screens/Inventory";
@@ -15,19 +18,43 @@ import BottomBar from "./components/BottomBar";
 const Tab = createBottomTabNavigator();
 
 export default function AppTabs() {
-  const { user, store } = useAuth();
+  const { user, store, isAuthReady } = useAuth();
+  const navigation = useNavigation<any>();
   const hasPrefetchedRef = useRef(false);
+  const initialTab = isAuthReady
+    ? resolvePostLoginTab(store, { authReady: true })
+    : "store-setup";
 
   // Prefetch Cart + Inventory when store is available (non-blocking; tabs render immediately)
   useEffect(() => {
-    if (!user?._id || !store?._id || hasPrefetchedRef.current) return;
+    if (!user?._id || !store?._id || !store.verified || hasPrefetchedRef.current) return;
     hasPrefetchedRef.current = true;
     runPrefetch(store._id, user._id, user.role);
-  }, [user?._id, store?._id, user?.role]);
+  }, [user?._id, store?._id, store?.verified, user?.role]);
+
+  useEffect(() => {
+    if (!isAuthReady || !user) return;
+
+    const state = navigation.getState();
+    const currentTab = state?.routes?.[state.index ?? 0]?.name;
+    if (currentTab && !canAccessTabRoute(currentTab, store, { authReady: true })) {
+      const targetTab = resolvePostLoginTab(store, { authReady: true });
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{ name: targetTab }],
+        }),
+      );
+    }
+  }, [isAuthReady, user?._id, store?._id, store?.verified, navigation, store]);
+
+  if (!isAuthReady) {
+    return <View style={styles.authGate} />;
+  }
 
   return (
     <Tab.Navigator
-      initialRouteName="home"
+      initialRouteName={initialTab}
       {...({ lazy: false } as any)}
       screenOptions={{
         headerShown: false,
@@ -61,3 +88,10 @@ export default function AppTabs() {
     </Tab.Navigator>
   );
 }
+
+const styles = StyleSheet.create({
+  authGate: {
+    flex: 1,
+    backgroundColor: "#083b30",
+  },
+});

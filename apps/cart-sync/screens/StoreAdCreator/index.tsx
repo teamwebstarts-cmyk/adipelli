@@ -19,7 +19,7 @@ import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Calendar } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { pickImage, PickedFile } from "../../utils/imagePickerHelper";
+import { pickPhotoForStore, validateFileSize, PickedFile } from "../../utils/imagePickerHelper";
 import { adCampaignService, uploadService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
 import { IAdCampaign } from "@adipeli/shared-types/src/adCampaign";
@@ -296,8 +296,9 @@ export default function StoreAdCreatorScreen() {
       Alert.alert(approvalTitle, approvalMessage);
       return;
     }
-    const file = await pickImage();
+    const file = await pickPhotoForStore();
     if (!file) return;
+    if (!validateFileSize(file, 5)) return;
     setPickedFile(file);
     setUploadedImageUrl(null);
     setIsBusy(true);

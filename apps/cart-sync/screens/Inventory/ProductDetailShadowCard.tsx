@@ -16,6 +16,12 @@ const cardInner = StyleSheet.create({
     borderColor: '#efefef',
     overflow: 'hidden',
   },
+  blockSurface: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: 'rgba(8,59,48,0.16)',
+    overflow: 'hidden',
+  },
 });
 
 type ShadowCardProps = {
@@ -56,7 +62,7 @@ export function ProductDetailShadowCard({
             },
           ]}
         />
-        <View style={[cardInner.surface, { borderRadius: radius, zIndex: 1 }, surfaceStyle]}>{children}</View>
+        <View style={[cardInner.blockSurface, { borderRadius: radius, zIndex: 1 }, surfaceStyle]}>{children}</View>
       </View>
     );
   }

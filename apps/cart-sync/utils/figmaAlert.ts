@@ -11,6 +11,8 @@ export type FigmaAlertConfig = {
   message: string;
   type: 'success' | 'error' | 'warning' | 'info';
   buttons?: FigmaAlertButton[];
+  /** Called when the sheet is dismissed without a primary action (backdrop / back). */
+  onDismiss?: () => void;
 };
 
 type ShowFigmaAlertFn = (config: FigmaAlertConfig) => void;
@@ -70,8 +72,10 @@ function alert(title: string, message?: string, buttons?: AlertButton[], options
   };
 
   if (showFigmaAlert) {
-    showFigmaAlert(config);
-    options?.onDismiss?.();
+    showFigmaAlert({
+      ...config,
+      onDismiss: options?.onDismiss,
+    });
     return;
   }
 

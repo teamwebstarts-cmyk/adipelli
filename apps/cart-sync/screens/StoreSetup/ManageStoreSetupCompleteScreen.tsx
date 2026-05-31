@@ -167,6 +167,7 @@ export default function ManageStoreSetupCompleteScreen({
           title="Manage Store"
           subtitle="Stay Update with alerts"
           onBack={onBack}
+          hideBack={!verified}
           headerBgSource={ASSETS.headerBg}
           backChevronSource={ASSETS.backChevronFigma}
         />

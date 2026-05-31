@@ -49,6 +49,7 @@ import {
   PRODUCT_CARD_SKU_LINES,
   PRODUCT_CARD_SUBTITLE_LINES,
   PRODUCT_CARD_TITLE_LINES,
+  formatSafeNumericValue,
 } from '../../utils/productCardText';
 
 const STATUSBAR_HEIGHT = Platform.OS === 'ios' ? 44 : StatusBar.currentHeight || 0;
@@ -96,7 +97,7 @@ const ProductCardGrid = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
   const isOutOfStock = item.status === 'out_of_stock' || item.stock === 0;
   const isLowStock = item.stock && item.stock > 0 && item.stock <= 10;
   const priceNumber = typeof item.price === 'number' ? item.price : parseFloat(String(item.price ?? 0));
-  const priceText = Number.isFinite(priceNumber) ? priceNumber.toFixed(2) : '0.00';
+  const priceText = formatSafeNumericValue(priceNumber);
 
   const handlePress = useCallback(() => {
     if (isOutOfStock) return;
@@ -197,7 +198,7 @@ const ProductCardList = memo(({ item, isInCart, onAddToCart }: { item: any; isIn
       ) : null}
       {(() => {
         const pn = typeof item.price === 'number' ? item.price : parseFloat(String(item.price ?? 0));
-        const display = Number.isFinite(pn) ? pn.toFixed(2) : '0.00';
+        const display = formatSafeNumericValue(pn);
         return <Text style={styles.productPriceList}>${display}</Text>;
       })()}
     </View>

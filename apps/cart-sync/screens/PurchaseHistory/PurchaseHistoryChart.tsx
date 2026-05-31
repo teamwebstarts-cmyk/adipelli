@@ -76,7 +76,7 @@ interface PurchaseHistoryChartProps {
 
 const MONTH_NAMES_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function formatChartDate(date: Date) {
-  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  return date.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 function getPurchaseAmount(purchase: IPurchase): number {
@@ -87,7 +87,14 @@ function getPurchaseAmount(purchase: IPurchase): number {
 }
 
 function formatCurrency(amount: number): string {
-  return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (amount === undefined || amount === null || !Number.isFinite(amount)) return '$0.00';
+  let numericAmount = Number(amount);
+  let hasPlus = false;
+  if (Math.abs(numericAmount) > 999999.99) {
+    return '$999,999.9+';
+  }
+  const formatted = numericAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `$${formatted}`;
 }
 
 const FIGMA_HEADER = '#083b30';
@@ -336,9 +343,9 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
             style={[styles.dateRangeField, activitySheet && styles.dateRangeFieldSheet]}
             onPress={() => openChartDatePicker('start')}
           >
-            <Text style={[styles.dateRangeLabel, activitySheet && styles.dateRangeLabelSheet]}>FROM</Text>
-            <View style={styles.dateRangeValueRow}>
-              <Text style={[styles.dateRangeText, activitySheet && styles.dateRangeTextSheet]}>
+            <View style={styles.dateRangeTextContainer}>
+              <Text style={[styles.dateRangeLabel, activitySheet && styles.dateRangeLabelSheet]}>FROM</Text>
+              <Text style={[styles.dateRangeText, activitySheet && styles.dateRangeTextSheet]} numberOfLines={1} ellipsizeMode="tail">
                 {formatChartDate(chartStart)}
               </Text>
             </View>
@@ -351,9 +358,9 @@ export const PurchaseHistoryChart: React.FC<PurchaseHistoryChartProps> = ({ purc
             style={[styles.dateRangeField, activitySheet && styles.dateRangeFieldSheet]}
             onPress={() => openChartDatePicker('end')}
           >
-            <Text style={[styles.dateRangeLabel, activitySheet && styles.dateRangeLabelSheet]}>TO</Text>
-            <View style={styles.dateRangeValueRow}>
-              <Text style={[styles.dateRangeText, activitySheet && styles.dateRangeTextSheet]}>
+            <View style={styles.dateRangeTextContainer}>
+              <Text style={[styles.dateRangeLabel, activitySheet && styles.dateRangeLabelSheet]}>TO</Text>
+              <Text style={[styles.dateRangeText, activitySheet && styles.dateRangeTextSheet]} numberOfLines={1} ellipsizeMode="tail">
                 {formatChartDate(chartEnd)}
               </Text>
             </View>
@@ -704,8 +711,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     gap: 6,
   },
-  dateRangeValueRow: {
+  dateRangeTextContainer: {
     flex: 1,
+    flexDirection: 'column',
+    justifyContent: 'center',
   },
   dateRangeLabel: {
     fontSize: 9,
@@ -718,7 +727,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: '#111827',
-    marginTop: 1,
+    marginTop: 2,
   },
   dateRangeSep: {
     paddingHorizontal: 2,

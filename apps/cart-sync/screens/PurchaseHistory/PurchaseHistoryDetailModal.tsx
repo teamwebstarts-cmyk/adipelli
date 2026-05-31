@@ -22,7 +22,7 @@ import {
   MODAL_SHEET_MAX_WIDTH_PT,
 } from '../constants/modalSheetLayout';
 import DownloadIcon from '../../assets/images/purchase-history/download.svg';
-import ActivityIcon from '../../assets/images/purchase-history/activity-icon.svg';
+import DetailIcon from '../../assets/images/purchase-history/purchase-detail-icon.svg';
 
 /** Same Figma width token as PurchaseHistoryActivityModal */
 const FIGMA_W = 428;
@@ -71,18 +71,24 @@ function formatPaymentLabel(payment: string | undefined): string {
 function formatDate(dateString: Date | undefined) {
   if (!dateString) return 'N/A';
   const date = new Date(dateString);
-  return date.toLocaleDateString('en-IN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+  return date.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' });
 }
 
 function formatTime(dateString: Date | undefined) {
   if (!dateString) return 'N/A';
   const date = new Date(dateString);
-  return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+  return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 }
 
 function formatCurrency(amount: number | undefined) {
-  if (amount === undefined || amount === null) return '$0';
-  return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (amount === undefined || amount === null || !Number.isFinite(amount)) return '$0.00';
+  let numericAmount = Number(amount);
+  let hasPlus = false;
+  if (Math.abs(numericAmount) > 999999.99) {
+    return '$999,999.9+';
+  }
+  const formatted = numericAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `$${formatted}`;
 }
 
 function getPurchaseTotalAmount(purchase: IPurchase | null | undefined): number {
@@ -193,7 +199,7 @@ export function PurchaseHistoryDetailModal({
                     },
                   ]}
                 >
-                  <ActivityIcon width={u(28, sx)} height={u(27, sx)} />
+                  <DetailIcon width={u(28, sx)} height={u(27, sx)} />
                 </View>
                 <View style={{ flex: 1, marginLeft: u(12, sx), minWidth: 0, flexDirection: 'row', alignItems: 'flex-start' }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
@@ -203,7 +209,7 @@ export function PurchaseHistoryDetailModal({
                     >
                       Purchase Details
                     </Text>
-                    <Text style={[styles.subtitle, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(2, sx) }]} numberOfLines={2}>
+                    <Text style={[styles.subtitle, { fontSize: u(14, sx), lineHeight: u(20, sx), marginTop: u(2, sx) }]} numberOfLines={1} ellipsizeMode="tail">
                       {supplierLabel}
                     </Text>
                   </View>
@@ -360,19 +366,19 @@ export function PurchaseHistoryDetailModal({
                           )}
                         </View>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={{ fontFamily: 'Parkinsans_600SemiBold', fontSize: u(14, sx), color: M.title }} numberOfLines={2}>
+                          <Text style={{ fontFamily: 'Parkinsans_600SemiBold', fontSize: u(14, sx), color: M.title }} numberOfLines={1} ellipsizeMode="tail">
                             {line.snapshot?.name || 'Product'}
                           </Text>
                           <Text style={{ fontFamily: 'Parkinsans_400Regular', fontSize: u(12, sx), color: M.stats, marginTop: u(4, sx) }}>
                             Quantity: {line.qty || 0}
                           </Text>
                           {line.snapshot?.sku ? (
-                            <Text style={{ fontFamily: 'Parkinsans_400Regular', fontSize: u(11, sx), color: M.muted, marginTop: u(2, sx) }}>
+                            <Text style={{ fontFamily: 'Parkinsans_400Regular', fontSize: u(11, sx), color: M.muted, marginTop: u(2, sx) }} numberOfLines={1} ellipsizeMode="tail">
                               SKU: {line.snapshot.sku}
                             </Text>
                           ) : null}
                           {upcValue ? (
-                            <Text style={{ fontFamily: 'Parkinsans_400Regular', fontSize: u(11, sx), color: M.muted, marginTop: u(2, sx) }}>
+                            <Text style={{ fontFamily: 'Parkinsans_400Regular', fontSize: u(11, sx), color: M.muted, marginTop: u(2, sx) }} numberOfLines={1} ellipsizeMode="tail">
                               UPC: {upcValue}
                             </Text>
                           ) : null}

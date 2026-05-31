@@ -33,6 +33,8 @@ import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import ReorderConfirmModal from './ReorderConfirmModal';
 import PurchaseSavedModal from './PurchaseSavedModal';
 import { FigmaNotificationBellGraphic } from './shopping-cart/FigmaShoppingCartAssets';
+import { PRODUCT_CARD_TITLE_LINES } from '../../utils/productCardText';
+
 
 import AvailableStatIcon from '../../assets/images/shoppin mode/availabe icons.svg';
 import NotAvailableStatIcon from '../../assets/images/shoppin mode/not avaliable.svg';
@@ -326,7 +328,7 @@ function LineCard({
           )}
         </View>
         <View style={[styles.lineTextCol, { marginLeft: u(12, sx) }]}>
-          <Text style={[styles.lineTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={2}>
+          <Text style={[styles.lineTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={PRODUCT_CARD_TITLE_LINES} ellipsizeMode="tail">
             {line.title}
           </Text>
           <View style={[styles.metaRow, { marginTop: u(8, sx), columnGap: u(12, sx) }]}>

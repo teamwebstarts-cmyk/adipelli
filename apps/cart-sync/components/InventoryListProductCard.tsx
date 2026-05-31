@@ -166,7 +166,7 @@ function InventoryListProductCardInner({
 
       <InventoryProductCardActionRow
         sx={sx}
-        stock={product.stock}
+        stock={Number(product.stock) || 0}
         canAdjust={canAdjust}
         canAddToCart={product.status !== 'Out of Stock'}
         onMinus5={onMinus5}

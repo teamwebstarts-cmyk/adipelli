@@ -11,6 +11,7 @@
     "test": "turbo run test",
     "start:mobile-customer": "pnpm --filter mobile-customer dev",
     "start:mobile-owner": "pnpm --filter mobile-owner dev",
+    "start:mobile-auth": "pnpm --filter mobile-auth start",
     "start:web-admin": "pnpm --filter web-admin dev",
     "start:web-warehouse": "pnpm --filter web-warehouse dev",
     "start:web-manufacturer": "pnpm --filter web-manufacturer dev",

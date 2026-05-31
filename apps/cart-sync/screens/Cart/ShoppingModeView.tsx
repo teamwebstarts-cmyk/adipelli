@@ -32,6 +32,8 @@ import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { FigmaNotificationBellGraphic } from './shopping-cart/FigmaShoppingCartAssets';
 import ShoppingModeCollectedIcon from '../../assets/images/shoppin mode/collected icons.svg';
 import ShoppingModeProgressIcon from '../../assets/images/shoppin mode/progress.svg';
+import { formatSafeNumericValue, PRODUCT_CARD_TITLE_LINES } from '../../utils/productCardText';
+
 
 /** Figma 101:6493 — Shopping Mode (428pt); header band matches Shopping Cart 285pt */
 const FIGMA_HEADER_H = FIGMA_SHOP_CART_HEADER_BAND_PT * HEADER_BAND_SCALE;
@@ -454,7 +456,7 @@ export default function ShoppingModeView({
                     )}
                   </View>
                   <View style={[styles.cardTextCol, { marginLeft: u(10, sx) }]}>
-                    <Text style={[styles.cardTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={2}>
+                    <Text style={[styles.cardTitle, { fontSize: u(14, sx), lineHeight: u(20, sx) }]} numberOfLines={PRODUCT_CARD_TITLE_LINES} ellipsizeMode="tail">
                       {line.title}
                     </Text>
                     <View style={[styles.categoryUnitsRow, { marginTop: u(6, sx), columnGap: u(12, sx) }]}>
@@ -575,9 +577,9 @@ export default function ShoppingModeView({
                       </View>
                       <View style={styles.modeBottomVsep} />
                       <View style={styles.modeBottomHalf}>
-                        <Text style={[styles.modePrice, { fontSize: u(18, sx) }]}>
+                        <Text style={[styles.modePrice, { fontSize: u(18, sx) }]} numberOfLines={1} ellipsizeMode="tail">
                           <Text style={styles.modePriceDollar}>$</Text>
-                          {((line.price ?? 0) * line.takenQuantity).toFixed(2)}
+                          {formatSafeNumericValue((line.price ?? 0) * line.takenQuantity)}
                         </Text>
                       </View>
                     </View>

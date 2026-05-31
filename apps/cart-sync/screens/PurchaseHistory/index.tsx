@@ -394,24 +394,30 @@ export default function PurchaseHistory() {
   const formatDate = (dateString: Date | undefined) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-IN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit' });
   };
 
   const formatPurchaseCardDate = (dateString: Date | undefined) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
-    return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    return date.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
   const formatTime = (dateString: Date | undefined) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
-    return date.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
   };
 
   const formatCurrency = (amount: number | undefined) => {
-    if (amount === undefined || amount === null) return '$0';
-    return `$${amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (amount === undefined || amount === null || !Number.isFinite(amount)) return '$0.00';
+    let numericAmount = Number(amount);
+    let hasPlus = false;
+    if (Math.abs(numericAmount) > 999999.99) {
+      return '$999,999.9+';
+    }
+    const formatted = numericAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `$${formatted}`;
   };
 
   const getPurchaseTotalAmount = (purchase: IPurchase | null | undefined): number => {
@@ -434,7 +440,13 @@ export default function PurchaseHistory() {
 
   const pdfMoney = (amount: number | undefined) => {
     const n = amount === undefined || amount === null || !Number.isFinite(amount) ? 0 : amount;
-    return `$${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    let numericAmount = Number(n);
+    let hasPlus = false;
+    if (Math.abs(numericAmount) > 999999.99) {
+      return '$999,999.9+';
+    }
+    const formatted = numericAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `$${formatted}`;
   };
 
   const getPurchasePdfBodyContent = (purchase: IPurchase, supplierLabel: string): string => {
@@ -592,7 +604,7 @@ export default function PurchaseHistory() {
   };
 
   const formatPickerDate = (date: Date) =>
-    date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    date.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
 
   const handleDownloadRangePdf = useCallback(async () => {
     if (purchasesByRange.length === 0) {
@@ -1149,7 +1161,8 @@ export default function PurchaseHistory() {
                         fontSize: phU(14, sx),
                         lineHeight: phU(18, sx),
                       }}
-                      numberOfLines={2}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
                     >
                       {supplierLabel}
                     </Text>
@@ -1242,28 +1255,46 @@ export default function PurchaseHistory() {
                     alignItems: 'center',
                     justifyContent: 'space-between',
                     flexWrap: 'wrap',
-                    rowGap: 8,
-                    columnGap: 8,
+                    rowGap: phU(8, sx),
+                    columnGap: phU(12, sx),
                     marginTop: phU(10, sx),
+                    width: '100%',
                   }}
                 >
-                  <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minWidth: 0 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      rowGap: phU(4, sx),
+                      columnGap: phU(4, sx),
+                      flexShrink: 1,
+                      minWidth: 0,
+                    }}
+                  >
                     <Text style={{ fontFamily: 'Parkinsans_400Regular', color: PH.muted2, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
                       Products:{' '}
                     </Text>
                     <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
                       {itemCount} Items
                     </Text>
-                    <View style={{ width: 1, height: 28, backgroundColor: PH.cardBorder, marginHorizontal: phU(8, sx) }} />
+                    <View style={{ width: 1, height: phU(14, sx), backgroundColor: PH.cardBorder, marginHorizontal: phU(8, sx), alignSelf: 'center' }} />
                     <Text style={{ fontFamily: 'Parkinsans_400Regular', color: PH.muted2, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
                       Total:{' '}
                     </Text>
-                    <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
+                    <Text style={{ fontFamily: 'Parkinsans_600SemiBold', color: PH.primaryText, fontSize: phU(12, sx), textTransform: 'capitalize' }} numberOfLines={1} ellipsizeMode="tail">
                       {formatCurrency(totalAmount)}
                     </Text>
                   </View>
-                  <View style={{ width: 1, height: 28, backgroundColor: PH.cardBorder }} />
-                  <Text style={{ fontFamily: 'Parkinsans_500Medium', color: PH.inStock, fontSize: phU(12, sx), textTransform: 'capitalize' }}>
+                  <Text
+                    style={{
+                      fontFamily: 'Parkinsans_500Medium',
+                      color: PH.inStock,
+                      fontSize: phU(12, sx),
+                      textTransform: 'capitalize',
+                      flexShrink: 0,
+                    }}
+                  >
                     View Details &gt;&gt;
                   </Text>
                 </View>

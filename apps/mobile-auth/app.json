@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Mobile Auth",
+    "slug": "mobile-auth",
+    "scheme": "mobile-auth",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": false,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F172A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.adipelli.authapp"
+    },
+    "android": {
+      "package": "com.adipelli.authapp",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F172A",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.237635410193-mdduolsvg1gaou0gv8or2c430qpe44ca"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bfd2d72b-6b1f-4c94-b7ff-163f04c27a57"
+      }
+    }
+  }
+}

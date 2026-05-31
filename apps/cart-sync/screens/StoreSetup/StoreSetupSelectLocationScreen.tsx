@@ -317,10 +317,10 @@ export default function StoreSetupSelectLocationScreen({
             style={{ width: btnW, height: btnH, borderRadius: u(10, sx), overflow: "hidden", opacity: busy || mapBusy ? 0.7 : 1 }}
           >
             <LinearGradient
-              colors={["#083b30", "#375528", "#ffc508"]}
-              locations={[0, 0.45, 1]}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
+              colors={["#083B30", "#375528", "#FFC508"]}
+              locations={[0, 0.189138, 1]}
+              start={{ x: 31.5982 / 186, y: 45 / 45 }}
+              end={{ x: 332.104 / 186, y: -6.26715 / 45 }}
               style={{
                 width: "100%",
                 height: "100%",
@@ -330,7 +330,7 @@ export default function StoreSetupSelectLocationScreen({
                 paddingHorizontal: u(6, sx),
               }}
             >
-              <Ionicons name="hand-left-outline" size={Math.round(u(16, sx))} color="#ffffff" style={{ marginRight: u(4, sx) }} />
+              <FIGMA_ASSETS_SVG.ConfirmLocation width={u(18, sx)} height={u(18, sx)} style={{ marginRight: u(6, sx) }} />
               <Text style={[styles.confirmLabel, { fontSize: u(12, sx) }]} numberOfLines={1}>
                 Confirm Location
               </Text>

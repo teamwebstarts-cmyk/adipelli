@@ -278,7 +278,7 @@ export default function SelfCartView({
               <ProductFallbackIcon width={u(46.685, sx)} height={u(46.685, sx)} />
             )}
           </View>
-          <View style={[styles.cardTextCol, { marginLeft: u(10, sx), marginRight: u(8, sx), minWidth: 0 }]}>
+          <View style={[styles.cardTextCol, { marginLeft: u(10, sx), marginRight: u(8, sx), minWidth: 0, flexShrink: 1 }]}>
             <Text
               style={[styles.productTitle, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}
               numberOfLines={PRODUCT_CARD_TITLE_LINES}
@@ -313,6 +313,7 @@ export default function SelfCartView({
                 height: u(35, sx),
                 borderRadius: u(6, sx),
                 alignSelf: 'center',
+                flexShrink: 0,
               },
             ]}
           >
@@ -963,7 +964,7 @@ const styles = StyleSheet.create({
   },
   cardRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   thumbWrap: {
     borderWidth: 1,

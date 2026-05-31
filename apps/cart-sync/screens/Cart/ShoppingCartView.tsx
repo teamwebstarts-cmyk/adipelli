@@ -38,6 +38,8 @@ import {
 } from '../constants/screenHeader';
 import HeaderBottomAccentStrip from '../Inventory/HeaderBottomAccentStrip';
 import { ShoppingCartEmptyState } from './ShoppingCartEmptyState';
+import { formatSafeNumericValue, formatSafeCurrency, PRODUCT_CARD_TITLE_LINES } from '../../utils/productCardText';
+
 
 /**
  * Figma: Shopping Cart 101:6127 — same chrome patterns as Self Cart / Inventory (428pt).
@@ -607,7 +609,8 @@ export default function ShoppingCartView({
                   <View style={[styles.cardTextCol, { marginLeft: u(10, sx) }]}>
                     <Text
                       style={[styles.cardTitle, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}
-                      numberOfLines={2}
+                      numberOfLines={PRODUCT_CARD_TITLE_LINES}
+                      ellipsizeMode="tail"
                     >
                       {line.title}
                     </Text>
@@ -668,9 +671,9 @@ export default function ShoppingCartView({
                     },
                   ]}
                 >
-                  <Text style={[styles.priceText, { fontSize: u(18, sx), lineHeight: u(33, sx) }]}>
+                  <Text style={[styles.priceText, { fontSize: u(18, sx), lineHeight: u(33, sx) }]} numberOfLines={1} ellipsizeMode="tail">
                     <Text style={styles.priceDollar}>$</Text>
-                    {((line.price ?? 0) * line.quantity).toFixed(2)}
+                    {formatSafeNumericValue((line.price ?? 0) * line.quantity)}
                   </Text>
                 </View>
                 <View style={[styles.cardBottomCol, { width: cardColDeleteW }]}>
@@ -705,8 +708,8 @@ export default function ShoppingCartView({
       >
         <View style={styles.totalRow}>
           <Text style={[styles.totalLabel, { fontSize: u(16, sx), letterSpacing: 1 }]}>TOTAL</Text>
-          <Text style={[styles.totalAmount, { fontSize: u(18, sx) }]}>
-            ${(totalAmount ?? 0).toFixed(2)}
+          <Text style={[styles.totalAmount, { fontSize: u(18, sx) }]} numberOfLines={1} ellipsizeMode="tail">
+            {formatSafeCurrency(totalAmount)}
           </Text>
         </View>
         <View style={{ width: contentW, height: footerCtaH, marginTop: footerCtaGap }}>

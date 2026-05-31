@@ -22,6 +22,35 @@ export function formatProductCardSkuLabel(sku?: string | null): string {
   return value ? `SKU: ${value}` : '';
 }
 
-export const PRODUCT_CARD_TITLE_LINES = 2;
+export const PRODUCT_CARD_TITLE_LINES = 1;
 export const PRODUCT_CARD_SUBTITLE_LINES = 1;
 export const PRODUCT_CARD_SKU_LINES = 1;
+
+/** Formats a numeric price value safely, using US locale and capping extremely large values to a maximum of 6 digits (999,999.99) to keep UI clean. */
+export function formatSafeNumericValue(amount: number | undefined | null): string {
+  if (amount === undefined || amount === null || !Number.isFinite(amount)) {
+    return '0.00';
+  }
+  let numericAmount = Number(amount);
+  if (Math.abs(numericAmount) > 999999.99) {
+    numericAmount = 999999.99;
+  }
+  return numericAmount.toFixed(2);
+}
+
+/** Formats currency safely with dollar symbol, using US locale and capping extremely large values to a maximum of 6 digits (999,999.99) to keep UI clean. */
+export function formatSafeCurrency(amount: number | undefined | null): string {
+  if (amount === undefined || amount === null || !Number.isFinite(amount)) {
+    return '$0.00';
+  }
+  let numericAmount = Number(amount);
+  let hasPlus = false;
+  if (Math.abs(numericAmount) > 999999.99) {
+    return '$999,999.9+';
+  }
+  const formatted = numericAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `$${formatted}`;
+}
+
+
+

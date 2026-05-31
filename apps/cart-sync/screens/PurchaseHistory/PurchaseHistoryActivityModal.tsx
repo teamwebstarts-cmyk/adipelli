@@ -175,31 +175,31 @@ export function PurchaseHistoryActivityModal({
                 ]}
               >
                 <View style={styles.statsThreeRow}>
-                  <View style={[styles.statCol, { paddingHorizontal: u(4, sx) }]}>
+                  <View style={[styles.statCol, { paddingHorizontal: u(2, sx) }]}>
                     <Text style={[styles.statValue, { fontSize: u(18, sx) }]}>{totalOrders}</Text>
                     <Text
-                      style={[styles.statLabel, { fontSize: u(12, sx), marginTop: u(6, sx) }]}
-                      numberOfLines={2}
+                      style={[styles.statLabel, { fontSize: u(11, sx), marginTop: u(6, sx) }]}
+                      numberOfLines={1}
                     >
                       Total Orders
                     </Text>
                   </View>
                   <View style={styles.statRule} />
-                  <View style={[styles.statCol, { paddingHorizontal: u(4, sx) }]}>
+                  <View style={[styles.statCol, { paddingHorizontal: u(2, sx) }]}>
                     <Text style={[styles.statValue, { fontSize: u(18, sx) }]}>{thisMonthSpendLabel}</Text>
                     <Text
-                      style={[styles.statLabel, { fontSize: u(12, sx), marginTop: u(6, sx) }]}
-                      numberOfLines={2}
+                      style={[styles.statLabel, { fontSize: u(11, sx), marginTop: u(6, sx) }]}
+                      numberOfLines={1}
                     >
                       This Month Spend
                     </Text>
                   </View>
                   <View style={styles.statRule} />
-                  <View style={[styles.statCol, { paddingHorizontal: u(4, sx) }]}>
+                  <View style={[styles.statCol, { paddingHorizontal: u(2, sx) }]}>
                     <Text style={[styles.statValue, { fontSize: u(18, sx) }]}>{thisYearSpendLabel}</Text>
                     <Text
-                      style={[styles.statLabel, { fontSize: u(12, sx), marginTop: u(6, sx) }]}
-                      numberOfLines={2}
+                      style={[styles.statLabel, { fontSize: u(11, sx), marginTop: u(6, sx) }]}
+                      numberOfLines={1}
                     >
                       This year spend
                     </Text>

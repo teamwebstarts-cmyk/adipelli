@@ -140,7 +140,7 @@ const pointOverlapsRange = (
 };
 
 function formatPickerDate(date: Date): string {
-  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  return date.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
 export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> = ({
@@ -370,9 +370,11 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
       {(period === 'month' || period === 'year') && (
         <View style={styles.dateRangeRow}>
           <TouchableOpacity style={styles.dateRangeField} onPress={() => openDatePicker('start')}>
-            <Text style={styles.dateRangeLabel}>FROM</Text>
-            <View style={styles.dateRangeValueRow}>
-              <Text style={styles.dateRangeText}>{formatPickerDate(chartStart)}</Text>
+            <View style={styles.dateRangeTextContainer}>
+              <Text style={styles.dateRangeLabel}>FROM</Text>
+              <Text style={styles.dateRangeText} numberOfLines={1} ellipsizeMode="tail">
+                {formatPickerDate(chartStart)}
+              </Text>
             </View>
             <Ionicons name="calendar-outline" size={14} color={FIGMA_MUTED} />
           </TouchableOpacity>
@@ -380,9 +382,11 @@ export const ProductStockHistoryChart: React.FC<ProductStockHistoryChartProps> =
             <Text style={styles.dateRangeSepText}>—</Text>
           </View>
           <TouchableOpacity style={styles.dateRangeField} onPress={() => openDatePicker('end')}>
-            <Text style={styles.dateRangeLabel}>TO</Text>
-            <View style={styles.dateRangeValueRow}>
-              <Text style={styles.dateRangeText}>{formatPickerDate(chartEnd)}</Text>
+            <View style={styles.dateRangeTextContainer}>
+              <Text style={styles.dateRangeLabel}>TO</Text>
+              <Text style={styles.dateRangeText} numberOfLines={1} ellipsizeMode="tail">
+                {formatPickerDate(chartEnd)}
+              </Text>
             </View>
             <Ionicons name="calendar-outline" size={14} color={FIGMA_MUTED} />
           </TouchableOpacity>
@@ -693,8 +697,10 @@ const styles = StyleSheet.create({
     shadowRadius: 45,
     elevation: 4,
   },
-  dateRangeValueRow: {
+  dateRangeTextContainer: {
     flex: 1,
+    flexDirection: 'column',
+    justifyContent: 'center',
   },
   dateRangeLabel: {
     fontSize: 9,
@@ -708,7 +714,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Parkinsans_500Medium',
     color: FIGMA_HEADER,
     textTransform: 'capitalize',
-    marginTop: 1,
+    marginTop: 2,
   },
   dateRangeSep: {
     paddingHorizontal: 2,

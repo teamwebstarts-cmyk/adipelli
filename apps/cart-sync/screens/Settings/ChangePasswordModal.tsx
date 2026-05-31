@@ -4,7 +4,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,9 +11,10 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
+import { KeyboardAwareBottomSheetScrollView } from '../../components/KeyboardAwareBottomSheetScrollView';
+import { KeyboardBottomSheetAvoiding } from '../../components/KeyboardBottomSheetAvoiding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useModalKeyboardInset } from '../../hooks/useModalKeyboardInset';
 import { getPasswordErrorMessage } from '../../utils/passwordValidation';
 
 import {
@@ -80,9 +80,6 @@ export default function ChangePasswordModal({
 }: Props) {
   const { width: screenW, height: screenH } = useStableModalLayout(visible);
   const insets = useSafeAreaInsets();
-  const { keyboardHeight, keyboardBottomOffset } = useModalKeyboardInset(
-    visible && Platform.OS === 'ios',
-  );
   const sx = screenW / FIGMA_W;
   const sheetW = Math.min(
     u(MODAL_SHEET_MAX_WIDTH_PT, sx),
@@ -114,12 +111,7 @@ export default function ChangePasswordModal({
   const btnW = (contentW - btnGap) / 2;
   const iconBox = u(24, sx);
   const heroIconSize = u(75, sx);
-  const sheetKeyboardLift = Platform.OS === 'ios' ? keyboardBottomOffset : 0;
   const sheetMaxH = Math.min(screenH * 0.92, screenH - u(48, sx));
-  const effectiveSheetMaxH =
-    keyboardHeight > 0
-      ? Math.min(sheetMaxH, screenH - keyboardHeight - u(16, sx))
-      : sheetMaxH;
   const scrollBottomPad = Math.max(insets.bottom, u(16, sx));
 
   const clearFieldError = (field: PasswordField) => {
@@ -189,8 +181,8 @@ export default function ChangePasswordModal({
           onPress={onRequestClose}
           accessibilityLabel="Dismiss change password"
         />
-        <View style={styles.sheetAvoid} pointerEvents="box-none">
-          <View style={[styles.sheetOuter, { marginBottom: sheetKeyboardLift }]}>
+        <KeyboardBottomSheetAvoiding style={styles.sheetAvoid} enabled={visible}>
+          <View style={styles.sheetOuter}>
             <LinearGradient
               colors={[M.sheetBgBottom, M.sheetBgTop]}
               locations={[0, 0.87]}
@@ -198,24 +190,19 @@ export default function ChangePasswordModal({
                 styles.sheet,
                 {
                   width: sheetW,
-                  maxHeight: effectiveSheetMaxH,
+                  maxHeight: sheetMaxH,
                   borderTopLeftRadius: u(20, sx),
                   borderTopRightRadius: u(20, sx),
                   paddingBottom: scrollBottomPad,
                 },
               ]}
             >
-              <ScrollView
+              <KeyboardAwareBottomSheetScrollView
                 style={styles.sheetScroll}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
                   paddingBottom: u(4, sx),
                 }}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
-                nestedScrollEnabled={Platform.OS === 'android'}
-                showsVerticalScrollIndicator={false}
-                bounces={false}
               >
                 <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
                   <View
@@ -364,10 +351,10 @@ export default function ChangePasswordModal({
                     )}
                   </Pressable>
                 </View>
-              </ScrollView>
+              </KeyboardAwareBottomSheetScrollView>
             </LinearGradient>
           </View>
-        </View>
+        </KeyboardBottomSheetAvoiding>
       </View>
     </Modal>
   );

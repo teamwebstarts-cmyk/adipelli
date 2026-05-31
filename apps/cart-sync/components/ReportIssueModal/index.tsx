@@ -1,11 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   Modal,
   Pressable,
   TextInput,
-  ScrollView,
   StyleSheet,
   ActivityIndicator,
   Platform,
@@ -14,6 +13,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { KeyboardAwareBottomSheetScrollView } from '../KeyboardAwareBottomSheetScrollView';
+import { KeyboardBottomSheetAvoiding } from '../KeyboardBottomSheetAvoiding';
 
 import { issueService } from '../../services';
 import type { IIssue } from '@adipeli/shared-types/src/issue';
@@ -39,7 +40,6 @@ import {
   MODAL_SHEET_MAX_WIDTH_PT,
   useStableModalLayout,
 } from '../../screens/constants/modalSheetLayout';
-import { useModalKeyboardInset } from '../../hooks/useModalKeyboardInset';
 
 /** Figma 101:15208 — empty · 338:1620 — with issues · 338:1896/1927/1991 — card states. Chat: 338:2289 (`SupportChat`), 420:974 (admin/web). */
 
@@ -63,12 +63,7 @@ export function ReportIssueModal({
   const feedback = useFeedback();
   const { width: screenW, height: screenH } = useStableModalLayout(visible);
   const insets = useSafeAreaInsets();
-  const { keyboardHeight, keyboardBottomOffset } = useModalKeyboardInset(
-    visible && Platform.OS === 'ios',
-  );
   const sx = screenW / REPORT_ISSUE_FIGMA_W;
-  const scrollRef = useRef<ScrollView>(null);
-  const formScrollY = useRef(0);
 
   const sheetW = Math.min(u(MODAL_SHEET_MAX_WIDTH_PT, sx), screenW - u(MODAL_SHEET_EDGE_INSET_PT, sx) * 2);
   const insetX = u(MODAL_SHEET_INNER_PAD_PT, sx);
@@ -81,25 +76,10 @@ export function ReportIssueModal({
 
   const hasIssues = issues.length > 0;
   const isEmptyList = !loading && !hasIssues;
-  const sheetKeyboardLift = Platform.OS === 'ios' ? keyboardBottomOffset : 0;
   const sheetMaxH = isEmptyList
     ? Math.min(screenH * 0.82, Math.max(u(520, sx), screenH * 0.64))
     : Math.min(screenH * 0.9, Math.max(u(620, sx), screenH * 0.74));
-  const effectiveSheetMaxH =
-    keyboardHeight > 0 && Platform.OS === 'ios'
-      ? Math.min(sheetMaxH, screenH - keyboardHeight - u(24, sx))
-      : sheetMaxH;
-  const scrollBottomPad =
-    Math.max(insets.bottom, u(12, sx)) + u(8, sx) + (keyboardHeight > 0 ? u(12, sx) : 0);
-
-  const scrollToForm = useCallback(() => {
-    requestAnimationFrame(() => {
-      scrollRef.current?.scrollTo({
-        y: Math.max(0, formScrollY.current - u(16, sx)),
-        animated: Platform.OS === 'ios',
-      });
-    });
-  }, [sx]);
+  const scrollBottomPad = Math.max(insets.bottom, u(12, sx)) + u(8, sx);
 
   const fetchIssues = useCallback(async () => {
     if (!visible || !entityId) return;
@@ -120,12 +100,6 @@ export function ReportIssueModal({
       setNewDescription('');
     }
   }, [visible, fetchIssues]);
-
-  useEffect(() => {
-    if (Platform.OS === 'ios' && keyboardHeight > 0) {
-      scrollToForm();
-    }
-  }, [keyboardHeight, scrollToForm]);
 
   const openChat = (issue: IIssue) => {
     onClose();
@@ -158,8 +132,8 @@ export function ReportIssueModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.modalRoot}>
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Dismiss" />
-        <View style={styles.sheetAvoid} pointerEvents="box-none">
-          <View style={[styles.sheetOuter, { marginBottom: sheetKeyboardLift }]} pointerEvents="box-none">
+        <KeyboardBottomSheetAvoiding style={styles.sheetAvoid} enabled={visible}>
+          <View style={styles.sheetOuter} pointerEvents="box-none">
             <LinearGradient
               colors={[P.sheetBgBottom, P.sheetBgTop]}
               locations={[0, 0.87]}
@@ -167,25 +141,19 @@ export function ReportIssueModal({
                 styles.sheet,
                 {
                   width: sheetW,
-                  maxHeight: effectiveSheetMaxH,
+                  maxHeight: Math.min(sheetMaxH, screenH - u(48, sx)),
                   borderTopLeftRadius: u(20, sx),
                   borderTopRightRadius: u(20, sx),
                 },
               ]}
             >
-              <ScrollView
-                ref={scrollRef}
+              <KeyboardAwareBottomSheetScrollView
                 style={styles.sheetScroll}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
                   paddingBottom: scrollBottomPad,
                   flexGrow: 1,
                 }}
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
-                nestedScrollEnabled={Platform.OS === 'android'}
-                bounces={false}
               >
                 <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
                   <View style={[styles.handleBar, { width: u(60, sx), height: u(5, sx), borderRadius: u(100, sx) }]} />
@@ -208,11 +176,7 @@ export function ReportIssueModal({
                   </Text>
                 </View>
 
-                <View
-                  onLayout={(e) => {
-                    formScrollY.current = e.nativeEvent.layout.y;
-                  }}
-                >
+                <View>
                   <ProductDetailShadowCard
                     shadow="block"
                     sx={sx}
@@ -244,7 +208,6 @@ export function ReportIssueModal({
                       placeholderTextColor={P.placeholder}
                       value={newDescription}
                       onChangeText={setNewDescription}
-                      onFocus={Platform.OS === 'ios' ? scrollToForm : undefined}
                       multiline
                       numberOfLines={4}
                       maxLength={500}
@@ -368,10 +331,10 @@ export function ReportIssueModal({
                     );
                   })
                 )}
-              </ScrollView>
+              </KeyboardAwareBottomSheetScrollView>
             </LinearGradient>
           </View>
-        </View>
+        </KeyboardBottomSheetAvoiding>
       </View>
     </Modal>
   );

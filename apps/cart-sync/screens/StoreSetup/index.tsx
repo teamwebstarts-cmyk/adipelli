@@ -1895,8 +1895,8 @@ const StoreSetupWizard = () => {
           >
             <KeyboardAvoidingView
               style={styles.modalKeyboardAvoid}
-              behavior={Platform.OS === "ios" ? "padding" : "height"}
-              keyboardVerticalOffset={Platform.OS === "ios" ? 40 : 20}
+              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+              keyboardVerticalOffset={Platform.OS === 'ios' ? 40 : 20}
               pointerEvents="box-none"
             >
               <View style={[styles.modalOverlayContent, { justifyContent: "flex-start", paddingHorizontal: 16, maxHeight: "92%", width: "100%" }]} pointerEvents="box-none">

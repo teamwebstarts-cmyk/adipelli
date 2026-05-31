@@ -1,13 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
-  Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +12,8 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
+import { KeyboardAwareBottomSheetScrollView } from "../../components/KeyboardAwareBottomSheetScrollView";
+import { KeyboardBottomSheetAvoiding } from "../../components/KeyboardBottomSheetAvoiding";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   FIGMA_ASSETS_SVG,
@@ -97,7 +95,6 @@ export default function AddStoreManagerModal({
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [validationErrors, setValidationErrors] = useState<{ name?: string; email?: string }>({});
   const feedback = useFeedback();
-  const scrollRef = useRef<ScrollView | null>(null);
 
   useEffect(() => {
     if (visible) {
@@ -147,12 +144,6 @@ export default function AddStoreManagerModal({
     onChangePassword(text);
   };
 
-  const scrollFieldIntoView = (offsetY: number) => {
-    setTimeout(() => {
-      scrollRef.current?.scrollTo({ y: Math.max(0, offsetY), animated: true });
-    }, Platform.OS === "ios" ? 50 : 120);
-  };
-
   const defaultSheetH = Math.min(screenH * 0.72, Math.max(u(560, sx), screenH * 0.58));
   const sheetMaxH = defaultSheetH;
 
@@ -165,12 +156,7 @@ export default function AddStoreManagerModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onRequestClose} statusBarTranslucent>
       <View style={styles.modalRoot}>
         <Pressable style={styles.backdrop} onPress={onRequestClose} accessibilityLabel="Dismiss add manager" />
-        <KeyboardAvoidingView
-          style={styles.sheetAvoid}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={0}
-          pointerEvents="box-none"
-        >
+        <KeyboardBottomSheetAvoiding style={styles.sheetAvoid} enabled={visible}>
           <View style={styles.sheetOuter}>
             <LinearGradient
               colors={[M.sheetBgBottom, M.sheetBgTop]}
@@ -185,18 +171,12 @@ export default function AddStoreManagerModal({
                 },
               ]}
             >
-              <ScrollView
-                ref={scrollRef}
+              <KeyboardAwareBottomSheetScrollView
                 style={styles.sheetScroll}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
                   paddingBottom: scrollBottomPad,
                 }}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                nestedScrollEnabled={Platform.OS === "android"}
-                showsVerticalScrollIndicator={false}
-                bounces={false}
               >
                 <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
                   <View style={[styles.handleBar, { width: u(52, sx), height: u(3.5, sx), borderRadius: u(100, sx) }]} />
@@ -232,7 +212,6 @@ export default function AddStoreManagerModal({
                       placeholder="enter name"
                       placeholderTextColor={M.placeholder}
                       autoCapitalize="words"
-                      onFocus={() => scrollFieldIntoView(0)}
                       style={[
                         styles.input,
                         { marginLeft: u(12, sx), fontSize: u(16, sx), paddingVertical: Platform.OS === "ios" ? u(14, sx) : u(10, sx) },
@@ -266,7 +245,6 @@ export default function AddStoreManagerModal({
                       keyboardType="email-address"
                       autoCapitalize="none"
                       autoCorrect={false}
-                      onFocus={() => scrollFieldIntoView(u(72, sx))}
                       style={[
                         styles.input,
                         {
@@ -303,7 +281,6 @@ export default function AddStoreManagerModal({
                       placeholder="enter password"
                       placeholderTextColor={M.placeholder}
                       secureTextEntry={!passwordVisible}
-                      onFocus={() => scrollFieldIntoView(u(148, sx))}
                       style={[
                         styles.input,
                         { marginLeft: u(12, sx), fontSize: u(16, sx), paddingVertical: Platform.OS === "ios" ? u(14, sx) : u(10, sx) },
@@ -365,10 +342,10 @@ export default function AddStoreManagerModal({
                     )}
                   </Pressable>
                 </View>
-              </ScrollView>
+              </KeyboardAwareBottomSheetScrollView>
             </LinearGradient>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardBottomSheetAvoiding>
       </View>
     </Modal>
   );

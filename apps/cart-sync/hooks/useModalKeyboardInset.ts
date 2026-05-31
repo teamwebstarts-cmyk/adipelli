@@ -16,7 +16,6 @@ export function useModalKeyboardInset(enabled: boolean) {
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const showSub = Keyboard.addListener(showEvent, (e) => {
       const next = e.endCoordinates.height;
-      // Android suggestion bar toggles can fire repeated show events with tiny deltas — ignore jitter.
       setKeyboardHeight((prev) => (Math.abs(prev - next) < 6 ? prev : next));
     });
     const hideSub = Keyboard.addListener(hideEvent, () => {

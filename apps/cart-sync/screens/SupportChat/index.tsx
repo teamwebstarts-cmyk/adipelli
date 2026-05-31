@@ -258,7 +258,6 @@ export default function SupportChatScreen() {
     : Math.max(insets.bottom, u(F.inputBarPadVPt, sx));
 
   const composerHeight = u(F.inputMinHPt + F.inputBarPadVPt * 2 + 8, sx);
-  /** Reserve space for the docked composer + keyboard lift so messages scroll above input. */
   const scrollViewportInset = composerHeight + composerBottom;
 
   const scrollToLatest = useCallback((animated = true) => {

@@ -4,7 +4,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,9 +11,9 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { FigmaPrimaryButtonFill } from '../../components/FigmaPrimaryButtonFill';
+import { KeyboardAwareBottomSheetScrollView } from '../../components/KeyboardAwareBottomSheetScrollView';
+import { KeyboardBottomSheetAvoiding } from '../../components/KeyboardBottomSheetAvoiding';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { useModalKeyboardInset } from '../../hooks/useModalKeyboardInset';
 
 import {
   MODAL_SHEET_EDGE_INSET_PT,
@@ -94,9 +93,6 @@ export default function DeleteAccountOtpModal({
 }: Props) {
   const { width: screenW, height: screenH } = useStableModalLayout(visible);
   const insets = useSafeAreaInsets();
-  const { keyboardHeight, keyboardBottomOffset } = useModalKeyboardInset(
-    visible && Platform.OS === 'ios',
-  );
   const sx = screenW / FIGMA_W;
   const sheetW = Math.min(
     u(MODAL_SHEET_MAX_WIDTH_PT, sx),
@@ -109,14 +105,8 @@ export default function DeleteAccountOtpModal({
   const btnW = (contentW - btnGap) / 2;
   const heroIconSize = u(75, sx);
   const heroGlyphSize = u(28, sx);
-  const sheetKeyboardLift = Platform.OS === 'ios' ? keyboardBottomOffset : 0;
   const sheetMaxH = u(480, sx) + insets.bottom;
-  const effectiveSheetMaxH =
-    keyboardHeight > 0 && Platform.OS === 'ios'
-      ? Math.min(sheetMaxH, screenH - keyboardHeight - u(24, sx))
-      : sheetMaxH;
-  const scrollBottomPad =
-    Math.max(insets.bottom, u(12, sx)) + u(8, sx) + (keyboardHeight > 0 ? u(12, sx) : 0);
+  const scrollBottomPad = Math.max(insets.bottom, u(12, sx)) + u(8, sx);
   const otpIncomplete = otp.some((d) => !d);
   const busy = isSending || isVerifying;
 
@@ -134,8 +124,8 @@ export default function DeleteAccountOtpModal({
           onPress={onRequestClose}
           accessibilityLabel="Dismiss delete account verification"
         />
-        <View style={styles.sheetAvoid} pointerEvents="box-none">
-          <View style={[styles.sheetOuter, { marginBottom: sheetKeyboardLift }]}>
+        <KeyboardBottomSheetAvoiding style={styles.sheetAvoid} enabled={visible}>
+          <View style={styles.sheetOuter}>
             <LinearGradient
               colors={[M.sheetBgBottom, M.sheetBgTop]}
               locations={[0, 0.87]}
@@ -143,24 +133,19 @@ export default function DeleteAccountOtpModal({
                 styles.sheet,
                 {
                   width: sheetW,
-                  maxHeight: effectiveSheetMaxH,
+                  maxHeight: Math.min(sheetMaxH, screenH - u(48, sx)),
                   borderTopLeftRadius: u(20, sx),
                   borderTopRightRadius: u(20, sx),
                 },
               ]}
             >
-              <ScrollView
+              <KeyboardAwareBottomSheetScrollView
                 style={styles.sheetScroll}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
                   paddingBottom: scrollBottomPad,
                   flexGrow: 1,
                 }}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'none'}
-                nestedScrollEnabled={Platform.OS === 'android'}
-                showsVerticalScrollIndicator={false}
-                bounces={false}
               >
                 <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
                   <View
@@ -357,10 +342,10 @@ export default function DeleteAccountOtpModal({
                     )}
                   </Pressable>
                 </View>
-              </ScrollView>
+              </KeyboardAwareBottomSheetScrollView>
             </LinearGradient>
           </View>
-        </View>
+        </KeyboardBottomSheetAvoiding>
       </View>
     </Modal>
   );

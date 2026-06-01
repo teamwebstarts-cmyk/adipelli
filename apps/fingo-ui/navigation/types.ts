@@ -1,0 +1,71 @@
+export type AuthStackParamList = {
+  Splash: undefined;
+  SignIn: undefined;
+  SignUp: undefined;
+  ForgotPassword: undefined;
+  VerifyOTP: undefined;
+  CreatePassword: undefined;
+  PasswordResetSuccess: undefined;
+};
+
+export type HomeStackParamList = {
+  Home: undefined;
+  SelectLocation: undefined;
+  SelectLocationMap: undefined;
+  Search: undefined;
+  TopDealsList: undefined;
+  TopDealsGrid: undefined;
+  TopDealsDetail: undefined;
+  SelectFilter: undefined;
+};
+
+export type DealsStackParamList = {
+  DealsMain: undefined;
+  DealsEmpty: undefined;
+  DealsLoading: undefined;
+  DealsPopulated: undefined;
+  SmartDeals: undefined;
+  DealsModal: undefined;
+};
+
+export type RewardsStackParamList = {
+  Rewards: undefined;
+  RewardsSilver: undefined;
+  RewardsGold: undefined;
+  RewardsDetail: undefined;
+};
+
+export type ScanStackParamList = {
+  ScanMain: undefined;
+  ScanSuccess: undefined;
+  ScanError: undefined;
+};
+
+export type ProfileStackParamList = {
+  Profile: undefined;
+  Terms: undefined;
+  Privacy: undefined;
+  HelpCenter: undefined;
+  ContactUs: undefined;
+  Rating: undefined;
+  RatingSubmitted: undefined;
+};
+
+export type MainTabParamList = {
+  HomeTab: undefined;
+  DealsTab: undefined;
+  ScanTab: undefined;
+  RewardsTab: undefined;
+  ProfileTab: undefined;
+};
+
+export type RootStackParamList = {
+  Auth: undefined;
+  Main: undefined;
+};
+
+declare global {
+  namespace ReactNavigation {
+    interface RootParamList extends RootStackParamList { }
+  }
+}

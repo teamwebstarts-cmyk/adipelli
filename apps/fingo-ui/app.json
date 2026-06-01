@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Fingo UI",
+    "name": "FYNGO UI",
     "slug": "fingo-ui",
     "scheme": "fingo-ui",
     "version": "1.0.0",
@@ -14,7 +14,13 @@
       "backgroundColor": "#ffffff"
     },
     "plugins": [
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow FYNGO to access your camera for QR and barcode scanning."
+        }
+      ]
     ],
     "ios": {
       "supportsTablet": true,

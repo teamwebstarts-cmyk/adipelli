@@ -4,14 +4,19 @@
 
 import HeaderDecoEllipseGlow from '../../assets/images/auth/header-deco-ellipse-glow.svg';
 import HeaderDecoMaskGroup from '../../assets/images/auth/header-deco-mask-group.svg';
+import AuthCardBackgroundSvg from '../../assets/images/auth/sign-in/background maskt for evye sceen whic is coome for all the screee we have otuse it buttom t middle .svg';
+import MascotSVG from '../../assets/images/auth/sign-in/sing up sceee cahrate.svg';
 
 export const AUTH_ASSETS = {
   headerBg: require('../../assets/images/auth/header-bg.png'),
   mascotFox: require('../../assets/images/auth/mascot-fox.png'),
+  mascotSVG: MascotSVG,
   coinOverlay: require('../../assets/images/auth/coin-overlay.png'),
   mascotQuestion: require('../../assets/images/auth/mascot-question.png'),
   ellipseDecorBr: require('../../assets/images/auth/ellipse-decor-br.png'),
   bodyGradient: require('../../assets/images/auth/body-gradient.png'),
+  /** Figma — soft peach gradient on white card (all auth screens, bottom → middle). */
+  cardBackground: AuthCardBackgroundSvg,
   iconEmail: require('../../assets/images/auth/icon-email.png'),
   iconLock: require('../../assets/images/auth/icon-lock.png'),
   iconEye: require('../../assets/images/auth/icon-eye.png'),

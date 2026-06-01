@@ -9,13 +9,20 @@ type Props = {
   backgroundColor?: string;
   /** Figma frame width if this screen differs from the default 428 */
   frameWidth?: number;
+  /** Disable top safe area padding to allow content (e.g. headers) to bleed under the status bar */
+  disableTopSafeArea?: boolean;
 };
 
 /**
  * Base wrapper for pixel-accurate Figma screens.
  * Provides scaled `u()` via context pattern through hook in child components.
  */
-export default function FigmaScreen({ children, backgroundColor = '#ffffff', frameWidth }: Props) {
+export default function FigmaScreen({
+  children,
+  backgroundColor = '#ffffff',
+  frameWidth,
+  disableTopSafeArea = false,
+}: Props) {
   const insets = useSafeAreaInsets();
   useFigmaScale(frameWidth);
 
@@ -25,7 +32,7 @@ export default function FigmaScreen({ children, backgroundColor = '#ffffff', fra
         styles.root,
         {
           backgroundColor,
-          paddingTop: insets.top,
+          paddingTop: disableTopSafeArea ? 0 : insets.top,
           paddingBottom: insets.bottom,
           paddingLeft: insets.left,
           paddingRight: insets.right,

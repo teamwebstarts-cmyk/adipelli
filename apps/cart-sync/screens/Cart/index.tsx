@@ -2152,7 +2152,7 @@ const SelfCartSystem = () => {
     });
   }, [currentCartId, loadCartFromStorage]);
 
-  const updateTakenQuantity = useCallback((id: string, delta: number) => {
+  const updateTakenQuantity = useCallback((id: string, delta: number, isAbsolute = false) => {
     // Don't set loading state - it blocks UI interactions
     setError(null);
 
@@ -2165,7 +2165,9 @@ const SelfCartSystem = () => {
       }
 
       // No limit to collected quantity in shopping mode; allow increasing beyond "Need", cap at 9999
-      const newTaken = Math.max(0, Math.min(9999, (item.takenQuantity || 0) + delta));
+      const newTaken = isAbsolute
+        ? Math.max(0, Math.min(9999, delta))
+        : Math.max(0, Math.min(9999, (item.takenQuantity || 0) + delta));
 
       const updatedItems = prevItems.map(shoppingItem => {
         if (shoppingItem.id === id) {
@@ -2981,7 +2983,7 @@ const SelfCartSystem = () => {
               items={shoppingModeViewItems}
               onSetAvailable={(id) => updateItemStatus(id, 'available')}
               onSetNotAvailable={(id) => updateItemStatus(id, 'notAvailable')}
-              onUpdateTakenQuantity={(id, delta) => updateTakenQuantity(id, delta)}
+              onUpdateTakenQuantity={(id, delta, isAbsolute) => updateTakenQuantity(id, delta, isAbsolute)}
               onPressNotifications={handlePressNotifications}
               notificationCount={unreadNotificationCount}
             />

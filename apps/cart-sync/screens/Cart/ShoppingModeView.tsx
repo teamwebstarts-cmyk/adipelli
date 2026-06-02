@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BackHandler,
   Image,
@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -118,7 +119,7 @@ type Props = {
   items: ShoppingModeItem[];
   onSetAvailable: (id: string) => void;
   onSetNotAvailable: (id: string) => void;
-  onUpdateTakenQuantity: (id: string, delta: number) => void;
+  onUpdateTakenQuantity: (id: string, delta: number, isAbsolute?: boolean) => void;
   onPressNotifications?: () => void;
   notificationCount?: number;
 };
@@ -170,6 +171,12 @@ export default function ShoppingModeView({
   return (
     <View style={styles.root}>
       <AppScreenStatusBar />
+      <Image
+        source={ASSETS.bodyGradientBg}
+        style={StyleSheet.absoluteFillObject}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH }]}>
           <Image
@@ -393,19 +400,10 @@ export default function ShoppingModeView({
         style={styles.scroll}
         contentContainerStyle={{
           paddingBottom: footerHeight + u(8, sx),
-          minHeight: bodyGradH,
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.decorAnchor, { minHeight: bodyGradH }]} pointerEvents="none">
-          <Image
-            source={ASSETS.bodyGradientBg}
-            style={{ width: screenW, minHeight: bodyGradH, height: bodyGradH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-        </View>
 
         <View style={{ paddingHorizontal: insetX, marginTop: u(20.76, sx) }}>
           {items.map((line, idx) => {
@@ -546,34 +544,12 @@ export default function ShoppingModeView({
                     />
                     <View style={[styles.modeBottomRow, { marginTop: u(12, sx), minHeight: u(36, sx) }]}>
                       <View style={styles.modeBottomHalf}>
-                        <View
-                          style={[
-                            styles.qtyShell,
-                            {
-                              width: u(90, sx),
-                              height: u(35, sx),
-                              borderRadius: u(6, sx),
-                            },
-                          ]}
-                        >
-                          <Pressable
-                            style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
-                            accessibilityLabel="Decrease quantity"
-                            hitSlop={6}
-                            onPress={() => onUpdateTakenQuantity(line.id, -1)}
-                          >
-                            <Ionicons name="remove" size={Math.round(u(18, sx))} color="#d32f2f" />
-                          </Pressable>
-                          <Text style={[styles.qtyCenter, { fontSize: u(12, sx) }]}>{line.takenQuantity}</Text>
-                          <Pressable
-                            style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
-                            accessibilityLabel="Increase quantity"
-                            hitSlop={6}
-                            onPress={() => onUpdateTakenQuantity(line.id, 1)}
-                          >
-                            <Ionicons name="add" size={Math.round(u(18, sx))} color={C.inStock} />
-                          </Pressable>
-                        </View>
+                        <QuantityStepper
+                          sx={sx}
+                          itemId={line.id}
+                          takenQuantity={line.takenQuantity}
+                          onUpdateTakenQuantity={onUpdateTakenQuantity}
+                        />
                       </View>
                       <View style={styles.modeBottomVsep} />
                       <View style={styles.modeBottomHalf}>
@@ -635,6 +611,75 @@ export default function ShoppingModeView({
           </Pressable>
         </View>
       </View>
+    </View>
+  );
+}
+
+type QuantityStepperProps = {
+  sx: number;
+  itemId: string;
+  takenQuantity: number;
+  onUpdateTakenQuantity: (id: string, val: number, isAbsolute?: boolean) => void;
+};
+
+function QuantityStepper({ sx, itemId, takenQuantity, onUpdateTakenQuantity }: QuantityStepperProps) {
+  const [localVal, setLocalVal] = useState<string>(String(takenQuantity));
+
+  useEffect(() => {
+    setLocalVal(String(takenQuantity));
+  }, [takenQuantity]);
+
+  const handleChangeText = (text: string) => {
+    const cleaned = text.replace(/[^0-9]/g, '');
+    setLocalVal(cleaned);
+  };
+
+  const handleBlur = () => {
+    const val = parseInt(localVal, 10);
+    if (isNaN(val) || val < 0) {
+      setLocalVal(String(takenQuantity));
+    } else {
+      onUpdateTakenQuantity(itemId, val, true);
+    }
+  };
+
+  return (
+    <View
+      style={[
+        styles.qtyShell,
+        {
+          width: u(90, sx),
+          height: u(35, sx),
+          borderRadius: u(6, sx),
+        },
+      ]}
+    >
+      <Pressable
+        style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
+        accessibilityLabel="Decrease quantity"
+        hitSlop={6}
+        onPress={() => onUpdateTakenQuantity(itemId, -1)}
+      >
+        <Ionicons name="remove" size={Math.round(u(18, sx))} color="#d32f2f" />
+      </Pressable>
+      <TextInput
+        style={[styles.qtyCenterInput, { fontSize: u(12, sx) }]}
+        value={localVal}
+        onChangeText={handleChangeText}
+        onBlur={handleBlur}
+        onSubmitEditing={handleBlur}
+        keyboardType="numeric"
+        returnKeyType="done"
+        selectTextOnFocus
+      />
+      <Pressable
+        style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
+        accessibilityLabel="Increase quantity"
+        hitSlop={6}
+        onPress={() => onUpdateTakenQuantity(itemId, 1)}
+      >
+        <Ionicons name="add" size={Math.round(u(18, sx))} color={C.inStock} />
+      </Pressable>
     </View>
   );
 }
@@ -767,6 +812,14 @@ const styles = StyleSheet.create({
     fontFamily: 'Parkinsans_400Regular',
     color: C.primaryText,
     textAlign: 'center',
+  },
+  qtyCenterInput: {
+    fontFamily: 'Parkinsans_400Regular',
+    color: C.primaryText,
+    textAlign: 'center',
+    flex: 1,
+    padding: 0,
+    minWidth: 30,
   },
   modePrice: {
     fontFamily: 'Parkinsans_600SemiBold',

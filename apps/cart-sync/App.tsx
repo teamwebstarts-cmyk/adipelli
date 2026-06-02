@@ -45,6 +45,7 @@ import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { pushNotificationService } from "./services/pushNotification";
 import { triggerAuthRefresh } from "./utils/authRefreshRegistry";
+import { configureGoogleSignIn } from "./utils/googleAuth";
 
 const SPLASH_BG = "#012c23";
 
@@ -370,6 +371,10 @@ function AppContent() {
 }
 
 export default function App() {
+  useEffect(() => {
+    configureGoogleSignIn();
+  }, []);
+
   const [fontsLoaded] = useFonts({
     Parkinsans_400Regular,
     Parkinsans_500Medium,

@@ -437,6 +437,12 @@ export default function CheckoutSummaryView({
   return (
     <View style={styles.root}>
       <AppScreenStatusBar />
+      <Image
+        source={ASSETS.bodyGradientBg}
+        style={StyleSheet.absoluteFillObject}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH, width: screenW }]}>
           <Image
@@ -534,19 +540,10 @@ export default function CheckoutSummaryView({
         style={styles.scroll}
         contentContainerStyle={{
           paddingBottom: footerHeight + u(8, sx),
-          minHeight: bodyGradH,
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.decorAnchor, { minHeight: bodyGradH }]} pointerEvents="none">
-          <Image
-            source={ASSETS.bodyGradientBg}
-            style={{ width: screenW, minHeight: bodyGradH, height: bodyGradH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-        </View>
 
         <View style={{ paddingHorizontal: insetX, paddingTop: u(20, sx), paddingBottom: u(8, sx) }}>
           <Text style={[styles.sectionTitle, { fontSize: u(20, sx), lineHeight: u(33, sx), marginBottom: u(16, sx) }]}>

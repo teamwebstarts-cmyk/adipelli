@@ -93,7 +93,7 @@ export default function AddStoreManagerModal({
   const contentW = sheetW - insetX * 2;
 
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<{ name?: string; email?: string }>({});
+  const [validationErrors, setValidationErrors] = useState<{ name?: string; email?: string; password?: string }>({});
   const feedback = useFeedback();
 
   useEffect(() => {
@@ -104,7 +104,7 @@ export default function AddStoreManagerModal({
   }, [visible]);
 
   const handleSubmit = () => {
-    const errors: { name?: string; email?: string } = {};
+    const errors: { name?: string; email?: string; password?: string } = {};
     if (!name.trim()) errors.name = "You need to fill the name";
     if (!email.trim()) {
       errors.email = "You need to fill the email address";
@@ -112,15 +112,12 @@ export default function AddStoreManagerModal({
       errors.email = "Please enter a valid email address";
     }
     if (!password) {
-      feedback.error("You need to fill the password");
-      setValidationErrors(errors);
-      return;
-    }
-    const passwordValidationError = getPasswordErrorMessage(password);
-    if (passwordValidationError) {
-      feedback.error(passwordValidationError);
-      setValidationErrors(errors);
-      return;
+      errors.password = "You need to fill the password";
+    } else {
+      const passwordValidationError = getPasswordErrorMessage(password);
+      if (passwordValidationError) {
+        errors.password = passwordValidationError;
+      }
     }
 
     setValidationErrors(errors);
@@ -141,6 +138,7 @@ export default function AddStoreManagerModal({
   };
 
   const handleChangePassword = (text: string) => {
+    if (validationErrors.password) setValidationErrors((prev) => ({ ...prev, password: undefined }));
     onChangePassword(text);
   };
 
@@ -264,13 +262,14 @@ export default function AddStoreManagerModal({
                     </Text>
                   )}
 
-                  <Label sx={sx} style={{ marginTop: u(22, sx) }}>
+                  <Label sx={sx} style={[{ marginTop: u(22, sx) }, validationErrors.password ? { color: M.asterisk } : undefined]}>
                     Password<Text style={styles.asterisk}>*</Text>
                   </Label>
                   <View
                     style={[
                       styles.inputRow,
                       { width: contentW, height: u(55, sx), marginTop: u(8, sx), borderRadius: u(10, sx), paddingHorizontal: u(14, sx) },
+                      validationErrors.password ? { borderColor: M.asterisk } : {},
                       fieldShadow(),
                     ]}
                   >
@@ -301,6 +300,11 @@ export default function AddStoreManagerModal({
                       />
                     </Pressable>
                   </View>
+                  {validationErrors.password && (
+                    <Text style={{ color: M.asterisk, fontSize: u(12, sx), marginTop: u(6, sx), fontFamily: "Inter_400Regular" }}>
+                      {validationErrors.password}
+                    </Text>
+                  )}
                 </View>
 
                 <View

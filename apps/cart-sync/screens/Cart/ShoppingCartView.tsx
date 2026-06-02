@@ -271,6 +271,12 @@ export default function ShoppingCartView({
   return (
     <View style={styles.root}>
       <AppScreenStatusBar />
+      <Image
+        source={ASSETS.bodyGradientBg}
+        style={StyleSheet.absoluteFillObject}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
       <View style={[styles.stickyHeaderWrap, { width: screenW }]} pointerEvents="box-none">
         <View style={[styles.headerBlock, { height: headerBlockH }]}>
           <Image
@@ -498,12 +504,6 @@ export default function ShoppingCartView({
 
       {isEmpty ? (
         <View style={styles.emptyBody}>
-          <Image
-            source={ASSETS.bodyGradientBg}
-            style={StyleSheet.absoluteFillObject}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
           <View
             style={[
               styles.emptyBodyCenter,
@@ -518,20 +518,11 @@ export default function ShoppingCartView({
         style={styles.scroll}
         contentContainerStyle={{
           paddingBottom: footerHeight + u(8, sx),
-          minHeight: bodyGradH,
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={refreshControl}
       >
-        <View style={[styles.decorAnchor, { minHeight: bodyGradH }]} pointerEvents="none">
-          <Image
-            source={ASSETS.bodyGradientBg}
-            style={{ width: screenW, minHeight: bodyGradH, height: bodyGradH }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-        </View>
 
         <>
             <ScrollView
@@ -765,7 +756,7 @@ const styles = StyleSheet.create({
   emptyBody: {
     flex: 1,
     overflow: 'hidden',
-    backgroundColor: C.screenBg,
+    backgroundColor: 'transparent',
   },
   emptyBodyCenter: {
     flex: 1,

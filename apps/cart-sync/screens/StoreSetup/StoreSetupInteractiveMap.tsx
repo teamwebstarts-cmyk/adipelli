@@ -105,6 +105,8 @@ export default function StoreSetupInteractiveMap({
         provider={Platform.OS === "android" ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
         initialRegion={region}
         onPress={interactive ? handleMapPress : undefined}
+        onLongPress={interactive ? handleMapPress : undefined}
+        onPoiClick={interactive ? handleMapPress : undefined}
         scrollEnabled={interactive}
         zoomEnabled={interactive}
         rotateEnabled={false}

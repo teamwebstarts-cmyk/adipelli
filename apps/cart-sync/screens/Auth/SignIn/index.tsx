@@ -26,8 +26,7 @@ import {
   EyeToggle,
   FIGMA_W,
   figmaAuthStyles,
-  GoogleCta,
-  OrDivider,
+  // EXPO GO: GoogleCta, OrDivider,
   PrimaryCta,
 } from "../authFigmaUi";
 import { AUTH_ASSETS } from "../authAssets";
@@ -38,7 +37,8 @@ import { authService, session } from "../../../services";
 import { AuthType, UserRole } from "@adipeli/shared-types/src/user";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFeedback } from "../../../components/FeedbackSystem";
-import { authenticateWithGoogle } from "../../../utils/googleAuth";
+// EXPO GO: re-enable with dev client
+// import { authenticateWithGoogle } from "../../../utils/googleAuth";
 import SessionConflictDialog, { SessionConflictInfo } from "../../../components/SessionConflictDialog";
 import { useSession } from "../../../contexts/SessionContext";
 import CustomAlert from "../../../components/CustomAlert";
@@ -516,114 +516,83 @@ const SignIn = () => {
       setIsLoading(false);
     }
   };
-  // Store pending Google auth data for session conflict handling
-  const [pendingGoogleEmail, setPendingGoogleEmail] = useState<string | null>(null);
-
-  const handleGoogleSignIn = async () => {
-    try {
-      setIsLoading(true);
-
-      // Authenticate with Google
-      const googleUser = await authenticateWithGoogle();
-      console.log("Google user info:", googleUser);
-
-      if (!googleUser.idToken) {
-        throw new Error("No ID token received from Google");
-      }
-
-      // Authenticate with backend using the ID token
-      // The backend will verify the token and either login or register the user
-      const authResponse = await authService.authenticate(AuthType.google, {
-        idToken: googleUser.idToken,
-        clientApp: 'cart-sync',
-      });
-
-      const authToken = authResponse.authToken;
-      const user = authResponse.user;
-
-      if (!authToken || !user) {
-        throw new Error("Authentication failed");
-      }
-
-      // Strict Role Check: Only Allow Owners and Store Managers
-      // Block Customers from accessing this seller app
-      if (user.role === UserRole.CUSTOMER) {
-        // Clear any session that might have started
-        try {
-          await session.end();
-        } catch (e) {
-          // Ignore errors
-        }
-        showFeedback('error', 'Access Denied: This app is for store owners and managers only. Customers should use the Find app.');
-        setIsLoading(false);
-        return;
-      }
-
-      // Store Google email for display in case of conflict
-      setPendingGoogleEmail(googleUser.email ?? user.email ?? null);
-
-      // Try to start session WITHOUT force first to check for conflicts
-      await completeLogin(authToken, user, false);
-
-    } catch (err: any) {
-      const errorMessage =
-        err?.response?.data?.message || err?.message || "Google sign in failed";
-
-      // Handle User Cancellation (Normal behavior)
-      if (errorMessage.includes("cancelled")) {
-        console.log('Google sign-in cancelled by user');
-        return;
-      }
-
-      // Handle Dismissal (Possible config issue)
-      if (errorMessage.includes("dismissed")) {
-        console.warn('Google sign-in dismissed:', errorMessage);
-        feedback.error("Sign-in dismissed. Please try again or check your network.");
-        return;
-      }
-
-      // Check if this is a session conflict error
-      if (err.response?.status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {
-        const conflictData = err.response.data;
-        console.log('[SignIn] Google auth session conflict:', conflictData);
-
-        // For Google auth, we can't easily re-authenticate without user interaction
-        // So show the conflict dialog with what we have
-        setSessionConflictInfo({
-          existingSession: conflictData.existingSession,
-          userId: conflictData.userId,
-          description: conflictData.description,
-        });
-        setShowSessionConflict(true);
-        return;
-      }
-
-      if (err.response?.status === 409 && err.response?.data?.code === 'LINK_REQUIRED') {
-        feedback.error(
-          "This email already has a password account. Sign in with email/password first, then link Google from account settings.",
-        );
-        return;
-      }
-
-      // Handle "already exists" / conflicting account cases
-      const lowerErrorMessage = String(errorMessage).toLowerCase();
-      if (
-        lowerErrorMessage.includes("already exists") ||
-        (lowerErrorMessage.includes("email") && lowerErrorMessage.includes("phone"))
-      ) {
-        feedback.error(
-          "This email is already registered. If you signed up with Google before, please try again. Otherwise, please sign in with your email and password.",
-        );
-        return;
-      }
-
-      // Handle Genuine Errors
-      console.error('Google signin error:', err);
-      feedback.error(errorMessage, 'Google Sign In Failed');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  // EXPO GO: Google Sign-In disabled — re-enable with dev client
+  // const [pendingGoogleEmail, setPendingGoogleEmail] = useState<string | null>(null);
+  //
+  // const handleGoogleSignIn = async () => {
+  //   try {
+  //     setIsLoading(true);
+  //     const googleUser = await authenticateWithGoogle();
+  //     console.log("Google user info:", googleUser);
+  //     if (!googleUser.idToken) {
+  //       throw new Error("No ID token received from Google");
+  //     }
+  //     const authResponse = await authService.authenticate(AuthType.google, {
+  //       idToken: googleUser.idToken,
+  //       clientApp: 'cart-sync',
+  //     });
+  //     const authToken = authResponse.authToken;
+  //     const user = authResponse.user;
+  //     if (!authToken || !user) {
+  //       throw new Error("Authentication failed");
+  //     }
+  //     if (user.role === UserRole.CUSTOMER) {
+  //       try {
+  //         await session.end();
+  //       } catch (e) {
+  //         // Ignore errors
+  //       }
+  //       showFeedback('error', 'Access Denied: This app is for store owners and managers only. Customers should use the Find app.');
+  //       setIsLoading(false);
+  //       return;
+  //     }
+  //     setPendingGoogleEmail(googleUser.email ?? user.email ?? null);
+  //     await completeLogin(authToken, user, false);
+  //   } catch (err: any) {
+  //     const errorMessage =
+  //       err?.response?.data?.message || err?.message || "Google sign in failed";
+  //     if (errorMessage.includes("cancelled")) {
+  //       console.log('Google sign-in cancelled by user');
+  //       return;
+  //     }
+  //     if (errorMessage.includes("dismissed")) {
+  //       console.warn('Google sign-in dismissed:', errorMessage);
+  //       feedback.error("Sign-in dismissed. Please try again or check your network.");
+  //       return;
+  //     }
+  //     if (err.response?.status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {
+  //       const conflictData = err.response.data;
+  //       console.log('[SignIn] Google auth session conflict:', conflictData);
+  //       setSessionConflictInfo({
+  //         existingSession: conflictData.existingSession,
+  //         userId: conflictData.userId,
+  //         description: conflictData.description,
+  //       });
+  //       setShowSessionConflict(true);
+  //       return;
+  //     }
+  //     if (err.response?.status === 409 && err.response?.data?.code === 'LINK_REQUIRED') {
+  //       feedback.error(
+  //         "This email already has a password account. Sign in with email/password first, then link Google from account settings.",
+  //       );
+  //       return;
+  //     }
+  //     const lowerErrorMessage = String(errorMessage).toLowerCase();
+  //     if (
+  //       lowerErrorMessage.includes("already exists") ||
+  //       (lowerErrorMessage.includes("email") && lowerErrorMessage.includes("phone"))
+  //     ) {
+  //       feedback.error(
+  //         "This email is already registered. If you signed up with Google before, please try again. Otherwise, please sign in with your email and password.",
+  //       );
+  //       return;
+  //     }
+  //     console.error('Google signin error:', err);
+  //     feedback.error(errorMessage, 'Google Sign In Failed');
+  //   } finally {
+  //     setIsLoading(false);
+  //   }
+  // };
 
   return (
     <View style={[styles.container, { backgroundColor: "#ffffff" }]}>
@@ -698,8 +667,9 @@ const SignIn = () => {
             loading={isLoading}
           />
 
-          <OrDivider sx={sx} />
-          <GoogleCta sx={sx} onPress={handleGoogleSignIn} disabled={isLoading} />
+          {/* EXPO GO: re-enable with dev client */}
+          {/* <OrDivider sx={sx} /> */}
+          {/* <GoogleCta sx={sx} onPress={handleGoogleSignIn} disabled={isLoading} /> */}
 
           <View style={[figmaAuthStyles.footerRow, { marginTop: u(28, sx) }]}>
             <Text style={figmaAuthStyles.footerMuted}>Don&apos;t have an account?</Text>

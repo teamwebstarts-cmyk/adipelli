@@ -349,6 +349,8 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
             region={region}
             onRegionChangeComplete={handleRegionChangeComplete}
             onPress={handleMapPress}
+            onLongPress={handleMapPress}
+            onPoiClick={handleMapPress}
             showsUserLocation={true}
             showsMyLocationButton={false}
             zoomEnabled={true}
@@ -385,14 +387,6 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
         )}
 
         <View style={styles.infoContainer}>
-          {selectedLocation && (
-            <View style={styles.coordinatesContainer}>
-              <Text style={styles.coordinateLabel}>Latitude:</Text>
-              <Text style={styles.coordinateValue}>{selectedLocation.latitude.toFixed(6)}</Text>
-              <Text style={styles.coordinateLabel}>Longitude:</Text>
-              <Text style={styles.coordinateValue}>{selectedLocation.longitude.toFixed(6)}</Text>
-            </View>
-          )}
           {address ? (
             <View style={styles.addressContainer}>
               <Text style={styles.addressLabel}>Address:</Text>

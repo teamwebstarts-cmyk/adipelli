@@ -45,7 +45,7 @@ import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { pushNotificationService } from "./services/pushNotification";
 import { triggerAuthRefresh } from "./utils/authRefreshRegistry";
-import { configureGoogleSignIn } from "./utils/googleAuth";
+// EXPO GO: re-enable with dev client — import { configureGoogleSignIn } from "./utils/googleAuth";
 
 const SPLASH_BG = "#012c23";
 
@@ -371,9 +371,10 @@ function AppContent() {
 }
 
 export default function App() {
-  useEffect(() => {
-    configureGoogleSignIn();
-  }, []);
+  // EXPO GO: re-enable with dev client
+  // useEffect(() => {
+  //   configureGoogleSignIn();
+  // }, []);
 
   const [fontsLoaded] = useFonts({
     Parkinsans_400Regular,

@@ -1066,7 +1066,7 @@ export function StoreSetupFigmaStep2(props: {
           figmaStyles.locationActionBase,
           {
             backgroundColor: "transparent",
-            width: u(383.981, sx),
+            width: contentW,
             height: u(55, sx),
             marginTop: u(12.99, sx),
             borderRadius: u(10, sx),
@@ -1092,7 +1092,7 @@ export function StoreSetupFigmaStep2(props: {
           figmaStyles.locationActionBase,
           {
             backgroundColor: "transparent",
-            width: u(383.981, sx),
+            width: contentW,
             height: u(55, sx),
             marginTop: u(12.63, sx),
             borderRadius: u(10, sx),
@@ -1116,20 +1116,14 @@ export function StoreSetupFigmaStep2(props: {
           gap: u(25, sx),
         }}
       >
-        <Pressable onPress={onBack} style={[figmaStyles.footerBackBtn, { width: u(180, sx), height: u(55, sx), borderRadius: u(10, sx) }]}>
+        <Pressable onPress={onBack} style={[figmaStyles.footerBackBtn, { flex: 1, height: u(55, sx), borderRadius: u(10, sx) }]}>
           <Text style={[figmaStyles.footerBackLabel, { fontSize: u(16, sx), lineHeight: u(23, sx), letterSpacing: u(1, sx), color: "#282727" }]}>BACK</Text>
         </Pressable>
-        <Pressable onPress={onContinue} style={[figmaStyles.ctaGradient, { width: u(180, sx), height: u(55, sx), borderRadius: u(10, sx), overflow: "hidden" }]}>
-          <ImageBackground
-            source={FIGMA_ASSETS.ctaContinueStep2Figma}
-            style={figmaStyles.ctaImageBgFill}
-            imageStyle={{ borderRadius: u(10, sx) }}
-            resizeMode="stretch"
-          >
-            <Text style={[figmaStyles.ctaLabel, { letterSpacing: u(1, sx), fontSize: u(16, sx), lineHeight: u(23, sx), color: "#ffffff", textAlign: "center" }]}>
-              CONTINUE
-            </Text>
-          </ImageBackground>
+        <Pressable onPress={onContinue} style={[figmaStyles.ctaGradient, { flex: 1, height: u(55, sx), borderRadius: u(10, sx), overflow: "hidden" }]}>
+          <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+          <Text style={[figmaStyles.ctaLabel, { letterSpacing: u(1, sx), fontSize: u(16, sx), lineHeight: u(23, sx), color: "#ffffff", textAlign: "center", zIndex: 1 }]}>
+            CONTINUE
+          </Text>
         </Pressable>
       </View>
     </>
@@ -1473,20 +1467,14 @@ export function StoreSetupFigmaStep3(props: {
           gap: u(25, sx),
         }}
       >
-        <Pressable onPress={onBack} style={[figmaStyles.footerBackBtn, { width: u(180, sx), height: u(55, sx), borderRadius: u(10, sx) }]}>
+        <Pressable onPress={onBack} style={[figmaStyles.footerBackBtn, { flex: 1, height: u(55, sx), borderRadius: u(10, sx) }]}>
           <Text style={[figmaStyles.footerBackLabel, { fontSize: u(16, sx), lineHeight: u(23, sx), letterSpacing: u(1, sx), color: "#282727" }]}>BACK</Text>
         </Pressable>
-        <Pressable onPress={onContinue} style={[figmaStyles.ctaGradient, { width: u(180, sx), height: u(55, sx), borderRadius: u(10, sx), overflow: "hidden" }]}>
-          <ImageBackground
-            source={FIGMA_ASSETS.ctaContinueStep2Figma}
-            style={figmaStyles.ctaImageBgFill}
-            imageStyle={{ borderRadius: u(10, sx) }}
-            resizeMode="stretch"
-          >
-            <Text style={[figmaStyles.ctaLabel, { letterSpacing: u(1, sx), fontSize: u(16, sx), lineHeight: u(23, sx), color: "#ffffff", textAlign: "center" }]}>
-              CONTINUE
-            </Text>
-          </ImageBackground>
+        <Pressable onPress={onContinue} style={[figmaStyles.ctaGradient, { flex: 1, height: u(55, sx), borderRadius: u(10, sx), overflow: "hidden" }]}>
+          <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+          <Text style={[figmaStyles.ctaLabel, { letterSpacing: u(1, sx), fontSize: u(16, sx), lineHeight: u(23, sx), color: "#ffffff", textAlign: "center", zIndex: 1 }]}>
+            CONTINUE
+          </Text>
         </Pressable>
       </View>
     </>

@@ -257,17 +257,7 @@ export default function StoreSetupSelectLocationScreen({
         <View style={[styles.hairline, { width: screenW }]} />
 
         <View style={{ paddingHorizontal: contentInsetX, paddingTop: u(14, sx) }}>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <View style={{ flex: 1, marginRight: u(8, sx) }}>
-              <Text style={[styles.label, { fontSize: u(14, sx) }]}>Latitude:</Text>
-              <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{lat || "—"}</Text>
-            </View>
-            <View style={{ flex: 1, marginLeft: u(8, sx) }}>
-              <Text style={[styles.label, { fontSize: u(14, sx) }]}>Longitude:</Text>
-              <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{lng || "—"}</Text>
-            </View>
-          </View>
-          <View style={{ marginTop: u(14, sx) }}>
+          <View>
             <Text style={[styles.label, { fontSize: u(14, sx) }]}>Address:</Text>
             <Text style={[styles.value, { fontSize: u(14, sx), marginTop: u(4, sx) }]}>{addr || "—"}</Text>
           </View>

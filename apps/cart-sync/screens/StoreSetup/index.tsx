@@ -302,10 +302,10 @@ const StoreSetupWizard = () => {
     [figmaSx],
   );
   const ctaMarginTopStep1 = useMemo(() => {
-    const hoursBlockBottomFigma =
-      formData.storeHoursType === "24x7" ? 771 + 53.622314453125 : 694.263671875 + 60;
-    return u(844.3583374023438 - hoursBlockBottomFigma, figmaSx);
-  }, [figmaSx, formData.storeHoursType]);
+    // The spacing in 24/7 mode is: 844.3583374023438 - (771 + 53.622314453125) = 19.7360229492188
+    // We want the same spacing for both 24/7 and By Day modes to avoid dynamic page height discrepancies.
+    return u(19.7360229492188, figmaSx);
+  }, [figmaSx]);
   const bodyGradH = useMemo(
     () =>
       screenW *

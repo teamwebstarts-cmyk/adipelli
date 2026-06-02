@@ -1027,28 +1027,50 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
               </Text>
 
               <View style={[mStyles.glanceCard, { width: contentW, minHeight: glanceCardH, borderRadius: u(10, sx), borderColor: 'rgba(4, 193, 41, 0.2)', paddingHorizontal: u(15, sx), paddingVertical: u(14, sx) }, cardShadowStrong()]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <PotentialProfitIcon width={iconBox} height={iconBox} />
-                  <View style={{ flex: 1, marginLeft: u(12, sx) }}>
-                    <Text style={[mStyles.labelUpperGreen, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Potential Profit</Text>
-                    <Text style={[mStyles.captionDark, { fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: C.primaryText }]}>
-                      Selling total minus cost total
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: u(8, sx) }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: u(220, sx) }}>
+                    <PotentialProfitIcon width={iconBox} height={iconBox} />
+                    <View style={{ marginLeft: u(12, sx), flex: 1 }}>
+                      <Text style={[mStyles.labelUpperGreen, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Potential Profit</Text>
+                      <Text style={[mStyles.captionDark, { fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: C.primaryText }]}>
+                        Selling total minus cost total
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={{ flexGrow: 1, alignItems: 'flex-end', justifyContent: 'center', minWidth: u(100, sx) }}>
+                    <Text
+                      style={[mStyles.valueRight, { fontSize: u(16, sx), lineHeight: u(18, sx), textAlign: 'right' }]}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.5}
+                      numberOfLines={2}
+                    >
+                      {p.potentialProfit}
                     </Text>
                   </View>
-                  <Text style={[mStyles.valueRight, { fontSize: u(16, sx), lineHeight: u(18, sx) }]}>{p.potentialProfit}</Text>
                 </View>
               </View>
 
               <View style={[mStyles.glanceCard, { width: contentW, minHeight: glanceCardH, marginTop: u(11, sx), borderRadius: u(10, sx), borderColor: 'rgba(154, 154, 154, 0.2)', paddingHorizontal: u(15, sx), paddingVertical: u(14, sx) }, cardShadowStrong()]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <View style={[mStyles.iconWellMuted, { width: iconBox, height: iconBox, borderRadius: u(10, sx), justifyContent: 'center', alignItems: 'center' }]}>
-                    <Text style={{ fontSize: u(22, sx), fontWeight: '700', color: C.primaryText }}>%</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: u(8, sx) }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: u(220, sx) }}>
+                    <View style={[mStyles.iconWellMuted, { width: iconBox, height: iconBox, borderRadius: u(10, sx), justifyContent: 'center', alignItems: 'center' }]}>
+                      <Text style={{ fontSize: u(22, sx), fontWeight: '700', color: C.primaryText }}>%</Text>
+                    </View>
+                    <View style={{ marginLeft: u(12, sx), flex: 1 }}>
+                      <Text style={[mStyles.labelUpperDark, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Avg Margin</Text>
+                      <Text style={{ fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: '#9f9e9e' }}>Gross margin on selling value</Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1, marginLeft: u(12, sx) }}>
-                    <Text style={[mStyles.labelUpperDark, { fontSize: u(14, sx), lineHeight: u(18, sx) }]}>Avg Margin</Text>
-                    <Text style={{ fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: '#9f9e9e' }}>Gross margin on selling value</Text>
+                  <View style={{ flexGrow: 1, alignItems: 'flex-end', justifyContent: 'center', minWidth: u(100, sx) }}>
+                    <Text
+                      style={[mStyles.valueRight, { fontSize: u(16, sx), lineHeight: u(18, sx), textAlign: 'right' }]}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.5}
+                      numberOfLines={2}
+                    >
+                      {p.avgMarginPct}
+                    </Text>
                   </View>
-                  <Text style={[mStyles.valueRight, { fontSize: u(16, sx), lineHeight: u(18, sx) }]}>{p.avgMarginPct}</Text>
                 </View>
               </View>
 
@@ -1110,12 +1132,21 @@ export function MarginProfitFigmaScreen(p: MarginFigmaProps) {
 
 function SnapshotRow({ sx, title, subtitle, value }: { sx: number; title: string; subtitle: string; value: string }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-      <View style={{ flex: 1, paddingRight: u(8, sx) }}>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: u(8, sx) }}>
+      <View style={{ flex: 1, minWidth: u(180, sx) }}>
         <Text style={{ fontSize: u(14, sx), lineHeight: u(18, sx), color: C.primaryText, fontWeight: '600' }}>{title}</Text>
         <Text style={{ fontSize: u(12, sx), lineHeight: u(20, sx), marginTop: u(4, sx), color: '#9f9e9e' }}>{subtitle}</Text>
       </View>
-      <Text style={{ fontSize: u(16, sx), lineHeight: u(18, sx), color: C.headerGreen, fontWeight: '700' }}>{value}</Text>
+      <View style={{ flexGrow: 1, alignItems: 'flex-end', minWidth: u(100, sx) }}>
+        <Text
+          style={{ fontSize: u(16, sx), lineHeight: u(18, sx), color: C.headerGreen, fontWeight: '700', textAlign: 'right' }}
+          adjustsFontSizeToFit
+          minimumFontScale={0.5}
+          numberOfLines={2}
+        >
+          {value}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -1142,6 +1173,16 @@ function CountsTile({
   label: string;
 }) {
   const iconOuter = u(50, sx);
+  
+  // Dynamically scale base font size for large strings
+  const stringValue = String(value ?? "");
+  const baseFontSize = stringValue.length > 12
+    ? u(12, sx)
+    : stringValue.length > 7
+      ? u(16, sx)
+      : u(23, sx);
+  const baseLineHeight = baseFontSize * 1.22;
+
   return (
     <View style={[{ width, height, borderRadius: u(10, sx), borderWidth: 1, borderColor, overflow: 'hidden' }, countsShadow()]}>
       <LinearGradient colors={gradientColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
@@ -1163,12 +1204,15 @@ function CountsTile({
         <View style={{ marginLeft: u(10, sx), justifyContent: 'center', flex: 1, paddingTop: u(2, sx) }}>
           <Text
             style={{
-              fontSize: u(23, sx),
-              lineHeight: u(28, sx),
+              fontSize: baseFontSize,
+              lineHeight: baseLineHeight,
               color: C.primaryText,
               fontFamily: 'Parkinsans_600SemiBold',
               fontWeight: '600',
             }}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
             {...androidNoFontPadding}
           >
             {value}

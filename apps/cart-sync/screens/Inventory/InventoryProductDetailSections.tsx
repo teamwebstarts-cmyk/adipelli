@@ -243,9 +243,19 @@ export default function InventoryProductDetailSections({
             </View>
           </View>
           {detailProfitMargin ? (
-            <Text style={[figmaStyles.marginHint, { fontSize: u(13, sx), marginTop: u(10, sx) }]}>
-              Est. margin ${detailProfitMargin.profit} · {detailProfitMargin.margin}%
-            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: u(10, sx), gap: 2 }}>
+              <Text style={[figmaStyles.marginHint, { fontSize: u(13, sx) }]}>
+                Est. margin
+              </Text>
+              <Text
+                style={[figmaStyles.marginHint, { fontSize: u(13, sx) }]}
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                ${detailProfitMargin.profit} · {detailProfitMargin.margin}%
+              </Text>
+            </View>
           ) : null}
         </ProductDetailShadowCard>
 
@@ -394,9 +404,19 @@ export default function InventoryProductDetailSections({
             editable={detailDealEnabled && !detailStoreConfigLoading && !detailStoreConfigSaving}
           />
           {detailCustomerPricePreview ? (
-            <Text style={[figmaStyles.marginHint, { fontSize: u(13, sx), marginTop: u(10, sx) }]}>
-              Customer view · List ${detailCustomerPricePreview.list} · Deal ${detailCustomerPricePreview.deal}
-            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: u(10, sx), gap: 2 }}>
+              <Text style={[figmaStyles.marginHint, { fontSize: u(13, sx) }]}>
+                Customer view
+              </Text>
+              <Text
+                style={[figmaStyles.marginHint, { fontSize: u(13, sx) }]}
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                · List ${detailCustomerPricePreview.list} · Deal ${detailCustomerPricePreview.deal}
+              </Text>
+            </View>
           ) : null}
         </ProductDetailShadowCard>
 

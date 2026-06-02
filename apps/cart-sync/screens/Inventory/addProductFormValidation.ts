@@ -75,39 +75,104 @@ export function validateAddProductStep(
   if (step === 1) {
     if (!trim(data.name)) {
       errors.name = 'Product name is required';
+    } else if (data.name.length > 80) {
+      errors.name = 'Product name cannot exceed 80 characters';
     }
     if (!trim(data.description)) {
       errors.description = 'Description is required';
+    } else if (data.description.length > 500) {
+      errors.description = 'Description cannot exceed 500 characters';
     }
     if (!trim(data.category)) {
       errors.category = 'Category is required';
+    } else if (data.category.length > 50) {
+      errors.category = 'Category cannot exceed 50 characters';
     }
     if (!trim(data.brand)) {
       errors.brand = 'Brand is required';
+    } else if (data.brand.length > 50) {
+      errors.brand = 'Brand cannot exceed 50 characters';
     }
   }
 
   if (step === 2) {
-    if (parseNonNegativeDecimal(data.price) === null) {
+    const priceVal = parseNonNegativeDecimal(data.price);
+    if (priceVal === null) {
       errors.price = 'Enter a valid selling price';
+    } else if (priceVal >= 1000000) {
+      errors.price = 'Selling price cannot exceed 6 digits (max $999,999.99)';
     }
-    if (parseNonNegativeInteger(data.stock) === null) {
+
+    const stockVal = parseNonNegativeInteger(data.stock);
+    if (stockVal === null) {
       errors.stock = 'Enter a valid current stock quantity';
+    } else if (stockVal > 999999) {
+      errors.stock = 'Stock quantity cannot exceed 6 digits (max 999,999)';
     }
-    if (trim(data.costPrice) && parseNonNegativeDecimal(data.costPrice) === null) {
-      errors.costPrice = 'Enter a valid cost price';
+
+    if (trim(data.costPrice)) {
+      const costVal = parseNonNegativeDecimal(data.costPrice);
+      if (costVal === null) {
+        errors.costPrice = 'Enter a valid cost price';
+      } else if (costVal >= 1000000) {
+        errors.costPrice = 'Cost price cannot exceed 6 digits (max $999,999.99)';
+      }
     }
-    if (trim(data.minStock) && parseNonNegativeInteger(data.minStock) === null) {
-      errors.minStock = 'Enter a valid min stock alert';
+
+    if (trim(data.minStock)) {
+      const minStockVal = parseNonNegativeInteger(data.minStock);
+      if (minStockVal === null) {
+        errors.minStock = 'Enter a valid min stock alert';
+      } else if (minStockVal > 999999) {
+        errors.minStock = 'Min stock alert cannot exceed 6 digits (max 999,999)';
+      }
     }
-    if (trim(data.maxStock) && parseNonNegativeInteger(data.maxStock) === null) {
-      errors.maxStock = 'Enter a valid max stock capacity';
+
+    if (trim(data.maxStock)) {
+      const maxStockVal = parseNonNegativeInteger(data.maxStock);
+      if (maxStockVal === null) {
+        errors.maxStock = 'Enter a valid max stock capacity';
+      } else if (maxStockVal > 999999) {
+        errors.maxStock = 'Max stock capacity cannot exceed 6 digits (max 999,999)';
+      }
     }
   }
 
   if (step === 3) {
     if (!trim(data.upc)) {
       errors.upc = 'UPC is required';
+    } else if (data.upc.length > 30) {
+      errors.upc = 'UPC cannot exceed 30 characters';
+    }
+    if (data.sku && data.sku.length > 30) {
+      errors.sku = 'SKU cannot exceed 30 characters';
+    }
+    if (data.barcode && data.barcode.length > 30) {
+      errors.barcode = 'Barcode cannot exceed 30 characters';
+    }
+    if (data.variants && data.variants.length > 100) {
+      errors.variants = 'Variants list cannot exceed 100 characters';
+    }
+    if (data.weight && data.weight.length > 30) {
+      errors.weight = 'Weight description cannot exceed 30 characters';
+    }
+    if (data.dimensions && data.dimensions.length > 30) {
+      errors.dimensions = 'Dimensions description cannot exceed 30 characters';
+    }
+  }
+
+  if (step === 4) {
+    if (data.manufacturer && data.manufacturer.length > 80) {
+      errors.manufacturer = 'Manufacturer name cannot exceed 80 characters';
+    }
+    if (data.supplier && data.supplier.length > 80) {
+      errors.supplier = 'Supplier name cannot exceed 80 characters';
+    }
+    if (data.warranty && data.warranty.length > 50) {
+      errors.warranty = 'Warranty information cannot exceed 50 characters';
+    }
+    if (data.notes && data.notes.length > 500) {
+      errors.notes = 'Internal notes cannot exceed 500 characters';
     }
   }
 
@@ -121,7 +186,7 @@ export function validateAddProductStep(
 /** Full form validation before save (all required steps). */
 export function validateAddProductForm(data: AddProductFormData): AddProductValidationResult {
   const errors: AddProductFieldErrors = {};
-  for (const step of [1, 2, 3] as const) {
+  for (const step of [1, 2, 3, 4] as const) {
     const stepResult = validateAddProductStep(step, data);
     Object.assign(errors, stepResult.errors);
   }

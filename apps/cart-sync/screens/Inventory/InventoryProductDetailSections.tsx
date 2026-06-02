@@ -67,6 +67,24 @@ export type InventoryProductDetailSectionsProps = {
   setDetailDealDescription: (v: string) => void;
 };
 
+function sanitizeDecimalInput(text: string): string {
+  if (!text) return '';
+  let clean = text.replace(/[^0-9.]/g, '');
+  const parts = clean.split('.');
+  if (parts.length > 2) {
+    clean = parts[0] + '.' + parts.slice(1).join('');
+  }
+  const parts2 = clean.split('.');
+  const integerPart = parts2[0] || '';
+  let decimalPart = parts2[1];
+  const limitedInteger = integerPart.slice(0, 6);
+  if (decimalPart !== undefined) {
+    decimalPart = decimalPart.slice(0, 2);
+    return `${limitedInteger}.${decimalPart}`;
+  }
+  return limitedInteger;
+}
+
 export default function InventoryProductDetailSections({
   sx,
   contentW,
@@ -96,6 +114,16 @@ export default function InventoryProductDetailSections({
   const configWellSize = u(FIGMA_PRODUCT_DETAIL_CONFIG_ICON_PT, sx);
   const configIconInner = u(40, sx);
   const configCardPad = u(16, sx);
+
+  const handlePriceChange = (v: string) => {
+    setDetailProductPrice(sanitizeDecimalInput(v));
+  };
+  const handleCostPriceChange = (v: string) => {
+    setDetailCostPrice(sanitizeDecimalInput(v));
+  };
+  const handleDealPriceChange = (v: string) => {
+    setDetailDealPrice(sanitizeDecimalInput(v));
+  };
 
   const renderConfigCardHeader = (
     variant: IconVariant,
@@ -187,7 +215,8 @@ export default function InventoryProductDetailSections({
                 <Text style={figmaStyles.inputPrefix}>$</Text>
                 <TextInput
                   value={detailProductPrice}
-                  onChangeText={setDetailProductPrice}
+                  onChangeText={handlePriceChange}
+                  maxLength={9}
                   placeholder="0.00"
                   placeholderTextColor="#9f9e9e"
                   style={figmaStyles.input}
@@ -202,7 +231,8 @@ export default function InventoryProductDetailSections({
                 <Text style={figmaStyles.inputPrefix}>$</Text>
                 <TextInput
                   value={detailCostPrice}
-                  onChangeText={setDetailCostPrice}
+                  onChangeText={handleCostPriceChange}
+                  maxLength={9}
                   placeholder="0.00"
                   placeholderTextColor="#9f9e9e"
                   style={figmaStyles.input}
@@ -236,6 +266,7 @@ export default function InventoryProductDetailSections({
           <TextInput
             value={detailProductDescription}
             onChangeText={setDetailProductDescription}
+            maxLength={500}
             placeholder="Short, friendly description for this products"
             placeholderTextColor="#9f9e9e"
             style={[
@@ -325,7 +356,8 @@ export default function InventoryProductDetailSections({
             <Text style={figmaStyles.inputPrefix}>$</Text>
             <TextInput
               value={detailDealPrice}
-              onChangeText={setDetailDealPrice}
+              onChangeText={handleDealPriceChange}
+              maxLength={9}
               placeholder="0.00"
               placeholderTextColor="#9f9e9e"
               style={figmaStyles.input}
@@ -344,6 +376,7 @@ export default function InventoryProductDetailSections({
           <TextInput
             value={detailDealDescription}
             onChangeText={setDetailDealDescription}
+            maxLength={100}
             placeholder="e.g. limited time, Buy 2 get 1"
             placeholderTextColor="#9f9e9e"
             style={[

@@ -770,13 +770,30 @@ function StatTile({
   value: string;
   label: string;
 }) {
+  // Dynamically scale base font size for large strings
+  const stringValue = String(value ?? "");
+  const baseFontSize = stringValue.length > 15
+    ? u(11, sx)
+    : stringValue.length > 10
+      ? u(13, sx)
+      : stringValue.length > 7
+        ? u(15, sx)
+        : u(18, sx);
+  const baseLineHeight = baseFontSize * 1.28;
+
   return (
     <View style={[{ width: w, height: h, borderColor, borderRadius: u(10, sx), borderWidth: 1, overflow: 'hidden' }, tileCardShadow()]}>
       <LinearGradient colors={gradientColors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFillObject} />
       <View style={{ flex: 1, paddingLeft: padX, paddingRight: padX, paddingTop: padTop, paddingBottom: padBottom }}>
         <View style={{ width: iconSize, height: iconSize, alignItems: 'flex-start', justifyContent: 'center' }}>{icon}</View>
         <View style={{ marginTop: 'auto' }}>
-          <Text style={[styles.statValue, { fontSize: u(18, sx), lineHeight: u(23, sx) }]} {...androidNoFontPadding}>
+          <Text
+            style={[styles.statValue, { fontSize: baseFontSize, lineHeight: baseLineHeight }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+            {...androidNoFontPadding}
+          >
             {value}
           </Text>
           <Text

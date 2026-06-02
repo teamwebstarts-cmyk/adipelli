@@ -118,8 +118,18 @@ export default function QuickStockUpdateModal({
       setAdjustment(0);
       return;
     }
-    const n = Number.parseInt(text.replace(/[^\d-]/g, ''), 10);
-    if (!Number.isNaN(n)) setAdjustment(n);
+    const clean = text.replace(/[^\d-]/g, '');
+    const n = Number.parseInt(clean, 10);
+    if (!Number.isNaN(n)) {
+      const targetStock = currentStock + n;
+      if (targetStock > 999999) {
+        setAdjustment(999999 - currentStock);
+      } else if (targetStock < 0) {
+        setAdjustment(-currentStock);
+      } else {
+        setAdjustment(n);
+      }
+    }
   };
 
   const sheetH = Math.min(screenH * 0.75, Math.max(u(540, sx), screenH * 0.52));
@@ -313,6 +323,7 @@ export default function QuickStockUpdateModal({
               <TextInput
                 value={formatAdjInput()}
                 onChangeText={onAdjText}
+                maxLength={7}
                 keyboardType="numbers-and-punctuation"
                 placeholder="0"
                 placeholderTextColor={Q.body}

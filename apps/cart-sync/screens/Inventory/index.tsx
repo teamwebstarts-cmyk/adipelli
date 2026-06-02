@@ -2244,12 +2244,34 @@ const InventoryManagement = () => {
       feedback.error('Enter a valid selling price or leave it empty.');
       return;
     }
+    if (pp !== null && pp >= 1000000) {
+      feedback.error('Selling price cannot exceed 6 digits (max $999,999.99).');
+      return;
+    }
     if (cp === undefined) {
       feedback.error('Enter a valid cost price or leave it empty.');
       return;
     }
-    if (detailDealEnabled && dp === undefined) {
-      feedback.error('Enter a valid deal price or leave it empty.');
+    if (cp !== null && cp >= 1000000) {
+      feedback.error('Cost price cannot exceed 6 digits (max $999,999.99).');
+      return;
+    }
+    if (detailDealEnabled) {
+      if (dp === undefined) {
+        feedback.error('Enter a valid deal price or leave it empty.');
+        return;
+      }
+      if (dp !== null && dp >= 1000000) {
+        feedback.error('Deal price cannot exceed 6 digits (max $999,999.99).');
+        return;
+      }
+    }
+    if (detailProductDescription.trim().length > 500) {
+      feedback.error('Description cannot exceed 500 characters.');
+      return;
+    }
+    if (detailDealEnabled && detailDealDescription.trim().length > 100) {
+      feedback.error('Deal message cannot exceed 100 characters.');
       return;
     }
     setDetailStoreConfigSaving(true);

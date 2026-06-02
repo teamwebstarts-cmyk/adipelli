@@ -7,6 +7,7 @@
 export type AddProductFormData = {
   name: string;
   description: string;
+  ingredients: string;
   category: string;
   brand: string;
   price: string;

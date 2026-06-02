@@ -16,7 +16,7 @@ import Alert from '../utils/figmaAlert';
 import MapView, { Marker, PROVIDER_GOOGLE, PROVIDER_DEFAULT, Region } from 'react-native-maps';
 import { MapPin, Search, Navigation, ArrowLeft } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { getCurrentLocation, reverseGeocode, geocodeAddress } from '../utils/locationHelper';
+import { getCurrentLocation, reverseGeocode, geocodeAddress, resetLocationWarnings } from '../utils/locationHelper';
 import { locationService, LocationSuggestion } from '../services/location';
 
 interface LocationPickerProps {
@@ -64,6 +64,9 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
 
   // Update region when initial location changes
   useEffect(() => {
+    if (visible) {
+      resetLocationWarnings();
+    }
     if (visible && initialLatitude && initialLongitude) {
       const newRegion: Region = {
         latitude: initialLatitude,

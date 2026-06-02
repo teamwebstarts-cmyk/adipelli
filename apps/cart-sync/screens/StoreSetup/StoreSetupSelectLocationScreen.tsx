@@ -16,7 +16,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HEADER_BAND_SCALE, HEADER_BACK_MARGIN_LEFT_PT, FIGMA_CART_HEADER_BACK_TOP_FROM_BAND_PT, FIGMA_CART_HEADER_BOTTOM_PAD_PT, FIGMA_CART_HEADER_TITLE_AFTER_BACK_GAP_PT } from "../constants/screenHeader";
 import { AppScreenStatusBar } from "../components/AppScreenHeader";
-import { getCurrentLocation, reverseGeocode } from "../../utils/locationHelper";
+import { getCurrentLocation, reverseGeocode, resetLocationWarnings } from "../../utils/locationHelper";
 import { locationService } from "../../services/location";
 import { FIGMA_COLORS as S, u, FIGMA_W, FIGMA_ASSETS_SVG } from "./storeSetupFigmaTheme";
 import StoreSetupInteractiveMap from "./StoreSetupInteractiveMap";
@@ -69,6 +69,10 @@ export default function StoreSetupSelectLocationScreen({
     setLng(initialLongitude || "");
     setAddr(initialAddress || "");
   }, [initialLatitude, initialLongitude, initialAddress]);
+
+  useEffect(() => {
+    resetLocationWarnings();
+  }, []);
 
   useEffect(() => {
     const q = searchQuery.trim();

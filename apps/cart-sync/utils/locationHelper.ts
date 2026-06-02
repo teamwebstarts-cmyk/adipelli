@@ -1,6 +1,14 @@
 import * as Location from 'expo-location';
 import Alert from './figmaAlert';
 
+let hasWarnedNoPermission = false;
+let hasWarnedGeocodingError = false;
+
+export const resetLocationWarnings = () => {
+  hasWarnedNoPermission = false;
+  hasWarnedGeocodingError = false;
+};
+
 export interface LocationData {
   latitude: number;
   longitude: number;
@@ -80,6 +88,23 @@ export const reverseGeocode = async (
   longitude: number
 ): Promise<string | null> => {
   try {
+    let { status } = await Location.getForegroundPermissionsAsync();
+    if (status !== 'granted' && !hasWarnedNoPermission) {
+      const permissionResult = await Location.requestForegroundPermissionsAsync();
+      status = permissionResult.status;
+      if (status !== 'granted') {
+        hasWarnedNoPermission = true;
+        Alert.alert(
+          'Location Access Disabled',
+          'Location permission is required to automatically resolve coordinates to an address. You can still search for your address manually.'
+        );
+      }
+    }
+
+    if (status !== 'granted') {
+      return null;
+    }
+
     const addresses = await Location.reverseGeocodeAsync({
       latitude,
       longitude,
@@ -101,7 +126,14 @@ export const reverseGeocode = async (
 
     return null;
   } catch (error: any) {
-    console.error('Error reverse geocoding:', error);
+    console.warn('Error reverse geocoding:', error);
+    if (!hasWarnedGeocodingError) {
+      hasWarnedGeocodingError = true;
+      Alert.alert(
+        'Address Search Failed',
+        'Could not fetch the address for this location. Please check your network or enter the address manually.'
+      );
+    }
     return null;
   }
 };
@@ -114,6 +146,23 @@ export const reverseGeocodeStructured = async (
   longitude: number
 ): Promise<AddressComponents | null> => {
   try {
+    let { status } = await Location.getForegroundPermissionsAsync();
+    if (status !== 'granted' && !hasWarnedNoPermission) {
+      const permissionResult = await Location.requestForegroundPermissionsAsync();
+      status = permissionResult.status;
+      if (status !== 'granted') {
+        hasWarnedNoPermission = true;
+        Alert.alert(
+          'Location Access Disabled',
+          'Location permission is required to automatically resolve coordinates to an address. You can still search for your address manually.'
+        );
+      }
+    }
+
+    if (status !== 'granted') {
+      return null;
+    }
+
     const addresses = await Location.reverseGeocodeAsync({
       latitude,
       longitude,
@@ -147,7 +196,14 @@ export const reverseGeocodeStructured = async (
 
     return null;
   } catch (error: any) {
-    console.error('Error reverse geocoding:', error);
+    console.warn('Error reverse geocoding:', error);
+    if (!hasWarnedGeocodingError) {
+      hasWarnedGeocodingError = true;
+      Alert.alert(
+        'Address Search Failed',
+        'Could not fetch the address for this location. Please check your network or enter the address manually.'
+      );
+    }
     return null;
   }
 };

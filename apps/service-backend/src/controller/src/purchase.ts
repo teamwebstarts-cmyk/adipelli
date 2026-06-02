@@ -457,6 +457,10 @@ const fromReceipt = async (req: Request) => {
     throw new Exception(e?.message || "Receipt scan failed", Exception.Type.InternalError);
   }
 
+  if (ocr.isValidReceipt === false) {
+    throw new Exception("The uploaded image is not a valid receipt. Please upload a clear photo of a purchase receipt.", Exception.Type.InvalidParam);
+  }
+
   const lines = ocr.lines || [];
   if (!lines.length) {
     throw new Exception("No product lines could be read from this receipt", Exception.Type.InvalidData);
@@ -786,6 +790,10 @@ const fromReceiptRewards = async (req: Request) => {
   } catch (e: any) {
     console.error("[fromReceiptRewards] OCR error:", e);
     throw new Exception(e?.message || "Receipt scan failed", Exception.Type.InternalError);
+  }
+
+  if (ocr.isValidReceipt === false) {
+    throw new Exception("The uploaded image is not a valid receipt. Please upload a clear photo of a purchase receipt.", Exception.Type.InvalidParam);
   }
 
   const lines = ocr.lines || [];

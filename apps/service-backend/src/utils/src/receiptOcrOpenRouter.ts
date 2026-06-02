@@ -10,6 +10,7 @@ export type ReceiptOcrLine = {
 };
 
 export type ReceiptOcrResult = {
+  isValidReceipt?: boolean;
   warehouseName: string | null;
   lines: ReceiptOcrLine[];
   subTotal?: number;
@@ -118,6 +119,7 @@ function parsePayload(content: string): ReceiptOcrResult {
     const rawLines = Array.isArray(parsed.lines) ? parsed.lines : Array.isArray(parsed.items) ? parsed.items : [];
     const pm = paymentMethodFromParsed(po);
     return {
+      isValidReceipt: parsed.isValidReceipt !== false,
       warehouseName:
         typeof parsed.warehouseName === "string" && parsed.warehouseName.trim()
           ? parsed.warehouseName.trim()
@@ -203,8 +205,10 @@ export async function extractReceiptFromImageBase64(
 
   const instructions =
     "You are a receipt OCR assistant. Read this receipt image. " +
+    "First, validate if the image is a valid purchase receipt, invoice, or store bill (e.g. not a random object, landscape, portrait, screenshot of a text message/chat, or unreadable document). " +
     "Return ONLY valid JSON (no markdown, no commentary) with this shape:\n" +
     "{\n" +
+    '  "isValidReceipt": boolean,\n' +
     '  "warehouseName": string | null,\n' +
     '  "lines": [ { "name": string, "qty": number, "unitPrice": number, "lineTotal"?: number } ],\n' +
     '  "subTotal"?: number,\n' +
@@ -212,13 +216,14 @@ export async function extractReceiptFromImageBase64(
     '  "grandTotal"?: number,\n' +
     '  "paymentMethod": string | null\n' +
     "}\n" +
+    "isValidReceipt: true if the image is a valid receipt, invoice, or purchase bill. Set to false if it is a random object, landscape, portrait, animal, chat screenshot, or other non-receipt image.\n" +
     "warehouseName: the store or supplier name printed on the receipt header (e.g. chain name, wholesaler), or null if unreadable.\n" +
     "lines: product line items only. unitPrice = price per unit. lineTotal = full line amount if printed; omit if only unit price exists.\n" +
     "If only line total and qty are visible, set unitPrice = lineTotal/qty.\n" +
     "subTotal/tax/grandTotal: include if printed on receipt; omit if not visible.\n" +
     "paymentMethod: if the receipt shows how payment was tendered (cash, debit, Visa, Mastercard, tap, Apple Pay, ONLINE, UPI, etc.), copy a SHORT label consistent with what is printed; otherwise null.\n" +
     "Exclude payment-method rows from lines; use paymentMethod for tender type only.\n" +
-    "If you cannot read the receipt, return {\"warehouseName\":null,\"lines\":[]}.";
+    "If isValidReceipt is false or you cannot read the receipt, return {\"isValidReceipt\":false,\"warehouseName\":null,\"lines\":[]}.";
 
   const postOnce = async () =>
     axios.post(

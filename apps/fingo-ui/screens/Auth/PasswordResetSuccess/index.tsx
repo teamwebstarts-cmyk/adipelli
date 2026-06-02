@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import {
+  Image,
   Platform,
   Pressable,
   StatusBar,
@@ -61,17 +62,24 @@ export default function PasswordResetSuccessScreen() {
         pointerEvents="none"
       />
 
-      <CardBackground
-        width={screenW}
-        height={u(L.cardBackgroundHeight)}
+      <View
+        pointerEvents="none"
         style={{
           position: 'absolute',
           top: u(L.cardBackgroundTop) + insets.top,
           left: 0,
+          width: screenW,
+          height: u(L.cardBackgroundHeight),
           zIndex: 0,
         }}
-        pointerEvents="none"
-      />
+      >
+        <Image
+          source={CardBackground}
+          style={StyleSheet.absoluteFillObject}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+      </View>
 
       <Pressable
         onPress={handleBack}

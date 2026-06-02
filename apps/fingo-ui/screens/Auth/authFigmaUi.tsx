@@ -52,12 +52,23 @@ export function AuthCardBackground({
   const CardBg = AUTH_ASSETS.cardBackground;
 
   return (
-    <CardBg
-      width={screenW}
-      height={u(FIGMA_LAYOUT.cardBackgroundHeight, sx)}
-      style={{ position: 'absolute', bottom: 0, left: 0 }}
+    <View
       pointerEvents="none"
-    />
+      style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        width: screenW,
+        height: u(FIGMA_LAYOUT.cardBackgroundHeight, sx),
+      }}
+    >
+      <Image
+        source={CardBg}
+        style={StyleSheet.absoluteFillObject}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
+    </View>
   );
 }
 

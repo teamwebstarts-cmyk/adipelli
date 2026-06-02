@@ -7,6 +7,7 @@ export const FIGMA_FONT = {
   regular: 'GeneralSans-Regular',
   medium: 'GeneralSans-Medium',
   semibold: 'GeneralSans-Semibold',
+  dsDigital: 'DS-Digital',
 } as const;
 
 /** Default body font — Regular 400. */
@@ -16,6 +17,7 @@ export const FIGMA_FONT_FILES: Record<string, number> = {
   [FIGMA_FONT.regular]: require('../assets/fonts/GeneralSans-Regular.ttf'),
   [FIGMA_FONT.medium]: require('../assets/fonts/GeneralSans-Medium.ttf'),
   [FIGMA_FONT.semibold]: require('../assets/fonts/GeneralSans-Semibold.ttf'),
+  [FIGMA_FONT.dsDigital]: require('../assets/fonts/DS-Digital.ttf'),
 };
 
 /** Legacy — prefer picking `FIGMA_FONT.*` per style instead of fontWeight. */

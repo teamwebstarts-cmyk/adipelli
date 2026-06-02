@@ -4,8 +4,8 @@
   "main": "index.ts",
   "private": true,
   "scripts": {
-    "start": "expo start",
-    "start:clear": "expo start --clear",
+    "start": "expo start --offline",
+    "start:clear": "expo start --offline --clear",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",

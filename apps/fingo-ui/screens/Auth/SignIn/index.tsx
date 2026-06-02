@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Platform, Text, TextInput } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { CommonActions, useNavigation } from '@react-navigation/native';
+import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import type { AuthStackParamList } from '@/navigation/types';
+import type { AuthStackParamList, RootStackParamList } from '@/navigation/types';
 import { FIGMA_LAYOUT } from '@/theme/figmaTheme';
 import { FIGMA_TYPOGRAPHY } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
@@ -21,7 +22,10 @@ import {
 } from '../authFigmaUi';
 import { SIGN_IN_ASSETS, SIGN_IN_LAYOUT } from '../signInAssets';
 
-type NavProp = NativeStackNavigationProp<AuthStackParamList>;
+type NavProp = CompositeNavigationProp<
+  NativeStackNavigationProp<AuthStackParamList, 'SignIn'>,
+  NativeStackNavigationProp<RootStackParamList>
+>;
 
 const L = SIGN_IN_LAYOUT;
 
@@ -50,6 +54,15 @@ export default function SignInScreen() {
     if (navigation.canGoBack()) {
       navigation.goBack();
     }
+  }, [navigation]);
+
+  const goToHome = useCallback(() => {
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: 'Main' }],
+      }),
+    );
   }, [navigation]);
 
   const mascot = L.mascot;
@@ -168,7 +181,7 @@ export default function SignInScreen() {
       <PrimaryCta
         sx={sx}
         label="Sign in"
-        onPress={() => { }}
+        onPress={goToHome}
         showGlow={false}
         marginTop={L.forgotToSignInGap}
       />
@@ -181,7 +194,7 @@ export default function SignInScreen() {
       />
       <GoogleCta
         sx={sx}
-        onPress={() => { }}
+        onPress={goToHome}
         marginTop={0}
         iconElement={
           <SIGN_IN_ASSETS.iconGoogle

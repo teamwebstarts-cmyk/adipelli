@@ -5,12 +5,11 @@
 import IconBackArrow from '../../assets/icons/auth/sign-up/icon-back-arrow.svg';
 import IconBackBg from '../../assets/icons/auth/sign-up/icon-back-bg.svg';
 import BgTopGradient from '../../assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
-import AuthCardBackgroundSvg from '../../assets/images/auth/sign-in/background maskt for evye sceen whic is coome for all the screee we have otuse it buttom t middle .svg';
 import MascotSuccess from '../../assets/images/auth/sign-in/password cahnge succefull scree character.svg';
 
 export const PASSWORD_RESET_SUCCESS_ASSETS = {
   bgTopGradient: BgTopGradient,
-  cardBackground: AuthCardBackgroundSvg,
+  cardBackground: require('../../assets/images/background image this was commen on all screen.png'),
   mascotSuccess: MascotSuccess,
   iconBackBg: IconBackBg,
   iconBackArrow: IconBackArrow,

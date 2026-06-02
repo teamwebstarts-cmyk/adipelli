@@ -91,6 +91,7 @@ const add = async (req: Request) => {
     productId,
     name,
     description,
+    ingredients,
     category,
     brand,
     price,
@@ -143,6 +144,7 @@ const add = async (req: Request) => {
         productId,
         name,
         description,
+        ingredients,
         category,
         brand,
         price,
@@ -177,6 +179,7 @@ const add = async (req: Request) => {
       productId,
       name,
       description,
+      ingredients,
       category,
       brand,
       price,
@@ -340,6 +343,7 @@ const update = async (req: Request) => {
   const {
     name,
     description,
+    ingredients,
     category,
     brand,
     price,
@@ -373,6 +377,7 @@ const update = async (req: Request) => {
   // Update allowed fields
   if (name !== undefined) product.name = name;
   if (description !== undefined) product.description = description;
+  if (ingredients !== undefined) product.ingredients = ingredients;
   if (category !== undefined) product.category = category;
   if (brand !== undefined) product.brand = brand;
   if (price !== undefined) product.price = price;

@@ -414,10 +414,15 @@ export default function AddNewProductsScreen({
                   <TextInput maxLength={80} value={formData.name} onChangeText={(v) => handleFieldUpdate('name', v)} placeholder="enter product name" placeholderTextColor={C.placeholder} style={[styles.inputShell, { width: contentW, height: u(55, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.name)) }, fieldShadow()]} />
                   <FieldErrorMessage sx={sx} message={fieldErrors.name} />
                 </View>
-                <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
+                 <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
                   <FieldLabel sx={sx} text="Description" />
                   <TextInput maxLength={500} value={formData.description} onChangeText={(v) => handleFieldUpdate('description', v)} placeholder="Enter product description" placeholderTextColor={C.placeholder} multiline textAlignVertical="top" style={[styles.inputShell, { width: contentW, minHeight: u(120, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), paddingTop: Platform.OS === 'ios' ? u(14, sx) : u(12, sx), paddingBottom: u(14, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.description)) }, fieldShadow()]} />
                   <FieldErrorMessage sx={sx} message={fieldErrors.description} />
+                </View>
+                <View style={{ marginTop: u(20, sx), paddingHorizontal: contentInsetX }}>
+                  <FieldLabel sx={sx} text="Ingredients (Optional)" required={false} />
+                  <TextInput maxLength={500} value={formData.ingredients} onChangeText={(v) => handleFieldUpdate('ingredients', v)} placeholder="Enter product ingredients" placeholderTextColor={C.placeholder} multiline textAlignVertical="top" style={[styles.inputShell, { width: contentW, minHeight: u(120, sx), marginTop: u(10, sx), paddingHorizontal: u(22, sx), paddingTop: Platform.OS === 'ios' ? u(14, sx) : u(12, sx), paddingBottom: u(14, sx), fontSize: u(16, sx), borderRadius: u(10, sx), borderColor: fieldBorderColor(Boolean(fieldErrors.ingredients)) }, fieldShadow()]} />
+                  <FieldErrorMessage sx={sx} message={fieldErrors.ingredients} />
                 </View>
                 <View style={{ marginTop: u(18, sx), paddingHorizontal: contentInsetX, zIndex: 20 }}>
                   <FieldLabel sx={sx} text="Category" />

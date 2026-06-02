@@ -346,24 +346,48 @@ function AppContent() {
             <Stack.Screen
               name="CoffeeStreakProgram"
               component={CoffeeStreakProgramScreen}
-              options={{ gestureEnabled: false }}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
             />
             <Stack.Screen
               name="CoffeeStreakHistory"
               component={CoffeeStreakHistoryScreen}
-              options={{ gestureEnabled: false }}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
             />
             <Stack.Screen
               name="StreakRewardScanner"
               component={StreakRewardScannerScreen}
               options={{ animation: 'slide_from_right', gestureEnabled: true }}
             />
-            <Stack.Screen name="StoreAdCreator" component={StoreAdCreatorScreen} />
-            <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
-            <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
-            <Stack.Screen name="TermsService" component={TermsServiceScreen} />
-            <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
-            <Stack.Screen name="SupportChat" component={SupportChatScreen} />
+            <Stack.Screen
+              name="StoreAdCreator"
+              component={StoreAdCreatorScreen}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+            />
+            <Stack.Screen
+              name="HelpCenter"
+              component={HelpCenterScreen}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+            />
+            <Stack.Screen
+              name="ContactSupport"
+              component={ContactSupportScreen}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+            />
+            <Stack.Screen
+              name="TermsService"
+              component={TermsServiceScreen}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+            />
+            <Stack.Screen
+              name="PrivacyPolicy"
+              component={PrivacyPolicyScreen}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+            />
+            <Stack.Screen
+              name="SupportChat"
+              component={SupportChatScreen}
+              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+            />
           </Stack.Navigator>
         </FeedbackProvider>
       </AuthProvider>

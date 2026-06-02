@@ -1733,6 +1733,7 @@ const InventoryManagement = () => {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
+    ingredients: '',
     category: '',
     brand: '',
     price: '',
@@ -1894,6 +1895,7 @@ const InventoryManagement = () => {
         await productService.modify(selectedProduct.productInventoryId, {
           name: formData.name,
           description: formData.description || undefined,
+          ingredients: formData.ingredients || undefined,
           category: mappedCategory,
           brand: formData.brand || undefined,
           price: formData.price ? parseFloat(String(formData.price)) : undefined,
@@ -1972,6 +1974,7 @@ const InventoryManagement = () => {
           productId: productId,
           name: formData.name,
           description: formData.description || undefined,
+          ingredients: formData.ingredients || undefined,
           category: mappedCategory,
           brand: formData.brand || undefined,
           price: formData.price ? parseFloat(String(formData.price)) : 0,
@@ -2081,6 +2084,7 @@ const InventoryManagement = () => {
     setFormData({
       name: product.name || '',
       description: product.description || '',
+      ingredients: product.ingredients || '',
       category: product.category || '',
       brand: product.brand || '',
       price: product.price != null ? clampStringNumber(product.price.toString()) : '',
@@ -2331,6 +2335,7 @@ const InventoryManagement = () => {
     setFormData({
       name: '',
       description: '',
+      ingredients: '',
       category: '',
       brand: '',
       price: '',

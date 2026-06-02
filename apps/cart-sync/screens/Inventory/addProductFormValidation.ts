@@ -84,6 +84,9 @@ export function validateAddProductStep(
     } else if (data.description.length > 500) {
       errors.description = 'Description cannot exceed 500 characters';
     }
+    if (data.ingredients && data.ingredients.length > 500) {
+      errors.ingredients = 'Ingredients cannot exceed 500 characters';
+    }
     if (!trim(data.category)) {
       errors.category = 'Category is required';
     } else if (data.category.length > 50) {

@@ -65,6 +65,7 @@ export type ProductDetailsFigmaPayload = {
   upc?: string;
   imageUri?: string | null;
   imageEmoji?: string;
+  ingredients?: string;
 };
 
 export type ProductDetailFigmaStatus = 'in_stock' | 'low_stock' | 'out_stock';
@@ -455,6 +456,7 @@ export default function ProductDetailsFigmaView({
               brand={brand}
               category={normalizedCategoryCopy}
               upc={upc}
+              ingredients={product.ingredients}
             />
           )}
 

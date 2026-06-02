@@ -2,6 +2,8 @@ import React, { useState, useCallback, useEffect, useRef } from "react";
 import { RefreshControl } from "react-native";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import { notificationService } from "../../services";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNotificationsQuery, notificationsQueryKeys } from "../../hooks/useNotificationsQuery";
 import { useAuth } from "../../hooks/useAuth";
 import { INotification } from "@adipeli/shared-types/src/notification";
 import { useFeedback } from "../../components/FeedbackSystem";
@@ -45,17 +47,20 @@ const NotificationsScreen = () => {
   const navigation = useNavigation<any>();
   const { user } = useAuth();
   const feedback = useFeedback();
+  const queryClient = useQueryClient();
   const { screenW, sx, contentW, contentInsetX } = useNotificationsFigmaLayout();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const showNotificationsSkeleton = useInitialSkeleton(isLoading, notifications.length > 0);
   const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
-  const hasLoadedDataRef = useRef(false);
-  const lastFetchedAtRef = useRef(0);
   const isModalOpenRef = useRef(false);
-  const FOCUS_REFRESH_THROTTLE_MS = 30000;
+
+  // React Query — provides cached data on first paint; background refetch on focus
+  const notificationsQuery = useNotificationsQuery(user?._id);
+  const showNotificationsSkeleton = useInitialSkeleton(
+    notificationsQuery.isLoading && !notificationsQuery.isFetched,
+    notifications.length > 0
+  );
 
   const mapNotification = useCallback((notif: INotification): NotificationItem => {
     const body = notif.body || "";
@@ -91,64 +96,44 @@ const NotificationsScreen = () => {
     [],
   );
 
-  const fetchNotifications = useCallback(async (isRefresh = false) => {
-    if (!user?._id) {
-      setIsLoading(false);
-      setIsRefreshing(false);
-      return;
-    }
-
-    try {
-      if (!isRefresh) setIsLoading(true);
-
-      const fetchedNotifications = await notificationService.find({
-        includeStoreTeam: true,
-        channel: "inapp",
-      });
-
-      const formattedNotifications = (fetchedNotifications || [])
+  // Transform raw INotification list → local NotificationItem list (sorted newest-first)
+  const transformNotifications = useCallback(
+    (rawList: INotification[]): NotificationItem[] =>
+      (rawList || [])
         .map(mapNotification)
         .sort((a, b) => {
           const dateA = a.notification.createdAt ? new Date(a.notification.createdAt).getTime() : 0;
           const dateB = b.notification.createdAt ? new Date(b.notification.createdAt).getTime() : 0;
           return dateB - dateA;
-        });
+        }),
+    [mapNotification]
+  );
 
-      setNotifications(formattedNotifications);
-      lastFetchedAtRef.current = Date.now();
-    } catch (err: any) {
-      console.error("[Notifications] Error fetching notifications:", err);
-      feedback.error(`Failed to load notifications: ${err?.message || "Unknown error"}`);
-      setNotifications([]);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [user?._id, feedback, mapNotification]);
+  // Sync React Query cache → local state when data arrives
+  useEffect(() => {
+    const raw = notificationsQuery.data;
+    if (!raw) return;
+    setNotifications(transformNotifications(Array.isArray(raw) ? raw : []));
+  }, [notificationsQuery.data, transformNotifications]);
 
-  const fetchNotificationsRef = useRef(fetchNotifications);
-  fetchNotificationsRef.current = fetchNotifications;
+  const fetchNotifications = useCallback(async (isRefresh = false) => {
+    if (!user?._id) return;
+    await notificationsQuery.refetch();
+  }, [user?._id, notificationsQuery]);
 
+  // Pull-to-refresh
   const onRefresh = useCallback(() => {
     setIsRefreshing(true);
-    fetchNotifications(true);
-  }, [fetchNotifications]);
+    notificationsQuery.refetch().finally(() => setIsRefreshing(false));
+  }, [notificationsQuery]);
 
+  // On focus: background refetch — no spinner when data is already cached
   useFocusEffect(
     useCallback(() => {
-      if (user?._id && !hasLoadedDataRef.current) {
-        hasLoadedDataRef.current = true;
-        requestAnimationFrame(() => fetchNotificationsRef.current?.());
-      } else if (user?._id) {
-        const now = Date.now();
-        const shouldSkipForModal = isModalOpenRef.current;
-        const shouldSkipForThrottle = now - lastFetchedAtRef.current < FOCUS_REFRESH_THROTTLE_MS;
-
-        if (!shouldSkipForModal && !shouldSkipForThrottle) {
-          requestAnimationFrame(() => fetchNotificationsRef.current?.(true));
-        }
+      if (user?._id) {
+        notificationsQuery.refetch();
       }
-    }, [user?._id])
+    }, [user?._id, notificationsQuery])
   );
 
   const dismissNotification = async (id: string, notification: INotification) => {
@@ -157,7 +142,16 @@ const NotificationsScreen = () => {
         await notificationService.markAsRead(id);
       }
       await notificationService.delete(id);
+      // Update local state immediately
       setNotifications((prev) => prev.filter((notif) => notif.id !== id));
+      // Also update the query cache so stale-while-revalidate doesn't re-add the dismissed item
+      if (user?._id) {
+        queryClient.setQueryData(
+          notificationsQueryKeys.byUser(user._id),
+          (old: INotification[] | undefined) =>
+            (old || []).filter((n) => (n as any)._id !== id)
+        );
+      }
     } catch (err: any) {
       console.error("[Notifications] Error dismissing notification:", err);
       feedback.error("Failed to dismiss notification");
@@ -169,6 +163,7 @@ const NotificationsScreen = () => {
 
     try {
       await notificationService.markAsRead(id);
+      // Update local state
       setNotifications((prev) =>
         prev.map((notif) =>
           notif.id === id ? { ...notif, read: true, notification: { ...notif.notification, read: true } } : notif
@@ -179,6 +174,14 @@ const NotificationsScreen = () => {
           ? { ...prev, read: true, notification: { ...prev.notification, read: true } }
           : prev
       );
+      // Keep query cache in sync
+      if (user?._id) {
+        queryClient.setQueryData(
+          notificationsQueryKeys.byUser(user._id),
+          (old: INotification[] | undefined) =>
+            (old || []).map((n) => ((n as any)._id === id ? { ...n, read: true } : n))
+        );
+      }
     } catch (err: any) {
       console.error("[Notifications] Error marking as read:", err);
       feedback.error("Failed to mark notification as read");

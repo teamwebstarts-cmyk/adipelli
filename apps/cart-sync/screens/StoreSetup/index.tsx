@@ -1072,7 +1072,11 @@ const StoreSetupWizard = () => {
 
       if (isManageStoreScreen) {
         if (isStoreVerified) {
-          navigation.goBack();
+          if (navigation.canGoBack()) {
+            navigation.goBack();
+          } else {
+            (navigation as any).navigate('AppTabs', { screen: 'profile' });
+          }
         }
         return true;
       }
@@ -1088,7 +1092,11 @@ const StoreSetupWizard = () => {
       if (!isStoreVerified) {
         return true;
       }
-      navigation.goBack();
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        (navigation as any).navigate('AppTabs', { screen: 'profile' });
+      }
       return true;
     }, [
       showLocationPicker,
@@ -1788,7 +1796,13 @@ const StoreSetupWizard = () => {
           showManagersSection={user?.role !== UserRole.STORE_MANAGER}
           storeManagers={storeManagers}
           isLoadingManagers={isLoadingManagers}
-          onBack={() => navigation.goBack()}
+          onBack={() => {
+            if (navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              (navigation as any).navigate('AppTabs', { screen: 'profile' });
+            }
+          }}
           onManageStorePress={handleManageStorePress}
           onGoToDashboard={() => {
             if (existingStore?.verified) {
@@ -2137,7 +2151,13 @@ const StoreSetupWizard = () => {
           <View style={styles.headerContent}>
             <TouchableOpacity
               style={styles.globalButton}
-              onPress={() => navigation.goBack()}
+              onPress={() => {
+                if (navigation.canGoBack()) {
+                  navigation.goBack();
+                } else {
+                  (navigation as any).navigate('AppTabs', { screen: 'profile' });
+                }
+              }}
             >
               <ChevronLeft size={28} color="#FFFFFF" strokeWidth={2.5} />
             </TouchableOpacity>
@@ -2179,7 +2199,11 @@ const StoreSetupWizard = () => {
     } else if (isEditingExistingStore) {
       setIsEditingExistingStore(false);
     } else if (existingStore?.verified) {
-      navigation.goBack();
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        (navigation as any).navigate('AppTabs', { screen: 'profile' });
+      }
     }
   };
 

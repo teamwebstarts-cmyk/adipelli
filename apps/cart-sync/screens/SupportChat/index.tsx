@@ -306,7 +306,11 @@ export default function SupportChatScreen() {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      navigation.goBack();
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      } else {
+        (navigation as any).navigate('AppTabs', { screen: 'profile' });
+      }
       return true;
     });
     return () => sub.remove();
@@ -370,7 +374,13 @@ export default function SupportChatScreen() {
   return (
     <View style={styles.root}>
       <AppScreenHeader
-        onBack={() => navigation.goBack()}
+        onBack={() => {
+          if (navigation.canGoBack()) {
+            navigation.goBack();
+          } else {
+            (navigation as any).navigate('AppTabs', { screen: 'profile' });
+          }
+        }}
         titleRowContent={
           <View
             style={styles.headerSupportRow}

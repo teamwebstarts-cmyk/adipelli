@@ -34,7 +34,9 @@ export default function FigmaToast({
   const translateY = useRef(new Animated.Value(-120)).current;
   const opacity = useRef(new Animated.Value(0)).current;
 
-  const { title: resolvedTitle, body } = parseFigmaToastCopy(message, title);
+  const maxMessageLen = 120;
+  const safeMessage = message.length > maxMessageLen ? message.substring(0, maxMessageLen) + '...' : message;
+  const { title: resolvedTitle, body } = parseFigmaToastCopy(safeMessage, title);
   const toastW = Math.min(uFigmaToast(385, sx), screenW - uFigmaToast(32, sx));
 
   const hideToast = useCallback(() => {

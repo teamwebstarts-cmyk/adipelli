@@ -23,6 +23,8 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Print from 'expo-print';
 import { purchaseService } from '../../services';
+import { useQueryClient } from '@tanstack/react-query';
+import { usePurchaseHistoryQuery, purchaseHistoryQueryKeys } from '../../hooks/usePurchaseHistoryQuery';
 import { AppScreenHeader } from '../components/AppScreenHeader';
 import { IPurchase, PaymentType } from '@adipeli/shared-types/src/purchase';
 import { useAuth } from '../../hooks/useAuth';
@@ -304,70 +306,50 @@ export default function PurchaseHistory() {
   const [exportPickingFor, setExportPickingFor] = useState<'start' | 'end'>('start');
   const [iosPickerTempDate, setIosPickerTempDate] = useState<Date>(new Date());
   const [purchases, setPurchases] = useState<IPurchase[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  // React Query — provides cached data on first paint, background refetch on focus
+  const queryClient = useQueryClient();
+  const purchaseHistoryQuery = usePurchaseHistoryQuery(store?._id);
 
-  const showPurchaseHistorySkeleton = useInitialSkeleton(isLoading, purchases.length > 0);
+  const showPurchaseHistorySkeleton = useInitialSkeleton(
+    purchaseHistoryQuery.isLoading && !purchaseHistoryQuery.isFetched,
+    purchases.length > 0
+  );
 
-  // Fetch purchases from backend
-  const fetchPurchases = useCallback(async (isRefresh: boolean = false, isInitial: boolean = false) => {
+  // Sync React Query cache → local state so derived data (stats, filters) always has the latest
+  useEffect(() => {
+    const data = purchaseHistoryQuery.data;
+    if (!data) return;
+    setPurchases(Array.isArray(data) ? data : []);
+  }, [purchaseHistoryQuery.data]);
+
+  // Fetch purchases from backend (kept for delete invalidation only)
+  const fetchPurchases = useCallback(async (_isRefresh: boolean = false, _isInitial: boolean = false) => {
     if (!store?._id) {
       setPurchases([]);
-      setIsLoading(false);
-      setIsInitialLoading(false);
-      if (isRefresh) {
-        setIsRefreshing(false);
-      }
       return;
     }
+    await purchaseHistoryQuery.refetch();
+  }, [store?._id, purchaseHistoryQuery]);
 
-    try {
-      if (isRefresh) {
-        setIsRefreshing(true);
-      } else {
-        setIsLoading(true);
-        // Only set initial loading on first fetch
-        if (isInitial) {
-          setIsInitialLoading(true);
-        }
-      }
-
-      const fetchedPurchases = await purchaseService.find({ storeId: store._id });
-      setPurchases(fetchedPurchases || []);
-    } catch (err: any) {
-      console.error('[PurchaseHistory] Error fetching purchases:', err);
-      const errorMessage = getUserFriendlyErrorMessage(err);
-      feedback.error(errorMessage || 'Failed to load purchase history');
-      setPurchases([]);
-    } finally {
-      setIsLoading(false);
-      setIsInitialLoading(false);
-      if (isRefresh) {
-        setIsRefreshing(false);
-      }
-    }
-  }, [store?._id, feedback]);
-
-  // Pull-to-refresh handler
+  // Pull-to-refresh: background refetch via React Query (no spinner when data already exists)
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const onRefresh = useCallback(() => {
-    fetchPurchases(true);
-  }, [fetchPurchases]);
+    setIsRefreshing(true);
+    purchaseHistoryQuery.refetch().finally(() => setIsRefreshing(false));
+  }, [purchaseHistoryQuery]);
 
-  // Initial check: if no store, show empty state only after auth loading is complete
+  // If no store and auth is done, ensure purchases list is cleared
   useEffect(() => {
     if (!authLoading && !store?._id) {
       setPurchases([]);
-      setIsLoading(false);
-      setIsInitialLoading(false);
     }
   }, [store?._id, authLoading]);
 
+
   const hasLoadedDataRef = useRef(false);
   const lastStoreIdRef = useRef<string | null>(null);
-  const isInitialFetchRef = useRef(true);
 
-  // Fetch purchases every time screen is focused so new purchases (e.g. from Save History) show immediately
+  // On focus: background refetch via React Query (no spinner when cached data is present)
   useFocusEffect(
     useCallback(() => {
       if (authLoading) return;
@@ -375,19 +357,16 @@ export default function PurchaseHistory() {
 
       if (currentStoreId) {
         if (currentStoreId !== lastStoreIdRef.current) {
-          isInitialFetchRef.current = true;
+          // Store changed — invalidate cache so fresh data is loaded
+          queryClient.invalidateQueries({ queryKey: purchaseHistoryQueryKeys.byStore(currentStoreId) });
         }
         lastStoreIdRef.current = currentStoreId;
-        const isInitial = isInitialFetchRef.current;
-        isInitialFetchRef.current = false;
-        fetchPurchases(false, isInitial);
-        hasLoadedDataRef.current = true;
+        // Background refetch — no loading spinner if data already cached
+        purchaseHistoryQuery.refetch();
       } else {
         setPurchases([]);
-        setIsLoading(false);
-        setIsInitialLoading(false);
       }
-    }, [store?._id, fetchPurchases, authLoading])
+    }, [store?._id, purchaseHistoryQuery, queryClient, authLoading])
   );
 
   // Helper functions to format purchase data for display
@@ -666,23 +645,32 @@ export default function PurchaseHistory() {
             }
 
             try {
-              setIsLoading(true);
+              // Optimistic remove from local state immediately
+              setPurchases((prev) => prev.filter((p) => p._id !== purchase._id));
               await purchaseService.delete(purchase._id);
+              // Invalidate query so next focus gets fresh data
+              if (store?._id) {
+                queryClient.invalidateQueries({
+                  queryKey: purchaseHistoryQueryKeys.byStore(store._id),
+                });
+              }
               Alert.alert('Success', 'Purchase deleted successfully');
-              // Refresh the purchases list
-              await fetchPurchases();
             } catch (err: any) {
+              // Revert optimistic remove
+              if (store?._id) {
+                queryClient.invalidateQueries({
+                  queryKey: purchaseHistoryQueryKeys.byStore(store._id),
+                });
+              }
               console.error('[PurchaseHistory] Error deleting purchase:', err);
               const errorMessage = getUserFriendlyErrorMessage(err);
               feedback.error(errorMessage || 'Failed to delete purchase');
-            } finally {
-              setIsLoading(false);
             }
           },
         },
       ]
     );
-  }, [fetchPurchases]);
+  }, [store?._id, queryClient, feedback]);
 
   // Store not setup: show empty state with CTA to setup store
   if (user && !store) {

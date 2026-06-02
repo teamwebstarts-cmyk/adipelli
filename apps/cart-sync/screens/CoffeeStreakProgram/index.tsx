@@ -83,7 +83,11 @@ export default function CoffeeStreakProgramScreen() {
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   const handleBack = useCallback(() => {
-    navigation.navigate("AppTabs", { screen: "profile" });
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("AppTabs", { screen: "profile" });
+    }
   }, [navigation]);
 
   useHardwareBack(handleBack);

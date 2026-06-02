@@ -72,7 +72,13 @@ export function SettingsFlowFigmaScreen({
   const navInset = bottomNavContentInset(sx, insets.bottom);
   const cardGap = u(16, sx);
 
-  const handleBack = onBack ?? (() => navigation.goBack());
+  const handleBack = onBack ?? (() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      (navigation as any).navigate('AppTabs', { screen: 'profile' });
+    }
+  });
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

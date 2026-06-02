@@ -364,7 +364,13 @@ export function AppScreenHeader({
   );
 
   const T = APP_SCREEN_HEADER_TOKENS;
-  const handleBack = onBack ?? (() => navigation.goBack());
+  const handleBack = onBack ?? (() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      (navigation as any).navigate('AppTabs', { screen: 'home' });
+    }
+  });
   const backTop = appU(T.backTopFromBandPt, sx);
 
   return (

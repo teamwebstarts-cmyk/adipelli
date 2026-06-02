@@ -58,6 +58,7 @@ export type InventoryProductDetailSectionsProps = {
   brand: string;
   category: string;
   upc: string;
+  ingredients?: string;
   onSaveStoreProductConfig: () => void;
   setDetailProductPrice: (v: string) => void;
   setDetailCostPrice: (v: string) => void;
@@ -103,6 +104,7 @@ export default function InventoryProductDetailSections({
   brand,
   category,
   upc,
+  ingredients,
   onSaveStoreProductConfig,
   setDetailProductPrice,
   setDetailCostPrice,
@@ -457,7 +459,7 @@ export default function InventoryProductDetailSections({
           </Pressable>
         </View>
 
-        <ProductDetailInfoSection sx={sx} brand={brand} category={category} upc={upc} />
+        <ProductDetailInfoSection sx={sx} brand={brand} category={category} upc={upc} ingredients={ingredients} />
       </View>
 
       <View style={{ marginTop: u(24, sx) }}>

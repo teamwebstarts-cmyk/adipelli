@@ -207,19 +207,19 @@ export function FigmaToastContent({
       end={gradient.end}
       style={[
         styles.toast,
-        multiLine ? styles.toastMultiLine : styles.toastSingleLine,
+        styles.toastSingleLine,
         {
           width: toastW,
+          minHeight: uFigmaToast(80, sx),
           borderRadius: uFigmaToast(FIGMA_TOAST_RADIUS_PT, sx),
           paddingHorizontal: paddingH,
-          paddingVertical: paddingY,
+          paddingVertical: uFigmaToast(14, sx),
         },
       ]}
     >
       <View
         style={[
           styles.iconBox,
-          multiLine ? { marginTop: uFigmaToast(2, sx) } : null,
           {
             width: iconSize,
             height: iconSize,
@@ -241,7 +241,6 @@ export function FigmaToastContent({
           accessibilityLabel="Dismiss notification"
           style={({ pressed }) => [
             styles.closeBtn,
-            multiLine ? { marginTop: uFigmaToast(2, sx) } : null,
             {
               width: closeHit,
               height: closeHit,

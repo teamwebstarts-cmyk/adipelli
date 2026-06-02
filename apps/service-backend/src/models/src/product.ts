@@ -29,6 +29,7 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     productId: { type: String, index: true, unique: true },
     name: { type: String, required: true },
     description: { type: String },
+    ingredients: { type: String },
     category: { type: String, required: true },
     brand: { type: String },
     price: { type: Number },

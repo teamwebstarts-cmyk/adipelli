@@ -5,6 +5,7 @@ import { CommonActions, useNavigation } from "@react-navigation/native";
 import { useAuth } from "./hooks/useAuth";
 import { runPrefetch } from "./utils/prefetch";
 import { canAccessTabRoute, resolvePostLoginTab } from "./utils/storeAccessNavigation";
+import { useBackgroundRefresh } from "./hooks/useBackgroundRefresh";
 
 import HomeScreen from "./screens/Dashboard";
 import InventoryScreen from "./screens/Inventory";
@@ -24,6 +25,9 @@ export default function AppTabs() {
   const initialTab = isAuthReady
     ? resolvePostLoginTab(store, { authReady: true })
     : "store-setup";
+
+  // Silently refresh all queries when app returns from 5+ min in background
+  useBackgroundRefresh();
 
   // Prefetch Cart + Inventory when store is available (non-blocking; tabs render immediately)
   useEffect(() => {

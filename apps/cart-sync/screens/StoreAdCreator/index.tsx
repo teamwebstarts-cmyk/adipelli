@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { pickPhotoForStore, validateFileSize, PickedFile } from "../../utils/imagePickerHelper";
 import { adCampaignService, uploadService } from "../../services";
 import { useAuth } from "../../hooks/useAuth";
+import { useHardwareBack } from "../../hooks/useHardwareBack";
 import { IAdCampaign } from "@adipeli/shared-types/src/adCampaign";
 import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import {
@@ -153,6 +154,16 @@ export default function StoreAdCreatorScreen() {
     useStoreAdCreatorHeaderMetrics(screenW, insets.top);
 
   const { store, user } = useAuth();
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      (navigation as any).navigate("AppTabs", { screen: "profile" });
+    }
+  }, [navigation]);
+
+  useHardwareBack(handleBack);
+
   const isApprovalPending = !store ? false : !store.verified;
   const approvalTitle = "Pending approval";
   const approvalMessage =
@@ -858,7 +869,7 @@ export default function StoreAdCreatorScreen() {
         insetsTop={insets.top}
         mainTab={mainTab}
         editingDeal={!!editingDeal}
-        onBack={() => navigation.goBack()}
+        onBack={handleBack}
         onSelectTab={onSelectMainTab}
       />
 

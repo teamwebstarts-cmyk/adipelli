@@ -7,6 +7,7 @@ import { storeService, userService } from '../services';
 import { IStore } from '@adipeli/shared-types/src/store';
 import { prefetchCache } from '../utils/prefetchCache';
 import { useSession } from './SessionContext';
+import { queryClient } from '../lib/queryClient';
 
 const STORE_PENDING_POLL_INTERVAL_MS = 3000;
 
@@ -121,6 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     if (isLoggedIn === false) {
       prefetchCache.clear();
+      queryClient.clear(); // Clear all query caches on logout to avoid leaking data to subsequent sessions
       setUser(null);
       setStore(null);
       setIsLoading(false);

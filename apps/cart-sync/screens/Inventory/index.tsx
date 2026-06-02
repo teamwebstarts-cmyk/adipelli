@@ -188,6 +188,14 @@ function invU(n: number, sx: number) {
   return (n * sx * 1000) / 1000;
 }
 
+function clampStringNumber(val: string, maxLimit = 999999): string {
+  if (!val) return '';
+  const num = parseFloat(val.replace(/,/g, ''));
+  if (!Number.isFinite(num)) return val;
+  if (num > maxLimit) return String(maxLimit);
+  return val;
+}
+
 /** Figma 101:2530 — use invListCardShadow from inventoryListCardShared for list cards. */
 function invTileCardShadow() {
   return {
@@ -620,12 +628,12 @@ const InventoryManagement = () => {
       .then((doc) => {
         if (cancelled) return;
         if (doc != null && typeof doc === 'object' && 'storeId' in doc) {
-          setDetailProductPrice(doc.productPrice != null ? String(doc.productPrice) : '');
-          setDetailCostPrice(doc.costPrice != null ? String(doc.costPrice) : '');
+          setDetailProductPrice(doc.productPrice != null ? clampStringNumber(String(doc.productPrice)) : '');
+          setDetailCostPrice(doc.costPrice != null ? clampStringNumber(String(doc.costPrice)) : '');
           const enabled =
             doc.dealPrice != null || (doc.dealDescription ?? '').trim().length > 0;
           setDetailDealEnabled(enabled);
-          setDetailDealPrice(enabled && doc.dealPrice != null ? String(doc.dealPrice) : '');
+          setDetailDealPrice(enabled && doc.dealPrice != null ? clampStringNumber(String(doc.dealPrice)) : '');
           setDetailDealDescription(enabled ? (doc.dealDescription ?? '') : '');
           setDetailProductDescription(doc.productDescription ?? '');
         } else {
@@ -2075,11 +2083,11 @@ const InventoryManagement = () => {
       description: product.description || '',
       category: product.category || '',
       brand: product.brand || '',
-      price: product.price?.toString() || '',
-      costPrice: product.costPrice?.toString() || '',
-      stock: product.stock?.toString() || '',
-      minStock: product.thresholdLow?.toString() || '',
-      maxStock: product.maxStock?.toString() || '',
+      price: product.price != null ? clampStringNumber(product.price.toString()) : '',
+      costPrice: product.costPrice != null ? clampStringNumber(product.costPrice.toString()) : '',
+      stock: product.stock != null ? clampStringNumber(product.stock.toString()) : '',
+      minStock: product.thresholdLow != null ? clampStringNumber(product.thresholdLow.toString()) : '',
+      maxStock: product.maxStock != null ? clampStringNumber(product.maxStock.toString()) : '',
       sku: product.sku || '',
       upc: product.upc || '',
       barcode: product.barcode || '',
@@ -3266,7 +3274,7 @@ const InventoryManagement = () => {
                               textAlign: 'center',
                             }}
                           >
-                            {product.stock} units
+                            {product.stock > 999999 ? 999999 : product.stock} units
                           </Text>
                         </View>
                         <View style={{ width: StyleSheet.hairlineWidth, height: invU(28, invSx), alignSelf: 'center', backgroundColor: INV.actionBorder }} />
@@ -3472,7 +3480,7 @@ const InventoryManagement = () => {
             visible={quickAddVisible}
             onRequestClose={() => setQuickAddVisible(false)}
             productTitle={String(selectedProduct?.name ?? 'Product')}
-            currentStock={Number.parseInt(String(selectedProduct?.stock ?? 0), 10) || 0}
+            currentStock={Math.min(Number.parseInt(String(selectedProduct?.stock ?? 0), 10) || 0, 999999)}
             productImageUri={selectedProduct?.images?.[0]}
             onConfirm={handleQuickStockConfirm}
             isSubmitting={quickStockSubmitting}
@@ -3611,9 +3619,11 @@ const InventoryManagement = () => {
 
     const detailDisplayPrice = (() => {
       const raw = detailProductPrice.trim() || String(selectedProduct.price ?? '');
-      const num = parseFloat(raw.replace(/,/g, ''));
+      let num = parseFloat(raw.replace(/,/g, ''));
       if (!Number.isFinite(num)) return '$0.00';
-      return `$${num.toFixed(2)}`;
+      if (num > 999999.99) num = 999999.99;
+      if (num < 0) num = 0;
+      return `$${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     })();
 
     const handleDetailBack = () => {
@@ -3638,7 +3648,7 @@ const InventoryManagement = () => {
             inventory={
               hasInventoryInfo
                 ? {
-                  stock: Number.parseInt(String(selectedProduct.stock ?? 0), 10) || 0,
+                  stock: Math.min(Number.parseInt(String(selectedProduct.stock ?? 0), 10) || 0, 999999),
                   status: detailFigmaStatus,
                   statusLabel: selectedProduct.status,
                   isLoading,
@@ -3672,6 +3682,7 @@ const InventoryManagement = () => {
                   ? selectedProduct.images[0]
                   : null,
               imageEmoji: selectedProduct.image,
+              ingredients: selectedProduct.ingredients,
             }}
           >
             {hasInventoryInfo ? (
@@ -3697,6 +3708,7 @@ const InventoryManagement = () => {
                     : selectedProduct.category.replace(/_/g, ' ')
                 }
                 upc={selectedProduct.upc || '—'}
+                ingredients={selectedProduct.ingredients}
                 onSaveStoreProductConfig={handleSaveStoreProductConfig}
                 setDetailProductPrice={setDetailProductPrice}
                 setDetailCostPrice={setDetailCostPrice}
@@ -3734,7 +3746,7 @@ const InventoryManagement = () => {
             visible={quickAddVisible}
             onRequestClose={() => setQuickAddVisible(false)}
             productTitle={String(selectedProduct?.name ?? 'Product')}
-            currentStock={Number.parseInt(String(selectedProduct?.stock ?? 0), 10) || 0}
+            currentStock={Math.min(Number.parseInt(String(selectedProduct?.stock ?? 0), 10) || 0, 999999)}
             productImageUri={selectedProduct?.images?.[0]}
             onConfirm={handleQuickStockConfirm}
             isSubmitting={quickStockSubmitting}

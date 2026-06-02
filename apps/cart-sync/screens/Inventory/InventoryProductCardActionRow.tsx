@@ -177,7 +177,7 @@ export function InventoryProductCardActionRow({
           }}
           numberOfLines={1}
         >
-          {stock} units
+          {stock > 999999 ? 999999 : stock} units
         </Text>
 
         <QtyStepButton

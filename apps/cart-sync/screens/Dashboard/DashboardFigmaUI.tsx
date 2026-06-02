@@ -923,7 +923,7 @@ export const FigmaProductCard = memo(function FigmaProductCard({
       </View>
       <View style={{ marginTop: u(10, sx), paddingHorizontal: u(10, sx), paddingBottom: u(14, sx) }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-          <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ flex: 1, minWidth: 0, marginRight: u(4, sx) }}>
+          <TouchableOpacity onPress={onPress} activeOpacity={0.85} style={{ flex: 1, minWidth: 0, marginRight: u(4, sx), height: u(36, sx) }}>
             <Text
               style={[styles.productTitle, { fontSize: u(12, sx), lineHeight: u(18, sx) }]}
               numberOfLines={2}

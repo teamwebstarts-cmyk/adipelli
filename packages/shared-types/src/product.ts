@@ -23,6 +23,7 @@ export interface IProduct<_Id = string> {
   productId: string;
   name: string;
   description?: string;
+  ingredients?: string;
   category: ProductCategory;
   sizeOrVariant?: string;
   brand?: string;

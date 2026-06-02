@@ -8,6 +8,7 @@ type Props = {
   brand: string;
   category: string;
   upc: string;
+  ingredients?: string;
 };
 
 function Hairline() {
@@ -27,19 +28,19 @@ function InfoRow({ label, value, sx }: { label: string; value: string; sx: numbe
     <View
       style={{
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         justifyContent: 'space-between',
         paddingVertical: u(14, sx),
       }}
     >
       <Text
-        style={[styles.infoLabel, { fontSize: u(16, sx), lineHeight: u(33, sx), flex: 1, marginRight: u(12, sx) }]}
+        style={[styles.infoLabel, { fontSize: u(16, sx), lineHeight: u(22, sx), flex: 1, marginRight: u(12, sx) }]}
         {...androidNoFontPadding}
       >
         {label}
       </Text>
       <Text
-        style={[styles.infoValue, { fontSize: u(16, sx), lineHeight: u(33, sx), textAlign: 'right', flexShrink: 1 }]}
+        style={[styles.infoValue, { fontSize: u(16, sx), lineHeight: u(22, sx), textAlign: 'right', flex: 2, flexShrink: 1 }]}
         {...androidNoFontPadding}
       >
         {value}
@@ -48,7 +49,7 @@ function InfoRow({ label, value, sx }: { label: string; value: string; sx: numbe
   );
 }
 
-export function ProductDetailInfoSection({ sx, brand, category, upc }: Props) {
+export function ProductDetailInfoSection({ sx, brand, category, upc, ingredients }: Props) {
   return (
     <View style={{ marginTop: u(28, sx) }}>
       <Text style={[styles.sectionTitle, { fontSize: u(18, sx), lineHeight: u(28, sx) }]}>
@@ -59,6 +60,12 @@ export function ProductDetailInfoSection({ sx, brand, category, upc }: Props) {
         <Hairline />
         <InfoRow label="Category" value={category} sx={sx} />
         <Hairline />
+        {ingredients && ingredients !== '—' && ingredients.trim().length > 0 ? (
+          <>
+            <InfoRow label="Ingredients" value={ingredients} sx={sx} />
+            <Hairline />
+          </>
+        ) : null}
         <InfoRow label="UPC" value={upc} sx={sx} />
         <Hairline />
       </View>

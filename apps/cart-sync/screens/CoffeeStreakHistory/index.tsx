@@ -144,7 +144,11 @@ export default function CoffeeStreakHistoryScreen() {
     insets.top
   );
   const handleBack = useCallback(() => {
-    navigation.navigate("CoffeeStreakProgram");
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("CoffeeStreakProgram");
+    }
   }, [navigation]);
 
   useHardwareBack(handleBack);

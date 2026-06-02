@@ -38,7 +38,11 @@ import {
 export default function StreakRewardScannerScreen() {
   const navigation = useNavigation<any>();
   const handleBack = useCallback(() => {
-    navigation.navigate("CoffeeStreakProgram");
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate("CoffeeStreakProgram");
+    }
   }, [navigation]);
 
   useHardwareBack(handleBack);

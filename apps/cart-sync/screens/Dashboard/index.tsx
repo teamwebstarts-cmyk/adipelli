@@ -36,7 +36,7 @@ import { RootStackParamList } from "../../types/navigation";
 
 type NavProp = NativeStackNavigationProp<any>;
 
-import { inventoryService, storeService, cartService, productService, adCampaignService } from '../../services';
+import { inventoryService, storeService, cartService, productService } from '../../services';
 import { IInventory, InventoryStatus } from '@adipeli/shared-types/src/inventory';
 import { IStore } from '@adipeli/shared-types/src/store';
 import { ICart, CartItemStatus } from '@adipeli/shared-types/src/cart';
@@ -46,6 +46,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { prefetchCache } from '../../utils/prefetchCache';
 import { useDashboardQuery, dashboardQueryKeys } from '../../hooks/useDashboardQuery';
 import { useInventoryMarginQuery, inventoryMarginQueryKeys } from '../../hooks/useInventoryMarginQuery';
+import { useAdCampaignsQuery } from '../../hooks/useAdCampaignsQuery';
 import { useFeedback, handleApiError, FeedbackProvider } from '../../components/FeedbackSystem';
 import { useSession } from '../../contexts/SessionContext';
 import { useInitialSkeleton } from '../../hooks/useInitialSkeleton';
@@ -152,8 +153,10 @@ const AllNewProductsModal = (props: {
 
 type BannerItem = { id: string; imageUrl: string; link?: string };
 
-const formatUsd = (n: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+const formatUsd = (n: number) => {
+  const safeNum = n > 999999 ? 999999 : (n < 0 ? 0 : n);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(safeNum);
+};
 
 export default function SellerDashboard() {
   const feedback = useFeedback();
@@ -216,7 +219,6 @@ export default function SellerDashboard() {
   const [showAllProductsModal, setShowAllProductsModal] = useState(false);
   const [selectedProductDropdown, setSelectedProductDropdown] = useState<string | null>(null);
   const [isAddingProduct, setIsAddingProduct] = useState(false);
-  const [adBanners, setAdBanners] = useState<BannerItem[]>([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [marginModalVisible, setMarginModalVisible] = useState(false);
   const [dashboardQuickStockVisible, setDashboardQuickStockVisible] = useState(false);
@@ -261,49 +263,38 @@ export default function SellerDashboard() {
   const isInitialDashboardLoading = !hasAnyData && (dashboardQuery.isLoading || !dashboardQuery.isFetched);
   const showDashboardSectionSkeleton = useInitialSkeleton(isInitialDashboardLoading, hasAnyData);
 
-  // --- Dynamic Ad Banners (audience: customers) ---
-  useEffect(() => {
-    let cancelled = false;
-    const fetchBanners = async () => {
-      try {
-        const campaigns = await adCampaignService.getActive({
-          audience: 'customers',
-          adminOnly: true,
+  // --- Dynamic Ad Banners (audience: customers, cached 30 min) ---
+  const adCampaignsQuery = useAdCampaignsQuery('customers', {
+    adminOnly: true,
+    enabled: Boolean(user?._id),
+  });
+
+  // Derive banner items from query data
+  const adBanners = useMemo<BannerItem[]>(() => {
+    const campaigns = adCampaignsQuery.data;
+    if (!campaigns || !Array.isArray(campaigns)) return [];
+    const mapped: BannerItem[] = [];
+    for (const c of campaigns as IAdCampaign[]) {
+      const cfg = c.bannerConfig as { backgroundImage?: string; bannerLink?: string; buttonLink?: string } | undefined;
+      const link = cfg?.bannerLink || cfg?.buttonLink;
+      const creatives = Array.isArray(c.creatives) ? (c.creatives as string[]).filter(Boolean) : [];
+      const fallbackImage = cfg?.backgroundImage;
+      const images = creatives.length > 0 ? creatives : (fallbackImage ? [fallbackImage] : []);
+      images.forEach((imageUrl, idx) => {
+        const url = typeof imageUrl === 'string' ? imageUrl.trim() : '';
+        if (!url) return;
+        mapped.push({
+          id: `${(c as any)._id}:${idx}`,
+          imageUrl: url,
+          link:
+            typeof link === 'string' && (link.startsWith('http://') || link.startsWith('https://'))
+              ? link
+              : undefined,
         });
-        const list = Array.isArray(campaigns) ? campaigns : [];
-
-        // Flatten `creatives[]` so multiple uploaded/generated photos become a carousel.
-        const mapped: BannerItem[] = [];
-        for (const c of list as IAdCampaign[]) {
-          const cfg = c.bannerConfig as { backgroundImage?: string; bannerLink?: string; buttonLink?: string } | undefined;
-          const link = cfg?.bannerLink || cfg?.buttonLink;
-
-          const creatives = Array.isArray(c.creatives) ? (c.creatives as string[]).filter(Boolean) : [];
-          const fallbackImage = cfg?.backgroundImage;
-          const images = creatives.length > 0 ? creatives : (fallbackImage ? [fallbackImage] : []);
-
-          images.forEach((imageUrl, idx) => {
-            const url = typeof imageUrl === 'string' ? imageUrl.trim() : '';
-            if (!url) return;
-            mapped.push({
-              id: `${(c as any)._id}:${idx}`,
-              imageUrl: url,
-              link:
-                typeof link === 'string' && (link.startsWith('http://') || link.startsWith('https://'))
-                  ? link
-                  : undefined,
-            });
-          });
-        }
-
-        if (!cancelled) setAdBanners(mapped);
-      } catch (e) {
-        if (!cancelled) setAdBanners([]);
-      }
-    };
-    fetchBanners();
-    return () => { cancelled = true; };
-  }, [user?._id]);
+      });
+    }
+    return mapped;
+  }, [adCampaignsQuery.data]);
 
   // Fetch dashboard data. silentRefetch = true: no loading spinners (background refetch on focus).
   const fetchDashboardData = async (isRefresh = false, silentRefetch = false) => {

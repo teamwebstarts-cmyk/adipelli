@@ -1,12 +1,14 @@
 /**
- * Prefetch cart, products, and inventory in background so Cart and Inventory screens
- * can show data instantly when user navigates (no wait for API).
+ * Prefetch cart, products, inventory, purchases, and notifications in background
+ * so all main screens can show data instantly when the user navigates to them.
  */
-import { cartService, productService, inventoryService } from '../services';
+import { cartService, productService, inventoryService, purchaseService, notificationService } from '../services';
 import { prefetchCache } from './prefetchCache';
 import { queryClient } from '../lib/queryClient';
 import { inventoryQueryKeys } from '../hooks/useInventoryQuery';
 import { cartQueryKeys } from '../hooks/useCartQuery';
+import { purchaseHistoryQueryKeys } from '../hooks/usePurchaseHistoryQuery';
+import { notificationsQueryKeys } from '../hooks/useNotificationsQuery';
 import { UserRole } from '@adipeli/shared-types/src/user';
 
 function mapCartItems(cart: any): { mappedItems: any[]; cartId: string | null } {
@@ -79,11 +81,13 @@ export async function runPrefetch(storeId: string, userId: string, userRole?: st
       userRole === UserRole.STORE_MANAGER;
     const catalogParams = catalogIncludeUnverified ? { includeUnverified: true as const } : {};
 
-    const [cartRes, productsRes, countRes, inventoryRes] = await Promise.all([
+    const [cartRes, productsRes, countRes, inventoryRes, purchasesRes, notificationsRes] = await Promise.all([
       cartService.getByStoreAndOwner(storeId, userId).catch(() => undefined),
       productService.find({ limit: 100, skip: 0, ...catalogParams }).catch(() => []),
       productService.count?.({ ...catalogParams }).catch(() => ({ count: 0 })),
       inventoryService.getByStore(storeId, { limit: 100, skip: 0 }).catch(() => undefined),
+      purchaseService.find({ storeId }).catch(() => undefined),
+      notificationService.find({ includeStoreTeam: true, channel: 'inapp' }).catch(() => undefined),
     ]);
 
     const cart = cartRes;
@@ -103,6 +107,16 @@ export async function runPrefetch(storeId: string, userId: string, userRole?: st
     if (inventoryRes) {
       prefetchCache.setInventory(storeId, inventoryRes);
       queryClient.setQueryData(inventoryQueryKeys.byStore(storeId), inventoryRes);
+    }
+
+    // Prime purchase history cache — PurchaseHistory screen shows instantly on first visit
+    if (purchasesRes) {
+      queryClient.setQueryData(purchaseHistoryQueryKeys.byStore(storeId), purchasesRes);
+    }
+
+    // Prime notifications cache — Notifications screen shows instantly on first visit
+    if (notificationsRes) {
+      queryClient.setQueryData(notificationsQueryKeys.byUser(userId), notificationsRes);
     }
   } catch (err) {
     if (__DEV__) {

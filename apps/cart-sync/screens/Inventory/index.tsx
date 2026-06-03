@@ -1188,6 +1188,8 @@ const InventoryManagement = () => {
   // Tour guide logic - show only on Inventory list screen and only after store is verified
   useFocusEffect(
     useCallback(() => {
+      let timerId: ReturnType<typeof setTimeout> | null = null;
+
       const checkAndShowTour = async () => {
         // Only show tour on list screen, not on form or detail screens
         if (currentScreen !== 'list') {
@@ -1219,7 +1221,7 @@ const InventoryManagement = () => {
         }
         const hasSeenTour = serverSeen || localSeen;
         if (!hasSeenTour) {
-          setTimeout(() => {
+          timerId = setTimeout(() => {
             if (currentScreen === 'list' && !filterVisible && !pendingQueueVisible && !quickAddVisible && !autoPopulateVisible && !categoryProductsVisible) {
               setShowTourGuide(true);
             }
@@ -1228,17 +1230,37 @@ const InventoryManagement = () => {
       };
 
       checkAndShowTour();
-      // When leaving Inventory, hide tour so it never appears on other screens
+      // When leaving Inventory, hide tour so it never appears on other screens and clear timer
       return () => {
+        if (timerId) {
+          clearTimeout(timerId);
+        }
         setShowTourGuide(false);
       };
     }, [user?._id, store?.verified, (user as { inventoryTourViewed?: boolean } | null)?.inventoryTourViewed, authLoading, isInitialLoading, currentScreen, filterVisible, pendingQueueVisible, quickAddVisible, autoPopulateVisible, categoryProductsVisible])
   );
 
   // Handle tour guide completion – persist on server; fallback to local if API fails (e.g. timeout)
-  const handleTourDismiss = useCallback(() => {
+  const handleTourDismiss = useCallback(async () => {
     setShowTourGuide(false);
-  }, []);
+    const userId = user?._id;
+    if (!userId) return;
+
+    const tourKey = `inventory_tour_completed_${userId}`;
+    try {
+      await userService.update(String(userId), { inventoryTourViewed: true });
+      await refreshAuthInfo({ silent: true });
+    } catch (error) {
+      console.error('[Inventory] Error saving tour completion on dismiss:', error);
+      // Fallback: mark as completed locally so user won't see tour again on this device
+      try {
+        await AsyncStorage.setItem(tourKey, 'true');
+      } catch (e) {
+        console.warn('[Inventory] Could not save tour completion locally', e);
+      }
+      await refreshAuthInfo({ silent: true });
+    }
+  }, [user?._id, refreshAuthInfo]);
 
   const handleTourComplete = useCallback(async () => {
     setShowTourGuide(false);

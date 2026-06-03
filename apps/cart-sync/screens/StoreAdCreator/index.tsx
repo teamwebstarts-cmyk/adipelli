@@ -15,6 +15,7 @@ import {
   KeyboardAvoidingView,
 } from "react-native";
 import Alert from "../../utils/figmaAlert";
+import { getUserFriendlyErrorMessage } from "../../utils/errorHandler";
 import { useNavigation, useFocusEffect } from "@react-navigation/native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Calendar } from "lucide-react-native";
@@ -318,7 +319,7 @@ export default function StoreAdCreatorScreen() {
       if (!up?.url) throw new Error("Upload failed");
       setUploadedImageUrl(up.url);
     } catch (e: any) {
-      Alert.alert("Upload failed", e?.message || "Try again.");
+      Alert.alert("Upload failed", getUserFriendlyErrorMessage(e));
       setPickedFile(null);
     } finally {
       setIsBusy(false);
@@ -351,7 +352,7 @@ export default function StoreAdCreatorScreen() {
       if (!urls.length) throw new Error("No images generated");
       setGeneratedUrls(urls);
     } catch (e: any) {
-      Alert.alert("Could not generate", e?.message || "Try again.");
+      Alert.alert("Could not generate", getUserFriendlyErrorMessage(e));
       setGeneratedUrls([]);
     } finally {
       setIsBusy(false);
@@ -489,7 +490,7 @@ export default function StoreAdCreatorScreen() {
       goMainTab("running");
       loadRunningDeals();
     } catch (e: any) {
-      Alert.alert("Could not create deal", e?.message || "Please try again.");
+      Alert.alert("Could not create deal", getUserFriendlyErrorMessage(e));
     } finally {
       setIsBusy(false);
     }
@@ -512,7 +513,7 @@ export default function StoreAdCreatorScreen() {
             await adCampaignService.delete(id);
             await loadRunningDeals();
           } catch (e: any) {
-            Alert.alert("Delete failed", e?.message || "Could not delete.");
+            Alert.alert("Delete failed", getUserFriendlyErrorMessage(e));
           } finally {
             setIsBusy(false);
           }

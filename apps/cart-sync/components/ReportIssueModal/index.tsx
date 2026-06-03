@@ -147,6 +147,10 @@ export function ReportIssueModal({
                 },
               ]}
             >
+              <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
+                <View style={[styles.handleBar, { width: u(60, sx), height: u(5, sx), borderRadius: u(100, sx) }]} />
+              </View>
+
               <KeyboardAwareBottomSheetScrollView
                 style={styles.sheetScroll}
                 contentContainerStyle={{
@@ -155,19 +159,15 @@ export function ReportIssueModal({
                   flexGrow: 1,
                 }}
               >
-                <View style={[styles.handleWrap, { marginTop: u(10, sx) }]}>
-                  <View style={[styles.handleBar, { width: u(60, sx), height: u(5, sx), borderRadius: u(100, sx) }]} />
-                </View>
-
                 <View style={{ paddingTop: u(8, sx), alignItems: 'center' }}>
                   <Text
-                    style={[styles.sheetTitle, { fontSize: u(22, sx), lineHeight: u(33, sx) }]}
+                    style={[styles.sheetTitle, { fontSize: u(18, sx), lineHeight: u(33, sx) }]}
                     {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                   >
                     Report An Issue
                   </Text>
                   <Text
-                    style={[styles.sheetSubtitle, { fontSize: u(15, sx), lineHeight: u(20, sx), marginTop: u(6, sx) }]}
+                    style={[styles.sheetSubtitle, { fontSize: u(14, sx), lineHeight: u(33, sx), marginTop: u(3, sx) }]}
                     numberOfLines={1}
                     ellipsizeMode="tail"
                     {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
@@ -180,7 +180,7 @@ export function ReportIssueModal({
                   <ProductDetailShadowCard
                     shadow="block"
                     sx={sx}
-                    style={{ width: contentW, marginTop: u(16, sx) }}
+                    style={{ width: contentW, marginTop: u(24, sx) }}
                     surfaceStyle={{ padding: u(16, sx) }}
                   >
                     <Text style={[styles.cardTitle, { fontSize: u(16, sx), lineHeight: u(24, sx) }]}>
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   handleWrap: { alignItems: 'center' },
   handleBar: { backgroundColor: P.handle },
   sheetTitle: {
-    fontFamily: 'Parkinsans_700Bold',
+    fontFamily: 'Parkinsans_600SemiBold',
     color: P.title,
     textAlign: 'center',
   },

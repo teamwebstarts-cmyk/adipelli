@@ -183,6 +183,17 @@ const generateImages = async (req: Request) => {
 
   const count = Math.max(1, Math.min(4, Number(sampleCount ?? 4)));
 
+  if (!VERTEX_PROJECT_ID && process.env.NODE_ENV !== "production") {
+    console.warn("[AdCampaign AI] VERTEX_AI_PROJECT_ID is missing in dev mode. Falling back to mock images.");
+    const mockImages = [
+      "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&auto=format&fit=crop&q=60",
+      "https://images.unsplash.com/photo-1608686207856-001b95cf60ca?w=800&auto=format&fit=crop&q=60",
+      "https://images.unsplash.com/photo-1578916171728-46686eac8d58?w=800&auto=format&fit=crop&q=60",
+      "https://images.unsplash.com/photo-1534723452862-4c874018d66d?w=800&auto=format&fit=crop&q=60",
+    ];
+    return { images: mockImages.slice(0, count) };
+  }
+
   const body = {
     instances: [{ prompt: prompt.trim() }],
     parameters: {
@@ -239,6 +250,11 @@ const editImages = async (req: Request) => {
   }
 
   const count = Math.max(1, Math.min(4, Number(sampleCount ?? 1)));
+
+  if (!VERTEX_PROJECT_ID && process.env.NODE_ENV !== "production") {
+    console.warn("[AdCampaign AI] VERTEX_AI_PROJECT_ID is missing in dev mode. Falling back to original images.");
+    return { images: imageUrls };
+  }
 
   try {
     const outputs: Array<{ inputImageUrl: string; images: string[] }> = [];

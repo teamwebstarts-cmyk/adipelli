@@ -95,8 +95,7 @@ function statCardShadow() {
   };
 }
 
-type AvailBtnStyle = 'outline' | 'filled';
-type NotAvailBtnStyle = 'solidRed' | 'outlineMuted';
+type ShoppingModeStatus = 'available' | 'notAvailable' | 'unset';
 
 export type ShoppingModeItem = {
   id: string;
@@ -208,7 +207,10 @@ export default function ShoppingModeView({
                   accessibilityRole="button"
                   accessibilityLabel="Go back"
                   onPress={onBack}
-                  style={[styles.backHit, { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx) }]}
+                  style={({ pressed }) => [
+                    styles.backHit,
+                    { marginLeft: u(HEADER_BACK_MARGIN_LEFT_PT, sx), opacity: pressed ? 0.7 : 1 },
+                  ]}
                 >
                   <Image
                     source={ASSETS.backChevron}
@@ -246,7 +248,10 @@ export default function ShoppingModeView({
                   accessibilityLabel={
                     notificationCount > 0 ? 'Notifications, unread' : 'Notifications'
                   }
-                  style={[styles.bellHit, { marginTop: u(4, sx) }]}
+                  style={({ pressed }) => [
+                    styles.bellHit,
+                    { marginTop: u(4, sx), opacity: pressed ? 0.7 : 1 },
+                  ]}
                   hitSlop={6}
                   onPress={onPressNotifications}
                 >
@@ -407,8 +412,6 @@ export default function ShoppingModeView({
 
         <View style={{ paddingHorizontal: insetX, marginTop: u(20.76, sx) }}>
           {items.map((line, idx) => {
-            const availBtn: AvailBtnStyle = line.status === 'available' ? 'filled' : 'outline';
-            const notAvailBtn: NotAvailBtnStyle = line.status === 'notAvailable' ? 'solidRed' : 'outlineMuted';
             const showQtyRow = line.status === 'available';
             return (
               <View
@@ -479,13 +482,13 @@ export default function ShoppingModeView({
                     onPress={() => onSetAvailable(line.id)}
                     style={({ pressed }) => [
                       styles.availHalf,
-                      availStyleDims(availBtn, sx, pressed),
+                      availStyleDims(line.status, sx, pressed),
                     ]}
                   >
                     <Ionicons
                       name="checkmark"
                       size={Math.round(u(16, sx))}
-                      color={availBtn === 'filled' ? '#ffffff' : C.inStock}
+                      color={line.status === 'available' ? '#0b671d' : '#9f9e9e'}
                     />
                     <Text
                       style={[
@@ -493,7 +496,7 @@ export default function ShoppingModeView({
                         {
                           fontSize: u(12, sx),
                           marginLeft: u(6, sx),
-                          color: availBtn === 'filled' ? '#ffffff' : C.primaryText,
+                          color: line.status === 'available' ? '#0b671d' : '#9f9e9e',
                         },
                       ]}
                     >
@@ -506,13 +509,13 @@ export default function ShoppingModeView({
                     onPress={() => onSetNotAvailable(line.id)}
                     style={({ pressed }) => [
                       styles.availHalf,
-                      notAvailStyleDims(notAvailBtn, sx, pressed),
+                      notAvailStyleDims(line.status, sx, pressed),
                     ]}
                   >
                     <Ionicons
                       name="close"
                       size={Math.round(u(16, sx))}
-                      color={notAvailBtn === 'solidRed' ? '#ffffff' : C.muted}
+                      color={line.status === 'notAvailable' ? '#f51414' : '#9f9e9e'}
                     />
                     <Text
                       style={[
@@ -520,7 +523,7 @@ export default function ShoppingModeView({
                         {
                           fontSize: u(12, sx),
                           marginLeft: u(6, sx),
-                          color: notAvailBtn === 'solidRed' ? '#ffffff' : C.muted,
+                          color: line.status === 'notAvailable' ? '#f51414' : '#9f9e9e',
                         },
                       ]}
                     >
@@ -583,13 +586,14 @@ export default function ShoppingModeView({
             accessibilityRole="button"
             accessibilityLabel="Proceed to checkout"
             onPress={() => onProceedToCheckout?.()}
-            style={[
+            style={({ pressed }) => [
               styles.ctaGradient,
               {
                 width: '100%',
                 height: '100%',
                 borderRadius: u(10, sx),
                 overflow: 'hidden',
+                opacity: pressed ? 0.88 : 1,
               },
             ]}
           >
@@ -655,7 +659,10 @@ function QuantityStepper({ sx, itemId, takenQuantity, onUpdateTakenQuantity }: Q
       ]}
     >
       <Pressable
-        style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
+        style={({ pressed }) => [
+          styles.qtySide,
+          { minWidth: u(26, sx), height: u(35, sx), opacity: pressed ? 0.5 : 1 },
+        ]}
         accessibilityLabel="Decrease quantity"
         hitSlop={6}
         onPress={() => onUpdateTakenQuantity(itemId, -1)}
@@ -673,7 +680,10 @@ function QuantityStepper({ sx, itemId, takenQuantity, onUpdateTakenQuantity }: Q
         selectTextOnFocus
       />
       <Pressable
-        style={[styles.qtySide, { minWidth: u(26, sx), height: u(35, sx) }]}
+        style={({ pressed }) => [
+          styles.qtySide,
+          { minWidth: u(26, sx), height: u(35, sx), opacity: pressed ? 0.5 : 1 },
+        ]}
         accessibilityLabel="Increase quantity"
         hitSlop={6}
         onPress={() => onUpdateTakenQuantity(itemId, 1)}
@@ -684,34 +694,39 @@ function QuantityStepper({ sx, itemId, takenQuantity, onUpdateTakenQuantity }: Q
   );
 }
 
-function availStyleDims(style: AvailBtnStyle, sx: number, pressed: boolean) {
-  const base = { height: u(40, sx), borderRadius: u(10, sx), opacity: pressed ? 0.88 : 1 };
-  if (style === 'filled') {
+function availStyleDims(status: 'available' | 'notAvailable' | 'unset', sx: number, pressed: boolean) {
+  const base = { height: u(40, sx), borderRadius: u(10, sx), opacity: pressed ? 0.7 : 1 };
+  if (status === 'available') {
     return {
       ...base,
-      backgroundColor: C.inStock,
+      backgroundColor: 'rgba(4, 193, 41, 0.08)',
       borderWidth: 1,
-      borderColor: C.inStock,
+      borderColor: '#04c129',
     };
   }
   return {
     ...base,
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: C.inStock,
+    borderColor: '#e2e2e2',
   };
 }
 
-function notAvailStyleDims(style: NotAvailBtnStyle, sx: number, pressed: boolean) {
-  const base = { height: u(40, sx), borderRadius: u(10, sx), opacity: pressed ? 0.88 : 1 };
-  if (style === 'solidRed') {
-    return { ...base, backgroundColor: C.notAvailRed, borderWidth: 0 };
+function notAvailStyleDims(status: 'available' | 'notAvailable' | 'unset', sx: number, pressed: boolean) {
+  const base = { height: u(40, sx), borderRadius: u(10, sx), opacity: pressed ? 0.7 : 1 };
+  if (status === 'notAvailable') {
+    return {
+      ...base,
+      backgroundColor: 'rgba(245, 20, 20, 0.08)',
+      borderWidth: 1,
+      borderColor: '#f51414',
+    };
   }
   return {
     ...base,
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: C.chipBorder,
+    borderColor: '#e2e2e2',
   };
 }
 

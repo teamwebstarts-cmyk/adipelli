@@ -36,9 +36,8 @@ import ContactSupportScreen from "./screens/ContactSupport";
 import TermsServiceScreen from "./screens/TermsService";
 import PrivacyPolicyScreen from "./screens/PrivacyPolicy";
 import SupportChatScreen from "./screens/SupportChat";
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from './lib/queryClient';
-import { asyncStoragePersister } from './lib/persister';
 import { SessionProvider, useSession } from "./contexts/SessionContext";
 import { AuthProvider } from "./contexts/AuthContext";
 import { StoreAccessNavigationGuard } from "./components/StoreAccessNavigationGuard";
@@ -46,7 +45,7 @@ import { FeedbackProvider } from "./components/FeedbackSystem";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { pushNotificationService } from "./services/pushNotification";
 import { triggerAuthRefresh } from "./utils/authRefreshRegistry";
-// EXPO GO: re-enable with dev client — import { configureGoogleSignIn } from "./utils/googleAuth";
+import { configureGoogleSignIn } from "./utils/googleAuth";
 
 const SPLASH_BG = "#012c23";
 
@@ -346,48 +345,24 @@ function AppContent() {
             <Stack.Screen
               name="CoffeeStreakProgram"
               component={CoffeeStreakProgramScreen}
-              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+              options={{ gestureEnabled: false }}
             />
             <Stack.Screen
               name="CoffeeStreakHistory"
               component={CoffeeStreakHistoryScreen}
-              options={{ animation: 'slide_from_right', gestureEnabled: true }}
+              options={{ gestureEnabled: false }}
             />
             <Stack.Screen
               name="StreakRewardScanner"
               component={StreakRewardScannerScreen}
               options={{ animation: 'slide_from_right', gestureEnabled: true }}
             />
-            <Stack.Screen
-              name="StoreAdCreator"
-              component={StoreAdCreatorScreen}
-              options={{ animation: 'slide_from_right', gestureEnabled: true }}
-            />
-            <Stack.Screen
-              name="HelpCenter"
-              component={HelpCenterScreen}
-              options={{ animation: 'slide_from_right', gestureEnabled: true }}
-            />
-            <Stack.Screen
-              name="ContactSupport"
-              component={ContactSupportScreen}
-              options={{ animation: 'slide_from_right', gestureEnabled: true }}
-            />
-            <Stack.Screen
-              name="TermsService"
-              component={TermsServiceScreen}
-              options={{ animation: 'slide_from_right', gestureEnabled: true }}
-            />
-            <Stack.Screen
-              name="PrivacyPolicy"
-              component={PrivacyPolicyScreen}
-              options={{ animation: 'slide_from_right', gestureEnabled: true }}
-            />
-            <Stack.Screen
-              name="SupportChat"
-              component={SupportChatScreen}
-              options={{ animation: 'slide_from_right', gestureEnabled: true }}
-            />
+            <Stack.Screen name="StoreAdCreator" component={StoreAdCreatorScreen} />
+            <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+            <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+            <Stack.Screen name="TermsService" component={TermsServiceScreen} />
+            <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+            <Stack.Screen name="SupportChat" component={SupportChatScreen} />
           </Stack.Navigator>
         </FeedbackProvider>
       </AuthProvider>
@@ -396,10 +371,9 @@ function AppContent() {
 }
 
 export default function App() {
-  // EXPO GO: re-enable with dev client
-  // useEffect(() => {
-  //   configureGoogleSignIn();
-  // }, []);
+  useEffect(() => {
+    configureGoogleSignIn();
+  }, []);
 
   const [fontsLoaded] = useFonts({
     Parkinsans_400Regular,
@@ -421,24 +395,11 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <PersistQueryClientProvider
-          client={queryClient}
-          persistOptions={{
-            persister: asyncStoragePersister,
-            maxAge: 1000 * 60 * 30, // 30 min — matches gcTime so stale cache is never rehydrated
-            dehydrateOptions: {
-              // Only persist queries that don't hold session/auth state
-              shouldDehydrateQuery: (query) => {
-                const key = query.queryKey[0];
-                return key !== 'session' && key !== 'auth';
-              },
-            },
-          }}
-        >
+        <QueryClientProvider client={queryClient}>
           <SessionProvider>
             <AppContent />
           </SessionProvider>
-        </PersistQueryClientProvider>
+        </QueryClientProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );

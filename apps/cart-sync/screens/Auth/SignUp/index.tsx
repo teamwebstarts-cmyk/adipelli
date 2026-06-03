@@ -22,14 +22,14 @@ import {
   fieldShadow,
   figmaAuthStyles,
   formatOtpTimer,
-  // EXPO GO: GoogleCta, OrDivider,
+  GoogleCta,
+  OrDivider,
   PrimaryCta,
 } from "../authFigmaUi";
 import { AUTH_ASSETS } from "../authAssets";
 import { UserRole, AuthType } from "@adipeli/shared-types/src/user";
 import { useFeedback } from "../../../components/FeedbackSystem";
-// EXPO GO: re-enable with dev client
-// import { authenticateWithGoogle } from "../../../utils/googleAuth";
+import { authenticateWithGoogle } from "../../../utils/googleAuth";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSession } from "../../../contexts/SessionContext";
 import { ensureLocationEnabledAndPermissions } from "../../../utils/ensureLocationPermission";
@@ -354,91 +354,124 @@ const SignUp = () => {
     }
   };
 
-  // EXPO GO: Google Sign-Up disabled — re-enable with dev client
-  // const handleGoogleSignUp = async () => {
-  //   try {
-  //     setIsLoading(true);
-  //     const googleUser = await authenticateWithGoogle();
-  //     console.log("Google user info:", googleUser);
-  //     const userDetail = {
-  //       role: UserRole.OWNER,
-  //       name: normalizeNamePart(googleUser.name || "") || undefined,
-  //       email: googleUser.email,
-  //       auth: { googleId: googleUser.id },
-  //     };
-  //     try {
-  //       await session.end();
-  //     } catch (sessionError: any) {
-  //       console.log("[GoogleSignUp] No existing session to clear or error clearing:", sessionError?.message);
-  //     }
-  //     try {
-  //       const response = await userService.add(userDetail);
-  //       console.log("Google signup response:", response);
-  //       const authToken = (response as any).authToken || response.user?._id;
-  //       const user = response.user || (response as any).user;
-  //       if (authToken && user) {
-  //         await session.start(authToken, true);
-  //         setLoggedInFromLogin();
-  //         void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
-  //         const hasLoggedInKey = `user_${user._id}_has_logged_in`;
-  //         const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
-  //         if (isFirstLogin) {
-  //           await AsyncStorage.setItem(hasLoggedInKey, 'true');
-  //         }
-  //         showFeedback('success', `Welcome! Account created and signed in as ${user.name || googleUser.email}`);
-  //         setTimeout(() => {
-  //           try {
-  //             navigation.reset({ index: 0, routes: [{ name: "AppTabs" }] });
-  //           } catch (navError: any) {
-  //             console.log('[SignUp] Navigation error handled silently:', navError);
-  //             try {
-  //               navigation.navigate("AppTabs" as any);
-  //             } catch (altNavError: any) {
-  //               console.log('[SignUp] Alternative navigation also failed:', altNavError);
-  //             }
-  //           }
-  //         }, 200);
-  //       } else {
-  //         showFeedback('success', `Account Created! Welcome ${googleUser.name}! Please sign in to continue.`);
-  //         setTimeout(() => {
-  //           try {
-  //             navigation.navigate("sign-in");
-  //           } catch (navError: any) {
-  //             console.log('[SignUp] Navigation error handled silently:', navError);
-  //           }
-  //         }, 1000);
-  //       }
-  //     } catch (createError: any) {
-  //       const errorMessage = createError?.response?.data?.message || createError?.message || '';
-  //       if (errorMessage.toLowerCase().includes('already exists') ||
-  //         errorMessage.toLowerCase().includes('email') &&
-  //         errorMessage.toLowerCase().includes('phone')) {
-  //         showFeedback('error', "This email is already registered. Please sign in instead.");
-  //         setTimeout(() => {
-  //           try {
-  //             navigation.navigate("sign-in");
-  //           } catch (navError: any) {
-  //             console.log('[SignUp] Navigation error handled silently:', navError);
-  //           }
-  //         }, 1500);
-  //       } else {
-  //         throw createError;
-  //       }
-  //     }
-  //   } catch (err: any) {
-  //     console.log('[SignUp] Google signup error:', err?.response?.data || err?.message);
-  //     if (err?.message?.toLowerCase().includes('navigator') || err?.message?.toLowerCase().includes('payload')) {
-  //       console.log('[SignUp] Navigation/payload error ignored:', err.message);
-  //     } else {
-  //       const errorMessage = err?.message || "Google sign up failed";
-  //       if (!errorMessage.includes("cancelled")) {
-  //         showFeedback('error', `Google Sign Up Failed: ${errorMessage}`);
-  //       }
-  //     }
-  //   } finally {
-  //     setIsLoading(false);
-  //   }
-  // };
+  const handleGoogleSignUp = async () => {
+    try {
+      setIsLoading(true);
+
+      // Authenticate with Google
+      const googleUser = await authenticateWithGoogle();
+      console.log("Google user info:", googleUser);
+
+      // Try to create user with Google authType
+      const userDetail = {
+        role: UserRole.OWNER,
+        name: normalizeNamePart(googleUser.name || "") || undefined,
+        email: googleUser.email,
+        auth: {
+          googleId: googleUser.id, // Using Google ID as googleId
+        },
+      };
+
+      // Clear any existing session before creating new user to avoid conflicts
+      try {
+        await session.end();
+      } catch (sessionError: any) {
+        // Ignore session errors - might not have an active session
+        console.log("[GoogleSignUp] No existing session to clear or error clearing:", sessionError?.message);
+      }
+
+      try {
+        const response = await userService.add(userDetail);
+        console.log("Google signup response:", response);
+
+        // If user creation is successful, we get authToken and user
+        // The response structure from backend is { authToken, user }
+        const authToken = (response as any).authToken || response.user?._id;
+        const user = response.user || (response as any).user;
+
+        if (authToken && user) {
+          // Use force=true for new user signups to avoid any session conflicts
+          await session.start(authToken, true);
+          // Immediately mark session as logged-in so AuthContext can load user/store
+          setLoggedInFromLogin();
+          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
+
+          const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+          const isFirstLogin = !(await AsyncStorage.getItem(hasLoggedInKey));
+
+          if (isFirstLogin) {
+            await AsyncStorage.setItem(hasLoggedInKey, 'true');
+          }
+
+          showFeedback('success', `Welcome! Account created and signed in as ${user.name || googleUser.email}`);
+
+          setTimeout(() => {
+            try {
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "AppTabs" }],
+              });
+            } catch (navError: any) {
+              // Silently handle navigation errors - don't show on UI
+              console.log('[SignUp] Navigation error handled silently:', navError);
+              // Try alternative navigation
+              try {
+                navigation.navigate("AppTabs" as any);
+              } catch (altNavError: any) {
+                console.log('[SignUp] Alternative navigation also failed:', altNavError);
+              }
+            }
+          }, 200);
+        } else {
+          // If no authToken in response, navigate to sign in
+          showFeedback('success', `Account Created! Welcome ${googleUser.name}! Please sign in to continue.`);
+          setTimeout(() => {
+            try {
+              navigation.navigate("sign-in");
+            } catch (navError: any) {
+              // Silently handle navigation errors - don't show on UI
+              console.log('[SignUp] Navigation error handled silently:', navError);
+            }
+          }, 1000);
+        }
+      } catch (createError: any) {
+        // Check if error is due to user already existing
+        const errorMessage = createError?.response?.data?.message || createError?.message || '';
+
+        if (errorMessage.toLowerCase().includes('already exists') ||
+          errorMessage.toLowerCase().includes('email') &&
+          errorMessage.toLowerCase().includes('phone')) {
+          showFeedback('error', "This email is already registered. Please sign in instead.");
+          setTimeout(() => {
+            try {
+              navigation.navigate("sign-in");
+            } catch (navError: any) {
+              // Silently handle navigation errors - don't show on UI
+              console.log('[SignUp] Navigation error handled silently:', navError);
+            }
+          }, 1500);
+        } else {
+          throw createError;
+        }
+      }
+    } catch (err: any) {
+      // Use console.log instead of console.error to avoid triggering LogBox in dev mode
+      console.log('[SignUp] Google signup error:', err?.response?.data || err?.message);
+
+      // Only show user-friendly error messages via toast, no system errors
+      if (err?.message?.toLowerCase().includes('navigator') || err?.message?.toLowerCase().includes('payload')) {
+        // Silently ignore navigation/payload errors - they're handled elsewhere
+        console.log('[SignUp] Navigation/payload error ignored:', err.message);
+      } else {
+        const errorMessage = err?.message || "Google sign up failed";
+        if (!errorMessage.includes("cancelled")) {
+          showFeedback('error', `Google Sign Up Failed: ${errorMessage}`);
+        }
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const verifySubtitle = "Please enter 6 digit code sent to your email.";
 
@@ -542,9 +575,8 @@ const SignUp = () => {
               onPress={handleRegisterInitiate}
               loading={isLoading}
             />
-            {/* EXPO GO: re-enable with dev client */}
-            {/* <OrDivider sx={sx} /> */}
-            {/* <GoogleCta sx={sx} onPress={handleGoogleSignUp} disabled={isLoading} /> */}
+            <OrDivider sx={sx} />
+            <GoogleCta sx={sx} onPress={handleGoogleSignUp} disabled={isLoading} />
 
             <View style={[figmaAuthStyles.footerRow, { marginTop: u(28, sx) }]}>
               <Text style={figmaAuthStyles.footerMuted}>Already have an account?</Text>

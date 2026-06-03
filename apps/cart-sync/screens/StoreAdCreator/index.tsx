@@ -1109,7 +1109,7 @@ export default function StoreAdCreatorScreen() {
                   <FigmaCtaButton
                     label="Generate Options"
                     onPress={runGenerate}
-                    disabled={isApprovalPending || !prompt.trim()}
+                    disabled={isApprovalPending}
                     busy={isBusy}
                     sx={sx}
                     width={contentW}

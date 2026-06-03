@@ -80,19 +80,22 @@ export const pickPhotoFromGallery = async (): Promise<PickedFile | null> => {
   try {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-    if (status === 'granted') {
-      const imgResult = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: PHOTO_MEDIA_TYPES,
-        quality: GALLERY_QUALITY,
-        allowsEditing: false,
-      });
+    if (status !== 'granted') {
+      Alert.alert('Permission Denied', 'Gallery permission is required to select photos.');
+      return null;
+    }
 
-      if (!imgResult.canceled && imgResult.assets?.[0]) {
-        return assetToPickedFile(imgResult.assets[0]);
-      }
-      if (imgResult.canceled) {
-        return null;
-      }
+    const imgResult = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: PHOTO_MEDIA_TYPES,
+      quality: GALLERY_QUALITY,
+      allowsEditing: false,
+    });
+
+    if (!imgResult.canceled && imgResult.assets?.[0]) {
+      return assetToPickedFile(imgResult.assets[0]);
+    }
+    if (imgResult.canceled) {
+      return null;
     }
   } catch (error) {
     console.warn('ImagePicker failed, falling back to DocumentPicker', error);

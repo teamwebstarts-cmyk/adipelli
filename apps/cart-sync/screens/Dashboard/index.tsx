@@ -158,6 +158,19 @@ const formatUsd = (n: number) => {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(safeNum);
 };
 
+function formatGreetingName(nameOrEmail?: string): string {
+  if (!nameOrEmail) return 'User';
+  const baseName = nameOrEmail.includes('@') ? nameOrEmail.split('@')[0] : nameOrEmail;
+  const firstWord = baseName.trim().split(/\s+/)[0];
+  const cleaned = firstWord.replace(/^[^a-zA-Z0-9]+|[^a-zA-Z0-9]+$/g, '');
+  if (!cleaned) return 'User';
+  const capitalized = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  if (capitalized.length > 15) {
+    return capitalized.slice(0, 12) + '...';
+  }
+  return capitalized;
+}
+
 export default function SellerDashboard() {
   const feedback = useFeedback();
   const navigation = useNavigation<NavProp>();
@@ -1216,7 +1229,7 @@ export default function SellerDashboard() {
       <StatusBar barStyle="light-content" backgroundColor="#083b30" />
 
       <DashboardFigmaMainScroll
-        greetingHi={`Hi${user?.name ? `, ${normalizeDisplayName(user.name).split(' ')[0]}` : ''}! 👋`}
+        greetingHi={`Hi, ${formatGreetingName(user?.name || user?.email)}! 👋`}
         greetingSub="Here's your store overview"
         userName={user?.name ? normalizeDisplayName(user.name) : (user?.email || 'User')}
         unreadNotificationCount={unreadNotificationCount}

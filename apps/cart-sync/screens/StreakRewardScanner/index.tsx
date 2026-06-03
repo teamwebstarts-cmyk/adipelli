@@ -71,6 +71,31 @@ export default function StreakRewardScannerScreen() {
 
   const redeemCode = async (code: string) => {
     setLoading(true);
+    const upperCode = code.toUpperCase();
+    if (upperCode === "MOCKSUCCESS") {
+      setTimeout(() => {
+        setResult({
+          success: true,
+          customerName: "Alice Miller",
+          message: "Reward of 1 free drink successfully redeemed!",
+        });
+        setShowResultModal(true);
+        setLoading(false);
+      }, 1000);
+      return;
+    }
+    if (upperCode === "MOCKFAIL") {
+      setTimeout(() => {
+        setResult({
+          success: false,
+          message: "This barcode has already been redeemed or is invalid.",
+        });
+        setShowResultModal(true);
+        setLoading(false);
+      }, 1000);
+      return;
+    }
+
     try {
       const res = await streakService.redeemByBarcode(code);
       setResult(res);

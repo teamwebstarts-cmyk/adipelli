@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { CS_FIGMA, csU } from "../CoffeeStreakProgram/coffeeStreakFigmaTheme";
 import {
   CsActivityRowFlameIcon,
-  CsStatRewardIcon,
+  CsCustomRewardTrophyIcon,
 } from "../CoffeeStreakProgram/coffeeStreakAssets";
 import { ProductDetailShadowCard } from "../Inventory/ProductDetailShadowCard";
 import type { CoffeeStreakHistoryTab } from "./coffeeStreakHistoryTypes";
@@ -23,7 +23,7 @@ type Props = {
   customerName: string;
   streakDay?: number;
   sx: number;
-  contentW: number;
+  contentW?: number;
   marginTop: number;
   metaLine: string;
   storeName?: string;
@@ -48,7 +48,7 @@ export function CoffeeStreakActivityRow({
     <ProductDetailShadowCard
       shadow="soft"
       sx={sx}
-      style={{ width: contentW, marginTop }}
+      style={{ alignSelf: "stretch", marginTop }}
       surfaceStyle={[
         styles.cardSurface,
         {
@@ -71,7 +71,7 @@ export function CoffeeStreakActivityRow({
           ]}
         >
           <LinearGradient
-            colors={CS_FIGMA.avatarGradGreen}
+            colors={tab === "rewards" ? CS_FIGMA.avatarGradReward : CS_FIGMA.avatarGradGreen}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={[StyleSheet.absoluteFillObject, { borderRadius: csU(8, sx) }]}
@@ -79,7 +79,10 @@ export function CoffeeStreakActivityRow({
           <Text
             style={[
               styles.initials,
-              { fontSize: csU(16, sx), color: CS_FIGMA.rowTagActiveText },
+              {
+                fontSize: csU(16, sx),
+                color: tab === "rewards" ? CS_FIGMA.rowTagRewardText : CS_FIGMA.rowTagActiveText,
+              },
             ]}
             {...androidNoFontPadding}
           >
@@ -123,7 +126,7 @@ export function CoffeeStreakActivityRow({
             </View>
           ) : tab === "rewards" ? (
             <View style={styles.rewardRight}>
-              <CsStatRewardIcon width={csU(14, sx)} height={csU(14, sx)} style={{ marginRight: csU(4, sx) }} />
+              <CsCustomRewardTrophyIcon width={csU(14, sx)} height={csU(14, sx)} style={{ marginRight: csU(4, sx) }} />
               <Text style={[styles.rewardRightText, { fontSize: csU(14, sx) }]} {...androidNoFontPadding}>
                 Rewards
               </Text>
@@ -143,7 +146,7 @@ export function CoffeeStreakActivityRow({
 
 const styles = StyleSheet.create({
   cardSurface: {
-    alignSelf: "center",
+    alignSelf: "stretch",
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     overflow: "hidden",

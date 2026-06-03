@@ -46,7 +46,7 @@ const assetToPickedFile = (asset: ImagePicker.ImagePickerAsset, prefix = 'photo'
 /**
  * Take a photo with the device camera.
  */
-export const pickPhotoFromCamera = async (): Promise<PickedFile | null> => {
+export const pickPhotoFromCamera = async (options?: { allowsEditing?: boolean; aspect?: [number, number] }): Promise<PickedFile | null> => {
   try {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
@@ -57,7 +57,8 @@ export const pickPhotoFromCamera = async (): Promise<PickedFile | null> => {
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: PHOTO_MEDIA_TYPES,
       quality: CAMERA_QUALITY,
-      allowsEditing: false,
+      allowsEditing: options?.allowsEditing ?? false,
+      aspect: options?.aspect,
     });
 
     if (result.canceled || !result.assets?.[0]) {
@@ -76,7 +77,7 @@ export const pickPhotoFromCamera = async (): Promise<PickedFile | null> => {
  * Pick a photo from the gallery. Falls back to DocumentPicker when ImagePicker
  * is unavailable (same approach as store setup).
  */
-export const pickPhotoFromGallery = async (): Promise<PickedFile | null> => {
+export const pickPhotoFromGallery = async (options?: { allowsEditing?: boolean; aspect?: [number, number] }): Promise<PickedFile | null> => {
   try {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
@@ -88,7 +89,8 @@ export const pickPhotoFromGallery = async (): Promise<PickedFile | null> => {
     const imgResult = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: PHOTO_MEDIA_TYPES,
       quality: GALLERY_QUALITY,
-      allowsEditing: false,
+      allowsEditing: options?.allowsEditing ?? false,
+      aspect: options?.aspect,
     });
 
     if (!imgResult.canceled && imgResult.assets?.[0]) {
@@ -136,7 +138,7 @@ export const pickPhotoFromGallery = async (): Promise<PickedFile | null> => {
 /**
  * Pick image from camera or gallery (Figma bottom-sheet chooser).
  */
-export const pickImage = async (): Promise<PickedFile | null> => {
+export const pickImage = async (options?: { allowsEditing?: boolean; aspect?: [number, number] }): Promise<PickedFile | null> => {
   return new Promise((resolve) => {
     let settled = false;
     const settle = (file: PickedFile | null) => {
@@ -152,13 +154,13 @@ export const pickImage = async (): Promise<PickedFile | null> => {
         {
           text: 'Camera',
           onPress: () => {
-            void pickPhotoFromCamera().then(settle);
+            void pickPhotoFromCamera(options).then(settle);
           },
         },
         {
           text: 'Gallery',
           onPress: () => {
-            void pickPhotoFromGallery().then(settle);
+            void pickPhotoFromGallery(options).then(settle);
           },
         },
         {
@@ -176,8 +178,8 @@ export const pickImage = async (): Promise<PickedFile | null> => {
  * Pick a single photo for store upload (e.g. store setup).
  * Opens the gallery picker directly with DocumentPicker fallback.
  */
-export const pickPhotoForStore = async (): Promise<PickedFile | null> => {
-  return pickPhotoFromGallery();
+export const pickPhotoForStore = async (options?: { allowsEditing?: boolean; aspect?: [number, number] }): Promise<PickedFile | null> => {
+  return pickPhotoFromGallery(options);
 };
 
 /**

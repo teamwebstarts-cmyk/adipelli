@@ -186,10 +186,13 @@ export function CoffeeStreakMiniStat({
 
       </Text>
 
-      <Text style={[styles.label, { fontSize: csU(13, sx), lineHeight: csU(18, sx), marginTop: csU(2, sx) }]}>
-
+      <Text
+        style={[styles.label, { fontSize: csU(13, sx), lineHeight: csU(18, sx), marginTop: csU(2, sx) }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+      >
         {label}
-
       </Text>
 
     </Pressable>

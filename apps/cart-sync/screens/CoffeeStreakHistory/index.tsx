@@ -28,6 +28,7 @@ import {
 import { CoffeeStreakActivityEmptyState } from "./CoffeeStreakActivityEmptyState";
 import { CoffeeStreakActivityRow } from "./CoffeeStreakActivityRow";
 import { CoffeeStreakActivityTabBar } from "./CoffeeStreakActivityTabBar";
+import { CoffeeStreakActivitySkeleton } from "./CoffeeStreakActivitySkeleton";
 import type { CoffeeStreakHistoryTab } from "./coffeeStreakHistoryTypes";
 
 export type { CoffeeStreakHistoryTab } from "./coffeeStreakHistoryTypes";
@@ -125,6 +126,8 @@ function formatDateTime(iso: string): string {
     return iso;
   }
 }
+
+
 
 function listSectionTitle(tab: CoffeeStreakHistoryTab): string {
   if (tab === "active") return "Active Streaks";
@@ -367,11 +370,8 @@ export default function CoffeeStreakHistoryScreen() {
         ) : null}
 
         {loading && items.length === 0 ? (
-          <View style={styles.centered}>
-            <ActivityIndicator size="large" color={CS_FIGMA.liveGreen} />
-            <Text style={[styles.loadingHint, { marginTop: csU(16, sx) }]} {...androidNoFontPadding}>
-              Loading activity…
-            </Text>
+          <View style={{ paddingHorizontal: insetX }}>
+            <CoffeeStreakActivitySkeleton sx={sx} />
           </View>
         ) : (
           <FlatList

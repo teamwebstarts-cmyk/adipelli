@@ -308,7 +308,10 @@ export default function StoreAdCreatorScreen() {
       Alert.alert(approvalTitle, approvalMessage);
       return;
     }
-    const file = await pickPhotoForStore();
+    const file = await pickPhotoForStore({
+      allowsEditing: true,
+      aspect: [16, 9],
+    });
     if (!file) return;
     if (!validateFileSize(file, 5)) return;
     setPickedFile(file);
@@ -736,8 +739,9 @@ export default function StoreAdCreatorScreen() {
   };
 
   const renderUploadZone = () => {
-    const zoneH = uploadedImageUrl ? u(130, sx) : u(130, sx);
+    const zoneH = u(130, sx);
     const uploading = isBusy && pickedFile && !uploadedImageUrl;
+    const displayUri = uploadedImageUrl || pickedFile?.uri;
     return (
       <Pressable
         onPress={onPickSingleImage}
@@ -749,25 +753,52 @@ export default function StoreAdCreatorScreen() {
             marginLeft: insetX,
             marginTop: u(14, sx),
             minHeight: zoneH,
+            height: zoneH,
             borderRadius: u(10, sx),
             borderWidth: 1,
-            paddingVertical: u(16, sx),
+            paddingVertical: displayUri ? 0 : u(16, sx),
+            paddingHorizontal: displayUri ? 0 : u(16, sx),
           },
           fieldShadow(0.62),
         ]}
       >
-        {uploadedImageUrl ? (
-          <Image
-            source={{ uri: uploadedImageUrl }}
-            style={{
-              width: contentW - u(4, sx),
-              height: u(98, sx),
-              borderRadius: u(8, sx),
-            }}
-            resizeMode="cover"
-          />
-        ) : uploading ? (
-          <ActivityIndicator size="large" color={DEALS_C.uploadBorder} />
+        {displayUri ? (
+          <View style={{ width: "100%", height: "100%", position: "relative", justifyContent: "center", alignItems: "center" }}>
+            <Image
+              source={{ uri: displayUri }}
+              style={{
+                width: contentW - 2,
+                height: zoneH - 2,
+                borderRadius: u(9, sx),
+              }}
+              resizeMode="cover"
+            />
+            {uploading && (
+              <View
+                style={[
+                  StyleSheet.absoluteFillObject,
+                  {
+                    backgroundColor: "rgba(0, 0, 0, 0.4)",
+                    justifyContent: "center",
+                    alignItems: "center",
+                    borderRadius: u(9, sx),
+                  },
+                ]}
+              >
+                <ActivityIndicator size="large" color="#ffffff" />
+                <Text
+                  style={{
+                    color: "#ffffff",
+                    marginTop: u(8, sx),
+                    fontSize: u(12, sx),
+                    fontFamily: "Parkinsans_600SemiBold",
+                  }}
+                >
+                  Uploading...
+                </Text>
+              </View>
+            )}
+          </View>
         ) : (
           <>
             <DealsChoosePhotoIcon size={u(FIGMA_DEALS_CHOOSE_PHOTO_ICON_PT, sx)} />

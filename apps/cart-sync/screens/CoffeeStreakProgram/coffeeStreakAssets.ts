@@ -38,6 +38,8 @@ export { default as CsActivityIcon } from '../../assets/images/coffien streak/ho
 export { default as CsBottomActivityIcon } from '../../assets/images/coffee-streak/icon-activity.svg';
 export { default as CsBottomScanIcon } from '../../assets/images/coffee-streak/icon-camera.svg';
 
+export { CsCustomRewardTrophyIcon } from './CsCustomRewardTrophyIcon';
+
 export const CS_FIGMA_NODES = {
   program: '101:13435',
   programPaused: '101:13453',

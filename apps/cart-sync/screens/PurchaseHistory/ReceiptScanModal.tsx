@@ -21,6 +21,7 @@ import { Package, RefreshCw } from "lucide-react-native";
 import { purchaseService } from "../../services";
 import { getUserFriendlyErrorMessage } from "../../utils/errorHandler";
 import HeaderBottomAccentStrip from "../Inventory/HeaderBottomAccentStrip";
+import { FigmaPrimaryButtonFill } from "../../components/FigmaPrimaryButtonFill";
 import { bottomNavContentInset } from "../constants/bottomNav";
 import {
   HEADER_BACK_MARGIN_LEFT_PT,
@@ -314,7 +315,7 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
             />
           </View>
 
-          {error ? (
+          {error && step !== "preview" ? (
             <View style={[styles.errorBanner, { marginHorizontal: insetX, marginTop: u(16, sx) }]}>
               <Ionicons name="alert-circle" size={22} color="#B45309" />
               <Text style={styles.errorText}>{error}</Text>
@@ -409,27 +410,57 @@ export function ReceiptScanModal({ visible, storeId, onClose, onCompleted }: Rec
             <View style={{ paddingHorizontal: insetX, marginTop: u(20, sx), width: screenW }}>
               <Text style={[styles.previewTitle, { fontSize: u(18, sx), marginBottom: u(8, sx) }]}>Confirm receipt</Text>
               <Text style={[styles.cardSub, { marginBottom: u(12, sx) }]}>Check that text is readable before extracting.</Text>
-              <View style={[styles.previewFrame, { borderRadius: u(10, sx) }]}>
+
+              {error ? (
+                <View
+                  style={[
+                    styles.errorCard,
+                    {
+                      width: contentW,
+                      borderRadius: u(10, sx),
+                      padding: u(14, sx),
+                      marginTop: u(12, sx),
+                      marginBottom: u(12, sx),
+                    },
+                  ]}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center" }}>
+                    <Ionicons name="alert-circle" size={u(20, sx)} color="#f51414" />
+                    <Text style={[styles.errorCardTitle, { fontSize: u(15, sx), marginLeft: u(6, sx) }]}>
+                      Scan Failed
+                    </Text>
+                  </View>
+                  <Text style={[styles.errorCardText, { fontSize: u(13, sx), marginTop: u(6, sx) }]}>
+                    {error}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={[styles.previewFrame, { borderRadius: u(10, sx), marginTop: error ? 0 : u(12, sx) }]}>
                 <Image source={{ uri: asset.uri }} style={styles.preview} resizeMode="contain" />
               </View>
               <View style={[styles.previewActions, { gap: u(12, sx), marginTop: u(16, sx) }]}>
                 <TouchableOpacity
-                  style={[styles.ghostBtn, { borderRadius: u(10, sx), paddingVertical: u(14, sx) }]}
+                  style={[styles.ghostBtn, { borderRadius: u(10, sx), height: u(55, sx) }]}
                   onPress={() => {
                     setAsset(null);
+                    setError(null);
                     setStep("pick");
                   }}
                   activeOpacity={0.85}
                 >
-                  <Text style={styles.ghostLabel}>Retake</Text>
+                  <Text style={[styles.ghostLabel, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>Retake</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.primaryBtnFlat, { borderRadius: u(10, sx), paddingVertical: u(14, sx), flex: 1.35 }]}
+                  style={[styles.primaryBtnFlat, { borderRadius: u(10, sx), height: u(55, sx) }]}
                   onPress={processReceipt}
                   activeOpacity={0.9}
                 >
-                  <Text style={styles.primaryLabelFlat}>Extract items</Text>
-                  <Ionicons name="document-text-outline" size={18} color="#fff" />
+                  <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
+                  <Text style={[styles.primaryLabelFlat, { fontSize: u(16, sx), letterSpacing: u(1, sx) }]}>
+                    {error ? "Retry extraction" : "Extract items"}
+                  </Text>
+                  <Ionicons name="document-text-outline" size={Math.round(u(18, sx))} color="#fff" style={{ marginLeft: u(8, sx) }} />
                 </TouchableOpacity>
               </View>
             </View>
@@ -578,20 +609,43 @@ const styles = StyleSheet.create({
   ghostBtn: {
     flex: 1,
     backgroundColor: "#fff",
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderWidth: 1,
+    borderColor: "rgba(8,59,48,0.17)",
     alignItems: "center",
     justifyContent: "center",
   },
-  ghostLabel: { fontSize: 15, fontWeight: "700", color: "#334155" },
+  ghostLabel: {
+    fontFamily: "Parkinsans_600SemiBold",
+    color: "#083b30",
+    textTransform: "uppercase",
+  },
   primaryBtnFlat: {
+    flex: 1.35,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    backgroundColor: BRAND,
+    overflow: "hidden",
   },
-  primaryLabelFlat: { color: "#fff", fontSize: 15, fontWeight: "800" },
+  primaryLabelFlat: {
+    color: "#fff",
+    fontFamily: "Parkinsans_600SemiBold",
+    textTransform: "uppercase",
+  },
+  errorCard: {
+    backgroundColor: "#fff5f5",
+    borderWidth: 1,
+    borderColor: "rgba(245, 20, 20, 0.18)",
+  },
+  errorCardTitle: {
+    fontFamily: "Parkinsans_600SemiBold",
+    color: "#f51414",
+  },
+  errorCardText: {
+    fontFamily: "Parkinsans_400Regular",
+    color: "#515151",
+    lineHeight: 20,
+  },
   processingCard: {
     alignItems: "center",
     backgroundColor: "#fff",

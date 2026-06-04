@@ -235,7 +235,7 @@ export default function SelectLocationScreen() {
               ]}
             >
               <View style={styles.iconContainer}>
-                <MapIconOrange width={u(25)} height={u(26)} />
+                <MapIconOrange width={u(35.38)} height={u(36)} />
               </View>
               <View style={styles.cardContent}>
                 <Text style={styles.cardTitle}>Select On Map</Text>
@@ -267,7 +267,7 @@ export default function SelectLocationScreen() {
                       style={styles.deleteButton}
                       hitSlop={8}
                     >
-                      <TrashIcon width={u(20)} height={u(20)} />
+                      <TrashIcon width={u(17)} height={u(18)} />
                     </Pressable>
                   </View>
                 ))}

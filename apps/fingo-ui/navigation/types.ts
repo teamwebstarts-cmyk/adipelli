@@ -15,7 +15,7 @@ export type HomeStackParamList = {
   Search: { initialQuery?: string } | undefined;
   TopDealsList: undefined;
   TopDealsGrid: undefined;
-  TopDealsDetail: undefined;
+  TopDealsDetail: { dealId?: string } | undefined;
   SelectFilter: undefined;
 };
 
@@ -37,8 +37,8 @@ export type RewardsStackParamList = {
 
 export type ScanStackParamList = {
   ScanMain: undefined;
-  ScanSuccess: undefined;
-  ScanError: undefined;
+  ScanSuccess: { upc?: string } | undefined;
+  ScanError: { upc?: string } | undefined;
 };
 
 export type ProfileStackParamList = {

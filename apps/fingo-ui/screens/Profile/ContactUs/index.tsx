@@ -1,6 +1,8 @@
-import { createPlaceholderScreen } from '@/screens/createPlaceholderScreen';
+import React from 'react';
 
-export default createPlaceholderScreen(
-  'Contact Us',
-  'Screen [31] — awaiting Figma MCP implementation',
-);
+import { ProfileInfoDocumentScreen } from '../ProfileInfoDocumentScreen';
+import { CONTACT_SUPPORT_DOCUMENT } from '../profileInfoDocumentContent';
+
+export default function ContactUsScreen() {
+  return <ProfileInfoDocumentScreen config={CONTACT_SUPPORT_DOCUMENT} />;
+}

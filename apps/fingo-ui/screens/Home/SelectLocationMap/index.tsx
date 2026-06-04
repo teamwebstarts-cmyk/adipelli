@@ -60,7 +60,7 @@ export default function SelectLocationMapScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
       <ImageBackground
         source={VIEW_ON_MAP_ASSETS.mapBackground}

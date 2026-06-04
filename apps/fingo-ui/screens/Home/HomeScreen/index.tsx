@@ -114,7 +114,7 @@ export default function HomeScreen() {
           marginBottom: u(8),
         },
         headline: {
-          fontFamily: FIGMA_FONT.semibold,
+          fontFamily: FIGMA_FONT.regular,
           fontSize: u(30),
           lineHeight: u(35),
           color: '#ffffff',
@@ -123,7 +123,7 @@ export default function HomeScreen() {
           maxWidth: u(283),
         },
         headlineLight: {
-          fontFamily: FIGMA_FONT.regular,
+          fontFamily: FIGMA_FONT.semibold,
         },
         bannerContainer: {
           width: contentWidth,
@@ -163,7 +163,7 @@ export default function HomeScreen() {
 
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
   const scrollViewRef = React.useRef<ScrollView>(null);
-  
+
   const banners = useMemo(() => [
     HOME_ASSETS.flashSaleBanner,
     HOME_ASSETS.flashSaleBanner,
@@ -199,7 +199,6 @@ export default function HomeScreen() {
   const LocationPin = HOME_ICONS.locationPin;
   const LocationChevron = HOME_ICONS.locationChevron;
   const NotificationIcon = HOME_ICONS.notification;
-  const NotificationBg = HOME_ICONS.notificationBg;
 
   return (
     <View style={styles.root}>
@@ -243,16 +242,14 @@ export default function HomeScreen() {
                 style={{
                   width: u(35),
                   height: u(35),
+                  borderRadius: u(17.5),
                   alignItems: 'center',
                   justifyContent: 'center',
-                  position: 'relative',
+                  backgroundColor: 'rgba(255,255,255,0.8)',
+                  borderWidth: 1,
+                  borderColor: '#ffffff',
                 }}
               >
-                <NotificationBg
-                  width={u(35)}
-                  height={u(35)}
-                  style={{ position: 'absolute', top: 0, left: 0 }}
-                />
                 <NotificationIcon width={u(17)} height={u(20)} />
               </Pressable>
             </View>
@@ -339,6 +336,7 @@ export default function HomeScreen() {
               image={deal.image}
               borderColor={deal.borderColor}
               favorited={deal.favorited}
+              onPress={() => navigation.navigate('TopDealsDetail', { dealId: deal.id })}
             />
           ))}
         </ScrollView>

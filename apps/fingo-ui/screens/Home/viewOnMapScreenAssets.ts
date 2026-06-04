@@ -1,11 +1,11 @@
 import LocationPinGrayIcon from '../../assets/icons/view on map screen icosn/Layer 2-1.svg';
-import StarRatingIcon from '../../assets/icons/home scree/star_new.svg';
+import StarRatingIcon from '../../assets/icons/view on map screen icosn/Vector-2.svg';
 import ClosedDotIcon from '../../assets/icons/view on map screen icosn/Ellipse 2367.svg';
 import DotSeparatorIcon from '../../assets/icons/view on map screen icosn/Ellipse 2369.svg';
-import DistancePinIcon from '../../assets/icons/view on map screen icosn/Vector-1.svg';
-import CoffeeIcon from '../../assets/icons/view on map screen icosn/Vector.svg';
-import DollarIcon from '../../assets/icons/view on map screen icosn/Vector-2.svg';
-import ChevronLinkIcon from '../../assets/icons/view on map screen icosn/Vector-3.svg';
+import DistancePinIcon from '../../assets/icons/view on map screen icosn/Layer 2.svg';
+import CoffeeIcon from '../../assets/icons/view on map screen icosn/Vector-3.svg';
+import DollarIcon from '../../assets/icons/view on map screen icosn/Vector-1.svg';
+import ChevronLinkIcon from '../../assets/icons/view on map screen icosn/Vector.svg';
 import MapActionButtonsIcon from '../../assets/icons/view on map screen icosn/Group 1171277431.svg';
 import MapCenterGlowIcon from '../../assets/icons/view on map screen icosn/Group 1171278086.svg';
 import MapPinsOverlayIcon from '../../assets/icons/view on map screen icosn/Group 1171278124.svg';

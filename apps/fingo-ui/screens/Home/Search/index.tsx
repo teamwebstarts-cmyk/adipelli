@@ -96,42 +96,22 @@ export default function SearchScreen() {
         paddingBottom: insets.bottom + u(32),
       },
       emptyBlock: {
-        flex: 1,
-        justifyContent: 'center',
         alignItems: 'center',
-        paddingTop: u(24),
-        minHeight: u(420),
-      },
-      homeIndicator: {
-        alignSelf: 'center',
-        width: u(148.373),
-        height: u(5.707),
-        borderRadius: u(100),
-        backgroundColor: 'rgba(143,143,143,0.15)',
-        marginBottom: insets.bottom > 0 ? insets.bottom : u(8),
+        marginTop: u(73),
       },
     });
   }, [insets.top, insets.bottom, screenWidth, u]);
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="dark-content" />
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <View style={StyleSheet.absoluteFillObject}>
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
         <TopToMiddleBg
           width={screenWidth}
           height={u(SEARCH_EMPTY_LAYOUT.headerGradientHeight) + insets.top}
-          style={styles.headerGradient}
-        />
-        <LinearGradient
-          colors={[
-            'rgba(254, 82, 0, 0)',
-            'rgba(255, 87, 7, 0.099)',
-            'rgba(255, 90, 11, 0.3)',
-            'rgba(255, 91, 13, 0.3)',
-          ]}
-          locations={[0.049, 0.577, 0.884, 1]}
-          style={styles.headerGradient}
+          preserveAspectRatio="none"
+          style={{ position: 'absolute', top: 0, left: 0 }}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
@@ -176,7 +156,6 @@ export default function SearchScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <View style={styles.homeIndicator} pointerEvents="none" />
     </View>
   );
 }

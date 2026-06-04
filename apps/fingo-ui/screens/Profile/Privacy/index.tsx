@@ -1,6 +1,8 @@
-import { createPlaceholderScreen } from '@/screens/createPlaceholderScreen';
+import React from 'react';
 
-export default createPlaceholderScreen(
-  'Privacy Policy',
-  'Screen [29] — awaiting Figma MCP implementation',
-);
+import { ProfileInfoDocumentScreen } from '../ProfileInfoDocumentScreen';
+import { PRIVACY_DOCUMENT } from '../profileInfoDocumentContent';
+
+export default function PrivacyScreen() {
+  return <ProfileInfoDocumentScreen config={PRIVACY_DOCUMENT} />;
+}

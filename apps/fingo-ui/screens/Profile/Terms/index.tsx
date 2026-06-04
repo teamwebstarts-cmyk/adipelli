@@ -1,6 +1,8 @@
-import { createPlaceholderScreen } from '@/screens/createPlaceholderScreen';
+import React from 'react';
 
-export default createPlaceholderScreen(
-  'Terms & Conditions',
-  'Screen [28] — awaiting Figma MCP implementation',
-);
+import { ProfileInfoDocumentScreen } from '../ProfileInfoDocumentScreen';
+import { TERMS_DOCUMENT } from '../profileInfoDocumentContent';
+
+export default function TermsScreen() {
+  return <ProfileInfoDocumentScreen config={TERMS_DOCUMENT} />;
+}

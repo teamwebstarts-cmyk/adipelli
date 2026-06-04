@@ -1,6 +1,8 @@
-import { createPlaceholderScreen } from '@/screens/createPlaceholderScreen';
+import React from 'react';
 
-export default createPlaceholderScreen(
-  'Help Center',
-  'Screen [30] — awaiting Figma MCP implementation',
-);
+import { ProfileInfoDocumentScreen } from '../ProfileInfoDocumentScreen';
+import { HELP_CENTER_DOCUMENT } from '../profileInfoDocumentContent';
+
+export default function HelpCenterScreen() {
+  return <ProfileInfoDocumentScreen config={HELP_CENTER_DOCUMENT} />;
+}

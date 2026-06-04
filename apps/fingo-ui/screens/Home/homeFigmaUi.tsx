@@ -63,9 +63,15 @@ export function HomeSectionHeader({
 export function HomeSearchBar({
   sx,
   onPress,
+  placeholder = 'search for store, products...',
+  width,
+  marginBottom = 16,
 }: {
   sx: number;
   onPress?: () => void;
+  placeholder?: string;
+  width?: number;
+  marginBottom?: number;
 }) {
   const SearchIcon = HOME_ICONS.search;
 
@@ -81,13 +87,14 @@ export function HomeSearchBar({
           height: u(60, sx),
           borderRadius: u(15, sx),
           paddingHorizontal: u(16, sx),
-          marginBottom: u(16, sx),
+          marginBottom: u(marginBottom, sx),
+          ...(width != null ? { width: u(width, sx) } : {}),
         },
       ]}
     >
       <SearchIcon width={u(20, sx)} height={u(20, sx)} />
       <Text style={[styles.searchPlaceholder, { fontSize: u(16, sx), marginLeft: u(12, sx) }]}>
-        search for store, products...
+        {placeholder}
       </Text>
     </Pressable>
   );
@@ -167,6 +174,9 @@ export function HomeDealCard({
   image,
   borderColor,
   favorited,
+  variant = 'carousel',
+  onPress,
+  onToggleFavorite,
 }: {
   sx: number;
   title: string;
@@ -175,22 +185,28 @@ export function HomeDealCard({
   image: ImageSourcePropType;
   borderColor: string;
   favorited?: boolean;
+  variant?: 'carousel' | 'grid';
+  onPress?: () => void;
+  onToggleFavorite?: () => void;
 }) {
   const HeartIcon = HOME_ICONS.heart;
   const HeartOutlineIcon = HOME_ICONS.heartOutline;
   const CoinIcon = HOME_ICONS.coin;
+  const isGrid = variant === 'grid';
+  const cardWidth = isGrid ? 185 : 180;
+  const imageHeight = isGrid ? 100 : 96;
 
-  return (
+  const card = (
     <View
       style={[
         styles.dealCard,
         HOME_CARD_SHADOW,
         {
-          width: u(180, sx),
+          width: u(cardWidth, sx),
           height: u(190, sx),
           borderRadius: u(15, sx),
           borderColor,
-          marginRight: u(12, sx),
+          marginRight: isGrid ? 0 : u(12, sx),
           padding: u(10, sx),
         },
       ]}
@@ -200,7 +216,7 @@ export function HomeDealCard({
           source={image}
           style={{
             width: '100%',
-            height: u(96, sx),
+            height: u(imageHeight, sx),
             borderRadius: u(10, sx),
           }}
           resizeMode="cover"
@@ -254,23 +270,39 @@ export function HomeDealCard({
             {points}
           </Text>
         </View>
-        {favorited ? (
-          <HeartIcon
-            width={u(18, sx)}
-            height={u(14.83, sx)}
-          />
-        ) : (
-          <HeartOutlineIcon
-            width={u(18, sx)}
-            height={u(14.83, sx)}
-          />
-        )}
+        <Pressable
+          onPress={onToggleFavorite}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
+        >
+          {favorited ? (
+            <HeartIcon width={u(18, sx)} height={u(14.83, sx)} />
+          ) : (
+            <HeartOutlineIcon width={u(18, sx)} height={u(14.83, sx)} />
+          )}
+        </Pressable>
       </View>
       <Text style={[styles.dealTitle, { fontSize: u(14, sx), lineHeight: u(18, sx), marginTop: u(4, sx) }]}>
         {title}
       </Text>
     </View>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}
+      >
+        {card}
+      </Pressable>
+    );
+  }
+
+  return card;
 }
 
 export function HomeFilterChip({
@@ -557,7 +589,7 @@ export function Group1171277972({
           resizeMode="cover"
           accessibilityLabel={name}
         />
-        
+
         <View style={{ marginLeft: u(12, sx), flex: 1, justifyContent: 'center' }}>
           {/* Top row: Star and Pin details */}
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(4, sx) }}>
@@ -803,6 +835,7 @@ const styles = StyleSheet.create({
   dealTitle: {
     fontFamily: FIGMA_FONT.medium,
     color: '#070606',
+    textTransform: 'capitalize',
   },
   filterChip: {
     justifyContent: 'center',

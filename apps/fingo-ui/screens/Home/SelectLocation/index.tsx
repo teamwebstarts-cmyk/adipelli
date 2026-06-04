@@ -4,6 +4,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -167,10 +168,12 @@ export default function SelectLocationScreen() {
 
   return (
     <View style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
         <TopToMiddleBg
           width={screenWidth}
           height={u(470)}
+          preserveAspectRatio="none"
           style={{ position: 'absolute', top: 0, left: 0 }}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />

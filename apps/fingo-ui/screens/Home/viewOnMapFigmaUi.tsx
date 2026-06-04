@@ -193,7 +193,7 @@ export function ViewOnMapStoreCard({
               paddingLeft: u(6),
             }}
           >
-            <Coffee width={u(13)} height={u(11)} style={{ transform: [{ scaleX: -1 }] }} />
+            <Coffee width={u(11)} height={u(9)} style={{ transform: [{ scaleX: -1 }] }} />
             <Text
               style={{
                 marginLeft: u(4),
@@ -270,53 +270,55 @@ export function ViewOnMapStoreCard({
         <View
           style={{
             position: 'absolute',
-            left: 0,
-            right: 0,
-            top: u(28),
+            left: u(c.priceLabelLeft),
+            top: u(24),
             flexDirection: 'row',
-            alignItems: 'flex-end',
-            justifyContent: 'center',
+            alignItems: 'baseline',
           }}
         >
-          <Dollar width={u(10)} height={u(14)} style={{ marginBottom: u(6), marginRight: u(2) }} />
           <Text
             style={{
-              fontFamily: FIGMA_FONT.semibold,
-              fontSize: u(28),
-              lineHeight: u(35),
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(14),
               color: '#202020',
+              marginRight: u(1),
             }}
           >
-            {whole}.
+            $
           </Text>
           <Text
             style={{
-              fontFamily: FIGMA_FONT.semibold,
-              fontSize: u(16),
+              fontFamily: FIGMA_FONT.dsDigital,
+              fontSize: u(32),
               lineHeight: u(35),
               color: '#202020',
-              marginBottom: u(2),
+              fontWeight: '700',
             }}
           >
-            {cents}
+            {whole}
+          </Text>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.dsDigital,
+              fontSize: u(20),
+              lineHeight: u(35),
+              color: '#202020',
+              fontWeight: '700',
+            }}
+          >
+            .{cents}
+          </Text>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(10),
+              color: '#202020',
+              marginLeft: u(4),
+            }}
+          >
+            Per Gallon
           </Text>
         </View>
-
-        <Text
-          style={{
-            position: 'absolute',
-            left: 0,
-            right: 0,
-            top: u(46),
-            textAlign: 'center',
-            fontFamily: FIGMA_FONT.regular,
-            fontSize: u(10),
-            color: '#000000',
-            textTransform: 'capitalize',
-          }}
-        >
-          per gallon
-        </Text>
 
         <Pressable
           onPress={onViewFuelPrices}
@@ -343,7 +345,7 @@ export function ViewOnMapStoreCard({
           <Chevron
             width={u(6)}
             height={u(10)}
-            style={{ marginLeft: u(4), transform: [{ rotate: '-90deg' }] }}
+            style={{ marginLeft: u(4) }}
           />
         </Pressable>
       </View>

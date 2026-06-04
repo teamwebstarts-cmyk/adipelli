@@ -38,12 +38,12 @@ export function SearchScreenBar({
           height: u(L.searchBarHeight),
           borderRadius: u(L.searchBarRadius),
           borderColor: L.searchBarBorder,
+          paddingLeft: u(L.searchIconPadLeft),
+          paddingRight: u(L.searchScannerPadRight),
         },
       ]}
     >
-      <View style={[styles.iconSlot, { left: u(L.searchIconPadLeft) }]}>
-        <SearchIcon width={u(20)} height={u(20)} />
-      </View>
+      <SearchIcon width={u(20)} height={u(20)} />
 
       <TextInput
         value={value}
@@ -57,8 +57,9 @@ export function SearchScreenBar({
         style={[
           styles.input,
           {
-            left: u(L.searchTextPadLeft),
-            right: u(72),
+            flex: 1,
+            marginLeft: u(12),
+            marginRight: u(12),
             fontSize: u(16),
             lineHeight: u(20),
           },
@@ -66,25 +67,17 @@ export function SearchScreenBar({
         {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
       />
 
-      <View
-        style={[
-          styles.divider,
-          {
-            left: u(L.searchDividerLeft),
-            height: u(29.821),
-            marginTop: -u(29.821) / 2,
-          },
-        ]}
-      />
-
-      <Pressable
-        onPress={onScannerPress}
-        accessibilityRole="button"
-        accessibilityLabel="Scan barcode"
-        style={[styles.scannerHit, { right: u(L.searchScannerPadRight) }]}
-      >
-        <ScannerIcon width={u(31)} height={u(23)} />
-      </Pressable>
+      {onScannerPress && (
+        <Pressable
+          onPress={onScannerPress}
+          accessibilityRole="button"
+          accessibilityLabel="Scan barcode"
+          style={styles.scannerHit}
+          hitSlop={8}
+        >
+          <ScannerIcon width={u(31)} height={u(23)} />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -96,31 +89,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  iconSlot: {
-    position: 'absolute',
-    justifyContent: 'center',
-    height: '100%',
-  },
   input: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
     fontFamily: FIGMA_FONT.medium,
     color: '#191818',
     paddingVertical: 0,
   },
-  divider: {
-    position: 'absolute',
-    width: 1,
-    backgroundColor: FIGMA_COLORS.primary,
-    opacity: 0.35,
-    top: '50%',
-  },
   scannerHit: {
-    position: 'absolute',
     height: '100%',
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 4,
   },
 });

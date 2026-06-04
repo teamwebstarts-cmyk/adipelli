@@ -2,12 +2,14 @@ import React, { useMemo } from 'react';
 import {
   Image,
   ImageSourcePropType,
+  Platform,
   StyleSheet,
   Text,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+
 
 import { FIGMA_FONT } from '@/theme/fonts';
 import {
@@ -40,7 +42,7 @@ export function FyngoEmptyState({
   const bodyText = useMemo(() => {
     if (description) return description;
     const term = query.trim() || 'your search';
-    return `${SEARCH_EMPTY_COPY.descriptionPrefix}"${term}"${SEARCH_EMPTY_COPY.descriptionSuffix}`;
+    return `We couldn't find anything\nmatching "${term}"\nTry different keywords`;
   }, [description, query]);
 
   return (
@@ -72,14 +74,17 @@ export function FyngoEmptyState({
       <Text
         style={{
           marginTop: u(12),
-          maxWidth: u(layout.emptyDescMaxWidth),
+          width: u(267),
+          height: u(72),
           fontFamily: FIGMA_FONT.regular,
-          fontSize: u(layout.emptyDescSize),
-          lineHeight: u(layout.emptyDescLineHeight),
+          fontSize: u(16),
+          lineHeight: u(24),
           color: layout.emptyDescColor,
-          opacity: layout.emptyDescOpacity,
+          opacity: 0.7,
           textAlign: 'center',
         }}
+        numberOfLines={3}
+        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
       >
         {bodyText}
       </Text>

@@ -24,7 +24,8 @@ export default function MainTabNavigator() {
         component={HomeNavigator}
         options={({ route }) => {
           const routeName = getFocusedRouteNameFromRoute(route) ?? 'Home';
-          const hideTabBar = routeName === 'SelectLocationMap';
+          const hideTabBar =
+            routeName === 'SelectLocationMap' || routeName === 'TopDealsDetail';
           return {
             tabBarLabel: 'Home',
             tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
@@ -32,7 +33,18 @@ export default function MainTabNavigator() {
         }}
       />
       <Tab.Screen name="DealsTab" component={DealsNavigator} options={{ tabBarLabel: 'Deals' }} />
-      <Tab.Screen name="ScanTab" component={ScanNavigator} options={{ tabBarLabel: 'Scan' }} />
+      <Tab.Screen
+        name="ScanTab"
+        component={ScanNavigator}
+        options={({ route }) => {
+          const routeName = getFocusedRouteNameFromRoute(route) ?? 'ScanMain';
+          const hideTabBar = routeName === 'ScanMain';
+          return {
+            tabBarLabel: 'Scan',
+            tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
+          };
+        }}
+      />
       <Tab.Screen
         name="RewardsTab"
         component={RewardsNavigator}
@@ -41,7 +53,14 @@ export default function MainTabNavigator() {
       <Tab.Screen
         name="ProfileTab"
         component={ProfileNavigator}
-        options={{ tabBarLabel: 'Profile' }}
+        options={({ route }) => {
+          const routeName = getFocusedRouteNameFromRoute(route) ?? 'Profile';
+          const hideTabBar = routeName !== 'Profile';
+          return {
+            tabBarLabel: 'Profile',
+            tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
+          };
+        }}
       />
     </Tab.Navigator>
   );

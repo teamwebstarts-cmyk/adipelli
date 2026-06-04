@@ -44,3 +44,22 @@ export const SEARCH_EMPTY_COPY = {
   descriptionPrefix: "We couldn't find anything matching ",
   descriptionSuffix: '. Try different keywords or check your spelling.',
 } as const;
+
+/** Figma 517:3482 — Top Deals empty state copy. */
+export const TOP_DEALS_EMPTY_COPY = {
+  title: 'Oops! No Deals Found',
+  description: 'Looks like there are no active deals at the moment.',
+  searchPlaceholder: 'search for area, street name...',
+} as const;
+
+/** Figma 517:3516 — Top Deals search field (empty / list header). */
+export const TOP_DEALS_SEARCH_BAR = {
+  height: 60,
+  radius: 15,
+  backgroundColor: '#fefefe',
+  borderColor: '#f3e8e8',
+  placeholderColor: '#c7c7c7',
+  textColor: '#191818',
+  iconPadLeft: 16,
+  textPadLeft: 48,
+} as const;

@@ -10,8 +10,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-
 import { FIGMA_FONT } from '@/theme/fonts';
+import MascotBottomLineSvg from '@/assets/icons/common/mascot-bottom-line.svg';
 import {
   EMPTY_STATE_ASSETS,
   SEARCH_EMPTY_COPY,
@@ -26,6 +26,8 @@ export type FyngoEmptyStateProps = {
   query?: string;
   description?: string;
   mascotSource?: ImageSourcePropType;
+  /** Figma 839:1498 sparkle near mascot head. */
+  showSparkle?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -35,6 +37,7 @@ export function FyngoEmptyState({
   query = '',
   description,
   mascotSource = EMPTY_STATE_ASSETS.mascot,
+  showSparkle = true,
   style,
 }: FyngoEmptyStateProps) {
   const layout = SEARCH_EMPTY_LAYOUT;
@@ -47,25 +50,50 @@ export function FyngoEmptyState({
 
   return (
     <View style={[styles.wrap, style]}>
-      <Image
-        source={mascotSource}
-        style={{
-          width: u(layout.mascotWidth),
-          height: u(layout.mascotHeight),
-        }}
-        resizeMode="contain"
-        accessibilityLabel="Fyngo mascot"
-      />
+      <View style={styles.mascotWrap}>
+        <Image
+          source={mascotSource}
+          style={{
+            width: u(layout.mascotWidth),
+            height: u(layout.mascotHeight),
+          }}
+          resizeMode="contain"
+          accessibilityLabel="Fyngo mascot"
+        />
+
+        {showSparkle ? (
+          <Image
+            source={EMPTY_STATE_ASSETS.sparkle}
+            style={{
+              position: 'absolute',
+              top: u(layout.sparkleOffsetTop),
+              right: u(layout.sparkleOffsetRight),
+              width: u(layout.sparkleWidth),
+              height: u(layout.sparkleHeight),
+            }}
+            resizeMode="contain"
+            accessibilityLabel=""
+          />
+        ) : null}
+
+        <MascotBottomLineSvg
+          width={u(layout.bottomLineWidth)}
+          height={u(layout.bottomLineHeight)}
+          style={{
+            marginTop: -u(4), // Pull up the line to connect perfectly with the bottom edge of the mascot
+          }}
+        />
+      </View>
 
       <Text
         style={{
-          marginTop: u(26),
+          marginTop: u(12),
+          width: u(318.18),
           fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(layout.emptyTitleSize),
-          lineHeight: u(layout.emptyTitleLineHeight),
-          color: layout.emptyTitleColor,
+          fontSize: u(22),
+          lineHeight: u(28),
+          color: '#000000',
           textAlign: 'center',
-          textTransform: 'capitalize',
         }}
       >
         {title}
@@ -74,16 +102,14 @@ export function FyngoEmptyState({
       <Text
         style={{
           marginTop: u(12),
-          width: u(267),
-          height: u(72),
+          width: u(265.74),
           fontFamily: FIGMA_FONT.regular,
           fontSize: u(16),
           lineHeight: u(24),
-          color: layout.emptyDescColor,
+          color: '#000000',
           opacity: 0.7,
           textAlign: 'center',
         }}
-        numberOfLines={3}
         {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
       >
         {bodyText}
@@ -94,6 +120,9 @@ export function FyngoEmptyState({
 
 const styles = StyleSheet.create({
   wrap: {
+    alignItems: 'center',
+  },
+  mascotWrap: {
     alignItems: 'center',
   },
 });

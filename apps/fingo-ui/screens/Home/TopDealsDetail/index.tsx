@@ -13,23 +13,22 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import {
+  getProductDetail,
+  PRODUCT_DETAIL_ICONS,
+  PRODUCT_DETAIL_LAYOUT,
+  ProductDetailBadges,
+  ProductDetailChallengeCard,
+  ProductDetailFullWidthDivider,
+  ProductDetailHeroHeader,
+  ProductDetailPointsProgress,
+  ProductDetailRedemptionInfo,
+  ProductDetailSection,
+} from '@/components/product-detail';
 import type { HomeStackParamList } from '@/navigation/types';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
-import {
-  getTopDealDetail,
-  TOP_DEALS_DETAIL_ICONS,
-  TOP_DEALS_DETAIL_LAYOUT,
-} from '../topDealsDetailAssets';
-import {
-  TopDealDetailBadges,
-  TopDealDetailChallengeCard,
-  TopDealDetailHeroHeader,
-  TopDealDetailPointsProgress,
-  TopDealDetailRedemptionInfo,
-  TopDealDetailSection,
-} from '../topDealsDetailFigmaUi';
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList, 'TopDealsDetail'>;
 type DetailRoute = RouteProp<HomeStackParamList, 'TopDealsDetail'>;
@@ -41,12 +40,12 @@ export default function TopDealsDetailScreen() {
   const insets = useSafeAreaInsets();
 
   const deal = useMemo(
-    () => getTopDealDetail(route.params?.dealId),
+    () => getProductDetail(route.params?.dealId),
     [route.params?.dealId],
   );
   const [favorited, setFavorited] = useState(deal.favorited);
 
-  const layout = TOP_DEALS_DETAIL_LAYOUT;
+  const layout = PRODUCT_DETAIL_LAYOUT;
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -93,16 +92,6 @@ export default function TopDealsDetailScreen() {
           color: layout.titleColor,
           marginBottom: u(12),
         },
-        homeIndicator: {
-          position: 'absolute',
-          bottom: insets.bottom > 0 ? insets.bottom : u(8),
-          left: (screenWidth - u(148.373)) / 2,
-          width: u(148.373),
-          height: u(5.707),
-          borderRadius: u(100),
-          backgroundColor: 'rgba(143,143,143,0.15)',
-          zIndex: 2,
-        },
         scrollContent: {
           backgroundColor: '#ffffff',
         },
@@ -131,7 +120,7 @@ export default function TopDealsDetailScreen() {
             colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
             style={styles.heroOverlay}
           />
-          <TopDealDetailHeroHeader
+          <ProductDetailHeroHeader
             u={u}
             topInset={insets.top}
             onBack={handleBack}
@@ -139,7 +128,7 @@ export default function TopDealsDetailScreen() {
         </View>
 
         <View style={styles.body}>
-          <TopDealDetailBadges
+          <ProductDetailBadges
             u={u}
             deal={deal}
             favorited={favorited}
@@ -149,35 +138,34 @@ export default function TopDealsDetailScreen() {
           <Text style={styles.category}>{deal.category}</Text>
           <Text style={styles.title}>{deal.shortTitle}</Text>
 
-          <TopDealDetailPointsProgress u={u} deal={deal} />
-          <TopDealDetailRedemptionInfo u={u} deal={deal} />
-          <TopDealDetailChallengeCard u={u} deal={deal} />
+          <ProductDetailPointsProgress u={u} deal={deal} />
+          <ProductDetailFullWidthDivider u={u} screenWidth={screenWidth} />
+          <ProductDetailRedemptionInfo u={u} deal={deal} />
+          <ProductDetailChallengeCard u={u} deal={deal} />
 
-          <TopDealDetailSection
+          <ProductDetailSection
             u={u}
             title="Includes"
             items={deal.includes}
-            Icon={TOP_DEALS_DETAIL_ICONS.includes}
+            Icon={PRODUCT_DETAIL_ICONS.includes}
             showLineChecks
           />
-          <TopDealDetailSection
+          <ProductDetailSection
             u={u}
             title="Excludes"
             items={deal.excludes}
-            Icon={TOP_DEALS_DETAIL_ICONS.excludes}
-            showLineChecks={false}
+            Icon={PRODUCT_DETAIL_ICONS.excludes}
+            showLineChecks
           />
-          <TopDealDetailSection
+          <ProductDetailSection
             u={u}
             title="conditions"
             items={deal.conditions}
-            Icon={TOP_DEALS_DETAIL_ICONS.conditions}
+            Icon={PRODUCT_DETAIL_ICONS.conditions}
             showLineChecks
           />
         </View>
       </ScrollView>
-
-      <View style={styles.homeIndicator} pointerEvents="none" />
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import type { ImageSourcePropType } from 'react-native';
+import type { ProductCardData } from '@/components/product';
 
 import { HOME_ASSETS } from '../Home/homeScreenAssets';
 
@@ -63,14 +63,7 @@ export const DEALS_MAIN_COPY = {
 
 export type DealsTabId = 'stored' | 'forYou';
 
-export type DealsProductItem = {
-  id: string;
-  title: string;
-  points: string;
-  badge: string;
-  image: ImageSourcePropType;
-  borderColor: string;
-  favorited: boolean;
+export type DealsProductItem = ProductCardData & {
   tab: DealsTabId;
 };
 
@@ -90,7 +83,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealCake,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -98,7 +90,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '200',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealBread,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -106,7 +97,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealYogurt,
-    borderColor: '#e3e3e5',
     favorited: false,
   },
   {
@@ -114,7 +104,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '350',
     badge: 'Spend $3',
     image: HOME_ASSETS.dealCake,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -122,7 +111,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '1200',
     badge: 'Spend $8',
     image: HOME_ASSETS.dealYogurt,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -130,7 +118,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '800',
     badge: 'Spend $10',
     image: HOME_ASSETS.categoryBakery,
-    borderColor: '#e3e3e5',
     favorited: false,
   },
   {
@@ -138,7 +125,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '450',
     badge: 'Spend $4',
     image: HOME_ASSETS.categorySnacks,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -146,7 +132,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '600',
     badge: 'Spend $6',
     image: HOME_ASSETS.dealBread,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -154,7 +139,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '300',
     badge: 'Spend $5',
     image: HOME_ASSETS.categoryGrocery,
-    borderColor: '#e3e3e5',
     favorited: false,
   },
   {
@@ -162,7 +146,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '1500',
     badge: 'Spend $12',
     image: HOME_ASSETS.dealCake,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -170,7 +153,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '750',
     badge: 'Spend $7',
     image: HOME_ASSETS.categoryGrocery,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -178,7 +160,6 @@ const FOR_YOU_SEEDS: DealSeed[] = [
     points: '900',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealYogurt,
-    borderColor: '#e3e3e5',
     favorited: false,
   },
 ];
@@ -189,7 +170,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '2500',
     badge: 'Spend $8',
     image: HOME_ASSETS.storeZenvista,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -197,7 +177,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '5000',
     badge: 'Spend $25',
     image: HOME_ASSETS.storeTexaco,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -205,7 +184,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '400',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealBread,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -213,7 +191,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealCake,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -221,7 +198,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealYogurt,
-    borderColor: '#e3e3e5',
     favorited: false,
   },
   {
@@ -229,7 +205,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '200',
     badge: 'Spend $3',
     image: HOME_ASSETS.storeZenvista,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -237,7 +212,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '650',
     badge: 'Spend $6',
     image: HOME_ASSETS.categorySnacks,
-    borderColor: '#e3e3e5',
     favorited: true,
   },
   {
@@ -245,7 +219,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '1100',
     badge: 'Spend $9',
     image: HOME_ASSETS.categoryGrocery,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -253,7 +226,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '1800',
     badge: 'Spend $7',
     image: HOME_ASSETS.dealCake,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -261,7 +233,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '550',
     badge: 'Spend $5',
     image: HOME_ASSETS.categoryDairy,
-    borderColor: '#e3e3e5',
     favorited: true,
   },
   {
@@ -269,7 +240,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '350',
     badge: 'Spend $10',
     image: HOME_ASSETS.storeTexaco,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -277,7 +247,6 @@ const STORED_SEEDS: DealSeed[] = [
     points: '200',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealBread,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
 ];

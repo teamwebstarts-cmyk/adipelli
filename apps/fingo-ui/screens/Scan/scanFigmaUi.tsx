@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Image,
   Pressable,
   StyleSheet,
   Text,
@@ -14,7 +15,7 @@ import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import { FIGMA_COLORS, FIGMA_SHADOWS } from '@/theme/figmaTheme';
 import { FIGMA_FONT, FIGMA_TYPOGRAPHY } from '@/theme/fonts';
 
-import { SCAN_COPY, SCAN_ICONS, SCAN_LAYOUT } from './scanScreenAssets';
+import { SCAN_ASSETS, SCAN_COPY, SCAN_ICONS, SCAN_LAYOUT } from './scanScreenAssets';
 
 type ScaleFn = (n: number) => number;
 
@@ -75,8 +76,30 @@ export function ScanFrameCorners({ u }: { u: ScaleFn }) {
   const CornerBL = SCAN_ICONS.cornerBottomLeft;
   const CornerBR = SCAN_ICONS.cornerBottomRight;
 
+  // Compute the full scan-rectangle bounds from corner positions
+  const frameLeft = u(SCAN_LAYOUT.cornerTopLeft.left) + u(1.5);
+  const frameTop = u(SCAN_LAYOUT.cornerTopLeft.top) + u(1.5);
+  const frameRight = u(SCAN_LAYOUT.cornerTopRight.left) + size - u(1.5);
+  const frameBottom = u(SCAN_LAYOUT.cornerBottomLeft.top) + size - u(1.5);
+  const frameWidth = frameRight - frameLeft;
+  const frameHeight = frameBottom - frameTop;
+
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {/* Scan frame rectangle connecting corners */}
+      <View
+        style={{
+          position: 'absolute',
+          left: frameLeft,
+          top: frameTop,
+          width: frameWidth,
+          height: frameHeight,
+          borderWidth: 1.5,
+          borderColor: 'rgba(254, 82, 0, 0.35)',
+          borderRadius: 4,
+        }}
+      />
+      {/* Corner brackets */}
       <View
         style={{
           position: 'absolute',
@@ -117,49 +140,41 @@ export function ScanFrameCorners({ u }: { u: ScaleFn }) {
   );
 }
 
-export function ScanHomeIndicator({ u, bottomInset }: { u: ScaleFn; bottomInset: number }) {
-  return (
-    <View
-      style={{
-        position: 'absolute',
-        alignSelf: 'center',
-        bottom: bottomInset + u(8),
-        width: u(SCAN_LAYOUT.homeIndicatorWidth),
-        height: u(SCAN_LAYOUT.homeIndicatorHeight),
-        borderRadius: u(SCAN_LAYOUT.homeIndicatorHeight),
-        backgroundColor: FIGMA_COLORS.homeIndicator,
-      }}
-      pointerEvents="none"
-    />
-  );
-}
+
+
 
 function ScanBottomSheetCard({
   u,
+  screenWidth,
   bottomInset,
   children,
   style,
   contentTopPadding,
 }: {
   u: ScaleFn;
+  screenWidth: number;
   bottomInset: number;
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   contentTopPadding?: number;
 }) {
+  const sheetWidth = u(SCAN_LAYOUT.sheetWidth);
   return (
     <View
       style={[
         styles.sheet,
         {
-          width: u(SCAN_LAYOUT.sheetWidth),
+          position: 'absolute',
+          left: (screenWidth - sheetWidth) / 2,
+          bottom: bottomInset + u(SCAN_LAYOUT.sheetBottom),
+          width: sheetWidth,
           minHeight: u(SCAN_LAYOUT.sheetHeight),
           borderRadius: u(SCAN_LAYOUT.sheetRadius),
           borderColor: SCAN_LAYOUT.sheetBorder,
-          bottom: bottomInset + u(SCAN_LAYOUT.sheetBottom),
           paddingHorizontal: u(SCAN_LAYOUT.sheetPadHorizontal),
           paddingTop: contentTopPadding ?? u(72),
           paddingBottom: u(24),
+          zIndex: 15,
         },
         style,
       ]}
@@ -169,8 +184,8 @@ function ScanBottomSheetCard({
   );
 }
 
-export function ScanPermissionIcon({ u }: { u: ScaleFn }) {
-  const size = u(SCAN_LAYOUT.permissionIconSize);
+/** Figma 517:3638 — badge centered on top edge of permission sheet. */
+function ScanPermissionIconBadge({ u, size }: { u: ScaleFn; size: number }) {
   const Badge = SCAN_ICONS.permissionCameraBadge;
   const Scanner = SCAN_ICONS.permissionScannerGraphic;
   const artboard = 108;
@@ -178,19 +193,10 @@ export function ScanPermissionIcon({ u }: { u: ScaleFn }) {
   const orangeSize = (SCAN_LAYOUT.permissionOrangeSize / artboard) * size;
   const scannerW = u(SCAN_LAYOUT.permissionScannerWidth);
   const scannerH = u(SCAN_LAYOUT.permissionScannerHeight);
+  const glowSize = orangeSize * 2.5;
 
   return (
-    <View
-      style={{
-        position: 'absolute',
-        left: u(SCAN_LAYOUT.permissionIconLeft),
-        top: u(SCAN_LAYOUT.permissionIconTop),
-        width: size,
-        height: size,
-        zIndex: 16,
-      }}
-      pointerEvents="none"
-    >
+    <View style={{ width: size, height: size }} pointerEvents="none">
       <Badge width={size} height={size} />
       <View
         style={{
@@ -201,8 +207,19 @@ export function ScanPermissionIcon({ u }: { u: ScaleFn }) {
           height: orangeSize,
           alignItems: 'center',
           justifyContent: 'center',
+          overflow: 'visible',
         }}
       >
+        <Image
+          source={SCAN_ASSETS.permissionIconGlow}
+          style={{
+            position: 'absolute',
+            width: glowSize,
+            height: glowSize,
+          }}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+        />
         <Scanner width={scannerW} height={scannerH} />
       </View>
     </View>
@@ -211,45 +228,89 @@ export function ScanPermissionIcon({ u }: { u: ScaleFn }) {
 
 export function ScanPermissionSheet({
   u,
+  screenWidth,
   bottomInset,
   onGrant,
 }: {
   u: ScaleFn;
+  screenWidth: number;
   bottomInset: number;
   onGrant: () => void;
 }) {
+  const sheetWidth = u(SCAN_LAYOUT.sheetWidth);
+  const iconSize = u(SCAN_LAYOUT.permissionIconSize);
+  const sheetLeft = (screenWidth - sheetWidth) / 2;
+
   return (
-    <ScanBottomSheetCard u={u} bottomInset={bottomInset} contentTopPadding={u(118)}>
-      <Text style={[styles.sheetTitle, { fontSize: u(24), lineHeight: u(30), marginBottom: u(12) }]}>
-        {SCAN_COPY.permissionTitle}
-      </Text>
-      <Text
+    <View
+      style={{
+        position: 'absolute',
+        bottom: bottomInset + u(SCAN_LAYOUT.sheetBottom),
+        left: sheetLeft,
+        width: sheetWidth,
+        zIndex: 15,
+      }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          top: -iconSize / 2,
+          left: (sheetWidth - iconSize) / 2,
+          width: iconSize,
+          height: iconSize,
+          zIndex: 2,
+        }}
+        pointerEvents="none"
+      >
+        <ScanPermissionIconBadge u={u} size={iconSize} />
+      </View>
+
+      <View
         style={[
-          styles.sheetBody,
+          styles.sheet,
           {
-            fontSize: u(16),
-            lineHeight: u(24),
-            marginBottom: u(28),
-            maxWidth: u(SCAN_LAYOUT.permissionDescWidth),
+            width: sheetWidth,
+            minHeight: u(SCAN_LAYOUT.sheetHeight),
+            borderRadius: u(SCAN_LAYOUT.sheetRadius),
+            borderColor: SCAN_LAYOUT.sheetBorder,
+            paddingHorizontal: u(SCAN_LAYOUT.sheetPadHorizontal),
+            paddingTop: iconSize / 2 + u(16),
+            paddingBottom: u(24),
           },
         ]}
       >
-        {SCAN_COPY.permissionDescription}
-      </Text>
-      <ScanOrangeButton
-        u={u}
-        label={SCAN_COPY.grantPermission}
-        onPress={onGrant}
-        width={u(SCAN_LAYOUT.enterUpcButtonWidth)}
-        height={u(SCAN_LAYOUT.enterUpcButtonHeight)}
-        style={{ alignSelf: 'center' }}
-      />
-    </ScanBottomSheetCard>
+        <Text style={[styles.sheetTitle, { fontSize: u(24), lineHeight: u(30), marginBottom: u(12) }]}>
+          {SCAN_COPY.permissionTitle}
+        </Text>
+        <Text
+          style={[
+            styles.sheetBody,
+            {
+              fontSize: u(16),
+              lineHeight: u(24),
+              marginBottom: u(28),
+              maxWidth: u(SCAN_LAYOUT.permissionDescWidth),
+            },
+          ]}
+        >
+          {SCAN_COPY.permissionDescription}
+        </Text>
+        <ScanOrangeButton
+          u={u}
+          label={SCAN_COPY.grantPermission}
+          onPress={onGrant}
+          width={u(SCAN_LAYOUT.enterUpcButtonWidth)}
+          height={u(SCAN_LAYOUT.enterUpcButtonHeight)}
+          style={{ alignSelf: 'center' }}
+        />
+      </View>
+    </View>
   );
 }
 
 export function ScanManualEntrySheet({
   u,
+  screenWidth,
   bottomInset,
   value,
   onChangeText,
@@ -257,6 +318,7 @@ export function ScanManualEntrySheet({
   onSearch,
 }: {
   u: ScaleFn;
+  screenWidth: number;
   bottomInset: number;
   value: string;
   onChangeText: (text: string) => void;
@@ -264,7 +326,12 @@ export function ScanManualEntrySheet({
   onSearch: () => void;
 }) {
   return (
-    <ScanBottomSheetCard u={u} bottomInset={bottomInset} style={{ paddingTop: u(40) }}>
+    <ScanBottomSheetCard
+      u={u}
+      screenWidth={screenWidth}
+      bottomInset={bottomInset}
+      style={{ paddingTop: u(40) }}
+    >
       <Text style={[styles.sheetTitle, { fontSize: u(24), lineHeight: u(30), marginBottom: u(10) }]}>
         {SCAN_COPY.manualTitle}
       </Text>
@@ -395,12 +462,18 @@ export function ScanOrangeButton({
 
 export function ScanEnterUpcButton({
   u,
+  screenWidth,
+  bottomInset,
   onPress,
 }: {
   u: ScaleFn;
+  screenWidth: number;
+  bottomInset: number;
   onPress: () => void;
 }) {
   const layout = SCAN_LAYOUT;
+  const buttonWidth = u(layout.enterUpcButtonWidth);
+  const buttonLeft = (screenWidth - buttonWidth) / 2;
 
   return (
     <Pressable
@@ -412,20 +485,24 @@ export function ScanEnterUpcButton({
         FIGMA_SHADOWS.primaryButtonGlow,
         {
           position: 'absolute',
-          left: u(layout.enterUpcButtonLeft),
-          top: u(layout.enterUpcButtonTop),
-          width: u(layout.enterUpcButtonWidth),
+          left: buttonLeft,
+          bottom: bottomInset + u(layout.enterUpcButtonBottom),
+          width: buttonWidth,
           height: u(layout.enterUpcButtonHeight),
           borderRadius: u(layout.primaryButtonRadius),
           zIndex: 12,
+          paddingHorizontal: u(10),
         },
       ]}
     >
       <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.82}
         style={[
           FIGMA_TYPOGRAPHY.primaryCta,
           {
-            width: u(layout.enterUpcLabelWidth),
+            width: '100%',
             fontSize: u(16),
             lineHeight: u(layout.enterUpcLabelLineHeight),
             letterSpacing: u(layout.enterUpcLabelLetterSpacing),
@@ -440,6 +517,50 @@ export function ScanEnterUpcButton({
   );
 }
 
+/** Step 4 — success thumbs badge (mirrors permission icon styling). */
+export function ScanSuccessThumbBadge({ u }: { u: ScaleFn }) {
+  const size = u(SCAN_LAYOUT.permissionIconSize);
+  const inner = u(SCAN_LAYOUT.permissionOrangeSize);
+
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: u(24),
+      }}
+    >
+      <View
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: '#ffffff',
+          borderWidth: 1,
+          borderColor: SCAN_LAYOUT.sheetBorder,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: inner,
+            height: inner,
+            borderRadius: inner / 2,
+            backgroundColor: FIGMA_COLORS.primary,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ fontSize: u(36), lineHeight: u(40) }}>👍</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   backButton: {
     backgroundColor: '#ffffff',
@@ -449,12 +570,10 @@ const styles = StyleSheet.create({
     borderColor: '#ffe6d5',
   },
   sheet: {
-    position: 'absolute',
-    alignSelf: 'center',
     backgroundColor: '#ffffff',
     borderWidth: 1,
     alignItems: 'center',
-    zIndex: 15,
+    alignSelf: 'stretch',
   },
   sheetTitle: {
     fontFamily: FIGMA_FONT.semibold,

@@ -25,7 +25,9 @@ export default function MainTabNavigator() {
         options={({ route }) => {
           const routeName = getFocusedRouteNameFromRoute(route) ?? 'Home';
           const hideTabBar =
-            routeName === 'SelectLocationMap' || routeName === 'TopDealsDetail';
+            routeName === 'SelectOnMap' ||
+            routeName === 'SelectLocationMap' ||
+            routeName === 'TopDealsDetail';
           return {
             tabBarLabel: 'Home',
             tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
@@ -36,13 +38,9 @@ export default function MainTabNavigator() {
       <Tab.Screen
         name="ScanTab"
         component={ScanNavigator}
-        options={({ route }) => {
-          const routeName = getFocusedRouteNameFromRoute(route) ?? 'ScanMain';
-          const hideTabBar = routeName === 'ScanMain';
-          return {
-            tabBarLabel: 'Scan',
-            tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
-          };
+        options={{
+          tabBarLabel: 'Scan',
+          tabBarStyle: { display: 'none' },
         }}
       />
       <Tab.Screen

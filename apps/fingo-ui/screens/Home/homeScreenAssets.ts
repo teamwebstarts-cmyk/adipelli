@@ -1,3 +1,5 @@
+import type { ProductCardData } from '@/components/product';
+
 import CoinIcon from '../../assets/icons/home scree/coin.svg';
 import HeartIcon from '../../assets/icons/home scree/Group.svg';
 import HeartOutlineIcon from '../../assets/icons/home scree/Group-Outline.svg';
@@ -55,6 +57,7 @@ export const HOME_LAYOUT = {
   bannerHeight: 188.04,
   bannerRadius: 14,
   categoryCardSize: { width: 90, height: 80, radius: 12 },
+  /** @see PRODUCT_CARD_LAYOUT in @/components/product */
   dealCardSize: { width: 180, height: 190, radius: 15 },
   storeCardWidth: 385,
   storePromoHeight: 53.354,
@@ -121,14 +124,13 @@ export const HOME_CATEGORIES = [
   },
 ] as const;
 
-export const HOME_DEALS = [
+export const HOME_DEALS: readonly ProductCardData[] = [
   {
     id: '1',
     title: 'Wheat bread split top 200Z',
     points: '200',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealBread,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -137,7 +139,6 @@ export const HOME_DEALS = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealCake,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -146,7 +147,6 @@ export const HOME_DEALS = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealYogurt,
-    borderColor: '#e3e3e5',
     favorited: false,
   },
 ] as const;

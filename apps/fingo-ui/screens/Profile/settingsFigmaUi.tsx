@@ -14,6 +14,8 @@ import {
   SETTINGS_ICONS,
   SETTINGS_IMAGES,
   SETTINGS_LAYOUT,
+  SETTINGS_MENU_ICON_SIZES,
+  SETTINGS_QUICK_ICON_SIZES,
   SETTINGS_USER,
   type SettingsMenuItem,
 } from './settingsScreenAssets';
@@ -23,16 +25,71 @@ type ScaleProps = { u: (n: number) => number };
 const MENU_ICON_MAP = {
   terms: SETTINGS_ICONS.terms,
   privacy: SETTINGS_ICONS.privacy,
+  helpCenter: SETTINGS_ICONS.terms,
+  contactSupport: SETTINGS_ICONS.terms,
   rate: SETTINGS_ICONS.rateUs,
   delete: SETTINGS_ICONS.deleteAccount,
   logout: SETTINGS_ICONS.logOut,
 } as const;
+
+function settingsCardStyle(
+  u: (n: number) => number,
+  extra: {
+    height?: number;
+    width?: number;
+    borderRadius?: number;
+    marginBottom?: number;
+    paddingHorizontal?: number;
+  } = {},
+) {
+  const L = SETTINGS_LAYOUT;
+  return [
+    styles.cardSurface,
+    SETTINGS_CARD_SHADOW,
+    {
+      width: u(extra.width ?? L.contentWidth),
+      alignSelf: 'center' as const,
+      borderRadius: u(extra.borderRadius ?? L.profileCardRadius),
+      borderColor: L.cardBorderColor,
+      ...(extra.height != null ? { height: u(extra.height) } : {}),
+      ...(extra.marginBottom != null ? { marginBottom: u(extra.marginBottom) } : {}),
+      ...(extra.paddingHorizontal != null
+        ? { paddingHorizontal: u(extra.paddingHorizontal) }
+        : {}),
+    },
+  ];
+}
 
 const QUICK_ICON_MAP = {
   favorites: SETTINGS_ICONS.favorites,
   wallet: SETTINGS_ICONS.wallet,
   invite: SETTINGS_ICONS.inviteEarn,
 } as const;
+
+function SettingsIconSlot({
+  u,
+  slotWidth,
+  slotHeight,
+  children,
+}: {
+  u: (n: number) => number;
+  slotWidth: number;
+  slotHeight: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <View
+      style={{
+        width: u(slotWidth),
+        height: u(slotHeight),
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {children}
+    </View>
+  );
+}
 
 export function SettingsBackButton({
   u,
@@ -72,16 +129,10 @@ export function SettingsProfileCard({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="View profile"
-      style={[
-        styles.card,
-        SETTINGS_CARD_SHADOW,
-        {
-          height: u(L.profileCardHeight),
-          borderRadius: u(L.profileCardRadius),
-          borderColor: L.cardBorderColor,
-          marginBottom: u(18),
-        },
-      ]}
+      style={settingsCardStyle(u, {
+        height: L.profileCardHeight,
+        marginBottom: 18,
+      })}
     >
       <View
         style={[
@@ -90,8 +141,8 @@ export function SettingsProfileCard({
             width: u(L.avatarSize),
             height: u(L.avatarSize),
             borderRadius: u(L.avatarRadius),
-            backgroundColor: L.avatarBg,
-            marginLeft: u(14.11),
+            backgroundColor: L.iconTileBg,
+            marginLeft: u(14.12),
           },
         ]}
       >
@@ -120,8 +171,8 @@ export function SettingsProfileCard({
             {SETTINGS_USER.name}
           </Text>
           <Verified
-            width={u(L.verifiedSize)}
-            height={u(L.verifiedSize)}
+            width={u(L.verifiedWidth)}
+            height={u(L.verifiedHeight)}
             style={{ marginLeft: u(6) }}
           />
         </View>
@@ -138,8 +189,8 @@ export function SettingsProfileCard({
         </Text>
       </View>
 
-      <View style={{ marginRight: u(14), transform: [{ rotate: '180deg' }] }}>
-        <Chevron width={u(7)} height={u(12)} />
+      <View style={{ marginRight: u(14.12) }}>
+        <Chevron width={u(L.profileChevronWidth)} height={u(L.profileChevronHeight)} />
       </View>
     </Pressable>
   );
@@ -157,6 +208,7 @@ export function SettingsQuickActionCard({
 }) {
   const L = SETTINGS_LAYOUT;
   const Icon = QUICK_ICON_MAP[actionId];
+  const iconSize = SETTINGS_QUICK_ICON_SIZES[actionId];
 
   return (
     <Pressable
@@ -164,6 +216,7 @@ export function SettingsQuickActionCard({
       accessibilityRole="button"
       accessibilityLabel={label}
       style={[
+        styles.cardSurface,
         styles.quickCard,
         SETTINGS_CARD_SHADOW,
         {
@@ -174,20 +227,13 @@ export function SettingsQuickActionCard({
         },
       ]}
     >
-      <View
-        style={[
-          styles.quickIconWrap,
-          {
-            paddingTop: u(L.quickActionIconTopPad),
-            minHeight: u(L.quickActionIconHeight + L.quickActionIconTopPad),
-          },
-        ]}
+      <SettingsIconSlot
+        u={u}
+        slotWidth={L.quickActionWidth}
+        slotHeight={L.quickActionIconSlotHeight}
       >
-        <Icon
-          width={u(L.quickActionIconWidth)}
-          height={u(L.quickActionIconHeight)}
-        />
-      </View>
+        <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
+      </SettingsIconSlot>
       <Text
         style={{
           fontFamily: FIGMA_FONT.regular,
@@ -196,7 +242,7 @@ export function SettingsQuickActionCard({
           textTransform: 'capitalize',
           textAlign: 'center',
           lineHeight: u(14),
-          paddingBottom: u(10),
+          paddingBottom: u(L.quickActionLabelBottomPad),
         }}
       >
         {label}
@@ -234,39 +280,29 @@ export function SettingsMenuRow({
   const L = SETTINGS_LAYOUT;
   const Icon =
     MENU_ICON_MAP[item.id as keyof typeof MENU_ICON_MAP] ?? SETTINGS_ICONS.terms;
+  const iconSize =
+    SETTINGS_MENU_ICON_SIZES[item.id as keyof typeof SETTINGS_MENU_ICON_SIZES] ??
+    SETTINGS_MENU_ICON_SIZES.terms;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={item.title}
-      style={[
-        styles.listRow,
-        SETTINGS_CARD_SHADOW,
-        {
-          height: u(L.listRowHeight),
-          borderRadius: u(L.listRowRadius),
-          borderColor: L.cardBorderColor,
-          marginBottom: u(L.listRowGap),
-          paddingHorizontal: u(L.listRowPadH),
-        },
-      ]}
+      style={settingsCardStyle(u, {
+        height: L.listRowHeight,
+        borderRadius: L.listRowRadius,
+        marginBottom: L.listRowGap,
+        paddingHorizontal: L.listRowPadH,
+      })}
     >
-      <View
-        style={{
-          width: u(L.listIconBoxSize),
-          height: u(L.listIconBoxSize),
-          borderRadius: u(L.listIconBoxRadius),
-          backgroundColor: L.listIconBoxBg,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
+      <SettingsIconSlot
+        u={u}
+        slotWidth={L.menuIconSlotSize}
+        slotHeight={L.menuIconSlotSize}
       >
-        <Icon
-          width={u(L.listIconGlyphWidth)}
-          height={u(L.listIconGlyphHeight)}
-        />
-      </View>
+        <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
+      </SettingsIconSlot>
 
       <View style={[styles.listTextCol, { marginLeft: u(L.listTextGap) }]}>
         <Text
@@ -305,13 +341,15 @@ export function SettingsMenuRow({
 }
 
 export function SettingsDivider({ u }: ScaleProps) {
+  const L = SETTINGS_LAYOUT;
   return (
     <View
       style={{
-        height: StyleSheet.hairlineWidth,
-        backgroundColor: SETTINGS_LAYOUT.dividerColor,
+        height: u(L.dividerHeight),
+        backgroundColor: L.dividerColor,
         marginVertical: u(20),
-        width: '100%',
+        width: u(L.contentWidth),
+        alignSelf: 'center',
       }}
     />
   );
@@ -324,20 +362,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
   },
-  card: {
+  cardSurface: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    width: '100%',
-    overflow: 'hidden',
   },
   avatarWrap: {
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(218,218,218,0.08)',
   },
   profileTextCol: {
     justifyContent: 'center',
@@ -347,23 +381,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   quickCard: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
     alignItems: 'center',
-    overflow: 'hidden',
-  },
-  quickIconWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '100%',
-  },
-  listRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    width: '100%',
-    overflow: 'hidden',
+    flexDirection: 'column',
   },
   listTextCol: {
     flex: 1,

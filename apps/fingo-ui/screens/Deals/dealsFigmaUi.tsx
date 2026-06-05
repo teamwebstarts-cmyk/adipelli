@@ -1,19 +1,15 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
   Image,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
   type ImageSourcePropType,
 } from 'react-native';
 
-import { EMPTY_STATE_ICONS } from '@/components/common/emptyStateAssets';
 import { FIGMA_FONT } from '@/theme/fonts';
-import { HOME_CARD_SHADOW } from '../Home/homeFigmaUi';
 import {
   DEALS_ICONS,
   DEALS_MAIN_COPY,
@@ -130,62 +126,6 @@ export function DealsTabSwitcher({
   );
 }
 
-export function DealsSearchBar({
-  u,
-  value,
-  onChangeText,
-  width,
-  marginBottom = 16,
-}: {
-  u: (n: number) => number;
-  value: string;
-  onChangeText: (text: string) => void;
-  width: number;
-  marginBottom?: number;
-}) {
-  const L = DEALS_MAIN_LAYOUT;
-  const SearchIcon = EMPTY_STATE_ICONS.search;
-
-  return (
-    <View
-      style={[
-        styles.searchBar,
-        HOME_CARD_SHADOW,
-        {
-          width: u(width),
-          height: u(L.searchHeight),
-          borderRadius: u(L.searchRadius),
-          borderColor: L.searchBorder,
-          marginBottom: u(marginBottom),
-        },
-      ]}
-    >
-      <View style={[styles.searchIconSlot, { left: u(21.5) }]}>
-        <SearchIcon width={u(20)} height={u(20)} />
-      </View>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={DEALS_MAIN_COPY.searchPlaceholder}
-        placeholderTextColor="#c7c7c7"
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="search"
-        style={[
-          styles.searchInput,
-          {
-            left: u(59.7),
-            right: u(16),
-            fontSize: u(16),
-            lineHeight: u(20),
-          },
-        ]}
-        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-      />
-    </View>
-  );
-}
-
 export function DealsBannerCarousel({
   u,
   banners,
@@ -278,25 +218,5 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     textTransform: 'capitalize',
-  },
-  searchBar: {
-    borderWidth: 1,
-    backgroundColor: '#fefefe',
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  searchIconSlot: {
-    position: 'absolute',
-    justifyContent: 'center',
-    height: '100%',
-  },
-  searchInput: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    fontFamily: FIGMA_FONT.regular,
-    color: '#191818',
-    paddingVertical: 0,
-    textTransform: 'lowercase',
   },
 });

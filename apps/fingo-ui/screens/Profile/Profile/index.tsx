@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -32,6 +32,10 @@ import {
   SettingsQuickActionCard,
   SettingsSectionLabel,
 } from '../settingsFigmaUi';
+import {
+  ProfileAccountSheets,
+  type ProfileAccountSheetMode,
+} from '../profileAccountFigmaUi';
 
 type ProfileNav = NativeStackNavigationProp<ProfileStackParamList, 'Profile'>;
 
@@ -40,6 +44,7 @@ export default function ProfileScreen() {
   const { u, screenWidth, sx } = useFigmaScale();
   const insets = useSafeAreaInsets();
   const layout = SETTINGS_LAYOUT;
+  const [accountSheet, setAccountSheet] = useState<ProfileAccountSheetMode>(null);
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -115,6 +120,7 @@ export default function ProfileScreen() {
         },
         scrollContent: {
           paddingBottom: insets.bottom + u(100),
+          paddingTop: u(2),
         },
       }),
     [insets.top, insets.bottom, layout, screenWidth, u],
@@ -145,13 +151,20 @@ export default function ProfileScreen() {
             {navigation.canGoBack() ? (
               <SettingsBackButton u={u} onPress={handleBack} />
             ) : null}
-            <Text style={[styles.title, !navigation.canGoBack() && { marginTop: 0 }]}>
+            <Text
+              style={[
+                styles.title,
+                navigation.canGoBack()
+                  ? { marginTop: u(layout.titleGapAfterBackButton) }
+                  : { marginTop: 0 },
+              ]}
+            >
               Settings
             </Text>
             <Text style={styles.subtitle}>Manage your account details</Text>
           </View>
 
-          <SettingsProfileCard u={u} />
+          <SettingsProfileCard u={u} onPress={() => setAccountSheet('account')} />
 
           <View style={styles.quickRow}>
             {SETTINGS_QUICK_ACTIONS.map((action) => (
@@ -188,6 +201,18 @@ export default function ProfileScreen() {
           ))}
         </View>
       </ScrollView>
+
+      <ProfileAccountSheets
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        mode={accountSheet}
+        onClose={() => setAccountSheet(null)}
+        onOpenChangeEmail={() => setAccountSheet('changeEmail')}
+        onOpenChangePassword={() => setAccountSheet('changePassword')}
+        onOpenVerifyOtp={() => setAccountSheet('verifyOtp')}
+      />
     </View>
   );
 }

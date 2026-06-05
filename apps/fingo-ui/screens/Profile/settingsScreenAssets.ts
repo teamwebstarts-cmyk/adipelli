@@ -43,43 +43,46 @@ export const SETTINGS_LAYOUT = {
   backButtonSize: 35,
   backButtonRadius: 10,
   backBorderColor: '#ffe6d5',
+  /** Figma — gap from back button bottom to “Settings” title. */
+  titleGapAfterBackButton: 23.74,
   cardBorderColor: '#ffecdf',
   cardBg: '#ffffff',
+  /** Peach tile behind profile avatar + general menu icon glyphs. */
+  iconTileBg: '#fff3ee',
+  iconTileRadius: 10,
   profileCardHeight: 91.549,
   profileCardRadius: 13,
   avatarSize: 60,
   avatarInnerWidth: 47.255,
   avatarInnerHeight: 54.426,
   avatarRadius: 10,
-  avatarBg: '#ffe6d5',
+  avatarBg: '#fff3ee',
   nameSize: 18,
   nameColor: '#070606',
   emailSize: 16,
   emailColor: '#070606',
-  verifiedSize: 16,
+  verifiedWidth: 15,
+  verifiedHeight: 16,
+  profileChevronWidth: 8,
+  profileChevronHeight: 12.86,
   quickActionWidth: 120,
   quickActionHeight: 80,
   quickActionRadius: 13,
   quickActionLabelSize: 14,
   quickActionLabelColor: '#191818',
   quickActionGap: 12.5,
-  /** Figma 559:2630 — quick action glyph (favorites / wallet / invite). */
-  quickActionIconWidth: 36.56,
-  quickActionIconHeight: 28.45,
-  quickActionIconTopPad: 14,
+  /** Figma 559:2630 — fixed icon band height (same slot on every quick card). */
+  quickActionIconSlotHeight: 52,
+  quickActionLabelBottomPad: 10,
   sectionLabelSize: 14,
   sectionLabelColor: '#000000',
   listRowHeight: 77.159,
   listRowRadius: 15,
   listRowGap: 10.73,
   listRowPadH: 13.9,
-  /** Figma 559:2540 — peach icon tile behind menu glyph. */
-  listIconBoxSize: 45,
-  listIconBoxRadius: 10,
-  listIconBoxBg: '#fff3ee',
-  /** Figma 559:2545 — document / menu glyph size. */
-  listIconGlyphWidth: 21.18,
-  listIconGlyphHeight: 22.18,
+  /** Figma 559:2540 — fixed slot; glyph size tuned per row in SETTINGS_MENU_ICON_SIZES. */
+  menuIconSlotSize: 45,
+  listIconTileSize: 45,
   listTitleSize: 14,
   listSubtitleSize: 12,
   listSubtitleColor: '#3f3f3f',
@@ -88,32 +91,53 @@ export const SETTINGS_LAYOUT = {
   chevronRowHeight: 15,
   chevronRowMarginRight: 4,
   dividerColor: '#eeeeee',
+  dividerHeight: 1,
 } as const;
 
-/** Figma settings cards — soft elevation (not Home carousel shadow). */
+/** Figma 559:2504 — settings cards use the same lilac-tinted elevation as home cards. */
 export const SETTINGS_CARD_SHADOW = {
-  shadowColor: '#000000',
-  shadowOffset: { width: 0, height: 2 } as const,
-  shadowOpacity: 0.05,
-  shadowRadius: 8,
-  elevation: 2,
+  shadowColor: '#22183F',
+  shadowOffset: { width: 0, height: 25 } as const,
+  shadowOpacity: 0.06,
+  shadowRadius: 20,
+  elevation: 8,
+} as const;
+
+/** Figma 559:2630 / 559:2642 / 559:2654 — per-card glyph size inside the shared slot. */
+export const SETTINGS_QUICK_ICON_SIZES = {
+  favorites: { width: 40.56, height: 46.56 },
+  wallet: { width: 26.56, height: 26.56},
+  invite: { width: 26.56, height: 26.56 },
+} as const;
+
+/** Figma 559:2538 / 559:2560 / 559:2608 / 559:2585 / 559:2666 — 45×45 menu tiles. */
+export const SETTINGS_MENU_ICON_SIZES = {
+  terms: { width: 65, height: 65 },
+  privacy: { width: 51, height: 51 },
+  helpCenter: { width: 65, height: 65 },
+  contactSupport: { width: 65, height: 65 },
+  rate: { width: 51, height: 51 },
+  delete: { width: 51, height: 51 },
+  logout: { width: 51, height: 51 },
 } as const;
 
 export const SETTINGS_USER = {
-  name: 'John Williams',
-  email: 'johnwilliam@vidzai.com',
+  name: 'Nirbhay Hiwse',
+  email: 'nirbhayhiwse@gmail.com',
 } as const;
 
 export type SettingsMenuItem = {
   id: string;
   title: string;
   subtitle: string;
-  route?: 'Terms' | 'Privacy' | 'Rating';
+  route?: 'Terms' | 'Privacy' | 'HelpCenter' | 'ContactUs' | 'Rating';
 };
 
 export const SETTINGS_GENERAL_ITEMS: readonly SettingsMenuItem[] = [
   { id: 'terms', title: 'Terms and Conditions', subtitle: 'Tap for details', route: 'Terms' },
   { id: 'privacy', title: 'Privacy Policy', subtitle: 'Tap for details', route: 'Privacy' },
+  { id: 'helpCenter', title: 'Help Center', subtitle: 'Tap for details', route: 'HelpCenter' },
+  { id: 'contactSupport', title: 'Contact Support', subtitle: 'Tap for details', route: 'ContactUs' },
   { id: 'rate', title: 'Rate Us', subtitle: 'Tap for details', route: 'Rating' },
 ] as const;
 

@@ -12,11 +12,13 @@ import {
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
-import { SEARCH_EMPTY_LAYOUT } from '@/components/common/emptyStateAssets';
+import {
+  SEARCH_EMPTY_LAYOUT,
+  SEARCH_RECENT_EMPTY_COPY,
+} from '@/components/common/emptyStateAssets';
 import type { HomeStackParamList } from '@/navigation/types';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -25,7 +27,7 @@ import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 
-import { SearchScreenBar } from '../searchFigmaUi';
+import { FyngoSearchBar } from '@/components/search';
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList, 'Search'>;
 type SearchRoute = RouteProp<HomeStackParamList, 'Search'>;
@@ -36,10 +38,12 @@ export default function SearchScreen() {
   const { u, screenWidth, sx } = useFigmaScale();
   const insets = useSafeAreaInsets();
 
-  const initialQuery = route.params?.initialQuery ?? 'Zenvista Gas';
+  const initialQuery = route.params?.initialQuery ?? '';
   const [query, setQuery] = useState(initialQuery);
 
-  const showEmpty = query.trim().length > 0;
+  const trimmedQuery = query.trim();
+  const showNoResults = trimmedQuery.length > 0;
+  const showRecentEmpty = !showNoResults;
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -57,13 +61,6 @@ export default function SearchScreen() {
       root: {
         flex: 1,
         backgroundColor: FIGMA_COLORS.screenBg,
-      },
-      headerGradient: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        width: screenWidth,
-        height: u(SEARCH_EMPTY_LAYOUT.headerGradientHeight) + insets.top,
       },
       content: {
         flex: 1,
@@ -138,20 +135,28 @@ export default function SearchScreen() {
 
               <Text style={styles.title}>Search</Text>
 
-              <SearchScreenBar
+              <FyngoSearchBar
                 u={u}
+                width={SEARCH_EMPTY_LAYOUT.contentWidth}
                 value={query}
                 onChangeText={setQuery}
                 onScannerPress={handleScanner}
+                placeholder={SEARCH_RECENT_EMPTY_COPY.searchPlaceholder}
                 autoFocus
               />
             </View>
 
-            {showEmpty ? (
-              <View style={styles.emptyBlock}>
+            <View style={styles.emptyBlock}>
+              {showNoResults ? (
                 <FyngoEmptyState u={u} query={query} />
-              </View>
-            ) : null}
+              ) : (
+                <FyngoEmptyState
+                  u={u}
+                  title={SEARCH_RECENT_EMPTY_COPY.title}
+                  description={SEARCH_RECENT_EMPTY_COPY.description}
+                />
+              )}
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

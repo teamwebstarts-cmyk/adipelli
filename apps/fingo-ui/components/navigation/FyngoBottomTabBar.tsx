@@ -108,7 +108,7 @@ function ScanCenterButton({
  * Figma 747:1723 — shared bottom navigation for Main tab flows.
  * Wire via `<Tab.Navigator tabBar={(props) => <FyngoBottomTabBar {...props} />} />`.
  */
-export default function FyngoBottomTabBar({ state, navigation }: BottomTabBarProps) {
+export default function FyngoBottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { u, screenWidth } = useFigmaScale(BOTTOM_NAV_LAYOUT.frameWidth);
 
@@ -120,6 +120,19 @@ export default function FyngoBottomTabBar({ state, navigation }: BottomTabBarPro
     }),
     [],
   );
+
+  const focusedRoute = state.routes[state.index];
+  const focusedOptions = descriptors[focusedRoute.key]?.options;
+  const tabBarStyle = focusedOptions?.tabBarStyle;
+  const isHidden =
+    tabBarStyle &&
+    typeof tabBarStyle === 'object' &&
+    'display' in tabBarStyle &&
+    tabBarStyle.display === 'none';
+
+  if (isHidden) {
+    return null;
+  }
 
   const barHeight = u(BOTTOM_NAV_LAYOUT.barHeight);
   const tabRowHeight = u(BOTTOM_NAV_LAYOUT.tabRowHeight);

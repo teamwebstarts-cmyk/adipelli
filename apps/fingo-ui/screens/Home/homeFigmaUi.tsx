@@ -60,46 +60,6 @@ export function HomeSectionHeader({
   );
 }
 
-export function HomeSearchBar({
-  sx,
-  onPress,
-  placeholder = 'search for store, products...',
-  width,
-  marginBottom = 16,
-}: {
-  sx: number;
-  onPress?: () => void;
-  placeholder?: string;
-  width?: number;
-  marginBottom?: number;
-}) {
-  const SearchIcon = HOME_ICONS.search;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Search for store, products"
-      style={[
-        styles.searchBar,
-        HOME_CARD_SHADOW,
-        {
-          height: u(60, sx),
-          borderRadius: u(15, sx),
-          paddingHorizontal: u(16, sx),
-          marginBottom: u(marginBottom, sx),
-          ...(width != null ? { width: u(width, sx) } : {}),
-        },
-      ]}
-    >
-      <SearchIcon width={u(20, sx)} height={u(20, sx)} />
-      <Text style={[styles.searchPlaceholder, { fontSize: u(16, sx), marginLeft: u(12, sx) }]}>
-        {placeholder}
-      </Text>
-    </Pressable>
-  );
-}
-
 export function HomeCoinBadge({ sx, amount }: { sx: number; amount: string }) {
   const CoinIconComponent = HOME_ICONS.coin;
 
@@ -164,145 +124,6 @@ export function HomeCategoryChip({
       <Text style={[styles.categoryLabel, { fontSize: u(14, sx), marginTop: u(8, sx) }]}>{label}</Text>
     </View>
   );
-}
-
-export function HomeDealCard({
-  sx,
-  title,
-  points,
-  badge,
-  image,
-  borderColor,
-  favorited,
-  variant = 'carousel',
-  onPress,
-  onToggleFavorite,
-}: {
-  sx: number;
-  title: string;
-  points: string;
-  badge: string;
-  image: ImageSourcePropType;
-  borderColor: string;
-  favorited?: boolean;
-  variant?: 'carousel' | 'grid';
-  onPress?: () => void;
-  onToggleFavorite?: () => void;
-}) {
-  const HeartIcon = HOME_ICONS.heart;
-  const HeartOutlineIcon = HOME_ICONS.heartOutline;
-  const CoinIcon = HOME_ICONS.coin;
-  const isGrid = variant === 'grid';
-  const cardWidth = isGrid ? 185 : 180;
-  const imageHeight = isGrid ? 100 : 96;
-
-  const card = (
-    <View
-      style={[
-        styles.dealCard,
-        HOME_CARD_SHADOW,
-        {
-          width: u(cardWidth, sx),
-          height: u(190, sx),
-          borderRadius: u(15, sx),
-          borderColor,
-          marginRight: isGrid ? 0 : u(12, sx),
-          padding: u(10, sx),
-        },
-      ]}
-    >
-      <View style={styles.dealImageWrap}>
-        <Image
-          source={image}
-          style={{
-            width: '100%',
-            height: u(imageHeight, sx),
-            borderRadius: u(10, sx),
-          }}
-          resizeMode="cover"
-          accessibilityLabel={title}
-        />
-        <View
-          style={[
-            styles.dealBadge,
-            {
-              top: u(6, sx),
-              right: u(6, sx),
-              width: u(64.31, sx),
-              height: u(22, sx),
-              borderRadius: u(100, sx),
-              paddingHorizontal: 0,
-              alignItems: 'center',
-              justifyContent: 'center',
-            },
-          ]}
-        >
-          <Text style={[styles.dealBadgeText, { fontSize: u(10, sx), lineHeight: u(22, sx) }]}>{badge}</Text>
-        </View>
-      </View>
-      <View
-        style={[
-          styles.dealPointsRow,
-          {
-            marginTop: u(6, sx),
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          },
-        ]}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <CoinIcon
-            width={u(10, sx)}
-            height={u(10, sx)}
-          />
-          <Text
-            style={[
-              styles.dealPoints,
-              {
-                fontSize: u(12, sx),
-                lineHeight: u(15, sx),
-                marginLeft: u(4, sx),
-              },
-            ]}
-            {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-          >
-            {points}
-          </Text>
-        </View>
-        <Pressable
-          onPress={onToggleFavorite}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          {favorited ? (
-            <HeartIcon width={u(18, sx)} height={u(14.83, sx)} />
-          ) : (
-            <HeartOutlineIcon width={u(18, sx)} height={u(14.83, sx)} />
-          )}
-        </Pressable>
-      </View>
-      <Text style={[styles.dealTitle, { fontSize: u(14, sx), lineHeight: u(18, sx), marginTop: u(4, sx) }]}>
-        {title}
-      </Text>
-    </View>
-  );
-
-  if (onPress) {
-    return (
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={title}
-        style={({ pressed }) => ({ opacity: pressed ? 0.92 : 1 })}
-      >
-        {card}
-      </Pressable>
-    );
-  }
-
-  return card;
 }
 
 export function HomeFilterChip({
@@ -765,19 +586,6 @@ const styles = StyleSheet.create({
     color: FIGMA_COLORS.primary,
     textTransform: 'capitalize',
   },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fefefe',
-    borderWidth: 1,
-    borderColor: '#ffe6d5',
-  },
-  searchPlaceholder: {
-    fontFamily: FIGMA_FONT.regular,
-    color: '#c7c7c7',
-    textTransform: 'lowercase',
-    flex: 1,
-  },
   coinBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -796,43 +604,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   categoryLabel: {
-    fontFamily: FIGMA_FONT.medium,
-    color: '#070606',
-    textTransform: 'capitalize',
-  },
-  dealCard: {
-    backgroundColor: '#fefefe',
-    borderWidth: 1,
-  },
-  dealImageWrap: {
-    position: 'relative',
-  },
-  dealBadge: {
-    position: 'absolute',
-    backgroundColor: '#ff5b0d',
-    height: 22,
-    paddingHorizontal: 8,
-    justifyContent: 'center',
-  },
-  dealBadgeText: {
-    fontFamily: FIGMA_FONT.medium,
-    color: '#ffffff',
-    textTransform: 'capitalize',
-    textAlign: 'center',
-  },
-  dealHeart: {
-    position: 'absolute',
-  },
-  dealPointsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dealPoints: {
-    fontFamily: FIGMA_FONT.medium,
-    color: '#000000',
-    textTransform: 'capitalize',
-  },
-  dealTitle: {
     fontFamily: FIGMA_FONT.medium,
     color: '#070606',
     textTransform: 'capitalize',

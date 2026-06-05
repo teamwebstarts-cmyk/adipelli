@@ -7,12 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ScanStackParamList } from '@/navigation/types';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
-import { FIGMA_FONT, FIGMA_TYPOGRAPHY } from '@/theme/fonts';
+import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FyngoScreenHeader } from '@/components/common/FyngoScreenHeader';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 
-import { ScanOrangeButton } from '../scanFigmaUi';
+import { ScanOrangeButton, ScanSuccessThumbBadge } from '../scanFigmaUi';
 
 type NavProp = NativeStackNavigationProp<ScanStackParamList, 'ScanSuccess'>;
 type SuccessRoute = RouteProp<ScanStackParamList, 'ScanSuccess'>;
@@ -24,7 +24,7 @@ export default function ScanSuccessScreen() {
   const insets = useSafeAreaInsets();
   const upc = route.params?.upc ?? '';
 
-  const handleBack = useCallback(() => {
+  const handleScanAgain = useCallback(() => {
     navigation.navigate('ScanMain');
   }, [navigation]);
 
@@ -92,14 +92,20 @@ export default function ScanSuccessScreen() {
         preserveAspectRatio="none"
       />
       <View style={styles.content}>
-        <FyngoScreenHeader u={u} title="Scan Result" onBack={handleBack} titleMarginBottom={24} />
+        <FyngoScreenHeader
+          u={u}
+          title="Scan Result"
+          onBack={handleScanAgain}
+          titleMarginBottom={24}
+        />
         <View style={styles.card}>
+          <ScanSuccessThumbBadge u={u} />
           <Text style={styles.title}>Product found</Text>
           <Text style={styles.body}>
             We matched this barcode and found availability at nearby stores.
           </Text>
           {upc ? <Text style={styles.upc}>{upc}</Text> : null}
-          <ScanOrangeButton u={u} label="Scan again" onPress={handleBack} />
+          <ScanOrangeButton u={u} label="Scan again" onPress={handleScanAgain} />
         </View>
       </View>
     </View>

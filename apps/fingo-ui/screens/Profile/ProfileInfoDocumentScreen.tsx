@@ -280,15 +280,6 @@ export function ProfileInfoDocumentScreen({ config }: Props) {
           paddingBottom: u(L.cardPadBottom),
           ...PROFILE_INFO_CARD_SHADOW,
         },
-        homeIndicator: {
-          alignSelf: 'center',
-          width: u(L.homeIndicatorWidth),
-          height: u(L.homeIndicatorHeight),
-          borderRadius: u(3),
-          backgroundColor: '#000000',
-          marginTop: u(16),
-          opacity: 0.15,
-        },
       }),
     [insets.top, insets.bottom, screenWidth, u],
   );
@@ -320,7 +311,7 @@ export function ProfileInfoDocumentScreen({ config }: Props) {
       >
         <View style={styles.headerBlock}>
           <SettingsBackButton u={u} onPress={handleBack} />
-          <Text style={styles.title}>{config.screenTitle}</Text>
+          <Text style={[styles.title, { marginTop: u(23.74) }]}>{config.screenTitle}</Text>
           <Text style={styles.subtitle}>{config.subtitle}</Text>
         </View>
 
@@ -331,8 +322,6 @@ export function ProfileInfoDocumentScreen({ config }: Props) {
             <Text style={docStyles.lastUpdated}>{config.lastUpdated}</Text>
           ) : null}
         </View>
-
-        <View style={styles.homeIndicator} accessibilityElementsHidden />
       </ScrollView>
     </View>
   );

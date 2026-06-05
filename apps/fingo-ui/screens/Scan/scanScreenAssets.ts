@@ -7,6 +7,7 @@ import PermissionScannerGraphic from '@/assets/icons/scan/permission-barcode-ico
 
 export const SCAN_ASSETS = {
   cameraPreview: require('@/assets/images/scan/camera-preview.png'),
+  permissionIconGlow: require('@/assets/icons/scan/permission-icon-glow.png'),
 } as const;
 
 export const SCAN_ICONS = {
@@ -45,6 +46,8 @@ export const SCAN_LAYOUT = {
   primaryButtonRadius: 13,
   enterUpcButtonLeft: 89,
   enterUpcButtonTop: 776.61,
+  /** Distance from frame bottom to button bottom (926 − 776.61 − 60). */
+  enterUpcButtonBottom: 89.39,
   enterUpcButtonWidth: 250,
   enterUpcButtonHeight: 60,
   enterUpcLabelWidth: 213.298,

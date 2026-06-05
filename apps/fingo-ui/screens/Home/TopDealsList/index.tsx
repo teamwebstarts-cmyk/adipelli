@@ -12,15 +12,18 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import {
+  createProductCardGridRenderer,
+  productCardGridColumnStyle,
+  productCardGridKeyExtractor,
+} from '@/components/product';
 import { TOP_DEALS_EMPTY_COPY } from '@/components/common/emptyStateAssets';
+import { FyngoScreenHeader } from '@/components/common/FyngoScreenHeader';
 import type { HomeStackParamList } from '@/navigation/types';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
-import { FyngoScreenHeader } from '@/components/common/FyngoScreenHeader';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
-
-import { HomeDealCard } from '../homeFigmaUi';
-import { TopDealsSearchBar } from '../topDealsFigmaUi';
+import { FyngoSearchBar } from '@/components/search';
 import {
   TOP_DEALS_GRID,
   TOP_DEALS_LIST_LAYOUT,
@@ -87,10 +90,6 @@ export default function TopDealsListScreen() {
           paddingHorizontal: u(layout.contentPadX),
           paddingBottom: insets.bottom + u(32),
         },
-        column: {
-          justifyContent: 'space-between',
-          marginBottom: u(layout.rowGap),
-        },
         emptyScroll: {
           flexGrow: 1,
         },
@@ -101,37 +100,22 @@ export default function TopDealsListScreen() {
           paddingTop: u(24),
           minHeight: u(420),
         },
-        homeIndicator: {
-          alignSelf: 'center',
-          width: u(148.373),
-          height: u(5.707),
-          borderRadius: u(100),
-          backgroundColor: 'rgba(143,143,143,0.15)',
-          marginBottom: insets.bottom > 0 ? insets.bottom : u(8),
-        },
       }),
     [insets.top, insets.bottom, layout, screenWidth, u],
   );
 
   const renderItem: ListRenderItem<TopDealItem> = useCallback(
-    ({ item }) => (
-      <HomeDealCard
-        sx={sx}
-        variant="grid"
-        title={item.title}
-        points={item.points}
-        badge={item.badge}
-        image={item.image}
-        borderColor={item.borderColor}
-        favorited={item.favorited}
-        onPress={openDetail}
-        onToggleFavorite={() => toggleFavorite(item.id)}
-      />
-    ),
+    createProductCardGridRenderer(sx, {
+      onItemPress: () => openDetail(),
+      onToggleFavorite: toggleFavorite,
+    }),
     [openDetail, sx, toggleFavorite],
   );
 
-  const keyExtractor = useCallback((item: TopDealItem) => item.id, []);
+  const columnWrapperStyle = useMemo(
+    () => productCardGridColumnStyle(u, layout.rowGap),
+    [layout.rowGap, u],
+  );
 
   const listHeader = useMemo(
     () => (
@@ -142,9 +126,8 @@ export default function TopDealsListScreen() {
           onBack={handleBack}
           titleMarginBottom={layout.searchBarTop}
         />
-        <TopDealsSearchBar
+        <FyngoSearchBar
           u={u}
-          sx={sx}
           value={searchQuery}
           onChangeText={setSearchQuery}
           onFocus={openSearch}
@@ -198,17 +181,15 @@ export default function TopDealsListScreen() {
         <FlatList
           data={visibleDeals}
           renderItem={renderItem}
-          keyExtractor={keyExtractor}
+          keyExtractor={productCardGridKeyExtractor}
           numColumns={2}
           ListHeaderComponent={listHeader}
-          columnWrapperStyle={styles.column}
+          columnWrapperStyle={columnWrapperStyle}
           contentContainerStyle={[styles.listContent, { paddingTop: 0 }]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         />
       )}
-
-      <View style={styles.homeIndicator} pointerEvents="none" />
     </View>
   );
 }

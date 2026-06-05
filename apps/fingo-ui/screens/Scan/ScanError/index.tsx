@@ -24,7 +24,7 @@ export default function ScanErrorScreen() {
   const insets = useSafeAreaInsets();
   const upc = route.params?.upc;
 
-  const handleBack = useCallback(() => {
+  const handleScanAgain = useCallback(() => {
     navigation.navigate('ScanMain');
   }, [navigation]);
 
@@ -61,7 +61,7 @@ export default function ScanErrorScreen() {
         preserveAspectRatio="none"
       />
       <View style={styles.content}>
-        <FyngoScreenHeader u={u} title="Scan Result" onBack={handleBack} titleMarginBottom={16} />
+        <FyngoScreenHeader u={u} title="Scan Result" onBack={handleScanAgain} titleMarginBottom={16} />
         <FyngoEmptyState
           u={u}
           title="No product found"
@@ -72,7 +72,7 @@ export default function ScanErrorScreen() {
           }
         />
         <View style={{ alignItems: 'center', marginTop: u(24) }}>
-          <ScanOrangeButton u={u} label="Scan again" onPress={handleBack} />
+          <ScanOrangeButton u={u} label="Scan again" onPress={handleScanAgain} />
         </View>
       </View>
     </View>

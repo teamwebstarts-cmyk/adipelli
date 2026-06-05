@@ -21,11 +21,10 @@ import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import type { DealsStackParamList, MainTabParamList } from '@/navigation/types';
-import {
-  HomeCoinBadge,
-  HomeDealCard,
-  HomeSectionHeader,
-} from '@/screens/Home/homeFigmaUi';
+import { ProductCardCarousel } from '@/components/product';
+import { FyngoSearchBar } from '@/components/search';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { HomeCoinBadge, HomeSectionHeader } from '@/screens/Home/homeFigmaUi';
 
 import {
   DEALS_BANNERS,
@@ -37,11 +36,7 @@ import {
   type DealsProductItem,
   type DealsTabId,
 } from '../dealsScreenAssets';
-import {
-  DealsBannerCarousel,
-  DealsSearchBar,
-  DealsTabSwitcher,
-} from '../dealsFigmaUi';
+import { DealsBannerCarousel, DealsTabSwitcher } from '../dealsFigmaUi';
 
 type DealsNavProp = CompositeNavigationProp<
   NativeStackNavigationProp<DealsStackParamList, 'DealsMain'>,
@@ -73,31 +68,16 @@ function DealsProductRow({
   if (deals.length === 0) return null;
 
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{
-        paddingLeft: u(padX),
-        paddingRight: u(padX),
-        paddingBottom: u(12),
-      }}
-      style={{ marginBottom: u(DEALS_MAIN_LAYOUT.sectionGap) }}
-    >
-      {deals.map((deal) => (
-        <HomeDealCard
-          key={deal.id}
-          sx={sx}
-          title={deal.title}
-          points={deal.points}
-          badge={deal.badge}
-          image={deal.image}
-          borderColor={deal.borderColor}
-          favorited={deal.favorited}
-          onPress={() => onDealPress(deal.id)}
-          onToggleFavorite={() => onToggleFavorite(deal.id)}
-        />
-      ))}
-    </ScrollView>
+    <ProductCardCarousel
+      sx={sx}
+      u={u}
+      items={deals}
+      paddingLeft={padX}
+      paddingRight={padX}
+      marginBottom={DEALS_MAIN_LAYOUT.sectionGap}
+      onItemPress={(deal) => onDealPress(deal.id)}
+      onToggleFavorite={onToggleFavorite}
+    />
   );
 }
 
@@ -111,6 +91,7 @@ export default function DealsMainScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [forYouDeals, setForYouDeals] = useState(() => [...DEALS_FOR_YOU]);
   const [storedDeals, setStoredDeals] = useState(() => [...DEALS_STORED]);
+  const [activeCategory, setActiveCategory] = useState<string>('All');
 
   const padX = layout.contentPadX;
   const contentWidth = layout.contentWidth;
@@ -130,12 +111,6 @@ export default function DealsMainScreen() {
       visibleDeals.slice(chunk * 2),
     ];
   }, [visibleDeals]);
-
-  useEffect(() => {
-    if (visibleDeals.length === 0 && searchQuery.trim().length > 0) {
-      navigation.navigate('DealsEmpty');
-    }
-  }, [navigation, searchQuery, visibleDeals.length]);
 
   const styles = useMemo(
     () =>
@@ -228,6 +203,10 @@ export default function DealsMainScreen() {
     [navigation],
   );
 
+  const handleScanner = useCallback(() => {
+    navigation.getParent()?.navigate('ScanTab');
+  }, [navigation]);
+
   const toggleFavorite = useCallback(
     (id: string) => {
       if (activeTab === 'forYou') {
@@ -314,82 +293,145 @@ export default function DealsMainScreen() {
             width={contentWidth}
           />
 
-          <DealsSearchBar
+          <FyngoSearchBar
             u={u}
             value={searchQuery}
             onChangeText={setSearchQuery}
+            onScannerPress={handleScanner}
             width={contentWidth}
             marginBottom={layout.sectionMarginBottom}
+            placeholder={DEALS_MAIN_COPY.searchPlaceholder}
           />
         </View>
 
-        {sectionDeals[0].length > 0 ? (
-          <View style={styles.dealsSection}>
-            <View style={styles.sectionBlock}>
-              <HomeSectionHeader
-                sx={sx}
-                title="Top "
-                titleBold="Deals"
-                actionLabel="View All"
-                onActionPress={openTopDealsList}
+        {activeTab === 'stored' ? (
+          <View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{
+                paddingHorizontal: u(padX),
+                marginBottom: u(24),
+                flexDirection: 'row',
+                gap: u(8),
+              }}
+            >
+              {['All', 'Limited Deal', 'Cigar', 'Bakery'].map((category) => {
+                const isSelected = activeCategory === category;
+                return (
+                  <Pressable
+                    key={category}
+                    onPress={() => setActiveCategory(category)}
+                    style={{
+                      borderWidth: 1,
+                      borderColor: isSelected ? '#ff5b0d' : '#e5e5e5',
+                      borderRadius: u(10),
+                      paddingHorizontal: u(16),
+                      paddingVertical: u(8),
+                      backgroundColor: isSelected ? '#ff5b0d' : '#ffffff',
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: isSelected ? FIGMA_FONT.medium : FIGMA_FONT.regular,
+                        fontSize: u(14),
+                        color: isSelected ? '#ffffff' : '#888888',
+                      }}
+                    >
+                      {category}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={{ alignItems: 'center', marginTop: u(36), paddingHorizontal: u(padX) }}>
+              <FyngoEmptyState
+                u={u}
+                title={"No deals yet"}
+                description={"Nothing in range right now. Try again\nlater or widen your search area."}
               />
             </View>
-            <DealsProductRow
-              sx={sx}
+          </View>
+        ) : visibleDeals.length === 0 ? (
+          <View style={{ alignItems: 'center', marginTop: u(60), paddingHorizontal: u(padX) }}>
+            <FyngoEmptyState
               u={u}
-              deals={sectionDeals[0]}
-              padX={padX}
-              onDealPress={openDealDetail}
-              onToggleFavorite={toggleFavorite}
+              title={"Recommendations Improve\nas you shop"}
+              description={"Scan receipt to unlock personalized\npicked"}
             />
           </View>
-        ) : null}
+        ) : (
+          <>
+            {sectionDeals[0].length > 0 ? (
+              <View style={styles.dealsSection}>
+                <View style={styles.sectionBlock}>
+                  <HomeSectionHeader
+                    sx={sx}
+                    title="Top "
+                    titleBold="Deals"
+                    actionLabel="View All"
+                    onActionPress={openTopDealsList}
+                  />
+                </View>
+                <DealsProductRow
+                  sx={sx}
+                  u={u}
+                  deals={sectionDeals[0]}
+                  padX={padX}
+                  onDealPress={openDealDetail}
+                  onToggleFavorite={toggleFavorite}
+                />
+              </View>
+            ) : null}
 
-        <DealsBannerCarousel u={u} banners={DEALS_BANNERS} padX={padX} />
+            <DealsBannerCarousel u={u} banners={DEALS_BANNERS} padX={padX} />
 
-        {sectionDeals[1].length > 0 ? (
-          <View style={styles.dealsSection}>
-            <View style={styles.sectionBlock}>
-              <HomeSectionHeader
-                sx={sx}
-                title="Top "
-                titleBold="Deals"
-                actionLabel="View All"
-                onActionPress={openTopDealsList}
-              />
-            </View>
-            <DealsProductRow
-              sx={sx}
-              u={u}
-              deals={sectionDeals[1]}
-              padX={padX}
-              onDealPress={openDealDetail}
-              onToggleFavorite={toggleFavorite}
-            />
-          </View>
-        ) : null}
+            {sectionDeals[1].length > 0 ? (
+              <View style={styles.dealsSection}>
+                <View style={styles.sectionBlock}>
+                  <HomeSectionHeader
+                    sx={sx}
+                    title="Top "
+                    titleBold="Deals"
+                    actionLabel="View All"
+                    onActionPress={openTopDealsList}
+                  />
+                </View>
+                <DealsProductRow
+                  sx={sx}
+                  u={u}
+                  deals={sectionDeals[1]}
+                  padX={padX}
+                  onDealPress={openDealDetail}
+                  onToggleFavorite={toggleFavorite}
+                />
+              </View>
+            ) : null}
 
-        {sectionDeals[2].length > 0 ? (
-          <View style={styles.dealsSection}>
-            <View style={styles.sectionBlock}>
-              <HomeSectionHeader
-                sx={sx}
-                title="Top "
-                titleBold="Deals"
-                actionLabel="View All"
-                onActionPress={openTopDealsList}
-              />
-            </View>
-            <DealsProductRow
-              sx={sx}
-              u={u}
-              deals={sectionDeals[2]}
-              padX={padX}
-              onDealPress={openDealDetail}
-              onToggleFavorite={toggleFavorite}
-            />
-          </View>
-        ) : null}
+            {sectionDeals[2].length > 0 ? (
+              <View style={styles.dealsSection}>
+                <View style={styles.sectionBlock}>
+                  <HomeSectionHeader
+                    sx={sx}
+                    title="Top "
+                    titleBold="Deals"
+                    actionLabel="View All"
+                    onActionPress={openTopDealsList}
+                  />
+                </View>
+                <DealsProductRow
+                  sx={sx}
+                  u={u}
+                  deals={sectionDeals[2]}
+                  padX={padX}
+                  onDealPress={openDealDetail}
+                  onToggleFavorite={toggleFavorite}
+                />
+              </View>
+            ) : null}
+          </>
+        )}
       </ScrollView>
     </View>
   );

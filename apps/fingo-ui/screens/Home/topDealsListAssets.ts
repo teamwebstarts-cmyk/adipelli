@@ -1,4 +1,5 @@
-import type { ImageSourcePropType } from 'react-native';
+import type { ProductCardData } from '@/components/product';
+import { PRODUCT_CARD_LAYOUT } from '@/components/product';
 
 import { HOME_ASSETS } from './homeScreenAssets';
 
@@ -13,21 +14,13 @@ export const TOP_DEALS_LIST_LAYOUT = {
   searchBarTop: 32.28,
   searchBarMarginBottom: 14.79,
   gridTop: 14.79,
-  cardWidth: 185,
-  cardHeight: 190,
-  columnGap: 14.38,
-  rowGap: 14.78,
+  cardWidth: PRODUCT_CARD_LAYOUT.gridWidth,
+  cardHeight: PRODUCT_CARD_LAYOUT.height,
+  columnGap: PRODUCT_CARD_LAYOUT.gridColumnGap,
+  rowGap: PRODUCT_CARD_LAYOUT.gridRowGap,
 } as const;
 
-export type TopDealItem = {
-  id: string;
-  title: string;
-  points: string;
-  badge: string;
-  image: ImageSourcePropType;
-  borderColor: string;
-  favorited: boolean;
-};
+export type TopDealItem = ProductCardData;
 
 /** Grid data — Figma 507:2664 (6 cards, 2 columns). */
 export const TOP_DEALS_GRID: TopDealItem[] = [
@@ -37,7 +30,6 @@ export const TOP_DEALS_GRID: TopDealItem[] = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealYogurt,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -46,7 +38,6 @@ export const TOP_DEALS_GRID: TopDealItem[] = [
     points: '200',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealBread,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -55,7 +46,6 @@ export const TOP_DEALS_GRID: TopDealItem[] = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealCake,
-    borderColor: '#ffe6d5',
     favorited: true,
   },
   {
@@ -64,7 +54,6 @@ export const TOP_DEALS_GRID: TopDealItem[] = [
     points: '200',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealCake,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
   {
@@ -73,7 +62,6 @@ export const TOP_DEALS_GRID: TopDealItem[] = [
     points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealYogurt,
-    borderColor: '#e3e3e5',
     favorited: true,
   },
   {
@@ -82,7 +70,6 @@ export const TOP_DEALS_GRID: TopDealItem[] = [
     points: '200',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealBread,
-    borderColor: '#ffe6d5',
     favorited: false,
   },
 ];

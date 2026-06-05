@@ -198,40 +198,9 @@ export const PRIVACY_DOCUMENT: ProfileInfoDocumentConfig = {
 export const HELP_CENTER_DOCUMENT: ProfileInfoDocumentConfig = {
   screenTitle: 'Help Center',
   subtitle: 'Frequently Asked Questions',
-  cardTitle: 'Help Center',
+  cardTitle: 'Privacy Policy',
   lastUpdated: 'Last Updated: May 20, 2026',
-  blocks: [
-    {
-      type: 'section',
-      title: 'Getting Started',
-      body: 'Download the FIND app, create an account, and allow location access to discover stores and deals near you.',
-    },
-    {
-      type: 'section',
-      title: 'Finding Products',
-      body: 'Search for products or browse categories to see which nearby stores carry the items you need.',
-    },
-    {
-      type: 'section',
-      title: 'Deals & Rewards',
-      body: 'Activate offers before purchase and follow each deal’s terms. Points and rewards may take time to appear in your account.',
-    },
-    {
-      type: 'section',
-      title: 'Account Help',
-      blocks: [
-        {
-          type: 'bullets',
-          items: [
-            'Update profile details from Settings',
-            'Reset your password from the sign-in screen',
-            'Contact support if you cannot access your account',
-          ],
-        },
-      ],
-    },
-    ...SHARED_SECTIONS,
-  ],
+  blocks: PRIVACY_DOCUMENT.blocks,
 };
 
 export const CONTACT_SUPPORT_DOCUMENT: ProfileInfoDocumentConfig = {
@@ -262,6 +231,5 @@ export const CONTACT_SUPPORT_DOCUMENT: ProfileInfoDocumentConfig = {
         'Screenshots (if possible)',
       ],
     },
-    ...SHARED_SECTIONS,
   ],
 };

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ImageBackground,
-  Pressable,
   StatusBar,
   StyleSheet,
   View,
@@ -11,26 +10,27 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FyngoProductScanner } from '@/components/scan';
 import type { ScanStackParamList } from '@/navigation/types';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 
-import {
-  SCAN_ASSETS,
-  SCAN_DEMO_SUCCESS_UPC,
-  SCAN_LAYOUT,
-} from '../scanScreenAssets';
-import {
-  ScanEnterUpcButton,
-  ScanFrameCorners,
-  ScanHomeIndicator,
-  ScanManualEntrySheet,
-  ScanPermissionIcon,
-  ScanPermissionSheet,
-  ScanScreenHeader,
-} from '../scanFigmaUi';
+import { SCAN_ASSETS, SCAN_DEMO_SUCCESS_UPC } from '../scanScreenAssets';
+import { ScanPermissionSheet, ScanScreenHeader } from '../scanFigmaUi';
 
 type NavProp = NativeStackNavigationProp<ScanStackParamList, 'ScanMain'>;
 type ScanUiPhase = 'permission' | 'scanning' | 'manual';
+
+function resetScanFlowState(
+  setPhase: (phase: ScanUiPhase) => void,
+  setHasConfirmedPermission: (value: boolean) => void,
+  setUpcInput: (value: string) => void,
+  scanHandledRef: React.MutableRefObject<boolean>,
+) {
+  setPhase('permission');
+  setHasConfirmedPermission(false);
+  setUpcInput('');
+  scanHandledRef.current = false;
+}
 
 export default function ScanMainScreen() {
   const navigation = useNavigation<NavProp>();
@@ -38,18 +38,20 @@ export default function ScanMainScreen() {
   const insets = useSafeAreaInsets();
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const [phase, setPhase] = useState<ScanUiPhase>('permission');
+  const [hasConfirmedPermission, setHasConfirmedPermission] = useState(false);
   const [upcInput, setUpcInput] = useState('');
+  const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('back');
   const scanHandledRef = useRef(false);
 
   useEffect(() => {
-    if (cameraPermission?.granted) {
-      setPhase((current) => (current === 'permission' ? 'scanning' : current));
-    }
-  }, [cameraPermission?.granted]);
-
-  useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
-      scanHandledRef.current = false;
+      resetScanFlowState(
+        setPhase,
+        setHasConfirmedPermission,
+        setUpcInput,
+        scanHandledRef,
+      );
+      setCameraFacing('back');
     });
     return unsubscribe;
   }, [navigation]);
@@ -57,6 +59,15 @@ export default function ScanMainScreen() {
   const handleBack = useCallback(() => {
     if (phase === 'manual') {
       setPhase('scanning');
+      return;
+    }
+    if (phase === 'scanning') {
+      resetScanFlowState(
+        setPhase,
+        setHasConfirmedPermission,
+        setUpcInput,
+        scanHandledRef,
+      );
       return;
     }
     if (navigation.canGoBack()) {
@@ -72,10 +83,14 @@ export default function ScanMainScreen() {
   }, [navigation, phase]);
 
   const handleGrantPermission = useCallback(async () => {
+    setHasConfirmedPermission(true);
     const result = await requestCameraPermission();
     if (result.granted) {
       setPhase('scanning');
+      return;
     }
+    setHasConfirmedPermission(false);
+    setPhase('permission');
   }, [requestCameraPermission]);
 
   const openManualEntry = useCallback(() => {
@@ -85,6 +100,10 @@ export default function ScanMainScreen() {
 
   const closeManualEntry = useCallback(() => {
     setPhase('scanning');
+  }, []);
+
+  const flipCamera = useCallback(() => {
+    setCameraFacing((prev) => (prev === 'back' ? 'front' : 'back'));
   }, []);
 
   const resolveUpcLookup = useCallback(
@@ -108,11 +127,10 @@ export default function ScanMainScreen() {
     resolveUpcLookup(upc);
   }, [resolveUpcLookup, upcInput]);
 
-  const showCamera = cameraPermission?.granted && phase !== 'permission';
+  const showLiveCamera =
+    hasConfirmedPermission && cameraPermission?.granted && phase !== 'permission';
   const showPermissionSheet = phase === 'permission';
-  const showManualSheet = phase === 'manual';
-  const showScanChrome = phase === 'scanning' || phase === 'manual';
-  const showManualCta = phase === 'scanning';
+  const showScannerChrome = phase === 'scanning' || phase === 'manual';
 
   const styles = useMemo(
     () =>
@@ -122,16 +140,16 @@ export default function ScanMainScreen() {
           backgroundColor: '#0a0a0a',
         },
         camera: {
-          flex: 1,
+          ...StyleSheet.absoluteFillObject,
         },
         preview: {
           width: screenWidth,
           height: screenHeight,
         },
-        dimOverlay: {
+        permissionDimOverlay: {
           ...StyleSheet.absoluteFillObject,
-          backgroundColor: `rgba(0,0,0,${SCAN_LAYOUT.overlayOpacity})`,
-          zIndex: 10,
+          backgroundColor: 'rgba(0,0,0,0.45)',
+          zIndex: 8,
         },
         sheetBackdrop: {
           ...StyleSheet.absoluteFillObject,
@@ -145,10 +163,10 @@ export default function ScanMainScreen() {
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      {showCamera ? (
+      {showLiveCamera ? (
         <CameraView
           style={styles.camera}
-          facing="back"
+          facing={cameraFacing}
           barcodeScannerSettings={{
             barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'],
           }}
@@ -173,43 +191,42 @@ export default function ScanMainScreen() {
         />
       )}
 
-      {showManualSheet ? <View style={styles.dimOverlay} pointerEvents="none" /> : null}
+      {showPermissionSheet ? (
+        <View style={styles.permissionDimOverlay} pointerEvents="none" />
+      ) : null}
 
-      {showScanChrome ? <ScanFrameCorners u={u} /> : null}
-
-      <ScanScreenHeader u={u} onBack={handleBack} topInset={insets.top} />
-
-      {showManualCta ? <ScanEnterUpcButton u={u} onPress={openManualEntry} /> : null}
+      {showScannerChrome ? (
+        <FyngoProductScanner
+          u={u}
+          screenWidth={screenWidth}
+          topInset={insets.top}
+          bottomInset={insets.bottom}
+          phase={phase === 'manual' ? 'manual' : 'scanning'}
+          onBack={handleBack}
+          onEnterUpcManually={openManualEntry}
+          manualUpc={upcInput}
+          onManualUpcChange={setUpcInput}
+          onManualCancel={closeManualEntry}
+          onManualSearch={submitManualSearch}
+          onFlipCamera={flipCamera}
+        />
+      ) : null}
 
       {showPermissionSheet ? (
-        <>
-          <ScanPermissionIcon u={u} />
-          <Pressable style={styles.sheetBackdrop} onPress={() => undefined}>
-            <ScanPermissionSheet
-              u={u}
-              bottomInset={insets.bottom}
-              onGrant={handleGrantPermission}
-            />
-          </Pressable>
-        </>
+        <ScanScreenHeader u={u} onBack={handleBack} topInset={insets.top} />
       ) : null}
 
-      {showManualSheet ? (
-        <Pressable style={styles.sheetBackdrop} onPress={closeManualEntry}>
-          <Pressable onPress={(e) => e.stopPropagation()}>
-            <ScanManualEntrySheet
-              u={u}
-              bottomInset={insets.bottom}
-              value={upcInput}
-              onChangeText={setUpcInput}
-              onCancel={closeManualEntry}
-              onSearch={submitManualSearch}
-            />
-          </Pressable>
-        </Pressable>
+      {showPermissionSheet ? (
+        <View style={styles.sheetBackdrop} pointerEvents="box-none">
+          <ScanPermissionSheet
+            u={u}
+            screenWidth={screenWidth}
+            bottomInset={insets.bottom}
+            onGrant={handleGrantPermission}
+          />
+        </View>
       ) : null}
 
-      <ScanHomeIndicator u={u} bottomInset={insets.bottom} />
     </View>
   );
 }

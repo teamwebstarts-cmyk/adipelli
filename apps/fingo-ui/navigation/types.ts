@@ -11,12 +11,14 @@ export type AuthStackParamList = {
 export type HomeStackParamList = {
   Home: undefined;
   SelectLocation: undefined;
+  SelectOnMap: undefined;
   SelectLocationMap: undefined;
   Search: { initialQuery?: string } | undefined;
   TopDealsList: undefined;
   TopDealsGrid: undefined;
   TopDealsDetail: { dealId?: string } | undefined;
   SelectFilter: undefined;
+  Notifications: undefined;
 };
 
 export type DealsStackParamList = {

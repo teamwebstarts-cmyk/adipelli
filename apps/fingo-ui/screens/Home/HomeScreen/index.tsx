@@ -26,13 +26,13 @@ import {
   HOME_STORES,
   HOME_STORE_FILTERS,
 } from '../homeScreenAssets';
+import { ProductCardCarousel } from '@/components/product';
+import { FyngoSearchBar } from '@/components/search';
 import {
   HomeBannerDots,
   HomeCategoryChip,
   HomeCoinBadge,
-  HomeDealCard,
   HomeFilterChip,
-  HomeSearchBar,
   HomeSectionHeader,
   HomeStoreCard,
   Group1171277972,
@@ -196,6 +196,10 @@ export default function HomeScreen() {
     navigation.navigate('Search');
   }, [navigation]);
 
+  const openNotifications = useCallback(() => {
+    navigation.navigate('Notifications');
+  }, [navigation]);
+
   const LocationPin = HOME_ICONS.locationPin;
   const LocationChevron = HOME_ICONS.locationChevron;
   const NotificationIcon = HOME_ICONS.notification;
@@ -239,6 +243,7 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Notifications"
                 hitSlop={8}
+                onPress={openNotifications}
                 style={{
                   width: u(35),
                   height: u(35),
@@ -260,7 +265,7 @@ export default function HomeScreen() {
             Discover stores <Text style={styles.headlineLight}>around you</Text>
           </Text>
 
-          <HomeSearchBar sx={sx} onPress={openSearch} />
+          <FyngoSearchBar u={u} marginBottom={16} onPress={openSearch} />
         </View>
 
         <View style={styles.bannerContainer}>
@@ -321,25 +326,17 @@ export default function HomeScreen() {
             onActionPress={() => navigation.navigate('TopDealsList')}
           />
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.horizontalList, { paddingRight: padX, marginBottom: u(24) }]}
-        >
-          {HOME_DEALS.map((deal) => (
-            <HomeDealCard
-              key={deal.id}
-              sx={sx}
-              title={deal.title}
-              points={deal.points}
-              badge={deal.badge}
-              image={deal.image}
-              borderColor={deal.borderColor}
-              favorited={deal.favorited}
-              onPress={() => navigation.navigate('TopDealsDetail', { dealId: deal.id })}
-            />
-          ))}
-        </ScrollView>
+        <ProductCardCarousel
+          sx={sx}
+          u={u}
+          items={HOME_DEALS}
+          paddingLeft={HOME_LAYOUT.contentPadX}
+          paddingRight={HOME_LAYOUT.contentPadX}
+          marginBottom={24}
+          onItemPress={(deal) =>
+            navigation.navigate('TopDealsDetail', { dealId: deal.id })
+          }
+        />
 
         <View style={styles.sectionBlock}>
           <HomeSectionHeader

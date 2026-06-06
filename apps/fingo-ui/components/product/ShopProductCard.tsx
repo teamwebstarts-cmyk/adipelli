@@ -177,7 +177,6 @@ const styles = StyleSheet.create({
     backgroundColor: SHOP_PRODUCT_CARD_LAYOUT.background,
     borderWidth: SHOP_PRODUCT_CARD_LAYOUT.borderWidth,
     borderColor: SHOP_PRODUCT_CARD_LAYOUT.borderColor,
-    overflow: 'hidden',
   },
   imageWrap: {
     position: 'relative',

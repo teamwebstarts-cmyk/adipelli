@@ -25,10 +25,11 @@ export const SHOP_PRODUCT_CARD_LAYOUT = {
   /** Image bottom → category top (Figma 1108.65 → 1116.83). */
   imageToCategoryGap: 8.18,
   categorySize: 10,
-  categoryLineHeight: 10,
+  /** ≥ font size so descenders (g, y) are not clipped. */
+  categoryLineHeight: 12,
   categoryColor: '#fe5200',
   /** Category bottom → title top (Figma 1126.22 → 1131.53). */
-  categoryToTitleGap: 5.31,
+  categoryToTitleGap: 3.31,
   titleSize: 14,
   titleLineHeight: 18,
   titleColor: '#070606',

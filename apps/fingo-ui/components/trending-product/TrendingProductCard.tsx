@@ -273,7 +273,6 @@ const styles = StyleSheet.create({
     backgroundColor: TRENDING_PRODUCT_CARD_LAYOUT.background,
     borderWidth: 1,
     borderColor: TRENDING_PRODUCT_CARD_LAYOUT.borderColor,
-    overflow: 'hidden',
   },
   storeRow: {
     flexDirection: 'row',

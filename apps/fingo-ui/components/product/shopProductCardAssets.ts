@@ -2,7 +2,7 @@ import type { ImageSourcePropType } from 'react-native';
 
 import { PRODUCT_CARD_SHADOW } from './productCardAssets';
 
-/** Figma 517:4003 — shop detail product grid card (185×200). */
+/** Figma 517:4003 — shop detail grid card (185×200). */
 export const SHOP_PRODUCT_CARD_LAYOUT = {
   width: 185,
   height: 200,
@@ -14,21 +14,33 @@ export const SHOP_PRODUCT_CARD_LAYOUT = {
   imageWidth: 165,
   imageHeight: 110,
   imageRadius: 10,
+  badgeOffsetLeft: 8.68,
+  badgeOffsetTop: 7.68,
+  discountBadgeWidth: 59.196,
   discountBadgeHeight: 20,
   discountBadgeRadius: 3,
   discountBadgeBg: 'rgba(254,82,0,0.83)',
   discountBadgeBorder: 'rgba(254,82,0,0.13)',
   discountTextSize: 10,
+  /** Image bottom → category top (Figma 1108.65 → 1116.83). */
+  imageToCategoryGap: 8.18,
   categorySize: 10,
+  categoryLineHeight: 10,
   categoryColor: '#fe5200',
+  /** Category bottom → title top (Figma 1126.22 → 1131.53). */
+  categoryToTitleGap: 5.31,
   titleSize: 14,
   titleLineHeight: 18,
   titleColor: '#070606',
+  /** Tightened — price sits slightly higher without changing card height. */
+  titleToPriceGap: 3,
   priceSize: 16,
   priceLineHeight: 20,
   priceColor: '#000000',
   originalPriceSize: 12,
+  originalPriceLineHeight: 12,
   originalPriceColor: '#808080',
+  priceToStrikeGap: 2.1,
   columnGap: 10.9,
   rowGap: 11.38,
 } as const;
@@ -43,4 +55,6 @@ export type ShopProductCardData = {
   originalPrice: string;
   discountLabel: string;
   image: ImageSourcePropType;
+  description?: string;
+  favorited?: boolean;
 };

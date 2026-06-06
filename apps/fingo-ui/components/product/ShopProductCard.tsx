@@ -25,6 +25,8 @@ export type ShopProductCardProps = ShopProductCardData & {
   style?: StyleProp<ViewStyle>;
 };
 
+const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : {};
+
 export function ShopProductCard({
   sx,
   title,
@@ -68,16 +70,21 @@ export function ShopProductCard({
             style={[
               styles.discountBadge,
               {
+                top: u(L.badgeOffsetTop, sx),
+                left: u(L.badgeOffsetLeft, sx),
+                width: u(L.discountBadgeWidth, sx),
                 height: u(L.discountBadgeHeight, sx),
                 borderRadius: u(L.discountBadgeRadius, sx),
-                paddingHorizontal: u(6, sx),
               },
             ]}
           >
             <Text
               style={[
                 styles.discountText,
-                { fontSize: u(L.discountTextSize, sx), lineHeight: u(L.discountBadgeHeight, sx) },
+                {
+                  fontSize: u(L.discountTextSize, sx),
+                  lineHeight: u(L.discountTextSize, sx),
+                },
               ]}
             >
               {discountLabel}
@@ -91,8 +98,8 @@ export function ShopProductCard({
           styles.category,
           {
             fontSize: u(L.categorySize, sx),
-            lineHeight: u(20, sx),
-            marginTop: u(8, sx),
+            lineHeight: u(L.categoryLineHeight, sx),
+            marginTop: u(L.imageToCategoryGap, sx),
           },
         ]}
         numberOfLines={1}
@@ -106,31 +113,45 @@ export function ShopProductCard({
           {
             fontSize: u(L.titleSize, sx),
             lineHeight: u(L.titleLineHeight, sx),
-            marginTop: u(2, sx),
+            marginTop: u(L.categoryToTitleGap, sx),
           },
         ]}
-        numberOfLines={2}
+        numberOfLines={1}
       >
         {title}
       </Text>
 
-      <View style={[styles.priceRow, { marginTop: u(6, sx) }]}>
+      <View
+        style={[
+          styles.priceRow,
+          { marginTop: u(L.titleToPriceGap, sx) },
+        ]}
+      >
         <Text
           style={[
             styles.price,
-            { fontSize: u(L.priceSize, sx), lineHeight: u(L.priceLineHeight, sx) },
+            {
+              fontSize: u(L.priceSize, sx),
+              lineHeight: u(L.priceLineHeight, sx),
+            },
           ]}
         >
           {price}
         </Text>
-        <Text
-          style={[
-            styles.originalPrice,
-            { fontSize: u(L.originalPriceSize, sx), lineHeight: u(L.originalPriceSize, sx) },
-          ]}
-        >
-          {originalPrice}
-        </Text>
+        {originalPrice ? (
+          <Text
+            style={[
+              styles.originalPrice,
+              {
+                fontSize: u(L.originalPriceSize, sx),
+                lineHeight: u(L.originalPriceLineHeight, sx),
+                marginLeft: u(L.priceToStrikeGap, sx),
+              },
+            ]}
+          >
+            {originalPrice}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -156,14 +177,13 @@ const styles = StyleSheet.create({
     backgroundColor: SHOP_PRODUCT_CARD_LAYOUT.background,
     borderWidth: SHOP_PRODUCT_CARD_LAYOUT.borderWidth,
     borderColor: SHOP_PRODUCT_CARD_LAYOUT.borderColor,
+    overflow: 'hidden',
   },
   imageWrap: {
     position: 'relative',
   },
   discountBadge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
     backgroundColor: SHOP_PRODUCT_CARD_LAYOUT.discountBadgeBg,
     borderWidth: 0.5,
     borderColor: SHOP_PRODUCT_CARD_LAYOUT.discountBadgeBorder,
@@ -175,30 +195,36 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     textTransform: 'capitalize',
     textAlign: 'center',
+    ...androidFont,
   },
   category: {
     fontFamily: FIGMA_FONT.medium,
     color: SHOP_PRODUCT_CARD_LAYOUT.categoryColor,
     textTransform: 'capitalize',
+    ...androidFont,
   },
   title: {
     fontFamily: FIGMA_FONT.medium,
     color: SHOP_PRODUCT_CARD_LAYOUT.titleColor,
     textTransform: 'capitalize',
+    ...androidFont,
   },
   priceRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    flexWrap: 'nowrap',
   },
   price: {
     fontFamily: FIGMA_FONT.semibold,
     color: SHOP_PRODUCT_CARD_LAYOUT.priceColor,
+    flexShrink: 0,
+    ...androidFont,
   },
   originalPrice: {
     fontFamily: FIGMA_FONT.medium,
     color: SHOP_PRODUCT_CARD_LAYOUT.originalPriceColor,
     textDecorationLine: 'line-through',
-    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+    flexShrink: 1,
+    ...androidFont,
   },
 });

@@ -75,6 +75,15 @@ export default function ProfileScreen() {
     [navigation],
   );
 
+  const handleQuickActionPress = useCallback(
+    (actionId: (typeof SETTINGS_QUICK_ACTIONS)[number]['id']) => {
+      if (actionId === 'favorites') {
+        navigation.navigate('MyFavourites');
+      }
+    },
+    [navigation],
+  );
+
   const styles = useMemo(
     () =>
       StyleSheet.create({
@@ -173,6 +182,7 @@ export default function ProfileScreen() {
                 u={u}
                 actionId={action.id}
                 label={action.label}
+                onPress={() => handleQuickActionPress(action.id)}
               />
             ))}
           </View>

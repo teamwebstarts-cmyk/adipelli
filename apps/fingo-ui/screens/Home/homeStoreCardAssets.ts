@@ -27,7 +27,7 @@ export const HOME_STORE_CARD_LAYOUT = {
   closedTextColor: '#333333',
   promoBadgeWidth: 83,
   promoBadgeBg: '#fef1e7',
-  promoTextColor: '#63270b',
+  promoTextColor: '#333333',
   promoIconWidth: 11,
   promoIconHeight: 9,
   badgeTextSize: 10,
@@ -52,10 +52,13 @@ export const HOME_STORE_CARD_LAYOUT = {
   timeIconSize: 11,
   /** Image vertical inset inside 95px card: (95 - 70) / 2 */
   imageTop: 12.5,
-  /** Cards 1 & 2 — name offset from card top */
-  nameTop: 14.32,
-  nameToBadgesGap: 9,
-  metaBelowBadgesGap: 8,
+  imageBottom: 12.5,
+  /** Vertical gap between name / badges / meta inside image band */
+  contentRowGap: 7,
+  /** Figma 881:2777 — normal retail store card */
+  nameTop: 13.5,
+  nameToBadgesGap: 5.63,
+  metaBelowBadgesGap: 9.58,
   contentGap: 10.03,
   gasPanelMarginRight: 8.32,
   /** Card 3 only — name flush with image top, tighter stack to avoid overlap */

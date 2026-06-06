@@ -1,20 +1,40 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import type { ShopProductCardData } from '@/components/product';
+import {
+  SHOP_PRODUCT_CARD_LAYOUT,
+  type ShopProductCardData,
+} from '@/components/product';
+import type { TrendingProductCardData } from '@/components/trending-product';
 
-import ShareIcon from '@/assets/icons/prodcut details icons/icon-share.svg';
-import HeroBackBgIcon from '@/assets/icons/prodcut details icons/hero-back-bg.svg';
-import HeroBackArrowIcon from '@/assets/icons/prodcut details icons/Vector.svg';
-import DirectionsIcon from '@/assets/icons/home scree/map-icon-orange.svg';
-import LocationPinIcon from '@/assets/icons/home scree/location-pin-orange-small.svg';
-import StarIcon from '@/assets/icons/home scree/star_new.svg';
-import HeartIcon from '@/assets/icons/home scree/Group.svg';
-import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
-import GreenDotIcon from '@/assets/icons/home scree/green_dot.svg';
-import PlanetDecoIcon from '@/assets/icons/home scree/Planet.svg';
+import BackBgIcon from '@/assets/icons/auth/sign-in/icon-back-bg.svg';
+import CarouselDotsIcon from '@/assets/icons/store details/Group 1171277573.svg';
+import HeroHeartIcon from '@/assets/icons/store details/Group 1171276115.svg';
+import BackArrowIcon from '@/assets/icons/store details/Vector-2.svg';
+import LocationPinIcon from '@/assets/icons/store details/Subtraction 5.svg';
+import RatingStarIcon from '@/assets/icons/store details/Vector.svg';
+import DirectionsIcon from '@/assets/icons/store details/Group-2.svg';
+import ShareIcon from '@/assets/icons/store details/icon-share-orange.svg';
+import ViewGridIcon from '@/assets/icons/store details/Group-1.svg';
+import ViewListIcon from '@/assets/icons/store details/Group-3.svg';
+import OpenDotIcon from '@/assets/icons/store details/Ellipse 2367.svg';
+import RewardsBeansIcon from '@/assets/icons/store details/Group.svg';
 
 import { HOME_ASSETS } from './homeScreenAssets';
 import { HOME_CARD_SHADOW } from './homeFigmaUi';
+
+const STORE_IMAGES = {
+  hero: require('../../assets/images/store detials images/image.png'),
+  rewardsCoffee: require('../../assets/images/store detials images/ChatGPT Image Jun 3, 2026, 07_26_05 PM 1.png'),
+  product1: require('../../assets/images/store detials images/Rectangle 40063.png'),
+  product2: require('../../assets/images/store detials images/Rectangle 40063-1.png'),
+  product3: require('../../assets/images/store detials images/Rectangle 40064.png'),
+  product4: require('../../assets/images/store detials images/Rectangle 40064-1.png'),
+  product5: require('../../assets/images/store detials images/Rectangle 40063-2.png'),
+  product6: require('../../assets/images/store detials images/Rectangle 40063-3.png'),
+  flashSale1: require('../../assets/images/store detials images/Rectangle 40144.png'),
+  flashSale2: require('../../assets/images/store detials images/Rectangle 40145.png'),
+  flashSale3: require('../../assets/images/store detials images/Rectangle 40146.png'),
+} as const;
 
 /** Figma 517:3901 — Shop Detail (428×926). */
 export const SHOP_DETAIL_LAYOUT = {
@@ -25,75 +45,122 @@ export const SHOP_DETAIL_LAYOUT = {
   heroOverlayHeight: 239.764,
   headerButtonSize: 35,
   headerButtonRadius: 10,
-  headerTop: 39,
+  headerOffsetTop: 16,
   headerSide: 21.21,
+  heroHeartWidth: 28.192,
+  heroHeartHeight: 25.761,
   carouselDotsTop: 258.53,
-  carouselDotsWidth: 61.904,
-  carouselDotsHeight: 7.368,
-  categoryTop: 313.63,
+  carouselDotsWidth: 62,
+  carouselDotsHeight: 8,
+  /** Figma: dispenser y=313.63, hero bottom ~286 → ~14px gap. */
   categorySize: 14,
   categoryColor: '#808080',
-  titleTop: 338.47,
+  categoryLineHeight: 11,
+  categoryMarginTop: 14,
   titleSize: 26,
+  titleLineHeight: 30,
   titleColor: '#141414',
-  addressTop: 378.2,
+  titleMarginTop: 12,
   addressSize: 16,
+  addressLineHeight: 19,
   addressColor: '#333333',
-  openBadgeWidth: 64.344,
+  addressMarginTop: 8,
+  addressIconGap: 6,
+  openBadgeWidth: 64.34,
   openBadgeHeight: 30,
   openBadgeRadius: 3,
   openBadgeBg: '#d8f2e3',
   openBadgeTextColor: '#04c129',
   openBadgeTextSize: 12,
-  statsTop: 424.53,
+  openBadgeTextLineHeight: 12,
+  openDotSize: 6,
+  openBadgeGap: 6,
+  statsMarginTop: 18,
   statsHeight: 71.833,
   statsLabelSize: 12,
+  statsLabelLineHeight: 11,
   statsValueSize: 18,
+  statsValueLineHeight: 17,
   statsDividerColor: '#eeeeee',
-  actionsTop: 516.14,
+  actionsMarginTop: 19.61,
   directionsWidth: 310,
   directionsHeight: 60,
   directionsRadius: 13,
-  shareButtonSize: 63.441,
-  rewardsTop: 595.74,
+  directionsIconSize: 22,
+  shareButtonWidth: 63.441,
+  shareButtonHeight: 60,
+  shareButtonRadius: 10,
+  shareButtonBorder: '#ffe6d5',
+  shareIconWidth: 22.58,
+  shareIconHeight: 18.9,
+  rewardsMarginTop: 19.6,
   rewardsWidth: 385,
   rewardsHeight: 152.236,
   rewardsRadius: 15,
+  rewardsBorderColor: 'rgba(254,82,0,0.25)',
+  rewardsInnerLeft: 7.76,
+  rewardsInnerTop: 7.71,
+  rewardsInnerWidth: 369.49,
+  rewardsInnerHeight: 136.86,
   rewardsInnerRadius: 10,
+  rewardsInnerBorderColor: 'rgba(255,255,255,0.23)',
+  rewardsCoffeeLeft: 21.12,
+  rewardsCoffeeTop: 21.55,
+  rewardsCoffeeWidth: 122,
+  rewardsCoffeeHeight: 110,
+  rewardsTextLeft: 161.26,
+  rewardsEyebrowTop: 21.55,
+  rewardsEyebrowLineHeight: 23,
+  rewardsTitleTop: 44.21,
+  rewardsTitleWidth: 192.77,
+  rewardsBodyTop: 67.86,
+  rewardsBodyWidth: 160.88,
+  rewardsCtaTop: 112.11,
+  rewardsCtaWidth: 160.88,
+  rewardsBeansLeft: 333.15,
+  rewardsBeansTop: 101.89,
+  rewardsBeansWidth: 29.65,
+  rewardsBeansHeight: 29.66,
   productsSheetRadius: 20,
+  productsSheetMarginTop: 20,
   productsTitleSize: 20,
-  searchTopGap: 18.53,
-  searchHeight: 60,
-  searchRadius: 13,
-  searchBorderColor: '#dddddd',
-  filterTopGap: 20.77,
-  filterHeight: 40,
-  filterRadius: 8,
-  gridTopGap: 20.77,
+  productsHeaderMarginTop: 24,
+  searchMarginTop: 18.53,
+  searchMarginBottom: 0,
+  filterMarginTop: 20.77,
+  gridMarginTop: 20.77,
   gridPadX: 23.22,
-  columnGap: 10.9,
-  rowGap: 11.38,
+  listPadX: 20.25,
+  listCardGap: 10,
+  columnGap: SHOP_PRODUCT_CARD_LAYOUT.columnGap,
+  rowGap: SHOP_PRODUCT_CARD_LAYOUT.rowGap,
+  flashSaleHeight: 160,
+  flashSaleWidth: 315,
+  flashSaleRadius: 18,
+  flashSaleMarginTop: 11.38,
+  flashSaleGap: 12.52,
+  flashSalePadLeft: 22.12,
+  homeIndicatorMarginTop: 24,
 } as const;
 
 export { HOME_CARD_SHADOW as SHOP_DETAIL_CARD_SHADOW };
 
 export const SHOP_DETAIL_ICONS = {
-  backBg: HeroBackBgIcon,
-  backArrow: HeroBackArrowIcon,
-  heart: HeartIcon,
-  heartOutline: HeartOutlineIcon,
+  backBg: BackBgIcon,
+  backArrow: BackArrowIcon,
+  heroHeart: HeroHeartIcon,
+  carouselDots: CarouselDotsIcon,
   locationPin: LocationPinIcon,
-  star: StarIcon,
+  star: RatingStarIcon,
   directions: DirectionsIcon,
   share: ShareIcon,
-  openDot: GreenDotIcon,
-  planetDeco: PlanetDecoIcon,
+  viewGrid: ViewGridIcon,
+  viewList: ViewListIcon,
+  openDot: OpenDotIcon,
+  rewardsBeans: RewardsBeansIcon,
 } as const;
 
-export const SHOP_DETAIL_IMAGES = {
-  hero: HOME_ASSETS.storeZenvistaNew,
-  rewardsCoffee: HOME_ASSETS.dealCake,
-} as const;
+export const SHOP_DETAIL_IMAGES = STORE_IMAGES;
 
 export type ShopDetailStore = {
   id: string;
@@ -118,12 +185,21 @@ export const SHOP_DETAIL_DEFAULT_STORE: ShopDetailStore = {
   driveTime: '2h 7 min',
   rating: '4.5',
   ratingLabel: 'No Reviews:',
-  heroImage: SHOP_DETAIL_IMAGES.hero,
+  heroImage: STORE_IMAGES.hero,
 };
 
 export const SHOP_DETAIL_FILTERS = ['All', 'Limited Deal', 'Cigar', 'Bakery'] as const;
 export type ShopDetailFilter = (typeof SHOP_DETAIL_FILTERS)[number];
 
+export const SHOP_DETAIL_FLASH_SALE_AFTER_INDEX = 4;
+
+export const SHOP_DETAIL_FLASH_SALE_BANNERS = [
+  STORE_IMAGES.flashSale1,
+  STORE_IMAGES.flashSale2,
+  STORE_IMAGES.flashSale3,
+] as const;
+
+/** Figma 517:3999 — shop product card with category + price. */
 export const SHOP_DETAIL_PRODUCTS: ShopProductCardData[] = [
   {
     id: 'shop-p-1',
@@ -132,16 +208,20 @@ export const SHOP_DETAIL_PRODUCTS: ShopProductCardData[] = [
     price: '$12.99',
     originalPrice: '$21.99',
     discountLabel: '25% OFF',
-    image: HOME_ASSETS.dealBread,
+    image: STORE_IMAGES.product1,
+    description: 'Fresh multigrain loaf baked daily',
+    favorited: false,
   },
   {
     id: 'shop-p-2',
     title: 'Garlic Bread',
     category: 'Bakery',
     price: '$12.99',
-    originalPrice: '$21.99',
-    discountLabel: '25% OFF',
-    image: HOME_ASSETS.categoryBakery,
+    originalPrice: '',
+    discountLabel: '',
+    image: STORE_IMAGES.product2,
+    description: 'Crispy garlic bread with herbs',
+    favorited: true,
   },
   {
     id: 'shop-p-3',
@@ -150,7 +230,9 @@ export const SHOP_DETAIL_PRODUCTS: ShopProductCardData[] = [
     price: '$12.99',
     originalPrice: '$21.99',
     discountLabel: '25% OFF',
-    image: HOME_ASSETS.dealBread,
+    image: STORE_IMAGES.product3,
+    description: 'Soft whole wheat sandwich bread',
+    favorited: false,
   },
   {
     id: 'shop-p-4',
@@ -159,7 +241,9 @@ export const SHOP_DETAIL_PRODUCTS: ShopProductCardData[] = [
     price: '$12.99',
     originalPrice: '$21.99',
     discountLabel: '25% OFF',
-    image: HOME_ASSETS.dealCake,
+    image: STORE_IMAGES.product4,
+    description: 'Rich red velvet cake slice',
+    favorited: true,
   },
   {
     id: 'shop-p-5',
@@ -168,18 +252,40 @@ export const SHOP_DETAIL_PRODUCTS: ShopProductCardData[] = [
     price: '$12.99',
     originalPrice: '$21.99',
     discountLabel: '25% OFF',
-    image: HOME_ASSETS.categorySnacks,
+    image: STORE_IMAGES.product5,
+    description: 'Buttery croissant filled with Nutella',
+    favorited: false,
   },
   {
     id: 'shop-p-6',
     title: 'Veg Puff',
     category: 'Bakery',
     price: '$12.99',
-    originalPrice: '$21.99',
+    originalPrice: '',
     discountLabel: '',
-    image: HOME_ASSETS.categoryBakery,
+    image: STORE_IMAGES.product6,
+    description: 'Flaky pastry with vegetable filling',
+    favorited: false,
   },
 ];
+
+/** Figma 758:2868 — horizontal list row via shared TrendingProductCard. */
+export function toShopDetailListCard(
+  item: ShopProductCardData,
+  storeName: string,
+): TrendingProductCardData {
+  return {
+    id: item.id,
+    title: item.title,
+    description: item.description ?? item.category,
+    storeName,
+    image: item.image,
+    discountBadge: item.discountLabel || undefined,
+    price: item.price,
+    originalPrice: item.originalPrice || undefined,
+    favorited: item.favorited,
+  };
+}
 
 export function getShopDetailStore(storeId?: string): ShopDetailStore {
   if (storeId === 'texaco-1' || storeId === 'texaco-2') {
@@ -201,15 +307,12 @@ export function filterShopProducts(
 ): ShopProductCardData[] {
   const q = query.trim().toLowerCase();
   return products.filter((item) => {
-    const matchesQuery =
-      !q ||
-      item.title.toLowerCase().includes(q) ||
-      item.category.toLowerCase().includes(q);
+    const matchesQuery = !q || item.title.toLowerCase().includes(q);
     const matchesFilter =
       filter === 'All' ||
       (filter === 'Bakery' && item.category === 'Bakery') ||
       (filter === 'Limited Deal' && Boolean(item.discountLabel)) ||
-      (filter === 'Cigar' && item.category === 'Cigar');
+      (filter === 'Cigar' && item.title.toLowerCase().includes('cigar'));
     return matchesQuery && matchesFilter;
   });
 }

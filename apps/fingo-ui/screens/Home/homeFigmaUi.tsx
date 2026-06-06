@@ -192,8 +192,10 @@ function StoreMetaRow({
         style={{
           fontFamily: FIGMA_FONT.medium,
           fontSize: u(CARD.metaTextSize, sx),
+          lineHeight: u(CARD.metaTextSize, sx),
           color: CARD.metaTextColor,
           marginLeft: u(4, sx),
+          ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
         }}
       >
         {rating}
@@ -208,8 +210,10 @@ function StoreMetaRow({
         style={{
           fontFamily: FIGMA_FONT.medium,
           fontSize: u(CARD.metaTextSize, sx),
+          lineHeight: u(CARD.metaTextSize, sx),
           color: CARD.metaTextColor,
           marginLeft: u(4, sx),
+          ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
         }}
       >
         {distance}
@@ -261,8 +265,10 @@ function StoreStatusBadge({
         style={{
           fontFamily: FIGMA_FONT.medium,
           fontSize: u(CARD.badgeTextSize, sx),
+          lineHeight: u(CARD.badgeTextSize, sx),
           color: isOpen ? CARD.openTextColor : CARD.closedTextColor,
           textTransform: 'capitalize',
+          ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
         }}
       >
         {status}
@@ -296,100 +302,14 @@ function StorePromoBadge({ sx, promo }: { sx: number; promo: string }) {
         style={{
           fontFamily: FIGMA_FONT.medium,
           fontSize: u(CARD.badgeTextSize, sx),
+          lineHeight: u(CARD.badgeTextSize, sx),
           color: CARD.promoTextColor,
           textTransform: 'capitalize',
+          ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
         }}
       >
         {promo}
       </Text>
-    </View>
-  );
-}
-
-function StoreTimeStatsPanel({
-  sx,
-  rating,
-  distance,
-  eta,
-}: {
-  sx: number;
-  rating: string;
-  distance: string;
-  eta: string;
-}) {
-  const StarIcon = HOME_ICONS.starNew;
-  const PinIcon = HOME_ICONS.pinNew;
-  const TimeIcon = HOME_ICONS.timeClock;
-
-  return (
-    <View
-      style={{
-        width: u(CARD.statsPanelWidth, sx),
-        alignSelf: 'stretch',
-        borderLeftWidth: 1,
-        borderLeftColor: CARD.statsDividerColor,
-      }}
-    >
-      <View
-        style={{
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <StarIcon width={u(10, sx)} height={u(10, sx)} />
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(CARD.metaTextSize, sx),
-            color: CARD.metaTextColor,
-            marginLeft: u(4, sx),
-          }}
-        >
-          {rating}
-        </Text>
-        <View
-          style={{
-            width: 1,
-            height: u(14, sx),
-            backgroundColor: CARD.statsDividerColor,
-            marginHorizontal: u(10, sx),
-          }}
-        />
-        <PinIcon width={u(8, sx)} height={u(10, sx)} />
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(CARD.metaTextSize, sx),
-            color: CARD.metaTextColor,
-            marginLeft: u(4, sx),
-          }}
-        >
-          {distance}
-        </Text>
-      </View>
-      <View style={{ height: 1, backgroundColor: CARD.statsDividerColor }} />
-      <View
-        style={{
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <TimeIcon width={u(CARD.timeIconSize, sx)} height={u(CARD.timeIconSize, sx)} />
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(CARD.metaTextSize, sx),
-            color: CARD.metaTextColor,
-            marginLeft: u(4, sx),
-          }}
-        >
-          {eta}
-        </Text>
-      </View>
     </View>
   );
 }
@@ -502,7 +422,6 @@ export function HomeStoreCard({
   rating,
   distance,
   variant,
-  eta,
   gasPrice,
   marginBottom = 16,
   onPress,
@@ -512,9 +431,6 @@ export function HomeStoreCard({
   onPress?: () => void;
 }) {
   const isGas = variant === 'gas-station';
-  const isInline = variant === 'retail-inline';
-  const contentNameTop = isGas ? CARD.gasNameTop : CARD.nameTop;
-  const badgesGap = isGas ? CARD.gasNameToBadgesGap : CARD.nameToBadgesGap;
 
   const cardBody = (
     <View
@@ -532,7 +448,12 @@ export function HomeStoreCard({
         },
       ]}
     >
-      <View style={styles.storeImageCol}>
+      <View
+        style={{
+          paddingTop: u(CARD.imageTop, sx),
+          paddingBottom: u(CARD.imageBottom, sx),
+        }}
+      >
         <Image
           source={image}
           style={{
@@ -551,10 +472,12 @@ export function HomeStoreCard({
         style={{
           flex: 1,
           marginLeft: u(CARD.contentGap, sx),
-          paddingTop: u(contentNameTop, sx),
+          paddingTop: u(CARD.imageTop, sx),
+          height: u(CARD.imageSize, sx),
           minWidth: 0,
           paddingRight: isGas ? u(2, sx) : 0,
           justifyContent: 'flex-start',
+          gap: u(CARD.contentRowGap, sx),
         }}
       >
         <Text
@@ -562,8 +485,9 @@ export function HomeStoreCard({
             styles.storeName,
             {
               fontSize: u(CARD.nameSize, sx),
-              lineHeight: u(isGas ? 18 : 20, sx),
+              lineHeight: u(isGas ? 18 : 16, sx),
               color: CARD.nameColor,
+              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
             },
           ]}
           numberOfLines={1}
@@ -572,49 +496,24 @@ export function HomeStoreCard({
           {name}
         </Text>
 
-        {isInline ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginTop: u(badgesGap, sx),
-              paddingRight: u(4, sx),
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
-              <StoreStatusBadge sx={sx} status={status} />
-              {promo ? <StorePromoBadge sx={sx} promo={promo} /> : null}
-            </View>
-            <StoreMetaRow sx={sx} rating={rating} distance={distance} />
-          </View>
-        ) : (
-          <>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                marginTop: u(badgesGap, sx),
-              }}
-            >
-              <StoreStatusBadge sx={sx} status={status} />
-              {promo ? <StorePromoBadge sx={sx} promo={promo} /> : null}
-            </View>
-            {isGas ? (
-              <View style={{ marginTop: u(CARD.gasMetaBelowBadgesGap, sx) }}>
-                <StoreMetaRow sx={sx} rating={rating} distance={distance} />
-              </View>
-            ) : null}
-          </>
-        )}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <StoreStatusBadge sx={sx} status={status} />
+          {promo ? <StorePromoBadge sx={sx} promo={promo} /> : null}
+        </View>
+
+        <StoreMetaRow sx={sx} rating={rating} distance={distance} />
       </View>
 
-      {variant === 'retail-time' && eta ? (
-        <StoreTimeStatsPanel sx={sx} rating={rating} distance={distance} eta={eta} />
-      ) : null}
-
       {variant === 'gas-station' && gasPrice ? (
-        <View style={styles.storeGasPanelCol}>
+        <View
+          style={[
+            styles.storeGasPanelCol,
+            {
+              paddingTop: u(CARD.imageTop, sx),
+              paddingBottom: u(CARD.imageBottom, sx),
+            },
+          ]}
+        >
           <StoreGasPricePanel sx={sx} gasPrice={gasPrice} />
         </View>
       ) : null}
@@ -761,11 +660,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#ffe6d5',
   },
-  storeImageCol: {
-    justifyContent: 'center',
-  },
   storeGasPanelCol: {
     justifyContent: 'center',
+    paddingTop: 0,
     paddingRight: 0,
   },
   storeName: {

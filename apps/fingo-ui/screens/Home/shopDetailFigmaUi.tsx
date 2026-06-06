@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   Image,
+  ImageSourcePropType,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -36,17 +38,18 @@ export function ShopDetailHeroHeader({
   const L = SHOP_DETAIL_LAYOUT;
   const BackBg = SHOP_DETAIL_ICONS.backBg;
   const BackArrow = SHOP_DETAIL_ICONS.backArrow;
-  const Heart = favorited ? SHOP_DETAIL_ICONS.heart : SHOP_DETAIL_ICONS.heartOutline;
+  const HeroHeart = SHOP_DETAIL_ICONS.heroHeart;
 
   return (
     <View
       style={{
         position: 'absolute',
-        top: topInset + u(L.headerTop - 47),
+        top: topInset + u(L.headerOffsetTop),
         left: u(L.headerSide),
         right: u(L.headerSide),
         flexDirection: 'row',
         justifyContent: 'space-between',
+        alignItems: 'center',
         zIndex: 10,
       }}
     >
@@ -68,28 +71,17 @@ export function ShopDetailHeroHeader({
           height={u(L.headerButtonSize)}
           style={StyleSheet.absoluteFillObject}
         />
-        <BackArrow width={u(8)} height={u(13)} />
+        <BackArrow width={u(7)} height={u(12)} />
       </Pressable>
 
       <Pressable
         onPress={onToggleFavorite}
         accessibilityRole="button"
         accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
-        style={[
-          styles.heroButton,
-          {
-            width: u(L.headerButtonSize),
-            height: u(L.headerButtonSize),
-            borderRadius: u(L.headerButtonRadius),
-          },
-        ]}
+        hitSlop={10}
+        style={{ opacity: favorited ? 1 : 0.92 }}
       >
-        <BackBg
-          width={u(L.headerButtonSize)}
-          height={u(L.headerButtonSize)}
-          style={StyleSheet.absoluteFillObject}
-        />
-        <Heart width={u(18)} height={u(15)} />
+        <HeroHeart width={u(L.heroHeartWidth)} height={u(L.heroHeartHeight)} />
       </Pressable>
     </View>
   );
@@ -97,20 +89,21 @@ export function ShopDetailHeroHeader({
 
 export function ShopDetailCarouselDots({ u }: ScaleProps) {
   const L = SHOP_DETAIL_LAYOUT;
+  const Dots = SHOP_DETAIL_ICONS.carouselDots;
+
   return (
     <View
-      style={[
-        styles.dotsRow,
-        {
-          marginTop: u(L.carouselDotsTop - L.heroHeight),
-          width: u(L.carouselDotsWidth),
-          height: u(L.carouselDotsHeight),
-        },
-      ]}
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: u(L.carouselDotsTop),
+        alignItems: 'center',
+        zIndex: 5,
+      }}
+      pointerEvents="none"
     >
-      <View style={[styles.dot, styles.dotActive, { width: u(18), height: u(7), borderRadius: u(4) }]} />
-      <View style={[styles.dot, { width: u(7), height: u(7), borderRadius: u(4), marginLeft: u(4) }]} />
-      <View style={[styles.dot, { width: u(7), height: u(7), borderRadius: u(4), marginLeft: u(4) }]} />
+      <Dots width={u(L.carouselDotsWidth)} height={u(L.carouselDotsHeight)} />
     </View>
   );
 }
@@ -124,13 +117,13 @@ export function ShopDetailStoreInfo({
   const OpenDot = SHOP_DETAIL_ICONS.openDot;
 
   return (
-    <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(12) }}>
+    <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(L.categoryMarginTop) }}>
       <Text
         style={[
           styles.category,
           {
             fontSize: u(L.categorySize),
-            lineHeight: u(33),
+            lineHeight: u(L.categoryLineHeight),
             color: L.categoryColor,
           },
         ]}
@@ -138,20 +131,38 @@ export function ShopDetailStoreInfo({
         {store.category}
       </Text>
 
-      <View style={styles.titleRow}>
+      <Text
+        style={[
+          styles.title,
+          {
+            fontSize: u(L.titleSize),
+            lineHeight: u(L.titleLineHeight),
+            color: L.titleColor,
+            marginTop: u(L.titleMarginTop),
+          },
+        ]}
+        numberOfLines={1}
+      >
+        {store.name}
+      </Text>
+
+      <View style={[styles.addressRow, { marginTop: u(L.addressMarginTop) }]}>
+        <Pin width={u(13)} height={u(16.25)} />
         <Text
           style={[
-            styles.title,
+            styles.address,
             {
-              fontSize: u(L.titleSize),
-              lineHeight: u(33),
-              color: L.titleColor,
+              fontSize: u(L.addressSize),
+              lineHeight: u(L.addressLineHeight),
+              color: L.addressColor,
+              marginLeft: u(L.addressIconGap),
               flex: 1,
-              paddingRight: u(72),
+              marginRight: u(8),
             },
           ]}
+          numberOfLines={1}
         >
-          {store.name}
+          {store.address}
         </Text>
 
         <View
@@ -162,42 +173,25 @@ export function ShopDetailStoreInfo({
               height: u(L.openBadgeHeight),
               borderRadius: u(L.openBadgeRadius),
               backgroundColor: L.openBadgeBg,
+              paddingHorizontal: u(8),
+              gap: u(L.openBadgeGap),
             },
           ]}
         >
-          <OpenDot width={u(6)} height={u(6)} />
+          <OpenDot width={u(L.openDotSize)} height={u(L.openDotSize)} />
           <Text
             style={[
               styles.openText,
               {
                 fontSize: u(L.openBadgeTextSize),
-                lineHeight: u(33),
+                lineHeight: u(L.openBadgeTextLineHeight),
                 color: L.openBadgeTextColor,
-                marginLeft: u(6),
               },
             ]}
           >
             {store.status}
           </Text>
         </View>
-      </View>
-
-      <View style={[styles.addressRow, { marginTop: u(4) }]}>
-        <Pin width={u(8)} height={u(10)} />
-        <Text
-          style={[
-            styles.address,
-            {
-              fontSize: u(L.addressSize),
-              lineHeight: u(33),
-              color: L.addressColor,
-              marginLeft: u(8),
-            },
-          ]}
-          numberOfLines={1}
-        >
-          {store.address}
-        </Text>
       </View>
     </View>
   );
@@ -206,55 +200,84 @@ export function ShopDetailStoreInfo({
 export function ShopDetailStatsRow({
   u,
   store,
-}: ScaleProps & { store: ShopDetailStore }) {
+  screenWidth,
+}: ScaleProps & { store: ShopDetailStore; screenWidth: number }) {
   const L = SHOP_DETAIL_LAYOUT;
   const Star = SHOP_DETAIL_ICONS.star;
+  const statsHeight = u(L.statsHeight);
 
   return (
-    <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(20) }}>
-      <View style={[styles.statsRow, { height: u(L.statsHeight) }]}>
+    <View style={{ marginTop: u(L.statsMarginTop) }}>
+      <View style={[styles.horizontalRule, { width: screenWidth }]} />
+
+      <View style={[styles.statsRow, { height: statsHeight }]}>
         <View style={styles.statCol}>
-          <Text style={[styles.statLabel, { fontSize: u(L.statsLabelSize), lineHeight: u(33) }]}>
+          <Text
+            style={[
+              styles.statLabel,
+              { fontSize: u(L.statsLabelSize), lineHeight: u(L.statsLabelLineHeight) },
+            ]}
+          >
             Distance:
           </Text>
-          <Text style={[styles.statValue, { fontSize: u(L.statsValueSize), lineHeight: u(33) }]}>
+          <Text
+            style={[
+              styles.statValue,
+              { fontSize: u(L.statsValueSize), lineHeight: u(L.statsValueLineHeight) },
+            ]}
+          >
             {store.distance}
           </Text>
         </View>
 
-        <View style={[styles.statDivider, { height: u(L.statsHeight) }]} />
+        <View style={[styles.statDivider, { height: statsHeight }]} />
 
         <View style={styles.statCol}>
-          <Text style={[styles.statLabel, { fontSize: u(L.statsLabelSize), lineHeight: u(33) }]}>
+          <Text
+            style={[
+              styles.statLabel,
+              { fontSize: u(L.statsLabelSize), lineHeight: u(L.statsLabelLineHeight) },
+            ]}
+          >
             Drive:
           </Text>
-          <Text style={[styles.statValue, { fontSize: u(L.statsValueSize), lineHeight: u(33) }]}>
+          <Text
+            style={[
+              styles.statValue,
+              { fontSize: u(L.statsValueSize), lineHeight: u(L.statsValueLineHeight) },
+            ]}
+          >
             {store.driveTime}
           </Text>
         </View>
 
-        <View style={[styles.statDivider, { height: u(L.statsHeight) }]} />
+        <View style={[styles.statDivider, { height: statsHeight }]} />
 
         <View style={styles.statCol}>
           <Text
             style={[
               styles.statLabel,
               styles.ratingLabel,
-              { fontSize: u(L.statsLabelSize), lineHeight: u(33) },
+              { fontSize: u(L.statsLabelSize), lineHeight: u(L.statsLabelLineHeight) },
             ]}
           >
             {store.ratingLabel}
           </Text>
           <View style={styles.ratingValueRow}>
-            <Text style={[styles.statValue, { fontSize: u(L.statsValueSize), lineHeight: u(33) }]}>
+            <Text
+              style={[
+                styles.statValue,
+                { fontSize: u(L.statsValueSize), lineHeight: u(L.statsValueLineHeight) },
+              ]}
+            >
               {store.rating}
             </Text>
-            <Star width={u(14)} height={u(14)} style={{ marginLeft: u(4) }} />
+            <Star width={u(13.47)} height={u(13.47)} style={{ marginLeft: u(4) }} />
           </View>
         </View>
       </View>
 
-      <View style={[styles.horizontalRule, { marginTop: u(4) }]} />
+      <View style={[styles.horizontalRule, { width: screenWidth }]} />
     </View>
   );
 }
@@ -277,7 +300,7 @@ export function ShopDetailActionRow({
         styles.actionsRow,
         {
           paddingHorizontal: u(L.contentPadX),
-          marginTop: u(20),
+          marginTop: u(L.actionsMarginTop),
           gap: u(11),
         },
       ]}
@@ -297,11 +320,16 @@ export function ShopDetailActionRow({
           },
         ]}
       >
-        <Directions width={u(16)} height={u(16)} />
+        <Directions width={u(L.directionsIconSize)} height={u(L.directionsIconSize)} />
         <Text
           style={[
             styles.directionsText,
-            { fontSize: u(16), lineHeight: u(23), marginLeft: u(10), letterSpacing: u(1) },
+            {
+              fontSize: u(16),
+              lineHeight: u(23),
+              marginLeft: u(10),
+              letterSpacing: u(1),
+            },
           ]}
         >
           get directions
@@ -316,14 +344,14 @@ export function ShopDetailActionRow({
           styles.shareButton,
           SHOP_DETAIL_CARD_SHADOW,
           {
-            width: u(L.shareButtonSize),
-            height: u(L.directionsHeight),
-            borderRadius: u(10),
+            width: u(L.shareButtonWidth),
+            height: u(L.shareButtonHeight),
+            borderRadius: u(L.shareButtonRadius),
             opacity: pressed ? 0.92 : 1,
           },
         ]}
       >
-        <Share width={u(22)} height={u(22)} />
+        <Share width={u(L.shareIconWidth)} height={u(L.shareIconHeight)} />
       </Pressable>
     </View>
   );
@@ -331,13 +359,13 @@ export function ShopDetailActionRow({
 
 export function ShopDetailRewardsBanner({
   u,
-  onStartDeals,
-}: ScaleProps & { onStartDeals?: () => void }) {
+  onGetStarted,
+}: ScaleProps & { onGetStarted?: () => void }) {
   const L = SHOP_DETAIL_LAYOUT;
-  const Planet = SHOP_DETAIL_ICONS.planetDeco;
+  const Beans = SHOP_DETAIL_ICONS.rewardsBeans;
 
   return (
-    <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(20) }}>
+    <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(L.rewardsMarginTop) }}>
       <View
         style={[
           styles.rewardsOuter,
@@ -346,6 +374,8 @@ export function ShopDetailRewardsBanner({
             width: u(L.rewardsWidth),
             height: u(L.rewardsHeight),
             borderRadius: u(L.rewardsRadius),
+            borderWidth: 1,
+            borderColor: L.rewardsBorderColor,
           },
         ]}
       >
@@ -353,74 +383,115 @@ export function ShopDetailRewardsBanner({
           colors={['#ffebe2', '#ff8246']}
           start={{ x: 0.1, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
-          style={[
-            StyleSheet.absoluteFillObject,
-            { borderRadius: u(L.rewardsRadius), borderWidth: 1, borderColor: 'rgba(254,82,0,0.25)' },
-          ]}
+          style={[StyleSheet.absoluteFillObject, { borderRadius: u(L.rewardsRadius) }]}
         />
 
         <View
           style={[
             styles.rewardsInner,
-            SHOP_DETAIL_CARD_SHADOW,
             {
-              left: u(10),
-              right: u(10),
-              top: u(8),
-              bottom: u(8),
+              left: u(L.rewardsInnerLeft),
+              top: u(L.rewardsInnerTop),
+              width: u(L.rewardsInnerWidth),
+              height: u(L.rewardsInnerHeight),
               borderRadius: u(L.rewardsInnerRadius),
+              borderColor: L.rewardsInnerBorderColor,
             },
           ]}
         />
-
-        <View style={{ position: 'absolute', left: u(12), top: u(10), opacity: 0.35 }}>
-          <Planet width={u(34)} height={u(142)} />
-        </View>
 
         <Image
           source={SHOP_DETAIL_IMAGES.rewardsCoffee}
           style={{
             position: 'absolute',
-            left: u(21),
-            top: u(22),
-            width: u(122),
-            height: u(110),
+            left: u(L.rewardsCoffeeLeft),
+            top: u(L.rewardsCoffeeTop),
+            width: u(L.rewardsCoffeeWidth),
+            height: u(L.rewardsCoffeeHeight),
           }}
           resizeMode="contain"
           accessibilityLabel="Coffee reward"
         />
 
-        <View style={{ position: 'absolute', left: u(152), top: u(18), right: u(16) }}>
-          <Text
-            style={[
-              styles.rewardsEyebrow,
-              { fontSize: u(10), lineHeight: u(23), marginBottom: u(2) },
-            ]}
-          >
-            REWARDS PROGRAM
-          </Text>
-          <Text style={[styles.rewardsTitle, { fontSize: u(20), lineHeight: u(23) }]}>
-            Coffee Streak
-          </Text>
-          <Text
-            style={[
-              styles.rewardsBody,
-              { fontSize: u(12), lineHeight: u(15), marginTop: u(8), maxWidth: u(161) },
-            ]}
-          >
-            Buy 7 days in a row-unlock a free coffee
-          </Text>
-          <Pressable
-            onPress={onStartDeals}
-            accessibilityRole="button"
-            accessibilityLabel="Start Deals"
-            style={{ marginTop: u(10), alignSelf: 'flex-start' }}
-          >
-            <Text style={[styles.rewardsLink, { fontSize: u(12), lineHeight: u(15) }]}>
-              Start Deals
-            </Text>
-          </Pressable>
+        <View
+          style={{
+            position: 'absolute',
+            left: u(L.rewardsBeansLeft),
+            top: u(L.rewardsBeansTop),
+          }}
+          pointerEvents="none"
+        >
+          <Beans width={u(L.rewardsBeansWidth)} height={u(L.rewardsBeansHeight)} />
         </View>
+
+        <Text
+          style={[
+            styles.rewardsEyebrow,
+            {
+              position: 'absolute',
+              left: u(L.rewardsTextLeft),
+              top: u(L.rewardsEyebrowTop),
+              width: u(L.rewardsTitleWidth),
+              fontSize: u(10),
+              lineHeight: u(L.rewardsEyebrowLineHeight),
+            },
+          ]}
+        >
+          REWARDS PROGRAM
+        </Text>
+        <Text
+          style={[
+            styles.rewardsTitle,
+            {
+              position: 'absolute',
+              left: u(L.rewardsTextLeft),
+              top: u(L.rewardsTitleTop),
+              width: u(L.rewardsTitleWidth),
+              fontSize: u(20),
+              lineHeight: u(23),
+            },
+          ]}
+        >
+          Coffee Streak
+        </Text>
+        <Text
+          style={[
+            styles.rewardsBody,
+            {
+              position: 'absolute',
+              left: u(L.rewardsTextLeft),
+              top: u(L.rewardsBodyTop),
+              width: u(L.rewardsBodyWidth),
+              fontSize: u(12),
+              lineHeight: u(15),
+            },
+          ]}
+        >
+          Buy 7 days in a row-unlock a free coffee
+        </Text>
+        <Pressable
+          onPress={onGetStarted}
+          accessibilityRole="button"
+          accessibilityLabel="Get Started"
+          style={{
+            position: 'absolute',
+            left: u(L.rewardsTextLeft),
+            top: u(L.rewardsCtaTop),
+            width: u(L.rewardsCtaWidth),
+          }}
+        >
+          <Text
+            style={[
+              styles.rewardsLink,
+              {
+                fontSize: u(12),
+                lineHeight: u(15),
+              },
+            ]}
+          >
+            Get Started
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -435,6 +506,8 @@ export function ShopDetailProductsHeader({
   onToggleViewMode: (mode: 'grid' | 'list') => void;
 }) {
   const L = SHOP_DETAIL_LAYOUT;
+  const GridIcon = SHOP_DETAIL_ICONS.viewGrid;
+  const ListIcon = SHOP_DETAIL_ICONS.viewList;
 
   return (
     <View
@@ -442,7 +515,7 @@ export function ShopDetailProductsHeader({
         styles.productsHeaderRow,
         {
           paddingHorizontal: u(L.contentPadX),
-          marginTop: u(24),
+          marginTop: u(L.productsHeaderMarginTop),
         },
       ]}
     >
@@ -461,28 +534,9 @@ export function ShopDetailProductsHeader({
           accessibilityRole="button"
           accessibilityLabel="Grid view"
           accessibilityState={{ selected: viewMode === 'grid' }}
-          style={[
-            styles.viewToggleBtn,
-            viewMode === 'grid' && styles.viewToggleBtnActive,
-            { width: u(28), height: u(28), borderRadius: u(6) },
-          ]}
+          hitSlop={6}
         >
-          <View style={styles.gridIcon}>
-            {[0, 1, 2, 3].map((i) => (
-              <View
-                key={i}
-                style={[
-                  styles.gridIconCell,
-                  {
-                    width: u(5),
-                    height: u(5),
-                    borderRadius: u(1),
-                    backgroundColor: viewMode === 'grid' ? '#fe5200' : '#808080',
-                  },
-                ]}
-              />
-            ))}
-          </View>
+          <GridIcon width={u(26)} height={u(26)} />
         </Pressable>
 
         <Pressable
@@ -490,42 +544,20 @@ export function ShopDetailProductsHeader({
           accessibilityRole="button"
           accessibilityLabel="List view"
           accessibilityState={{ selected: viewMode === 'list' }}
-          style={[
-            styles.viewToggleBtn,
-            viewMode === 'list' && styles.viewToggleBtnActive,
-            { width: u(28), height: u(28), borderRadius: u(6), marginLeft: u(8) },
-          ]}
+          hitSlop={6}
+          style={{ marginLeft: u(10) }}
         >
-          <View style={styles.listIcon}>
-            {[0, 1, 2].map((i) => (
-              <View
-                key={i}
-                style={{
-                  width: u(14),
-                  height: u(2),
-                  borderRadius: u(1),
-                  backgroundColor: viewMode === 'list' ? '#fe5200' : '#808080',
-                  marginBottom: i < 2 ? u(3) : 0,
-                }}
-              />
-            ))}
-          </View>
+          <ListIcon width={u(26)} height={u(26)} />
         </Pressable>
       </View>
     </View>
   );
 }
 
-export function ShopDetailFilterRow({
+export function ShopDetailFlashSaleCarousel({
   u,
-  filters,
-  selected,
-  onSelect,
-}: ScaleProps & {
-  filters: readonly string[];
-  selected: string;
-  onSelect: (value: string) => void;
-}) {
+  banners,
+}: ScaleProps & { banners: readonly ImageSourcePropType[] }) {
   const L = SHOP_DETAIL_LAYOUT;
 
   return (
@@ -533,42 +565,25 @@ export function ShopDetailFilterRow({
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={{
-        paddingHorizontal: u(L.contentPadX),
-        paddingTop: u(L.filterTopGap),
-        gap: u(10),
+        paddingLeft: u(L.flashSalePadLeft),
+        paddingRight: u(L.contentPadX),
+        gap: u(L.flashSaleGap),
       }}
+      style={{ marginTop: u(L.flashSaleMarginTop) }}
     >
-      {filters.map((label) => {
-        const isActive = label === selected;
-        return (
-          <Pressable
-            key={label}
-            onPress={() => onSelect(label)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: isActive }}
-            accessibilityLabel={label}
-            style={[
-              styles.filterChip,
-              isActive ? styles.filterChipActive : styles.filterChipInactive,
-              {
-                height: u(L.filterHeight),
-                borderRadius: u(L.filterRadius),
-                paddingHorizontal: u(14),
-              },
-            ]}
-          >
-            <Text
-              style={[
-                styles.filterChipText,
-                isActive && styles.filterChipTextActive,
-                { fontSize: u(14), lineHeight: isActive ? u(20) : u(33) },
-              ]}
-            >
-              {label}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {banners.map((banner, index) => (
+        <Image
+          key={`flash-sale-${index}`}
+          source={banner}
+          style={{
+            width: u(L.flashSaleWidth),
+            height: u(L.flashSaleHeight),
+            borderRadius: u(L.flashSaleRadius),
+          }}
+          resizeMode="cover"
+          accessibilityLabel="Flash sale promotion"
+        />
+      ))}
     </ScrollView>
   );
 }
@@ -579,27 +594,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  dotsRow: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dot: {
-    backgroundColor: 'rgba(255,255,255,0.45)',
-  },
-  dotActive: {
-    backgroundColor: '#ffffff',
-  },
   category: {
     fontFamily: FIGMA_FONT.regular,
     textTransform: 'uppercase',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginTop: 4,
   },
   title: {
     fontFamily: FIGMA_FONT.semibold,
@@ -609,11 +606,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    flexShrink: 0,
   },
   openText: {
     fontFamily: FIGMA_FONT.medium,
     textTransform: 'capitalize',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
   },
   addressRow: {
     flexDirection: 'row',
@@ -676,6 +674,7 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.medium,
     color: '#ffffff',
     textTransform: 'uppercase',
+    textAlign: 'center',
   },
   shareButton: {
     backgroundColor: '#fefefe',
@@ -712,6 +711,7 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.semibold,
     color: '#fe5200',
     textDecorationLine: 'underline',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
   },
   productsHeaderRow: {
     flexDirection: 'row',
@@ -726,48 +726,5 @@ const styles = StyleSheet.create({
   viewToggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  viewToggleBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  viewToggleBtnActive: {
-    backgroundColor: 'rgba(254,82,0,0.08)',
-  },
-  gridIcon: {
-    width: 14,
-    height: 14,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignContent: 'space-between',
-  },
-  gridIconCell: {},
-  listIcon: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterChip: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterChipInactive: {
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#e5e5e5',
-  },
-  filterChipActive: {
-    backgroundColor: '#fe5200',
-    borderWidth: 1,
-    borderColor: '#fe5200',
-  },
-  filterChipText: {
-    fontFamily: FIGMA_FONT.regular,
-    color: '#474747',
-    textTransform: 'capitalize',
-  },
-  filterChipTextActive: {
-    fontFamily: FIGMA_FONT.semibold,
-    color: '#ffffff',
   },
 });

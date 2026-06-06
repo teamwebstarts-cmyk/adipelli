@@ -5,8 +5,8 @@ import HeartIcon from '@/assets/icons/home scree/Group.svg';
 import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
 
 /**
- * Figma 731:1335 — card at frame top 559.06px, left 22px.
- * Text positions converted to card-relative coordinates.
+ * Figma 758:2907 — Donut Box card.
+ * Figma 731:1359 — coin + points (frame abs → card-relative, card left 22 top 684.08).
  */
 export const TRENDING_PRODUCT_CARD_LAYOUT = {
   width: 385,
@@ -19,59 +19,49 @@ export const TRENDING_PRODUCT_CARD_LAYOUT = {
   imageRadius: 10,
   padLeft: 12,
   imageTop: 11.68,
-  badgeOffsetLeft: 9.11,
-  badgeOffsetTop: 9.76,
+  imageBottom: 13.12,
+  imageToContentGap: 12.73,
+  badgeOffsetLeft: 9.12,
+  badgeOffsetTop: 9.65,
   badgeHeight: 20,
   badgeWidth: 59.196,
   badgeRadius: 3,
   badgeBg: 'rgba(254,82,0,0.83)',
   badgeBorder: 'rgba(254,82,0,0.13)',
-  /** Content column — Figma left 156.72px → 134.72 from card */
-  contentLeft: 134.72,
   contentWidth: 247.95,
-  /** Store icon — Figma left 156.75px → 134.75 from card */
-  storeIconLeft: 134.75,
+  /** Extra breathing room between content rows inside image band */
+  contentRowGap: 3,
   storeIconWidth: 12,
   storeIconHeight: 10,
-  /** Store name — Figma top 577.2, left 172 → 18.14 / 150 from card */
-  storeRowTop: 18.14,
-  storeNameLeft: 150,
-  storeNameWidth: 180,
+  storeIconGap: 3.25,
   storeNameSize: 12,
   storeNameLineHeight: 12,
   storeNameColor: '#141414',
-  /** Product title — top 594.52 → 35.46 */
-  titleTop: 35.46,
   titleWidth: 210,
   titleSize: 16,
   titleColor: '#070606',
   titleLineHeight: 16,
-  /** Description — top 616.65 → 57.59 */
-  descTop: 57.59,
   descWidth: 247.95,
   descSize: 12,
   descColor: '#070606',
   descLineHeight: 20,
-  /** Price — top 639.06 → 80 */
-  priceTop: 80,
-  priceWidth: 47,
   priceSize: 16,
   priceLineHeight: 20,
-  /** Strikethrough — top 641.79, left 205.83 → 82.73 / 183.83 */
-  strikeTop: 82.73,
-  strikeLeft: 183.83,
-  strikeWidth: 40.58,
   strikeSize: 12,
   strikeLineHeight: 12,
   strikeColor: '#808080',
+  strikeGap: 8,
   heartRight: 10.7,
   heartTop: 11.68,
   heartWidth: 24,
   heartHeight: 20,
-  coinSize: 15,
+  /** Figma 731:1361–1363 — coin + value on price row (right side) */
+  pointsCoinWidth: 11.16,
+  pointsCoinHeight: 11.69,
+  pointsCoinTextGap: 3.18,
   pointsSize: 16,
-  pointsRight: 22.92,
-  pointsBottom: 16.24,
+  pointsLineHeight: 16,
+  bottomRowMinHeight: 20,
   cardGap: 10,
 } as const;
 

@@ -1,11 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  FlatList,
   Image,
+  ScrollView,
   StatusBar,
   StyleSheet,
   View,
-  type ListRenderItem,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
@@ -14,22 +13,24 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
-  createShopProductCardGridRenderer,
-  shopProductCardGridColumnStyle,
-  shopProductCardGridKeyExtractor,
   ShopProductCard,
+  SHOP_PRODUCT_CARD_LAYOUT,
   type ShopProductCardData,
 } from '@/components/product';
+import {
+  TrendingProductCard,
+  TRENDING_PRODUCT_IMAGES,
+} from '@/components/trending-product';
 import { FyngoSearchBar } from '@/components/search';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import type { HomeStackParamList } from '@/navigation/types';
-import { FIGMA_COLORS } from '@/theme/figmaTheme';
-import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 
+import { HomeFilterChip } from '../homeFigmaUi';
 import {
   ShopDetailActionRow,
   ShopDetailCarouselDots,
-  ShopDetailFilterRow,
+  ShopDetailFlashSaleCarousel,
   ShopDetailHeroHeader,
   ShopDetailProductsHeader,
   ShopDetailRewardsBanner,
@@ -40,13 +41,24 @@ import {
   filterShopProducts,
   getShopDetailStore,
   SHOP_DETAIL_FILTERS,
+  SHOP_DETAIL_FLASH_SALE_AFTER_INDEX,
+  SHOP_DETAIL_FLASH_SALE_BANNERS,
   SHOP_DETAIL_LAYOUT,
   SHOP_DETAIL_PRODUCTS,
+  toShopDetailListCard,
   type ShopDetailFilter,
 } from '../shopDetailScreenAssets';
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList, 'ShopDetail'>;
 type DetailRoute = RouteProp<HomeStackParamList, 'ShopDetail'>;
+
+function chunkProducts<T>(items: T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    rows.push(items.slice(i, i + size));
+  }
+  return rows;
+}
 
 export default function ShopDetailScreen() {
   const navigation = useNavigation<NavProp>();
@@ -71,6 +83,15 @@ export default function ShopDetailScreen() {
     [searchQuery, activeFilter],
   );
 
+  const beforeFlashSale = useMemo(
+    () => visibleProducts.slice(0, SHOP_DETAIL_FLASH_SALE_AFTER_INDEX),
+    [visibleProducts],
+  );
+  const afterFlashSale = useMemo(
+    () => visibleProducts.slice(SHOP_DETAIL_FLASH_SALE_AFTER_INDEX),
+    [visibleProducts],
+  );
+
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
       navigation.goBack();
@@ -82,12 +103,11 @@ export default function ShopDetailScreen() {
       StyleSheet.create({
         root: {
           flex: 1,
-          backgroundColor: FIGMA_COLORS.screenBg,
+          backgroundColor: '#ffffff',
         },
-        topToMiddleBg: {
-          position: 'absolute',
-          top: u(layout.heroHeight - 40),
-          left: 0,
+        bgLayer: {
+          ...StyleSheet.absoluteFillObject,
+          backgroundColor: '#ffffff',
         },
         hero: {
           width: screenWidth,
@@ -104,23 +124,89 @@ export default function ShopDetailScreen() {
           backgroundColor: '#ffffff',
           borderTopLeftRadius: u(layout.productsSheetRadius),
           borderTopRightRadius: u(layout.productsSheetRadius),
-          marginTop: u(-20),
+          marginTop: u(layout.productsSheetMarginTop),
           paddingBottom: insets.bottom + u(32),
-          overflow: 'hidden',
         },
-        listContent: {
-          paddingHorizontal: u(layout.gridPadX - layout.contentPadX + layout.contentPadX),
+        filterRow: {
+          flexDirection: 'row',
+          flexWrap: 'nowrap',
+          paddingHorizontal: u(layout.contentPadX),
+          marginTop: u(layout.filterMarginTop),
+        },
+        gridWrap: {
+          paddingHorizontal: u(layout.gridPadX),
+          marginTop: u(layout.gridMarginTop),
+        },
+        gridRow: {
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          marginBottom: u(layout.rowGap),
         },
         listItem: {
-          marginBottom: u(layout.rowGap),
+          alignItems: 'center',
         },
       }),
     [insets.bottom, layout, screenWidth, u],
   );
 
-  const listHeader = useMemo(
-    () => (
-      <View>
+  const [favorites, setFavorites] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(
+      SHOP_DETAIL_PRODUCTS.map((p) => [p.id, Boolean(p.favorited)]),
+    ),
+  );
+
+  const toggleListFavorite = useCallback((id: string) => {
+    setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
+
+  const renderGridRows = useCallback(
+    (items: ShopProductCardData[]) => {
+      if (viewMode === 'list') {
+        return items.map((item) => {
+          const listItem = toShopDetailListCard(
+            { ...item, favorited: favorites[item.id] ?? item.favorited },
+            store.name,
+          );
+          return (
+            <View key={item.id} style={styles.listItem}>
+              <TrendingProductCard
+                u={u}
+                coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
+                {...listItem}
+                onToggleFavorite={() => toggleListFavorite(item.id)}
+              />
+            </View>
+          );
+        });
+      }
+
+      return chunkProducts(items, 2).map((row, rowIndex) => (
+        <View key={`row-${rowIndex}`} style={styles.gridRow}>
+          {row.map((item) => (
+            <ShopProductCard key={item.id} sx={sx} {...item} />
+          ))}
+          {row.length === 1 ? (
+            <View style={{ width: u(SHOP_PRODUCT_CARD_LAYOUT.width) }} />
+          ) : null}
+        </View>
+      ));
+    },
+    [favorites, store.name, styles.gridRow, styles.listItem, sx, toggleListFavorite, u, viewMode],
+  );
+
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+
+      <View style={styles.bgLayer} pointerEvents="none">
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: insets.bottom + u(16) }}
+      >
         <View>
           <Image
             source={store.heroImage}
@@ -142,15 +228,8 @@ export default function ShopDetailScreen() {
           <ShopDetailCarouselDots u={u} />
         </View>
 
-        <TopToMiddleBg
-          width={screenWidth}
-          height={u(640)}
-          style={styles.topToMiddleBg}
-          pointerEvents="none"
-        />
-
         <ShopDetailStoreInfo u={u} store={store} />
-        <ShopDetailStatsRow u={u} store={store} />
+        <ShopDetailStatsRow u={u} store={store} screenWidth={screenWidth} />
         <ShopDetailActionRow u={u} />
         <ShopDetailRewardsBanner u={u} />
 
@@ -161,92 +240,46 @@ export default function ShopDetailScreen() {
             onToggleViewMode={setViewMode}
           />
 
-          <View style={{ paddingHorizontal: u(layout.contentPadX), marginTop: u(layout.searchTopGap) }}>
+          <View style={{ paddingHorizontal: u(layout.contentPadX), marginTop: u(layout.searchMarginTop) }}>
             <FyngoSearchBar
               u={u}
               width={layout.contentWidth}
+              marginBottom={layout.searchMarginBottom}
               placeholder="search products..."
               value={searchQuery}
               onChangeText={setSearchQuery}
-              style={{ borderColor: layout.searchBorderColor, borderRadius: u(layout.searchRadius) }}
             />
           </View>
 
-          <ShopDetailFilterRow
-            u={u}
-            filters={SHOP_DETAIL_FILTERS}
-            selected={activeFilter}
-            onSelect={(value) => setActiveFilter(value as ShopDetailFilter)}
-          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {SHOP_DETAIL_FILTERS.map((label) => (
+              <HomeFilterChip
+                key={label}
+                sx={sx}
+                label={label}
+                selected={label === activeFilter}
+                onPress={() => setActiveFilter(label)}
+              />
+            ))}
+          </ScrollView>
+
+          <View style={styles.gridWrap}>
+            {renderGridRows(beforeFlashSale)}
+          </View>
+
+          {visibleProducts.length > 0 ? (
+            <ShopDetailFlashSaleCarousel u={u} banners={SHOP_DETAIL_FLASH_SALE_BANNERS} />
+          ) : null}
+
+          {afterFlashSale.length > 0 ? (
+            <View style={styles.gridWrap}>{renderGridRows(afterFlashSale)}</View>
+          ) : null}
         </View>
-      </View>
-    ),
-    [
-      activeFilter,
-      favorited,
-      handleBack,
-      insets.top,
-      layout,
-      screenWidth,
-      searchQuery,
-      store,
-      styles,
-      u,
-      viewMode,
-    ],
-  );
-
-  const renderGridItem: ListRenderItem<ShopProductCardData> = useCallback(
-    createShopProductCardGridRenderer(sx, {}),
-    [sx],
-  );
-
-  const renderListItem: ListRenderItem<ShopProductCardData> = useCallback(
-    ({ item }) => (
-      <View style={{ paddingHorizontal: u(layout.contentPadX), marginBottom: u(layout.rowGap) }}>
-        <ShopProductCard sx={sx} {...item} />
-      </View>
-    ),
-    [layout.contentPadX, layout.rowGap, sx, u],
-  );
-
-  const columnWrapperStyle = useMemo(
-    () => [
-      shopProductCardGridColumnStyle(u, layout.rowGap),
-      { paddingHorizontal: u(layout.gridPadX) },
-    ],
-    [layout.gridPadX, layout.rowGap, u],
-  );
-
-  return (
-    <View style={styles.root}>
-      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
-
-      {viewMode === 'grid' ? (
-        <FlatList
-          data={visibleProducts}
-          key="grid"
-          numColumns={2}
-          renderItem={renderGridItem}
-          keyExtractor={shopProductCardGridKeyExtractor}
-          ListHeaderComponent={listHeader}
-          columnWrapperStyle={columnWrapperStyle}
-          contentContainerStyle={{ paddingBottom: insets.bottom + u(24) }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        />
-      ) : (
-        <FlatList
-          data={visibleProducts}
-          key="list"
-          renderItem={renderListItem}
-          keyExtractor={shopProductCardGridKeyExtractor}
-          ListHeaderComponent={listHeader}
-          contentContainerStyle={{ paddingBottom: insets.bottom + u(24) }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        />
-      )}
+      </ScrollView>
     </View>
   );
 }

@@ -1,0 +1,92 @@
+import type { ImageSourcePropType } from 'react-native';
+
+import TimeClockIcon from '@/assets/icons/home scree/icon-time-clock.svg';
+
+/** Figma nearby store cards — 800:2500, 848:2728, 710:1223. */
+export const HOME_STORE_CARD_LAYOUT = {
+  width: 385,
+  height: 95,
+  radius: 15,
+  borderColor: '#ffe6d5',
+  background: '#fefefe',
+  imageSize: 70,
+  imageRadius: 12,
+  imageBorderColor: '#f3f3f3',
+  padLeft: 10.55,
+  imageToContentGap: 10.03,
+  nameSize: 16,
+  nameColor: '#1c1c1c',
+  badgeHeight: 25,
+  badgeRadius: 3,
+  badgeGap: 5.18,
+  openBadgeWidth: 58,
+  openBadgeBg: '#d8f2e3',
+  openTextColor: '#04c129',
+  closedBadgeWidth: 58,
+  closedBadgeBg: 'rgba(255,164,173,0.2)',
+  closedTextColor: '#333333',
+  promoBadgeWidth: 83,
+  promoBadgeBg: '#fef1e7',
+  promoTextColor: '#63270b',
+  promoIconWidth: 11,
+  promoIconHeight: 9,
+  badgeTextSize: 10,
+  statusDotSize: 6,
+  metaTextSize: 12,
+  metaTextColor: '#999999',
+  metaDotSize: 4.317,
+  statsPanelWidth: 133.21,
+  statsDividerColor: '#eeeeee',
+  gasPanelWidth: 124.888,
+  gasPanelHeight: 80.628,
+  gasPanelRadius: 9,
+  gasPanelBg: 'rgba(255,246,239,0.8)',
+  gasLabelColor: '#63270b',
+  gasLabelSize: 10,
+  gasPriceMainSize: 28,
+  gasPriceCentsSize: 16,
+  gasPriceColor: '#202020',
+  gasUnitSize: 10,
+  gasLinkSize: 11,
+  gasLinkColor: '#fe5200',
+  timeIconSize: 11,
+  /** Image vertical inset inside 95px card: (95 - 70) / 2 */
+  imageTop: 12.5,
+  /** Cards 1 & 2 — name offset from card top */
+  nameTop: 14.32,
+  nameToBadgesGap: 9,
+  metaBelowBadgesGap: 8,
+  contentGap: 10.03,
+  gasPanelMarginRight: 8.32,
+  /** Card 3 only — name flush with image top, tighter stack to avoid overlap */
+  gasNameTop: 12.5,
+  gasNameToBadgesGap: 7,
+  gasMetaBelowBadgesGap: 6,
+} as const;
+
+export const HOME_STORE_CARD_SHADOW = {
+  shadowColor: '#22183F',
+  shadowOffset: { width: 0, height: 25 } as const,
+  shadowOpacity: 0.06,
+  shadowRadius: 40,
+  elevation: 4,
+} as const;
+
+export const HOME_STORE_CARD_ICONS = {
+  timeClock: TimeClockIcon,
+} as const;
+
+export type HomeStoreCardVariant = 'retail-time' | 'retail-inline' | 'gas-station';
+
+export type HomeStoreCardData = {
+  id: string;
+  name: string;
+  image: ImageSourcePropType;
+  promo: string;
+  status: 'Open' | 'Closed';
+  rating: string;
+  distance: string;
+  variant: HomeStoreCardVariant;
+  eta?: string;
+  gasPrice?: string;
+};

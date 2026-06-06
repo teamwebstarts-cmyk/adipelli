@@ -25,8 +25,10 @@ export default function MainTabNavigator() {
         options={({ route }) => {
           const routeName = getFocusedRouteNameFromRoute(route) ?? 'Home';
           const hideTabBar =
+            routeName === 'Search' ||
             routeName === 'SelectOnMap' ||
             routeName === 'SelectLocationMap' ||
+            routeName === 'ShopDetail' ||
             routeName === 'TopDealsDetail';
           return {
             tabBarLabel: 'Home',

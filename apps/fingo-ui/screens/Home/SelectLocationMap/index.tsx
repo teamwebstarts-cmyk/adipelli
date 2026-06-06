@@ -51,9 +51,10 @@ export default function SelectLocationMapScreen() {
         status={item.status}
         promo={item.promo}
         price={item.price}
+        onPress={() => navigation.navigate('ShopDetail', { storeId: item.id })}
       />
     ),
-    [u],
+    [navigation, u],
   );
 
   const keyExtractor = useCallback((item: (typeof VIEW_ON_MAP_STORES)[number]) => item.id, []);

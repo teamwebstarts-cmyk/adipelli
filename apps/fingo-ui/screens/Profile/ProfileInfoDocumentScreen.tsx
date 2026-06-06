@@ -311,7 +311,7 @@ export function ProfileInfoDocumentScreen({ config }: Props) {
       >
         <View style={styles.headerBlock}>
           <SettingsBackButton u={u} onPress={handleBack} />
-          <Text style={[styles.title, { marginTop: u(23.74) }]}>{config.screenTitle}</Text>
+          <Text style={styles.title}>{config.screenTitle}</Text>
           <Text style={styles.subtitle}>{config.subtitle}</Text>
         </View>
 

@@ -10,6 +10,8 @@ import IconConditions from '@/assets/icons/prodcut details icons/Group 117127802
 import BulletDotIcon from '@/assets/icons/prodcut details icons/Ellipse 2365.svg';
 import ListCheckIcon from '@/assets/icons/prodcut details icons/icon-list-check.svg';
 import BadgeOffIcon from '@/assets/icons/prodcut details icons/Group-2.svg';
+import HeroBackBgIcon from '@/assets/icons/prodcut details icons/hero-back-bg.svg';
+import HeroBackArrowIcon from '@/assets/icons/prodcut details icons/Vector.svg';
 import ChallengeStepActiveRing from '@/assets/icons/prodcut details icons/Ellipse 2351.svg';
 import ChallengeStepInactiveRing from '@/assets/icons/prodcut details icons/Ellipse 2351-1.svg';
 
@@ -22,11 +24,8 @@ export const PRODUCT_DETAIL_LAYOUT = {
   heroOverlayHeight: 239.764,
   headerButtonSize: 35,
   headerButtonRadius: 10,
-  /** Matches shared overlay screens (Scan, Auth) — Figma y 68.65 from frame top. */
-  headerTop: 68.65,
-  headerSide: 22.11,
-  fullWidthDividerHeight: 1,
-  fullWidthDividerLeft: -0.26,
+  headerTop: 39,
+  headerSide: 21.21,
   bodyTopPad: 21.63,
   badgeHeight: 22,
   badgeOffWidth: 72.512,
@@ -59,12 +58,9 @@ export const PRODUCT_DETAIL_LAYOUT = {
   sectionTitleGap: 7.23,
   sectionListTextLeft: 16.2,
   sectionListTextLeftWithChecks: 17.55,
-  sectionCheckWidth: 11,
-  sectionCheckHeight: 8,
+  sectionCheckWidth: 10.094,
+  sectionCheckHeight: 7.895,
   sectionCheckMarginTop: 8.55,
-  sectionBulletSize: 6.162,
-  sectionBulletGap: 9,
-  infoLineHeight: 26,
   sectionDividerColor: '#eeeeee',
   challengeGradient: ['#341cc2', '#fe5200'] as const,
 } as const;
@@ -83,6 +79,8 @@ export const PRODUCT_DETAIL_ICONS = {
   bullet: BulletDotIcon,
   listCheck: ListCheckIcon,
   badgeOff: BadgeOffIcon,
+  heroBackBg: HeroBackBgIcon,
+  heroBackArrow: HeroBackArrowIcon,
   challengeStepActiveRing: ChallengeStepActiveRing,
   challengeStepInactiveRing: ChallengeStepInactiveRing,
   heart: HOME_ICONS.heart,

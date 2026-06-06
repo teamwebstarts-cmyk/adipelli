@@ -8,11 +8,11 @@
 export {
   ProductDetailBadges,
   ProductDetailChallengeCard,
-  ProductDetailFullWidthDivider,
   ProductDetailHeroHeader,
   ProductDetailPointsProgress,
   ProductDetailRedemptionInfo,
   ProductDetailSection,
+  ListCrossIcon,
 } from './productDetailUi';
 
 export {

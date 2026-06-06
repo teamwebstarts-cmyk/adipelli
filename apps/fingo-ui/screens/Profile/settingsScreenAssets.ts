@@ -106,7 +106,7 @@ export const SETTINGS_CARD_SHADOW = {
 /** Figma 559:2630 / 559:2642 / 559:2654 — per-card glyph size inside the shared slot. */
 export const SETTINGS_QUICK_ICON_SIZES = {
   favorites: { width: 40.56, height: 46.56 },
-  wallet: { width: 26.56, height: 26.56},
+  wallet: { width: 26.56, height: 26.56 },
   invite: { width: 26.56, height: 26.56 },
 } as const;
 

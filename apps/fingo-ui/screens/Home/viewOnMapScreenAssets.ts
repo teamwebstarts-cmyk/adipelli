@@ -125,6 +125,16 @@ export const VIEW_ON_MAP_LAYOUT = {
 
 export const VIEW_ON_MAP_STORES = [
   {
+    id: 'zenvista-1',
+    name: 'Zenvista Store',
+    image: require('../../assets/images/home screen images/store-zenvista-new.png'),
+    rating: '4.5',
+    distance: '58.0 mi',
+    status: 'Open',
+    promo: 'Free Coffee',
+    price: '2.00',
+  },
+  {
     id: 'texaco-1',
     name: 'Texaco Gas Station',
     image: VIEW_ON_MAP_ASSETS.storeTexaco,

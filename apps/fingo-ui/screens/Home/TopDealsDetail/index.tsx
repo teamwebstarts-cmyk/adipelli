@@ -19,7 +19,6 @@ import {
   PRODUCT_DETAIL_LAYOUT,
   ProductDetailBadges,
   ProductDetailChallengeCard,
-  ProductDetailFullWidthDivider,
   ProductDetailHeroHeader,
   ProductDetailPointsProgress,
   ProductDetailRedemptionInfo,
@@ -139,7 +138,6 @@ export default function TopDealsDetailScreen() {
           <Text style={styles.title}>{deal.shortTitle}</Text>
 
           <ProductDetailPointsProgress u={u} deal={deal} />
-          <ProductDetailFullWidthDivider u={u} screenWidth={screenWidth} />
           <ProductDetailRedemptionInfo u={u} deal={deal} />
           <ProductDetailChallengeCard u={u} deal={deal} />
 

@@ -25,3 +25,16 @@ export {
   PRODUCT_CARD_SHADOW,
   type ProductCardData,
 } from './productCardAssets';
+export { ShopProductCard } from './ShopProductCard';
+export type { ShopProductCardProps } from './ShopProductCard';
+export {
+  createShopProductCardGridRenderer,
+  shopProductCardGridColumnStyle,
+  shopProductCardGridKeyExtractor,
+} from './shopProductCardGrid';
+export type { ShopProductCardGridHandlers } from './shopProductCardGrid';
+export {
+  SHOP_PRODUCT_CARD_LAYOUT,
+  SHOP_PRODUCT_CARD_SHADOW,
+  type ShopProductCardData,
+} from './shopProductCardAssets';

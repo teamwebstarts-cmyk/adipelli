@@ -51,7 +51,7 @@ export function ViewOnMapLocationPill({
       />
       <Text
         numberOfLines={1}
-        ellipsizeMode="tail"
+        ellipsizeMode="clip"
         style={{
           flex: 1,
           marginLeft: u(pill.textLeft - pill.iconLeft - pill.iconWidth),
@@ -78,6 +78,7 @@ export function ViewOnMapStoreCard({
   promo = 'Free Coffee',
   price = '2.00',
   onViewFuelPrices,
+  onPress,
 }: ScaleProps & {
   name: string;
   image: ImageSourcePropType;
@@ -87,6 +88,7 @@ export function ViewOnMapStoreCard({
   promo?: string;
   price?: string;
   onViewFuelPrices?: () => void;
+  onPress?: () => void;
 }) {
   const c = VIEW_ON_MAP_CARD;
   const Star = VIEW_ON_MAP_ICONS.star;
@@ -99,7 +101,7 @@ export function ViewOnMapStoreCard({
 
   const [whole, cents = '00'] = price.split('.');
 
-  return (
+  const cardBody = (
     <View
       style={[
         styles.card,
@@ -141,7 +143,7 @@ export function ViewOnMapStoreCard({
           textTransform: 'capitalize',
         }}
         numberOfLines={1}
-        ellipsizeMode="tail"
+        ellipsizeMode="clip"
       >
         {name}
       </Text>
@@ -351,6 +353,21 @@ export function ViewOnMapStoreCard({
       </View>
     </View>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${name}`}
+        style={({ pressed }) => ({ opacity: pressed ? 0.96 : 1 })}
+      >
+        {cardBody}
+      </Pressable>
+    );
+  }
+
+  return cardBody;
 }
 
 const styles = StyleSheet.create({

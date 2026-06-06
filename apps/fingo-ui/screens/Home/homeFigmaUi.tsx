@@ -16,6 +16,11 @@ import { FIGMA_COLORS } from '../../theme/figmaTheme';
 import { FIGMA_FONT } from '../../theme/fonts';
 import { u } from '../../utils/figmaScale';
 import { HOME_ICONS } from './homeScreenAssets';
+import {
+  HOME_STORE_CARD_LAYOUT as CARD,
+  HOME_STORE_CARD_SHADOW,
+  type HomeStoreCardData,
+} from './homeStoreCardAssets';
 
 export const HOME_CARD_SHADOW = {
   shadowColor: '#22183F',
@@ -167,370 +172,478 @@ export function HomeFilterChip({
   );
 }
 
-export function HomeStoreCard({
+function StoreMetaRow({
   sx,
-  name,
-  address,
-  types,
-  image,
-  promo,
-  gasPrice,
+  rating,
+  distance,
 }: {
   sx: number;
-  name: string;
-  address: string;
-  types: readonly string[];
-  image: ImageSourcePropType;
-  promo: string;
-  gasPrice: string | null;
+  rating: string;
+  distance: string;
 }) {
-  const CoffeeIcon = HOME_ICONS.coffee;
+  const StarIcon = HOME_ICONS.starNew;
+  const PinIcon = HOME_ICONS.pinNew;
   const DotIcon = HOME_ICONS.dotSeparator;
-  const GasIcon = HOME_ICONS.gasPump;
 
   return (
-    <View style={[styles.storeWrap, { width: u(385, sx), marginBottom: u(16, sx) }]}>
-      <View
-        style={[
-          styles.storePromo,
-          {
-            height: u(53.35, sx),
-            borderTopLeftRadius: u(15, sx),
-            borderTopRightRadius: u(15, sx),
-            position: 'relative',
-          },
-        ]}
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <StarIcon width={u(10, sx)} height={u(10, sx)} />
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(CARD.metaTextSize, sx),
+          color: CARD.metaTextColor,
+          marginLeft: u(4, sx),
+        }}
       >
+        {rating}
+      </Text>
+      <DotIcon
+        width={u(CARD.metaDotSize, sx)}
+        height={u(CARD.metaDotSize, sx)}
+        style={{ marginHorizontal: u(6, sx) }}
+      />
+      <PinIcon width={u(8, sx)} height={u(10, sx)} />
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(CARD.metaTextSize, sx),
+          color: CARD.metaTextColor,
+          marginLeft: u(4, sx),
+        }}
+      >
+        {distance}
+      </Text>
+    </View>
+  );
+}
+
+function StoreStatusBadge({
+  sx,
+  status,
+}: {
+  sx: number;
+  status: 'Open' | 'Closed';
+}) {
+  const GreenDotIcon = HOME_ICONS.greenDot;
+  const isOpen = status === 'Open';
+
+  return (
+    <View
+      style={{
+        width: u(isOpen ? CARD.openBadgeWidth : CARD.closedBadgeWidth, sx),
+        height: u(CARD.badgeHeight, sx),
+        borderRadius: u(CARD.badgeRadius, sx),
+        backgroundColor: isOpen ? CARD.openBadgeBg : CARD.closedBadgeBg,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {isOpen ? (
+        <GreenDotIcon
+          width={u(CARD.statusDotSize, sx)}
+          height={u(CARD.statusDotSize, sx)}
+          style={{ marginRight: u(4, sx) }}
+        />
+      ) : (
         <View
           style={{
-            position: 'absolute',
-            top: u(5.73, sx),
-            left: 0,
-            right: 0,
-            height: u(15.64, sx),
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'center',
+            width: u(CARD.statusDotSize, sx),
+            height: u(CARD.statusDotSize, sx),
+            borderRadius: u(CARD.statusDotSize / 2, sx),
+            backgroundColor: '#ffa4ad',
+            marginRight: u(4, sx),
+          }}
+        />
+      )}
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(CARD.badgeTextSize, sx),
+          color: isOpen ? CARD.openTextColor : CARD.closedTextColor,
+          textTransform: 'capitalize',
+        }}
+      >
+        {status}
+      </Text>
+    </View>
+  );
+}
+
+function StorePromoBadge({ sx, promo }: { sx: number; promo: string }) {
+  const CoffeeIcon = HOME_ICONS.coffeePromo;
+
+  return (
+    <View
+      style={{
+        width: u(CARD.promoBadgeWidth, sx),
+        height: u(CARD.badgeHeight, sx),
+        borderRadius: u(CARD.badgeRadius, sx),
+        backgroundColor: CARD.promoBadgeBg,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: u(CARD.badgeGap, sx),
+      }}
+    >
+      <CoffeeIcon
+        width={u(CARD.promoIconWidth, sx)}
+        height={u(CARD.promoIconHeight, sx)}
+        style={{ marginRight: u(4, sx) }}
+      />
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(CARD.badgeTextSize, sx),
+          color: CARD.promoTextColor,
+          textTransform: 'capitalize',
+        }}
+      >
+        {promo}
+      </Text>
+    </View>
+  );
+}
+
+function StoreTimeStatsPanel({
+  sx,
+  rating,
+  distance,
+  eta,
+}: {
+  sx: number;
+  rating: string;
+  distance: string;
+  eta: string;
+}) {
+  const StarIcon = HOME_ICONS.starNew;
+  const PinIcon = HOME_ICONS.pinNew;
+  const TimeIcon = HOME_ICONS.timeClock;
+
+  return (
+    <View
+      style={{
+        width: u(CARD.statsPanelWidth, sx),
+        alignSelf: 'stretch',
+        borderLeftWidth: 1,
+        borderLeftColor: CARD.statsDividerColor,
+      }}
+    >
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <StarIcon width={u(10, sx)} height={u(10, sx)} />
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.medium,
+            fontSize: u(CARD.metaTextSize, sx),
+            color: CARD.metaTextColor,
+            marginLeft: u(4, sx),
           }}
         >
-          <CoffeeIcon width={u(15, sx)} height={u(13, sx)} />
-          <Text
-            style={[
-              styles.storePromoText,
-              {
-                fontSize: u(14, sx),
-                fontFamily: FIGMA_FONT.medium,
-                letterSpacing: u(1.4, sx),
-                marginLeft: u(7.67, sx),
-                lineHeight: u(15.64, sx),
-                height: u(15.64, sx),
-              },
-            ]}
-          >
-            {promo}
-          </Text>
-        </View>
-      </View>
-      <View
-        style={[
-          styles.storeBody,
-          HOME_CARD_SHADOW,
-          {
-            height: u(95, sx),
-            borderRadius: u(15, sx),
-            marginTop: u(-26.67, sx),
-            paddingVertical: 0,
-            paddingHorizontal: 0,
-          },
-        ]}
-      >
-        <Image
-          source={image}
+          {rating}
+        </Text>
+        <View
           style={{
-            width: u(70, sx),
-            height: u(70, sx),
-            borderRadius: u(15, sx),
-            borderWidth: 1,
-            borderColor: '#ffe6d5',
-            marginLeft: u(14.69, sx),
-            marginTop: u(13.32, sx),
-            marginBottom: u(11.68, sx),
+            width: 1,
+            height: u(14, sx),
+            backgroundColor: CARD.statsDividerColor,
+            marginHorizontal: u(10, sx),
           }}
-          resizeMode="cover"
-          accessibilityLabel={name}
         />
-        <View style={[styles.storeInfo, { marginLeft: u(12, sx), flex: 1, justifyContent: 'center', height: '100%' }]}>
-          <Text
-            style={[
-              styles.storeName,
-              {
-                fontSize: u(16, sx),
-                lineHeight: u(20, sx),
-              },
-            ]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {name}
-          </Text>
-          <Text
-            style={[
-              styles.storeAddress,
-              {
-                fontSize: u(12, sx),
-                lineHeight: u(15, sx),
-                marginTop: u(2, sx),
-              },
-            ]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {address}
-          </Text>
-          <View style={[styles.storeTypesRow, { marginTop: u(4, sx) }]}>
-            {types.map((type, index) => (
-              <React.Fragment key={type}>
-                {index > 0 ? (
-                  <DotIcon width={u(3.332, sx)} height={u(3.332, sx)} style={{ marginHorizontal: u(6, sx) }} />
-                ) : null}
-                <Text
-                  style={[
-                    styles.storeType,
-                    {
-                      fontSize: u(10, sx),
-                      lineHeight: u(12, sx),
-                    },
-                  ]}
-                >
-                  {type}
-                </Text>
-              </React.Fragment>
-            ))}
-          </View>
-        </View>
-        {gasPrice ? (
-          <View
-            style={[
-              styles.gasPriceCol,
-              {
-                borderLeftWidth: 1,
-                borderLeftColor: '#ffe6d5',
-                minWidth: u(80, sx),
-                alignSelf: 'stretch',
-                alignItems: 'center',
-                justifyContent: 'center',
-              },
-            ]}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', height: u(32, sx), overflow: 'visible' }}>
-              <Text style={{ fontSize: u(14, sx), fontFamily: FIGMA_FONT.semibold, color: '#1c1c1c', marginTop: u(2, sx), marginRight: u(4, sx) }}>$</Text>
-              <Text
-                style={[
-                  styles.gasPriceValue,
-                  {
-                    fontSize: u(32, sx),
-                    fontFamily: FIGMA_FONT.dsDigital,
-                    color: '#1c1c1c',
-                    lineHeight: u(35, sx),
-                  },
-                ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                {gasPrice}
-              </Text>
-            </View>
-            <View style={[styles.gasPriceLabelRow, { marginTop: u(4, sx) }]}>
-              <GasIcon width={u(6, sx)} height={u(6, sx)} />
-              <Text style={[styles.gasPriceLabel, { fontSize: u(7.5, sx), marginLeft: u(3, sx), color: '#888888', fontFamily: FIGMA_FONT.semibold }]}>GAS PRICE</Text>
-            </View>
-            <Text style={{ fontSize: u(8, sx), color: '#999999', fontFamily: FIGMA_FONT.medium, marginTop: u(1, sx) }}>2 min ago</Text>
-          </View>
-        ) : null}
+        <PinIcon width={u(8, sx)} height={u(10, sx)} />
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.medium,
+            fontSize: u(CARD.metaTextSize, sx),
+            color: CARD.metaTextColor,
+            marginLeft: u(4, sx),
+          }}
+        >
+          {distance}
+        </Text>
+      </View>
+      <View style={{ height: 1, backgroundColor: CARD.statsDividerColor }} />
+      <View
+        style={{
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <TimeIcon width={u(CARD.timeIconSize, sx)} height={u(CARD.timeIconSize, sx)} />
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.medium,
+            fontSize: u(CARD.metaTextSize, sx),
+            color: CARD.metaTextColor,
+            marginLeft: u(4, sx),
+          }}
+        >
+          {eta}
+        </Text>
       </View>
     </View>
   );
 }
 
-export function Group1171277972({
+function StoreGasPricePanel({ sx, gasPrice }: { sx: number; gasPrice: string }) {
+  const ChevronIcon = HOME_ICONS.chevronRight;
+  const [whole, cents = '00'] = gasPrice.split('.');
+
+  return (
+    <View
+      style={{
+        width: u(CARD.gasPanelWidth, sx),
+        height: u(CARD.gasPanelHeight, sx),
+        borderRadius: u(CARD.gasPanelRadius, sx),
+        backgroundColor: CARD.gasPanelBg,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: u(CARD.gasPanelMarginRight, sx),
+        paddingHorizontal: u(6, sx),
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(CARD.gasLabelSize, sx),
+          color: CARD.gasLabelColor,
+          textTransform: 'uppercase',
+          alignSelf: 'flex-start',
+        }}
+      >
+        Current Price
+      </Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          marginTop: u(2, sx),
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(14, sx),
+            color: CARD.gasPriceColor,
+            marginBottom: u(4, sx),
+            marginRight: u(1, sx),
+          }}
+        >
+          $
+        </Text>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(CARD.gasPriceMainSize, sx),
+            color: CARD.gasPriceColor,
+            lineHeight: u(35, sx),
+          }}
+          {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+        >
+          {whole}.
+        </Text>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(CARD.gasPriceCentsSize, sx),
+            color: CARD.gasPriceColor,
+            marginBottom: u(2, sx),
+          }}
+          {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+        >
+          {cents}
+        </Text>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(CARD.gasUnitSize, sx),
+            color: '#000000',
+            marginLeft: u(6, sx),
+            marginBottom: u(3, sx),
+            textTransform: 'capitalize',
+          }}
+        >
+          per gallon
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u(4, sx) }}>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.medium,
+            fontSize: u(CARD.gasLinkSize, sx),
+            color: CARD.gasLinkColor,
+            textDecorationLine: 'underline',
+            textTransform: 'capitalize',
+          }}
+        >
+          View Fuel Prices
+        </Text>
+        <ChevronIcon width={u(8, sx)} height={u(8, sx)} style={{ marginLeft: u(2, sx) }} />
+      </View>
+    </View>
+  );
+}
+
+export function HomeStoreCard({
   sx,
   name,
   image,
-  gasPrice,
   promo,
-  rating = "4.8",
-  distance = "0.3 mi",
-  status = "Open",
-  timeAgo = "2 min ago",
-}: {
+  status,
+  rating,
+  distance,
+  variant,
+  eta,
+  gasPrice,
+  marginBottom = 16,
+  onPress,
+}: HomeStoreCardData & {
   sx: number;
-  name: string;
-  image: ImageSourcePropType;
-  gasPrice: string | null;
-  promo: string;
-  rating?: string;
-  distance?: string;
-  status?: string;
-  timeAgo?: string;
+  marginBottom?: number;
+  onPress?: () => void;
 }) {
-  const StarIcon = HOME_ICONS.starNew;
-  const PinIcon = HOME_ICONS.pinNew;
-  const DotIcon = HOME_ICONS.dotSeparator;
-  const GasIcon = HOME_ICONS.gasPump;
-  const CoffeeIcon = HOME_ICONS.coffee;
-  const GreenDotIcon = HOME_ICONS.greenDot;
+  const isGas = variant === 'gas-station';
+  const isInline = variant === 'retail-inline';
+  const contentNameTop = isGas ? CARD.gasNameTop : CARD.nameTop;
+  const badgesGap = isGas ? CARD.gasNameToBadgesGap : CARD.nameToBadgesGap;
 
-  return (
-    <View style={[styles.storeWrap, { width: u(385, sx), marginBottom: u(16, sx) }]}>
-      <View
-        style={[
-          styles.storeBody,
-          HOME_CARD_SHADOW,
-          {
-            minHeight: u(95, sx),
-            borderRadius: u(15, sx),
-            paddingVertical: u(12, sx),
-            paddingHorizontal: u(14, sx),
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: '#ffffff',
-            borderWidth: 1,
-            borderColor: '#ffe6d5',
-          },
-        ]}
-      >
+  const cardBody = (
+    <View
+      style={[
+        styles.storeBody,
+        HOME_STORE_CARD_SHADOW,
+        {
+          height: u(CARD.height, sx),
+          borderRadius: u(CARD.radius, sx),
+          paddingLeft: u(CARD.padLeft, sx),
+          backgroundColor: CARD.background,
+          borderColor: CARD.borderColor,
+          overflow: 'hidden',
+          alignItems: 'stretch',
+        },
+      ]}
+    >
+      <View style={styles.storeImageCol}>
         <Image
           source={image}
           style={{
-            width: u(70, sx),
-            height: u(70, sx),
-            borderRadius: u(15, sx),
+            width: u(CARD.imageSize, sx),
+            height: u(CARD.imageSize, sx),
+            borderRadius: u(CARD.imageRadius, sx),
             borderWidth: 1,
-            borderColor: '#ffe6d5',
+            borderColor: CARD.imageBorderColor,
           }}
           resizeMode="cover"
           accessibilityLabel={name}
         />
+      </View>
 
-        <View style={{ marginLeft: u(12, sx), flex: 1, justifyContent: 'center' }}>
-          {/* Top row: Star and Pin details */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(4, sx) }}>
-            <StarIcon width={u(10, sx)} height={u(10, sx)} />
-            <Text style={{ fontFamily: FIGMA_FONT.medium, fontSize: u(12, sx), color: '#999999', marginLeft: u(4, sx) }}>
-              {rating}
-            </Text>
-            <DotIcon width={u(3, sx)} height={u(3, sx)} style={{ marginHorizontal: u(6, sx) }} />
-            <PinIcon width={u(8, sx)} height={u(10, sx)} />
-            <Text style={{ fontFamily: FIGMA_FONT.medium, fontSize: u(12, sx), color: '#999999', marginLeft: u(4, sx) }}>
-              {distance}
-            </Text>
-          </View>
+      <View
+        style={{
+          flex: 1,
+          marginLeft: u(CARD.contentGap, sx),
+          paddingTop: u(contentNameTop, sx),
+          minWidth: 0,
+          paddingRight: isGas ? u(2, sx) : 0,
+          justifyContent: 'flex-start',
+        }}
+      >
+        <Text
+          style={[
+            styles.storeName,
+            {
+              fontSize: u(CARD.nameSize, sx),
+              lineHeight: u(isGas ? 18 : 20, sx),
+              color: CARD.nameColor,
+            },
+          ]}
+          numberOfLines={1}
+          ellipsizeMode="clip"
+        >
+          {name}
+        </Text>
 
-          {/* Middle: Title */}
-          <Text
-            style={[
-              styles.storeName,
-              {
-                fontSize: u(16, sx),
-                lineHeight: u(20, sx),
-                marginBottom: u(4, sx),
-              },
-            ]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
-          >
-            {name}
-          </Text>
-
-          {/* Bottom row: status chip and coffee promo chip */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(6, sx) }}>
-            {/* Status chip */}
-            <View style={{
+        {isInline ? (
+          <View
+            style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: '#ecffea',
-              borderColor: '#d5ffd3',
-              borderWidth: 1,
-              borderRadius: u(3, sx),
-              paddingHorizontal: u(6, sx),
-              height: u(24, sx),
-            }}>
-              <GreenDotIcon width={u(6, sx)} height={u(6, sx)} style={{ marginRight: u(4, sx) }} />
-              <Text style={{
-                fontFamily: FIGMA_FONT.medium,
-                fontSize: u(12, sx),
-                color: '#04C129',
-                textTransform: 'capitalize',
-              }}>
-                {status}
-              </Text>
+              justifyContent: 'space-between',
+              marginTop: u(badgesGap, sx),
+              paddingRight: u(4, sx),
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
+              <StoreStatusBadge sx={sx} status={status} />
+              {promo ? <StorePromoBadge sx={sx} promo={promo} /> : null}
             </View>
-
-            {/* Coffee chip */}
-            {promo ? (
-              <View style={{
+            <StoreMetaRow sx={sx} rating={rating} distance={distance} />
+          </View>
+        ) : (
+          <>
+            <View
+              style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                backgroundColor: '#ffe8e3',
-                borderColor: '#ffdcd3',
-                borderWidth: 1,
-                borderRadius: u(3, sx),
-                paddingHorizontal: u(6, sx),
-                height: u(24, sx),
-              }}>
-                <CoffeeIcon width={u(12, sx)} height={u(10, sx)} fill="#FF7F26" style={{ marginRight: u(4, sx) }} />
-                <Text style={{
-                  fontFamily: FIGMA_FONT.medium,
-                  fontSize: u(12, sx),
-                  color: '#FF7F26',
-                  textTransform: 'capitalize',
-                }}>
-                  {promo}
-                </Text>
+                marginTop: u(badgesGap, sx),
+              }}
+            >
+              <StoreStatusBadge sx={sx} status={status} />
+              {promo ? <StorePromoBadge sx={sx} promo={promo} /> : null}
+            </View>
+            {isGas ? (
+              <View style={{ marginTop: u(CARD.gasMetaBelowBadgesGap, sx) }}>
+                <StoreMetaRow sx={sx} rating={rating} distance={distance} />
               </View>
             ) : null}
-          </View>
-        </View>
-
-        {/* Gas price column on the right */}
-        {gasPrice ? (
-          <View
-            style={[
-              styles.gasPriceCol,
-              {
-                borderLeftWidth: 1,
-                borderLeftColor: '#ffe6d5',
-                minWidth: u(80, sx),
-                alignSelf: 'stretch',
-                alignItems: 'center',
-                justifyContent: 'center',
-              },
-            ]}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'center', height: u(32, sx), overflow: 'visible' }}>
-              <Text style={{ fontSize: u(14, sx), fontFamily: FIGMA_FONT.semibold, color: '#1c1c1c', marginTop: u(2, sx), marginRight: u(4, sx) }}>$</Text>
-              <Text
-                style={[
-                  styles.gasPriceValue,
-                  {
-                    fontSize: u(32, sx),
-                    fontFamily: FIGMA_FONT.dsDigital,
-                    color: '#1c1c1c',
-                    lineHeight: u(35, sx),
-                  },
-                ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                {gasPrice}
-              </Text>
-            </View>
-            <View style={[styles.gasPriceLabelRow, { marginTop: u(4, sx) }]}>
-              <GasIcon width={u(6, sx)} height={u(6, sx)} />
-              <Text style={[styles.gasPriceLabel, { fontSize: u(7.5, sx), marginLeft: u(3, sx), color: '#888888', fontFamily: FIGMA_FONT.semibold }]}>GAS PRICE</Text>
-            </View>
-            <Text style={{ fontSize: u(8, sx), color: '#999999', fontFamily: FIGMA_FONT.medium, marginTop: u(1, sx) }}>{timeAgo}</Text>
-          </View>
-        ) : null}
+          </>
+        )}
       </View>
+
+      {variant === 'retail-time' && eta ? (
+        <StoreTimeStatsPanel sx={sx} rating={rating} distance={distance} eta={eta} />
+      ) : null}
+
+      {variant === 'gas-station' && gasPrice ? (
+        <View style={styles.storeGasPanelCol}>
+          <StoreGasPricePanel sx={sx} gasPrice={gasPrice} />
+        </View>
+      ) : null}
+    </View>
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${name}`}
+        style={({ pressed }) => [
+          styles.storeWrap,
+          {
+            width: u(CARD.width, sx),
+            marginBottom: u(marginBottom, sx),
+            opacity: pressed ? 0.96 : 1,
+          },
+        ]}
+      >
+        {cardBody}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={[styles.storeWrap, { width: u(CARD.width, sx), marginBottom: u(marginBottom, sx) }]}>
+      {cardBody}
     </View>
   );
 }
@@ -644,13 +757,16 @@ const styles = StyleSheet.create({
   },
   storeBody: {
     flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: '#fefefe',
     borderWidth: 1,
     borderColor: '#ffe6d5',
   },
-  storeInfo: {
+  storeImageCol: {
     justifyContent: 'center',
+  },
+  storeGasPanelCol: {
+    justifyContent: 'center',
+    paddingRight: 0,
   },
   storeName: {
     fontFamily: FIGMA_FONT.semibold,

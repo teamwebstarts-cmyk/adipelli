@@ -45,7 +45,7 @@ export function FyngoEmptyState({
   const bodyText = useMemo(() => {
     if (description) return description;
     const term = query.trim() || 'your search';
-    return `We couldn't find anything\nmatching "${term}"\nTry different keywords`;
+    return `No results matching "${term}"\nTry different keywords`;
   }, [description, query]);
 
   return (
@@ -80,7 +80,7 @@ export function FyngoEmptyState({
           width={u(layout.bottomLineWidth)}
           height={u(layout.bottomLineHeight)}
           style={{
-            marginTop: -u(4), // Pull up the line to connect perfectly with the bottom edge of the mascot
+            marginTop: -u(2),
           }}
         />
       </View>
@@ -94,7 +94,9 @@ export function FyngoEmptyState({
           lineHeight: u(28),
           color: '#000000',
           textAlign: 'center',
+          paddingBottom: u(4),
         }}
+        textBreakStrategy="simple"
       >
         {title}
       </Text>
@@ -109,7 +111,10 @@ export function FyngoEmptyState({
           color: '#000000',
           opacity: 0.7,
           textAlign: 'center',
+          paddingBottom: u(8),
         }}
+        numberOfLines={2}
+        textBreakStrategy="simple"
         {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
       >
         {bodyText}
@@ -124,5 +129,6 @@ const styles = StyleSheet.create({
   },
   mascotWrap: {
     alignItems: 'center',
+    position: 'relative',
   },
 });

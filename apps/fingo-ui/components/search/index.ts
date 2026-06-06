@@ -10,6 +10,7 @@
  */
 
 export { FyngoSearchBar } from './FyngoSearchBar';
+export { SearchSectionTitle } from './SearchSectionTitle';
 export type { FyngoSearchBarProps } from './FyngoSearchBar';
 export {
   SEARCH_BAR_DEFAULT_PLACEHOLDER,

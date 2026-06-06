@@ -35,7 +35,6 @@ import {
   HomeFilterChip,
   HomeSectionHeader,
   HomeStoreCard,
-  Group1171277972,
 } from '../homeFigmaUi';
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList, 'Home'>;
@@ -368,25 +367,10 @@ export default function HomeScreen() {
             <HomeStoreCard
               key={store.id}
               sx={sx}
-              name={store.name}
-              address={store.address}
-              types={store.types}
-              image={store.image}
-              promo={store.promo}
-              gasPrice={store.gasPrice}
+              onPress={() => navigation.navigate('ShopDetail', { storeId: store.id })}
+              {...store}
             />
           ))}
-          <Group1171277972
-            sx={sx}
-            name="Zenvista Store"
-            image={HOME_ASSETS.storeZenvista}
-            promo="Free Coffee"
-            gasPrice="2.00"
-            status="Open"
-            rating="4.8"
-            distance="0.3 mi"
-            timeAgo="2 min ago"
-          />
         </View>
       </ScrollView>
     </View>

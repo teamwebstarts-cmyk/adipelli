@@ -14,6 +14,9 @@ import NotificationBgIcon from '../../assets/images/home screen images/notificat
 import StarNewIcon from '../../assets/icons/home scree/star_new.svg';
 import PinNewIcon from '../../assets/icons/home scree/pin_new.svg';
 import GreenDotIcon from '../../assets/icons/home scree/green_dot.svg';
+import TimeClockIcon from '../../assets/icons/home scree/icon-time-clock.svg';
+import CoffeePromoIcon from '../../assets/icons/home scree/icon-coffee-promo.svg';
+import ChevronRightIcon from '../../assets/icons/home scree/chevron-right-black.svg';
 
 export const HOME_ASSETS = {
   headerBg: require('../../assets/images/home screen images/home screeen top to middle backgoruin image.png'),
@@ -28,6 +31,9 @@ export const HOME_ASSETS = {
   dealYogurt: require('../../assets/images/home screen images/702e19c7d553265f41d10f7a9d7fc11efc5af816.png'),
   storeZenvista: require('../../assets/images/home screen images/40c6ced1427954a3da96cbb213f34f83b629149c.png'),
   storeTexaco: require('../../assets/images/home screen images/0c1d109d996c46a8082d18f549a2ad7979496702.png'),
+  storeZenvistaNew: require('../../assets/images/home screen images/store-zenvista-new.png'),
+  storeRetailInline: require('../../assets/images/home screen images/store-retail-inline.png'),
+  storeTexacoNew: require('../../assets/images/home screen images/store-texaco-new.png'),
 } as const;
 
 export const HOME_ICONS = {
@@ -45,6 +51,9 @@ export const HOME_ICONS = {
   starNew: StarNewIcon,
   pinNew: PinNewIcon,
   greenDot: GreenDotIcon,
+  timeClock: TimeClockIcon,
+  coffeePromo: CoffeePromoIcon,
+  chevronRight: ChevronRightIcon,
 } as const;
 
 /** Figma 507:1909 — Home frame layout (428×926). */
@@ -164,19 +173,33 @@ export const HOME_STORES = [
   {
     id: 'zenvista',
     name: 'Zenvista Store',
-    address: '14 Victoria Rd, Nottingham, UK',
-    types: ['Convenience Store', 'Dispenser'],
-    image: HOME_ASSETS.storeZenvista,
+    image: HOME_ASSETS.storeZenvistaNew,
     promo: 'Free Coffee',
-    gasPrice: null as string | null,
+    status: 'Open' as const,
+    rating: '4.8',
+    distance: '0.3 mi',
+    eta: '9min',
+    variant: 'retail-time' as const,
+  },
+  {
+    id: 'zenvista-inline',
+    name: 'Zenvista Store',
+    image: HOME_ASSETS.storeRetailInline,
+    promo: 'Free Coffee',
+    status: 'Open' as const,
+    rating: '4.8',
+    distance: '0.3 mi',
+    variant: 'retail-inline' as const,
   },
   {
     id: 'texaco',
     name: 'Texaco Gas Station',
-    address: '14 Victoria Rd, Nottingham, UK',
-    types: ['Convenience Store'],
-    image: HOME_ASSETS.storeTexaco,
+    image: HOME_ASSETS.storeTexacoNew,
     promo: 'Free Coffee',
+    status: 'Closed' as const,
+    rating: '4.8',
+    distance: '0.3 mi',
     gasPrice: '2.00',
+    variant: 'gas-station' as const,
   },
 ] as const;

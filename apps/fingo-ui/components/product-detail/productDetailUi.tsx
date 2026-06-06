@@ -22,6 +22,22 @@ import {
 
 type ScaleProps = { u: (n: number) => number };
 
+import Svg, { Path } from 'react-native-svg';
+
+export function ListCrossIcon({ width = 10, height = 10 }: { width?: number; height?: number }) {
+  return (
+    <Svg width={width} height={height} viewBox="0 0 10 10" fill="none">
+      <Path
+        d="M2.5 2.5L7.5 7.5M7.5 2.5L2.5 7.5"
+        stroke="#999999"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 export function ProductDetailHeroHeader({
   u,
   onBack,
@@ -39,12 +55,12 @@ export function ProductDetailHeroHeader({
     <View
       style={{
         position: 'absolute',
-        top: topInset + u(L.headerTop - 47),
+        top: topInset + u(16),
         left: u(L.headerSide),
         right: u(L.headerSide),
-        alignItems: 'center',
         flexDirection: 'row',
         justifyContent: 'space-between',
+        alignItems: 'center',
         zIndex: 10,
       }}
     >
@@ -55,9 +71,9 @@ export function ProductDetailHeroHeader({
         style={[
           styles.heroButton,
           {
-            width: u(L.headerButtonSize),
-            height: u(L.headerButtonSize),
-            borderRadius: u(L.headerButtonRadius),
+            width: u(35),
+            height: u(35),
+            borderRadius: u(10),
           },
         ]}
       >
@@ -68,16 +84,14 @@ export function ProductDetailHeroHeader({
         onPress={onShare}
         accessibilityRole="button"
         accessibilityLabel="Share"
-        hitSlop={8}
-        style={[
-          styles.heroShareButton,
-          {
-            width: u(L.headerButtonSize),
-            height: u(L.headerButtonSize),
-          },
-        ]}
+        style={{
+          width: u(35),
+          height: u(35),
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
-        <ShareIcon width={u(26)} height={u(28)} />
+        <ShareIcon width={u(22)} height={u(22)} />
       </Pressable>
     </View>
   );
@@ -232,7 +246,6 @@ export function ProductDetailRedemptionInfo({
   u,
   deal,
 }: ScaleProps & { deal: ProductDetailData }) {
-  const L = PRODUCT_DETAIL_LAYOUT;
   const Bullet = PRODUCT_DETAIL_ICONS.bullet;
 
   return (
@@ -240,7 +253,7 @@ export function ProductDetailRedemptionInfo({
       <Text
         style={{
           fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(L.sectionTitleSize),
+          fontSize: u(PRODUCT_DETAIL_LAYOUT.sectionTitleSize),
           lineHeight: u(33),
           color: '#000000',
           textTransform: 'capitalize',
@@ -252,51 +265,34 @@ export function ProductDetailRedemptionInfo({
       </Text>
 
       <View style={{ marginBottom: u(12) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Bullet
-            width={u(L.sectionBulletSize)}
-            height={u(L.sectionBulletSize)}
-            style={{ marginRight: u(L.sectionBulletGap) }}
-          />
-          <Text style={[styles.infoLine, { fontSize: u(16), lineHeight: u(L.infoLineHeight) }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+          <Bullet width={u(6.162)} height={u(6.162)} style={{ marginTop: u(8), marginRight: u(9) }} />
+          <Text style={[styles.infoLine, { fontSize: u(16), lineHeight: u(26) }]}>
             <Text style={styles.infoLabel}>Valid until:</Text>
             {` ${deal.validUntil}`}
           </Text>
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Bullet
-          width={u(L.sectionBulletSize)}
-          height={u(L.sectionBulletSize)}
-          style={{ marginRight: u(L.sectionBulletGap) }}
-        />
-        <Text style={[styles.infoLine, { fontSize: u(16), lineHeight: u(L.infoLineHeight) }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+        <Bullet width={u(6.162)} height={u(6.162)} style={{ marginTop: u(8), marginRight: u(9) }} />
+        <Text style={[styles.infoLine, { fontSize: u(16), lineHeight: u(26) }]}>
           <Text style={styles.infoLabel}>Limit:</Text>
           {` ${deal.limit}`}
         </Text>
       </View>
 
+      <View
+        style={{
+          height: 1,
+          backgroundColor: PRODUCT_DETAIL_LAYOUT.sectionDividerColor,
+          marginTop: u(20),
+          marginBottom: u(20),
+          marginLeft: -u(PRODUCT_DETAIL_LAYOUT.contentPadX),
+          marginRight: -u(PRODUCT_DETAIL_LAYOUT.contentPadX),
+        }}
+      />
     </View>
-  );
-}
-
-export function ProductDetailFullWidthDivider({
-  u,
-  screenWidth,
-}: ScaleProps & { screenWidth: number }) {
-  const L = PRODUCT_DETAIL_LAYOUT;
-
-  return (
-    <View
-      style={{
-        width: screenWidth,
-        marginLeft: u(L.fullWidthDividerLeft) - u(L.contentPadX),
-        height: u(L.fullWidthDividerHeight),
-        backgroundColor: L.sectionDividerColor,
-        marginBottom: u(20),
-      }}
-    />
   );
 }
 
@@ -309,22 +305,15 @@ export function ProductDetailChallengeCard({
   const InactiveRing = PRODUCT_DETAIL_ICONS.challengeStepInactiveRing;
   const steps = deal.challengeRedemptions;
   const completed = deal.challengeCompleted;
-  const stepSpacing = L.challengeStepSize + L.challengeStepGap;
-  const trackWidth = steps > 1 ? (steps - 1) * stepSpacing : 0;
-  const orangeWidth =
-    completed >= steps
-      ? trackWidth
-      : completed > 0
-        ? (completed - 0.5) * stepSpacing
-        : 0;
+  const progressRatio = steps > 1 ? (completed - 1) / (steps - 1) : 0;
 
   return (
     <View style={{ marginBottom: u(28), alignItems: 'center' }}>
       <LinearGradient
         colors={[...L.challengeGradient]}
-        locations={[0, 1]}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
+        locations={[0.002, 1]}
+        start={{ x: 0.15, y: 1 }}
+        end={{ x: 0.85, y: 0 }}
         style={{
           width: u(L.challengeCardWidth),
           height: u(L.challengeCardHeight),
@@ -368,45 +357,38 @@ export function ProductDetailChallengeCard({
             you can redeem for {steps} times
           </Text>
 
-          <View
-            style={{
-              position: 'relative',
-              height: u(L.challengeStepSize),
-              justifyContent: 'center',
-            }}
-          >
-            {trackWidth > 0 ? (
-              <>
-                <View
-                  style={{
-                    position: 'absolute',
-                    left: u(L.challengeStepSize / 2),
-                    width: u(trackWidth),
-                    top: u(L.challengeStepSize / 2 - 1),
-                    height: u(2),
-                    borderRadius: u(100),
-                    backgroundColor: '#ffffff',
-                    zIndex: 0,
-                  }}
-                />
-                {orangeWidth > 0 ? (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      left: u(L.challengeStepSize / 2),
-                      width: u(orangeWidth),
-                      top: u(L.challengeStepSize / 2 - 1),
-                      height: u(2),
-                      borderRadius: u(100),
-                      backgroundColor: FIGMA_COLORS.primary,
-                      zIndex: 1,
-                    }}
-                  />
-                ) : null}
-              </>
-            ) : null}
+          <View style={{ height: u(L.challengeStepSize), width: '100%', justifyContent: 'center' }}>
+            {/* Progress Bar Track in Background */}
+            <View
+              style={{
+                position: 'absolute',
+                left: u(L.challengeStepSize / 2),
+                right: u(L.challengeStepSize / 2),
+                height: 2,
+                borderRadius: 100,
+                backgroundColor: '#efefef',
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  width: `${completed > 0 ? progressRatio * 100 : 0}%`,
+                  height: '100%',
+                  backgroundColor: FIGMA_COLORS.primary,
+                  borderRadius: 100,
+                }}
+              />
+            </View>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', zIndex: 2 }}>
+            {/* Coins Row on top */}
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+              }}
+            >
               {Array.from({ length: steps }).map((_, index) => {
                 const active = index < completed;
                 const Ring = active ? ActiveRing : InactiveRing;
@@ -414,7 +396,6 @@ export function ProductDetailChallengeCard({
                   <View
                     key={`step-${index}`}
                     style={{
-                      marginRight: index < steps - 1 ? u(L.challengeStepGap) : 0,
                       alignItems: 'center',
                       justifyContent: 'center',
                       width: u(L.challengeStepSize),
@@ -448,13 +429,15 @@ export function ProductDetailSection({
   items,
   Icon,
   showLineChecks = true,
+  ItemIcon,
 }: ScaleProps & {
   title: string;
   items: readonly string[];
   Icon: React.ComponentType<{ width?: number; height?: number }>;
   showLineChecks?: boolean;
+  ItemIcon?: React.ComponentType<{ width?: number; height?: number }>;
 }) {
-  const LineCheck = PRODUCT_DETAIL_ICONS.listCheck;
+  const LineIcon = ItemIcon || PRODUCT_DETAIL_ICONS.listCheck;
   const L = PRODUCT_DETAIL_LAYOUT;
 
   const lineTextStyle = {
@@ -482,32 +465,36 @@ export function ProductDetailSection({
         </Text>
       </View>
 
-      <View>
-        {items.map((item) => (
-          <View
-            key={item}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-start',
-              minHeight: u(L.sectionBodyLineHeight),
-            }}
-          >
-            {showLineChecks ? (
+      <View style={{ paddingLeft: showLineChecks ? 0 : u(L.sectionListTextLeft) }}>
+        {showLineChecks
+          ? items.map((item) => (
+            <View
+              key={item}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'flex-start',
+                minHeight: u(L.sectionBodyLineHeight),
+              }}
+            >
               <View
                 style={{
                   width: u(L.sectionListTextLeftWithChecks),
                   paddingTop: u(L.sectionCheckMarginTop),
                 }}
               >
-                <LineCheck
+                <LineIcon
                   width={u(L.sectionCheckWidth)}
                   height={u(L.sectionCheckHeight)}
                 />
               </View>
-            ) : null}
-            <Text style={[lineTextStyle, { flex: 1 }]}>{item}</Text>
-          </View>
-        ))}
+              <Text style={[lineTextStyle, { flex: 1 }]}>{item}</Text>
+            </View>
+          ))
+          : items.map((item) => (
+            <Text key={item} style={lineTextStyle}>
+              {item}
+            </Text>
+          ))}
       </View>
 
       <View
@@ -515,7 +502,8 @@ export function ProductDetailSection({
           height: StyleSheet.hairlineWidth,
           backgroundColor: L.sectionDividerColor,
           marginTop: u(20),
-          width: '100%',
+          marginLeft: -u(L.contentPadX),
+          marginRight: -u(L.contentPadX),
         }}
       />
     </View>
@@ -529,11 +517,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 1,
     borderColor: '#ffe6d5',
-  },
-  heroShareButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
+    overflow: 'hidden',
   },
   badgesRow: {
     flexDirection: 'row',

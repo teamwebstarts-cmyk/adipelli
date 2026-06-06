@@ -349,6 +349,7 @@ function ProfileAccountSheetPanel({
             Icon={LockIcon}
             onPress={onChangePassword}
           />
+        </View>
       </View>
     </View>
   );

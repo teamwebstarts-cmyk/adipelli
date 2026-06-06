@@ -47,7 +47,7 @@ export const RATINGS_REVIEWS_LAYOUT = {
   distributionLabelColor: '#3f3f3f',
   distributionPercentSize: 12,
   distributionPercentColor: '#191818',
-  distributionRowGap: 44.4,
+  distributionRowGap: 22,
   distributionSegmentWidth: 40,
   distributionSegmentHeight: 6,
   distributionSegmentGap: 3.47,

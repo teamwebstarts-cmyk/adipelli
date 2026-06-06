@@ -258,7 +258,13 @@ export function ShopDetailStatsRow({
 
         <View style={[styles.statDivider, { height: statsHeight }]} />
 
-        <View style={styles.statCol}>
+        <Pressable
+          style={styles.statCol}
+          onPress={onRatingPress}
+          disabled={!onRatingPress}
+          accessibilityRole="button"
+          accessibilityLabel="View ratings and reviews"
+        >
           <Text
             style={[
               styles.statLabel,
@@ -279,7 +285,7 @@ export function ShopDetailStatsRow({
             </Text>
             <Star width={u(13.47)} height={u(13.47)} style={{ marginLeft: u(4) }} />
           </View>
-        </View>
+        </Pressable>
       </View>
 
       <View style={[styles.horizontalRule, { width: screenWidth }]} />

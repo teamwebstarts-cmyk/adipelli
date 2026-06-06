@@ -139,6 +139,7 @@ export default function RatingsReviewsScreen() {
         source={RATINGS_REVIEWS_IMAGES.mascot}
         style={styles.mascot}
         resizeMode="contain"
+        pointerEvents="none"
         accessibilityLabel="Fyngo fox mascot"
       />
 

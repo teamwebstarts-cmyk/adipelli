@@ -98,6 +98,10 @@ export default function ShopDetailScreen() {
     }
   }, [navigation]);
 
+  const openRatingsReviews = useCallback(() => {
+    navigation.navigate('RatingsReviews');
+  }, [navigation]);
+
   const styles = useMemo(
     () =>
       StyleSheet.create({
@@ -229,7 +233,12 @@ export default function ShopDetailScreen() {
         </View>
 
         <ShopDetailStoreInfo u={u} store={store} />
-        <ShopDetailStatsRow u={u} store={store} screenWidth={screenWidth} />
+        <ShopDetailStatsRow
+          u={u}
+          store={store}
+          screenWidth={screenWidth}
+          onRatingPress={openRatingsReviews}
+        />
         <ShopDetailActionRow u={u} />
         <ShopDetailRewardsBanner u={u} />
 

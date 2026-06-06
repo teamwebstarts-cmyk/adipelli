@@ -10,6 +10,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { TrendingProductCard, TRENDING_PRODUCT_IMAGES } from '@/components/trending-product';
 import type { ProfileStackParamList } from '@/navigation/types';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
@@ -23,6 +24,7 @@ import {
   FAVOURITE_PRODUCTS,
   FAVOURITE_STORES,
   FAVOURITES_COPY,
+  FAVOURITES_EMPTY_COPY,
   FAVOURITES_LAYOUT,
   type FavouritesTabId,
 } from './myFavouritesScreenAssets';
@@ -107,6 +109,10 @@ export default function MyFavouritesScreen() {
         tabBlock: {
           marginBottom: u(layout.tabMarginBottom),
         },
+        emptyBlock: {
+          alignItems: 'center',
+          marginTop: u(layout.emptyMarginTop),
+        },
         scrollContent: {
           flexGrow: 1,
           paddingBottom: insets.bottom + u(32),
@@ -150,17 +156,36 @@ export default function MyFavouritesScreen() {
           />
         </View>
 
-        {activeTab === 'stores'
-          ? favoriteStores.map((store) => (
-            <FavoriteStoreCardRow
-              key={store.id}
+        {activeTab === 'stores' ? (
+          favoriteStores.length === 0 ? (
+            <View style={styles.emptyBlock}>
+              <FyngoEmptyState
+                u={u}
+                title={FAVOURITES_EMPTY_COPY.title}
+                description={FAVOURITES_EMPTY_COPY.description}
+              />
+            </View>
+          ) : (
+            favoriteStores.map((store) => (
+              <FavoriteStoreCardRow
+                key={store.id}
+                u={u}
+                sx={sx}
+                store={store}
+                onRemoveFavorite={() => removeStoreFavorite(store.id)}
+              />
+            ))
+          )
+        ) : visibleProducts.length === 0 ? (
+          <View style={styles.emptyBlock}>
+            <FyngoEmptyState
               u={u}
-              sx={sx}
-              store={store}
-              onRemoveFavorite={() => removeStoreFavorite(store.id)}
+              title={FAVOURITES_EMPTY_COPY.title}
+              description={FAVOURITES_EMPTY_COPY.description}
             />
-          ))
-          : visibleProducts.map((product) => (
+          </View>
+        ) : (
+          visibleProducts.map((product) => (
             <TrendingProductCard
               key={product.id}
               u={u}
@@ -168,7 +193,8 @@ export default function MyFavouritesScreen() {
               {...product}
               onToggleFavorite={() => toggleProductFavorite(product.id)}
             />
-          ))}
+          ))
+        )}
       </ScrollView>
     </View>
   );

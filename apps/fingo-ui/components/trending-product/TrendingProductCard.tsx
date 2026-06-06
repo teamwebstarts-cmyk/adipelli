@@ -286,7 +286,7 @@ const styles = StyleSheet.create({
   },
   priceRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     flexShrink: 1,
     minWidth: 0,
   },

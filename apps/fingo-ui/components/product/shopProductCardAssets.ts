@@ -39,7 +39,8 @@ export const SHOP_PRODUCT_CARD_LAYOUT = {
   priceLineHeight: 20,
   priceColor: '#000000',
   originalPriceSize: 12,
-  originalPriceLineHeight: 12,
+  /** Match price row height so strike aligns vertically with main price. */
+  originalPriceLineHeight: 20,
   originalPriceColor: '#808080',
   priceToStrikeGap: 2.1,
   columnGap: 10.9,

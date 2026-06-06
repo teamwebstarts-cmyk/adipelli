@@ -21,6 +21,7 @@ export const FAVOURITES_LAYOUT = {
   tabMarginBottom: 24,
   titleGapAfterBackButton: 23.74,
   storeCardGap: 10,
+  emptyMarginTop: 48,
   favoriteHeartRight: 10,
   favoriteHeartTop: 11,
   favoriteHeartWidth: 24,
@@ -32,6 +33,13 @@ export const FAVOURITES_COPY = {
   subtitle: 'Manage your account details',
   tabStores: 'Stores',
   tabProducts: 'Products',
+} as const;
+
+/** Shared mascot empty state — shown when stores and/or products lists are empty. */
+export const FAVOURITES_EMPTY_COPY = {
+  title: 'No Favorites yet',
+  description:
+    'Start exploring stores and tap the heart icon\nto save your favorites!',
 } as const;
 
 export type FavouritesTabId = 'stores' | 'products';

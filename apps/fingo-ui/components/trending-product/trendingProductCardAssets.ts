@@ -48,7 +48,7 @@ export const TRENDING_PRODUCT_CARD_LAYOUT = {
   priceSize: 16,
   priceLineHeight: 20,
   strikeSize: 12,
-  strikeLineHeight: 12,
+  strikeLineHeight: 20,
   strikeColor: '#808080',
   strikeGap: 8,
   heartRight: 10.7,

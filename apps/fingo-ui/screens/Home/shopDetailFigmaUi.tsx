@@ -201,7 +201,12 @@ export function ShopDetailStatsRow({
   u,
   store,
   screenWidth,
-}: ScaleProps & { store: ShopDetailStore; screenWidth: number }) {
+  onRatingPress,
+}: ScaleProps & {
+  store: ShopDetailStore;
+  screenWidth: number;
+  onRatingPress?: () => void;
+}) {
   const L = SHOP_DETAIL_LAYOUT;
   const Star = SHOP_DETAIL_ICONS.star;
   const statsHeight = u(L.statsHeight);

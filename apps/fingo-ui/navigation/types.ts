@@ -20,6 +20,7 @@ export type HomeStackParamList = {
   TopDealsDetail: { dealId?: string } | undefined;
   SelectFilter: undefined;
   Notifications: undefined;
+  RatingsReviews: undefined;
 };
 
 export type DealsStackParamList = {

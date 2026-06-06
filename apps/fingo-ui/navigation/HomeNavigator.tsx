@@ -11,6 +11,7 @@ import TopDealsDetailScreen from '@/screens/Home/TopDealsDetail';
 import TopDealsGridScreen from '@/screens/Home/TopDealsGrid';
 import TopDealsListScreen from '@/screens/Home/TopDealsList';
 import NotificationsScreen from '@/screens/Home/Notifications';
+import RatingsReviewsScreen from '@/screens/Home/RatingsReviews';
 
 import type { HomeStackParamList } from './types';
 
@@ -30,6 +31,7 @@ export default function HomeNavigator() {
       <Stack.Screen name="TopDealsDetail" component={TopDealsDetailScreen} />
       <Stack.Screen name="SelectFilter" component={SelectFilterScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      <Stack.Screen name="RatingsReviews" component={RatingsReviewsScreen} />
     </Stack.Navigator>
   );
 }

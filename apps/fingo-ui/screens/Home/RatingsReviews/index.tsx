@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ScrollView,
   StatusBar,
@@ -27,6 +27,7 @@ import {
   RatingsReviewCard,
   RatingsWriteReviewButton,
 } from '../ratingsReviewsFigmaUi';
+import { WriteReviewModal } from '../writeReviewModalFigmaUi';
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList, 'RatingsReviews'>;
 
@@ -35,6 +36,7 @@ export default function RatingsReviewsScreen() {
   const { u, screenWidth, sx } = useFigmaScale();
   const insets = useSafeAreaInsets();
   const layout = RATINGS_REVIEWS_LAYOUT;
+  const [writeReviewVisible, setWriteReviewVisible] = useState(false);
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -43,7 +45,11 @@ export default function RatingsReviewsScreen() {
   }, [navigation]);
 
   const handleWriteReview = useCallback(() => {
-    // Rating form screen — placeholder until write-review form ships.
+    setWriteReviewVisible(true);
+  }, []);
+
+  const handleCloseWriteReview = useCallback(() => {
+    setWriteReviewVisible(false);
   }, []);
 
   const styles = useMemo(
@@ -64,6 +70,11 @@ export default function RatingsReviewsScreen() {
           flex: 1,
         },
         headerBlock: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 10,
           paddingHorizontal: u(layout.contentPadX),
           paddingTop: insets.top + u(16),
         },
@@ -85,10 +96,7 @@ export default function RatingsReviewsScreen() {
           paddingBottom: insets.bottom + u(32),
         },
         heroSpacer: {
-          marginTop:
-            u(layout.summaryCardTop) -
-            insets.top -
-            u(16 + 20 + 35 + 35 + layout.subtitleMarginTop + layout.subtitleLineHeight),
+          marginTop: u(layout.summaryCardTop) + insets.top,
         },
         writeReviewWrap: {
           paddingHorizontal: u(layout.contentPadX),
@@ -145,6 +153,15 @@ export default function RatingsReviewsScreen() {
           </View>
         </ScrollView>
       </View>
+
+      <WriteReviewModal
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={writeReviewVisible}
+        onClose={handleCloseWriteReview}
+      />
     </View>
   );
 }

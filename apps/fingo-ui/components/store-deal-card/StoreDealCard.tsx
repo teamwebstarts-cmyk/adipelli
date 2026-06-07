@@ -64,12 +64,7 @@ export function StoreDealCard({
         },
       ]}
     >
-      <View
-        style={{
-          paddingHorizontal: u(L.padX),
-          paddingTop: u(L.imageTop),
-        }}
-      >
+      <View style={{ paddingHorizontal: u(L.padX), paddingTop: u(L.imageTop) }}>
         <View
           style={{
             width: u(L.imageWidth),
@@ -123,69 +118,78 @@ export function StoreDealCard({
 
       <View
         style={{
-          position: 'absolute',
-          left: u(L.padX),
-          right: u(L.padX),
-          top: u(L.storeRowTop),
-          height: u(L.storeRowHeight),
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
+          paddingHorizontal: u(L.padX),
+          marginTop: u(L.contentTopGap),
         }}
       >
-        <View style={[styles.storeRow, { flex: 1, minWidth: 0, marginRight: u(4) }]}>
-          <StoreIcon width={u(L.storeIconWidth)} height={u(L.storeIconHeight)} />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            minHeight: u(L.storeRowMinHeight),
+          }}
+        >
+          <View style={[styles.storeRow, { flex: 1, minWidth: 0, marginRight: u(6) }]}>
+            <View style={styles.iconBox}>
+              <StoreIcon width={u(L.storeIconWidth)} height={u(L.storeIconHeight)} />
+            </View>
+            <Text
+              style={{
+                marginLeft: u(L.storeIconGap),
+                fontFamily: FIGMA_FONT.medium,
+                fontSize: u(L.storeNameSize),
+                lineHeight: u(L.storeNameLineHeight),
+                color: L.storeNameColor,
+                textTransform: 'capitalize',
+                flexShrink: 1,
+                ...androidFont,
+              }}
+              numberOfLines={1}
+              ellipsizeMode="clip"
+            >
+              {storeName}
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={onToggleFavorite}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
+            style={styles.iconBox}
+          >
+            {favorited ? (
+              <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
+            ) : (
+              <HeartOutline width={u(L.heartWidth)} height={u(L.heartHeight)} />
+            )}
+          </Pressable>
+        </View>
+
+        <View
+          style={{
+            marginTop: u(L.titleMarginTop),
+            height: u(L.titleLineHeight),
+            overflow: 'hidden',
+          }}
+        >
           <Text
             style={{
-              marginLeft: u(L.storeIconGap),
               fontFamily: FIGMA_FONT.medium,
-              fontSize: u(L.storeNameSize),
-              lineHeight: u(L.storeNameLineHeight),
-              color: L.storeNameColor,
+              fontSize: u(L.titleSize),
+              lineHeight: u(L.titleLineHeight),
+              color: L.titleColor,
               textTransform: 'capitalize',
-              flexShrink: 1,
               ...androidFont,
             }}
             numberOfLines={1}
-            ellipsizeMode="tail"
+            ellipsizeMode="clip"
           >
-            {storeName}
+            {title}
           </Text>
         </View>
-
-        <Pressable
-          onPress={onToggleFavorite}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
-          style={{ flexShrink: 0 }}
-        >
-          {favorited ? (
-            <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
-          ) : (
-            <HeartOutline width={u(L.heartWidth)} height={u(L.heartHeight)} />
-          )}
-        </Pressable>
       </View>
-
-      <Text
-        style={{
-          position: 'absolute',
-          left: u(L.padX),
-          top: u(L.titleTop),
-          width: u(L.width - L.padX - L.titlePadRight),
-          fontFamily: FIGMA_FONT.medium,
-          fontSize: u(L.titleSize),
-          lineHeight: u(L.titleLineHeight),
-          color: L.titleColor,
-          textTransform: 'capitalize',
-          ...androidFont,
-        }}
-        numberOfLines={1}
-        ellipsizeMode="tail"
-      >
-        {title}
-      </Text>
 
       <View
         style={{
@@ -205,7 +209,7 @@ export function StoreDealCard({
             flexDirection: 'row',
             alignItems: 'center',
             paddingLeft: u(L.padX),
-            paddingRight: u(showPoints ? 4 : L.padX),
+            paddingRight: u(showPoints ? 8 : L.padX),
           }}
         >
           <Text
@@ -294,6 +298,10 @@ const styles = StyleSheet.create({
   },
   storeRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+  },
+  iconBox: {
+    justifyContent: 'center',
     alignItems: 'center',
   },
 });

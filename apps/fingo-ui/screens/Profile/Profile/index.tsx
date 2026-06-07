@@ -80,6 +80,9 @@ export default function ProfileScreen() {
       if (actionId === 'favorites') {
         navigation.navigate('MyFavourites');
       }
+      if (actionId === 'invite') {
+        navigation.navigate('Referral');
+      }
     },
     [navigation],
   );

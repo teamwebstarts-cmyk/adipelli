@@ -160,7 +160,7 @@ export function RatingsDistributionCard({ u }: ScaleProps) {
           borderRadius: u(L.distributionCardRadius),
           borderColor: L.distributionCardBorderColor,
           backgroundColor: L.distributionCardBg,
-          paddingTop: u(L.cardsOverlap + 24),
+          paddingTop: u(18),
           paddingHorizontal: u(20),
           paddingBottom: u(20),
         },
@@ -204,6 +204,7 @@ export function RatingsHeroCardsStack({ u }: ScaleProps) {
           width: u(L.mascotWidth),
           height: u(L.mascotHeight),
           zIndex: L.mascotBehindZIndex,
+          elevation: 5,
         }}
       >
         <Image
@@ -221,6 +222,7 @@ export function RatingsHeroCardsStack({ u }: ScaleProps) {
       <View
         style={{
           zIndex: L.summaryCardZIndex,
+          elevation: 2,
           marginLeft: u(L.summaryCardLeft),
           alignSelf: 'flex-start',
         }}
@@ -231,6 +233,7 @@ export function RatingsHeroCardsStack({ u }: ScaleProps) {
       <View
         style={{
           zIndex: L.distributionCardZIndex,
+          elevation: 3,
           marginTop: u(-L.cardsOverlap),
           alignSelf: 'center',
           width: u(L.distributionCardWidth),
@@ -377,7 +380,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
-    elevation: 4,
+    elevation: 2,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
@@ -385,6 +388,11 @@ const styles = StyleSheet.create({
   },
   distributionCard: {
     borderWidth: 1,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
   },
   distributionHeader: {
     flexDirection: 'row',

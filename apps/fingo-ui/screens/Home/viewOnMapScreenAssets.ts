@@ -1,4 +1,6 @@
 import LocationPinGrayIcon from '../../assets/icons/view on map screen icosn/Layer 2-1.svg';
+import MapActionFilterIcon from '../../assets/icons/view on map screen icosn/map-action-filter.svg';
+import MapActionLocateIcon from '../../assets/icons/view on map screen icosn/map-action-locate.svg';
 import MapCenterGlowIcon from '../../assets/icons/view on map screen icosn/Group 1171278086.svg';
 import MapMarkerGasIcon from '../../assets/icons/view on map screen icosn/map-marker-gas-station.svg';
 import MapMarkerStoreIcon from '../../assets/icons/view on map screen icosn/map-marker-store.svg';
@@ -19,6 +21,8 @@ export const VIEW_ON_MAP_ASSETS = {
 export const VIEW_ON_MAP_ICONS = {
   locationPin: LocationPinGrayIcon,
   centerGlow: MapCenterGlowIcon,
+  actionLocate: MapActionLocateIcon,
+  actionFilter: MapActionFilterIcon,
   storeMarkerRetail: MapMarkerStoreIcon,
   storeMarkerGas: MapMarkerGasIcon,
 } as const;

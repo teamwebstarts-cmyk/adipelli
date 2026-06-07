@@ -24,7 +24,6 @@ import {
 } from '../ratingsReviewsScreenAssets';
 import {
   RatingsHeroCardsStack,
-  RatingsHeroMascot,
   RatingsReviewCard,
   RatingsWriteReviewButton,
 } from '../ratingsReviewsFigmaUi';
@@ -91,8 +90,13 @@ export default function RatingsReviewsScreen() {
             insets.top -
             u(16 + 20 + 35 + 35 + layout.subtitleMarginTop + layout.subtitleLineHeight),
         },
+        writeReviewWrap: {
+          paddingHorizontal: u(layout.contentPadX),
+          zIndex: 5,
+        },
         reviewsBlock: {
           paddingHorizontal: u(layout.contentPadX),
+          paddingTop: u(8),
         },
       }),
     [insets.top, insets.bottom, layout, screenWidth, u],
@@ -112,8 +116,6 @@ export default function RatingsReviewsScreen() {
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <RatingsHeroMascot u={u} topInset={0} />
-
       <View style={styles.content}>
         <View style={styles.headerBlock}>
           <View style={{ marginBottom: u(20) }}>
@@ -132,7 +134,9 @@ export default function RatingsReviewsScreen() {
             <RatingsHeroCardsStack u={u} />
           </View>
 
-          <RatingsWriteReviewButton u={u} onPress={handleWriteReview} />
+          <View style={styles.writeReviewWrap}>
+            <RatingsWriteReviewButton u={u} onPress={handleWriteReview} />
+          </View>
 
           <View style={styles.reviewsBlock}>
             {RATINGS_REVIEWS_MOCK.map((item) => (

@@ -157,7 +157,6 @@ export function RatingsDistributionCard({ u }: ScaleProps) {
         styles.distributionCard,
         {
           width: u(L.distributionCardWidth),
-          minHeight: u(L.distributionCardMinHeight),
           borderRadius: u(L.distributionCardRadius),
           borderColor: L.distributionCardBorderColor,
           backgroundColor: L.distributionCardBg,
@@ -179,70 +178,66 @@ export function RatingsDistributionCard({ u }: ScaleProps) {
   );
 }
 
-/** Summary (front, z=3) on top; distribution (back, z=1) tucked underneath. */
+/**
+ * Mascot mirrored (scaleX) and behind summary card.
+ * Summary on top → distribution below → write-review button after stack.
+ */
 export function RatingsHeroCardsStack({ u }: ScaleProps) {
   const L = RATINGS_REVIEWS_LAYOUT;
-  const stackHeight =
-    L.summaryCardHeight - L.cardsOverlap + L.distributionCardMinHeight;
+  const mascotOffsetAboveSummary = L.summaryCardTop - L.mascotTop;
 
   return (
     <View
       style={{
         width: u(L.frameWidth),
-        height: u(stackHeight),
         alignSelf: 'center',
         position: 'relative',
+        marginBottom: u(L.heroStackMarginBottom),
       }}
     >
       <View
+        pointerEvents="none"
         style={{
           position: 'absolute',
-          left: u((L.frameWidth - L.distributionCardWidth) / 2),
-          top: u(L.summaryCardHeight - L.cardsOverlap),
-          zIndex: 1,
+          left: u(L.mascotLeft),
+          top: u(-mascotOffsetAboveSummary),
+          width: u(L.mascotWidth),
+          height: u(L.mascotHeight),
+          zIndex: L.mascotBehindZIndex,
+        }}
+      >
+        <Image
+          source={RATINGS_REVIEWS_IMAGES.mascot}
+          style={{
+            width: '100%',
+            height: '100%',
+            transform: [{ scaleX: -1 }],
+          }}
+          resizeMode="contain"
+          accessibilityLabel="Fyngo fox mascot behind rating card"
+        />
+      </View>
+
+      <View
+        style={{
+          zIndex: L.summaryCardZIndex,
+          marginLeft: u(L.summaryCardLeft),
+          alignSelf: 'flex-start',
+        }}
+      >
+        <RatingsSummaryCard u={u} />
+      </View>
+
+      <View
+        style={{
+          zIndex: L.distributionCardZIndex,
+          marginTop: u(-L.cardsOverlap),
+          alignSelf: 'center',
           width: u(L.distributionCardWidth),
         }}
       >
         <RatingsDistributionCard u={u} />
       </View>
-
-      <View
-        style={{
-          position: 'absolute',
-          left: u(L.summaryCardLeft),
-          top: 0,
-          zIndex: 3,
-        }}
-      >
-        <RatingsSummaryCard u={u} />
-      </View>
-    </View>
-  );
-}
-
-export function RatingsHeroMascot({
-  u,
-  topInset,
-}: ScaleProps & { topInset: number }) {
-  const L = RATINGS_REVIEWS_LAYOUT;
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        left: u(L.mascotLeft),
-        top: topInset + u(L.mascotTop),
-        width: u(L.mascotWidth),
-        height: u(L.mascotHeight),
-        zIndex: 4,
-      }}
-    >
-      <Image
-        source={RATINGS_REVIEWS_IMAGES.mascot}
-        style={{ width: '100%', height: '100%' }}
-        resizeMode="contain"
-        accessibilityLabel="Fyngo fox mascot holding rating card"
-      />
     </View>
   );
 }
@@ -382,6 +377,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 12,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
   },
   distributionCard: {
     borderWidth: 1,

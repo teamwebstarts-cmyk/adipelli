@@ -67,7 +67,7 @@ export default function SelectOnMapScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [mapCenter, setMapCenter] = useState({
+  const [mapCenter, setMapCenter] = useState<{ latitude: number; longitude: number }>({
     latitude: SELECT_ON_MAP_DEFAULT_REGION.latitude,
     longitude: SELECT_ON_MAP_DEFAULT_REGION.longitude,
   });

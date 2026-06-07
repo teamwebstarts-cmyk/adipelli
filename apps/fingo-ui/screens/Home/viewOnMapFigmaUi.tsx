@@ -62,7 +62,7 @@ export function ViewOnMapLocationPill({
   );
 }
 
-/** Locate-me (left) + filter (right) — split hit targets over Figma artwork. */
+/** Locate-me (left) + filter (right) — Figma 745:1648 action buttons. */
 export function ViewOnMapActionButtons({
   u,
   onLocatePress,
@@ -73,6 +73,8 @@ export function ViewOnMapActionButtons({
 }) {
   const L = VIEW_ON_MAP_LAYOUT;
   const size = u(L.actionButtonSize);
+  const LocateIcon = VIEW_ON_MAP_ICONS.actionLocate;
+  const FilterIcon = VIEW_ON_MAP_ICONS.actionFilter;
 
   return (
     <View
@@ -88,62 +90,19 @@ export function ViewOnMapActionButtons({
         onPress={onLocatePress}
         accessibilityRole="button"
         accessibilityLabel="Go to my location"
-        style={[styles.actionCircle, { width: size, height: size, borderRadius: size / 2 }]}
+        style={({ pressed }) => [{ opacity: pressed ? 0.88 : 1 }]}
       >
-        <ViewOnMapLocateIcon u={u} />
+        <LocateIcon width={size} height={size} />
       </Pressable>
 
       <Pressable
         onPress={onFilterPress}
         accessibilityRole="button"
         accessibilityLabel="Open filters"
-        style={[styles.actionCircle, { width: size, height: size, borderRadius: size / 2 }]}
+        style={({ pressed }) => [{ opacity: pressed ? 0.88 : 1 }]}
       >
-        <ViewOnMapFilterIcon u={u} />
+        <FilterIcon width={size} height={size} />
       </Pressable>
-    </View>
-  );
-}
-
-function ViewOnMapLocateIcon({ u }: ScaleProps) {
-  return (
-    <View style={{ width: u(22), height: u(22), alignItems: 'center', justifyContent: 'center' }}>
-      <View
-        style={{
-          width: u(18),
-          height: u(18),
-          borderRadius: u(9),
-          borderWidth: u(1.5),
-          borderColor: '#999999',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <View
-          style={{
-            width: u(6),
-            height: u(6),
-            borderRadius: u(3),
-            backgroundColor: '#999999',
-          }}
-        />
-      </View>
-    </View>
-  );
-}
-
-function ViewOnMapFilterIcon({ u }: ScaleProps) {
-  const bar = { width: u(16), height: u(2), borderRadius: u(1), backgroundColor: '#999999' };
-  return (
-    <View style={{ alignItems: 'center', justifyContent: 'center', gap: u(5) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(3) }}>
-        <View style={bar} />
-        <View style={{ width: u(6), height: u(6), borderRadius: u(3), backgroundColor: '#999999' }} />
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(3) }}>
-        <View style={bar} />
-        <View style={{ width: u(6), height: u(6), borderRadius: u(3), backgroundColor: '#999999' }} />
-      </View>
     </View>
   );
 }
@@ -231,11 +190,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ffffff',
-  },
-  actionCircle: {
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   sideActions: {
     backgroundColor: '#ffffff',

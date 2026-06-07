@@ -70,11 +70,6 @@ export default function RatingsReviewsScreen() {
           flex: 1,
         },
         headerBlock: {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 10,
           paddingHorizontal: u(layout.contentPadX),
           paddingTop: insets.top + u(16),
         },
@@ -96,7 +91,7 @@ export default function RatingsReviewsScreen() {
           paddingBottom: insets.bottom + u(32),
         },
         heroSpacer: {
-          marginTop: u(layout.summaryCardTop) + insets.top,
+          marginTop: u(54),
         },
         writeReviewWrap: {
           paddingHorizontal: u(layout.contentPadX),
@@ -125,19 +120,19 @@ export default function RatingsReviewsScreen() {
       </View>
 
       <View style={styles.content}>
-        <View style={styles.headerBlock}>
-          <View style={{ marginBottom: u(20) }}>
-            <SettingsBackButton u={u} onPress={handleBack} />
-          </View>
-          <Text style={styles.title}>Ratings & Reviews</Text>
-          <Text style={styles.subtitle}>Handpicked Exclusive Deals</Text>
-        </View>
-
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           bounces
         >
+          <View style={styles.headerBlock}>
+            <View style={{ marginBottom: u(20) }}>
+              <SettingsBackButton u={u} onPress={handleBack} />
+            </View>
+            <Text style={styles.title}>Ratings & Reviews</Text>
+            <Text style={styles.subtitle}>Handpicked Exclusive Deals</Text>
+          </View>
+
           <View style={styles.heroSpacer}>
             <RatingsHeroCardsStack u={u} />
           </View>

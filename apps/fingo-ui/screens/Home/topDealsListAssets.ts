@@ -11,7 +11,7 @@ export const TOP_DEALS_LIST_LAYOUT = {
   headerGradientHeight: 470,
   titleSize: 24,
   titleColor: '#101010',
-  searchBarTop: 32.28,
+  searchBarTop: 20.0,
   searchBarMarginBottom: 14.79,
   gridTop: 14.79,
   cardWidth: PRODUCT_CARD_LAYOUT.gridWidth,

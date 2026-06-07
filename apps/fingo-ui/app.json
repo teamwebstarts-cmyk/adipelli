@@ -20,6 +20,12 @@
         {
           "cameraPermission": "Allow FYNGO to access your camera for QR and barcode scanning."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow FYNGO to use your location to show nearby stores on the map."
+        }
       ]
     ],
     "ios": {

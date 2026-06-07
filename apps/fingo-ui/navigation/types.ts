@@ -12,7 +12,13 @@ export type HomeStackParamList = {
   Home: undefined;
   SelectLocation: undefined;
   SelectOnMap: undefined;
-  SelectLocationMap: undefined;
+  SelectLocationMap:
+  | {
+    address?: string;
+    latitude?: number;
+    longitude?: number;
+  }
+  | undefined;
   ShopDetail: { storeId?: string } | undefined;
   Search: { initialQuery?: string } | undefined;
   TopDealsList: undefined;

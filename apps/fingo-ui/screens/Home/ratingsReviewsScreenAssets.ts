@@ -1,12 +1,18 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
-import StarFilledIcon from '@/assets/icons/ratings-reviews/star-filled.svg';
-import StarEmptyIcon from '@/assets/icons/ratings-reviews/star-empty.svg';
-import StarReviewFilledIcon from '@/assets/icons/ratings-reviews/star-review-filled.svg';
-import StarReviewEmptyIcon from '@/assets/icons/ratings-reviews/star-review-empty.svg';
-import WriteReviewIcon from '@/assets/icons/ratings-reviews/icon-write-review.svg';
-import MoreOptionsIcon from '@/assets/icons/ratings-reviews/icon-more-options.svg';
+import SummaryStarsIcon from '@/assets/icons/ratings-reviews/summary-stars-4-5.svg';
+import PencilWriteIcon from '@/assets/icons/ratings-reviews/icon-pencil-write.svg';
+import ReviewStarFilledIcon from '@/assets/icons/ratings-reviews/review-star-filled.svg';
+import ReviewStarEmptyIcon from '@/assets/icons/ratings-reviews/review-star-empty.svg';
+import MenuDotsIcon from '@/assets/icons/ratings-reviews/icon-menu-dots.svg';
+
+const SEGMENT_EMPTY = '#f1f1f1';
+
+function buildSegments(filledCount: number, color: string): string[] {
+  return Array.from({ length: 8 }, (_, index) =>
+    index < filledCount ? color : SEGMENT_EMPTY,
+  );
+}
 
 /** Figma 800:2525 — Ratings & Reviews (428×926). */
 export const RATINGS_REVIEWS_LAYOUT = {
@@ -21,25 +27,26 @@ export const RATINGS_REVIEWS_LAYOUT = {
   subtitleColor: 'rgba(2, 2, 2, 0.7)',
   subtitleLineHeight: 24,
   subtitleMarginTop: 6,
-  subtitleMarginBottom: 28,
-  backButtonSize: 35,
-  backButtonRadius: 10,
-  backBorderColor: '#ffe6d5',
-  mascotSize: 174.223,
-  mascotRight: 24.22,
+  subtitleToHeroGap: 28,
+  mascotWidth: 174.22,
+  mascotHeight: 174.22,
+  mascotLeft: 229.56,
   mascotTop: 120.64,
-  summaryCardWidth: 319.296,
+  summaryCardWidth: 319.3,
   summaryCardHeight: 156.65,
+  summaryCardLeft: 54.2,
+  summaryCardTop: 199.83,
   summaryCardRadius: 15,
   summaryCardBorderColor: '#ffe6d5',
   summaryScoreSize: 40,
   summaryScoreLineHeight: 35,
-  summaryStarSize: 22.58,
-  summaryStarGap: 4,
+  summaryStarsWidth: 216.76,
+  summaryStarsHeight: 33.54,
   summaryReviewCountSize: 16,
   summaryReviewCountColor: '#3f3f3f',
+  cardsOverlap: 56,
   distributionCardWidth: 385,
-  distributionCardHeight: 260,
+  distributionCardMinHeight: 260,
   distributionCardRadius: 15,
   distributionCardBorderColor: '#ffe6d5',
   distributionCardBg: '#fefefe',
@@ -58,18 +65,24 @@ export const RATINGS_REVIEWS_LAYOUT = {
   writeReviewTextSize: 16,
   writeReviewTextColor: '#fe5200',
   writeReviewLetterSpacing: 1,
-  writeReviewIconSize: 18,
+  writeReviewIconSize: 16,
   writeReviewMarginTop: 20,
+  writeReviewMarginBottom: 32,
   reviewAvatarSize: 38,
   reviewNameSize: 16,
   reviewNameColor: '#333333',
   reviewStarSize: 16,
+  reviewStarGap: 4,
   reviewTimeSize: 14,
   reviewTimeColor: '#333333',
   reviewBodySize: 13,
   reviewBodyColor: '#333333',
   reviewBodyLineHeight: 19.24,
-  reviewBlockGap: 12,
+  reviewHeaderGap: 16,
+  reviewLeadGap: 8,
+  reviewNameToStarsGap: 4,
+  reviewStarsToTimeGap: 4,
+  reviewBodyMarginTop: 12,
   reviewSectionGap: 24,
   reviewMoreIconSize: 24,
 } as const;
@@ -82,100 +95,63 @@ export const RATINGS_REVIEWS_IMAGES = {
 } as const;
 
 export const RATINGS_REVIEWS_ICONS = {
-  backArrow: BackArrowIcon,
-  starFilled: StarFilledIcon,
-  starEmpty: StarEmptyIcon,
-  starReviewFilled: StarReviewFilledIcon,
-  starReviewEmpty: StarReviewEmptyIcon,
-  writeReview: WriteReviewIcon,
-  moreOptions: MoreOptionsIcon,
+  summaryStars: SummaryStarsIcon,
+  pencilWrite: PencilWriteIcon,
+  reviewStarFilled: ReviewStarFilledIcon,
+  reviewStarEmpty: ReviewStarEmptyIcon,
+  menuDots: MenuDotsIcon,
 } as const;
 
 export type RatingDistributionRow = {
   id: string;
   label: string;
   percent: string;
-  segments: string[];
+  filledCount: number;
+  color: string;
 };
 
-/** Segment colors per Figma 853:3808 / 901:15635+. */
+/** Each row uses only its own category color — no mixed greens/yellows on lower rows. */
 export const RATINGS_DISTRIBUTION: RatingDistributionRow[] = [
   {
     id: 'excellent',
     label: 'Excelent',
     percent: '78%',
-    segments: [
-      '#04c129',
-      '#04c129',
-      '#04c129',
-      '#04c129',
-      '#04c129',
-      '#04c129',
-      '#04c129',
-      '#f1f1f1',
-    ],
+    filledCount: 8,
+    color: '#04c129',
   },
   {
     id: 'good',
     label: 'Good',
     percent: '16%',
-    segments: [
-      '#98d86c',
-      '#98d86c',
-      '#98d86c',
-      '#98d86c',
-      '#f1f1f1',
-      '#f1f1f1',
-      '#f1f1f1',
-      '#f1f1f1',
-    ],
+    filledCount: 4,
+    color: '#98d86c',
   },
   {
     id: 'average',
     label: 'Average',
     percent: '8%',
-    segments: [
-      '#04c129',
-      '#04c129',
-      '#fbd121',
-      '#f1f1f1',
-      '#f1f1f1',
-      '#f1f1f1',
-      '#f1f1f1',
-      '#f1f1f1',
-    ],
+    filledCount: 1,
+    color: '#fbd121',
   },
   {
     id: 'below-average',
     label: 'Below Average',
     percent: '5%',
-    segments: [
-      '#04c129',
-      '#04c129',
-      '#fbd121',
-      '#fba72c',
-      '#f1f1f1',
-      '#f1f1f1',
-      '#f1f1f1',
-      '#f1f1f1',
-    ],
+    filledCount: 1,
+    color: '#fba72c',
   },
   {
     id: 'poor',
     label: 'Poor',
     percent: '2%',
-    segments: [
-      '#04c129',
-      '#04c129',
-      '#fbd121',
-      '#fba72c',
-      '#f91f12',
-      '#f1f1f1',
-      '#f1f1f1',
-      '#f1f1f1',
-    ],
+    filledCount: 1,
+    color: '#f91f12',
   },
 ];
+
+export function getDistributionSegments(row: RatingDistributionRow): string[] {
+  return buildSegments(row.filledCount, row.color);
+}
 
 export type ReviewItem = {
   id: string;
@@ -218,5 +194,4 @@ export const RATINGS_REVIEWS_MOCK: ReviewItem[] = [
 export const RATINGS_SUMMARY = {
   score: '4.5',
   reviewCount: 'Based on 23 Reviews',
-  summaryStars: 4.5,
 } as const;

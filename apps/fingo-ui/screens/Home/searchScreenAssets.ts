@@ -14,7 +14,7 @@ export const SEARCH_SCREEN_LAYOUT = {
   titleSize: 24,
   titleColor: '#101010',
   titleLineHeight: 35,
-  titleToSearchGap: 32.29,
+  titleToSearchGap: 20.0,
   sectionGap: 24,
   storeCardGap: 10.79,
   homeIndicatorWidth: 148.373,

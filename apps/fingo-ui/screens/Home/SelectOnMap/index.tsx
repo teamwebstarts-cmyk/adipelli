@@ -25,6 +25,7 @@ import SelectOnMapTopGradient from '@/assets/images/select-on-map/top-gradient.s
 import {
   SELECT_ON_MAP_ASSETS,
   SELECT_ON_MAP_COPY,
+  SELECT_ON_MAP_DEFAULT_ADDRESS,
   SELECT_ON_MAP_DEFAULT_REGION,
   SELECT_ON_MAP_LAYOUT,
   SELECT_ON_MAP_LIGHT_STYLE,
@@ -66,6 +67,10 @@ export default function SelectOnMapScreen() {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [mapCenter, setMapCenter] = useState({
+    latitude: SELECT_ON_MAP_DEFAULT_REGION.latitude,
+    longitude: SELECT_ON_MAP_DEFAULT_REGION.longitude,
+  });
 
   const padX = layout.contentPadX;
   const contentWidth = layout.contentWidth;
@@ -153,8 +158,12 @@ export default function SelectOnMapScreen() {
   }, [navigation]);
 
   const handleConfirm = useCallback(() => {
-    navigation.navigate('Home');
-  }, [navigation]);
+    navigation.navigate('SelectLocationMap', {
+      address: searchQuery.trim() || SELECT_ON_MAP_DEFAULT_ADDRESS,
+      latitude: mapCenter.latitude,
+      longitude: mapCenter.longitude,
+    });
+  }, [mapCenter.latitude, mapCenter.longitude, navigation, searchQuery]);
 
   const handleSearchChange = useCallback((text: string) => {
     setSearchQuery(text);
@@ -172,14 +181,18 @@ export default function SelectOnMapScreen() {
   }, []);
 
   const handleSelectPlace = useCallback((place: SelectOnMapPlace) => {
-    setSearchQuery(place.title);
+    setSearchQuery(`${place.title}, ${place.subtitle}`);
+    setMapCenter({ latitude: place.latitude, longitude: place.longitude });
     setShowSuggestions(false);
     Keyboard.dismiss();
     mapRef.current?.animateToRegion(regionForPlace(place), 450);
   }, []);
 
-  const handleRegionChangeComplete = useCallback((_region: Region) => {
-    // Map pans under the fixed Figma pin — region stored by MapView internally.
+  const handleRegionChangeComplete = useCallback((region: Region) => {
+    setMapCenter({
+      latitude: region.latitude,
+      longitude: region.longitude,
+    });
   }, []);
 
   const mapLayer = canUseNativeMap ? (

@@ -9,60 +9,37 @@ import {
 
 import { FIGMA_FONT } from '@/theme/fonts';
 import {
+  getDistributionSegments,
   RATINGS_REVIEWS_ICONS,
+  RATINGS_REVIEWS_IMAGES,
   RATINGS_REVIEWS_LAYOUT,
+  RATINGS_DISTRIBUTION,
+  RATINGS_SUMMARY,
   type RatingDistributionRow,
   type ReviewItem,
 } from './ratingsReviewsScreenAssets';
 
 type ScaleProps = { u: (n: number) => number };
 
-function StarRow({
+function ReviewStarRow({
   u,
   rating,
-  size,
-  Filled,
-  Empty,
-}: ScaleProps & {
-  rating: number;
-  size: number;
-  Filled: React.ComponentType<{ width?: number; height?: number }>;
-  Empty: React.ComponentType<{ width?: number; height?: number }>;
-}) {
-  const stars = [];
-  for (let i = 1; i <= 5; i += 1) {
-    const filled = rating >= i;
-    const StarIcon = filled ? Filled : Empty;
-    stars.push(
-      <StarIcon key={i} width={u(size)} height={u(size)} />,
-    );
-  }
-  return <View style={styles.starRow}>{stars}</View>;
-}
-
-function SummaryStarRow({
-  u,
-  score,
-}: ScaleProps & { score: number }) {
+}: ScaleProps & { rating: number }) {
   const L = RATINGS_REVIEWS_LAYOUT;
-  const Filled = RATINGS_REVIEWS_ICONS.starFilled;
-  const Empty = RATINGS_REVIEWS_ICONS.starEmpty;
-  const stars = [];
-  for (let i = 1; i <= 5; i += 1) {
-    const filled = score >= i;
-    const half = !filled && score > i - 1;
-    const StarIcon = filled || half ? Filled : Empty;
-    stars.push(
-      <StarIcon
-        key={i}
-        width={u(L.summaryStarSize)}
-        height={u(L.summaryStarSize)}
-      />,
-    );
-  }
+  const Filled = RATINGS_REVIEWS_ICONS.reviewStarFilled;
+  const Empty = RATINGS_REVIEWS_ICONS.reviewStarEmpty;
   return (
-    <View style={[styles.starRow, { gap: u(L.summaryStarGap) }]}>
-      {stars}
+    <View style={[styles.starRow, { gap: u(L.reviewStarGap) }]}>
+      {Array.from({ length: 5 }, (_, index) => {
+        const StarIcon = rating >= index + 1 ? Filled : Empty;
+        return (
+          <StarIcon
+            key={index}
+            width={u(L.reviewStarSize)}
+            height={u(L.reviewStarSize)}
+          />
+        );
+      })}
     </View>
   );
 }
@@ -73,6 +50,7 @@ export function RatingsDistributionRowView({
   isLast = false,
 }: ScaleProps & { row: RatingDistributionRow; isLast?: boolean }) {
   const L = RATINGS_REVIEWS_LAYOUT;
+  const segments = getDistributionSegments(row);
   return (
     <View style={{ marginBottom: isLast ? 0 : u(L.distributionRowGap) }}>
       <View style={styles.distributionHeader}>
@@ -97,8 +75,13 @@ export function RatingsDistributionRowView({
           {row.percent}
         </Text>
       </View>
-      <View style={[styles.segmentRow, { marginTop: u(8), gap: u(L.distributionSegmentGap) }]}>
-        {row.segments.map((color, index) => (
+      <View
+        style={[
+          styles.segmentRow,
+          { marginTop: u(8), gap: u(L.distributionSegmentGap) },
+        ]}
+      >
+        {segments.map((color, index) => (
           <View
             key={`${row.id}-${index}`}
             style={{
@@ -116,15 +99,19 @@ export function RatingsDistributionRowView({
 
 export function RatingsSummaryCard({ u }: ScaleProps) {
   const L = RATINGS_REVIEWS_LAYOUT;
+  const SummaryStars = RATINGS_REVIEWS_ICONS.summaryStars;
   return (
     <View
       style={[
         styles.summaryCard,
         {
           width: u(L.summaryCardWidth),
-          minHeight: u(L.summaryCardHeight),
-          borderRadius: u(L.summaryCardRadius),
+          height: u(L.summaryCardHeight),
           borderColor: L.summaryCardBorderColor,
+          borderTopLeftRadius: u(L.summaryCardRadius),
+          borderTopRightRadius: u(L.summaryCardRadius),
+          borderBottomLeftRadius: 0,
+          borderBottomRightRadius: 0,
         },
       ]}
     >
@@ -138,11 +125,13 @@ export function RatingsSummaryCard({ u }: ScaleProps) {
           textTransform: 'capitalize',
         }}
       >
-        4.5
+        {RATINGS_SUMMARY.score}
       </Text>
-      <View style={{ marginTop: u(8) }}>
-        <SummaryStarRow u={u} score={4.5} />
-      </View>
+      <SummaryStars
+        width={u(L.summaryStarsWidth)}
+        height={u(L.summaryStarsHeight)}
+        style={{ marginTop: u(8) }}
+      />
       <Text
         style={{
           fontFamily: FIGMA_FONT.regular,
@@ -151,11 +140,109 @@ export function RatingsSummaryCard({ u }: ScaleProps) {
           color: L.summaryReviewCountColor,
           textAlign: 'center',
           textTransform: 'capitalize',
-          marginTop: u(12),
+          marginTop: u(10),
         }}
       >
-        Based on 23 Reviews
+        {RATINGS_SUMMARY.reviewCount}
       </Text>
+    </View>
+  );
+}
+
+export function RatingsDistributionCard({ u }: ScaleProps) {
+  const L = RATINGS_REVIEWS_LAYOUT;
+  return (
+    <View
+      style={[
+        styles.distributionCard,
+        {
+          width: u(L.distributionCardWidth),
+          minHeight: u(L.distributionCardMinHeight),
+          borderRadius: u(L.distributionCardRadius),
+          borderColor: L.distributionCardBorderColor,
+          backgroundColor: L.distributionCardBg,
+          paddingTop: u(L.cardsOverlap + 24),
+          paddingHorizontal: u(20),
+          paddingBottom: u(20),
+        },
+      ]}
+    >
+      {RATINGS_DISTRIBUTION.map((row, index) => (
+        <RatingsDistributionRowView
+          key={row.id}
+          u={u}
+          row={row}
+          isLast={index === RATINGS_DISTRIBUTION.length - 1}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** Summary (front, z=3) on top; distribution (back, z=1) tucked underneath. */
+export function RatingsHeroCardsStack({ u }: ScaleProps) {
+  const L = RATINGS_REVIEWS_LAYOUT;
+  const stackHeight =
+    L.summaryCardHeight - L.cardsOverlap + L.distributionCardMinHeight;
+
+  return (
+    <View
+      style={{
+        width: u(L.frameWidth),
+        height: u(stackHeight),
+        alignSelf: 'center',
+        position: 'relative',
+      }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          left: u((L.frameWidth - L.distributionCardWidth) / 2),
+          top: u(L.summaryCardHeight - L.cardsOverlap),
+          zIndex: 1,
+          width: u(L.distributionCardWidth),
+        }}
+      >
+        <RatingsDistributionCard u={u} />
+      </View>
+
+      <View
+        style={{
+          position: 'absolute',
+          left: u(L.summaryCardLeft),
+          top: 0,
+          zIndex: 3,
+        }}
+      >
+        <RatingsSummaryCard u={u} />
+      </View>
+    </View>
+  );
+}
+
+export function RatingsHeroMascot({
+  u,
+  topInset,
+}: ScaleProps & { topInset: number }) {
+  const L = RATINGS_REVIEWS_LAYOUT;
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: u(L.mascotLeft),
+        top: topInset + u(L.mascotTop),
+        width: u(L.mascotWidth),
+        height: u(L.mascotHeight),
+        zIndex: 4,
+      }}
+    >
+      <Image
+        source={RATINGS_REVIEWS_IMAGES.mascot}
+        style={{ width: '100%', height: '100%' }}
+        resizeMode="contain"
+        accessibilityLabel="Fyngo fox mascot holding rating card"
+      />
     </View>
   );
 }
@@ -165,7 +252,7 @@ export function RatingsWriteReviewButton({
   onPress,
 }: ScaleProps & { onPress?: () => void }) {
   const L = RATINGS_REVIEWS_LAYOUT;
-  const Icon = RATINGS_REVIEWS_ICONS.writeReview;
+  const Icon = RATINGS_REVIEWS_ICONS.pencilWrite;
   return (
     <Pressable
       onPress={onPress}
@@ -179,6 +266,7 @@ export function RatingsWriteReviewButton({
           borderRadius: u(L.writeReviewRadius),
           borderColor: L.writeReviewBorderColor,
           marginTop: u(L.writeReviewMarginTop),
+          marginBottom: u(L.writeReviewMarginBottom),
         },
       ]}
     >
@@ -200,16 +288,16 @@ export function RatingsWriteReviewButton({
   );
 }
 
-export function RatingsReviewRow({
+export function RatingsReviewCard({
   u,
   item,
 }: ScaleProps & { item: ReviewItem }) {
   const L = RATINGS_REVIEWS_LAYOUT;
-  const MoreIcon = RATINGS_REVIEWS_ICONS.moreOptions;
+  const MoreIcon = RATINGS_REVIEWS_ICONS.menuDots;
   return (
     <View style={{ marginBottom: u(L.reviewSectionGap) }}>
-      <View style={styles.reviewHeader}>
-        <View style={[styles.reviewLead, { gap: u(8) }]}>
+      <View style={[styles.reviewHeader, { gap: u(L.reviewHeaderGap) }]}>
+        <View style={[styles.reviewLead, { gap: u(L.reviewLeadGap), flex: 1 }]}>
           <Image
             source={item.avatar}
             style={{
@@ -219,29 +307,33 @@ export function RatingsReviewRow({
             }}
             accessibilityLabel={`${item.name} avatar`}
           />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={{
                 fontFamily: FIGMA_FONT.semibold,
                 fontSize: u(L.reviewNameSize),
+                lineHeight: u(20),
                 color: L.reviewNameColor,
                 letterSpacing: u(-0.16),
               }}
             >
               {item.name}
             </Text>
-            <View style={[styles.reviewMeta, { marginTop: u(4), gap: u(4) }]}>
-              <StarRow
-                u={u}
-                rating={item.rating}
-                size={L.reviewStarSize}
-                Filled={RATINGS_REVIEWS_ICONS.starReviewFilled}
-                Empty={RATINGS_REVIEWS_ICONS.starReviewEmpty}
-              />
+            <View
+              style={[
+                styles.reviewMeta,
+                {
+                  marginTop: u(L.reviewNameToStarsGap),
+                  gap: u(L.reviewStarsToTimeGap),
+                },
+              ]}
+            >
+              <ReviewStarRow u={u} rating={item.rating} />
               <Text
                 style={{
                   fontFamily: FIGMA_FONT.medium,
                   fontSize: u(L.reviewTimeSize),
+                  lineHeight: u(18),
                   color: L.reviewTimeColor,
                   letterSpacing: u(-0.14),
                 }}
@@ -255,6 +347,7 @@ export function RatingsReviewRow({
           accessibilityRole="button"
           accessibilityLabel="Review options"
           hitSlop={8}
+          style={styles.moreButton}
         >
           <MoreIcon
             width={u(L.reviewMoreIconSize)}
@@ -269,7 +362,7 @@ export function RatingsReviewRow({
           lineHeight: u(L.reviewBodyLineHeight),
           color: L.reviewBodyColor,
           letterSpacing: u(-0.13),
-          marginTop: u(L.reviewBlockGap),
+          marginTop: u(L.reviewBodyMarginTop),
         }}
       >
         {item.body}
@@ -282,16 +375,16 @@ const styles = StyleSheet.create({
   starRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
   },
   summaryCard: {
-    alignSelf: 'center',
     backgroundColor: '#ffffff',
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 16,
     paddingHorizontal: 12,
+  },
+  distributionCard: {
+    borderWidth: 1,
   },
   distributionHeader: {
     flexDirection: 'row',
@@ -312,12 +405,10 @@ const styles = StyleSheet.create({
   },
   reviewHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: 16,
   },
   reviewLead: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
@@ -325,5 +416,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
+  },
+  moreButton: {
+    paddingTop: 2,
   },
 });

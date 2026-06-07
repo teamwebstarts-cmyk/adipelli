@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
 import {
-  Image,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -20,15 +19,13 @@ import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  wi
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 
 import {
-  RATINGS_DISTRIBUTION,
-  RATINGS_REVIEWS_IMAGES,
   RATINGS_REVIEWS_LAYOUT,
   RATINGS_REVIEWS_MOCK,
 } from '../ratingsReviewsScreenAssets';
 import {
-  RatingsDistributionRowView,
-  RatingsReviewRow,
-  RatingsSummaryCard,
+  RatingsHeroCardsStack,
+  RatingsHeroMascot,
+  RatingsReviewCard,
   RatingsWriteReviewButton,
 } from '../ratingsReviewsFigmaUi';
 
@@ -47,7 +44,7 @@ export default function RatingsReviewsScreen() {
   }, [navigation]);
 
   const handleWriteReview = useCallback(() => {
-    // Rating form screen — placeholder until Figma write-review form ships.
+    // Rating form screen — placeholder until write-review form ships.
   }, []);
 
   const styles = useMemo(
@@ -85,37 +82,17 @@ export default function RatingsReviewsScreen() {
           color: layout.subtitleColor,
           marginTop: u(layout.subtitleMarginTop),
         },
-        mascot: {
-          position: 'absolute',
-          right: u(layout.mascotRight),
-          top: u(layout.mascotTop) + insets.top,
-          width: u(layout.mascotSize),
-          height: u(layout.mascotSize),
-        },
         scrollContent: {
-          paddingHorizontal: u(layout.contentPadX),
           paddingBottom: insets.bottom + u(32),
         },
-        summaryWrap: {
-          alignItems: 'center',
-          marginTop: u(20),
-          marginBottom: u(-24),
-          zIndex: 2,
-        },
-        distributionCard: {
-          width: u(layout.distributionCardWidth),
-          alignSelf: 'center',
-          backgroundColor: layout.distributionCardBg,
-          borderWidth: 1,
-          borderColor: layout.distributionCardBorderColor,
-          borderRadius: u(layout.distributionCardRadius),
-          paddingHorizontal: u(20),
-          paddingTop: u(48),
-          paddingBottom: u(20),
-          marginTop: u(8),
+        heroSpacer: {
+          marginTop:
+            u(layout.summaryCardTop) -
+            insets.top -
+            u(16 + 20 + 35 + 35 + layout.subtitleMarginTop + layout.subtitleLineHeight),
         },
         reviewsBlock: {
-          marginTop: u(8),
+          paddingHorizontal: u(layout.contentPadX),
         },
       }),
     [insets.top, insets.bottom, layout, screenWidth, u],
@@ -135,13 +112,7 @@ export default function RatingsReviewsScreen() {
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <Image
-        source={RATINGS_REVIEWS_IMAGES.mascot}
-        style={styles.mascot}
-        resizeMode="contain"
-        pointerEvents="none"
-        accessibilityLabel="Fyngo fox mascot"
-      />
+      <RatingsHeroMascot u={u} topInset={0} />
 
       <View style={styles.content}>
         <View style={styles.headerBlock}>
@@ -157,26 +128,15 @@ export default function RatingsReviewsScreen() {
           showsVerticalScrollIndicator={false}
           bounces
         >
-          <View style={styles.summaryWrap}>
-            <RatingsSummaryCard u={u} />
-          </View>
-
-          <View style={styles.distributionCard}>
-            {RATINGS_DISTRIBUTION.map((row, index) => (
-              <RatingsDistributionRowView
-                key={row.id}
-                u={u}
-                row={row}
-                isLast={index === RATINGS_DISTRIBUTION.length - 1}
-              />
-            ))}
+          <View style={styles.heroSpacer}>
+            <RatingsHeroCardsStack u={u} />
           </View>
 
           <RatingsWriteReviewButton u={u} onPress={handleWriteReview} />
 
           <View style={styles.reviewsBlock}>
             {RATINGS_REVIEWS_MOCK.map((item) => (
-              <RatingsReviewRow key={item.id} u={u} item={item} />
+              <RatingsReviewCard key={item.id} u={u} item={item} />
             ))}
           </View>
         </ScrollView>

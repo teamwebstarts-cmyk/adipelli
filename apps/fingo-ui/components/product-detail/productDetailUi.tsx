@@ -114,7 +114,7 @@ export function ProductDetailBadges({
 
   return (
     <View style={[styles.badgesRow, { marginBottom: u(12) }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(6.5) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.badgeGap) }}>
         <View
           style={[
             styles.discountBadge,
@@ -122,11 +122,23 @@ export function ProductDetailBadges({
               width: u(L.badgeOffWidth),
               height: u(L.badgeHeight),
               borderRadius: u(L.badgeRadius),
+              paddingLeft: u(L.badgeIconPadLeft),
+              gap: u(L.badgeIconTextGap),
             },
           ]}
         >
-          <BadgeOffIcon width={u(12)} height={u(12)} style={{ marginRight: u(4) }} />
-          <Text style={[styles.badgeText, { fontSize: u(10) }]}>{deal.discountBadge}</Text>
+          <BadgeOffIcon width={u(L.badgeIconSize)} height={u(L.badgeIconSize)} />
+          <Text
+            style={[
+              styles.badgeText,
+              {
+                fontSize: u(L.badgeTextSize),
+                lineHeight: u(L.badgeTextLineHeight),
+              },
+            ]}
+          >
+            {deal.discountBadge}
+          </Text>
         </View>
         <View
           style={[
@@ -134,11 +146,21 @@ export function ProductDetailBadges({
             {
               width: u(L.badgeSpendWidth),
               height: u(L.badgeHeight),
-              borderRadius: u(100),
+              borderRadius: u(L.badgeRadius),
             },
           ]}
         >
-          <Text style={[styles.badgeText, { fontSize: u(10) }]}>{deal.spendBadge}</Text>
+          <Text
+            style={[
+              styles.badgeText,
+              {
+                fontSize: u(L.badgeTextSize),
+                lineHeight: u(L.badgeTextLineHeight),
+              },
+            ]}
+          >
+            {deal.spendBadge}
+          </Text>
         </View>
       </View>
 
@@ -248,12 +270,25 @@ export function ProductDetailRedemptionInfo({
 }: ScaleProps & { deal: ProductDetailData }) {
   const Bullet = PRODUCT_DETAIL_ICONS.bullet;
 
+  const L = PRODUCT_DETAIL_LAYOUT;
+
   return (
     <View style={{ marginBottom: u(24) }}>
+      <View
+        style={{
+          height: 1,
+          backgroundColor: L.sectionDividerColor,
+          marginTop: u(L.redemptionDividerMarginTop),
+          marginBottom: u(L.redemptionTitleMarginTop),
+          marginLeft: -u(L.contentPadX),
+          marginRight: -u(L.contentPadX),
+        }}
+      />
+
       <Text
         style={{
           fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(PRODUCT_DETAIL_LAYOUT.sectionTitleSize),
+          fontSize: u(L.sectionTitleSize),
           lineHeight: u(33),
           color: '#000000',
           textTransform: 'capitalize',
@@ -281,17 +316,6 @@ export function ProductDetailRedemptionInfo({
           {` ${deal.limit}`}
         </Text>
       </View>
-
-      <View
-        style={{
-          height: 1,
-          backgroundColor: PRODUCT_DETAIL_LAYOUT.sectionDividerColor,
-          marginTop: u(20),
-          marginBottom: u(20),
-          marginLeft: -u(PRODUCT_DETAIL_LAYOUT.contentPadX),
-          marginRight: -u(PRODUCT_DETAIL_LAYOUT.contentPadX),
-        }}
-      />
     </View>
   );
 }
@@ -527,7 +551,6 @@ const styles = StyleSheet.create({
   discountBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: '#04c129',
     borderWidth: 1,
     borderColor: '#27c546',
@@ -546,7 +569,6 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.medium,
     color: '#ffffff',
     textTransform: 'capitalize',
-    lineHeight: 14,
     ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
   },
   infoLine: {

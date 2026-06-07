@@ -9,7 +9,7 @@ import IconExcludes from '@/assets/icons/prodcut details icons/Group 1171278020.
 import IconConditions from '@/assets/icons/prodcut details icons/Group 1171278024.svg';
 import BulletDotIcon from '@/assets/icons/prodcut details icons/Ellipse 2365.svg';
 import ListCheckIcon from '@/assets/icons/prodcut details icons/icon-list-check.svg';
-import BadgeOffIcon from '@/assets/icons/prodcut details icons/Group-2.svg';
+import BadgeOffIcon from '@/assets/icons/prodcut details icons/badge-off-icon.svg';
 import HeroBackBgIcon from '@/assets/icons/prodcut details icons/hero-back-bg.svg';
 import HeroBackArrowIcon from '@/assets/icons/prodcut details icons/Vector.svg';
 import ChallengeStepActiveRing from '@/assets/icons/prodcut details icons/Ellipse 2351.svg';
@@ -27,10 +27,20 @@ export const PRODUCT_DETAIL_LAYOUT = {
   headerTop: 39,
   headerSide: 21.21,
   bodyTopPad: 21.63,
+  /** Figma 507:3120 — 25% OFF pill */
   badgeHeight: 22,
-  badgeOffWidth: 72.512,
+  badgeOffWidth: 72.51,
   badgeSpendWidth: 64.313,
   badgeRadius: 200,
+  badgeBorderWidth: 1,
+  badgeIconSize: 11,
+  badgeIconPadLeft: 7.09,
+  badgeIconTextGap: 0.3,
+  badgeTextSize: 10,
+  badgeTextLineHeight: 10,
+  badgeGap: 6.54,
+  redemptionDividerMarginTop: 18,
+  redemptionTitleMarginTop: 16,
   titleSize: 24,
   titleColor: '#141414',
   categorySize: 14,

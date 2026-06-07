@@ -114,7 +114,7 @@ export const REFERRAL_STEPS = [
   {
     id: 'friend',
     title: 'Friend Signs Up',
-    subtitle: 'with your code',
+    subtitle: 'With Your Code',
     icon: 'stepFriend' as const,
   },
   {

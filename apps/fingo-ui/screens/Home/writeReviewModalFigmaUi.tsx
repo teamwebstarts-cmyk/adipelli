@@ -43,21 +43,24 @@ function ModalStarPicker({
   const Filled = WRITE_REVIEW_MODAL_ICONS.starFilled;
   const Empty = WRITE_REVIEW_MODAL_ICONS.starEmpty;
 
+  const starW = u(L.modalStarWidth);
+  const starH = u(L.modalStarHeight);
+
   return (
     <View
       style={[
         styles.starRow,
         {
+          width: '100%',
+          height: u(L.modalStarsRowHeight),
           gap: u(L.modalStarGap),
           marginTop: u(L.starsMarginTop),
-          minHeight: u(L.modalStarSize),
         },
       ]}
     >
       {Array.from({ length: 5 }, (_, index) => {
         const value = index + 1;
         const StarIcon = rating >= value ? Filled : Empty;
-        const starSize = u(L.modalStarSize);
         return (
           <Pressable
             key={value}
@@ -67,7 +70,7 @@ function ModalStarPicker({
             hitSlop={8}
             style={styles.starHit}
           >
-            <StarIcon width={starSize} height={starSize} />
+            <StarIcon width={starW} height={starH} />
           </Pressable>
         );
       })}
@@ -124,7 +127,7 @@ export function WriteReviewModal({
               style={{
                 position: 'absolute',
                 left: sheetLeft,
-                bottom: bottomInset + u(L.sheetBottom),
+                bottom: u(L.sheetBottom),
                 width: sheetWidth,
               }}
             >
@@ -241,18 +244,6 @@ export function WriteReviewModal({
                   </View>
 
                   <View style={{ alignSelf: 'center', marginTop: u(L.buttonMarginTop) }}>
-                    <View
-                      style={[
-                        styles.buttonGlow,
-                        FIGMA_SHADOWS.primaryButtonGlow,
-                        {
-                          width: u(L.buttonWidth),
-                          height: u(14.5),
-                          borderRadius: u(12),
-                          bottom: u(-4),
-                        },
-                      ]}
-                    />
                     <Pressable
                       onPress={handleSubmit}
                       accessibilityRole="button"
@@ -280,17 +271,6 @@ export function WriteReviewModal({
                       </Text>
                     </Pressable>
                   </View>
-
-                  <View
-                    style={{
-                      alignSelf: 'center',
-                      width: u(L.homeIndicatorWidth),
-                      height: u(L.homeIndicatorHeight),
-                      borderRadius: u(100),
-                      backgroundColor: L.homeIndicatorColor,
-                      marginTop: u(L.homeIndicatorMarginTop),
-                    }}
-                  />
                 </ScrollView>
               </View>
             </View>
@@ -328,12 +308,6 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-  },
-  buttonGlow: {
-    position: 'absolute',
-    alignSelf: 'center',
-    backgroundColor: '#fe5200',
-    opacity: 0.35,
   },
   submitButton: {
     backgroundColor: '#fe5200',

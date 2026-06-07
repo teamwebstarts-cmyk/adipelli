@@ -37,6 +37,10 @@ import {
   ShopDetailStatsRow,
   ShopDetailStoreInfo,
 } from '../shopDetailFigmaUi';
+import { OpeningHoursModal } from '../openingHoursModalFigmaUi';
+import { OPENING_HOURS_MODAL_COPY } from '../openingHoursModalAssets';
+import { RouteOverviewModal } from '../routeOverviewModalFigmaUi';
+import type { RouteTravelMode } from '../routeOverviewModalAssets';
 import {
   filterShopProducts,
   getShopDetailStore,
@@ -72,6 +76,8 @@ export default function ShopDetailScreen() {
   );
 
   const [favorited, setFavorited] = useState(false);
+  const [openingHoursVisible, setOpeningHoursVisible] = useState(false);
+  const [routeOverviewVisible, setRouteOverviewVisible] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<ShopDetailFilter>('Bakery');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -101,6 +107,36 @@ export default function ShopDetailScreen() {
   const openRatingsReviews = useCallback(() => {
     navigation.navigate('RatingsReviews');
   }, [navigation]);
+
+  const openOpeningHours = useCallback(() => {
+    setOpeningHoursVisible(true);
+  }, []);
+
+  const closeOpeningHours = useCallback(() => {
+    setOpeningHoursVisible(false);
+  }, []);
+
+  const openRouteOverview = useCallback(() => {
+    setRouteOverviewVisible(true);
+  }, []);
+
+  const closeRouteOverview = useCallback(() => {
+    setRouteOverviewVisible(false);
+  }, []);
+
+  const handleStartNavigation = useCallback(
+    (travelMode: RouteTravelMode) => {
+      setRouteOverviewVisible(false);
+      navigation.navigate('RouteNavigation', {
+        storeId: route.params?.storeId,
+        travelMode,
+        destinationName: store.name,
+        estimatedTime: store.driveTime,
+        remainingDistance: store.distance,
+      });
+    },
+    [navigation, route.params?.storeId, store.driveTime, store.distance, store.name],
+  );
 
   const styles = useMemo(
     () =>
@@ -232,14 +268,18 @@ export default function ShopDetailScreen() {
           <ShopDetailCarouselDots u={u} />
         </View>
 
-        <ShopDetailStoreInfo u={u} store={store} />
+        <ShopDetailStoreInfo
+          u={u}
+          store={store}
+          onOpenHoursPress={openOpeningHours}
+        />
         <ShopDetailStatsRow
           u={u}
           store={store}
           screenWidth={screenWidth}
           onRatingPress={openRatingsReviews}
         />
-        <ShopDetailActionRow u={u} />
+        <ShopDetailActionRow u={u} onDirections={openRouteOverview} />
         <ShopDetailRewardsBanner u={u} />
 
         <View style={styles.productsSheet}>
@@ -289,6 +329,30 @@ export default function ShopDetailScreen() {
           ) : null}
         </View>
       </ScrollView>
+
+      <OpeningHoursModal
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={openingHoursVisible}
+        onClose={closeOpeningHours}
+        openStatus={
+          store.status === 'Open'
+            ? OPENING_HOURS_MODAL_COPY.openStatus
+            : store.status
+        }
+      />
+
+      <RouteOverviewModal
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={routeOverviewVisible}
+        onClose={closeRouteOverview}
+        onStartNavigation={handleStartNavigation}
+      />
     </View>
   );
 }

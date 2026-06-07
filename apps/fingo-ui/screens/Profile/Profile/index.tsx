@@ -83,6 +83,9 @@ export default function ProfileScreen() {
       if (actionId === 'invite') {
         navigation.navigate('Referral');
       }
+      if (actionId === 'wallet') {
+        navigation.navigate('MyWallet');
+      }
     },
     [navigation],
   );

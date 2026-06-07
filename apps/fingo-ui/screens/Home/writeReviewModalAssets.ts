@@ -8,7 +8,7 @@ export const WRITE_REVIEW_MODAL_LAYOUT = {
   sheetWidth: 410,
   sheetMinHeight: 533.153,
   sheetRadius: 25,
-  sheetBottom: 10,
+  sheetBottom: 0,
   contentWidth: 365,
   handleWidth: 60,
   handleHeight: 5,
@@ -25,9 +25,12 @@ export const WRITE_REVIEW_MODAL_LAYOUT = {
   subtitleMarginTop: 8,
   ratingPromptSize: 14,
   ratingPromptMarginTop: 20,
-  /** Same star icons/size as RatingsReviewCard */
-  modalStarSize: 16,
-  modalStarGap: 4,
+  /** Figma star row: 216.76×33.54 */
+  modalStarsRowWidth: 216.76,
+  modalStarsRowHeight: 33.54,
+  modalStarWidth: 35,
+  modalStarHeight: 33.54,
+  modalStarGap: 10.44,
   starsMarginTop: 12,
   inputLabelSize: 16,
   inputLabelColor: '#282727',
@@ -45,10 +48,6 @@ export const WRITE_REVIEW_MODAL_LAYOUT = {
   buttonMarginTop: 28,
   buttonTextSize: 16,
   buttonLetterSpacing: 1,
-  homeIndicatorWidth: 148.373,
-  homeIndicatorHeight: 5.707,
-  homeIndicatorMarginTop: 16,
-  homeIndicatorColor: 'rgba(143,143,143,0.15)',
 } as const;
 
 export const WRITE_REVIEW_MODAL_COPY = {
@@ -62,6 +61,6 @@ export const WRITE_REVIEW_MODAL_COPY = {
 } as const;
 
 export const WRITE_REVIEW_MODAL_ICONS = {
-  starFilled: RATINGS_REVIEWS_ICONS.reviewStarFilled,
-  starEmpty: RATINGS_REVIEWS_ICONS.reviewStarEmpty,
+  starFilled: RATINGS_REVIEWS_ICONS.starFilled,
+  starEmpty: RATINGS_REVIEWS_ICONS.starEmpty,
 } as const;

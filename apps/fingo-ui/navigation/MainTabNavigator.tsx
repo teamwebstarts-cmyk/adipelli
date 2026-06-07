@@ -27,7 +27,9 @@ export default function MainTabNavigator() {
           const hideTabBar =
             routeName === 'Search' ||
             routeName === 'SelectOnMap' ||
+            routeName === 'SelectLocationMap' ||
             routeName === 'ShopDetail' ||
+            routeName === 'RouteNavigation' ||
             routeName === 'TopDealsDetail';
           return {
             tabBarLabel: 'Home',

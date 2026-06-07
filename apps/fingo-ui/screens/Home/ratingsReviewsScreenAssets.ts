@@ -4,6 +4,8 @@ import SummaryStarsIcon from '@/assets/icons/ratings-reviews/summary-stars-4-5.s
 import PencilWriteIcon from '@/assets/icons/ratings-reviews/icon-pencil-write.svg';
 import ReviewStarFilledIcon from '@/assets/icons/ratings-reviews/review-star-filled.svg';
 import ReviewStarEmptyIcon from '@/assets/icons/ratings-reviews/review-star-empty.svg';
+import StarFilledIcon from '@/assets/icons/ratings-reviews/star-filled.svg';
+import StarEmptyIcon from '@/assets/icons/ratings-reviews/star-empty.svg';
 import MenuDotsIcon from '@/assets/icons/ratings-reviews/icon-menu-dots.svg';
 
 const SEGMENT_EMPTY = '#f1f1f1';
@@ -103,6 +105,8 @@ export const RATINGS_REVIEWS_ICONS = {
   pencilWrite: PencilWriteIcon,
   reviewStarFilled: ReviewStarFilledIcon,
   reviewStarEmpty: ReviewStarEmptyIcon,
+  starFilled: StarFilledIcon,
+  starEmpty: StarEmptyIcon,
   menuDots: MenuDotsIcon,
 } as const;
 

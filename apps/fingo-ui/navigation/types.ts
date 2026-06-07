@@ -27,6 +27,21 @@ export type HomeStackParamList = {
   SelectFilter: undefined;
   Notifications: undefined;
   RatingsReviews: undefined;
+  RouteNavigation:
+    | {
+        latitude?: number;
+        longitude?: number;
+        storeId?: string;
+        travelMode?: 'vehicle' | 'walking';
+        destinationName?: string;
+        primaryTitle?: string;
+        primaryDistance?: string;
+        secondaryPrefix?: string;
+        secondaryAction?: string;
+        estimatedTime?: string;
+        remainingDistance?: string;
+      }
+    | undefined;
 };
 
 export type DealsStackParamList = {
@@ -54,6 +69,7 @@ export type ScanStackParamList = {
 export type ProfileStackParamList = {
   Profile: undefined;
   Referral: undefined;
+  MyWallet: undefined;
   MyFavourites: undefined;
   Terms: undefined;
   Privacy: undefined;

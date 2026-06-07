@@ -111,7 +111,8 @@ export function ShopDetailCarouselDots({ u }: ScaleProps) {
 export function ShopDetailStoreInfo({
   u,
   store,
-}: ScaleProps & { store: ShopDetailStore }) {
+  onOpenHoursPress,
+}: ScaleProps & { store: ShopDetailStore; onOpenHoursPress?: () => void }) {
   const L = SHOP_DETAIL_LAYOUT;
   const Pin = SHOP_DETAIL_ICONS.locationPin;
   const OpenDot = SHOP_DETAIL_ICONS.openDot;
@@ -165,7 +166,10 @@ export function ShopDetailStoreInfo({
           {store.address}
         </Text>
 
-        <View
+        <Pressable
+          onPress={onOpenHoursPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${store.status}, view opening hours`}
           style={[
             styles.openBadge,
             {
@@ -191,7 +195,7 @@ export function ShopDetailStoreInfo({
           >
             {store.status}
           </Text>
-        </View>
+        </Pressable>
       </View>
     </View>
   );

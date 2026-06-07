@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import ContactUsScreen from '@/screens/Profile/ContactUs';
 import HelpCenterScreen from '@/screens/Profile/HelpCenter';
 import MyFavouritesScreen from '@/screens/Profile/MyFavourites';
+import MyWalletScreen from '@/screens/Profile/MyWallet';
 import ReferralScreen from '@/screens/Profile/Referral';
 import PrivacyScreen from '@/screens/Profile/Privacy';
 import ProfileScreen from '@/screens/Profile/Profile';
@@ -20,6 +21,7 @@ export default function ProfileNavigator() {
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="MyFavourites" component={MyFavouritesScreen} />
       <Stack.Screen name="Referral" component={ReferralScreen} />
+      <Stack.Screen name="MyWallet" component={MyWalletScreen} />
       <Stack.Screen name="Terms" component={TermsScreen} />
       <Stack.Screen name="Privacy" component={PrivacyScreen} />
       <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />

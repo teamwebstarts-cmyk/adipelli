@@ -212,7 +212,7 @@ export function ReferralRewardsBanner({ u }: ScaleProps) {
         >
           {copy.bannerLabel}
         </Text>
-        <Text style={[styles.bannerTitle, { fontSize: u(21), lineHeight: u(24), width: u(180) }]}>
+        <Text style={[styles.bannerTitle, { fontSize: u(21), lineHeight: u(24), width: u(210) }]}>
           {copy.bannerTitle}
           <Text style={styles.bannerTitleAccent}>{copy.bannerTitleAccent}</Text>
         </Text>
@@ -223,7 +223,7 @@ export function ReferralRewardsBanner({ u }: ScaleProps) {
               fontSize: u(10),
               lineHeight: u(13),
               marginTop: u(10),
-              width: u(180),
+              width: u(210),
             },
           ]}
         >
@@ -277,8 +277,8 @@ export function ReferralHowItWorks({ u }: ScaleProps) {
             styles.stepConnector,
             {
               top: u(23),
-              left: u(74),
-              right: u(74),
+              left: u(80),
+              right: u(80),
               height: u(L.stepConnectorHeight),
               backgroundColor: L.stepConnectorColor,
               borderRadius: u(100),
@@ -288,7 +288,7 @@ export function ReferralHowItWorks({ u }: ScaleProps) {
         {REFERRAL_STEPS.map((step) => {
           const StepIcon = STEP_ICON_MAP[step.icon];
           return (
-            <View key={step.id} style={[styles.stepItem, { width: u(106) }]}>
+            <View key={step.id} style={[styles.stepItem, { width: u(124) }]}>
               <StepIcon width={u(L.stepIconSize)} height={u(L.stepIconSize)} />
               <Text
                 style={[
@@ -726,13 +726,11 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.medium,
     color: '#151515',
     textAlign: 'center',
-    textTransform: 'capitalize',
   },
   stepSubtitle: {
     fontFamily: FIGMA_FONT.regular,
     color: '#3f3f3f',
     textAlign: 'center',
-    textTransform: 'capitalize',
   },
   stepPointsRow: {
     flexDirection: 'row',

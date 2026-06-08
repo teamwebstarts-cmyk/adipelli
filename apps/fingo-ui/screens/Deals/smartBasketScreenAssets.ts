@@ -114,6 +114,12 @@ export const SMART_BASKET_LAYOUT = {
   exclusiveCartIconHeight: 21,
   exclusiveHeartTop: 0,
   exclusiveCartBottom: 2,
+  /** Figma 534:2499 — description box; line-height matches visible row (avoids glyph clip). */
+  descDisplayLineHeight: 15,
+  exclusiveContentGap: 12,
+  /** Right inset so text clears overlay heart/cart icons. */
+  exclusiveContentPadRight: 26,
+  exclusiveTextGap: 4,
   /** Figma Ellipse 2377 — 12×12, frame top 62.13 / left 394.5 on 428px */
   headerCartBadgeSize: 12,
   headerCartBadgeTop: -0.87,
@@ -272,6 +278,25 @@ export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
     category: 'Limited Deal',
   },
 ];
+
+/** Figma 534 — text column width; icons overlay on the right (up to ~247px). */
+export function getExclusiveCardTextWidth(
+  layout: typeof SMART_BASKET_LAYOUT = SMART_BASKET_LAYOUT,
+): number {
+  return (
+    layout.cardWidth -
+    layout.cardImageLeft * 2 -
+    layout.cardImageWidth -
+    layout.exclusiveContentGap
+  );
+}
+
+/** Figma 858 — text column width inside best-price card header. */
+export function getBestPriceCardTextWidth(
+  layout: typeof SMART_BASKET_LAYOUT = SMART_BASKET_LAYOUT,
+): number {
+  return getExclusiveCardTextWidth(layout);
+}
 
 export function parseSmartBasketPrice(price: string): number {
   return parseFloat(price.replace(/[^0-9.]/g, '')) || 0;

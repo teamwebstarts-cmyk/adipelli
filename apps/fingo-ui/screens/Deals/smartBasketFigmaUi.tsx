@@ -19,6 +19,8 @@ import {
   SMART_BASKET_ICONS,
   SMART_BASKET_IMAGES,
   SMART_BASKET_LAYOUT,
+  getBestPriceCardTextWidth,
+  getExclusiveCardTextWidth,
   type SmartBasketCategory,
   type SmartBasketProduct,
   type SmartBasketSubCategory,
@@ -212,6 +214,7 @@ export function SmartBasketProductCard({
   onPress,
 }: SmartBasketProductCardProps) {
   const L = SMART_BASKET_LAYOUT;
+  const textWidth = getBestPriceCardTextWidth(L);
   const HeartIcon = item.favorited
     ? SMART_BASKET_ICONS.heartFilled
     : SMART_BASKET_ICONS.heartOutline;
@@ -246,14 +249,21 @@ export function SmartBasketProductCard({
         },
       ]}
     >
-      <View style={{ paddingTop: u(L.cardImageTop), paddingHorizontal: u(L.cardImageLeft) }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+      <View
+        style={{
+          paddingTop: u(L.cardImageTop),
+          paddingHorizontal: u(L.cardImageLeft),
+          overflow: 'hidden',
+        }}
+      >
+        <View style={{ flexDirection: 'row' }}>
           <View
             style={{
               width: u(L.cardImageWidth),
               height: u(L.cardImageHeight),
               borderRadius: u(L.cardImageRadius),
               overflow: 'hidden',
+              flexShrink: 0,
             }}
           >
             <Image
@@ -296,9 +306,16 @@ export function SmartBasketProductCard({
             ) : null}
           </View>
 
-          <View style={{ flex: 1, marginLeft: u(12), minWidth: 0, paddingRight: u(4) }}>
+          <View
+            style={{
+              width: u(textWidth),
+              marginLeft: u(L.exclusiveContentGap),
+              overflow: 'hidden',
+            }}
+          >
             <Text
               style={{
+                width: u(textWidth),
                 fontFamily: FIGMA_FONT.medium,
                 fontSize: u(L.storeNameSize),
                 lineHeight: u(16),
@@ -314,6 +331,7 @@ export function SmartBasketProductCard({
 
             <Text
               style={{
+                width: u(textWidth),
                 marginTop: u(8),
                 fontFamily: FIGMA_FONT.semibold,
                 fontSize: u(L.titleTextSize),
@@ -330,10 +348,11 @@ export function SmartBasketProductCard({
 
             <Text
               style={{
-                marginTop: u(8),
+                width: u(textWidth),
+                marginTop: u(L.exclusiveTextGap),
                 fontFamily: FIGMA_FONT.regular,
                 fontSize: u(L.descTextSize),
-                lineHeight: u(L.descLineHeight),
+                lineHeight: u(L.descDisplayLineHeight),
                 color: L.descTextColor,
                 ...androidFont,
               }}
@@ -343,20 +362,26 @@ export function SmartBasketProductCard({
               {item.description}
             </Text>
           </View>
-
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation?.();
-              onToggleFavorite();
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Toggle favorite"
-            style={{ marginLeft: u(4), paddingTop: u(2) }}
-          >
-            <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
-          </Pressable>
         </View>
+
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation?.();
+            onToggleFavorite();
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Toggle favorite"
+          style={{
+            position: 'absolute',
+            right: u(L.cardImageLeft),
+            top: u(L.cardImageTop),
+            width: u(L.exclusiveContentPadRight),
+            alignItems: 'center',
+          }}
+        >
+          <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
+        </Pressable>
       </View>
 
       <View
@@ -692,6 +717,7 @@ export function SmartBasketExclusiveProductCard({
   onPress,
 }: SmartBasketExclusiveProductCardProps) {
   const L = SMART_BASKET_LAYOUT;
+  const textWidth = getExclusiveCardTextWidth(L);
   const HeartIcon = item.favorited
     ? SMART_BASKET_ICONS.heartFilled
     : SMART_BASKET_ICONS.heartOutline;
@@ -713,6 +739,7 @@ export function SmartBasketExclusiveProductCard({
           marginBottom: u(L.cardGap),
           paddingHorizontal: u(L.cardImageLeft),
           paddingVertical: u(12),
+          overflow: 'hidden',
         },
       ]}
     >
@@ -723,6 +750,7 @@ export function SmartBasketExclusiveProductCard({
             height: u(L.exclusiveCardImageHeight),
             borderRadius: u(L.cardImageRadius),
             overflow: 'hidden',
+            flexShrink: 0,
           }}
         >
           <Image
@@ -765,42 +793,52 @@ export function SmartBasketExclusiveProductCard({
           ) : null}
         </View>
 
-        <View style={{ flex: 1, marginLeft: u(12), minWidth: 0, paddingRight: u(4) }}>
-          <Text
-            style={{
-              fontFamily: FIGMA_FONT.semibold,
-              fontSize: u(L.titleTextSize),
-              lineHeight: u(16),
-              color: L.titleTextColor,
-              textTransform: 'capitalize',
-              ...androidFont,
-            }}
-            numberOfLines={1}
-            ellipsizeMode="clip"
-          >
-            {item.title}
-          </Text>
+        <View
+          style={{
+            width: u(textWidth),
+            marginLeft: u(L.exclusiveContentGap),
+            minHeight: u(L.exclusiveCardImageHeight),
+            justifyContent: 'space-between',
+          }}
+        >
+          <View style={{ width: u(textWidth), overflow: 'hidden' }}>
+            <Text
+              style={{
+                width: u(textWidth),
+                fontFamily: FIGMA_FONT.semibold,
+                fontSize: u(L.titleTextSize),
+                lineHeight: u(16),
+                color: L.titleTextColor,
+                textTransform: 'capitalize',
+                ...androidFont,
+              }}
+              numberOfLines={1}
+              ellipsizeMode="clip"
+            >
+              {item.title}
+            </Text>
 
-          <Text
-            style={{
-              marginTop: u(4),
-              fontFamily: FIGMA_FONT.regular,
-              fontSize: u(L.descTextSize),
-              lineHeight: u(L.descLineHeight),
-              color: L.descTextColor,
-              ...androidFont,
-            }}
-            numberOfLines={1}
-            ellipsizeMode="clip"
-          >
-            {item.description}
-          </Text>
+            <Text
+              style={{
+                width: u(textWidth),
+                marginTop: u(L.exclusiveTextGap),
+                fontFamily: FIGMA_FONT.regular,
+                fontSize: u(L.descTextSize),
+                lineHeight: u(L.descDisplayLineHeight),
+                color: L.descTextColor,
+                ...androidFont,
+              }}
+              numberOfLines={1}
+              ellipsizeMode="clip"
+            >
+              {item.description}
+            </Text>
+          </View>
 
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              marginTop: u(8),
               gap: u(8),
             }}
           >
@@ -808,6 +846,7 @@ export function SmartBasketExclusiveProductCard({
               style={{
                 fontFamily: FIGMA_FONT.semibold,
                 fontSize: u(L.titleTextSize),
+                lineHeight: u(20),
                 color: L.titleTextColor,
                 ...androidFont,
               }}
@@ -819,6 +858,7 @@ export function SmartBasketExclusiveProductCard({
                 style={{
                   fontFamily: FIGMA_FONT.regular,
                   fontSize: u(L.exclusivePriceStrikeSize),
+                  lineHeight: u(20),
                   color: L.exclusivePriceStrikeColor,
                   textDecorationLine: 'line-through',
                   ...androidFont,
@@ -829,44 +869,46 @@ export function SmartBasketExclusiveProductCard({
             ) : null}
           </View>
         </View>
+      </View>
 
-        <View
-          style={{
-            width: u(28),
-            height: u(L.exclusiveCardImageHeight),
-            alignItems: 'center',
-            justifyContent: 'space-between',
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: 'absolute',
+          right: u(L.cardImageLeft),
+          top: u(12),
+          bottom: u(12),
+          width: u(L.exclusiveContentPadRight),
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation?.();
+            onToggleFavorite();
           }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Toggle favorite"
         >
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation?.();
-              onToggleFavorite();
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Toggle favorite"
-            style={{ marginTop: u(L.exclusiveHeartTop) }}
-          >
-            <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
-          </Pressable>
+          <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
+        </Pressable>
 
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation?.();
-              onToggleCart();
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={item.inCart ? 'Remove from cart' : 'Add to cart'}
-            style={{ marginBottom: u(L.exclusiveCartBottom) }}
-          >
-            <CartIcon
-              width={u(L.exclusiveCartIconWidth)}
-              height={u(L.exclusiveCartIconHeight)}
-            />
-          </Pressable>
-        </View>
+        <Pressable
+          onPress={(e) => {
+            e.stopPropagation?.();
+            onToggleCart();
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={item.inCart ? 'Remove from cart' : 'Add to cart'}
+        >
+          <CartIcon
+            width={u(L.exclusiveCartIconWidth)}
+            height={u(L.exclusiveCartIconHeight)}
+          />
+        </Pressable>
       </View>
     </Pressable>
   );

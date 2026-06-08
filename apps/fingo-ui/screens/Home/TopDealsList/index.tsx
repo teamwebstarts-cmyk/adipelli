@@ -60,9 +60,6 @@ export default function TopDealsListScreen() {
     );
   }, []);
 
-  const openSearch = useCallback(() => {
-    navigation.navigate('Search', { initialQuery: searchQuery });
-  }, [navigation, searchQuery]);
 
   const openDetail = useCallback(() => {
     navigation.navigate('TopDealsDetail');
@@ -130,7 +127,6 @@ export default function TopDealsListScreen() {
           u={u}
           value={searchQuery}
           onChangeText={setSearchQuery}
-          onFocus={openSearch}
           width={layout.contentWidth}
           marginBottom={layout.searchBarMarginBottom}
           placeholder={TOP_DEALS_EMPTY_COPY.searchPlaceholder}
@@ -143,7 +139,6 @@ export default function TopDealsListScreen() {
       layout.contentWidth,
       layout.searchBarMarginBottom,
       layout.searchBarTop,
-      openSearch,
       searchQuery,
       sx,
       u,

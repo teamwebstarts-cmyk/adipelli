@@ -17,6 +17,7 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 
 import {
   NOTIFICATIONS_LAYOUT,
@@ -110,16 +111,26 @@ export default function NotificationsScreen() {
           <Text style={styles.subtitle}>Alerts & milestone updates</Text>
         </View>
 
-        <View>
-          {NOTIFICATIONS_MOCK.map((item, index) => (
-            <View key={item.id}>
-              <NotificationRow u={u} item={item} />
-              {index < NOTIFICATIONS_MOCK.length - 1 ? (
-                <NotificationDivider u={u} screenWidth={screenWidth} />
-              ) : null}
-            </View>
-          ))}
-        </View>
+        {NOTIFICATIONS_MOCK.length === 0 ? (
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: u(350), paddingBottom: u(60) }}>
+            <FyngoEmptyState
+              u={u}
+              title="No Notifications"
+              description="You don't have any notifications yet."
+            />
+          </View>
+        ) : (
+          <View style={{ flex: 1 }}>
+            {NOTIFICATIONS_MOCK.map((item, index) => (
+              <View key={item.id}>
+                <NotificationRow u={u} item={item} />
+                {index < NOTIFICATIONS_MOCK.length - 1 ? (
+                  <NotificationDivider u={u} screenWidth={screenWidth} />
+                ) : null}
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </View>
   );

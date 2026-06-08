@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { FyngoSearchBar } from '@/components/search';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
@@ -76,6 +77,7 @@ export default function SmartDealsScreen() {
           left: 0,
         },
         scrollContent: {
+          flexGrow: 1,
           paddingBottom: insets.bottom + u(24),
         },
         headerBlock: {
@@ -117,6 +119,7 @@ export default function SmartDealsScreen() {
           marginTop: u(layout.exclusiveCategoryMarginTop),
         },
         listBlock: {
+          flex: 1,
           paddingHorizontal: u(layout.contentPadX),
           marginTop: u(layout.listMarginTop),
         },
@@ -229,17 +232,28 @@ export default function SmartDealsScreen() {
         </View>
 
         <View style={styles.listBlock}>
-          {visibleProducts.map((item) => (
-            <SmartBasketExclusiveProductCard
-              key={item.id}
-              u={u}
-              sx={sx}
-              item={item}
-              onToggleFavorite={() => toggleFavorite(item.id)}
-              onToggleCart={() => toggleCart(item.id)}
-              onPress={() => openProductDetail(item.id)}
-            />
-          ))}
+          {visibleProducts.length === 0 ? (
+            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', minHeight: u(300) }}>
+              <FyngoEmptyState
+                u={u}
+                query={searchQuery}
+                title="No Products Found"
+                description={searchQuery ? `No products matching "${searchQuery}"` : "No products available in this category."}
+              />
+            </View>
+          ) : (
+            visibleProducts.map((item) => (
+              <SmartBasketExclusiveProductCard
+                key={item.id}
+                u={u}
+                sx={sx}
+                item={item}
+                onToggleFavorite={() => toggleFavorite(item.id)}
+                onToggleCart={() => toggleCart(item.id)}
+                onPress={() => openProductDetail(item.id)}
+              />
+            ))
+          )}
         </View>
       </ScrollView>
     </View>

@@ -107,6 +107,7 @@ export default function SearchScreen() {
           backgroundColor: FIGMA_COLORS.screenBg,
         },
         content: {
+          flexGrow: 1,
           paddingHorizontal: padX,
         },
         headerBlock: {
@@ -120,17 +121,11 @@ export default function SearchScreen() {
           marginTop: u(layout.sectionGap),
         },
         emptyBlock: {
+          flex: 1,
+          justifyContent: 'center',
           alignItems: 'center',
-          marginTop: u(48),
-        },
-        homeIndicator: {
-          position: 'absolute',
-          bottom: insets.bottom > 0 ? insets.bottom : u(8),
-          left: (screenWidth - u(layout.homeIndicatorWidth)) / 2,
-          width: u(layout.homeIndicatorWidth),
-          height: u(layout.homeIndicatorHeight),
-          borderRadius: u(100),
-          backgroundColor: 'rgba(143,143,143,0.15)',
+          minHeight: u(420),
+          paddingBottom: u(40),
         },
       }),
     [insets.bottom, insets.top, layout, padX, screenWidth, u],
@@ -233,8 +228,6 @@ export default function SearchScreen() {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      <View style={styles.homeIndicator} pointerEvents="none" />
     </View>
   );
 }

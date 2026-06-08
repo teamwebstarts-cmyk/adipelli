@@ -170,16 +170,7 @@ export function RewardsTaskModalContent({
             ]}
           />
         </View>
-      </View>
-
-      <View style={[styles.homeIndicatorWrap, { paddingBottom: u(16), paddingTop: u(12) }]}>
-        <View
-          style={[
-            styles.homeIndicator,
-            { width: u(148), height: u(5.7), borderRadius: u(100) },
-          ]}
-        />
-      </View>
+       </View>
     </View>
   );
 }
@@ -265,11 +256,5 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     backgroundColor: '#fe5200',
-  },
-  homeIndicatorWrap: {
-    alignItems: 'center',
-  },
-  homeIndicator: {
-    backgroundColor: 'rgba(143,143,143,0.15)',
   },
 });

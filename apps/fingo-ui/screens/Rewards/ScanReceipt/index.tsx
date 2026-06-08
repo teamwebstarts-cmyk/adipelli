@@ -55,23 +55,26 @@ export default function ScanReceiptScreen() {
         },
         overlayTop: {
           position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    paddingLeft: u(20), // Added padding
           height: u(74) + insets.top,
           backgroundColor: 'rgba(0,0,0,0.48)',
           zIndex: 2,
         },
         overlaySideLeft: {
           position: 'absolute',
-          top: u(74) + insets.top,
-          left: 0,
-          width: u(14),
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.48)',
-          zIndex: 2,
-        },
-        overlaySideRight: {
+                    top: u(74) + insets.top,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    paddingLeft: u(14), // Adjusted padding for left alignment
+                    width: u(14),
+                    backgroundColor: 'rgba(0,0,0,0.48)',
+                    zIndex: 2,
+                  },
+                  overlaySideRight: {
           position: 'absolute',
           top: u(74) + insets.top,
           right: 0,
@@ -106,11 +109,12 @@ export default function ScanReceiptScreen() {
         },
         captureWrap: {
           position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: insets.bottom + u(120),
-          alignItems: 'center',
-          zIndex: 3,
+                    left: 0,
+                    right: 0,
+                    bottom: insets.bottom + u(120),
+                    alignItems: 'center',
+                    paddingRight: u(20), // Added right padding to shift button container right
+                    zIndex: 3,
         },
         captureOuter: {
           width: u(93),
@@ -147,16 +151,6 @@ export default function ScanReceiptScreen() {
           fontFamily: FIGMA_FONT.medium,
           color: '#ffffff',
           letterSpacing: u(1),
-        },
-        homeIndicator: {
-          position: 'absolute',
-          bottom: insets.bottom + u(8),
-          alignSelf: 'center',
-          width: u(148),
-          height: u(5.7),
-          borderRadius: u(100),
-          backgroundColor: 'rgba(143,143,143,0.15)',
-          zIndex: 3,
         },
       }),
     [detected, insets.top, insets.bottom, screenWidth, u],
@@ -249,8 +243,6 @@ export default function ScanReceiptScreen() {
           <Path d="M187.695 25.4949H186.155V16.8289H182.879V15.4429H190.971V16.8289H187.695V25.4949ZM195.344 25.6349C193.244 25.6349 191.704 23.9829 191.704 21.7849C191.704 19.5869 193.244 17.9349 195.344 17.9349C197.444 17.9349 198.984 19.5869 198.984 21.7849C198.984 23.9829 197.444 25.6349 195.344 25.6349ZM195.344 24.3889C196.562 24.3889 197.528 23.4089 197.528 21.7849C197.528 20.1609 196.562 19.1949 195.344 19.1949C194.126 19.1949 193.174 20.1609 193.174 21.7849C193.174 23.4089 194.126 24.3889 195.344 24.3889ZM205.475 24.1229V25.3689C205.041 25.5649 204.663 25.6349 204.215 25.6349C202.843 25.6349 201.891 24.8929 201.891 23.2549V19.2789H200.253V18.0749H201.891V15.8769H203.305V18.0749H205.545V19.2789H203.305V22.9329C203.305 23.9549 203.795 24.3189 204.551 24.3189C204.887 24.3189 205.181 24.2629 205.475 24.1229ZM212.388 25.4949V24.3469C211.926 25.1729 211.1 25.6349 210.008 25.6349C208.468 25.6349 207.46 24.7529 207.46 23.3949C207.46 21.9389 208.622 21.1829 210.834 21.1829C211.268 21.1829 211.618 21.1969 212.22 21.2669V20.7209C212.22 19.6569 211.646 19.0549 210.666 19.0549C209.63 19.0549 209 19.6709 208.958 20.7069H207.67C207.74 19.0409 208.93 17.9349 210.666 17.9349C212.5 17.9349 213.564 18.9709 213.564 20.7349V25.4949H212.388ZM208.804 23.3529C208.804 24.1229 209.378 24.6269 210.288 24.6269C211.478 24.6269 212.22 23.8849 212.22 22.7509V22.1489C211.674 22.0789 211.282 22.0649 210.918 22.0649C209.504 22.0649 208.804 22.4849 208.804 23.3529ZM217.883 25.4949H216.455V15.4429H217.883V25.4949Z" fill="white"/>
         </Svg>
       </View>
-
-      <View style={[styles.homeIndicator, { left: (screenWidth - u(148)) / 2 }]} />
     </View>
   );
 }

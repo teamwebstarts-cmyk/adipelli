@@ -1,220 +1,184 @@
-import React, { useState, useRef, useEffect } from "react";
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StatusBar,
-  ActivityIndicator,
-  useWindowDimensions,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { RootStackParamList } from "@adipeli/shared-types/src/navigation";
-import { passwordResetService } from "../../../services";
-import { styles } from "../styles";
-import { AuthKeyboardAwareScrollView } from "../AuthKeyboardAwareScrollView";
-import {
-  AuthStaticDecoration,
-  MINT_GRADIENT,
-  MINT_GRADIENT_LOCATIONS,
-  PRIMARY_CTA_GRADIENT,
-  PRIMARY_CTA_LOCATIONS,
-  AUTH_FOCUS,
-  AUTH_ICON_MUTED,
-} from "../authTheme";
-import Toast, { ToastType } from "../../../components/Toast";
+import { useCallback, useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '@adipeli/shared-types/src/navigation';
 
-type NavProp = NativeStackNavigationProp<RootStackParamList>;
-type VerifyOtpRouteProp = RouteProp<RootStackParamList, "verify-otp">;
+import Toast, { ToastType } from '../../../components/Toast';
+import { useFigmaScale } from '../../../hooks/useFigmaScale';
+import { AUTH_CONTENT_LAYOUT, FIGMA_LAYOUT } from '../../../theme/figmaTheme';
+import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
+import { passwordResetService } from '../../../services';
+
+import AuthLayout from '../AuthLayout';
+import {
+  authStyles,
+  OtpInputRow,
+  OtpTimer,
+  PrimaryCta,
+  ResendCodeRow,
+} from '../authFigmaUi';
+import { VERIFY_OTP_ASSETS, VERIFY_OTP_LAYOUT } from '../verifyOtpAssets';
+
+type NavProp = NativeStackNavigationProp<RootStackParamList, 'verify-otp'>;
+type VerifyOtpRouteProp = RouteProp<RootStackParamList, 'verify-otp'>;
+
+const OTP_LENGTH = 6;
+const RESEND_SECONDS = 58;
 
 export default function VerifyOtp() {
   const navigation = useNavigation<NavProp>();
   const route = useRoute<VerifyOtpRouteProp>();
-  const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+  const { sx, u } = useFigmaScale();
 
-  const email = route.params?.email?.trim().toLowerCase() ?? "";
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const email = route.params?.email?.trim().toLowerCase() ?? '';
+  const [otp, setOtp] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const [isResending, setIsResending] = useState(false);
-  const [countdown, setCountdown] = useState(0);
   const [toast, setToast] = useState<{
     visible: boolean;
     message: string;
     type: ToastType;
-  }>({ visible: false, message: "", type: "info" });
+  }>({ visible: false, message: '', type: 'info' });
 
-  const otpRefs = [
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-  ];
+  const L = VERIFY_OTP_LAYOUT;
 
   useEffect(() => {
-    if (countdown > 0) {
-      const t = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(t);
-    }
-  }, [countdown]);
+    const timer = setInterval(() => {
+      setSecondsLeft((current) => (current > 0 ? current - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
-  const showFeedback = (type: "success" | "error", message: string) => {
-    setToast({ visible: true, message, type: type === "success" ? "success" : "error" });
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    setToast({ visible: true, message, type: type === 'success' ? 'success' : 'error' });
   };
+
   const hideToast = () => setToast((prev) => ({ ...prev, visible: false }));
 
-  const handleOtpChange = (index: number, value: string) => {
-    const digitsOnly = value.replace(/\D/g, "");
-    if (digitsOnly.length > 1) {
-      const next = Array.from({ length: 6 }, (_, i) => digitsOnly[i] ?? "");
-      setOtp(next);
-      const last = Math.min(Math.max(digitsOnly.length - 1, 0), 5);
-      requestAnimationFrame(() => otpRefs[last].current?.focus());
-      return;
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('forget-password');
     }
-    if (value && !/^\d+$/.test(digitsOnly)) return;
-    const newOtp = [...otp];
-    newOtp[index] = digitsOnly.slice(-1);
-    setOtp(newOtp);
-    if (digitsOnly && index < 5) otpRefs[index + 1].current?.focus();
-  };
+  }, [navigation]);
 
-  const handleKeyPress = (index: number, key: string) => {
-    if (key === "Backspace" && !otp[index] && index > 0) {
-      otpRefs[index - 1].current?.focus();
-    }
-  };
+  const handleChangeEmail = useCallback(() => {
+    navigation.navigate('forget-password');
+  }, [navigation]);
 
-  const handleResendCode = async () => {
-    if (countdown > 0 || !email || isResending) return;
-    setIsResending(true);
-    try {
-      await passwordResetService.sendOTP({ email, username: email });
-      showFeedback("success", "Verification code sent to your email");
-      setCountdown(60);
-      setOtp(["", "", "", "", "", ""]);
-      otpRefs[0].current?.focus();
-    } catch (err: any) {
-      showFeedback("error", err?.response?.data?.message || err?.message || "Failed to send code");
-    } finally {
-      setIsResending(false);
-    }
-  };
-
-  const handleVerify = () => {
-    const code = otp.join("");
-    if (code.length !== 6) {
-      showFeedback("error", "Please enter the complete 6-digit code");
+  const handleVerify = useCallback(() => {
+    if (otp.length !== OTP_LENGTH) {
+      showFeedback('error', 'Please enter the complete 6-digit code');
       return;
     }
     if (!email) {
-      showFeedback("error", "Email is required");
+      showFeedback('error', 'Email is required');
       return;
     }
-    navigation.navigate("create-new-password", { email, otp: code });
-  };
+    navigation.navigate('create-new-password', { email, otp });
+  }, [email, navigation, otp]);
+
+  const handleResend = useCallback(async () => {
+    if (secondsLeft > 0 || !email || isResending) return;
+    setIsResending(true);
+    try {
+      await passwordResetService.sendOTP({ email, username: email });
+      showFeedback('success', 'Verification code sent to your email');
+      setOtp('');
+      setSecondsLeft(RESEND_SECONDS);
+    } catch (err: any) {
+      showFeedback('error', err?.response?.data?.message || err?.message || 'Failed to send code');
+    } finally {
+      setIsResending(false);
+    }
+  }, [email, isResending, secondsLeft]);
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#E8F8F0" />
+    <View style={{ flex: 1 }}>
       <Toast
         visible={toast.visible}
         message={toast.message}
         type={toast.type}
         onHide={hideToast}
-        duration={toast.type === "error" ? 4000 : 3000}
+        duration={toast.type === 'error' ? 4000 : 3000}
       />
-      <View style={styles.flex1}>
-        <AuthKeyboardAwareScrollView>
-          <LinearGradient
-            colors={[...MINT_GRADIENT]}
-            locations={[...MINT_GRADIENT_LOCATIONS]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={[
-              styles.gradientFill,
-              {
-                minHeight: windowHeight,
-                paddingTop: Math.max(44, insets.top + 8),
-                paddingBottom: Math.max(12, insets.bottom + 8),
-              },
-            ]}
-          >
-            <AuthStaticDecoration />
-            <View style={styles.screenInner}>
-              <View style={styles.headerContent}>
-                <View style={styles.logoCircle}>
-                  <View style={styles.logoInner}>
-                    <Ionicons name="key" size={40} color={AUTH_FOCUS} />
-                  </View>
-                </View>
-                <Text style={styles.headerTitle}>Verify OTP</Text>
-                <Text style={styles.headerSubtitle}>Enter the 6-digit code sent to</Text>
-                {!!email && (
-                  <View style={styles.emailContainer}>
-                    <Ionicons name="mail-outline" size={18} color={AUTH_FOCUS} />
-                    <Text style={styles.emailHighlight}>{email}</Text>
-                  </View>
-                )}
-              </View>
+      <AuthLayout
+        title="Verify OTP"
+        subtitle="Please enter 6 digit code sent to your email."
+        titleStyle={FIGMA_TYPOGRAPHY.forgotPasswordTitle}
+        titleWidth={AUTH_CONTENT_LAYOUT.titleWidth}
+        subtitleMaxWidth={L.subtitleMaxWidth}
+        subtitleStyle={{ ...FIGMA_TYPOGRAPHY.subtitle, opacity: 0.7 }}
+        subtitleInlineLink={{ label: 'Change', onPress: handleChangeEmail }}
+        headerBg={VERIFY_OTP_ASSETS.headerBg}
+        showCardDecorations
+        showBackButton
+        onBack={handleBack}
+        backIconBg={
+          <VERIFY_OTP_ASSETS.iconBackBg
+            width={u(FIGMA_LAYOUT.backButtonSize)}
+            height={u(FIGMA_LAYOUT.backButtonSize)}
+            style={{ position: 'absolute' }}
+          />
+        }
+        backIconArrow={
+          <VERIFY_OTP_ASSETS.iconBackArrow
+            width={u(FIGMA_LAYOUT.backArrowWidth)}
+            height={u(FIGMA_LAYOUT.backArrowHeight)}
+          />
+        }
+        mascot={{
+          top: L.mascot.top,
+          left: L.mascot.left,
+          width: L.mascot.width,
+          height: L.mascot.height,
+          element: <VERIFY_OTP_ASSETS.mascotVerifyOtp width="100%" height="100%" />,
+        }}
+      >
+        <Text
+          style={[
+            authStyles.label,
+            {
+              fontSize: u(16),
+              marginBottom: u(L.labelToBoxesGap),
+            },
+          ]}
+        >
+          OTP
+        </Text>
 
-              <View style={styles.formContainer}>
-                <View style={styles.formCard}>
-                  <View style={styles.otpContainer}>
-                    {otp.map((digit, index) => (
-                      <View key={index} style={styles.otpInputWrapper}>
-                        <View style={[styles.otpInputContainer, digit && styles.otpInputContainerFilled]}>
-                          <TextInput
-                            ref={otpRefs[index]}
-                            style={styles.otpInput}
-                            value={digit}
-                            onChangeText={(v) => handleOtpChange(index, v)}
-                            onKeyPress={({ nativeEvent }) => handleKeyPress(index, nativeEvent.key)}
-                            keyboardType="number-pad"
-                            maxLength={index === 0 ? 32 : 1}
-                            selectTextOnFocus
-                            autoFocus={index === 0}
-                          />
-                        </View>
-                      </View>
-                    ))}
-                  </View>
+        <OtpInputRow
+          sx={sx}
+          value={otp}
+          onChange={setOtp}
+          length={OTP_LENGTH}
+          boxSize={L.otp.boxSize}
+          boxGap={L.otp.boxGap}
+          boxRadius={L.otp.boxRadius}
+          digitFontSize={L.otp.digitFontSize}
+          digitLineHeight={L.otp.digitLineHeight}
+          marginBottom={L.boxesToButtonGap}
+        />
 
-                  <TouchableOpacity
-                    style={[styles.primaryButton, { marginTop: 20 }]}
-                    onPress={handleVerify}
-                    activeOpacity={0.9}
-                  >
-                    <LinearGradient
-                      colors={[...PRIMARY_CTA_GRADIENT]}
-                      locations={[...PRIMARY_CTA_LOCATIONS]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={styles.gradientButton}
-                    >
-                      <Text style={styles.primaryButtonText}>Continue</Text>
-                    </LinearGradient>
-                  </TouchableOpacity>
+        <PrimaryCta
+          sx={sx}
+          label="Verify OTP"
+          onPress={handleVerify}
+          showGlow={false}
+          marginTop={0}
+        />
 
-                  <View style={styles.footer}>
-                    <Text style={styles.footerText}>Didn&apos;t receive the code? </Text>
-                    <TouchableOpacity onPress={handleResendCode} disabled={countdown > 0 || isResending}>
-                      <Text style={[styles.linkText, (countdown > 0 || isResending) && { opacity: 0.5 }]}>
-                        {countdown > 0 ? `Resend in ${countdown}s` : isResending ? "Sending..." : "Resend Code"}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            </View>
-          </LinearGradient>
-        </AuthKeyboardAwareScrollView>
-      </View>
+        <OtpTimer sx={sx} seconds={secondsLeft} marginTop={L.buttonToTimerGap} />
+
+        <ResendCodeRow
+          sx={sx}
+          onPress={handleResend}
+          disabled={secondsLeft > 0 || isResending}
+          marginTop={L.timerToResendGap}
+        />
+      </AuthLayout>
     </View>
   );
 }

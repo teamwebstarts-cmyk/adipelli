@@ -23,7 +23,7 @@ import {
 } from './homeStoreCardAssets';
 
 export const HOME_CARD_SHADOW = {
-  shadowColor: '#22183F',
+  shadowColor: '#221B3F',
   shadowOffset: { width: 0, height: 25 } as const,
   shadowOpacity: 0.06,
   shadowRadius: 20,
@@ -242,6 +242,8 @@ function StoreStatusBadge({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        paddingVertical: u(CARD.openBadgePadY, sx),
+        overflow: 'visible',
       }}
     >
       {isOpen ? (
@@ -265,7 +267,7 @@ function StoreStatusBadge({
         style={{
           fontFamily: FIGMA_FONT.medium,
           fontSize: u(CARD.badgeTextSize, sx),
-          lineHeight: u(CARD.badgeTextSize, sx),
+          lineHeight: u(CARD.badgeTextLineHeight, sx),
           color: isOpen ? CARD.openTextColor : CARD.closedTextColor,
           textTransform: 'capitalize',
           ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
@@ -283,13 +285,14 @@ function StorePromoBadge({ sx, promo }: { sx: number; promo: string }) {
   return (
     <View
       style={{
-        width: u(CARD.promoBadgeWidth, sx),
+        minWidth: u(CARD.promoBadgeWidth, sx),
         height: u(CARD.badgeHeight, sx),
         borderRadius: u(CARD.badgeRadius, sx),
         backgroundColor: CARD.promoBadgeBg,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        paddingHorizontal: u(CARD.promoBadgePadX, sx),
         marginLeft: u(CARD.badgeGap, sx),
       }}
     >
@@ -302,7 +305,7 @@ function StorePromoBadge({ sx, promo }: { sx: number; promo: string }) {
         style={{
           fontFamily: FIGMA_FONT.medium,
           fontSize: u(CARD.badgeTextSize, sx),
-          lineHeight: u(CARD.badgeTextSize, sx),
+          lineHeight: u(CARD.badgeTextLineHeight, sx),
           color: CARD.promoTextColor,
           textTransform: 'capitalize',
           ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
@@ -317,6 +320,7 @@ function StorePromoBadge({ sx, promo }: { sx: number; promo: string }) {
 function StoreGasPricePanel({ sx, gasPrice }: { sx: number; gasPrice: string }) {
   const ChevronIcon = HOME_ICONS.chevronRight;
   const [whole, cents = '00'] = gasPrice.split('.');
+  const androidText = Platform.OS === 'android' ? { includeFontPadding: false as const } : {};
 
   return (
     <View
@@ -325,37 +329,35 @@ function StoreGasPricePanel({ sx, gasPrice }: { sx: number; gasPrice: string }) 
         height: u(CARD.gasPanelHeight, sx),
         borderRadius: u(CARD.gasPanelRadius, sx),
         backgroundColor: CARD.gasPanelBg,
-        alignItems: 'center',
-        justifyContent: 'center',
         marginRight: u(CARD.gasPanelMarginRight, sx),
-        paddingHorizontal: u(6, sx),
+        paddingHorizontal: u(CARD.gasPanelPadX, sx),
+        paddingVertical: u(CARD.gasPanelPadY, sx),
+        justifyContent: 'space-between',
       }}
     >
       <Text
         style={{
           fontFamily: FIGMA_FONT.medium,
           fontSize: u(CARD.gasLabelSize, sx),
+          lineHeight: u(CARD.gasLabelLineHeight, sx),
           color: CARD.gasLabelColor,
           textTransform: 'uppercase',
-          alignSelf: 'flex-start',
+          ...androidText,
         }}
       >
         Current Price
       </Text>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-end',
-          marginTop: u(2, sx),
-        }}
-      >
+
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
         <Text
           style={{
             fontFamily: FIGMA_FONT.semibold,
-            fontSize: u(14, sx),
+            fontSize: u(CARD.gasDollarSize, sx),
+            lineHeight: u(CARD.gasDollarSize, sx),
             color: CARD.gasPriceColor,
-            marginBottom: u(4, sx),
+            marginBottom: u(CARD.gasDollarBottom, sx),
             marginRight: u(1, sx),
+            ...androidText,
           }}
         >
           $
@@ -364,10 +366,10 @@ function StoreGasPricePanel({ sx, gasPrice }: { sx: number; gasPrice: string }) 
           style={{
             fontFamily: FIGMA_FONT.semibold,
             fontSize: u(CARD.gasPriceMainSize, sx),
+            lineHeight: u(CARD.gasPriceMainLineHeight, sx),
             color: CARD.gasPriceColor,
-            lineHeight: u(35, sx),
+            ...androidText,
           }}
-          {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
         >
           {whole}.
         </Text>
@@ -375,10 +377,11 @@ function StoreGasPricePanel({ sx, gasPrice }: { sx: number; gasPrice: string }) 
           style={{
             fontFamily: FIGMA_FONT.semibold,
             fontSize: u(CARD.gasPriceCentsSize, sx),
+            lineHeight: u(CARD.gasPriceCentsSize, sx),
             color: CARD.gasPriceColor,
-            marginBottom: u(2, sx),
+            marginBottom: u(CARD.gasCentsBottom, sx),
+            ...androidText,
           }}
-          {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
         >
           {cents}
         </Text>
@@ -386,23 +389,30 @@ function StoreGasPricePanel({ sx, gasPrice }: { sx: number; gasPrice: string }) 
           style={{
             fontFamily: FIGMA_FONT.regular,
             fontSize: u(CARD.gasUnitSize, sx),
+            lineHeight: u(CARD.gasUnitSize + 2, sx),
             color: '#000000',
-            marginLeft: u(6, sx),
-            marginBottom: u(3, sx),
+            marginLeft: u(CARD.gasUnitLeft, sx),
+            marginBottom: u(CARD.gasUnitBottom, sx),
             textTransform: 'capitalize',
+            flexShrink: 1,
+            ...androidText,
           }}
+          numberOfLines={1}
         >
           per gallon
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: u(4, sx) }}>
+
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text
           style={{
             fontFamily: FIGMA_FONT.medium,
             fontSize: u(CARD.gasLinkSize, sx),
+            lineHeight: u(CARD.gasLinkSize + 4, sx),
             color: CARD.gasLinkColor,
             textDecorationLine: 'underline',
             textTransform: 'capitalize',
+            ...androidText,
           }}
         >
           View Fuel Prices
@@ -431,93 +441,103 @@ export function HomeStoreCard({
   onPress?: () => void;
 }) {
   const isGas = variant === 'gas-station';
+  const cRadius = u(CARD.radius, sx);
+
+  const shadowStyle = [
+    styles.shadowLayer,
+    HOME_STORE_CARD_SHADOW,
+    {
+      borderRadius: cRadius,
+      top: u(10, sx),
+      left: u(10, sx),
+      right: u(10, sx),
+      bottom: u(10, sx),
+    },
+  ];
+
+  const bodyStyle = [
+    styles.storeBody,
+    {
+      borderRadius: cRadius,
+      paddingLeft: u(CARD.padLeft, sx),
+    },
+  ];
 
   const cardBody = (
-    <View
-      style={[
-        styles.storeBody,
-        HOME_STORE_CARD_SHADOW,
-        {
-          height: u(CARD.height, sx),
-          borderRadius: u(CARD.radius, sx),
-          paddingLeft: u(CARD.padLeft, sx),
-          backgroundColor: CARD.background,
-          borderColor: CARD.borderColor,
-          overflow: 'hidden',
-          alignItems: 'stretch',
-        },
-      ]}
-    >
-      <View
-        style={{
-          paddingTop: u(CARD.imageTop, sx),
-          paddingBottom: u(CARD.imageBottom, sx),
-        }}
-      >
-        <Image
-          source={image}
-          style={{
-            width: u(CARD.imageSize, sx),
-            height: u(CARD.imageSize, sx),
-            borderRadius: u(CARD.imageRadius, sx),
-            borderWidth: 1,
-            borderColor: CARD.imageBorderColor,
-          }}
-          resizeMode="cover"
-          accessibilityLabel={name}
-        />
-      </View>
-
-      <View
-        style={{
-          flex: 1,
-          marginLeft: u(CARD.contentGap, sx),
-          paddingTop: u(CARD.imageTop, sx),
-          height: u(CARD.imageSize, sx),
-          minWidth: 0,
-          paddingRight: isGas ? u(2, sx) : 0,
-          justifyContent: 'flex-start',
-          gap: u(CARD.contentRowGap, sx),
-        }}
-      >
-        <Text
-          style={[
-            styles.storeName,
-            {
-              fontSize: u(CARD.nameSize, sx),
-              lineHeight: u(isGas ? 18 : 16, sx),
-              color: CARD.nameColor,
-              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-            },
-          ]}
-          numberOfLines={1}
-          ellipsizeMode="clip"
-        >
-          {name}
-        </Text>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <StoreStatusBadge sx={sx} status={status} />
-          {promo ? <StorePromoBadge sx={sx} promo={promo} /> : null}
-        </View>
-
-        <StoreMetaRow sx={sx} rating={rating} distance={distance} />
-      </View>
-
-      {variant === 'gas-station' && gasPrice ? (
+    <>
+      <View style={shadowStyle} />
+      <View style={bodyStyle}>
         <View
-          style={[
-            styles.storeGasPanelCol,
-            {
-              paddingTop: u(CARD.imageTop, sx),
-              paddingBottom: u(CARD.imageBottom, sx),
-            },
-          ]}
+          style={{
+            paddingTop: u(CARD.imageTop, sx),
+            paddingBottom: u(CARD.imageBottom, sx),
+          }}
         >
-          <StoreGasPricePanel sx={sx} gasPrice={gasPrice} />
+          <Image
+            source={image}
+            style={{
+              width: u(CARD.imageSize, sx),
+              height: u(CARD.imageSize, sx),
+              borderRadius: u(CARD.imageRadius, sx),
+              borderWidth: 1,
+              borderColor: CARD.imageBorderColor,
+            }}
+            resizeMode="cover"
+            accessibilityLabel={name}
+          />
         </View>
-      ) : null}
-    </View>
+
+        <View
+          style={{
+            flex: 1,
+            marginLeft: u(CARD.contentGap, sx),
+            paddingTop: u(CARD.imageTop, sx),
+            height: u(CARD.imageSize, sx),
+            minWidth: 0,
+            paddingRight: isGas ? u(2, sx) : 0,
+            justifyContent: 'flex-start',
+            gap: u(CARD.contentRowGap, sx),
+          }}
+        >
+          <Text
+            style={[
+              styles.storeName,
+              {
+                fontSize: u(CARD.nameSize, sx),
+                lineHeight: u(isGas ? 18 : 16, sx),
+                color: CARD.nameColor,
+                ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+              },
+            ]}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+          >
+            {name}
+          </Text>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <StoreStatusBadge sx={sx} status={status} />
+            {promo ? <StorePromoBadge sx={sx} promo={promo} /> : null}
+          </View>
+
+          <StoreMetaRow sx={sx} rating={rating} distance={distance} />
+        </View>
+
+        {variant === 'gas-station' && gasPrice ? (
+          <View
+            style={[
+              styles.storeGasPanelCol,
+              {
+                paddingTop: u(CARD.imageTop, sx),
+                paddingBottom: u(CARD.imageBottom, sx),
+              },
+            ]}
+          >
+            <StoreGasPricePanel sx={sx} gasPrice={gasPrice} />
+          </View>
+        ) : null}
+      </View>
+    </>
   );
 
   if (onPress) {
@@ -530,6 +550,7 @@ export function HomeStoreCard({
           styles.storeWrap,
           {
             width: u(CARD.width, sx),
+            height: u(CARD.height, sx),
             marginBottom: u(marginBottom, sx),
             opacity: pressed ? 0.96 : 1,
           },
@@ -541,7 +562,16 @@ export function HomeStoreCard({
   }
 
   return (
-    <View style={[styles.storeWrap, { width: u(CARD.width, sx), marginBottom: u(marginBottom, sx) }]}>
+    <View
+      style={[
+        styles.storeWrap,
+        {
+          width: u(CARD.width, sx),
+          height: u(CARD.height, sx),
+          marginBottom: u(marginBottom, sx),
+        },
+      ]}
+    >
       {cardBody}
     </View>
   );
@@ -642,6 +672,8 @@ const styles = StyleSheet.create({
   },
   storeWrap: {
     alignSelf: 'center',
+    position: 'relative',
+    overflow: 'visible',
   },
   storePromo: {
     backgroundColor: '#63270b',
@@ -655,10 +687,23 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   storeBody: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     backgroundColor: '#fefefe',
     borderWidth: 1,
     borderColor: '#ffe6d5',
+    zIndex: 1,
+    overflow: 'hidden',
+    alignItems: 'stretch',
+  },
+  shadowLayer: {
+    position: 'absolute',
+    backgroundColor: '#fefefe',
+    zIndex: 0,
   },
   storeGasPanelCol: {
     justifyContent: 'center',

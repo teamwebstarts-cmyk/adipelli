@@ -22,6 +22,7 @@ import {
   TRENDING_PRODUCT_IMAGES,
 } from '@/components/trending-product';
 import { FyngoSearchBar } from '@/components/search';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import type { HomeStackParamList } from '@/navigation/types';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
@@ -316,17 +317,30 @@ export default function ShopDetailScreen() {
             ))}
           </ScrollView>
 
-          <View style={styles.gridWrap}>
-            {renderGridRows(beforeFlashSale)}
-          </View>
+          {visibleProducts.length === 0 ? (
+            <View style={{ justifyContent: 'center', alignItems: 'center', paddingTop: u(32), paddingBottom: u(40), minHeight: u(250) }}>
+              <FyngoEmptyState
+                u={u}
+                query={searchQuery}
+                title="No Products Found"
+                description={searchQuery ? `No products matching "${searchQuery}"` : "No products available in this category."}
+              />
+            </View>
+          ) : (
+            <>
+              <View style={styles.gridWrap}>
+                {renderGridRows(beforeFlashSale)}
+              </View>
 
-          {visibleProducts.length > 0 ? (
-            <ShopDetailFlashSaleCarousel u={u} banners={SHOP_DETAIL_FLASH_SALE_BANNERS} />
-          ) : null}
+              {visibleProducts.length > 0 ? (
+                <ShopDetailFlashSaleCarousel u={u} banners={SHOP_DETAIL_FLASH_SALE_BANNERS} />
+              ) : null}
 
-          {afterFlashSale.length > 0 ? (
-            <View style={styles.gridWrap}>{renderGridRows(afterFlashSale)}</View>
-          ) : null}
+              {afterFlashSale.length > 0 ? (
+                <View style={styles.gridWrap}>{renderGridRows(afterFlashSale)}</View>
+              ) : null}
+            </>
+          )}
         </View>
       </ScrollView>
 

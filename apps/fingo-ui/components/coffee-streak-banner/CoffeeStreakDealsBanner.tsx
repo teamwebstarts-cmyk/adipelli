@@ -3,8 +3,8 @@ import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { PRODUCT_CARD_SHADOW } from '@/components/product/productCardAssets';
 import {
-  SHOP_DETAIL_CARD_SHADOW,
   SHOP_DETAIL_ICONS,
   SHOP_DETAIL_IMAGES,
 } from '@/screens/Home/shopDetailScreenAssets';
@@ -75,132 +75,155 @@ export function CoffeeStreakDealsBanner({
       }}
     >
       <View
-        style={[
-          styles.outer,
-          SHOP_DETAIL_CARD_SHADOW,
-          {
-            width: u(B.width),
-            height: u(B.height),
-            borderRadius: u(B.radius),
-            borderWidth: 1,
-            borderColor: B.borderColor,
-          },
-        ]}
+        style={{
+          width: u(B.width),
+          height: u(B.height),
+          position: 'relative',
+          overflow: 'visible',
+        }}
       >
-        <LinearGradient
-          colors={['#ffebe2', '#ff8246']}
-          locations={[...B.gradientLocations]}
-          start={B.gradientStart}
-          end={B.gradientEnd}
-          style={[StyleSheet.absoluteFillObject, { borderRadius: u(B.radius) }]}
-        />
-
         <View
           style={[
-            styles.inner,
+            styles.shadowLayer,
+            PRODUCT_CARD_SHADOW,
             {
-              left: u(B.innerLeft),
-              top: u(B.innerTop),
-              width: u(B.innerWidth),
-              height: u(B.innerHeight),
-              borderRadius: u(B.innerRadius),
-              borderColor: B.innerBorderColor,
+              borderRadius: u(B.radius),
+              top: u(10),
+              left: u(10),
+              right: u(10),
+              bottom: u(10),
             },
           ]}
         />
 
-        <Image
-          source={SHOP_DETAIL_IMAGES.rewardsCoffee}
-          style={{
-            position: 'absolute',
-            left: u(B.coffeeLeft),
-            top: u(B.coffeeTop),
-            width: u(B.coffeeWidth),
-            height: u(B.coffeeHeight),
-          }}
-          resizeMode="contain"
-          accessibilityLabel="Coffee reward"
-        />
-
         <View
-          style={{
-            position: 'absolute',
-            left: u(B.beansLeft),
-            top: u(B.beansTop),
-          }}
-          pointerEvents="none"
+          style={[
+            styles.outer,
+            {
+              width: u(B.width),
+              height: u(B.height),
+              borderRadius: u(B.radius),
+              borderWidth: 1,
+              borderColor: B.borderColor,
+              zIndex: 1,
+            },
+          ]}
         >
-          <Beans width={u(B.beansWidth)} height={u(B.beansHeight)} />
-        </View>
+          <LinearGradient
+            colors={['#ffebe2', '#ff8246']}
+            locations={[...B.gradientLocations]}
+            start={B.gradientStart}
+            end={B.gradientEnd}
+            style={[StyleSheet.absoluteFillObject, { borderRadius: u(B.radius) }]}
+          />
 
-        <View
-          style={{
-            position: 'absolute',
-            left: u(B.textLeft),
-            top: u(B.textTop),
-            width: u(B.textWidth),
-          }}
-        >
-          <Text
+          <View
             style={[
-              styles.title,
+              styles.inner,
               {
-                fontSize: u(B.titleSize),
-                lineHeight: u(B.titleLineHeight),
-                color: B.titleColor,
-                ...androidFont,
+                left: u(B.innerLeft),
+                top: u(B.innerTop),
+                width: u(B.innerWidth),
+                height: u(B.innerHeight),
+                borderRadius: u(B.innerRadius),
+                borderColor: B.innerBorderColor,
               },
             ]}
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.8}
-          >
-            Coffee Streak Deals
-          </Text>
+          />
 
-          <Text
-            style={[
-              styles.body,
-              {
-                marginTop: u(B.titleBodyGap),
-                fontSize: u(B.bodySize),
-                lineHeight: u(B.bodyLineHeight),
-                color: B.bodyColor,
-                ...androidFont,
-              },
-            ]}
-            numberOfLines={2}
-          >
-            Buy coffee. build your streak. Earn more coins every day!
-          </Text>
-
-          <Pressable
-            onPress={onViewStores}
-            accessibilityRole="button"
-            accessibilityLabel="View Stores"
+          <Image
+            source={SHOP_DETAIL_IMAGES.rewardsCoffee}
             style={{
-              marginTop: u(B.bodyButtonGap),
-              width: u(B.buttonWidth),
-              height: u(B.buttonHeight),
-              borderRadius: u(B.buttonRadius),
-              backgroundColor: '#ffffff',
-              alignItems: 'center',
-              justifyContent: 'center',
+              position: 'absolute',
+              left: u(B.coffeeLeft),
+              top: u(B.coffeeTop),
+              width: u(B.coffeeWidth),
+              height: u(B.coffeeHeight),
+            }}
+            resizeMode="contain"
+            accessibilityLabel="Coffee reward"
+          />
+
+          <View
+            style={{
+              position: 'absolute',
+              left: u(B.beansLeft),
+              top: u(B.beansTop),
+            }}
+            pointerEvents="none"
+          >
+            <Beans width={u(B.beansWidth)} height={u(B.beansHeight)} />
+          </View>
+
+          <View
+            style={{
+              position: 'absolute',
+              left: u(B.textLeft),
+              top: u(B.textTop),
+              width: u(B.textWidth),
             }}
           >
             <Text
+              style={[
+                styles.title,
+                {
+                  fontSize: u(B.titleSize),
+                  lineHeight: u(B.titleLineHeight),
+                  color: B.titleColor,
+                  ...androidFont,
+                },
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+            >
+              Coffee Streak Deals
+            </Text>
+
+            <Text
+              style={[
+                styles.body,
+                {
+                  marginTop: u(B.titleBodyGap),
+                  fontSize: u(B.bodySize),
+                  lineHeight: u(B.bodyLineHeight),
+                  color: B.bodyColor,
+                  ...androidFont,
+                },
+              ]}
+              numberOfLines={2}
+            >
+              Buy coffee. build your streak. Earn more coins every day!
+            </Text>
+
+            <Pressable
+              onPress={onViewStores}
+              accessibilityRole="button"
+              accessibilityLabel="View Stores"
               style={{
-                fontFamily: FIGMA_FONT.medium,
-                fontSize: u(12),
-                lineHeight: u(20),
-                color: B.buttonTextColor,
-                textTransform: 'capitalize',
-                ...androidFont,
+                marginTop: u(B.bodyButtonGap),
+                width: u(B.buttonWidth),
+                height: u(B.buttonHeight),
+                borderRadius: u(B.buttonRadius),
+                backgroundColor: '#ffffff',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              View Stores
-            </Text>
-          </Pressable>
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.medium,
+                  fontSize: u(12),
+                  lineHeight: u(20),
+                  color: B.buttonTextColor,
+                  textTransform: 'capitalize',
+                  ...androidFont,
+                }}
+              >
+                View Stores
+              </Text>
+            </Pressable>
+          </View>
         </View>
       </View>
     </View>
@@ -208,8 +231,14 @@ export function CoffeeStreakDealsBanner({
 }
 
 const styles = StyleSheet.create({
+  shadowLayer: {
+    position: 'absolute',
+    backgroundColor: '#ffebe2',
+    zIndex: 0,
+  },
   outer: {
     overflow: 'hidden',
+    position: 'relative',
   },
   inner: {
     position: 'absolute',

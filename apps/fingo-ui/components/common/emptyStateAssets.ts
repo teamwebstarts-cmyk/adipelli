@@ -75,7 +75,7 @@ export const SELECT_LOCATION_EMPTY_COPY = {
 export const TOP_DEALS_EMPTY_COPY = {
   title: 'Oops! No Deals Found',
   description: 'Looks like there are no active deals at the moment.',
-  searchPlaceholder: 'search for area, street name...',
+  searchPlaceholder: 'search deals...',
 } as const;
 
 /** @deprecated Use SEARCH_BAR_LAYOUT from `@/components/search`. */

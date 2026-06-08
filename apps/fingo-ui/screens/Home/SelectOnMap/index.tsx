@@ -158,7 +158,7 @@ export default function SelectOnMapScreen() {
   }, [navigation]);
 
   const handleConfirm = useCallback(() => {
-    navigation.navigate('SelectLocationMap', {
+    navigation.navigate('SelectLocation', {
       address: searchQuery.trim() || SELECT_ON_MAP_DEFAULT_ADDRESS,
       latitude: mapCenter.latitude,
       longitude: mapCenter.longitude,

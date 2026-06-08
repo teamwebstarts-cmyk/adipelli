@@ -62,17 +62,19 @@ export default function ScanErrorScreen() {
       />
       <View style={styles.content}>
         <FyngoScreenHeader u={u} title="Scan Result" onBack={handleScanAgain} titleMarginBottom={16} />
-        <FyngoEmptyState
-          u={u}
-          title="No product found"
-          description={
-            upc
-              ? `We could not find a match for ${upc}. Try scanning again or enter a different UPC.`
-              : 'We could not find a match for this barcode. Try scanning again or enter a different UPC.'
-          }
-        />
-        <View style={{ alignItems: 'center', marginTop: u(24) }}>
-          <ScanOrangeButton u={u} label="Scan again" onPress={handleScanAgain} />
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: u(60) }}>
+          <FyngoEmptyState
+            u={u}
+            title="No product found"
+            description={
+              upc
+                ? `We could not find a match for ${upc}. Try scanning again or enter a different UPC.`
+                : 'We could not find a match for this barcode. Try scanning again or enter a different UPC.'
+            }
+          />
+          <View style={{ alignItems: 'center', marginTop: u(24) }}>
+            <ScanOrangeButton u={u} label="Scan again" onPress={handleScanAgain} />
+          </View>
         </View>
       </View>
     </View>

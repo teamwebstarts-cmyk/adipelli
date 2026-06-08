@@ -36,6 +36,7 @@ import {
   HomeSectionHeader,
   HomeStoreCard,
 } from '../homeFigmaUi';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList, 'Home'>;
 
@@ -69,6 +70,8 @@ export default function HomeScreen() {
         headerBlock: {
           paddingTop: insets.top + u(28),
           paddingHorizontal: padX,
+          position: 'relative',
+          overflow: 'visible',
         },
         topRow: {
           flexDirection: 'row',
@@ -123,6 +126,18 @@ export default function HomeScreen() {
         },
         headlineLight: {
           fontFamily: FIGMA_FONT.semibold,
+        },
+        searchBlock: {
+          position: 'relative',
+          overflow: 'visible',
+        },
+        searchBarLayer: {
+          position: 'relative',
+          zIndex: 2,
+        },
+        headerFox: {
+          position: 'absolute',
+          zIndex: 0,
         },
         bannerContainer: {
           width: contentWidth,
@@ -207,12 +222,15 @@ export default function HomeScreen() {
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <Image
-        source={HOME_ASSETS.headerBg}
-        style={styles.headerBg}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
-      />
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
+        <Image
+          source={HOME_ASSETS.headerBg}
+          style={styles.headerBg}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
+      </View>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -264,7 +282,30 @@ export default function HomeScreen() {
             Discover stores <Text style={styles.headlineLight}>around you</Text>
           </Text>
 
-          <FyngoSearchBar u={u} marginBottom={16} onPress={openSearch} />
+          <View style={styles.searchBlock}>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.headerFox,
+                {
+                  left: u(HOME_LAYOUT.headerFoxLeft),
+                  bottom: u(HOME_LAYOUT.searchHeight - HOME_LAYOUT.headerFoxSearchOverlap),
+                  width: u(HOME_LAYOUT.headerFoxWidth),
+                  height: u(HOME_LAYOUT.headerFoxHeight),
+                },
+              ]}
+            >
+              <Image
+                source={HOME_ASSETS.headerFoxMascot}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="contain"
+                accessibilityLabel="Fyngo fox mascot"
+              />
+            </View>
+            <View style={styles.searchBarLayer}>
+              <FyngoSearchBar u={u} marginBottom={16} onPress={openSearch} />
+            </View>
+          </View>
         </View>
 
         <View style={styles.bannerContainer}>

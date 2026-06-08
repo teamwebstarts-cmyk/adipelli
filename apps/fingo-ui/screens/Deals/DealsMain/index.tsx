@@ -132,7 +132,7 @@ function DealsForYouTabContent({
 
   if (visibleDeals.length === 0) {
     return (
-      <View style={{ alignItems: 'center', marginTop: u(60), paddingHorizontal: u(padX) }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: u(padX), paddingBottom: u(60), minHeight: u(350) }}>
         <FyngoEmptyState
           u={u}
           title={'Recommendations Improve\nas you shop'}
@@ -241,6 +241,7 @@ export default function DealsMainScreen() {
           left: 0,
         },
         scrollContent: {
+          flexGrow: 1,
           paddingBottom: insets.bottom + u(100),
         },
         headerBlock: {

@@ -52,7 +52,7 @@ export const WALLET_LAYOUT = {
 } as const;
 
 export const WALLET_CARD_SHADOW = {
-  shadowColor: '#22183F',
+  shadowColor: '#221B3F',
   shadowOffset: { width: 0, height: 25 } as const,
   shadowOpacity: 0.06,
   shadowRadius: 20,

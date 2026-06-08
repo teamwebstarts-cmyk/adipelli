@@ -113,7 +113,7 @@ export function ProductDetailBadges({
   const HeartOutline = PRODUCT_DETAIL_ICONS.heartOutline;
 
   return (
-    <View style={[styles.badgesRow, { marginBottom: u(12) }]}>
+    <View style={[styles.badgesRow, { marginBottom: u(L.badgeRowMarginBottom) }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.badgeGap) }}>
         <View
           style={[
@@ -123,6 +123,7 @@ export function ProductDetailBadges({
               height: u(L.badgeHeight),
               borderRadius: u(L.badgeRadius),
               paddingLeft: u(L.badgeIconPadLeft),
+              paddingRight: u(L.badgePadRight),
               gap: u(L.badgeIconTextGap),
             },
           ]}
@@ -192,8 +193,8 @@ export function ProductDetailPointsProgress({
   );
 
   return (
-    <View style={{ marginBottom: u(20) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(8) }}>
+    <View style={{ marginBottom: u(L.progressSectionMarginBottom) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(6) }}>
         <Image
           source={PRODUCT_DETAIL_IMAGES.goldCoin}
           style={{ width: u(L.coinSize), height: u(L.coinSize) }}
@@ -218,7 +219,7 @@ export function ProductDetailPointsProgress({
         style={{
           flexDirection: 'row',
           justifyContent: 'space-between',
-          marginBottom: u(8),
+          marginBottom: u(6),
         }}
       >
         <Text
@@ -292,7 +293,7 @@ export function ProductDetailRedemptionInfo({
           lineHeight: u(33),
           color: '#000000',
           textTransform: 'capitalize',
-          marginBottom: u(16),
+          marginBottom: u(L.redemptionTitleToItemsGap),
         }}
       >
         Redemption{' '}
@@ -473,7 +474,7 @@ export function ProductDetailSection({
 
   return (
     <View style={{ marginBottom: u(28) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(14) }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(L.sectionHeadingToListGap) }}>
         <Icon width={u(L.sectionIconSize)} height={u(L.sectionIconSize)} />
         <Text
           style={{

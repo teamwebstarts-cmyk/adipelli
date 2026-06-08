@@ -58,16 +58,39 @@ export function FyngoSearchBar({
   const isPressable = Boolean(onPress) && !onChangeText;
   const hasScanner = Boolean(onScannerPress);
 
-  const shellStyle = [
-    styles.shell,
-    SEARCH_BAR_SHADOW,
+  const shellHeight = u(L.height);
+  const shellRadius = u(L.radius);
+  const shellWidth = width != null ? u(width) : ('100%' as const);
+
+  const containerStyle: StyleProp<ViewStyle> = [
     {
-      height: u(L.height),
-      borderRadius: u(L.radius),
+      width: shellWidth,
+      height: shellHeight,
       marginBottom: u(marginBottom),
-      ...(width != null ? { width: u(width) } : { alignSelf: 'stretch' as const }),
+      position: 'relative',
+      overflow: 'visible',
     },
     style,
+  ];
+
+  const shadowStyle = [
+    styles.shadowLayer,
+    SEARCH_BAR_SHADOW,
+    {
+      borderRadius: shellRadius,
+      top: u(10),
+      left: u(10),
+      right: u(10),
+      bottom: u(10),
+    },
+  ];
+
+  const shellStyle = [
+    styles.shell,
+    {
+      height: shellHeight,
+      borderRadius: shellRadius,
+    },
   ];
 
   const icon = (
@@ -76,85 +99,105 @@ export function FyngoSearchBar({
     </View>
   );
 
-  if (isPressable) {
+  const renderContent = () => {
+    if (isPressable) {
+      return (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel="Search stores and products"
+          style={({ pressed }) => [shellStyle, pressed && styles.pressed]}
+        >
+          {icon}
+          <Text
+            style={[
+              styles.placeholder,
+              {
+                left: u(L.textPadLeft),
+                right: u(L.textPadRight),
+                fontSize: u(L.placeholderSize),
+                lineHeight: u(20),
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {placeholder}
+          </Text>
+        </Pressable>
+      );
+    }
+
     return (
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel="Search stores and products"
-        style={({ pressed }) => [shellStyle, pressed && styles.pressed]}
-      >
+      <View style={shellStyle}>
         {icon}
-        <Text
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          onFocus={onFocus}
+          onBlur={onBlur}
+          placeholder={placeholder}
+          placeholderTextColor={L.placeholderColor}
+          autoFocus={autoFocus}
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          clearButtonMode={Platform.OS === 'ios' ? 'while-editing' : undefined}
           style={[
-            styles.placeholder,
+            styles.input,
             {
               left: u(L.textPadLeft),
-              right: u(L.textPadRight),
+              right: u(hasScanner ? L.scannerPadRight + L.scannerWidth + 8 : L.textPadRight),
               fontSize: u(L.placeholderSize),
               lineHeight: u(20),
             },
           ]}
-          numberOfLines={1}
-        >
-          {placeholder}
-        </Text>
-      </Pressable>
+          {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+        />
+        {hasScanner ? (
+          <Pressable
+            onPress={onScannerPress}
+            accessibilityRole="button"
+            accessibilityLabel="Scan barcode"
+            hitSlop={8}
+            style={[
+              styles.scannerHit,
+              {
+                right: u(L.scannerPadRight),
+                width: u(L.scannerWidth),
+              },
+            ]}
+          >
+            <ScannerIcon width={u(L.scannerWidth)} height={u(L.scannerHeight)} />
+          </Pressable>
+        ) : null}
+      </View>
     );
-  }
+  };
 
   return (
-    <View style={shellStyle}>
-      {icon}
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        onFocus={onFocus}
-        onBlur={onBlur}
-        placeholder={placeholder}
-        placeholderTextColor={L.placeholderColor}
-        autoFocus={autoFocus}
-        autoCorrect={false}
-        autoCapitalize="none"
-        returnKeyType="search"
-        clearButtonMode={Platform.OS === 'ios' ? 'while-editing' : undefined}
-        style={[
-          styles.input,
-          {
-            left: u(L.textPadLeft),
-            right: u(hasScanner ? L.scannerPadRight + L.scannerWidth + 8 : L.textPadRight),
-            fontSize: u(L.placeholderSize),
-            lineHeight: u(20),
-          },
-        ]}
-        {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-      />
-      {hasScanner ? (
-        <Pressable
-          onPress={onScannerPress}
-          accessibilityRole="button"
-          accessibilityLabel="Scan barcode"
-          hitSlop={8}
-          style={[
-            styles.scannerHit,
-            {
-              right: u(L.scannerPadRight),
-              width: u(L.scannerWidth),
-            },
-          ]}
-        >
-          <ScannerIcon width={u(L.scannerWidth)} height={u(L.scannerHeight)} />
-        </Pressable>
-      ) : null}
+    <View style={containerStyle}>
+      <View style={shadowStyle} />
+      {renderContent()}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   shell: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     borderWidth: SEARCH_BAR_LAYOUT.borderWidth,
     borderColor: SEARCH_BAR_LAYOUT.borderColor,
     backgroundColor: SEARCH_BAR_LAYOUT.background,
+    zIndex: 1,
+  },
+  shadowLayer: {
+    position: 'absolute',
+    backgroundColor: SEARCH_BAR_LAYOUT.background,
+    zIndex: 0,
   },
   pressed: {
     opacity: 0.92,
@@ -164,6 +207,7 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     justifyContent: 'center',
+    zIndex: 2,
   },
   placeholder: {
     position: 'absolute',
@@ -188,5 +232,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     justifyContent: 'center',
     alignItems: 'center',
+    zIndex: 2,
   },
 });

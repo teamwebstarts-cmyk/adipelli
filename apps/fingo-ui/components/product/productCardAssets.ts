@@ -40,7 +40,7 @@ export const PRODUCT_CARD_LAYOUT = {
  * RN has no spread; blur 40 + lower Android elevation approximates the soft lift.
  */
 export const PRODUCT_CARD_SHADOW = {
-  shadowColor: '#22183F',
+  shadowColor: '#221B3F',
   shadowOffset: { width: 0, height: 25 } as const,
   shadowOpacity: 0.06,
   shadowRadius: 40,

@@ -15,6 +15,7 @@ export {
   type ProductCardProps,
 } from '../product';
 export { FyngoEmptyState } from './FyngoEmptyState';
+export { ProductCardShadowShell } from './ProductCardShadowShell';
 export { FyngoScreenHeader } from './FyngoScreenHeader';
 export type { FyngoEmptyStateProps } from './FyngoEmptyState';
 export { InputField } from './InputField';

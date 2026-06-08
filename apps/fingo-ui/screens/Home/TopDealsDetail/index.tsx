@@ -79,17 +79,17 @@ export default function TopDealsDetailScreen() {
         category: {
           fontFamily: FIGMA_FONT.regular,
           fontSize: u(layout.categorySize),
-          lineHeight: u(33),
+          lineHeight: u(layout.categorySize),
           color: layout.categoryColor,
           textTransform: 'uppercase',
-          marginBottom: u(6),
+          marginBottom: u(layout.categoryToTitleGap),
         },
         title: {
           fontFamily: FIGMA_FONT.semibold,
           fontSize: u(layout.titleSize),
           lineHeight: u(33),
           color: layout.titleColor,
-          marginBottom: u(12),
+          marginBottom: u(layout.titleMarginBottom),
         },
         scrollContent: {
           backgroundColor: '#ffffff',

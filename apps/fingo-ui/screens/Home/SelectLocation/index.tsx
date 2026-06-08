@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 
 import {
 
@@ -20,7 +20,9 @@ import {
 
 } from 'react-native';
 
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+
+import type { RouteProp } from '@react-navigation/native';
 
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -29,10 +31,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 import {
-
   SEARCH_EMPTY_LAYOUT,
-
 } from '@/components/common/emptyStateAssets';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 
 import type { HomeStackParamList } from '@/navigation/types';
 
@@ -41,6 +42,8 @@ import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 
 import { FyngoSearchBar } from '@/components/search';
+
+import { SEARCH_BAR_SHADOW } from '@/components/search/searchBarAssets';
 
 import { HOME_CARD_SHADOW } from '../homeFigmaUi';
 
@@ -76,6 +79,8 @@ import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  wi
 
 type NavProp = NativeStackNavigationProp<HomeStackParamList, 'SelectLocation'>;
 
+type RouteProps = RouteProp<HomeStackParamList, 'SelectLocation'>;
+
 
 
 function filterLocations(
@@ -102,11 +107,83 @@ function filterLocations(
 
 }
 
+function LocationCard({
+  u,
+  styles,
+  onPress,
+  icon,
+  title,
+  address,
+  rightElement,
+}: {
+  u: (n: number) => number;
+  styles: any;
+  onPress?: () => void;
+  icon: React.ReactNode;
+  title: string;
+  address: string;
+  rightElement?: React.ReactNode;
+}) {
+  const cardContent = (
+    <>
+      <View style={styles.iconContainer}>
+        {icon}
+      </View>
+      <View style={styles.cardContent}>
+        <Text style={styles.cardTitle}>{title}</Text>
+        <Text style={styles.cardAddress}>{address}</Text>
+      </View>
+      {rightElement}
+    </>
+  );
 
+  const shadowLayer = (
+    <View
+      style={[
+        styles.shadowLayer,
+        SEARCH_BAR_SHADOW,
+        {
+          borderRadius: u(15),
+          top: u(10),
+          left: u(10),
+          right: u(10),
+          bottom: u(10),
+        },
+      ]}
+    />
+  );
+
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.cardContainer,
+          { opacity: pressed ? 0.9 : 1 },
+        ]}
+      >
+        {shadowLayer}
+        <View style={styles.cardBody}>
+          {cardContent}
+        </View>
+      </Pressable>
+    );
+  }
+
+  return (
+    <View style={styles.cardContainer}>
+      {shadowLayer}
+      <View style={styles.cardBody}>
+        {cardContent}
+      </View>
+    </View>
+  );
+}
 
 export default function SelectLocationScreen() {
 
   const navigation = useNavigation<NavProp>();
+  const route = useRoute<RouteProps>();
 
   const { sx, u, screenWidth } = useFigmaScale();
 
@@ -118,6 +195,28 @@ export default function SelectLocationScreen() {
 
   const [recentLocations, setRecentLocations] = useState<SelectLocationRecent[]>(
     SELECT_LOCATION_RECENT_LOCATIONS,
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (route.params?.address) {
+        const newAddress = route.params.address;
+        setRecentLocations((prev) => {
+          if (prev.some((item) => item.address === newAddress)) {
+            return prev;
+          }
+          return [
+            {
+              id: String(Date.now()),
+              title: 'Selected Location',
+              address: newAddress,
+            },
+            ...prev,
+          ];
+        });
+        navigation.setParams({ address: undefined } as any);
+      }
+    }, [route.params?.address, navigation])
   );
 
 
@@ -178,7 +277,8 @@ export default function SelectLocationScreen() {
 
         paddingTop: insets.top + u(16),
 
-        paddingBottom: u(12),
+        paddingBottom: 0,
+
         paddingHorizontal: u(21.64),
 
       },
@@ -241,28 +341,28 @@ export default function SelectLocationScreen() {
 
       },
 
-      card: {
-
-        flexDirection: 'row',
-
-        alignItems: 'center',
-
-        backgroundColor: '#ffffff',
-
-        borderWidth: 1,
-
-        borderColor: '#ffe6d5',
-
-        borderRadius: u(15),
-
-        padding: u(12),
-
-        marginBottom: u(16),
+      cardContainer: {
+        position: 'relative',
         width: u(SEARCH_EMPTY_LAYOUT.contentWidth),
         alignSelf: 'center',
-
-        ...HOME_CARD_SHADOW,
-
+        marginBottom: u(16),
+        overflow: 'visible',
+      },
+      cardBody: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#ffe6d5',
+        borderRadius: u(15),
+        padding: u(12),
+        width: '100%',
+        zIndex: 1,
+      },
+      shadowLayer: {
+        position: 'absolute',
+        backgroundColor: '#ffffff',
+        zIndex: 0,
       },
 
       cardContent: {
@@ -314,7 +414,7 @@ export default function SelectLocationScreen() {
         paddingHorizontal: u(21.64),
         paddingBottom: u(32),
         // Prevent card shadows being clipped at edges.
-        paddingTop: u(2),
+        paddingTop: u(16),
 
       },
 
@@ -350,53 +450,33 @@ export default function SelectLocationScreen() {
 
     options?: { deletable?: boolean },
 
-  ) => (
+  ) => {
+    const rightElement = options?.deletable ? (
+      <Pressable
+        onPress={() => handleDelete(item.id)}
+        accessibilityRole="button"
+        accessibilityLabel={`Delete ${item.address}`}
+        style={styles.deleteButton}
+        hitSlop={8}
+      >
+        <TrashIcon width={u(17)} height={u(18)} />
+      </Pressable>
+    ) : (
+      <ChevronRightBlack width={u(9)} height={u(15)} />
+    );
 
-    <View key={item.id} style={styles.card}>
-
-      <View style={styles.iconContainer}>
-
-        <LocationPinOrangeSmall width={u(36.19)} height={u(36)} />
-
-      </View>
-
-      <View style={styles.cardContent}>
-
-        <Text style={styles.cardTitle}>{item.title}</Text>
-
-        <Text style={styles.cardAddress}>{item.address}</Text>
-
-      </View>
-
-      {options?.deletable ? (
-
-        <Pressable
-
-          onPress={() => handleDelete(item.id)}
-
-          accessibilityRole="button"
-
-          accessibilityLabel={`Delete ${item.address}`}
-
-          style={styles.deleteButton}
-
-          hitSlop={8}
-
-        >
-
-          <TrashIcon width={u(17)} height={u(18)} />
-
-        </Pressable>
-
-      ) : (
-
-        <ChevronRightBlack width={u(9)} height={u(15)} />
-
-      )}
-
-    </View>
-
-  );
+    return (
+      <LocationCard
+        key={item.id}
+        u={u}
+        styles={styles}
+        icon={<LocationPinOrangeSmall width={u(36.19)} height={u(36)} />}
+        title={item.title}
+        address={item.address}
+        rightElement={rightElement}
+      />
+    );
+  };
 
 
 
@@ -464,7 +544,7 @@ export default function SelectLocationScreen() {
 
               placeholder="search for area, street name..."
 
-              marginBottom={24}
+              marginBottom={0}
 
             />
 
@@ -484,71 +564,25 @@ export default function SelectLocationScreen() {
 
           >
 
-            <Pressable
-
+            <LocationCard
+              u={u}
+              styles={styles}
               onPress={() => navigation.navigate('Home')}
+              icon={<LocationPinOrangeSmall width={u(36.19)} height={u(36)} />}
+              title="Use Current Location"
+              address={SELECT_LOCATION_DEFAULT_ADDRESS}
+              rightElement={<ChevronRightBlack width={u(9)} height={u(15)} />}
+            />
 
-              style={({ pressed }) => [
-
-                styles.card,
-
-                { opacity: pressed ? 0.9 : 1 },
-
-              ]}
-
-            >
-
-              <View style={styles.iconContainer}>
-
-                <LocationPinOrangeSmall width={u(36.19)} height={u(36)} />
-
-              </View>
-
-              <View style={styles.cardContent}>
-
-                <Text style={styles.cardTitle}>Use Current Location</Text>
-
-                <Text style={styles.cardAddress}>{SELECT_LOCATION_DEFAULT_ADDRESS}</Text>
-
-              </View>
-
-              <ChevronRightBlack width={u(9)} height={u(15)} />
-
-            </Pressable>
-
-
-
-            <Pressable
-
+            <LocationCard
+              u={u}
+              styles={styles}
               onPress={() => navigation.navigate('SelectOnMap')}
-
-              style={({ pressed }) => [
-
-                styles.card,
-
-                { opacity: pressed ? 0.9 : 1 },
-
-              ]}
-
-            >
-
-              <View style={styles.iconContainer}>
-
-                <MapIconOrange width={u(35.38)} height={u(36)} />
-
-              </View>
-
-              <View style={styles.cardContent}>
-
-                <Text style={styles.cardTitle}>Select On Map</Text>
-
-                <Text style={styles.cardAddress}>Choose Location Manualjy</Text>
-
-              </View>
-
-              <ChevronRightBlack width={u(9)} height={u(15)} />
-
-            </Pressable>
+              icon={<MapIconOrange width={u(35.38)} height={u(36)} />}
+              title="Select On Map"
+              address="Choose Location Manualjy"
+              rightElement={<ChevronRightBlack width={u(9)} height={u(15)} />}
+            />
 
 
 
@@ -566,6 +600,15 @@ export default function SelectLocationScreen() {
 
               </>
 
+            ) : trimmedQuery.length > 0 && searchResults.length === 0 ? (
+              <View style={{ justifyContent: 'center', alignItems: 'center', paddingTop: u(32), paddingBottom: u(32) }}>
+                <FyngoEmptyState
+                  u={u}
+                  query={searchQuery}
+                  title="No Locations Found"
+                  description={`No locations matching "${searchQuery}"`}
+                />
+              </View>
             ) : null}
 
 

@@ -58,7 +58,7 @@ export const REFERRAL_LAYOUT = {
 } as const;
 
 export const REFERRAL_CARD_SHADOW = {
-  shadowColor: '#22183F',
+  shadowColor: '#221B3F',
   shadowOffset: { width: 0, height: 8 } as const,
   shadowOpacity: 0.04,
   shadowRadius: 12,

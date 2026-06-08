@@ -12,6 +12,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
+import { PRODUCT_CARD_SHADOW } from '@/components/product/productCardAssets';
 
 import {
   SHOP_DETAIL_CARD_SHADOW,
@@ -139,7 +141,7 @@ export function ShopDetailStoreInfo({
             fontSize: u(L.titleSize),
             lineHeight: u(L.titleLineHeight),
             color: L.titleColor,
-            marginTop: u(L.titleMarginTop),
+            marginTop: u(L.categoryToTitleGap),
           },
         ]}
         numberOfLines={1}
@@ -173,11 +175,12 @@ export function ShopDetailStoreInfo({
           style={[
             styles.openBadge,
             {
-              width: u(L.openBadgeWidth),
-              height: u(L.openBadgeHeight),
+              minWidth: u(L.openBadgeMinWidth),
+              minHeight: u(L.openBadgeHeight),
               borderRadius: u(L.openBadgeRadius),
               backgroundColor: L.openBadgeBg,
               paddingHorizontal: u(8),
+              paddingVertical: u(L.openBadgePadY),
               gap: u(L.openBadgeGap),
             },
           ]}
@@ -220,7 +223,7 @@ export function ShopDetailStatsRow({
       <View style={[styles.horizontalRule, { width: screenWidth }]} />
 
       <View style={[styles.statsRow, { height: statsHeight }]}>
-        <View style={styles.statCol}>
+        <View style={[styles.statCol, { gap: u(L.statsLabelValueGap) }]}>
           <Text
             style={[
               styles.statLabel,
@@ -241,7 +244,7 @@ export function ShopDetailStatsRow({
 
         <View style={[styles.statDivider, { height: statsHeight }]} />
 
-        <View style={styles.statCol}>
+        <View style={[styles.statCol, { gap: u(L.statsLabelValueGap) }]}>
           <Text
             style={[
               styles.statLabel,
@@ -263,7 +266,7 @@ export function ShopDetailStatsRow({
         <View style={[styles.statDivider, { height: statsHeight }]} />
 
         <Pressable
-          style={styles.statCol}
+          style={[styles.statCol, { gap: u(L.statsLabelValueGap) }]}
           onPress={onRatingPress}
           disabled={!onRatingPress}
           accessibilityRole="button"
@@ -351,23 +354,31 @@ export function ShopDetailActionRow({
         </Text>
       </Pressable>
 
-      <Pressable
-        onPress={onShare}
-        accessibilityRole="button"
-        accessibilityLabel="Share store"
-        style={({ pressed }) => [
-          styles.shareButton,
-          SHOP_DETAIL_CARD_SHADOW,
-          {
-            width: u(L.shareButtonWidth),
-            height: u(L.shareButtonHeight),
-            borderRadius: u(L.shareButtonRadius),
-            opacity: pressed ? 0.92 : 1,
-          },
-        ]}
+      <ProductCardShadowShell
+        u={u}
+        borderRadius={L.shareButtonRadius}
+        style={{
+          width: u(L.shareButtonWidth),
+          height: u(L.shareButtonHeight),
+        }}
       >
-        <Share width={u(L.shareIconWidth)} height={u(L.shareIconHeight)} />
-      </Pressable>
+        <Pressable
+          onPress={onShare}
+          accessibilityRole="button"
+          accessibilityLabel="Share store"
+          style={({ pressed }) => [
+            styles.shareButton,
+            {
+              width: '100%',
+              height: '100%',
+              borderRadius: u(L.shareButtonRadius),
+              opacity: pressed ? 0.92 : 1,
+            },
+          ]}
+        >
+          <Share width={u(L.shareIconWidth)} height={u(L.shareIconHeight)} />
+        </Pressable>
+      </ProductCardShadowShell>
     </View>
   );
 }
@@ -382,131 +393,154 @@ export function ShopDetailRewardsBanner({
   return (
     <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(L.rewardsMarginTop) }}>
       <View
-        style={[
-          styles.rewardsOuter,
-          SHOP_DETAIL_CARD_SHADOW,
-          {
-            width: u(L.rewardsWidth),
-            height: u(L.rewardsHeight),
-            borderRadius: u(L.rewardsRadius),
-            borderWidth: 1,
-            borderColor: L.rewardsBorderColor,
-          },
-        ]}
+        style={{
+          width: u(L.rewardsWidth),
+          height: u(L.rewardsHeight),
+          position: 'relative',
+          overflow: 'visible',
+        }}
       >
-        <LinearGradient
-          colors={['#ffebe2', '#ff8246']}
-          start={{ x: 0.1, y: 0.5 }}
-          end={{ x: 1, y: 0.5 }}
-          style={[StyleSheet.absoluteFillObject, { borderRadius: u(L.rewardsRadius) }]}
+        <View
+          style={[
+            styles.rewardsShadowLayer,
+            PRODUCT_CARD_SHADOW,
+            {
+              borderRadius: u(L.rewardsRadius),
+              top: u(10),
+              left: u(10),
+              right: u(10),
+              bottom: u(10),
+            },
+          ]}
         />
 
         <View
           style={[
-            styles.rewardsInner,
+            styles.rewardsOuter,
             {
-              left: u(L.rewardsInnerLeft),
-              top: u(L.rewardsInnerTop),
-              width: u(L.rewardsInnerWidth),
-              height: u(L.rewardsInnerHeight),
-              borderRadius: u(L.rewardsInnerRadius),
-              borderColor: L.rewardsInnerBorderColor,
+              width: u(L.rewardsWidth),
+              height: u(L.rewardsHeight),
+              borderRadius: u(L.rewardsRadius),
+              borderWidth: 1,
+              borderColor: L.rewardsBorderColor,
+              zIndex: 1,
             },
           ]}
-        />
+        >
+          <LinearGradient
+            colors={['#ffebe2', '#ff8246']}
+            start={{ x: 0.1, y: 0.5 }}
+            end={{ x: 1, y: 0.5 }}
+            style={[StyleSheet.absoluteFillObject, { borderRadius: u(L.rewardsRadius) }]}
+          />
 
-        <Image
-          source={SHOP_DETAIL_IMAGES.rewardsCoffee}
-          style={{
-            position: 'absolute',
-            left: u(L.rewardsCoffeeLeft),
-            top: u(L.rewardsCoffeeTop),
-            width: u(L.rewardsCoffeeWidth),
-            height: u(L.rewardsCoffeeHeight),
-          }}
-          resizeMode="contain"
-          accessibilityLabel="Coffee reward"
-        />
+          <View
+            style={[
+              styles.rewardsInner,
+              {
+                left: u(L.rewardsInnerLeft),
+                top: u(L.rewardsInnerTop),
+                width: u(L.rewardsInnerWidth),
+                height: u(L.rewardsInnerHeight),
+                borderRadius: u(L.rewardsInnerRadius),
+                borderColor: L.rewardsInnerBorderColor,
+              },
+            ]}
+          />
 
-        <View
-          style={{
-            position: 'absolute',
-            left: u(L.rewardsBeansLeft),
-            top: u(L.rewardsBeansTop),
-          }}
-          pointerEvents="none"
-        >
-          <Beans width={u(L.rewardsBeansWidth)} height={u(L.rewardsBeansHeight)} />
-        </View>
+          <Image
+            source={SHOP_DETAIL_IMAGES.rewardsCoffee}
+            style={{
+              position: 'absolute',
+              left: u(L.rewardsCoffeeLeft),
+              top: u(L.rewardsCoffeeTop),
+              width: u(L.rewardsCoffeeWidth),
+              height: u(L.rewardsCoffeeHeight),
+            }}
+            resizeMode="contain"
+            accessibilityLabel="Coffee reward"
+          />
 
-        <Text
-          style={[
-            styles.rewardsEyebrow,
-            {
+          <View
+            style={{
               position: 'absolute',
-              left: u(L.rewardsTextLeft),
-              top: u(L.rewardsEyebrowTop),
-              width: u(L.rewardsTitleWidth),
-              fontSize: u(10),
-              lineHeight: u(L.rewardsEyebrowLineHeight),
-            },
-          ]}
-        >
-          REWARDS PROGRAM
-        </Text>
-        <Text
-          style={[
-            styles.rewardsTitle,
-            {
-              position: 'absolute',
-              left: u(L.rewardsTextLeft),
-              top: u(L.rewardsTitleTop),
-              width: u(L.rewardsTitleWidth),
-              fontSize: u(20),
-              lineHeight: u(23),
-            },
-          ]}
-        >
-          Coffee Streak
-        </Text>
-        <Text
-          style={[
-            styles.rewardsBody,
-            {
-              position: 'absolute',
-              left: u(L.rewardsTextLeft),
-              top: u(L.rewardsBodyTop),
-              width: u(L.rewardsBodyWidth),
-              fontSize: u(12),
-              lineHeight: u(15),
-            },
-          ]}
-        >
-          Buy 7 days in a row-unlock a free coffee
-        </Text>
-        <Pressable
-          onPress={onGetStarted}
-          accessibilityRole="button"
-          accessibilityLabel="Get Started"
-          style={{
-            position: 'absolute',
-            left: u(L.rewardsTextLeft),
-            top: u(L.rewardsCtaTop),
-            width: u(L.rewardsCtaWidth),
-          }}
-        >
+              left: u(L.rewardsBeansLeft),
+              top: u(L.rewardsBeansTop),
+            }}
+            pointerEvents="none"
+          >
+            <Beans width={u(L.rewardsBeansWidth)} height={u(L.rewardsBeansHeight)} />
+          </View>
+
           <Text
             style={[
-              styles.rewardsLink,
+              styles.rewardsEyebrow,
               {
+                position: 'absolute',
+                left: u(L.rewardsTextLeft),
+                top: u(L.rewardsEyebrowTop),
+                width: u(L.rewardsTitleWidth),
+                fontSize: u(10),
+                lineHeight: u(L.rewardsEyebrowLineHeight),
+              },
+            ]}
+          >
+            REWARDS PROGRAM
+          </Text>
+          <Text
+            style={[
+              styles.rewardsTitle,
+              {
+                position: 'absolute',
+                left: u(L.rewardsTextLeft),
+                top: u(L.rewardsTitleTop),
+                width: u(L.rewardsTitleWidth),
+                fontSize: u(20),
+                lineHeight: u(23),
+              },
+            ]}
+          >
+            Coffee Streak
+          </Text>
+          <Text
+            style={[
+              styles.rewardsBody,
+              {
+                position: 'absolute',
+                left: u(L.rewardsTextLeft),
+                top: u(L.rewardsBodyTop),
+                width: u(L.rewardsBodyWidth),
                 fontSize: u(12),
                 lineHeight: u(15),
               },
             ]}
           >
-            Get Started
+            Buy 7 days in a row-unlock a free coffee
           </Text>
-        </Pressable>
+          <Pressable
+            onPress={onGetStarted}
+            accessibilityRole="button"
+            accessibilityLabel="Get Started"
+            style={{
+              position: 'absolute',
+              left: u(L.rewardsTextLeft),
+              top: u(L.rewardsCtaTop),
+              width: u(L.rewardsCtaWidth),
+            }}
+          >
+            <Text
+              style={[
+                styles.rewardsLink,
+                {
+                  fontSize: u(12),
+                  lineHeight: u(15),
+                },
+              ]}
+            >
+              Get Started
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -644,6 +678,7 @@ const styles = StyleSheet.create({
   },
   statCol: {
     flex: 1,
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -697,6 +732,11 @@ const styles = StyleSheet.create({
     borderColor: '#ffe6d5',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  rewardsShadowLayer: {
+    position: 'absolute',
+    backgroundColor: '#ffebe2',
+    zIndex: 0,
   },
   rewardsOuter: {
     overflow: 'hidden',

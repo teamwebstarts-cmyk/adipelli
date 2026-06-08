@@ -408,17 +408,6 @@ export function RouteOverviewModal({
                     {copy.startNavigation}
                   </Text>
                 </Pressable>
-
-                <View
-                  style={{
-                    alignSelf: 'center',
-                    marginTop: u(12),
-                    width: u(L.homeIndicatorWidth),
-                    height: u(L.homeIndicatorHeight),
-                    borderRadius: u(100),
-                    backgroundColor: L.homeIndicatorColor,
-                  }}
-                />
               </View>
             </View>
           </Pressable>

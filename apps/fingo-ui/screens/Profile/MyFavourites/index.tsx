@@ -110,8 +110,11 @@ export default function MyFavouritesScreen() {
           marginBottom: u(layout.tabMarginBottom),
         },
         emptyBlock: {
+          flex: 1,
+          justifyContent: 'center',
           alignItems: 'center',
-          marginTop: u(layout.emptyMarginTop),
+          minHeight: u(350),
+          paddingBottom: u(60),
         },
         scrollContent: {
           flexGrow: 1,

@@ -96,7 +96,7 @@ export const SETTINGS_LAYOUT = {
 
 /** Figma 559:2504 — settings cards use the same lilac-tinted elevation as home cards. */
 export const SETTINGS_CARD_SHADOW = {
-  shadowColor: '#22183F',
+  shadowColor: '#221B3F',
   shadowOffset: { width: 0, height: 25 } as const,
   shadowOpacity: 0.06,
   shadowRadius: 20,

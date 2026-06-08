@@ -10,7 +10,13 @@ export type AuthStackParamList = {
 
 export type HomeStackParamList = {
   Home: undefined;
-  SelectLocation: undefined;
+  SelectLocation:
+  | {
+      address?: string;
+      latitude?: number;
+      longitude?: number;
+    }
+  | undefined;
   SelectOnMap: undefined;
   SelectLocationMap:
   | {

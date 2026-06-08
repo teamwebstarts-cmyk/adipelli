@@ -29,7 +29,7 @@ export const SEARCH_BAR_LAYOUT = {
  * Matches PRODUCT_CARD_SHADOW — kept inline to avoid barrel import cycles.
  */
 export const SEARCH_BAR_SHADOW = {
-  shadowColor: '#22183F',
+  shadowColor: '#221B3F',
   shadowOffset: { width: 0, height: 25 } as const,
   shadowOpacity: 0.06,
   shadowRadius: 40,

@@ -296,36 +296,21 @@ export function SmartBasketProductCard({
             ) : null}
           </View>
 
-          <View style={{ flex: 1, marginLeft: u(12), minWidth: 0 }}>
-            <View style={styles.titleRow}>
-              <Text
-                style={{
-                  flex: 1,
-                  fontFamily: FIGMA_FONT.medium,
-                  fontSize: u(L.storeNameSize),
-                  lineHeight: u(L.storeNameSize),
-                  color: L.storeNameColor,
-                  textTransform: 'capitalize',
-                  ...androidFont,
-                }}
-                numberOfLines={1}
-                ellipsizeMode="clip"
-              >
-                {item.storeName}
-              </Text>
-              <Pressable
-                onPress={(e) => {
-                  e.stopPropagation?.();
-                  onToggleFavorite();
-                }}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Toggle favorite"
-                style={{ marginLeft: u(8) }}
-              >
-                <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
-              </Pressable>
-            </View>
+          <View style={{ flex: 1, marginLeft: u(12), minWidth: 0, paddingRight: u(4) }}>
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.medium,
+                fontSize: u(L.storeNameSize),
+                lineHeight: u(16),
+                color: L.storeNameColor,
+                textTransform: 'capitalize',
+                ...androidFont,
+              }}
+              numberOfLines={1}
+              ellipsizeMode="clip"
+            >
+              {item.storeName}
+            </Text>
 
             <Text
               style={{
@@ -343,28 +328,34 @@ export function SmartBasketProductCard({
               {item.title}
             </Text>
 
-            <View
+            <Text
               style={{
                 marginTop: u(8),
-                height: u(L.descSingleLineHeight),
-                overflow: 'hidden',
+                fontFamily: FIGMA_FONT.regular,
+                fontSize: u(L.descTextSize),
+                lineHeight: u(L.descLineHeight),
+                color: L.descTextColor,
+                ...androidFont,
               }}
+              numberOfLines={1}
+              ellipsizeMode="clip"
             >
-              <Text
-                style={{
-                  fontFamily: FIGMA_FONT.regular,
-                  fontSize: u(L.descTextSize),
-                  lineHeight: u(L.descLineHeight),
-                  color: L.descTextColor,
-                  ...androidFont,
-                }}
-                numberOfLines={1}
-                ellipsizeMode="clip"
-              >
-                {item.description}
-              </Text>
-            </View>
+              {item.description}
+            </Text>
           </View>
+
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onToggleFavorite();
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Toggle favorite"
+            style={{ marginLeft: u(4), paddingTop: u(2) }}
+          >
+            <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
+          </Pressable>
         </View>
       </View>
 
@@ -422,6 +413,8 @@ export function SmartBasketProductCard({
           <Text
             style={{
               flex: 1,
+              flexShrink: 1,
+              minWidth: 0,
               marginLeft: u(16),
               fontFamily: FIGMA_FONT.medium,
               fontSize: u(L.storeAtSize),
@@ -772,7 +765,7 @@ export function SmartBasketExclusiveProductCard({
           ) : null}
         </View>
 
-        <View style={{ flex: 1, marginLeft: u(12) }}>
+        <View style={{ flex: 1, marginLeft: u(12), minWidth: 0, paddingRight: u(4) }}>
           <Text
             style={{
               fontFamily: FIGMA_FONT.semibold,
@@ -783,31 +776,25 @@ export function SmartBasketExclusiveProductCard({
               ...androidFont,
             }}
             numberOfLines={1}
+            ellipsizeMode="clip"
           >
             {item.title}
           </Text>
 
-          <View
+          <Text
             style={{
               marginTop: u(4),
-              height: u(L.descSingleLineHeight),
-              overflow: 'hidden',
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(L.descTextSize),
+              lineHeight: u(L.descLineHeight),
+              color: L.descTextColor,
+              ...androidFont,
             }}
+            numberOfLines={1}
+            ellipsizeMode="clip"
           >
-            <Text
-              style={{
-                fontFamily: FIGMA_FONT.regular,
-                fontSize: u(L.descTextSize),
-                lineHeight: u(L.descLineHeight),
-                color: L.descTextColor,
-                ...androidFont,
-              }}
-              numberOfLines={1}
-              ellipsizeMode="clip"
-            >
-              {item.description}
-            </Text>
-          </View>
+            {item.description}
+          </Text>
 
           <View
             style={{

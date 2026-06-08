@@ -1,21 +1,19 @@
 import React from 'react';
 import {
-  Image,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, LinearGradient as SvgLinearGradient, Stop, Defs } from 'react-native-svg';
 
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {
   REWARDS_ICONS,
-  REWARDS_IMAGES,
   REWARDS_SHARED_LAYOUT,
 } from './rewardsSharedAssets';
-import { RewardsScanReceiptBanner } from './rewardsSharedFigmaUi';
 
 type ScaleProps = { u: (n: number) => number };
 
@@ -23,7 +21,6 @@ export function RewardsTaskModalContent({
   u,
   onScanPress,
 }: ScaleProps & { onScanPress: () => void }) {
-  const BadgeIcon = REWARDS_ICONS.offersBadge;
   const CalendarIcon = REWARDS_ICONS.calendar;
   const L = REWARDS_SHARED_LAYOUT;
 
@@ -39,18 +36,36 @@ export function RewardsTaskModalContent({
       </View>
 
       <View style={[styles.headerRow, { paddingHorizontal: u(22), paddingTop: u(8) }]}>
-        <View
-          style={[
-            styles.taskIconWrap,
-            {
-              width: u(60),
-              height: u(60),
-              borderRadius: u(15),
-            },
-          ]}
-        >
-          <BadgeIcon width={u(32)} height={u(32)} />
-        </View>
+        {/* New task badge icon from Figma */}
+        <Svg width={u(36)} height={u(36)} viewBox="0 0 31 31" fill="none">
+          <Defs>
+            <SvgLinearGradient id="tg0" x1="0.917" y1="0.808" x2="23.517" y2="26.652" gradientUnits="userSpaceOnUse">
+              <Stop stopColor="white" stopOpacity={0.4} />
+              <Stop offset={1} stopColor="white" stopOpacity={0} />
+            </SvgLinearGradient>
+            <SvgLinearGradient id="tg1" x1="19.325" y1="12.024" x2="8.468" y2="12.378" gradientUnits="userSpaceOnUse">
+              <Stop stopColor="white" />
+              <Stop offset={1} stopColor="white" stopOpacity={0.2} />
+            </SvgLinearGradient>
+          </Defs>
+          {/* Orange badge shape */}
+          <Path
+            d="M28.036 12.1221L27.0175 11.104C26.6214 10.708 26.3951 10.1707 26.3951 9.60649V8.1486C26.3951 5.80126 24.4854 3.8937 22.1372 3.8937H20.6802C20.1144 3.8937 19.5769 3.66603 19.1808 3.2701L18.1482 2.23925C16.479 0.584802 13.7771 0.584802 12.1221 2.25198L11.1036 3.2701C10.7075 3.66603 10.17 3.8937 9.60415 3.8937H8.14714C5.79895 3.8937 3.88928 5.80126 3.88928 8.1486V9.59094C3.88928 10.1707 3.66295 10.708 3.26687 11.104L2.23424 12.1377C0.579188 13.8048 0.593334 16.5071 2.24838 18.1601L3.26687 19.1641C3.66295 19.5742 3.88928 20.1115 3.88928 20.6786V22.1336C3.88928 24.481 5.79895 26.3914 8.14714 26.3914H9.60415C10.17 26.3914 10.7075 26.6162 11.1036 27.0121L12.1362 28.0458C12.9708 28.866 14.06 29.2746 15.1493 29.2746C16.2385 29.2746 17.3277 28.866 18.1623 28.0303L19.1808 27.0121C19.5769 26.6162 20.1144 26.3914 20.6802 26.3914H22.1372C24.4854 26.3914 26.3951 24.481 26.3951 22.1336V20.6786C26.3951 20.1115 26.6214 19.5742 27.0175 19.1782L28.0219 18.1743C28.8565 17.3272 29.295 16.2512 29.2808 15.1199C29.2808 13.9887 28.8423 12.914 28.036 12.1221Z"
+            fill="#FE5200"
+          />
+          {/* White gradient shimmer overlay */}
+          <Path
+            d="M28.036 12.1221L27.0175 11.104C26.6214 10.708 26.3951 10.1707 26.3951 9.60649V8.1486C26.3951 5.80126 24.4854 3.8937 22.1372 3.8937H20.6802C20.1144 3.8937 19.5769 3.66603 19.1808 3.2701L18.1482 2.23925C16.479 0.584802 13.7771 0.584802 12.1221 2.25198L11.1036 3.2701C10.7075 3.66603 10.17 3.8937 9.60415 3.8937H8.14714C5.79895 3.8937 3.88928 5.80126 3.88928 8.1486V9.59094C3.88928 10.1707 3.66295 10.708 3.26687 11.104L2.23424 12.1377C0.579188 13.8048 0.593334 16.5071 2.24838 18.1601L3.26687 19.1641C3.66295 19.5742 3.88928 20.1115 3.88928 20.6786V22.1336C3.88928 24.481 5.79895 26.3914 8.14714 26.3914H9.60415C10.17 26.3914 10.7075 26.6162 11.1036 27.0121L12.1362 28.0458C12.9708 28.866 14.06 29.2746 15.1493 29.2746C16.2385 29.2746 17.3277 28.866 18.1623 28.0303L19.1808 27.0121C19.5769 26.6162 20.1144 26.3914 20.6802 26.3914H22.1372C24.4854 26.3914 26.3951 24.481 26.3951 22.1336V20.6786C26.3951 20.1115 26.6214 19.5742 27.0175 19.1782L28.0219 18.1743C28.8565 17.3272 29.295 16.2512 29.2808 15.1199C29.2808 13.9887 28.8423 12.914 28.036 12.1221Z"
+            fill="url(#tg0)"
+          />
+          {/* % symbol paths */}
+          <Path
+            fillRule="evenodd"
+            clipRule="evenodd"
+            d="M12.3773 19.6446C12.1509 19.885 11.8397 20.0123 11.5002 20.0123C11.1749 20.0123 10.8637 19.885 10.6373 19.6446C10.1564 19.1639 10.1564 18.372 10.6373 17.8912L17.9082 10.623C18.3892 10.1436 19.1672 10.1436 19.6482 10.623C20.1291 11.1037 20.1291 11.897 19.6482 12.3778L12.3773 19.6446ZM18.7851 20.0122C18.0919 20.0122 17.5402 19.4607 17.5402 18.7678C17.5402 18.0905 18.0919 17.5376 18.7851 17.5376C19.4641 17.5376 20.0157 18.0905 20.0157 18.7678C20.0157 19.4607 19.4641 20.0122 18.7851 20.0122ZM12.745 11.4997C12.745 10.821 12.1933 10.2695 11.5144 10.2695C10.8354 10.2695 10.2695 10.821 10.2695 11.4997C10.2695 12.194 10.8354 12.7441 11.5144 12.7441C12.1933 12.7441 12.745 12.194 12.745 11.4997Z"
+            fill="url(#tg1)"
+          />
+        </Svg>
         <Text style={[styles.taskTitle, { fontSize: u(24), lineHeight: u(35), marginLeft: u(12) }]}>
           Task
         </Text>
@@ -72,7 +87,7 @@ export function RewardsTaskModalContent({
         ]}
       >
         <Text style={[styles.infoTitle, { fontSize: u(16), lineHeight: u(22) }]}>Task Info</Text>
-        <Text style={[styles.infoBody, { fontSize: u(14), lineHeight: u(22), marginTop: u(10) }]}>
+        <Text style={[styles.infoBody, { fontSize: u(14), lineHeight: u(20), marginTop: u(6) }]}>
           Scan receipts from eligible stores. Reach the task goal to get the reward. We add the
           reward when you finish.
         </Text>
@@ -157,10 +172,6 @@ export function RewardsTaskModalContent({
         </View>
       </View>
 
-      <View style={{ marginTop: u(18), paddingHorizontal: u(22) }}>
-        <RewardsScanReceiptBanner u={u} onPress={onScanPress} />
-      </View>
-
       <View style={[styles.homeIndicatorWrap, { paddingBottom: u(16), paddingTop: u(12) }]}>
         <View
           style={[
@@ -189,13 +200,6 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  taskIconWrap: {
-    backgroundColor: 'rgba(254,82,0,0.11)',
-    borderWidth: 1,
-    borderColor: '#ffe4d7',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   taskTitle: {
     fontFamily: FIGMA_FONT.semibold,

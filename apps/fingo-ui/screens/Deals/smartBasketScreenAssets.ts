@@ -60,7 +60,7 @@ export const SMART_BASKET_LAYOUT = {
   categoryChipTextSize: 14,
   subCategoryMarginTop: 16,
   /** Figma 850 — gap between subtitle and search on Best Price screen. */
-  bestPriceSubtitleSearchGap: 16,
+  bestPriceSubtitleSearchGap: 20,
   /** Figma 534 — category chips directly under search (no sub-category row). */
   exclusiveCategoryMarginTop: 16,
   categoryMarginTop: 18,

@@ -49,7 +49,20 @@ export default function MainTabNavigator() {
       <Tab.Screen
         name="RewardsTab"
         component={RewardsNavigator}
-        options={{ tabBarLabel: 'Play' }}
+        options={({ route }) => {
+          const routeName = getFocusedRouteNameFromRoute(route) ?? 'Rewards';
+          const hideTabBar =
+            routeName === 'RewardsDetail' ||
+            routeName === 'ScanReceipt' ||
+            routeName === 'RewardsSilver' ||
+            routeName === 'RewardsGold' ||
+            routeName === 'SavedReceipts' ||
+            routeName === 'HowRewardsWork';
+          return {
+            tabBarLabel: 'Play',
+            tabBarStyle: hideTabBar ? { display: 'none' } : undefined,
+          };
+        }}
       />
       <Tab.Screen
         name="ProfileTab"

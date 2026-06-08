@@ -219,7 +219,13 @@ export function SmartBasketProductCard({
     ? SMART_BASKET_ICONS.expandUp
     : SMART_BASKET_ICONS.expandDown;
   const hasCompare = Boolean(item.otherStores?.length);
-  const cardHeight = expanded && hasCompare
+  const featuredStore = {
+    storeName: item.lowestPriceStore,
+    price: item.lowestPrice,
+  };
+  const alternateStores = item.otherStores ?? [];
+  const isExpandedCompare = expanded && hasCompare;
+  const cardHeight = isExpandedCompare
     ? L.cardExpandedHeight
     : L.cardCollapsedHeight;
 
@@ -241,7 +247,7 @@ export function SmartBasketProductCard({
       ]}
     >
       <View style={{ paddingTop: u(L.cardImageTop), paddingHorizontal: u(L.cardImageLeft) }}>
-        <View style={{ flexDirection: 'row' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View
             style={{
               width: u(L.cardImageWidth),
@@ -290,18 +296,20 @@ export function SmartBasketProductCard({
             ) : null}
           </View>
 
-          <View style={{ flex: 1, marginLeft: u(12), paddingRight: u(8) }}>
+          <View style={{ flex: 1, marginLeft: u(12), minWidth: 0 }}>
             <View style={styles.titleRow}>
               <Text
                 style={{
                   flex: 1,
                   fontFamily: FIGMA_FONT.medium,
                   fontSize: u(L.storeNameSize),
+                  lineHeight: u(L.storeNameSize),
                   color: L.storeNameColor,
                   textTransform: 'capitalize',
                   ...androidFont,
                 }}
                 numberOfLines={1}
+                ellipsizeMode="clip"
               >
                 {item.storeName}
               </Text>
@@ -313,6 +321,7 @@ export function SmartBasketProductCard({
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel="Toggle favorite"
+                style={{ marginLeft: u(8) }}
               >
                 <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
               </Pressable>
@@ -329,23 +338,32 @@ export function SmartBasketProductCard({
                 ...androidFont,
               }}
               numberOfLines={1}
+              ellipsizeMode="clip"
             >
               {item.title}
             </Text>
 
-            <Text
+            <View
               style={{
-                marginTop: u(6),
-                fontFamily: FIGMA_FONT.regular,
-                fontSize: u(L.descTextSize),
-                lineHeight: u(L.descLineHeight),
-                color: L.descTextColor,
-                ...androidFont,
+                marginTop: u(8),
+                height: u(L.descSingleLineHeight),
+                overflow: 'hidden',
               }}
-              numberOfLines={2}
             >
-              {item.description}
-            </Text>
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.regular,
+                  fontSize: u(L.descTextSize),
+                  lineHeight: u(L.descLineHeight),
+                  color: L.descTextColor,
+                  ...androidFont,
+                }}
+                numberOfLines={1}
+                ellipsizeMode="clip"
+              >
+                {item.description}
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -355,12 +373,11 @@ export function SmartBasketProductCard({
           height: StyleSheet.hairlineWidth,
           backgroundColor: L.dividerColor,
           marginTop: u(14),
-          marginHorizontal: u(0),
         }}
       />
 
-      <View style={[styles.priceRow, { paddingHorizontal: u(14), paddingVertical: u(12) }]}>
-        <View>
+      <View style={{ paddingHorizontal: u(14), paddingTop: u(12), paddingBottom: u(12) }}>
+        <View style={styles.compareRow}>
           <Text
             style={{
               fontFamily: FIGMA_FONT.medium,
@@ -372,9 +389,26 @@ export function SmartBasketProductCard({
           >
             {SMART_BASKET_COPY.lowestPriceLabel}
           </Text>
+          {hasCompare ? (
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation?.();
+                onToggleExpand();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={expanded ? 'Collapse prices' : 'Expand prices'}
+              hitSlop={8}
+            >
+              <ExpandIcon width={u(L.expandButtonSize)} height={u(L.expandButtonSize)} />
+            </Pressable>
+          ) : (
+            <View style={{ width: u(L.expandButtonSize) }} />
+          )}
+        </View>
+
+        <View style={[styles.compareRow, { marginTop: u(8), alignItems: 'center' }]}>
           <Text
             style={{
-              marginTop: u(4),
               fontFamily: FIGMA_FONT.semibold,
               fontSize: u(L.priceSize),
               lineHeight: u(20),
@@ -382,13 +416,13 @@ export function SmartBasketProductCard({
               ...androidFont,
             }}
           >
-            {item.lowestPrice}
+            {featuredStore.price}
           </Text>
-        </View>
 
-        <View style={{ flex: 1, marginLeft: u(16) }}>
           <Text
             style={{
+              flex: 1,
+              marginLeft: u(16),
               fontFamily: FIGMA_FONT.medium,
               fontSize: u(L.storeAtSize),
               lineHeight: u(L.compareStoreLineHeight),
@@ -396,58 +430,47 @@ export function SmartBasketProductCard({
               ...androidFont,
             }}
             numberOfLines={1}
+            ellipsizeMode="clip"
           >
-            {`${SMART_BASKET_COPY.atStorePrefix}${item.lowestPriceStore}`}
+            {`${SMART_BASKET_COPY.atStorePrefix}${featuredStore.storeName}`}
           </Text>
-
-          {expanded && hasCompare
-            ? item.otherStores?.map((store) => (
-              <View
-                key={store.storeName}
-                style={[styles.compareRow, { marginTop: u(10) }]}
-              >
-                <Text
-                  style={{
-                    flex: 1,
-                    fontFamily: FIGMA_FONT.medium,
-                    fontSize: u(L.compareStoreSize),
-                    lineHeight: u(L.compareStoreLineHeight),
-                    color: L.storeAtColor,
-                    ...androidFont,
-                  }}
-                  numberOfLines={1}
-                >
-                  {store.storeName}
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: FIGMA_FONT.semibold,
-                    fontSize: u(L.comparePriceSize),
-                    lineHeight: u(20),
-                    color: L.priceColor,
-                    ...androidFont,
-                  }}
-                >
-                  {store.price}
-                </Text>
-              </View>
-            ))
-            : null}
         </View>
 
-        {hasCompare ? (
-          <Pressable
-            onPress={(e) => {
-              e.stopPropagation?.();
-              onToggleExpand();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={expanded ? 'Collapse prices' : 'Expand prices'}
-            hitSlop={8}
-          >
-            <ExpandIcon width={u(L.expandButtonSize)} height={u(L.expandButtonSize)} />
-          </Pressable>
-        ) : null}
+        {isExpandedCompare
+          ? alternateStores.map((store) => (
+            <View
+              key={store.storeName}
+              style={[styles.compareRow, { marginTop: u(10) }]}
+            >
+              <Text
+                style={{
+                  flex: 1,
+                  fontFamily: FIGMA_FONT.medium,
+                  fontSize: u(L.compareStoreSize),
+                  lineHeight: u(L.compareStoreLineHeight),
+                  color: L.storeAtColor,
+                  ...androidFont,
+                }}
+                numberOfLines={1}
+                ellipsizeMode="clip"
+              >
+                {store.storeName}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(L.comparePriceSize),
+                  lineHeight: u(20),
+                  color: L.priceColor,
+                  textAlign: 'right',
+                  ...androidFont,
+                }}
+              >
+                {store.price}
+              </Text>
+            </View>
+          ))
+          : null}
       </View>
     </Pressable>
   );
@@ -764,19 +787,27 @@ export function SmartBasketExclusiveProductCard({
             {item.title}
           </Text>
 
-          <Text
+          <View
             style={{
               marginTop: u(4),
-              fontFamily: FIGMA_FONT.regular,
-              fontSize: u(L.descTextSize),
-              lineHeight: u(L.descLineHeight),
-              color: L.descTextColor,
-              ...androidFont,
+              height: u(L.descSingleLineHeight),
+              overflow: 'hidden',
             }}
-            numberOfLines={2}
           >
-            {item.description}
-          </Text>
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.regular,
+                fontSize: u(L.descTextSize),
+                lineHeight: u(L.descLineHeight),
+                color: L.descTextColor,
+                ...androidFont,
+              }}
+              numberOfLines={1}
+              ellipsizeMode="clip"
+            >
+              {item.description}
+            </Text>
+          </View>
 
           <View
             style={{
@@ -861,6 +892,7 @@ export function SmartBasketCartHeaderActions({
 }: ScaleProps & { onCartPress: () => void; cartCount: number }) {
   const L = SMART_BASKET_LAYOUT;
   const CartBadgeIcon = SMART_BASKET_ICONS.cartBadge;
+  const CartCountBadgeBg = SMART_BASKET_ICONS.cartCountBadge;
   const CoinImage = SMART_BASKET_IMAGES.coin;
   const showBadge = cartCount > 0;
 
@@ -916,20 +948,23 @@ export function SmartBasketCartHeaderActions({
               position: 'absolute',
               top: u(L.headerCartBadgeTop),
               right: u(L.headerCartBadgeRight),
-              minWidth: u(14),
-              height: u(14),
-              borderRadius: u(7),
-              backgroundColor: '#FF3B30',
+              width: u(L.headerCartBadgeSize),
+              height: u(L.headerCartBadgeSize),
               alignItems: 'center',
               justifyContent: 'center',
-              paddingHorizontal: u(3),
             }}
           >
+            <CartCountBadgeBg
+              width={u(L.headerCartBadgeSize)}
+              height={u(L.headerCartBadgeSize)}
+            />
             <Text
               style={{
-                fontFamily: FIGMA_FONT.medium,
-                fontSize: u(9),
+                fontFamily: FIGMA_FONT.semibold,
+                fontSize: u(L.headerCartBadgeTextSize),
+                lineHeight: u(L.headerCartBadgeTextSize),
                 color: '#ffffff',
+                textAlign: 'center',
                 ...androidFont,
               }}
             >

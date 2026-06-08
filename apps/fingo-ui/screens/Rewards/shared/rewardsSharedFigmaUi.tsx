@@ -159,7 +159,7 @@ export function RewardsTierJourneyCard({
         REWARDS_CARD_SHADOW,
         {
           width: u(L.contentWidth),
-          height: u(L.tierCardHeight),
+          minHeight: u(L.tierCardHeight),
           borderRadius: u(L.cardRadius),
           borderWidth: L.cardBorderWidth,
           borderColor: L.cardBorderColor,
@@ -167,17 +167,16 @@ export function RewardsTierJourneyCard({
           paddingTop: u(L.tierCardPadTop),
           paddingBottom: u(L.tierCardPadBottom),
           alignSelf: 'center',
-          overflow: 'hidden',
         },
       ]}
     >
-      <Text style={[styles.cardTitle, { fontSize: u(14), lineHeight: u(16) }]}>
+      <Text style={[styles.cardTitle, { fontSize: u(14), lineHeight: u(14) }]}>
         Your tier journey
       </Text>
       <Text
         style={[
           styles.cardSubtitle,
-          { fontSize: u(12), lineHeight: u(14), marginTop: u(L.tierTitleToSubtitleGap) },
+          { fontSize: u(12), lineHeight: u(12), marginTop: u(L.tierTitleToSubtitleGap) },
         ]}
       >
         <Text style={styles.cardSubtitleAccent}>{spendRemaining}</Text>
@@ -268,19 +267,40 @@ export function RewardsTierJourneyCard({
 
         <View style={[styles.tierLabelsRow, { marginTop: u(L.tierCoinsToLabelsGap) }]}>
           <View style={styles.tierCoinSlot}>
-            <Text style={[styles.tierLabel, { fontSize: u(16) }]}>Bronze</Text>
+            <Text
+              style={[
+                styles.tierLabel,
+                { fontSize: u(L.tierLabelSize), lineHeight: u(L.tierLabelLineHeight) },
+              ]}
+            >
+              Bronze
+            </Text>
           </View>
           <View style={{ width: u(L.tierGapCoinToBar) }} />
           <View style={{ width: u(L.tierBarWidth) }} />
           <View style={{ width: u(L.tierGapBarToCoin) }} />
           <View style={styles.tierCoinSlot}>
-            <Text style={[styles.tierLabel, { fontSize: u(16) }]}>Silver</Text>
+            <Text
+              style={[
+                styles.tierLabel,
+                { fontSize: u(L.tierLabelSize), lineHeight: u(L.tierLabelLineHeight) },
+              ]}
+            >
+              Silver
+            </Text>
           </View>
           <View style={{ width: u(L.tierGapCoinToDots) }} />
           <View style={{ width: u(L.tierDotsWidth) }} />
           <View style={{ width: u(L.tierGapDotsToCoin) }} />
           <View style={styles.tierCoinSlot}>
-            <Text style={[styles.tierLabelGold, { fontSize: u(16) }]}>Gold</Text>
+            <Text
+              style={[
+                styles.tierLabelGold,
+                { fontSize: u(L.tierLabelSize), lineHeight: u(L.tierLabelLineHeight) },
+              ]}
+            >
+              Gold
+            </Text>
           </View>
         </View>
       </View>

@@ -43,11 +43,13 @@ export const REWARDS_SHARED_LAYOUT = {
   cardBg: '#fefefe',
   /** Figma 864:2749 — tier journey card (385×176.62). */
   tierCardPadX: 20,
-  tierCardPadTop: 24.69,
-  tierCardPadBottom: 20.51,
-  tierTitleToSubtitleGap: 10,
-  tierSubtitleToTrackGap: 19.94,
-  tierCoinsToLabelsGap: 10.22,
+  tierCardPadTop: 22,
+  tierCardPadBottom: 16,
+  tierTitleToSubtitleGap: 8,
+  tierSubtitleToTrackGap: 14,
+  tierCoinsToLabelsGap: 6,
+  tierLabelSize: 16,
+  tierLabelLineHeight: 16,
   /** Figma section gaps on Rewards main screen. */
   scanToTierGap: 18.89,
   tierToSavedGap: 11.74,

@@ -112,6 +112,9 @@ export default function SmartBasketBestPriceScreen() {
           opacity: layout.subtitleOpacity,
           marginTop: u(4),
         },
+        searchBlock: {
+          marginTop: u(layout.bestPriceSubtitleSearchGap),
+        },
         filtersBlock: {
           marginTop: u(layout.subCategoryMarginTop),
         },
@@ -208,13 +211,15 @@ export default function SmartBasketBestPriceScreen() {
           <Text style={styles.title}>{SMART_BASKET_COPY.title}</Text>
           <Text style={styles.subtitle}>{SMART_BASKET_COPY.subtitleBestPrice}</Text>
 
-          <SmartBasketSearchField
-            u={u}
-            sx={sx}
-            width={layout.contentWidth}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
+          <View style={styles.searchBlock}>
+            <SmartBasketSearchField
+              u={u}
+              sx={sx}
+              width={layout.contentWidth}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
 
           <View style={styles.filtersBlock}>
             <SmartBasketSubCategoryRow

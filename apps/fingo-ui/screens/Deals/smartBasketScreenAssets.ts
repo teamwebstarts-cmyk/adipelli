@@ -12,6 +12,7 @@ import CompareDiscoveryIcon from '@/assets/icons/smart-basket/icon-compare-disco
 import CompareEmptyIcon from '@/assets/icons/smart-basket/icon-compare-empty.svg';
 import CardCartAddIcon from '@/assets/icons/smart-basket/icon-card-cart-add.svg';
 import CartBadgeIcon from '@/assets/icons/smart-basket/icon-cart-badge.svg';
+import CartCountBadgeIcon from '@/assets/icons/smart-basket/icon-cart-count-badge.svg';
 
 /** Figma 534:2363 / 850:3037 — Smart Basket screen (428×926). */
 export const SMART_BASKET_LAYOUT = {
@@ -58,6 +59,8 @@ export const SMART_BASKET_LAYOUT = {
   categoryChipText: '#474747',
   categoryChipTextSize: 14,
   subCategoryMarginTop: 16,
+  /** Figma 850 — gap between subtitle and search on Best Price screen. */
+  bestPriceSubtitleSearchGap: 16,
   /** Figma 534 — category chips directly under search (no sub-category row). */
   exclusiveCategoryMarginTop: 16,
   categoryMarginTop: 18,
@@ -87,8 +90,10 @@ export const SMART_BASKET_LAYOUT = {
   descTextSize: 12,
   descTextColor: '#070606',
   descLineHeight: 20,
-  heartWidth: 17.741,
-  heartHeight: 14.615,
+  /** Figma 858:1791 — single-line description, clip overflow (no ellipsis). */
+  descSingleLineHeight: 15.275,
+  heartWidth: 18,
+  heartHeight: 15,
   dividerColor: '#eeeeee',
   lowestLabelSize: 12,
   lowestLabelColor: '#808080',
@@ -109,8 +114,11 @@ export const SMART_BASKET_LAYOUT = {
   exclusiveCartIconHeight: 21,
   exclusiveHeartTop: 0,
   exclusiveCartBottom: 2,
-  headerCartBadgeTop: -2,
-  headerCartBadgeRight: 2,
+  /** Figma Ellipse 2377 — 12×12, frame top 62.13 / left 394.5 on 428px */
+  headerCartBadgeSize: 12,
+  headerCartBadgeTop: -0.87,
+  headerCartBadgeRight: 0,
+  headerCartBadgeTextSize: 8,
   cartBadgeCount: '2',
 } as const;
 
@@ -143,6 +151,7 @@ export const SMART_BASKET_ICONS = {
   compareEmpty: CompareEmptyIcon,
   cardCartAdd: CardCartAddIcon,
   cartBadge: CartBadgeIcon,
+  cartCountBadge: CartCountBadgeIcon,
 } as const;
 
 export const SMART_BASKET_COPY = {
@@ -218,7 +227,7 @@ export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
   {
     id: 'sb-2',
     title: 'Fresh Croissant Combo',
-    description: 'Buttery croissants baked fresh daily',
+    description: 'Rich chocolate cake with truffle frosting',
     storeName: 'Zenvista Store',
     image: SMART_BASKET_IMAGES.productCroissant,
     discountBadge: '25% OFF',
@@ -263,6 +272,37 @@ export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
     category: 'Limited Deal',
   },
 ];
+
+export function parseSmartBasketPrice(price: string): number {
+  return parseFloat(price.replace(/[^0-9.]/g, '')) || 0;
+}
+
+/** Merge lowest-price store + alternates, dedupe, sort cheapest first. */
+export function getProductStorePrices(
+  item: SmartBasketProduct,
+): SmartBasketStorePrice[] {
+  const entries: SmartBasketStorePrice[] = [
+    { storeName: item.lowestPriceStore, price: item.lowestPrice },
+    ...(item.otherStores ?? []),
+  ];
+
+  const byStore = new Map<string, string>();
+  for (const entry of entries) {
+    const existing = byStore.get(entry.storeName);
+    if (
+      !existing ||
+      parseSmartBasketPrice(entry.price) < parseSmartBasketPrice(existing)
+    ) {
+      byStore.set(entry.storeName, entry.price);
+    }
+  }
+
+  return Array.from(byStore.entries())
+    .map(([storeName, price]) => ({ storeName, price }))
+    .sort(
+      (a, b) => parseSmartBasketPrice(a.price) - parseSmartBasketPrice(b.price),
+    );
+}
 
 export function filterSmartBasketProducts(
   products: SmartBasketProduct[],

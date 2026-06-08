@@ -28,20 +28,20 @@ export type HomeStackParamList = {
   Notifications: undefined;
   RatingsReviews: undefined;
   RouteNavigation:
-    | {
-        latitude?: number;
-        longitude?: number;
-        storeId?: string;
-        travelMode?: 'vehicle' | 'walking';
-        destinationName?: string;
-        primaryTitle?: string;
-        primaryDistance?: string;
-        secondaryPrefix?: string;
-        secondaryAction?: string;
-        estimatedTime?: string;
-        remainingDistance?: string;
-      }
-    | undefined;
+  | {
+    latitude?: number;
+    longitude?: number;
+    storeId?: string;
+    travelMode?: 'vehicle' | 'walking';
+    destinationName?: string;
+    primaryTitle?: string;
+    primaryDistance?: string;
+    secondaryPrefix?: string;
+    secondaryAction?: string;
+    estimatedTime?: string;
+    remainingDistance?: string;
+  }
+  | undefined;
 };
 
 export type DealsStackParamList = {
@@ -50,14 +50,18 @@ export type DealsStackParamList = {
   DealsLoading: undefined;
   DealsPopulated: undefined;
   SmartDeals: undefined;
+  SmartBasketBestPrice: undefined;
   DealsModal: undefined;
 };
 
 export type RewardsStackParamList = {
   Rewards: undefined;
+  SavedReceipts: undefined;
+  HowRewardsWork: undefined;
+  ScanReceipt: { detected?: boolean } | undefined;
   RewardsSilver: undefined;
   RewardsGold: undefined;
-  RewardsDetail: undefined;
+  RewardsDetail: { type?: 'task' | 'receipt'; receiptId?: string } | undefined;
 };
 
 export type ScanStackParamList = {

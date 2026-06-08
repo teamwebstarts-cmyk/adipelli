@@ -316,6 +316,10 @@ export default function DealsMainScreen() {
     navigation.getParent()?.navigate('ScanTab');
   }, [navigation]);
 
+  const openSmartBasket = useCallback(() => {
+    navigation.navigate('SmartDeals');
+  }, [navigation]);
+
   const toggleForYouFavorite = useCallback((id: string) => {
     setForYouDeals((prev) =>
       prev.map((deal) =>
@@ -365,8 +369,9 @@ export default function DealsMainScreen() {
             <View style={styles.headerActions}>
               <HomeCoinBadge sx={sx} amount={layout.coinAmount} />
               <Pressable
+                onPress={openSmartBasket}
                 accessibilityRole="button"
-                accessibilityLabel="Shopping cart"
+                accessibilityLabel="Smart Basket"
                 style={[
                   styles.cartButton,
                   {

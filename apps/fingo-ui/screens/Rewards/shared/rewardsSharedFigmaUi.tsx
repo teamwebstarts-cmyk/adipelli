@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path } from 'react-native-svg';
 
 import { FIGMA_FONT } from '@/theme/fonts';
 
@@ -17,6 +18,8 @@ import {
   REWARDS_SHARED_LAYOUT,
   type RewardTier,
 } from './rewardsSharedAssets';
+
+export { FyngoScanReceiptBanner, RewardsScanReceiptBanner } from '@/components/scan-receipt-banner';
 
 type ScaleProps = { u: (n: number) => number };
 
@@ -73,107 +76,6 @@ export function RewardsHelpButton({ u, onPress }: ScaleProps & { onPress: () => 
       ]}
     >
       <HelpIcon width={u(10)} height={u(15)} />
-    </Pressable>
-  );
-}
-
-export function RewardsScanReceiptBanner({
-  u,
-  onPress,
-}: ScaleProps & { onPress: () => void }) {
-  const L = REWARDS_SHARED_LAYOUT;
-  const ScanIcon = REWARDS_ICONS.scanReceipt;
-
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Scan receipt"
-      style={{
-        width: u(L.contentWidth),
-        alignSelf: 'center',
-        position: 'relative',
-        overflow: 'visible',
-      }}
-    >
-      <View
-        style={[
-          styles.scanBannerShadow,
-          {
-            height: u(L.scanBannerHeight),
-            borderRadius: u(L.scanBannerRadius),
-            backgroundColor: L.scanBannerColor,
-          },
-        ]}
-      >
-        <View style={[styles.scanBannerLeft, { paddingLeft: u(16) }]}>
-          <ScanIcon width={u(39)} height={u(35)} />
-          <Text
-            style={[
-              styles.scanBannerTitle,
-              {
-                fontSize: u(18),
-                lineHeight: u(23),
-                marginLeft: u(10),
-              },
-            ]}
-          >
-            Scan Receipt
-          </Text>
-        </View>
-
-        <View
-          style={[
-            styles.scanDivider,
-            {
-              left: u(L.scanDividerLeft),
-              top: u(26.16),
-              height: u(20.314),
-            },
-          ]}
-        />
-
-        <View
-          style={[
-            styles.coinsPill,
-            {
-              left: u(L.scanCoinsPillLeft),
-              top: u(22.83),
-              width: u(L.scanCoinsPillWidth),
-              height: u(L.scanCoinsPillHeight),
-              borderRadius: u(100),
-              paddingHorizontal: u(8),
-            },
-          ]}
-        >
-          <Image
-            source={REWARDS_IMAGES.coinSmall}
-            style={{ width: u(11.662), height: u(12.215) }}
-            resizeMode="contain"
-          />
-          <Text
-            style={[
-              styles.coinsPillText,
-              { fontSize: u(12), marginLeft: u(4) },
-            ]}
-          >
-            +Coins
-          </Text>
-        </View>
-      </View>
-
-      <Image
-        source={REWARDS_IMAGES.foxTail}
-        style={{
-          position: 'absolute',
-          width: u(L.scanFoxTailWidth),
-          height: u(L.scanFoxTailHeight),
-          left: u(L.scanFoxTailLeft),
-          top: u(L.scanFoxTailTop),
-        }}
-        resizeMode="contain"
-        accessibilityLabel="Fox mascot tail"
-      />
     </Pressable>
   );
 }
@@ -257,24 +159,32 @@ export function RewardsTierJourneyCard({
         REWARDS_CARD_SHADOW,
         {
           width: u(L.contentWidth),
+          height: u(L.tierCardHeight),
           borderRadius: u(L.cardRadius),
+          borderWidth: L.cardBorderWidth,
           borderColor: L.cardBorderColor,
-          paddingHorizontal: u(20),
-          paddingTop: u(24),
-          paddingBottom: u(20),
+          paddingHorizontal: u(L.tierCardPadX),
+          paddingTop: u(L.tierCardPadTop),
+          paddingBottom: u(L.tierCardPadBottom),
           alignSelf: 'center',
+          overflow: 'hidden',
         },
       ]}
     >
-      <Text style={[styles.cardTitle, { fontSize: u(14), lineHeight: u(18) }]}>
+      <Text style={[styles.cardTitle, { fontSize: u(14), lineHeight: u(16) }]}>
         Your tier journey
       </Text>
-      <Text style={[styles.cardSubtitle, { fontSize: u(12), marginTop: u(10) }]}>
+      <Text
+        style={[
+          styles.cardSubtitle,
+          { fontSize: u(12), lineHeight: u(14), marginTop: u(L.tierTitleToSubtitleGap) },
+        ]}
+      >
         <Text style={styles.cardSubtitleAccent}>{spendRemaining}</Text>
         {' more spend → Silver'}
       </Text>
 
-      <View style={[styles.tierTrack, { marginTop: u(24) }]}>
+      <View style={[styles.tierTrack, { marginTop: u(L.tierSubtitleToTrackGap) }]}>
         <View style={[styles.tierProgressRow, { alignItems: 'center' }]}>
           <View style={styles.tierCoinSlot}>
             <Pressable
@@ -325,14 +235,14 @@ export function RewardsTierJourneyCard({
 
           <View style={{ width: u(L.tierGapCoinToDots) }} />
 
-          <View style={styles.tierDotsSlot}>
-            <View style={styles.tierDotsRow}>
-              {Array.from({ length: 11 }).map((_, index) => (
+          <View style={[styles.tierDotsSlot, { width: u(L.tierDotsWidth) }]}>
+            <View style={[styles.tierDotsRow, { width: u(L.tierDotsWidth) }]}>
+              {Array.from({ length: 9 }).map((_, index) => (
                 <View
                   key={`dot-${index}`}
                   style={[
                     styles.tierDot,
-                    { width: u(4), height: u(4), marginHorizontal: u(2) },
+                    { width: u(4), height: u(4) },
                   ]}
                 />
               ))}
@@ -356,7 +266,7 @@ export function RewardsTierJourneyCard({
           </View>
         </View>
 
-        <View style={[styles.tierLabelsRow, { marginTop: u(10) }]}>
+        <View style={[styles.tierLabelsRow, { marginTop: u(L.tierCoinsToLabelsGap) }]}>
           <View style={styles.tierCoinSlot}>
             <Text style={[styles.tierLabel, { fontSize: u(16) }]}>Bronze</Text>
           </View>
@@ -367,7 +277,7 @@ export function RewardsTierJourneyCard({
             <Text style={[styles.tierLabel, { fontSize: u(16) }]}>Silver</Text>
           </View>
           <View style={{ width: u(L.tierGapCoinToDots) }} />
-          <View style={styles.tierDotsSlot} />
+          <View style={{ width: u(L.tierDotsWidth) }} />
           <View style={{ width: u(L.tierGapDotsToCoin) }} />
           <View style={styles.tierCoinSlot}>
             <Text style={[styles.tierLabelGold, { fontSize: u(16) }]}>Gold</Text>
@@ -383,8 +293,8 @@ export function RewardsSavedReceiptsLink({
   onPress,
 }: ScaleProps & { onPress: () => void }) {
   const L = REWARDS_SHARED_LAYOUT;
-  const Icon = REWARDS_ICONS.savedReceipts;
   const Chevron = REWARDS_ICONS.chevron;
+  const iconSize = u(L.savedReceiptsIconSize);
 
   return (
     <Pressable
@@ -406,7 +316,12 @@ export function RewardsSavedReceiptsLink({
         },
       ]}
     >
-      <Icon width={u(45)} height={u(45)} />
+      <Image
+        source={REWARDS_IMAGES.savedReceiptsIcon}
+        style={{ width: iconSize, height: iconSize }}
+        resizeMode="contain"
+        accessibilityLabel="Saved receipts icon"
+      />
       <View style={{ flex: 1, marginLeft: u(12), minWidth: 0, justifyContent: 'center' }}>
         <Text
           style={[
@@ -561,10 +476,13 @@ export function RewardsOffersTasksCard({
           {
             paddingHorizontal: u(14),
             paddingVertical: u(14),
+            alignItems: 'flex-end',
           },
         ]}
       >
-        <BarcodeIcon width={u(45)} height={u(45)} />
+        <View style={{ alignSelf: 'flex-start' }}>
+          <BarcodeIcon width={u(45)} height={u(45)} />
+        </View>
 
         <View style={{ flex: 1, marginLeft: u(10), minWidth: 0 }}>
           <Text
@@ -633,38 +551,60 @@ export function RewardsSpendSummaryCard({
       style={[
         styles.spendCard,
         {
-          width: u(REWARDS_SHARED_LAYOUT.contentWidth),
+          width: u(385),
+          height: u(133),
           borderRadius: u(15),
-          paddingHorizontal: u(20),
-          paddingTop: u(18),
-          paddingBottom: u(16),
           alignSelf: 'center',
+          position: 'relative',
         },
       ]}
     >
       {showStar ? (
-        <Image
-          source={REWARDS_IMAGES.rewardSpendStar}
-          style={[
-            styles.spendStar,
-            { width: u(120), height: u(112), right: u(0), top: u(0) },
-          ]}
-          resizeMode="contain"
-          accessibilityLabel="Reward spend decoration"
-        />
+        <Svg
+          width={u(189.71)}
+          height={u(112.08)}
+          viewBox="0 0 173 103"
+          style={{
+            position: 'absolute',
+            top: u(-30),
+            right: 0,
+            opacity: 0.4,
+          }}
+        >
+          <Path
+            d="M89.347 -67.4658L109.778 -1.64183L178.694 -2.55129L122.406 37.2207L144.567 102.483L89.347 61.2391L34.1274 102.483L56.2886 37.2207L-0.000137329 -2.55129L68.9158 -1.64183L89.347 -67.4658Z"
+            fill="#DD4700"
+            fillOpacity={0.1}
+          />
+        </Svg>
       ) : null}
       <Text
         style={[
           styles.perksLabel,
-          { fontSize: u(14), letterSpacing: u(0.7) },
+          {
+            position: 'absolute',
+            left: u(19.52),
+            top: u(12),
+            fontSize: u(14),
+            lineHeight: u(35),
+            letterSpacing: u(14 * 0.05),
+            fontFamily: FIGMA_FONT.medium,
+            color: '#8c5021',
+          },
         ]}
       >
-        REWARD SPEND
+        Reward Spend
       </Text>
       <Text
         style={[
           styles.spendAmount,
-          { fontSize: u(35), lineHeight: u(35), marginTop: u(12) },
+          {
+            position: 'absolute',
+            left: u(19.52),
+            top: u(50),
+            fontSize: u(35),
+            lineHeight: u(35),
+          },
         ]}
       >
         {amount}
@@ -672,7 +612,15 @@ export function RewardsSpendSummaryCard({
       <Text
         style={[
           styles.spendCaption,
-          { fontSize: u(16), lineHeight: u(24), marginTop: u(8), opacity: 0.7 },
+          {
+            position: 'absolute',
+            left: u(19.52),
+            top: u(95),
+            fontSize: u(16),
+            lineHeight: u(24),
+            opacity: 0.7,
+            fontFamily: FIGMA_FONT.regular,
+          },
         ]}
       >
         Total from scans saved here.
@@ -706,7 +654,7 @@ export function RewardsUnlockProgressCard({
         },
       ]}
     >
-      <Text style={[styles.cardTitle, { fontSize: u(16), lineHeight: u(10) }]}>
+      <Text style={[styles.cardTitle, { fontSize: u(16), lineHeight: u(22) }]}>
         Silver unlock progress
       </Text>
       <Text
@@ -776,44 +724,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#ffffff',
   },
-  scanBannerShadow: {
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  scanBannerLeft: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  scanDivider: {
-    position: 'absolute',
-    width: 1,
-    backgroundColor: 'rgba(255,255,255,0.85)',
-  },
-  coinsPill: {
-    position: 'absolute',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#ffffff',
-  },
-  foxTailClip: {
-    position: 'absolute',
-    overflow: 'hidden',
-  },
-  scanBannerTitle: {
-    fontFamily: FIGMA_FONT.semibold,
-    color: '#ffffff',
-    textTransform: 'uppercase',
-  },
-  coinsPillText: {
-    fontFamily: FIGMA_FONT.medium,
-    color: '#a13a09',
-    textTransform: 'capitalize',
-  },
   card: {
     backgroundColor: '#fefefe',
     borderWidth: 1,
@@ -835,10 +745,6 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   tierProgressRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-  },
-  tierBadgesRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
@@ -908,7 +814,7 @@ const styles = StyleSheet.create({
   tierDotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'space-between',
   },
   tierDot: {
     borderRadius: 100,

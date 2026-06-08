@@ -5,6 +5,7 @@ import DealsLoadingScreen from '@/screens/Deals/DealsLoading';
 import DealsMainScreen from '@/screens/Deals/DealsMain';
 import DealsModalScreen from '@/screens/Deals/DealsModal';
 import DealsPopulatedScreen from '@/screens/Deals/DealsPopulated';
+import SmartBasketBestPriceScreen from '@/screens/Deals/SmartBasketBestPrice';
 import SmartDealsScreen from '@/screens/Deals/SmartDeals';
 
 import type { DealsStackParamList } from './types';
@@ -19,6 +20,7 @@ export default function DealsNavigator() {
       <Stack.Screen name="DealsLoading" component={DealsLoadingScreen} />
       <Stack.Screen name="DealsPopulated" component={DealsPopulatedScreen} />
       <Stack.Screen name="SmartDeals" component={SmartDealsScreen} />
+      <Stack.Screen name="SmartBasketBestPrice" component={SmartBasketBestPriceScreen} />
       <Stack.Screen name="DealsModal" component={DealsModalScreen} options={{ presentation: 'modal' }} />
     </Stack.Navigator>
   );

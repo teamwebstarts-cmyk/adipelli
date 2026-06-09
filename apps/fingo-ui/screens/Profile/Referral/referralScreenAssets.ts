@@ -106,6 +106,7 @@ export const REFERRAL_COPY = {
   recentEmptyTitle: 'No Referrals yet',
   recentEmptyDescription:
     'Share your code from below. When a friend signs up and completes their first scan, you each get $5.',
+  recentViewAll: 'View all',
   questionsTitle: 'Questions',
   questionsSubtitle: 'Tap a row to read the answer',
 } as const;

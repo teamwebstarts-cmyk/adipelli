@@ -81,6 +81,7 @@ export type ScanStackParamList = {
 export type ProfileStackParamList = {
   Profile: undefined;
   Referral: undefined;
+  ReferralHistory: undefined;
   MyWallet: undefined;
   Withdraw: undefined;
   MyFavourites: undefined;

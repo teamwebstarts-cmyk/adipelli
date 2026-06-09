@@ -58,6 +58,10 @@ export default function ReferralScreen() {
     }
   }, []);
 
+  const handleViewAllReferrals = useCallback(() => {
+    navigation.navigate('ReferralHistory');
+  }, [navigation]);
+
   const styles = useMemo(
     () =>
       StyleSheet.create({
@@ -139,7 +143,7 @@ export default function ReferralScreen() {
         <ReferralRewardsBanner u={u} />
         <ReferralHowItWorks u={u} />
         <ReferralCodeCard u={u} onCopy={handleCopyCode} onShare={handleShareInvite} />
-        <ReferralRecentCard u={u} />
+        <ReferralRecentCard u={u} onViewAll={handleViewAllReferrals} />
         <ReferralQuestionsCard u={u} />
       </ScrollView>
     </View>

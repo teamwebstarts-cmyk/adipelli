@@ -39,8 +39,8 @@ type NavProp = NativeStackNavigationProp<RewardsStackParamList, 'SavedReceipts'>
 export function RewardsEmptyReceiptsIcon({ u }: { u: (n: number) => number }) {
   return (
     <Svg width={u(70)} height={u(70)} viewBox="0 0 70 70" fill="none">
-      <Rect x={0.5} y={0.5} width={68.4774} height={68.4774} rx={34.2387} fill="white" stroke="#FFEBDD"/>
-      <Rect x={5.81836} y={5.81885} width={57.8398} height={57.8398} rx={28.9199} fill="#FE5200"/>
+      <Rect x={0.5} y={0.5} width={68.4774} height={68.4774} rx={34.2387} fill="white" stroke="#FFEBDD" />
+      <Rect x={5.81836} y={5.81885} width={57.8398} height={57.8398} rx={28.9199} fill="#FE5200" />
       <Path
         d="M35.0187 22.3769L26.6628 24.6159C23.6319 25.428 22.3427 27.6756 23.1575 30.7164L25.9171 41.0155C26.7453 44.1062 28.9748 45.3682 32.0057 44.5561L40.3617 42.3171C43.4414 41.4919 44.6914 39.2976 43.8633 36.2069L41.1037 25.9078C40.2889 22.8669 38.0985 21.5517 35.0187 22.3769Z"
         fill="url(#paint0_linear_534_4236)"
@@ -59,12 +59,12 @@ export function RewardsEmptyReceiptsIcon({ u }: { u: (n: number) => number }) {
       />
       <Defs>
         <LinearGradient id="paint0_linear_534_4236" x1="30.8403" y1="23.4966" x2="36.1832" y2="43.4367" gradientUnits="userSpaceOnUse">
-          <Stop stopColor="#FFB38E"/>
-          <Stop offset={1} stopColor="#FE5200"/>
+          <Stop stopColor="#FFB38E" />
+          <Stop offset={1} stopColor="#FE5200" />
         </LinearGradient>
         <LinearGradient id="paint1_linear_534_4236" x1="32.2192" y1="30.112" x2="45.6111" y2="45.0396" gradientUnits="userSpaceOnUse">
-          <Stop stopColor="white" stopOpacity={0.25}/>
-          <Stop offset={1} stopColor="white" stopOpacity={0}/>
+          <Stop stopColor="white" stopOpacity={0.25} />
+          <Stop offset={1} stopColor="white" stopOpacity={0} />
         </LinearGradient>
       </Defs>
     </Svg>

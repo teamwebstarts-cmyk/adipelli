@@ -6,6 +6,7 @@ import MyFavouritesScreen from '@/screens/Profile/MyFavourites';
 import MyWalletScreen from '@/screens/Profile/MyWallet';
 import WithdrawScreen from '@/screens/Profile/Withdraw';
 import ReferralScreen from '@/screens/Profile/Referral';
+import ReferralHistoryScreen from '@/screens/Profile/ReferralHistory';
 import PrivacyScreen from '@/screens/Profile/Privacy';
 import ProfileScreen from '@/screens/Profile/Profile';
 import RatingScreen from '@/screens/Profile/Rating';
@@ -22,6 +23,7 @@ export default function ProfileNavigator() {
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="MyFavourites" component={MyFavouritesScreen} />
       <Stack.Screen name="Referral" component={ReferralScreen} />
+      <Stack.Screen name="ReferralHistory" component={ReferralHistoryScreen} />
       <Stack.Screen name="MyWallet" component={MyWalletScreen} />
       <Stack.Screen name="Withdraw" component={WithdrawScreen} />
       <Stack.Screen name="Terms" component={TermsScreen} />

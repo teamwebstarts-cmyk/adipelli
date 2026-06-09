@@ -460,7 +460,10 @@ export function ReferralCodeCard({
   );
 }
 
-export function ReferralRecentCard({ u }: ScaleProps) {
+export function ReferralRecentCard({
+  u,
+  onViewAll,
+}: ScaleProps & { onViewAll?: () => void }) {
   const L = REFERRAL_LAYOUT;
   const copy = REFERRAL_COPY;
   const EmptyIcon = REFERRAL_ICONS.emptyReferral;
@@ -472,6 +475,28 @@ export function ReferralRecentCard({ u }: ScaleProps) {
         Icon={REFERRAL_ICONS.recentReferrals}
         title={copy.recentTitle}
         subtitle={copy.recentSubtitle}
+        trailing={
+          onViewAll ? (
+            <Pressable
+              onPress={onViewAll}
+              accessibilityRole="button"
+              accessibilityLabel="View all referrals"
+              hitSlop={8}
+            >
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.medium,
+                  fontSize: u(12),
+                  lineHeight: u(16),
+                  color: '#ff7f26',
+                  textTransform: 'capitalize',
+                }}
+              >
+                {copy.recentViewAll}
+              </Text>
+            </Pressable>
+          ) : null
+        }
       />
 
       <View

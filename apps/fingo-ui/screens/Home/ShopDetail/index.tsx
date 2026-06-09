@@ -99,6 +99,10 @@ export default function ShopDetailScreen() {
     [visibleProducts],
   );
 
+  const openCoffeeStreak = useCallback(() => {
+    navigation.navigate('CoffeeStreak', { storeId: route.params?.storeId });
+  }, [navigation, route.params?.storeId]);
+
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
       navigation.goBack();
@@ -281,7 +285,7 @@ export default function ShopDetailScreen() {
           onRatingPress={openRatingsReviews}
         />
         <ShopDetailActionRow u={u} onDirections={openRouteOverview} />
-        <ShopDetailRewardsBanner u={u} />
+        <ShopDetailRewardsBanner u={u} onGetStarted={openCoffeeStreak} />
 
         <View style={styles.productsSheet}>
           <ShopDetailProductsHeader

@@ -29,6 +29,7 @@ export default function MainTabNavigator() {
             routeName === 'SelectOnMap' ||
             routeName === 'SelectLocationMap' ||
             routeName === 'ShopDetail' ||
+            routeName === 'CoffeeStreak' ||
             routeName === 'RouteNavigation' ||
             routeName === 'TopDealsDetail';
           return {

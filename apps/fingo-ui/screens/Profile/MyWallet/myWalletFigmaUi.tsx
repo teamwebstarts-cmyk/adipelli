@@ -229,7 +229,7 @@ export function WalletPayoutAccountCard({
           },
         ]}
       >
-        <LinearGradient
+      <LinearGradient
         colors={['#FFFFFF', 'rgba(255, 233, 223, 0.6)']}
         start={{ x: 1, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -350,7 +350,6 @@ export function WalletPayoutAccountCard({
             <Chevron width={u(7)} height={u(12)} />
           </View>
         </Pressable>
-      </View>
       </View>
     </ProductCardShadowShell>
   );
@@ -524,8 +523,7 @@ export function WalletRecentTransactionsCard({
           </Text>
         </View>
       )}
-      </View>
-    </ProductCardShadowShell>
+    </View>
   );
 }
 
@@ -553,7 +551,7 @@ export function WalletWithdrawalLimitsCard({ u }: ScaleProps) {
           },
         ]}
       >
-        <LinearGradient
+      <LinearGradient
         colors={['#FFFFFF', 'rgba(255, 233, 223, 0.6)']}
         start={{ x: 1, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -593,79 +591,78 @@ export function WalletWithdrawalLimitsCard({ u }: ScaleProps) {
             {copy.withdrawalLimitsSubtitle}
           </Text>
         </View>
-        </LinearGradient>
+      </LinearGradient>
 
-        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: L.peachCardBorder }} />
+      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: L.peachCardBorder }} />
 
-        <View style={{ paddingHorizontal: u(20), paddingTop: u(18) }}>
-          <View style={[styles.limitRow, { marginBottom: u(16) }]}>
-            <View style={styles.limitLabelRow}>
-              <Text style={[styles.limitCurrency, { fontSize: u(16), lineHeight: u(28) }]}>$</Text>
-              <Text style={[styles.limitLabel, { fontSize: u(16), lineHeight: u(22), marginLeft: u(4) }]}>
-                {copy.minPerRequestLabel}
-              </Text>
-            </View>
-            <Text style={[styles.limitValue, { fontSize: u(16), lineHeight: u(18) }]}>
-              {copy.minPerRequestValue}
+      <View style={{ paddingHorizontal: u(20), paddingTop: u(18) }}>
+        <View style={[styles.limitRow, { marginBottom: u(16) }]}>
+          <View style={styles.limitLabelRow}>
+            <Text style={[styles.limitCurrency, { fontSize: u(16), lineHeight: u(28) }]}>$</Text>
+            <Text style={[styles.limitLabel, { fontSize: u(16), lineHeight: u(22), marginLeft: u(4) }]}>
+              {copy.minPerRequestLabel}
             </Text>
           </View>
+          <Text style={[styles.limitValue, { fontSize: u(16), lineHeight: u(18) }]}>
+            {copy.minPerRequestValue}
+          </Text>
+        </View>
 
-          <View style={[styles.limitRow, { marginBottom: u(24) }]}>
-            <View style={styles.limitLabelRow}>
-              <Text style={[styles.limitCurrency, { fontSize: u(16), lineHeight: u(28) }]}>$</Text>
-              <Text style={[styles.limitLabel, { fontSize: u(16), lineHeight: u(22), marginLeft: u(4) }]}>
-                {copy.maxPerRequestLabel}
-              </Text>
-            </View>
-            <Text style={[styles.limitValue, { fontSize: u(16), lineHeight: u(18) }]}>
-              {copy.maxPerRequestValue}
+        <View style={[styles.limitRow, { marginBottom: u(24) }]}>
+          <View style={styles.limitLabelRow}>
+            <Text style={[styles.limitCurrency, { fontSize: u(16), lineHeight: u(28) }]}>$</Text>
+            <Text style={[styles.limitLabel, { fontSize: u(16), lineHeight: u(22), marginLeft: u(4) }]}>
+              {copy.maxPerRequestLabel}
             </Text>
           </View>
+          <Text style={[styles.limitValue, { fontSize: u(16), lineHeight: u(18) }]}>
+            {copy.maxPerRequestValue}
+          </Text>
+        </View>
 
-          <View style={[styles.limitRow, { marginBottom: u(10) }]}>
-            <Text style={[styles.sectionTitle, { fontSize: u(16), lineHeight: u(18) }]}>
-              {copy.dailyLimitsTitle}
-            </Text>
-            <Text style={[styles.dailyCap, { fontSize: u(16), lineHeight: u(18) }]}>
-              {copy.dailyLimitsCap}
-            </Text>
-          </View>
+        <View style={[styles.limitRow, { marginBottom: u(10) }]}>
+          <Text style={[styles.sectionTitle, { fontSize: u(16), lineHeight: u(18) }]}>
+            {copy.dailyLimitsTitle}
+          </Text>
+          <Text style={[styles.dailyCap, { fontSize: u(16), lineHeight: u(18) }]}>
+            {copy.dailyLimitsCap}
+          </Text>
+        </View>
 
+        <View
+          style={[
+            styles.progressTrack,
+            {
+              height: u(L.progressBarHeight),
+              borderRadius: u(100),
+              backgroundColor: L.progressTrackColor,
+              marginBottom: u(10),
+            },
+          ]}
+        >
           <View
             style={[
-              styles.progressTrack,
+              styles.progressFill,
               {
                 height: u(L.progressBarHeight),
                 borderRadius: u(100),
-                backgroundColor: L.progressTrackColor,
-                marginBottom: u(10),
+                backgroundColor: L.progressFillColor,
+                width: `${limits.progressRatio * 100}%`,
               },
             ]}
-          >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  height: u(L.progressBarHeight),
-                  borderRadius: u(100),
-                  backgroundColor: L.progressFillColor,
-                  width: `${limits.progressRatio * 100}%`,
-                },
-              ]}
-            />
-          </View>
+          />
+        </View>
 
-          <View style={styles.progressFooter}>
-            <Text style={[styles.progressMeta, { fontSize: u(14), lineHeight: u(14) }]}>
-              {copy.dailyUsed}
-            </Text>
-            <Text style={[styles.progressMeta, { fontSize: u(14), lineHeight: u(14) }]}>
-              {copy.dailyRemaining}
-            </Text>
-          </View>
+        <View style={styles.progressFooter}>
+          <Text style={[styles.progressMeta, { fontSize: u(14), lineHeight: u(14) }]}>
+            {copy.dailyUsed}
+          </Text>
+          <Text style={[styles.progressMeta, { fontSize: u(14), lineHeight: u(14) }]}>
+            {copy.dailyRemaining}
+          </Text>
         </View>
       </View>
-    </ProductCardShadowShell>
+    </View>
   );
 }
 

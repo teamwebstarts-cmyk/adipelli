@@ -6,6 +6,7 @@ import SelectFilterScreen from '@/screens/Home/SelectFilter';
 import SelectLocationScreen from '@/screens/Home/SelectLocation';
 import SelectLocationMapScreen from '@/screens/Home/SelectLocationMap';
 import ShopDetailScreen from '@/screens/Home/ShopDetail';
+import CoffeeStreakScreen from '@/screens/Home/CoffeeStreak';
 import SelectOnMapScreen from '@/screens/Home/SelectOnMap';
 import TopDealsDetailScreen from '@/screens/Home/TopDealsDetail';
 import TopDealsGridScreen from '@/screens/Home/TopDealsGrid';
@@ -26,6 +27,7 @@ export default function HomeNavigator() {
       <Stack.Screen name="SelectOnMap" component={SelectOnMapScreen} />
       <Stack.Screen name="SelectLocationMap" component={SelectLocationMapScreen} />
       <Stack.Screen name="ShopDetail" component={ShopDetailScreen} />
+      <Stack.Screen name="CoffeeStreak" component={CoffeeStreakScreen} />
       <Stack.Screen name="Search" component={SearchScreen} />
       <Stack.Screen name="TopDealsList" component={TopDealsListScreen} />
       <Stack.Screen name="TopDealsGrid" component={TopDealsGridScreen} />

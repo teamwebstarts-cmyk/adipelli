@@ -48,6 +48,7 @@ export type HomeStackParamList = {
     remainingDistance?: string;
   }
   | undefined;
+  CoffeeStreak: { storeId?: string } | undefined;
 };
 
 export type DealsStackParamList = {

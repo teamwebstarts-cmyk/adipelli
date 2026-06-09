@@ -9,6 +9,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { FIGMA_FONT } from '@/theme/fonts';
 
@@ -35,6 +36,7 @@ export type FyngoSearchBarProps = {
   autoFocus?: boolean;
   /** Search screen scanner affordance */
   onScannerPress?: () => void;
+  hideScanner?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -50,6 +52,7 @@ export function FyngoSearchBar({
   onBlur,
   autoFocus,
   onScannerPress,
+  hideScanner = false,
   style,
 }: FyngoSearchBarProps) {
   const L = SEARCH_BAR_LAYOUT;
@@ -57,6 +60,10 @@ export function FyngoSearchBar({
   const ScannerIcon = SEARCH_BAR_ICONS.scanner;
   const isPressable = Boolean(onPress) && !onChangeText;
   const hasScanner = Boolean(onScannerPress);
+
+  const showClearButton = value.length > 0;
+  const showScannerIcon = !showClearButton && hasScanner && !hideScanner;
+  const hasRightIcon = showClearButton || showScannerIcon;
 
   const shellHeight = u(L.height);
   const shellRadius = u(L.radius);
@@ -146,14 +153,38 @@ export function FyngoSearchBar({
             styles.input,
             {
               left: u(L.textPadLeft),
-              right: u(hasScanner ? L.scannerPadRight + L.scannerWidth + 8 : L.textPadRight),
+              right: u(hasRightIcon ? L.scannerPadRight + L.scannerWidth + 8 : L.textPadRight),
               fontSize: u(L.placeholderSize),
               lineHeight: u(20),
             },
           ]}
           {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
         />
-        {hasScanner ? (
+        {showClearButton ? (
+          <Pressable
+            onPress={() => onChangeText?.('')}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search text"
+            hitSlop={8}
+            style={[
+              styles.scannerHit,
+              {
+                right: u(L.scannerPadRight),
+                width: u(L.scannerWidth),
+              },
+            ]}
+          >
+            <Svg width={u(20)} height={u(20)} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M18 6L6 18M6 6L18 18"
+                stroke="#888888"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </Pressable>
+        ) : showScannerIcon ? (
           <Pressable
             onPress={onScannerPress}
             accessibilityRole="button"

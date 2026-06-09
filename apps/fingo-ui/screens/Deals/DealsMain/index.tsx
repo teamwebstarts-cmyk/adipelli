@@ -37,6 +37,7 @@ import {
 } from '../dealsScreenAssets';
 import { DealsBannerCarousel, DealsTabSwitcher } from '../dealsFigmaUi';
 import { DealsStoredTabContent } from '../DealsStoredTabContent';
+import { STORE_DEALS_SECTION_1, STORE_DEALS_SECTION_2, STORE_DEALS_SECTION_3 } from '../storeDealsScreenAssets';
 
 type DealsNavProp = CompositeNavigationProp<
   NativeStackNavigationProp<DealsStackParamList, 'DealsMain'>,
@@ -121,7 +122,7 @@ function DealsForYouTabContent({
       StyleSheet.create({
         sectionBlock: {
           paddingHorizontal: u(padX),
-          marginBottom: u(12),
+          marginBottom: u(6),
         },
         dealsSection: {
           marginBottom: u(layout.sectionGap),
@@ -130,9 +131,36 @@ function DealsForYouTabContent({
     [layout.sectionGap, padX, u],
   );
 
+  // Condition 1: No products at all (initial state)
+  if (forYouDeals.length === 0) {
+    return (
+      <View style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: u(padX), paddingVertical: u(60), minHeight: u(350) }}>
+        <FyngoEmptyState
+          u={u}
+          title="No deals yet"
+          description="Nothing in range right now. Try again later or widen your search area."
+        />
+      </View>
+    );
+  }
+
+  // Condition 3: Search text active and no products match
+  if (searchQuery !== '' && visibleDeals.length === 0) {
+    return (
+      <View style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: u(padX), paddingVertical: u(60), minHeight: u(350) }}>
+        <FyngoEmptyState
+          u={u}
+          title="No deals yet"
+          query={searchQuery}
+        />
+      </View>
+    );
+  }
+
+  // Normal / Condition 2
   if (visibleDeals.length === 0) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: u(padX), paddingBottom: u(60), minHeight: u(350) }}>
+      <View style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: u(padX), paddingVertical: u(60), minHeight: u(350) }}>
         <FyngoEmptyState
           u={u}
           title={'Recommendations Improve\nas you shop'}
@@ -224,6 +252,11 @@ export default function DealsMainScreen() {
   const [activeTab, setActiveTab] = useState<DealsTabId>('forYou');
   const [searchQuery, setSearchQuery] = useState('');
   const [forYouDeals, setForYouDeals] = useState(() => [...DEALS_FOR_YOU]);
+  const [storedDeals, setStoredDeals] = useState(() => [
+    ...STORE_DEALS_SECTION_1,
+    ...STORE_DEALS_SECTION_2,
+    ...STORE_DEALS_SECTION_3,
+  ]);
 
   const padX = layout.contentPadX;
   const contentWidth = layout.contentWidth;
@@ -331,6 +364,7 @@ export default function DealsMainScreen() {
 
   const BasketIcon = DEALS_ICONS.basket;
   const showBack = navigation.canGoBack();
+  const hasDeals = activeTab === 'stored' ? storedDeals.length > 0 : forYouDeals.length > 0;
 
   return (
     <View style={styles.root}>
@@ -397,15 +431,17 @@ export default function DealsMainScreen() {
             width={contentWidth}
           />
 
-          <FyngoSearchBar
-            u={u}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            onScannerPress={handleScanner}
-            width={contentWidth}
-            marginBottom={layout.sectionMarginBottom}
-            placeholder={DEALS_MAIN_COPY.searchPlaceholder}
-          />
+          {hasDeals ? (
+            <FyngoSearchBar
+              u={u}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              hideScanner={true}
+              width={contentWidth}
+              marginBottom={layout.sectionMarginBottom}
+              placeholder={DEALS_MAIN_COPY.searchPlaceholder}
+            />
+          ) : null}
         </View>
 
         {activeTab === 'stored' ? (
@@ -414,6 +450,8 @@ export default function DealsMainScreen() {
             u={u}
             padX={padX}
             searchQuery={searchQuery}
+            deals={storedDeals}
+            setDeals={setStoredDeals}
           />
         ) : (
           <DealsForYouTabContent

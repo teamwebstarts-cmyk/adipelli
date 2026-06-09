@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   headerTextCol: {
     flex: 1,
@@ -86,7 +86,8 @@ function OpeningHoursDayCard({
       style={[
         styles.cardInner,
         {
-          paddingVertical: isToday ? u(8) : u(L.regularCardPadY),
+          paddingTop: isToday ? u(L.todayBadgeHeight + 4) : u(L.regularCardPadY),
+          paddingBottom: isToday ? u(8) : u(L.regularCardPadY),
           paddingHorizontal: u(6),
         },
       ]}
@@ -96,12 +97,17 @@ function OpeningHoursDayCard({
           style={[
             styles.todayBadge,
             {
+              position: 'absolute',
+              top: -1,
+              alignSelf: 'center',
               width: u(L.todayBadgeWidth),
               height: u(L.todayBadgeHeight),
+              borderTopLeftRadius: 0,
+              borderTopRightRadius: 0,
               borderBottomLeftRadius: u(L.todayBadgeRadius),
               borderBottomRightRadius: u(L.todayBadgeRadius),
               backgroundColor: L.todayBadgeColor,
-              marginBottom: u(L.todayBadgeToDayGap),
+              zIndex: 10,
             },
           ]}
         >
@@ -166,12 +172,21 @@ function OpeningHoursDayCard({
 
   if (isToday) {
     return (
-      <LinearGradient
-        colors={[L.todayGradientFrom, L.todayGradientTo]}
-        style={cardStyle}
-      >
-        {cardContent}
-      </LinearGradient>
+      <View style={cardStyle}>
+        <LinearGradient
+          colors={[L.todayGradientFrom, L.todayGradientTo]}
+          style={{
+            position: 'absolute',
+            top: 1,
+            left: 1,
+            right: 1,
+            bottom: 1,
+            borderRadius: u(L.cardRadius) - 1,
+          }}
+        >
+          {cardContent}
+        </LinearGradient>
+      </View>
     );
   }
 
@@ -204,10 +219,7 @@ function OpeningHoursHeader({
       <View style={styles.headerTextCol}>
         <Text
           numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.9}
           style={{
-            fontSize: u(L.statusSize),
             lineHeight: u(L.statusLineHeight),
           }}
         >
@@ -215,23 +227,40 @@ function OpeningHoursHeader({
             style={{
               fontFamily: FIGMA_FONT.medium,
               fontSize: u(L.statusSize),
-              lineHeight: u(L.statusLineHeight),
               color: L.statusColor,
               textTransform: 'uppercase',
             }}
           >
-            {`${copy.todayLabel} • ${todayName} `}
+            {copy.todayLabel}
+          </Text>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(L.statusSize),
+              color: L.statusDotColor,
+            }}
+          >
+            {' • '}
+          </Text>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(L.statusSize),
+              color: L.statusColor,
+              textTransform: 'uppercase',
+            }}
+          >
+            {todayName}
           </Text>
           <Text
             style={{
               fontFamily: FIGMA_FONT.semibold,
               fontSize: u(L.openStatusSize),
-              lineHeight: u(L.statusLineHeight),
               color: L.openStatusColor,
               textTransform: 'capitalize',
             }}
           >
-            {openStatus}
+            {`   ${openStatus}`}
           </Text>
         </Text>
 

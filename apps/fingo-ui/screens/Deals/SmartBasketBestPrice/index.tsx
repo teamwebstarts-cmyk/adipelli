@@ -218,6 +218,7 @@ export default function SmartBasketBestPriceScreen() {
               width={layout.contentWidth}
               value={searchQuery}
               onChangeText={setSearchQuery}
+              onScannerPress={() => navigation.getParent()?.navigate('ScanTab')}
             />
           </View>
 

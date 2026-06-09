@@ -44,8 +44,8 @@ export const COFFEE_STREAK_DEALS_BANNER_LAYOUT = {
   beansTop: 101.89,
   beansWidth: 29.65,
   beansHeight: 29.66,
-  gradientStart: { x: 0.92, y: 0.12 } as const,
-  gradientEnd: { x: 0.08, y: 0.88 } as const,
+  gradientStart: { x: 0.08, y: 0.12 } as const,
+  gradientEnd: { x: 0.92, y: 0.88 } as const,
   gradientLocations: [0.097, 1] as const,
 } as const;
 

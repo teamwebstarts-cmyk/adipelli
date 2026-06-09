@@ -50,8 +50,8 @@ export default function MyWalletScreen() {
   }, [navigation]);
 
   const handleWithdraw = useCallback(() => {
-    Alert.alert('Withdraw Funds', 'Withdrawals are not available in the preview build.');
-  }, []);
+    navigation.navigate('Withdraw');
+  }, [navigation]);
 
   const handleInviteEarn = useCallback(() => {
     navigation.navigate('Referral');

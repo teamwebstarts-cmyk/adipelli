@@ -217,6 +217,7 @@ export default function SmartDealsScreen() {
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder={SMART_BASKET_COPY.searchPlaceholder}
+              onScannerPress={() => navigation.getParent()?.navigate('ScanTab')}
             />
           </View>
 

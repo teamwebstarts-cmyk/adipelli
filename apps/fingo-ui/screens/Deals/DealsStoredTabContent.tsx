@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { CoffeeStreakDealsBanner } from '@/components/coffee-streak-banner/CoffeeStreakDealsBanner';
 import {
   StoreDealCardCarousel,
@@ -9,6 +10,7 @@ import {
 } from '@/components/store-deal-card';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { HomeSectionHeader } from '@/screens/Home/homeFigmaUi';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 
 import { DEALS_BANNERS, DEALS_MAIN_LAYOUT } from './dealsScreenAssets';
 import { DealsBannerCarousel } from './dealsFigmaUi';
@@ -19,10 +21,30 @@ import {
   STORE_DEALS_SECTION_3,
 } from './storeDealsScreenAssets';
 
-function filterStoreDeals(deals: StoreDealCardData[], query: string): StoreDealCardData[] {
+function filterStoreDeals(deals: StoreDealCardData[], query: string, category: string): StoreDealCardData[] {
+  let filtered = [...deals];
+  if (category !== 'All') {
+    const cat = category.toLowerCase();
+    if (cat === 'bakery') {
+      filtered = filtered.filter(
+        (deal) =>
+          deal.storeName.toLowerCase().includes('bakery') ||
+          deal.title.toLowerCase().match(/(croissant|cake|donut|pastry|bakery)/)
+      );
+    } else if (cat === 'cigar') {
+      filtered = filtered.filter(
+        (deal) =>
+          deal.title.toLowerCase().includes('cigar') ||
+          deal.storeName.toLowerCase().includes('cigar')
+      );
+    } else if (cat === 'limited deal') {
+      filtered = filtered.filter((deal) => deal.discountBadge !== undefined);
+    }
+  }
+
   const q = query.trim().toLowerCase();
-  if (!q) return [...deals];
-  return deals.filter(
+  if (!q) return filtered;
+  return filtered.filter(
     (deal) =>
       deal.title.toLowerCase().includes(q) ||
       deal.storeName.toLowerCase().includes(q),
@@ -34,22 +56,19 @@ type Props = {
   u: (n: number) => number;
   padX: number;
   searchQuery: string;
+  deals: StoreDealCardData[];
+  setDeals: React.Dispatch<React.SetStateAction<StoreDealCardData[]>>;
 };
 
-export function DealsStoredTabContent({ sx, u, padX, searchQuery }: Props) {
+export function DealsStoredTabContent({ sx, u, padX, searchQuery, deals, setDeals }: Props) {
   const navigation = useNavigation();
   const layout = DEALS_MAIN_LAYOUT;
 
-  const [deals, setDeals] = useState(() => [
-    ...STORE_DEALS_SECTION_1,
-    ...STORE_DEALS_SECTION_2,
-    ...STORE_DEALS_SECTION_3,
-  ]);
   const [activeCategory, setActiveCategory] = useState('All');
 
   const visibleDeals = useMemo(
-    () => filterStoreDeals(deals, searchQuery),
-    [deals, searchQuery],
+    () => filterStoreDeals(deals, searchQuery, activeCategory),
+    [deals, searchQuery, activeCategory],
   );
 
   const sectionDeals = useMemo(() => {
@@ -89,14 +108,14 @@ export function DealsStoredTabContent({ sx, u, padX, searchQuery }: Props) {
         deal.id === id ? { ...deal, favorited: !deal.favorited } : deal,
       ),
     );
-  }, []);
+  }, [setDeals]);
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
         sectionBlock: {
           paddingHorizontal: u(padX),
-          marginBottom: u(12),
+          marginBottom: u(6),
         },
         dealsSection: {
           marginBottom: u(layout.sectionGap),
@@ -105,6 +124,33 @@ export function DealsStoredTabContent({ sx, u, padX, searchQuery }: Props) {
     [layout.sectionGap, padX, u],
   );
 
+  // Condition 1: No products in the screen at all
+  if (deals.length === 0) {
+    return (
+      <View style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: u(padX), paddingVertical: u(60), minHeight: u(350) }}>
+        <FyngoEmptyState
+          u={u}
+          title="No deals yet"
+          description="Nothing in range right now. Try again later or widen your search area."
+        />
+      </View>
+    );
+  }
+
+  // Condition 3: User searching any product and no match found (hide banners & category filter)
+  if (searchQuery !== '' && visibleDeals.length === 0) {
+    return (
+      <View style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: u(padX), paddingVertical: u(60), minHeight: u(350) }}>
+        <FyngoEmptyState
+          u={u}
+          title="No deals yet"
+          query={searchQuery}
+        />
+      </View>
+    );
+  }
+
+  // Normal / Condition 2: Category filter has no products but banners are kept
   return (
     <View>
       <CoffeeStreakDealsBanner
@@ -152,79 +198,91 @@ export function DealsStoredTabContent({ sx, u, padX, searchQuery }: Props) {
         })}
       </ScrollView>
 
-      {sectionDeals[0].length > 0 ? (
-        <View style={styles.dealsSection}>
-          <View style={styles.sectionBlock}>
-            <HomeSectionHeader
-              sx={sx}
-              title="Top "
-              titleBold="Deals"
-              actionLabel="View All"
-              onActionPress={openTopDealsList}
-            />
-          </View>
-          <StoreDealCardCarousel
+      {visibleDeals.length === 0 ? (
+        <View style={{ justifyContent: 'center', alignItems: 'center', paddingHorizontal: u(padX), paddingVertical: u(40) }}>
+          <FyngoEmptyState
             u={u}
-            coinImage={STORE_DEALS_COIN_IMAGE}
-            items={sectionDeals[0]}
-            paddingLeft={padX}
-            paddingRight={padX}
-            marginBottom={layout.sectionGap}
-            onItemPress={(deal) => openDealDetail(deal.id)}
-            onToggleFavorite={toggleFavorite}
+            title="No deals yet"
+            description="We couldn't find any deals in this category."
           />
         </View>
-      ) : null}
+      ) : (
+        <>
+          {sectionDeals[0].length > 0 ? (
+            <View style={styles.dealsSection}>
+              <View style={styles.sectionBlock}>
+                <HomeSectionHeader
+                  sx={sx}
+                  title="Top "
+                  titleBold="Deals"
+                  actionLabel="View All"
+                  onActionPress={openTopDealsList}
+                />
+              </View>
+              <StoreDealCardCarousel
+                u={u}
+                coinImage={STORE_DEALS_COIN_IMAGE}
+                items={sectionDeals[0]}
+                paddingLeft={padX}
+                paddingRight={padX}
+                marginBottom={layout.sectionGap}
+                onItemPress={(deal) => openDealDetail(deal.id)}
+                onToggleFavorite={toggleFavorite}
+              />
+            </View>
+          ) : null}
 
-      <DealsBannerCarousel u={u} banners={DEALS_BANNERS} padX={padX} />
+          <DealsBannerCarousel u={u} banners={DEALS_BANNERS} padX={padX} />
 
-      {sectionDeals[1].length > 0 ? (
-        <View style={styles.dealsSection}>
-          <View style={styles.sectionBlock}>
-            <HomeSectionHeader
-              sx={sx}
-              title="Top "
-              titleBold="Deals"
-              actionLabel="View All"
-              onActionPress={openTopDealsList}
-            />
-          </View>
-          <StoreDealCardCarousel
-            u={u}
-            coinImage={STORE_DEALS_COIN_IMAGE}
-            items={sectionDeals[1]}
-            paddingLeft={padX}
-            paddingRight={padX}
-            marginBottom={layout.sectionGap}
-            onItemPress={(deal) => openDealDetail(deal.id)}
-            onToggleFavorite={toggleFavorite}
-          />
-        </View>
-      ) : null}
+          {sectionDeals[1].length > 0 ? (
+            <View style={styles.dealsSection}>
+              <View style={styles.sectionBlock}>
+                <HomeSectionHeader
+                  sx={sx}
+                  title="Top "
+                  titleBold="Deals"
+                  actionLabel="View All"
+                  onActionPress={openTopDealsList}
+                />
+              </View>
+              <StoreDealCardCarousel
+                u={u}
+                coinImage={STORE_DEALS_COIN_IMAGE}
+                items={sectionDeals[1]}
+                paddingLeft={padX}
+                paddingRight={padX}
+                marginBottom={layout.sectionGap}
+                onItemPress={(deal) => openDealDetail(deal.id)}
+                onToggleFavorite={toggleFavorite}
+              />
+            </View>
+          ) : null}
 
-      {sectionDeals[2].length > 0 ? (
-        <View style={styles.dealsSection}>
-          <View style={styles.sectionBlock}>
-            <HomeSectionHeader
-              sx={sx}
-              title="Top "
-              titleBold="Deals"
-              actionLabel="View All"
-              onActionPress={openTopDealsList}
-            />
-          </View>
-          <StoreDealCardCarousel
-            u={u}
-            coinImage={STORE_DEALS_COIN_IMAGE}
-            items={sectionDeals[2]}
-            paddingLeft={padX}
-            paddingRight={padX}
-            marginBottom={layout.sectionGap}
-            onItemPress={(deal) => openDealDetail(deal.id)}
-            onToggleFavorite={toggleFavorite}
-          />
-        </View>
-      ) : null}
+          {sectionDeals[2].length > 0 ? (
+            <View style={styles.dealsSection}>
+              <View style={styles.sectionBlock}>
+                <HomeSectionHeader
+                  sx={sx}
+                  title="Top "
+                  titleBold="Deals"
+                  actionLabel="View All"
+                  onActionPress={openTopDealsList}
+                />
+              </View>
+              <StoreDealCardCarousel
+                u={u}
+                coinImage={STORE_DEALS_COIN_IMAGE}
+                items={sectionDeals[2]}
+                paddingLeft={padX}
+                paddingRight={padX}
+                marginBottom={layout.sectionGap}
+                onItemPress={(deal) => openDealDetail(deal.id)}
+                onToggleFavorite={toggleFavorite}
+              />
+            </View>
+          ) : null}
+        </>
+      )}
     </View>
   );
 }

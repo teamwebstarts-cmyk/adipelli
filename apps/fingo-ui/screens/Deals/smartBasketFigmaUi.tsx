@@ -10,7 +10,9 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
+import ScannerIcon from '@/assets/icons/common/search-scanner-icon.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {
@@ -153,13 +155,16 @@ export function SmartBasketSearchField({
   value,
   onChangeText,
   width,
+  onScannerPress,
 }: ScaleProps & {
   value: string;
   onChangeText: (text: string) => void;
   width: number;
+  onScannerPress?: () => void;
 }) {
   const L = SMART_BASKET_LAYOUT;
   const SearchIcon = SMART_BASKET_ICONS.search;
+  const showClearButton = value.length > 0;
 
   return (
     <View
@@ -185,6 +190,7 @@ export function SmartBasketSearchField({
         style={{
           flex: 1,
           marginLeft: u(12),
+          marginRight: u(40),
           fontFamily: FIGMA_FONT.regular,
           fontSize: u(16),
           lineHeight: u(20),
@@ -193,6 +199,47 @@ export function SmartBasketSearchField({
           ...androidFont,
         }}
       />
+      {showClearButton ? (
+        <Pressable
+          onPress={() => onChangeText('')}
+          accessibilityRole="button"
+          accessibilityLabel="Clear search text"
+          hitSlop={8}
+          style={{
+            position: 'absolute',
+            right: u(16),
+            height: '100%',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <Svg width={u(20)} height={u(20)} viewBox="0 0 24 24" fill="none">
+            <Path
+              d="M18 6L6 18M6 6L18 18"
+              stroke="#888888"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        </Pressable>
+      ) : (
+        <Pressable
+          onPress={onScannerPress}
+          accessibilityRole="button"
+          accessibilityLabel="Scan barcode"
+          hitSlop={8}
+          style={{
+            position: 'absolute',
+            right: u(16),
+            height: '100%',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <ScannerIcon width={u(31)} height={u(23)} />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -375,7 +422,7 @@ export function SmartBasketProductCard({
           style={{
             position: 'absolute',
             right: u(L.cardImageLeft),
-            top: u(L.cardImageTop),
+            top: u(L.cardImageTop) + u(16) + u(8) + u(16) / 2 - u(L.heartHeight) / 2,
             width: u(L.exclusiveContentPadRight),
             alignItems: 'center',
           }}
@@ -575,7 +622,7 @@ export function SmartBasketCompareModal({
                 <View
                   style={{
                     flexDirection: 'row',
-                    alignItems: 'flex-start',
+                    alignItems: 'center',
                     paddingHorizontal: u(19.25),
                     marginTop: u(14),
                     gap: u(12),
@@ -591,9 +638,9 @@ export function SmartBasketCompareModal({
                       justifyContent: 'center',
                     }}
                   >
-                    <BasketIcon width={u(31)} height={u(18)} />
+                    <BasketIcon width={u(34)} height={u(27)} />
                   </View>
-                  <View>
+                  <View style={{ height: u(L.headerIconSize), justifyContent: 'center' }}>
                     <Text
                       style={{
                         fontFamily: FIGMA_FONT.regular,
@@ -608,10 +655,10 @@ export function SmartBasketCompareModal({
                     </Text>
                     <Text
                       style={{
-                        marginTop: u(4),
+                        marginTop: u(2),
                         fontFamily: FIGMA_FONT.semibold,
                         fontSize: u(24),
-                        lineHeight: u(33),
+                        lineHeight: u(28),
                         color: '#00242d',
                         textTransform: 'capitalize',
                         ...androidFont,
@@ -797,49 +844,46 @@ export function SmartBasketExclusiveProductCard({
           style={{
             width: u(textWidth),
             marginLeft: u(L.exclusiveContentGap),
-            minHeight: u(L.exclusiveCardImageHeight),
-            justifyContent: 'space-between',
           }}
         >
-          <View style={{ width: u(textWidth), overflow: 'hidden' }}>
-            <Text
-              style={{
-                width: u(textWidth),
-                fontFamily: FIGMA_FONT.semibold,
-                fontSize: u(L.titleTextSize),
-                lineHeight: u(16),
-                color: L.titleTextColor,
-                textTransform: 'capitalize',
-                ...androidFont,
-              }}
-              numberOfLines={1}
-              ellipsizeMode="clip"
-            >
-              {item.title}
-            </Text>
+          <Text
+            style={{
+              width: u(textWidth),
+              fontFamily: FIGMA_FONT.semibold,
+              fontSize: u(L.titleTextSize),
+              lineHeight: u(16),
+              color: L.titleTextColor,
+              textTransform: 'capitalize',
+              ...androidFont,
+            }}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+          >
+            {item.title}
+          </Text>
 
-            <Text
-              style={{
-                width: u(textWidth),
-                marginTop: u(L.exclusiveTextGap),
-                fontFamily: FIGMA_FONT.regular,
-                fontSize: u(L.descTextSize),
-                lineHeight: u(L.descDisplayLineHeight),
-                color: L.descTextColor,
-                ...androidFont,
-              }}
-              numberOfLines={1}
-              ellipsizeMode="clip"
-            >
-              {item.description}
-            </Text>
-          </View>
+          <Text
+            style={{
+              width: u(textWidth),
+              marginTop: u(L.exclusiveTextGap),
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(L.descTextSize),
+              lineHeight: u(L.descDisplayLineHeight),
+              color: L.descTextColor,
+              ...androidFont,
+            }}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+          >
+            {item.description}
+          </Text>
 
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               gap: u(8),
+              marginTop: u(12),
             }}
           >
             <Text
@@ -871,45 +915,46 @@ export function SmartBasketExclusiveProductCard({
         </View>
       </View>
 
-      <View
-        pointerEvents="box-none"
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation?.();
+          onToggleFavorite();
+        }}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Toggle favorite"
         style={{
           position: 'absolute',
           right: u(L.cardImageLeft),
-          top: u(12),
+          top: u(12) + u(16) / 2 - u(L.heartHeight) / 2,
+          width: u(L.exclusiveContentPadRight),
+          alignItems: 'center',
+        }}
+      >
+        <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
+      </Pressable>
+
+      <Pressable
+        onPress={(e) => {
+          e.stopPropagation?.();
+          onToggleCart();
+        }}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={item.inCart ? 'Remove from cart' : 'Add to cart'}
+        style={{
+          position: 'absolute',
+          right: u(L.cardImageLeft),
           bottom: u(12),
           width: u(L.exclusiveContentPadRight),
           alignItems: 'center',
-          justifyContent: 'space-between',
         }}
       >
-        <Pressable
-          onPress={(e) => {
-            e.stopPropagation?.();
-            onToggleFavorite();
-          }}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Toggle favorite"
-        >
-          <HeartIcon width={u(L.heartWidth)} height={u(L.heartHeight)} />
-        </Pressable>
-
-        <Pressable
-          onPress={(e) => {
-            e.stopPropagation?.();
-            onToggleCart();
-          }}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={item.inCart ? 'Remove from cart' : 'Add to cart'}
-        >
-          <CartIcon
-            width={u(L.exclusiveCartIconWidth)}
-            height={u(L.exclusiveCartIconHeight)}
-          />
-        </Pressable>
-      </View>
+        <CartIcon
+          width={u(L.exclusiveCartIconWidth)}
+          height={u(L.exclusiveCartIconHeight)}
+        />
+      </Pressable>
     </Pressable>
   );
 }

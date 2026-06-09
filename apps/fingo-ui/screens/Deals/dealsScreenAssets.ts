@@ -29,8 +29,8 @@ export const DEALS_MAIN_LAYOUT = {
   bannerWidth: 315,
   bannerRadius: 18,
   bannerGap: 12.52,
-  sectionMarginBottom: 24,
-  sectionGap: 20,
+  sectionMarginBottom: 12,
+  sectionGap: 10,
   dealsRowHeight: 190,
   coinAmount: '2000',
 } as const;

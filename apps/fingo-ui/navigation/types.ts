@@ -12,10 +12,10 @@ export type HomeStackParamList = {
   Home: undefined;
   SelectLocation:
   | {
-      address?: string;
-      latitude?: number;
-      longitude?: number;
-    }
+    address?: string;
+    latitude?: number;
+    longitude?: number;
+  }
   | undefined;
   SelectOnMap: undefined;
   SelectLocationMap:
@@ -80,6 +80,7 @@ export type ProfileStackParamList = {
   Profile: undefined;
   Referral: undefined;
   MyWallet: undefined;
+  Withdraw: undefined;
   MyFavourites: undefined;
   Terms: undefined;
   Privacy: undefined;

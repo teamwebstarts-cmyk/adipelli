@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 import { PRODUCT_CARD_SHADOW } from '@/components/product/productCardAssets';
 
@@ -585,7 +586,11 @@ export function ShopDetailProductsHeader({
           accessibilityState={{ selected: viewMode === 'grid' }}
           hitSlop={6}
         >
-          <GridIcon width={u(26)} height={u(26)} />
+          <GridIcon
+            width={u(26)}
+            height={u(26)}
+            color={viewMode === 'grid' ? FIGMA_COLORS.primary : '#8e8e8e'}
+          />
         </Pressable>
 
         <Pressable
@@ -596,7 +601,11 @@ export function ShopDetailProductsHeader({
           hitSlop={6}
           style={{ marginLeft: u(10) }}
         >
-          <ListIcon width={u(26)} height={u(26)} />
+          <ListIcon
+            width={u(26)}
+            height={u(26)}
+            color={viewMode === 'list' ? FIGMA_COLORS.primary : '#8e8e8e'}
+          />
         </Pressable>
       </View>
     </View>

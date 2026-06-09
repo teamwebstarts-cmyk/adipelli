@@ -119,19 +119,30 @@ function ReferralHistoryStepGroup({
   u,
   label,
   Icon,
-}: ScaleProps & { label: string; Icon: SvgIcon }) {
+  shrink,
+}: ScaleProps & { label: string; Icon: SvgIcon; shrink?: boolean }) {
   const L = REFERRAL_HISTORY_LAYOUT;
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.stepIconLabelGap) }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: u(L.stepIconLabelGap),
+        flexShrink: shrink ? 1 : 0,
+        maxWidth: shrink ? u(92) : undefined,
+      }}
+    >
       <Icon width={u(L.stepIconSize)} height={u(L.stepIconSize)} />
       <Text
+        numberOfLines={1}
         style={{
           fontFamily: FIGMA_FONT.regular,
           fontSize: u(L.stepLabelSize),
           lineHeight: u(L.stepLabelLineHeight),
           color: L.stepLabelColor,
           opacity: 0.7,
+          flexShrink: 1,
           ...androidFont,
         }}
       >
@@ -220,7 +231,7 @@ export function ReferralHistoryItemCard({
     <View
       style={{
         width: u(L.contentWidth),
-        height: u(L.cardHeight),
+        minHeight: u(L.cardMinHeight),
         alignSelf: 'center',
         borderRadius: u(L.cardRadius),
         borderWidth: 1,
@@ -241,8 +252,8 @@ export function ReferralHistoryItemCard({
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: u(14),
-          paddingTop: u(14),
-          paddingBottom: u(10),
+          paddingTop: u(L.topSectionPadTop),
+          paddingBottom: u(L.topSectionPadBottom),
         }}
       >
         <View
@@ -317,13 +328,13 @@ export function ReferralHistoryItemCard({
 
       <View
         style={{
-          flex: 1,
+          minHeight: u(L.stepRowMinHeight),
           flexDirection: 'row',
           alignItems: 'center',
           paddingLeft: u(L.stepRowPadLeft),
           paddingRight: u(14),
           paddingTop: u(L.stepRowPadTop),
-          paddingBottom: u(10),
+          paddingBottom: u(L.stepRowPadBottom),
         }}
       >
         <ReferralHistoryStepGroup u={u} label={copy.stepSignedUp} Icon={SignedUpIcon} />
@@ -335,25 +346,28 @@ export function ReferralHistoryItemCard({
             height: u(L.progressLineHeight),
             borderRadius: u(100),
             backgroundColor: item.progressLineGreen ? L.progressLineGreen : L.progressLineGrey,
+            flexShrink: 0,
           }}
         />
 
-        <ReferralHistoryStepGroup u={u} label={copy.stepFirstScan} Icon={FirstScanIcon} />
+        <ReferralHistoryStepGroup u={u} label={copy.stepFirstScan} Icon={FirstScanIcon} shrink />
 
-        <View style={{ flex: 1 }} />
+        <View style={{ flex: 1, minWidth: u(6) }} />
 
         <View
           style={{
-            width: u(L.statusBadgeWidth),
+            minWidth: u(L.statusBadgeMinWidth),
             height: u(L.statusBadgeHeight),
             borderRadius: u(L.statusBadgeRadius),
             backgroundColor: statusStyle.badgeBg,
             alignItems: 'center',
             justifyContent: 'center',
-            paddingHorizontal: u(8),
+            paddingHorizontal: u(L.statusBadgePadHorizontal),
+            flexShrink: 0,
           }}
         >
           <Text
+            numberOfLines={1}
             style={{
               fontFamily: FIGMA_FONT.medium,
               fontSize: u(statusStyle.fontSize),

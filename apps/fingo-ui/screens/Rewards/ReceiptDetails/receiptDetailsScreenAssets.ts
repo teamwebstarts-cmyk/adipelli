@@ -8,6 +8,7 @@ import IconShare from '../../../assets/icons/receipt-details/icon-share.svg';
 import IconReport from '../../../assets/icons/receipt-details/icon-report.svg';
 import IconLocationPinYellow from '../../../assets/icons/receipt-details/icon-location-pin-yellow.svg';
 import IconSummaryDivider from '../../../assets/icons/receipt-details/icon-summary-divider.svg';
+import IconDistancePin from '../../../assets/icons/receipt-details/icon-distance-pin.svg';
 
 import { HOME_ASSETS, HOME_ICONS } from '@/screens/Home/homeScreenAssets';
 import { REWARDS_SHARED_LAYOUT } from '../shared/rewardsSharedAssets';
@@ -73,6 +74,7 @@ export const RECEIPT_DETAILS_ICONS = {
   star: HOME_ICONS.starNew,
   dotSeparator: HOME_ICONS.dotSeparator,
   summaryDivider: IconSummaryDivider,
+  distancePin: IconDistancePin,
 } as const;
 
 export const RECEIPT_DETAILS_IMAGES = {

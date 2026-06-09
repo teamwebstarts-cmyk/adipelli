@@ -7,22 +7,22 @@ export const SCAN_RECEIPT_BANNER_LAYOUT = {
   radius: 13,
   color: '#fe5200',
   /** Left inset — matching Figma Group 1171278047 position. */
-  contentPadLeft: 23.47,
+  contentPadLeft: 16,
   /** Scan icon — Group 1171278047 (557:841). */
   scanIconWidth: 38.8,
   scanIconHeight: 34.143,
   /** Gap icon → title. */
-  iconTitleGap: 12,
+  iconTitleGap: 10,
   /** Title — 534:7194. */
   titleSize: 18,
   titleLineHeight: 23,
   /** Gap title → divider. */
-  titleDividerGap: 12,
+  titleDividerGap: 10,
   /** Vertical divider — Line 137 (559:2430). */
   dividerWidth: 1,
   dividerHeight: 20.314,
   /** Gap divider → +Coins pill. */
-  dividerPillGap: 18,
+  dividerPillGap: 12,
   /** +Coins pill — 557:842. */
   coinsPillWidth: 71.377,
   coinsPillHeight: 25,

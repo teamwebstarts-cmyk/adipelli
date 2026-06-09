@@ -98,7 +98,7 @@ export function ReceiptDetailsPaymentCard({
   return (
     <View style={[styles.paymentWrap, { marginTop: u(14), marginBottom: u(10) }]}>
       <LinearGradient
-        colors={[L.paymentGradientStart, L.paymentGradientEnd]}
+        colors={[L.paymentGradientEnd, L.paymentGradientStart]}
         start={{ x: 0.12, y: 0 }}
         end={{ x: 0.88, y: 1 }}
         style={[
@@ -158,28 +158,30 @@ export function ReceiptDetailsPaymentCard({
           </View>
 
           <View style={styles.paymentFooterRow}>
-            <View style={styles.paymentFooterCol}>
+            <View style={{ flex: 1.4, minWidth: 0 }}>
               <Text style={[styles.metaLabel, { fontSize: u(L.metaLabelSize), lineHeight: u(20) }]}>
                 Date
               </Text>
               <Text
+                numberOfLines={1}
                 style={[
                   styles.metaValueDate,
-                  { fontSize: u(L.metaValueSize), lineHeight: u(18), marginTop: u(2) },
+                  { fontSize: u(12), lineHeight: u(18), marginTop: u(2) },
                 ]}
               >
                 {paidAt}
               </Text>
             </View>
 
-            <View style={[styles.paymentFooterCol, styles.paymentFooterColRight]}>
+            <View style={{ flex: 0.9, alignItems: 'flex-end', minWidth: 0 }}>
               <Text style={[styles.metaLabel, { fontSize: u(L.metaLabelSize), lineHeight: u(20) }]}>
                 Transaction ID
               </Text>
               <Text
+                numberOfLines={1}
                 style={[
                   styles.metaValueTxn,
-                  { fontSize: u(L.txnValueSize), lineHeight: u(18), marginTop: u(2) },
+                  { fontSize: u(12), lineHeight: u(18), marginTop: u(2) },
                 ]}
               >
                 {transactionId}
@@ -195,7 +197,7 @@ export function ReceiptDetailsPaymentCard({
               width: u(L.paidPillWidth),
               height: u(L.paidPillHeight),
               borderRadius: u(L.paidPillRadius),
-              top: u(L.paidPillTop),
+              top: u(35),
               right: u(L.paidPillRight),
             },
           ]}
@@ -226,6 +228,7 @@ export function ReceiptDetailsStoreCard({
   const LocationIcon = RECEIPT_DETAILS_ICONS.locationPinYellow;
   const StarIcon = RECEIPT_DETAILS_ICONS.star;
   const DotIcon = RECEIPT_DETAILS_ICONS.dotSeparator;
+  const DistancePinIcon = RECEIPT_DETAILS_ICONS.distancePin;
 
   return (
     <ReceiptDetailCardShell
@@ -284,6 +287,7 @@ export function ReceiptDetailsStoreCard({
               height={u(4.317)}
               style={{ marginHorizontal: u(6) }}
             />
+            <DistancePinIcon width={u(8)} height={u(10)} style={{ marginRight: u(4) }} />
             <Text style={[styles.storeMetaText, { fontSize: u(12) }]}>{storeDistance}</Text>
           </View>
         </View>

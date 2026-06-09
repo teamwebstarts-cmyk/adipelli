@@ -68,7 +68,7 @@ export default function HomeScreen() {
           paddingBottom: u(32),
         },
         headerBlock: {
-          paddingTop: insets.top + u(28),
+          paddingTop: insets.top + u(HOME_LAYOUT.headerContentTop),
           paddingHorizontal: padX,
           position: 'relative',
           overflow: 'visible',
@@ -137,7 +137,11 @@ export default function HomeScreen() {
         },
         headerFox: {
           position: 'absolute',
-          zIndex: 0,
+          top: u(HOME_LAYOUT.headerFoxTop - HOME_LAYOUT.headerContentTop),
+          left: u(HOME_LAYOUT.headerFoxLeft - HOME_LAYOUT.contentPadX),
+          width: u(HOME_LAYOUT.headerFoxWidth),
+          height: u(HOME_LAYOUT.headerFoxHeight),
+          zIndex: 1,
         },
         bannerContainer: {
           width: contentWidth,
@@ -283,28 +287,18 @@ export default function HomeScreen() {
           </Text>
 
           <View style={styles.searchBlock}>
-            <View
-              pointerEvents="none"
-              style={[
-                styles.headerFox,
-                {
-                  left: u(HOME_LAYOUT.headerFoxLeft),
-                  bottom: u(HOME_LAYOUT.searchHeight - HOME_LAYOUT.headerFoxSearchOverlap),
-                  width: u(HOME_LAYOUT.headerFoxWidth),
-                  height: u(HOME_LAYOUT.headerFoxHeight),
-                },
-              ]}
-            >
-              <Image
-                source={HOME_ASSETS.headerFoxMascot}
-                style={{ width: '100%', height: '100%' }}
-                resizeMode="contain"
-                accessibilityLabel="Fyngo fox mascot"
-              />
-            </View>
             <View style={styles.searchBarLayer}>
               <FyngoSearchBar u={u} marginBottom={16} onPress={openSearch} />
             </View>
+          </View>
+
+          <View pointerEvents="none" style={styles.headerFox}>
+            <Image
+              source={HOME_ASSETS.headerFoxMascot}
+              style={{ width: '100%', height: '100%' }}
+              resizeMode="contain"
+              accessibilityLabel="Fyngo fox mascot"
+            />
           </View>
         </View>
 

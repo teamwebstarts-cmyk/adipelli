@@ -77,7 +77,7 @@ export function FyngoScanReceiptBanner({
               borderRadius: u(borderRadius),
               backgroundColor: L.color,
               paddingLeft: u(L.contentPadLeft * scale),
-              paddingRight: u(L.foxTailWidth * scale),
+              paddingRight: u(38 * scale),
               zIndex: 1,
             },
           ]}

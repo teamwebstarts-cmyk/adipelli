@@ -460,13 +460,37 @@ export function ReferralCodeCard({
   );
 }
 
+import { REFERRAL_HISTORY_ICONS, REFERRAL_HISTORY_IMAGES } from '../ReferralHistory/referralHistoryScreenAssets';
+
+const RECENT_REFERRALS_DATA = [
+  {
+    id: 'r1',
+    name: 'Matthew Turner',
+    timeAgo: '2 days ago',
+    amount: '+$5.00',
+    status: 'completed',
+  },
+  {
+    id: 'r2',
+    name: 'Emma Johnson',
+    timeAgo: '2 days ago',
+    amount: '+$5.00',
+    status: 'completed',
+  },
+];
+
 export function ReferralRecentCard({
   u,
   onViewAll,
-}: ScaleProps & { onViewAll?: () => void }) {
+  data = RECENT_REFERRALS_DATA,
+}: ScaleProps & { onViewAll?: () => void; data?: any[] }) {
   const L = REFERRAL_LAYOUT;
   const copy = REFERRAL_COPY;
   const EmptyIcon = REFERRAL_ICONS.emptyReferral;
+  const CheckIcon = REFERRAL_HISTORY_ICONS.stepCheckGreen;
+  const AvatarImg = REFERRAL_HISTORY_IMAGES.avatar;
+
+  const hasData = data && data.length > 0;
 
   return (
     <ReferralCardShell u={u} width={L.contentWidth}>
@@ -492,50 +516,192 @@ export function ReferralRecentCard({
                   textTransform: 'capitalize',
                 }}
               >
-                {copy.recentViewAll}
+                View all
               </Text>
             </Pressable>
           ) : null
         }
       />
 
-      <View
-        style={{
-          alignItems: 'center',
-          paddingHorizontal: u(24),
-          paddingTop: u(24),
-          paddingBottom: u(28),
-        }}
-      >
-        <EmptyIcon width={u(L.emptyIconSize)} height={u(L.emptyIconSize)} />
-        <Text
-          style={[
-            styles.emptyTitle,
-            {
-              fontSize: u(20),
-              lineHeight: u(30),
-              marginTop: u(16),
-              maxWidth: u(303),
-            },
-          ]}
+      {!hasData ? (
+        <View
+          style={{
+            alignItems: 'center',
+            paddingHorizontal: u(24),
+            paddingTop: u(24),
+            paddingBottom: u(28),
+          }}
         >
-          {copy.recentEmptyTitle}
-        </Text>
-        <Text
-          style={[
-            styles.emptyDescription,
-            {
-              fontSize: u(14),
-              lineHeight: u(20),
-              marginTop: u(8),
-              maxWidth: u(303),
-              opacity: 0.7,
-            },
-          ]}
-        >
-          {copy.recentEmptyDescription}
-        </Text>
-      </View>
+          <EmptyIcon width={u(L.emptyIconSize)} height={u(L.emptyIconSize)} />
+          <Text
+            style={[
+              styles.emptyTitle,
+              {
+                fontSize: u(20),
+                lineHeight: u(30),
+                marginTop: u(16),
+                maxWidth: u(303),
+              },
+            ]}
+          >
+            {copy.recentEmptyTitle}
+          </Text>
+          <Text
+            style={[
+              styles.emptyDescription,
+              {
+                fontSize: u(14),
+                lineHeight: u(20),
+                marginTop: u(8),
+                maxWidth: u(303),
+                opacity: 0.7,
+              },
+            ]}
+          >
+            {copy.recentEmptyDescription}
+          </Text>
+        </View>
+      ) : (
+        <View style={{ paddingHorizontal: u(16), paddingTop: u(16), paddingBottom: u(16) }}>
+          {data.map((item) => (
+            <View
+              key={item.id}
+              style={{
+                borderWidth: 1,
+                borderColor: '#ffecdf',
+                borderRadius: u(12),
+                backgroundColor: '#ffffff',
+                padding: u(12),
+                marginBottom: u(12),
+              }}
+            >
+              {/* Top row with Avatar, Name, Time, Amount */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(8) }}>
+                <View
+                  style={{
+                    width: u(36),
+                    height: u(36),
+                    borderRadius: u(18),
+                    overflow: 'hidden',
+                    backgroundColor: '#eeeeee',
+                  }}
+                >
+                  <Image
+                    source={AvatarImg}
+                    style={{ width: '100%', height: '100%' }}
+                    resizeMode="cover"
+                  />
+                </View>
+                <View style={{ flex: 1, marginLeft: u(10) }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: FIGMA_FONT.semibold,
+                      fontSize: u(14),
+                      color: '#000e12',
+                    }}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text
+                    style={{
+                      fontFamily: FIGMA_FONT.regular,
+                      fontSize: u(12),
+                      color: '#020202',
+                      opacity: 0.7,
+                      marginTop: u(2),
+                    }}
+                  >
+                    {item.timeAgo}
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontFamily: FIGMA_FONT.medium,
+                    fontSize: u(14),
+                    color: '#04c129',
+                  }}
+                >
+                  {item.amount}
+                </Text>
+              </View>
+
+              {/* Divider */}
+              <View style={{ height: 1, backgroundColor: '#ffecdf', marginVertical: u(6) }} />
+
+              {/* Bottom step progress row */}
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: u(4) }}>
+                {/* Signed Up */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}>
+                  <CheckIcon width={u(12)} height={u(12)} />
+                  <Text style={{ fontFamily: FIGMA_FONT.regular, fontSize: u(11), color: '#020202', opacity: 0.7 }}>
+                    Signed Up
+                  </Text>
+                </View>
+
+                {/* Progress Line */}
+                <View
+                  style={{
+                    flex: 1,
+                    height: 1,
+                    backgroundColor: '#04c129',
+                    marginHorizontal: u(8),
+                  }}
+                />
+
+                {/* First Scan */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}>
+                  <CheckIcon width={u(12)} height={u(12)} />
+                  <Text style={{ fontFamily: FIGMA_FONT.regular, fontSize: u(11), color: '#020202', opacity: 0.7 }}>
+                    First Scan
+                  </Text>
+                </View>
+
+                {/* Spacer */}
+                <View style={{ width: u(10) }} />
+
+                {/* Status Badge */}
+                <View
+                  style={{
+                    backgroundColor: '#dbffe2',
+                    borderRadius: u(100),
+                    paddingHorizontal: u(10),
+                    height: u(22),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: FIGMA_FONT.medium,
+                      fontSize: u(10),
+                      color: '#006915',
+                    }}
+                  >
+                    Completed
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ))}
+
+          {/* More referrals footer link */}
+          {onViewAll ? (
+            <Pressable onPress={onViewAll} style={{ alignSelf: 'center', marginTop: u(4) }}>
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(14),
+                  color: '#fe5200',
+                  textDecorationLine: 'underline',
+                }}
+              >
+                +5 more referrals
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      )}
     </ReferralCardShell>
   );
 }

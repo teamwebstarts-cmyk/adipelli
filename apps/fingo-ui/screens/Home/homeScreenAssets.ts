@@ -20,8 +20,8 @@ import ChevronRightIcon from '../../assets/icons/home scree/chevron-right-black.
 
 export const HOME_ASSETS = {
   headerBg: require('../../assets/images/home screen images/home screeen top to middle backgoruin image.png'),
-  /** Figma 440:1314 — header fox mascot above search bar. */
-  headerFoxMascot: require('../../assets/images/home screen images/home-header-fox-mascot.png'),
+  /** Figma 440:1313 — fox mascot above search bar. */
+  headerFoxMascot: require('../../assets/images/home screen images/home sceene seache bar charater .png'),
   flashSaleBanner: require('../../assets/images/home screen images/ed2d44f58fbc61a5f53498b6baf662ebaa8cfdb1.png'),
   coin: require('../../assets/images/home screen images/a6e3d410d0e7a27b9fc074d2a06230998824f784.png'),
   categoryGrocery: require('../../assets/images/home screen images/5e184d5068e065abe6b6b3189ace8df7f90e0374.png'),
@@ -68,10 +68,10 @@ export const HOME_LAYOUT = {
   /** Figma 440:1313 — fox mascot (113.41×111.54 @ left 284.85, top 139.09). */
   headerFoxWidth: 113.41,
   headerFoxHeight: 111.54,
-  /** Frame left 284.85 − contentPadX 21.64. */
-  headerFoxLeft: 263.21,
-  /** Nudge feet into search bar so legs are not clipped. */
-  headerFoxSearchOverlap: 16,
+  headerFoxTop: 189.09,
+  headerFoxLeft: 306.45,
+  /** headerBlock paddingTop uses headerContentTop + safe area inset. */
+  headerContentTop: 28,
   bannerHeight: 188.04,
   bannerRadius: 14,
   categoryCardSize: { width: 90, height: 80, radius: 12 },

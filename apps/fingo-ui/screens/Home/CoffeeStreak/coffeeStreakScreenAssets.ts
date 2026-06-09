@@ -42,7 +42,7 @@ export const COFFEE_STREAK_LAYOUT = {
   heroContentPadLeft: 22,
   heroStoreTop: 29.55,
   heroHeadlineTop: 61.47,
-  heroBodyTop: 89.25,
+  heroBodyTop: 94.0,
   heroScanLeft: 21.78,
   heroScanTop: 125.17,
   storeIconWidth: 15,

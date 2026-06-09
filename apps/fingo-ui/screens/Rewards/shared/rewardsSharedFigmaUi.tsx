@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { ProductCardShadowShell } from '@/components/common';
 
 import {
   REWARDS_CARD_SHADOW,
@@ -153,20 +154,19 @@ export function RewardsTierJourneyCard({
   const L = REWARDS_SHARED_LAYOUT;
 
   return (
-    <View
-      style={[
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.cardRadius}
+      style={{ width: u(L.contentWidth), alignSelf: 'center' }}
+      contentStyle={[
         styles.card,
-        REWARDS_CARD_SHADOW,
         {
-          width: u(L.contentWidth),
           minHeight: u(L.tierCardHeight),
-          borderRadius: u(L.cardRadius),
           borderWidth: L.cardBorderWidth,
           borderColor: L.cardBorderColor,
           paddingHorizontal: u(L.tierCardPadX),
           paddingTop: u(L.tierCardPadTop),
           paddingBottom: u(L.tierCardPadBottom),
-          alignSelf: 'center',
         },
       ]}
     >
@@ -304,7 +304,7 @@ export function RewardsTierJourneyCard({
           </View>
         </View>
       </View>
-    </View>
+    </ProductCardShadowShell>
   );
 }
 
@@ -321,50 +321,53 @@ export function RewardsSavedReceiptsLink({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Saved receipts"
-      style={[
-        styles.card,
-        REWARDS_CARD_SHADOW,
-        {
-          width: u(L.contentWidth),
-          height: u(L.savedReceiptsRowHeight),
-          borderRadius: u(L.cardRadius),
-          borderColor: L.cardBorderColor,
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingHorizontal: u(14),
-          alignSelf: 'center',
-        },
-      ]}
+      style={({ pressed }) => [{ opacity: pressed ? 0.95 : 1 }, { width: u(L.contentWidth), alignSelf: 'center' }]}
     >
-      <Image
-        source={REWARDS_IMAGES.savedReceiptsIcon}
-        style={{ width: iconSize, height: iconSize }}
-        resizeMode="contain"
-        accessibilityLabel="Saved receipts icon"
-      />
-      <View style={{ flex: 1, marginLeft: u(12), minWidth: 0, justifyContent: 'center' }}>
-        <Text
-          style={[
-            styles.savedReceiptsTitle,
-            { fontSize: u(14), lineHeight: u(18) },
-          ]}
-        >
-          Saved Receipts
-        </Text>
-        <Text
-          style={[
-            styles.savedReceiptsSubtitle,
-            {
-              fontSize: u(12),
-              lineHeight: u(16),
-              marginTop: u(6),
-            },
-          ]}
-        >
-          Past scans
-        </Text>
-      </View>
-      <Chevron width={u(8)} height={u(14)} />
+      <ProductCardShadowShell
+        u={u}
+        borderRadius={L.cardRadius}
+        contentStyle={[
+          styles.card,
+          {
+            height: u(L.savedReceiptsRowHeight),
+            borderColor: L.cardBorderColor,
+            borderWidth: L.cardBorderWidth,
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: u(14),
+          },
+        ]}
+      >
+        <Image
+          source={REWARDS_IMAGES.savedReceiptsIcon}
+          style={{ width: iconSize, height: iconSize }}
+          resizeMode="contain"
+          accessibilityLabel="Saved receipts icon"
+        />
+        <View style={{ flex: 1, marginLeft: u(12), minWidth: 0, justifyContent: 'center' }}>
+          <Text
+            style={[
+              styles.savedReceiptsTitle,
+              { fontSize: u(14), lineHeight: u(18) },
+            ]}
+          >
+            Saved Receipts
+          </Text>
+          <Text
+            style={[
+              styles.savedReceiptsSubtitle,
+              {
+                fontSize: u(12),
+                lineHeight: u(16),
+                marginTop: u(6),
+              },
+            ]}
+          >
+            Past scans
+          </Text>
+        </View>
+        <Chevron width={u(8)} height={u(14)} />
+      </ProductCardShadowShell>
     </Pressable>
   );
 }
@@ -414,15 +417,15 @@ export function RewardsOffersTasksCard({
   const ClockIcon = REWARDS_ICONS.activeClock;
 
   return (
-    <View
-      style={[
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.cardRadius}
+      style={{ width: u(L.contentWidth), alignSelf: 'center' }}
+      contentStyle={[
         styles.offersOuter,
-        REWARDS_CARD_SHADOW,
         {
-          width: u(L.contentWidth),
-          borderRadius: u(L.cardRadius),
           borderColor: L.cardBorderColor,
-          alignSelf: 'center',
+          borderWidth: L.cardBorderWidth,
         },
       ]}
     >
@@ -557,7 +560,7 @@ export function RewardsOffersTasksCard({
 
         <TaskProgressRing u={u} current={0} goal={30} />
       </Pressable>
-    </View>
+    </ProductCardShadowShell>
   );
 }
 

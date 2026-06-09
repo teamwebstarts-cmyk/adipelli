@@ -369,31 +369,44 @@ export function WithdrawVerificationModal({
 
       <WithdrawOtpRow u={u} value={code} onChange={setCode} />
 
-      <Pressable
-        onPress={handleResend}
-        accessibilityRole="button"
-        accessibilityLabel={copy.resendPrompt}
-        style={{ marginTop: u(L.resendMarginTop), alignSelf: 'center' }}
-      >
+      <View style={{ marginTop: u(L.resendMarginTop), alignItems: 'center' }}>
         <Text
           style={{
             fontFamily: FIGMA_FONT.regular,
-            fontSize: u(L.resendTextSize),
-            lineHeight: u(L.resendLineHeight),
+            fontSize: u(15),
+            lineHeight: u(20),
             color: '#000000',
             textAlign: 'center',
             ...androidFont,
           }}
         >
-          {copy.resendPrompt}
+          Didn't receive the code?
         </Text>
-      </Pressable>
+        <Pressable
+          onPress={handleResend}
+          accessibilityRole="button"
+          accessibilityLabel="Resend code"
+          style={{ marginTop: u(4) }}
+        >
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(15),
+              lineHeight: u(20),
+              color: '#fe5200',
+              textDecorationLine: 'underline',
+              textAlign: 'center',
+              ...androidFont,
+            }}
+          >
+            Resend Now
+          </Text>
+        </Pressable>
+      </View>
 
       <View style={{ alignItems: 'center', marginTop: u(L.buttonMarginTop) }}>
         <WithdrawModalPrimaryButton u={u} label={copy.verifyButton} onPress={handleVerify} />
       </View>
-
-      <WithdrawModalHomeIndicator u={u} />
     </WithdrawBottomSheet>
   );
 }
@@ -448,6 +461,7 @@ export function WithdrawSuccessModal({
       </Text>
 
       <Text
+        numberOfLines={2}
         style={{
           marginTop: u(12),
           alignSelf: 'center',
@@ -471,8 +485,6 @@ export function WithdrawSuccessModal({
           onPress={handleBackToWallet}
         />
       </View>
-
-      <WithdrawModalHomeIndicator u={u} />
     </WithdrawBottomSheet>
   );
 }
@@ -496,5 +508,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#fe5200',
     alignItems: 'center',
     justifyContent: 'center',
+    shadowColor: '#221B3F',
+    shadowOffset: { width: 0, height: 25 },
+    shadowOpacity: 0.06,
+    shadowRadius: 20,
+    elevation: 8,
   },
 });

@@ -12,12 +12,12 @@ export const SCAN_RECEIPT_BANNER_LAYOUT = {
   scanIconWidth: 38.8,
   scanIconHeight: 34.143,
   /** Gap icon → title. */
-  iconTitleGap: 22.18,
+  iconTitleGap: 12,
   /** Title — 534:7194. */
   titleSize: 18,
   titleLineHeight: 23,
-  /** Gap title → divider — matching Figma Line 137 position. */
-  titleDividerGap: 17.64,
+  /** Gap title → divider. */
+  titleDividerGap: 12,
   /** Vertical divider — Line 137 (559:2430). */
   dividerWidth: 1,
   dividerHeight: 20.314,
@@ -51,3 +51,12 @@ export const SCAN_RECEIPT_BANNER_IMAGES = {
 export const SCAN_RECEIPT_BANNER_ICONS = {
   scanReceipt: IconScanReceipt,
 } as const;
+
+export const SCAN_RECEIPT_BANNER_SHADOW = {
+  shadowColor: '#221B3F',
+  shadowOffset: { width: 0, height: 25 } as const,
+  shadowOpacity: 0.06,
+  shadowRadius: 20,
+  elevation: 8,
+} as const;
+

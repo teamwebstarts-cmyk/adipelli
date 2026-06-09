@@ -10,9 +10,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 
 import {
-  WALLET_CARD_SHADOW,
   WALLET_COPY,
   WALLET_ICONS,
   WALLET_IMAGES,
@@ -52,73 +52,79 @@ export function WalletBalanceCard({ u }: ScaleProps) {
   const WalletIcon = WALLET_ICONS.balanceWallet;
 
   return (
-    <View
-      style={[
-        styles.balanceCardWrap,
-        {
-          width: u(L.contentWidth),
-          height: u(L.balanceCardHeight),
-          borderRadius: u(L.balanceCardRadius),
-          marginBottom: u(16),
-        },
-      ]}
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.balanceCardRadius}
+      style={{
+        width: u(L.contentWidth),
+        height: u(L.balanceCardHeight),
+        marginBottom: u(16),
+      }}
     >
-      <LinearGradient
-        colors={['#000000', '#FE5200']}
-        start={{ x: 0, y: 0.5 }}
-        end={{ x: 1, y: 0.5 }}
-        style={[StyleSheet.absoluteFillObject, { borderRadius: u(L.balanceCardRadius) }]}
-      />
-      <View style={[styles.balanceTopRow, { paddingLeft: u(20), paddingTop: u(20) }]}>
-        <WalletIcon width={u(L.cardIconTileSize)} height={u(L.cardIconTileSize)} />
-        <View style={{ marginLeft: u(12), flex: 1 }}>
-          <Text style={[styles.balanceLabel, { fontSize: u(18), lineHeight: u(19) }]}>
-            {copy.balanceLabel}
+      <View
+        style={{
+          width: '100%',
+          height: '100%',
+          overflow: 'hidden',
+        }}
+      >
+        <LinearGradient
+          colors={['#000000', '#FE5200']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={[StyleSheet.absoluteFillObject]}
+        />
+        <View style={[styles.balanceTopRow, { paddingLeft: u(20), paddingTop: u(20) }]}>
+          <WalletIcon width={u(L.cardIconTileSize)} height={u(L.cardIconTileSize)} />
+          <View style={{ marginLeft: u(12), flex: 1 }}>
+            <Text style={[styles.balanceLabel, { fontSize: u(18), lineHeight: u(19) }]}>
+              {copy.balanceLabel}
+            </Text>
+            <Text
+              style={[
+                styles.balanceSubtitle,
+                { fontSize: u(14), lineHeight: u(19), marginTop: u(4) },
+              ]}
+            >
+              {copy.balanceSubtitle}
+            </Text>
+          </View>
+        </View>
+        <View style={[styles.balanceCoinsRow, { paddingLeft: u(20), marginTop: u(8) }]}>
+          <Image
+            source={WALLET_IMAGES.coin}
+            style={{ width: u(28.374), height: u(29.72) }}
+            resizeMode="contain"
+            accessibilityLabel="Coins"
+          />
+          <Text style={[styles.coinAmount, { fontSize: u(35), lineHeight: u(35), marginLeft: u(8) }]}>
+            {copy.coinAmount}
           </Text>
           <Text
             style={[
-              styles.balanceSubtitle,
-              { fontSize: u(14), lineHeight: u(19), marginTop: u(4) },
+              styles.coinLabel,
+              { fontSize: u(15), lineHeight: u(35), marginLeft: u(6), marginTop: u(8) },
             ]}
           >
-            {copy.balanceSubtitle}
+            {copy.coinLabel}
           </Text>
         </View>
-      </View>
-      <View style={[styles.balanceCoinsRow, { paddingLeft: u(20), marginTop: u(8) }]}>
         <Image
-          source={WALLET_IMAGES.coin}
-          style={{ width: u(28.374), height: u(29.72) }}
-          resizeMode="contain"
-          accessibilityLabel="Coins"
-        />
-        <Text style={[styles.coinAmount, { fontSize: u(35), lineHeight: u(35), marginLeft: u(8) }]}>
-          {copy.coinAmount}
-        </Text>
-        <Text
+          source={WALLET_IMAGES.mascot}
           style={[
-            styles.coinLabel,
-            { fontSize: u(15), lineHeight: u(35), marginLeft: u(6), marginTop: u(8) },
+            styles.balanceMascot,
+            {
+              width: u(119),
+              height: u(121.619),
+              right: u(28),
+              top: u(11),
+            },
           ]}
-        >
-          {copy.coinLabel}
-        </Text>
+          resizeMode="contain"
+          accessibilityLabel="Fyngo mascot"
+        />
       </View>
-      <Image
-        source={WALLET_IMAGES.mascot}
-        style={[
-          styles.balanceMascot,
-          {
-            width: u(119),
-            height: u(121.619),
-            right: u(28),
-            top: u(11),
-          },
-        ]}
-        resizeMode="contain"
-        accessibilityLabel="Fyngo mascot"
-      />
-    </View>
+    </ProductCardShadowShell>
   );
 }
 
@@ -205,20 +211,25 @@ export function WalletPayoutAccountCard({
   const Chevron = WALLET_ICONS.chevronRight;
 
   return (
-    <View
-      style={[
-        styles.surfaceCard,
-        WALLET_CARD_SHADOW,
-        {
-          width: u(L.contentWidth),
-          borderRadius: u(L.cardRadius),
-          borderColor: L.cardBorderColor,
-          marginBottom: u(16),
-          paddingBottom: u(16),
-        },
-      ]}
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.cardRadius}
+      style={{
+        width: u(L.contentWidth),
+        marginBottom: u(16),
+      }}
     >
-      <LinearGradient
+      <View
+        style={[
+          styles.surfaceCard,
+          {
+            width: '100%',
+            borderColor: L.cardBorderColor,
+            paddingBottom: u(16),
+          },
+        ]}
+      >
+        <LinearGradient
         colors={['#FFFFFF', 'rgba(255, 233, 223, 0.6)']}
         start={{ x: 1, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -340,7 +351,8 @@ export function WalletPayoutAccountCard({
           </View>
         </Pressable>
       </View>
-    </View>
+      </View>
+    </ProductCardShadowShell>
   );
 }
 
@@ -449,21 +461,26 @@ export function WalletRecentTransactionsCard({
   const hasTransactions = transactions.length > 0;
 
   return (
-    <View
-      style={[
-        styles.surfaceCard,
-        WALLET_CARD_SHADOW,
-        {
-          width: u(L.contentWidth),
-          borderRadius: u(L.cardRadius),
-          borderColor: L.cardBorderColor,
-          marginBottom: u(16),
-          paddingHorizontal: u(18),
-          paddingTop: u(18),
-          paddingBottom: u(18),
-        },
-      ]}
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.cardRadius}
+      style={{
+        width: u(L.contentWidth),
+        marginBottom: u(16),
+      }}
     >
+      <View
+        style={[
+          styles.surfaceCard,
+          {
+            width: '100%',
+            borderColor: L.cardBorderColor,
+            paddingHorizontal: u(18),
+            paddingTop: u(18),
+            paddingBottom: u(18),
+          },
+        ]}
+      >
       <Text
         style={[
           styles.sectionTitle,
@@ -507,7 +524,8 @@ export function WalletRecentTransactionsCard({
           </Text>
         </View>
       )}
-    </View>
+      </View>
+    </ProductCardShadowShell>
   );
 }
 
@@ -518,18 +536,24 @@ export function WalletWithdrawalLimitsCard({ u }: ScaleProps) {
   const LimitsIcon = WALLET_ICONS.withdrawalLimits;
 
   return (
-    <View
-      style={[
-        styles.limitsCard,
-        {
-          width: u(L.contentWidth),
-          borderRadius: u(L.limitsCardRadius),
-          borderColor: L.peachCardBorder,
-          marginBottom: u(16),
-        },
-      ]}
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.limitsCardRadius}
+      style={{
+        width: u(L.contentWidth),
+        marginBottom: u(16),
+      }}
     >
-      <LinearGradient
+      <View
+        style={[
+          styles.limitsCard,
+          {
+            width: '100%',
+            borderColor: L.peachCardBorder,
+          },
+        ]}
+      >
+        <LinearGradient
         colors={['#FFFFFF', 'rgba(255, 233, 223, 0.6)']}
         start={{ x: 1, y: 0 }}
         end={{ x: 0, y: 1 }}
@@ -569,78 +593,79 @@ export function WalletWithdrawalLimitsCard({ u }: ScaleProps) {
             {copy.withdrawalLimitsSubtitle}
           </Text>
         </View>
-      </LinearGradient>
+        </LinearGradient>
 
-      <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: L.peachCardBorder }} />
+        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: L.peachCardBorder }} />
 
-      <View style={{ paddingHorizontal: u(20), paddingTop: u(18) }}>
-        <View style={[styles.limitRow, { marginBottom: u(16) }]}>
-          <View style={styles.limitLabelRow}>
-            <Text style={[styles.limitCurrency, { fontSize: u(16), lineHeight: u(28) }]}>$</Text>
-            <Text style={[styles.limitLabel, { fontSize: u(16), lineHeight: u(22), marginLeft: u(4) }]}>
-              {copy.minPerRequestLabel}
+        <View style={{ paddingHorizontal: u(20), paddingTop: u(18) }}>
+          <View style={[styles.limitRow, { marginBottom: u(16) }]}>
+            <View style={styles.limitLabelRow}>
+              <Text style={[styles.limitCurrency, { fontSize: u(16), lineHeight: u(28) }]}>$</Text>
+              <Text style={[styles.limitLabel, { fontSize: u(16), lineHeight: u(22), marginLeft: u(4) }]}>
+                {copy.minPerRequestLabel}
+              </Text>
+            </View>
+            <Text style={[styles.limitValue, { fontSize: u(16), lineHeight: u(18) }]}>
+              {copy.minPerRequestValue}
             </Text>
           </View>
-          <Text style={[styles.limitValue, { fontSize: u(16), lineHeight: u(18) }]}>
-            {copy.minPerRequestValue}
-          </Text>
-        </View>
 
-        <View style={[styles.limitRow, { marginBottom: u(24) }]}>
-          <View style={styles.limitLabelRow}>
-            <Text style={[styles.limitCurrency, { fontSize: u(16), lineHeight: u(28) }]}>$</Text>
-            <Text style={[styles.limitLabel, { fontSize: u(16), lineHeight: u(22), marginLeft: u(4) }]}>
-              {copy.maxPerRequestLabel}
+          <View style={[styles.limitRow, { marginBottom: u(24) }]}>
+            <View style={styles.limitLabelRow}>
+              <Text style={[styles.limitCurrency, { fontSize: u(16), lineHeight: u(28) }]}>$</Text>
+              <Text style={[styles.limitLabel, { fontSize: u(16), lineHeight: u(22), marginLeft: u(4) }]}>
+                {copy.maxPerRequestLabel}
+              </Text>
+            </View>
+            <Text style={[styles.limitValue, { fontSize: u(16), lineHeight: u(18) }]}>
+              {copy.maxPerRequestValue}
             </Text>
           </View>
-          <Text style={[styles.limitValue, { fontSize: u(16), lineHeight: u(18) }]}>
-            {copy.maxPerRequestValue}
-          </Text>
-        </View>
 
-        <View style={[styles.limitRow, { marginBottom: u(10) }]}>
-          <Text style={[styles.sectionTitle, { fontSize: u(16), lineHeight: u(18) }]}>
-            {copy.dailyLimitsTitle}
-          </Text>
-          <Text style={[styles.dailyCap, { fontSize: u(16), lineHeight: u(18) }]}>
-            {copy.dailyLimitsCap}
-          </Text>
-        </View>
+          <View style={[styles.limitRow, { marginBottom: u(10) }]}>
+            <Text style={[styles.sectionTitle, { fontSize: u(16), lineHeight: u(18) }]}>
+              {copy.dailyLimitsTitle}
+            </Text>
+            <Text style={[styles.dailyCap, { fontSize: u(16), lineHeight: u(18) }]}>
+              {copy.dailyLimitsCap}
+            </Text>
+          </View>
 
-        <View
-          style={[
-            styles.progressTrack,
-            {
-              height: u(L.progressBarHeight),
-              borderRadius: u(100),
-              backgroundColor: L.progressTrackColor,
-              marginBottom: u(10),
-            },
-          ]}
-        >
           <View
             style={[
-              styles.progressFill,
+              styles.progressTrack,
               {
                 height: u(L.progressBarHeight),
                 borderRadius: u(100),
-                backgroundColor: L.progressFillColor,
-                width: `${limits.progressRatio * 100}%`,
+                backgroundColor: L.progressTrackColor,
+                marginBottom: u(10),
               },
             ]}
-          />
-        </View>
+          >
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  height: u(L.progressBarHeight),
+                  borderRadius: u(100),
+                  backgroundColor: L.progressFillColor,
+                  width: `${limits.progressRatio * 100}%`,
+                },
+              ]}
+            />
+          </View>
 
-        <View style={styles.progressFooter}>
-          <Text style={[styles.progressMeta, { fontSize: u(14), lineHeight: u(14) }]}>
-            {copy.dailyUsed}
-          </Text>
-          <Text style={[styles.progressMeta, { fontSize: u(14), lineHeight: u(14) }]}>
-            {copy.dailyRemaining}
-          </Text>
+          <View style={styles.progressFooter}>
+            <Text style={[styles.progressMeta, { fontSize: u(14), lineHeight: u(14) }]}>
+              {copy.dailyUsed}
+            </Text>
+            <Text style={[styles.progressMeta, { fontSize: u(14), lineHeight: u(14) }]}>
+              {copy.dailyRemaining}
+            </Text>
+          </View>
         </View>
       </View>
-    </View>
+    </ProductCardShadowShell>
   );
 }
 

@@ -405,5 +405,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
+    shadowColor: '#221B3F',
+    shadowOffset: { width: 0, height: 25 },
+    shadowOpacity: 0.06,
+    shadowRadius: 20,
+    elevation: 8,
   },
 });

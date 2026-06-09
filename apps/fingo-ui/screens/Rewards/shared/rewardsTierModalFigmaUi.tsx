@@ -56,7 +56,7 @@ export const GOLD_TIER_MODAL: TierModalContent = {
   progressRatio: 0.5,
   primaryButtonColor: '#fe5200',
   headerGradient: ['#fff8f0', '#ffe8cc'],
-  unlockCardGradient: ['#ffd700', '#ff8c00'],
+  unlockCardGradient: ['#FFEFD0', '#FFC352'],
 };
 
 export function RewardsTierModalContent({
@@ -149,7 +149,7 @@ export function RewardsTierModalContent({
                 alignSelf: 'center',
                 borderRadius: u(20),
                 borderWidth: 1,
-                borderColor: '#ececec',
+                borderColor: 'rgba(255, 255, 255, 0.63)',
                 paddingHorizontal: u(20),
                 paddingVertical: u(16),
                 justifyContent: 'center',
@@ -181,7 +181,10 @@ export function RewardsTierModalContent({
         )}
       </LinearGradient>
 
-      <View
+      <LinearGradient
+        colors={['rgba(234, 235, 240, 0.2)', 'rgba(221, 224, 229, 0.2)']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
         style={[
           styles.actionsRow,
           {
@@ -190,6 +193,8 @@ export function RewardsTierModalContent({
             marginTop: u(16),
             borderRadius: u(15),
             height: u(82),
+            borderWidth: 1,
+            borderColor: 'rgba(229, 229, 229, 0.63)',
           },
         ]}
       >
@@ -216,7 +221,7 @@ export function RewardsTierModalContent({
             Exclusive Offers
           </Text>
         </Pressable>
-      </View>
+      </LinearGradient>
 
       <Pressable
         onPress={onGotIt}
@@ -381,9 +386,6 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: '#ececec',
-    backgroundColor: '#ffffff',
     overflow: 'hidden',
   },
   actionHalf: {

@@ -7,6 +7,7 @@ import {
   SCAN_RECEIPT_BANNER_ICONS,
   SCAN_RECEIPT_BANNER_IMAGES,
   SCAN_RECEIPT_BANNER_LAYOUT,
+  SCAN_RECEIPT_BANNER_SHADOW,
 } from './scanReceiptBannerAssets';
 
 type Props = {
@@ -32,8 +33,22 @@ export function FyngoScanReceiptBanner({
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel="Scan receipt"
-        style={{ width: u(width), position: 'relative' }}
+        style={{ width: u(width), position: 'relative', overflow: 'visible' }}
       >
+        <View
+          style={[
+            styles.shadowLayer,
+            SCAN_RECEIPT_BANNER_SHADOW,
+            {
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              borderRadius: u(L.radius),
+              backgroundColor: L.color,
+            },
+          ]}
+        />
         <View
           style={[
             styles.banner,
@@ -43,6 +58,7 @@ export function FyngoScanReceiptBanner({
               backgroundColor: L.color,
               paddingLeft: u(L.contentPadLeft),
               paddingRight: u(L.foxTailWidth),
+              zIndex: 1,
             },
           ]}
         >
@@ -149,6 +165,10 @@ export function FyngoScanReceiptBanner({
 export const RewardsScanReceiptBanner = FyngoScanReceiptBanner;
 
 const styles = StyleSheet.create({
+  shadowLayer: {
+    position: 'absolute',
+    zIndex: 0,
+  },
   banner: {
     overflow: 'hidden',
     position: 'relative',

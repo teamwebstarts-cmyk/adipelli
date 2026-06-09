@@ -43,8 +43,12 @@ export default function ScanReceiptScreen() {
   }, [navigation]);
 
   const handleCapture = useCallback(() => {
-    navigation.navigate('ScanReceipt', { detected: true });
-  }, [navigation]);
+    if (detected) {
+      navigation.navigate('SavedReceipts', { showProcessing: true });
+    } else {
+      navigation.navigate('ScanReceipt', { detected: true });
+    }
+  }, [detected, navigation]);
 
   const styles = useMemo(
     () =>

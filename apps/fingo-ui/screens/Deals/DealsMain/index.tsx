@@ -250,7 +250,8 @@ export default function DealsMainScreen() {
   const layout = DEALS_MAIN_LAYOUT;
 
   const [activeTab, setActiveTab] = useState<DealsTabId>('forYou');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [storedSearchQuery, setStoredSearchQuery] = useState('');
+  const [forYouSearchQuery, setForYouSearchQuery] = useState('');
   const [forYouDeals, setForYouDeals] = useState(() => [...DEALS_FOR_YOU]);
   const [storedDeals, setStoredDeals] = useState(() => [
     ...STORE_DEALS_SECTION_1,
@@ -434,8 +435,8 @@ export default function DealsMainScreen() {
           {hasDeals ? (
             <FyngoSearchBar
               u={u}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
+              value={activeTab === 'stored' ? storedSearchQuery : forYouSearchQuery}
+              onChangeText={activeTab === 'stored' ? setStoredSearchQuery : setForYouSearchQuery}
               hideScanner={true}
               width={contentWidth}
               marginBottom={layout.sectionMarginBottom}
@@ -449,7 +450,7 @@ export default function DealsMainScreen() {
             sx={sx}
             u={u}
             padX={padX}
-            searchQuery={searchQuery}
+            searchQuery={storedSearchQuery}
             deals={storedDeals}
             setDeals={setStoredDeals}
           />
@@ -458,7 +459,7 @@ export default function DealsMainScreen() {
             sx={sx}
             u={u}
             padX={padX}
-            searchQuery={searchQuery}
+            searchQuery={forYouSearchQuery}
             forYouDeals={forYouDeals}
             onToggleFavorite={toggleForYouFavorite}
             onDealPress={openDealDetail}

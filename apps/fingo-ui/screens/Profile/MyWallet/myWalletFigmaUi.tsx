@@ -111,7 +111,7 @@ export function WalletBalanceCard({ u }: ScaleProps) {
           {
             width: u(119),
             height: u(121.619),
-            right: u(16),
+            right: u(28),
             top: u(11),
           },
         ]}

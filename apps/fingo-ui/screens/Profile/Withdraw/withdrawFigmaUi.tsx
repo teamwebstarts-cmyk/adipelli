@@ -93,7 +93,7 @@ export function WithdrawBalanceCard({ u }: ScaleProps) {
         source={WITHDRAW_IMAGES.mascot}
         style={{
           position: 'absolute',
-          right: u(7),
+          right: u(20),
           top: u(24),
           width: u(L.balanceMascotWidth),
           height: u(L.balanceMascotHeight),
@@ -173,7 +173,7 @@ export function WithdrawFormCard({
           borderColor: L.formCardBorderColor,
           borderRadius: u(L.formCardRadius),
           backgroundColor: '#fefefe',
-          overflow: 'hidden',
+          overflow: 'visible',
         }}
       >
         <LinearGradient
@@ -194,10 +194,11 @@ export function WithdrawFormCard({
             style={{
               fontFamily: FIGMA_FONT.semibold,
               fontSize: u(L.setAmountTitleSize),
-              lineHeight: u(10),
+              lineHeight: u(L.setAmountTitleLineHeight),
               color: '#191818',
               textAlign: 'center',
               textTransform: 'capitalize',
+              minHeight: u(L.setAmountTitleLineHeight),
               ...androidFont,
             }}
           >
@@ -240,7 +241,7 @@ export function WithdrawFormCard({
                 width: '100%',
                 fontFamily: FIGMA_FONT.semibold,
                 fontSize: u(L.amountDisplaySize),
-                lineHeight: u(35),
+                lineHeight: u(L.amountDisplaySize),
                 color: '#191818',
                 textAlign: 'center',
                 paddingVertical: 0,
@@ -278,7 +279,7 @@ export function WithdrawFormCard({
                   style={{
                     fontFamily: FIGMA_FONT.medium,
                     fontSize: u(14),
-                    lineHeight: u(35),
+                    lineHeight: u(14),
                     color: '#191818',
                     textTransform: 'capitalize',
                     ...androidFont,
@@ -296,9 +297,10 @@ export function WithdrawFormCard({
             style={{
               fontFamily: FIGMA_FONT.semibold,
               fontSize: u(L.paymentTitleSize),
-              lineHeight: u(10),
+              lineHeight: u(L.paymentTitleLineHeight),
               color: '#191818',
               marginBottom: u(14),
+              minHeight: u(L.paymentTitleLineHeight),
               ...androidFont,
             }}
           >
@@ -324,9 +326,9 @@ export function WithdrawFormCard({
                       borderColor: selected
                         ? L.paymentTileBorderSelected
                         : L.paymentTileBorderDefault,
-                      backgroundColor: selected ? '#ffffff' : 'transparent',
+                      backgroundColor: '#ffffff',
                     },
-                    selected ? styles.paymentTileSelected : null,
+                    selected ? styles.paymentTileSelected : styles.paymentTileDefault,
                   ]}
                 >
                   <PaymentMethodIcon u={u} method={method.id} />
@@ -382,6 +384,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'visible',
+  },
+  paymentTileDefault: {
+    shadowColor: '#D3D1D8',
+    shadowOffset: { width: 15, height: 15 },
+    shadowOpacity: 0.25,
+    shadowRadius: 15,
+    elevation: 4,
   },
   paymentTileSelected: {
     shadowColor: '#D3D1D8',

@@ -422,7 +422,7 @@ export function SmartBasketProductCard({
           style={{
             position: 'absolute',
             right: u(L.cardImageLeft),
-            top: u(L.cardImageTop) + u(16) + u(8) + u(16) / 2 - u(L.heartHeight) / 2,
+            top: u(L.cardImageTop) + u(16) / 2 - u(L.heartHeight) / 2,
             width: u(L.exclusiveContentPadRight),
             alignItems: 'center',
           }}

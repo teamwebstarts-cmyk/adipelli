@@ -10,7 +10,6 @@ import {
 } from '@/components/store-deal-card';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { HomeSectionHeader } from '@/screens/Home/homeFigmaUi';
-import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 
 import { DEALS_BANNERS, DEALS_MAIN_LAYOUT } from './dealsScreenAssets';
 import { DealsBannerCarousel } from './dealsFigmaUi';

@@ -6,18 +6,18 @@ export const SCAN_RECEIPT_BANNER_LAYOUT = {
   height: 70,
   radius: 13,
   color: '#fe5200',
-  /** Left inset — nudged 13px left so +Coins pill clears fox tail clip. */
-  contentPadLeft: 10.468,
+  /** Left inset — matching Figma Group 1171278047 position. */
+  contentPadLeft: 23.47,
   /** Scan icon — Group 1171278047 (557:841). */
   scanIconWidth: 38.8,
   scanIconHeight: 34.143,
-  /** Gap icon → title (81.226 − 23.468 − 38.8). */
-  iconTitleGap: 18.958,
+  /** Gap icon → title. */
+  iconTitleGap: 22.18,
   /** Title — 534:7194. */
   titleSize: 18,
   titleLineHeight: 23,
-  /** Gap title → divider — tightened so row fits with nudged layout. */
-  titleDividerGap: 6,
+  /** Gap title → divider — matching Figma Line 137 position. */
+  titleDividerGap: 17.64,
   /** Vertical divider — Line 137 (559:2430). */
   dividerWidth: 1,
   dividerHeight: 20.314,

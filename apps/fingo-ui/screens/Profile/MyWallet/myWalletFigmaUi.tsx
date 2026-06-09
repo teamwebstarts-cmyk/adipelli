@@ -351,6 +351,7 @@ export function WalletPayoutAccountCard({
           </View>
         </Pressable>
       </View>
+    </View>
     </ProductCardShadowShell>
   );
 }

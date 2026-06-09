@@ -94,13 +94,13 @@ export const SETTINGS_LAYOUT = {
   dividerHeight: 1,
 } as const;
 
-/** Figma 559:2504 — settings cards use the same lilac-tinted elevation as home cards. */
+/** Figma 559:2504 — settings cards use the exact same shadow as product and store cards on the home screen. */
 export const SETTINGS_CARD_SHADOW = {
   shadowColor: '#221B3F',
   shadowOffset: { width: 0, height: 25 } as const,
   shadowOpacity: 0.06,
-  shadowRadius: 20,
-  elevation: 8,
+  shadowRadius: 40,
+  elevation: 4,
 } as const;
 
 /** Figma 559:2630 / 559:2642 / 559:2654 — per-card glyph size inside the shared slot. */
@@ -136,8 +136,6 @@ export type SettingsMenuItem = {
 export const SETTINGS_GENERAL_ITEMS: readonly SettingsMenuItem[] = [
   { id: 'terms', title: 'Terms and Conditions', subtitle: 'Tap for details', route: 'Terms' },
   { id: 'privacy', title: 'Privacy Policy', subtitle: 'Tap for details', route: 'Privacy' },
-  { id: 'helpCenter', title: 'Help Center', subtitle: 'Tap for details', route: 'HelpCenter' },
-  { id: 'contactSupport', title: 'Contact Support', subtitle: 'Tap for details', route: 'ContactUs' },
   { id: 'rate', title: 'Rate Us', subtitle: 'Tap for details', route: 'Rating' },
 ] as const;
 

@@ -58,6 +58,7 @@ export default function MainTabNavigator() {
             routeName === 'RewardsSilver' ||
             routeName === 'RewardsGold' ||
             routeName === 'SavedReceipts' ||
+            routeName === 'ReceiptDetails' ||
             routeName === 'HowRewardsWork';
           return {
             tabBarLabel: 'Play',

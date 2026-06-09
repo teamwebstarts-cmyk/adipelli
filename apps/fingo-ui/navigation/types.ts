@@ -69,6 +69,7 @@ export type RewardsStackParamList = {
   RewardsSilver: undefined;
   RewardsGold: undefined;
   RewardsDetail: { type?: 'task' | 'receipt'; receiptId?: string } | undefined;
+  ReceiptDetails: { receiptId: string };
 };
 
 export type ScanStackParamList = {

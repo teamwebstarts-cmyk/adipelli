@@ -1,3 +1,5 @@
+import IconScanReceipt from '../../assets/images/rewoard and offer icosn/Group 1171278047.svg';
+
 /** Figma 534:7181 — Scan Receipt banner (385×70), row layout with vertical center align. */
 export const SCAN_RECEIPT_BANNER_LAYOUT = {
   width: 385,

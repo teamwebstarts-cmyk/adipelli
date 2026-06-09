@@ -5,6 +5,7 @@ import SavedReceiptsScreen from '@/screens/Rewards/SavedReceipts';
 import HowRewardsWorkScreen from '@/screens/Rewards/HowRewardsWork';
 import ScanReceiptScreen from '@/screens/Rewards/ScanReceipt';
 import RewardsDetailScreen from '@/screens/Rewards/RewardsDetail';
+import ReceiptDetailsScreen from '@/screens/Rewards/ReceiptDetails';
 import RewardsGoldScreen from '@/screens/Rewards/RewardsGold';
 import RewardsSilverScreen from '@/screens/Rewards/RewardsSilver';
 
@@ -24,6 +25,7 @@ export default function RewardsNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       <Stack.Screen name="Rewards" component={RewardsScreen} />
       <Stack.Screen name="SavedReceipts" component={SavedReceiptsScreen} />
+      <Stack.Screen name="ReceiptDetails" component={ReceiptDetailsScreen} />
       <Stack.Screen name="HowRewardsWork" component={HowRewardsWorkScreen} />
       <Stack.Screen name="ScanReceipt" component={ScanReceiptScreen} />
       <Stack.Screen

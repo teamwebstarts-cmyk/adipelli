@@ -96,9 +96,12 @@ export default function SavedReceiptsScreen() {
     navigation.navigate('ScanReceipt', { detected: false });
   }, [navigation]);
 
-  const handleViewDetails = useCallback(() => {
-    navigation.navigate('RewardsDetail', { type: 'receipt' });
-  }, [navigation]);
+  const handleViewDetails = useCallback(
+    (item: (typeof MOCK_SAVED_RECEIPTS)[number]) => {
+      navigation.navigate('ReceiptDetails', { receiptId: item.id });
+    },
+    [navigation],
+  );
 
   const styles = useMemo(
     () =>

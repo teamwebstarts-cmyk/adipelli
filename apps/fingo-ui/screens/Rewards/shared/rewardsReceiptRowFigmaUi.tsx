@@ -19,7 +19,7 @@ export function RewardsReceiptRow({
   onViewDetails,
 }: ScaleProps & {
   item: SavedReceiptItem;
-  onViewDetails: () => void;
+  onViewDetails: (item: SavedReceiptItem) => void;
 }) {
   const DividerIcon = REWARDS_ICONS.receiptDivider;
 
@@ -92,7 +92,7 @@ export function RewardsReceiptRow({
       </View>
 
       <Pressable
-        onPress={onViewDetails}
+        onPress={() => onViewDetails(item)}
         accessibilityRole="button"
         accessibilityLabel="View receipt details"
         style={[styles.viewDetailsWrap, { marginTop: 2 }]}

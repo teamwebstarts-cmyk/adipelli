@@ -176,6 +176,7 @@ export function CoffeeStreakHeroCard({
             borderRadius={L.scanButtonRadius}
             embedded
             showShadow={false}
+            spacingOverrides={SCAN_RECEIPT_BANNER_COFFEE_STREAK_SPACING}
           />
         </View>
       </View>

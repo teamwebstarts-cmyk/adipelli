@@ -9,8 +9,8 @@ import {
 
 import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
+import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 import {
-  SETTINGS_CARD_SHADOW,
   SETTINGS_ICONS,
   SETTINGS_IMAGES,
   SETTINGS_LAYOUT,
@@ -32,33 +32,6 @@ const MENU_ICON_MAP = {
   logout: SETTINGS_ICONS.logOut,
 } as const;
 
-function settingsCardStyle(
-  u: (n: number) => number,
-  extra: {
-    height?: number;
-    width?: number;
-    borderRadius?: number;
-    marginBottom?: number;
-    paddingHorizontal?: number;
-  } = {},
-) {
-  const L = SETTINGS_LAYOUT;
-  return [
-    styles.cardSurface,
-    SETTINGS_CARD_SHADOW,
-    {
-      width: u(extra.width ?? L.contentWidth),
-      alignSelf: 'center' as const,
-      borderRadius: u(extra.borderRadius ?? L.profileCardRadius),
-      borderColor: L.cardBorderColor,
-      ...(extra.height != null ? { height: u(extra.height) } : {}),
-      ...(extra.marginBottom != null ? { marginBottom: u(extra.marginBottom) } : {}),
-      ...(extra.paddingHorizontal != null
-        ? { paddingHorizontal: u(extra.paddingHorizontal) }
-        : {}),
-    },
-  ];
-}
 
 const QUICK_ICON_MAP = {
   favorites: SETTINGS_ICONS.favorites,
@@ -125,74 +98,89 @@ export function SettingsProfileCard({
   const Chevron = SETTINGS_ICONS.chevronProfile;
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="View profile"
-      style={settingsCardStyle(u, {
-        height: L.profileCardHeight,
-        marginBottom: 18,
-      })}
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.profileCardRadius}
+      style={{
+        alignSelf: 'center',
+        width: u(L.contentWidth),
+        marginBottom: u(18),
+      }}
     >
-      <View
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel="View profile"
         style={[
-          styles.avatarWrap,
+          styles.cardSurface,
           {
-            width: u(L.avatarSize),
-            height: u(L.avatarSize),
-            borderRadius: u(L.avatarRadius),
-            backgroundColor: L.iconTileBg,
-            marginLeft: u(14.12),
+            width: '100%',
+            height: u(L.profileCardHeight),
+            borderRadius: u(L.profileCardRadius),
+            borderColor: L.cardBorderColor,
           },
         ]}
       >
-        <Image
-          source={SETTINGS_IMAGES.profileAvatar}
-          style={{
-            width: u(L.avatarInnerWidth),
-            height: u(L.avatarInnerHeight),
-            borderRadius: u(2),
-          }}
-          resizeMode="cover"
-          accessibilityLabel="Profile photo"
-        />
-      </View>
+        <View
+          style={[
+            styles.avatarWrap,
+            {
+              width: u(L.avatarSize),
+              height: u(L.avatarSize),
+              borderRadius: u(L.avatarRadius),
+              backgroundColor: L.iconTileBg,
+              marginLeft: u(14.12),
+            },
+          ]}
+        >
+          <Image
+            source={SETTINGS_IMAGES.profileAvatar}
+            style={{
+              width: u(L.avatarInnerWidth),
+              height: u(L.avatarInnerHeight),
+              borderRadius: u(2),
+            }}
+            resizeMode="cover"
+            accessibilityLabel="Profile photo"
+          />
+        </View>
 
-      <View style={[styles.profileTextCol, { marginLeft: u(13.89), flex: 1 }]}>
-        <View style={styles.nameRow}>
+        <View style={[styles.profileTextCol, { marginLeft: u(13.89), flex: 1 }]}>
+          <View style={styles.nameRow}>
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.semibold,
+                fontSize: u(L.nameSize),
+                color: L.nameColor,
+              }}
+              numberOfLines={1}
+            >
+              {SETTINGS_USER.name}
+            </Text>
+            <Verified
+              width={u(L.verifiedWidth)}
+              height={u(L.verifiedHeight)}
+              style={{ marginLeft: u(6) }}
+            />
+          </View>
           <Text
             style={{
-              fontFamily: FIGMA_FONT.semibold,
-              fontSize: u(L.nameSize),
-              color: L.nameColor,
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(L.emailSize),
+              color: L.emailColor,
+              marginTop: u(8),
             }}
             numberOfLines={1}
           >
-            {SETTINGS_USER.name}
+            {SETTINGS_USER.email}
           </Text>
-          <Verified
-            width={u(L.verifiedWidth)}
-            height={u(L.verifiedHeight)}
-            style={{ marginLeft: u(6) }}
-          />
         </View>
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.regular,
-            fontSize: u(L.emailSize),
-            color: L.emailColor,
-            marginTop: u(8),
-          }}
-          numberOfLines={1}
-        >
-          {SETTINGS_USER.email}
-        </Text>
-      </View>
 
-      <View style={{ marginRight: u(14.12) }}>
-        <Chevron width={u(L.profileChevronWidth)} height={u(L.profileChevronHeight)} />
-      </View>
-    </Pressable>
+        <View style={{ marginRight: u(14.12) }}>
+          <Chevron width={u(L.profileChevronWidth)} height={u(L.profileChevronHeight)} />
+        </View>
+      </Pressable>
+    </ProductCardShadowShell>
   );
 }
 
@@ -211,43 +199,52 @@ export function SettingsQuickActionCard({
   const iconSize = SETTINGS_QUICK_ICON_SIZES[actionId];
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[
-        styles.cardSurface,
-        styles.quickCard,
-        SETTINGS_CARD_SHADOW,
-        {
-          width: u(L.quickActionWidth),
-          height: u(L.quickActionHeight),
-          borderRadius: u(L.quickActionRadius),
-          borderColor: L.cardBorderColor,
-        },
-      ]}
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.quickActionRadius}
+      style={{
+        width: u(L.quickActionWidth),
+        height: u(L.quickActionHeight),
+      }}
+      contentStyle={{ height: '100%' }}
     >
-      <SettingsIconSlot
-        u={u}
-        slotWidth={L.quickActionWidth}
-        slotHeight={L.quickActionIconSlotHeight}
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={[
+          styles.cardSurface,
+          styles.quickCard,
+          {
+            width: '100%',
+            height: '100%',
+            borderRadius: u(L.quickActionRadius),
+            borderColor: L.cardBorderColor,
+          },
+        ]}
       >
-        <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
-      </SettingsIconSlot>
-      <Text
-        style={{
-          fontFamily: FIGMA_FONT.regular,
-          fontSize: u(L.quickActionLabelSize),
-          color: L.quickActionLabelColor,
-          textTransform: 'capitalize',
-          textAlign: 'center',
-          lineHeight: u(14),
-          paddingBottom: u(L.quickActionLabelBottomPad),
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
+        <SettingsIconSlot
+          u={u}
+          slotWidth={L.quickActionWidth}
+          slotHeight={L.quickActionIconSlotHeight}
+        >
+          <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
+        </SettingsIconSlot>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(L.quickActionLabelSize),
+            color: L.quickActionLabelColor,
+            textTransform: 'capitalize',
+            textAlign: 'center',
+            lineHeight: u(14),
+            paddingBottom: u(L.quickActionLabelBottomPad),
+          }}
+        >
+          {label}
+        </Text>
+      </Pressable>
+    </ProductCardShadowShell>
   );
 }
 
@@ -285,58 +282,72 @@ export function SettingsMenuRow({
     SETTINGS_MENU_ICON_SIZES.terms;
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}
-      style={settingsCardStyle(u, {
-        height: L.listRowHeight,
-        borderRadius: L.listRowRadius,
-        marginBottom: L.listRowGap,
-        paddingHorizontal: L.listRowPadH,
-      })}
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.listRowRadius}
+      style={{
+        alignSelf: 'center',
+        width: u(L.contentWidth),
+        marginBottom: u(L.listRowGap),
+      }}
     >
-      <SettingsIconSlot
-        u={u}
-        slotWidth={L.menuIconSlotSize}
-        slotHeight={L.menuIconSlotSize}
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={item.title}
+        style={[
+          styles.cardSurface,
+          {
+            width: '100%',
+            height: u(L.listRowHeight),
+            borderRadius: u(L.listRowRadius),
+            borderColor: L.cardBorderColor,
+            paddingHorizontal: u(L.listRowPadH),
+          },
+        ]}
       >
-        <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
-      </SettingsIconSlot>
-
-      <View style={[styles.listTextCol, { marginLeft: u(L.listTextGap) }]}>
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(L.listTitleSize),
-            color: '#000000',
-            textTransform: 'capitalize',
-            lineHeight: u(18),
-          }}
+        <SettingsIconSlot
+          u={u}
+          slotWidth={L.menuIconSlotSize}
+          slotHeight={L.menuIconSlotSize}
         >
-          {item.title}
-        </Text>
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.regular,
-            fontSize: u(L.listSubtitleSize),
-            color: L.listSubtitleColor,
-            marginTop: u(6),
-            lineHeight: u(14),
-            textTransform: 'capitalize',
-          }}
-        >
-          {item.subtitle}
-        </Text>
-      </View>
+          <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
+        </SettingsIconSlot>
 
-      <View style={{ marginRight: u(L.chevronRowMarginRight) }}>
-        <SETTINGS_ICONS.chevronRow
-          width={u(L.chevronRowWidth)}
-          height={u(L.chevronRowHeight)}
-        />
-      </View>
-    </Pressable>
+        <View style={[styles.listTextCol, { marginLeft: u(L.listTextGap) }]}>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(L.listTitleSize),
+              color: '#000000',
+              textTransform: 'capitalize',
+              lineHeight: u(18),
+            }}
+          >
+            {item.title}
+          </Text>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(L.listSubtitleSize),
+              color: L.listSubtitleColor,
+              marginTop: u(6),
+              lineHeight: u(14),
+              textTransform: 'capitalize',
+            }}
+          >
+            {item.subtitle}
+          </Text>
+        </View>
+
+        <View style={{ marginRight: u(L.chevronRowMarginRight) }}>
+          <SETTINGS_ICONS.chevronRow
+            width={u(L.chevronRowWidth)}
+            height={u(L.chevronRowHeight)}
+          />
+        </View>
+      </Pressable>
+    </ProductCardShadowShell>
   );
 }
 

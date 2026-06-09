@@ -9,9 +9,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 
 import {
-  REFERRAL_CARD_SHADOW,
   REFERRAL_COPY,
   REFERRAL_FAQ_ITEMS,
   REFERRAL_ICONS,
@@ -41,20 +41,23 @@ function ReferralCardShell({
 }) {
   const L = REFERRAL_LAYOUT;
   return (
-    <View
-      style={[
-        styles.cardShell,
-        REFERRAL_CARD_SHADOW,
-        {
-          width: u(width),
-          borderRadius: u(L.cardRadius),
-          borderColor: L.cardBorderColor,
-        },
-      ]}
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.cardRadius}
+      style={{
+        width: u(width),
+        marginBottom: u(16),
+        alignSelf: 'center',
+      }}
+      contentStyle={{
+        borderWidth: 1,
+        borderColor: L.cardBorderColor,
+        backgroundColor: '#FFFFFF',
+      }}
     >
       {children}
       {footer}
-    </View>
+    </ProductCardShadowShell>
   );
 }
 
@@ -622,10 +625,14 @@ export function ReferralQuestionsCard({ u }: ScaleProps) {
 }
 
 const styles = StyleSheet.create({
-  cardShell: {
+  cardShellOuter: {
+    backgroundColor: '#FFFFFF',
+    marginBottom: 16,
+    alignSelf: 'center',
+  },
+  cardShellInner: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    marginBottom: 16,
     overflow: 'hidden',
   },
   cardHeader: {

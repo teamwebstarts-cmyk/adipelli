@@ -63,7 +63,7 @@ export type DealsStackParamList = {
 
 export type RewardsStackParamList = {
   Rewards: undefined;
-  SavedReceipts: { showProcessing?: boolean } | undefined;
+  SavedReceipts: { showProcessing?: boolean; showEmptyState?: boolean } | undefined;
   HowRewardsWork: undefined;
   ScanReceipt: { detected?: boolean } | undefined;
   RewardsSilver: undefined;

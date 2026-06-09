@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import Svg, { Rect, Path, Defs, LinearGradient, Stop } from 'react-native-svg';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -70,17 +71,15 @@ export function RewardsEmptyReceiptsIcon({ u }: { u: (n: number) => number }) {
   );
 }
 
-type SavedReceiptsScreenProps = {
-  showEmptyState?: boolean;
-};
-
-export default function SavedReceiptsScreen({
-  showEmptyState = false,
-}: SavedReceiptsScreenProps) {
+export default function SavedReceiptsScreen() {
   const navigation = useNavigation<NavProp>();
+  const route = useRoute<RouteProp<RewardsStackParamList, 'SavedReceipts'>>();
   const { u, screenWidth } = useFigmaScale();
   const insets = useSafeAreaInsets();
   const layout = REWARDS_SHARED_LAYOUT;
+
+  // Show mock data by default unless route params explicitly specify showEmptyState: true
+  const showEmptyState = route.params?.showEmptyState ?? false;
   const receipts = showEmptyState ? [] : MOCK_SAVED_RECEIPTS;
 
   const handleBack = useCallback(() => {

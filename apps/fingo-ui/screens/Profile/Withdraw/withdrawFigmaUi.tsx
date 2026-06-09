@@ -12,6 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 import { FIGMA_FONT } from '@/theme/fonts';
+import { FIGMA_SHADOWS } from '@/theme/figmaTheme';
 
 import {
   WITHDRAW_COPY,
@@ -354,6 +355,7 @@ export function WithdrawSubmitButton({
       accessibilityLabel="Withdraw funds"
       style={({ pressed }) => [
         styles.submitButton,
+        FIGMA_SHADOWS.primaryButtonGlow,
         {
           width: u(L.contentWidth),
           height: u(L.submitHeight),
@@ -405,10 +407,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
-    shadowColor: '#221B3F',
-    shadowOffset: { width: 0, height: 25 },
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    elevation: 8,
   },
 });

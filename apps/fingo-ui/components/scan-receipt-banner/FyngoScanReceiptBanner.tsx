@@ -16,6 +16,12 @@ type Props = {
   /** Defaults to 21.5 — Figma contentPadX on Rewards screens. */
   contentPadX?: number;
   width?: number;
+  height?: number;
+  /** Skip outer horizontal padding wrapper (embedded inside another card). */
+  embedded?: boolean;
+  /** Hide drop shadow (embedded hero card). */
+  showShadow?: boolean;
+  borderRadius?: number;
 };
 
 export function FyngoScanReceiptBanner({
@@ -23,18 +29,23 @@ export function FyngoScanReceiptBanner({
   onPress,
   contentPadX = 21.5,
   width = SCAN_RECEIPT_BANNER_LAYOUT.width,
+  height = SCAN_RECEIPT_BANNER_LAYOUT.height,
+  embedded = false,
+  showShadow = !embedded,
+  borderRadius = SCAN_RECEIPT_BANNER_LAYOUT.radius,
 }: Props) {
   const L = SCAN_RECEIPT_BANNER_LAYOUT;
   const ScanIcon = SCAN_RECEIPT_BANNER_ICONS.scanReceipt;
+  const scale = height / L.height;
 
-  return (
-    <View style={{ paddingHorizontal: u(contentPadX) }}>
+  const banner = (
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel="Scan receipt"
         style={{ width: u(width), position: 'relative', overflow: 'visible' }}
       >
+        {showShadow ? (
         <View
           style={[
             styles.shadowLayer,
@@ -44,35 +55,36 @@ export function FyngoScanReceiptBanner({
               left: 0,
               right: 0,
               bottom: 0,
-              borderRadius: u(L.radius),
+              borderRadius: u(borderRadius),
               backgroundColor: L.color,
             },
           ]}
         />
+        ) : null}
         <View
           style={[
             styles.banner,
             {
-              height: u(L.height),
-              borderRadius: u(L.radius),
+              height: u(height),
+              borderRadius: u(borderRadius),
               backgroundColor: L.color,
-              paddingLeft: u(L.contentPadLeft),
-              paddingRight: u(L.foxTailWidth),
+              paddingLeft: u(L.contentPadLeft * scale),
+              paddingRight: u(L.foxTailWidth * scale),
               zIndex: 1,
             },
           ]}
         >
           <View style={styles.contentRow}>
-            <ScanIcon width={u(L.scanIconWidth)} height={u(L.scanIconHeight)} />
+            <ScanIcon width={u(L.scanIconWidth * scale)} height={u(L.scanIconHeight * scale)} />
 
             <Text
               numberOfLines={1}
               style={[
                 styles.title,
                 {
-                  marginLeft: u(L.iconTitleGap),
-                  fontSize: u(L.titleSize),
-                  lineHeight: u(L.titleLineHeight),
+                  marginLeft: u(L.iconTitleGap * scale),
+                  fontSize: u(L.titleSize * scale),
+                  lineHeight: u(L.titleLineHeight * scale),
                   flexShrink: 1,
                 },
               ]}
@@ -80,14 +92,14 @@ export function FyngoScanReceiptBanner({
               Scan Receipt
             </Text>
 
-            <View style={{ width: u(L.titleDividerGap) }} />
+            <View style={{ width: u(L.titleDividerGap * scale) }} />
 
             <View
               style={[
                 styles.divider,
                 {
                   width: u(L.dividerWidth),
-                  height: u(L.dividerHeight),
+                  height: u(L.dividerHeight * scale),
                 },
               ]}
             />
@@ -96,9 +108,9 @@ export function FyngoScanReceiptBanner({
               style={[
                 styles.coinsPill,
                 {
-                  marginLeft: u(L.dividerPillGap),
-                  width: u(L.coinsPillWidth),
-                  height: u(L.coinsPillHeight),
+                  marginLeft: u(L.dividerPillGap * scale),
+                  width: u(L.coinsPillWidth * scale),
+                  height: u(L.coinsPillHeight * scale),
                   borderRadius: u(L.coinsPillRadius),
                   gap: u(L.coinsPillGap),
                   paddingHorizontal: u(8),
@@ -108,8 +120,8 @@ export function FyngoScanReceiptBanner({
               <Image
                 source={SCAN_RECEIPT_BANNER_IMAGES.coinSmall}
                 style={{
-                  width: u(L.coinIconWidth),
-                  height: u(L.coinIconHeight),
+                  width: u(L.coinIconWidth * scale),
+                  height: u(L.coinIconHeight * scale),
                 }}
                 resizeMode="contain"
               />
@@ -117,8 +129,8 @@ export function FyngoScanReceiptBanner({
                 style={[
                   styles.coinsLabel,
                   {
-                    fontSize: u(L.coinsLabelSize),
-                    lineHeight: u(L.coinsLabelLineHeight),
+                    fontSize: u(L.coinsLabelSize * scale),
+                    lineHeight: u(L.coinsLabelLineHeight * scale),
                   },
                 ]}
               >
@@ -134,9 +146,9 @@ export function FyngoScanReceiptBanner({
                 right: 0,
                 top: 0,
                 bottom: 0,
-                width: u(L.foxTailWidth),
-                borderTopRightRadius: u(L.foxTailRadius),
-                borderBottomRightRadius: u(L.foxTailRadius),
+                width: u(L.foxTailWidth * scale),
+                borderTopRightRadius: u(borderRadius),
+                borderBottomRightRadius: u(borderRadius),
                 backgroundColor: L.color,
               },
             ]}
@@ -147,9 +159,9 @@ export function FyngoScanReceiptBanner({
                 position: 'absolute',
                 left: 0,
                 right: 0,
-                bottom: u(-L.foxTailBottomBleed),
+                bottom: u(-L.foxTailBottomBleed * scale),
                 width: '100%',
-                height: u(L.foxTailHeight + L.foxTailBottomBleed),
+                height: u((L.foxTailHeight + L.foxTailBottomBleed) * scale),
               }}
               resizeMode="cover"
               accessibilityLabel="Fox mascot tail"
@@ -157,8 +169,13 @@ export function FyngoScanReceiptBanner({
           </View>
         </View>
       </Pressable>
-    </View>
   );
+
+  if (embedded) {
+    return banner;
+  }
+
+  return <View style={{ paddingHorizontal: u(contentPadX) }}>{banner}</View>;
 }
 
 /** @deprecated Use `FyngoScanReceiptBanner` — kept for existing Rewards imports. */

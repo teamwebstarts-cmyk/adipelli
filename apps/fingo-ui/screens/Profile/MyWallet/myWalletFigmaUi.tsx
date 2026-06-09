@@ -525,6 +525,7 @@ export function WalletRecentTransactionsCard({
         </View>
       )}
     </View>
+    </ProductCardShadowShell>
   );
 }
 
@@ -664,6 +665,7 @@ export function WalletWithdrawalLimitsCard({ u }: ScaleProps) {
         </View>
       </View>
     </View>
+    </ProductCardShadowShell>
   );
 }
 

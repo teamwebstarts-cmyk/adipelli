@@ -10,10 +10,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
-import {
-  SCAN_RECEIPT_BANNER_ICONS,
-  SCAN_RECEIPT_BANNER_IMAGES,
-} from '@/components/scan-receipt-banner/scanReceiptBannerAssets';
+import { FyngoScanReceiptBanner } from '@/components/scan-receipt-banner/FyngoScanReceiptBanner';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {
@@ -22,6 +19,7 @@ import {
   COFFEE_STREAK_IMAGES,
   COFFEE_STREAK_LAYOUT,
   type CoffeeStreakDay,
+  type CoffeeStreakHistoryItem,
   type CoffeeStreakTab,
 } from './coffeeStreakScreenAssets';
 
@@ -31,110 +29,6 @@ const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : 
 
 const PEACH_GRADIENT = ['#ffffff', 'rgba(255, 229, 217, 0.6)'] as const;
 const PEACH_BORDER = 'rgba(255, 206, 183, 0.6)';
-
-function CoffeeStreakScanButton({
-  u,
-  onPress,
-}: ScaleProps & { onPress?: () => void }) {
-  const L = COFFEE_STREAK_LAYOUT;
-  const ScanIcon = SCAN_RECEIPT_BANNER_ICONS.scanReceipt;
-
-  return (
-    <View style={{ alignItems: 'center', marginTop: u(16) }}>
-      <View
-        style={{
-          width: u(L.scanButtonWidth),
-          height: u(14),
-          backgroundColor: '#15110f',
-          opacity: 0.12,
-          borderRadius: u(12),
-          marginBottom: u(-8),
-        }}
-      />
-      <Pressable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel="Scan receipt"
-        style={{
-          width: u(L.scanButtonWidth),
-          height: u(L.scanButtonHeight),
-          borderRadius: u(L.scanButtonRadius),
-          backgroundColor: '#fe5200',
-          overflow: 'hidden',
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingLeft: u(20),
-          paddingRight: u(54),
-        }}
-      >
-        <ScanIcon width={u(32)} height={u(28)} />
-        <Text
-          style={{
-            marginLeft: u(10),
-            fontFamily: FIGMA_FONT.semibold,
-            fontSize: u(16),
-            lineHeight: u(23),
-            color: '#ffffff',
-            textTransform: 'uppercase',
-            ...androidFont,
-          }}
-        >
-          Scan Receipt
-        </Text>
-        <View
-          style={{
-            width: 1,
-            height: u(18),
-            backgroundColor: 'rgba(255,255,255,0.85)',
-            marginLeft: u(12),
-          }}
-        />
-        <View
-          style={{
-            marginLeft: u(14),
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: '#ffffff',
-            borderRadius: u(100),
-            height: u(22),
-            paddingHorizontal: u(8),
-            gap: u(4),
-          }}
-        >
-          <Image
-            source={SCAN_RECEIPT_BANNER_IMAGES.coinSmall}
-            style={{ width: u(13), height: u(14) }}
-            resizeMode="contain"
-          />
-          <Text
-            style={{
-              fontFamily: FIGMA_FONT.medium,
-              fontSize: u(12),
-              lineHeight: u(14),
-              color: '#a13a09',
-              textTransform: 'capitalize',
-              ...androidFont,
-            }}
-          >
-            +Coins
-          </Text>
-        </View>
-        <Image
-          source={SCAN_RECEIPT_BANNER_IMAGES.foxTailMasked}
-          style={{
-            position: 'absolute',
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: u(48),
-          }}
-          resizeMode="cover"
-          accessibilityLabel="Fox mascot tail"
-        />
-      </Pressable>
-    </View>
-  );
-}
 
 export function CoffeeStreakHeroCard({
   u,
@@ -626,6 +520,184 @@ export function CoffeeStreakJourneyCard({
         <LegendItem u={u} label={copy.legendComplete} color="#fe5200" />
         <LegendItem u={u} label={copy.legendToday} color="#f5b800" />
         <LegendItem u={u} label={copy.legendUpcoming} color="#c3c3c3" />
+      </View>
+    </View>
+  );
+}
+
+function HistoryActivityIcon({ u, type }: ScaleProps & { type: CoffeeStreakHistoryItem['type'] }) {
+  const L = COFFEE_STREAK_LAYOUT;
+  const iconSize = u(L.historyIconSize);
+
+  if (type === 'invalid') {
+    const InvalidCircle = COFFEE_STREAK_ICONS.historyInvalidCircle;
+    const InvalidX = COFFEE_STREAK_ICONS.historyInvalidX;
+    return (
+      <View style={{ width: iconSize, height: iconSize, alignItems: 'center', justifyContent: 'center' }}>
+        <InvalidCircle width={iconSize} height={iconSize} />
+        <View style={{ position: 'absolute' }}>
+          <InvalidX width={u(14)} height={u(14)} />
+        </View>
+      </View>
+    );
+  }
+
+  const SuccessCircle = COFFEE_STREAK_ICONS.historySuccessCircle;
+  const SuccessCoffee = COFFEE_STREAK_ICONS.historySuccessCoffee;
+  return (
+    <View style={{ width: iconSize, height: iconSize, alignItems: 'center', justifyContent: 'center' }}>
+      <SuccessCircle width={iconSize} height={iconSize} />
+      <View style={{ position: 'absolute' }}>
+        <SuccessCoffee width={u(18)} height={u(18)} />
+      </View>
+    </View>
+  );
+}
+
+function HistoryActivityRow({ u, item }: ScaleProps & { item: CoffeeStreakHistoryItem }) {
+  const L = COFFEE_STREAK_LAYOUT;
+  const copy = COFFEE_STREAK_COPY;
+  const isInvalid = item.type === 'invalid';
+  const subtitle = isInvalid ? copy.historyReceiptInvalid : item.dayLabel ?? '';
+  const amountColor = isInvalid ? '#f53636' : '#04c129';
+  const subtitleColor = isInvalid ? '#f53636' : '#2a2a2a';
+
+  return (
+    <View
+      style={{
+        width: u(L.historyItemWidth),
+        minHeight: u(L.historyItemHeight),
+        borderRadius: u(L.historyItemRadius),
+        borderWidth: 1,
+        borderColor: L.historyItemBorderColor,
+        backgroundColor: '#ffffff',
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: u(14),
+        paddingVertical: u(12),
+      }}
+    >
+      <HistoryActivityIcon u={u} type={item.type} />
+
+      <View style={{ flex: 1, marginLeft: u(12), marginRight: u(8) }}>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(L.historyDateSize),
+            lineHeight: u(L.historyDateLineHeight),
+            color: '#000e12',
+            ...androidFont,
+          }}
+        >
+          {item.date}
+        </Text>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(L.historySubtitleSize),
+            lineHeight: u(L.historySubtitleLineHeight),
+            color: subtitleColor,
+            marginTop: u(4),
+            ...androidFont,
+          }}
+        >
+          {subtitle}
+        </Text>
+      </View>
+
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(L.historyAmountSize),
+          lineHeight: u(L.historyAmountLineHeight),
+          color: amountColor,
+          ...androidFont,
+        }}
+      >
+        {item.amount}
+      </Text>
+    </View>
+  );
+}
+
+export function CoffeeStreakHistoryCard({
+  u,
+  items,
+  onViewAll,
+}: ScaleProps & {
+  items: readonly CoffeeStreakHistoryItem[];
+  onViewAll?: () => void;
+}) {
+  const L = COFFEE_STREAK_LAYOUT;
+  const copy = COFFEE_STREAK_COPY;
+
+  return (
+    <View
+      style={{
+        width: u(L.contentWidth),
+        alignSelf: 'center',
+        borderRadius: u(L.historyCardRadius),
+        borderWidth: 1,
+        borderColor: PEACH_BORDER,
+        overflow: 'hidden',
+        minHeight: u(L.historyCardMinHeight),
+        paddingHorizontal: u(15),
+        paddingTop: u(18),
+        paddingBottom: u(16),
+      }}
+    >
+      <LinearGradient
+        colors={[...PEACH_GRADIENT]}
+        start={{ x: 0.2, y: 0.5 }}
+        end={{ x: 0.8, y: 0.5 }}
+        style={[StyleSheet.absoluteFillObject, { borderRadius: u(L.historyCardRadius) }]}
+      />
+
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: u(14),
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(L.historyHeaderTitleSize),
+            lineHeight: u(L.historyHeaderTitleLineHeight),
+            color: '#000000',
+            textTransform: 'capitalize',
+            ...androidFont,
+          }}
+        >
+          {copy.historyTitle}
+        </Text>
+        <Pressable
+          onPress={onViewAll}
+          accessibilityRole="button"
+          accessibilityLabel="View all activity"
+          hitSlop={8}
+        >
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(L.historyViewAllSize),
+              lineHeight: u(L.historyViewAllLineHeight),
+              color: '#ff7f26',
+              textTransform: 'capitalize',
+              ...androidFont,
+            }}
+          >
+            {copy.historyViewAll}
+          </Text>
+        </Pressable>
+      </View>
+
+      <View style={{ gap: u(L.historyItemGap), alignItems: 'center' }}>
+        {items.map((item) => (
+          <HistoryActivityRow key={item.id} u={u} item={item} />
+        ))}
       </View>
     </View>
   );

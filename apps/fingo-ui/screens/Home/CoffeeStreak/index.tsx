@@ -30,6 +30,7 @@ import {
 } from './coffeeStreakScreenAssets';
 import {
   CoffeeStreakHeroCard,
+  CoffeeStreakHistoryCard,
   CoffeeStreakJourneyCard,
   CoffeeStreakStatsRow,
   CoffeeStreakTabBar,
@@ -108,6 +109,7 @@ export default function CoffeeStreakScreen() {
           color: layout.subtitleColor,
           opacity: 0.7,
           marginTop: u(4),
+          marginBottom: u(layout.subtitleMarginBottom),
           ...Platform.select({ android: { includeFontPadding: false } }),
         },
         scrollContent: {
@@ -178,6 +180,10 @@ export default function CoffeeStreakScreen() {
               scansLeft={COFFEE_STREAK_MOCK.scansLeft}
             />
           </>
+        ) : null}
+
+        {activeTab === 'history' ? (
+          <CoffeeStreakHistoryCard u={u} items={COFFEE_STREAK_MOCK.history} />
         ) : null}
       </ScrollView>
     </View>

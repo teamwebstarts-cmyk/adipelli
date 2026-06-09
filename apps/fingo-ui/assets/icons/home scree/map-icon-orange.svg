@@ -1,0 +1,12 @@
+<svg width="50" height="50" viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="50" height="50" rx="10" fill="#FFF3EE"/>
+  <g opacity="0.9">
+    <!-- Folded map lines -->
+    <path d="M15 34.5V18.5L22.5 15L30 18.5L37.5 15V31L30 34.5L22.5 31L15 34.5Z" stroke="#FE5200" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M22.5 15V31" stroke="#FE5200" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M30 18.5V34.5" stroke="#FE5200" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- A small pin on the map -->
+    <circle cx="26.5" cy="22.5" r="2.5" fill="#FE5200"/>
+    <path d="M26.5 25V28" stroke="#FE5200" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+</svg>

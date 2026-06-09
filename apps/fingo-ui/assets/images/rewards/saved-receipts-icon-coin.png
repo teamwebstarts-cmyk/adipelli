@@ -1,0 +1,8 @@
+<svg preserveAspectRatio="none" width="100%" height="100%" overflow="visible" style="display: block;" viewBox="0 0 21.9664 21.9664" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Icon">
+<foreignObject x="-24" y="-24" width="69.9664" height="69.9664"><div xmlns="http://www.w3.org/1999/xhtml" style="backdrop-filter:blur(12px);clip-path:url(#bgblur_0_0_6_clip_path);height:100%;width:100%"></div></foreignObject><path id="Fill 9" data-figma-bg-blur-radius="24" d="M10.983 21.4664C5.1932 21.4663 0.499614 16.7718 0.499614 10.983C0.499719 5.1933 5.1933 0.499718 10.983 0.499614C16.7728 0.499615 21.4663 5.19324 21.4664 10.983C21.4664 16.7718 16.7729 21.4664 10.983 21.4664Z" fill="var(--fill-0, #FE5200)" stroke="var(--stroke-0, white)" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<defs>
+<clipPath id="bgblur_0_0_6_clip_path" transform="translate(24 24)"><path d="M10.983 21.4664C5.1932 21.4663 0.499614 16.7718 0.499614 10.983C0.499719 5.1933 5.1933 0.499718 10.983 0.499614C16.7728 0.499615 21.4663 5.19324 21.4664 10.983C21.4664 16.7718 16.7729 21.4664 10.983 21.4664Z"/>
+</clipPath></defs>
+</svg>

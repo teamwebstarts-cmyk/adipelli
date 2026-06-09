@@ -1,21 +1,21 @@
 import type { ComponentType } from 'react';
 
+import {
+  BOTTOM_NAV_TABS,
+  BOTTOM_NAV_SCAN,
+  type BottomNavIconComponent,
+} from '@/components/navigation/bottomNavAssets';
+import { EMPTY_STATE_ICONS } from '@/components/common/emptyStateAssets';
+
 /**
- * SVG icon registry — import SVGs downloaded from Figma MCP.
- * Never substitute Lucide/other icons unless you ask the user first.
+ * SVG icon registry — Figma MCP exports from `assets/icons/`.
  */
-
-// import SignInEmailIcon from '../assets/icons/auth/email.svg';
-
 export const FIGMA_ICONS = {
-  // auth: {
-  //   email: SignInEmailIcon,
-  // },
+  bottomNav: {
+    tabs: BOTTOM_NAV_TABS,
+    scan: BOTTOM_NAV_SCAN,
+  },
+  emptyState: EMPTY_STATE_ICONS,
 } as const;
 
-export type FigmaIconComponent = ComponentType<{
-  width?: number | string;
-  height?: number | string;
-  fill?: string;
-  color?: string;
-}>;
+export type FigmaIconComponent = BottomNavIconComponent;

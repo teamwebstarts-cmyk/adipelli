@@ -1,0 +1,18 @@
+<svg width="35" height="143" viewBox="0 0 35 143" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g opacity="0.5">
+<mask id="mask0_848_2785" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="35" height="143">
+<rect x="34.6273" width="142.331" height="34.6273" rx="7" transform="rotate(90 34.6273 0)" fill="#FE5200"/>
+<rect x="34.3773" y="0.25" width="141.831" height="34.1273" rx="6.75" transform="rotate(90 34.3773 0.25)" stroke="url(#paint0_linear_848_2785)" stroke-opacity="0.5" stroke-width="0.5"/>
+</mask>
+<g mask="url(#mask0_848_2785)">
+<ellipse cx="-21.4216" cy="71.166" rx="76.1875" ry="46.4524" transform="rotate(90 -21.4216 71.166)" fill="white" fill-opacity="0.1"/>
+<ellipse cx="-15.4702" cy="71.166" rx="76.1875" ry="46.4524" transform="rotate(90 -15.4702 71.166)" fill="white" fill-opacity="0.1"/>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_848_2785" x1="102.104" y1="22.7577" x2="177.056" y2="20.3477" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FFB478"/>
+<stop offset="1" stop-color="#FF7F26"/>
+</linearGradient>
+</defs>
+</svg>

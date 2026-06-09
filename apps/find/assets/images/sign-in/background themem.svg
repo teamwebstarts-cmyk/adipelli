@@ -1,0 +1,32 @@
+<svg width="428" height="640" viewBox="0 0 428 640" fill="none" xmlns="http://www.w3.org/2000/svg">
+<mask id="mask0_504_1336" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="428" height="640">
+<rect width="428" height="640" transform="matrix(1 0 0 -1 0.00012207 640)" fill="white"/>
+</mask>
+<g mask="url(#mask0_504_1336)">
+<g filter="url(#filter0_f_504_1336)">
+<ellipse cx="127.363" cy="148.908" rx="127.363" ry="148.908" transform="matrix(-1 -1.02211e-07 -7.47739e-08 1 403.329 229.266)" fill="#FFCEB7" fill-opacity="0.6"/>
+</g>
+<ellipse opacity="0.6" cx="152.652" cy="141.244" rx="152.652" ry="141.244" transform="matrix(0.442772 0.896634 0.828843 -0.559482 69.5947 123.411)" fill="url(#paint0_linear_504_1336)"/>
+<ellipse opacity="0.6" cx="187.236" cy="194.481" rx="187.236" ry="194.481" transform="matrix(-0.739347 -0.673325 -0.554452 0.832216 477.322 181.362)" fill="url(#paint1_linear_504_1336)"/>
+<ellipse opacity="0.6" cx="192.185" cy="207.707" rx="192.185" ry="207.707" transform="matrix(0.828843 0.559482 0.442772 -0.896634 -109.41 372.475)" fill="url(#paint2_linear_504_1336)"/>
+</g>
+<defs>
+<filter id="filter0_f_504_1336" x="-1.39673" y="79.2663" width="554.726" height="597.816" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="75" result="effect1_foregroundBlur_504_1336"/>
+</filter>
+<linearGradient id="paint0_linear_504_1336" x1="152.652" y1="0" x2="152.652" y2="282.489" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint1_linear_504_1336" x1="187.236" y1="0" x2="187.236" y2="388.962" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="paint2_linear_504_1336" x1="192.185" y1="0" x2="192.185" y2="415.415" gradientUnits="userSpaceOnUse">
+<stop stop-color="white"/>
+<stop offset="1" stop-color="white" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>

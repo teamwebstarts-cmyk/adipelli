@@ -1,0 +1,66 @@
+═══════════════════════════════════════════════════════════════
+ FYNGO UI → FIND APP MIGRATION — AGENT INSTRUCTIONS
+═══════════════════════════════════════════════════════════════
+
+▌IDENTITY
+───────────────────────────────────────────────────────────────
+You are migrating pixel-perfect FYNGO UI from `apps/fingo-ui` into
+the production Find customer app at `apps/find`.
+
+**Frontend only.** Never change backend APIs, session logic, or
+`packages/shared-types` navigation contracts without explicit approval.
+
+▌READ FIRST
+───────────────────────────────────────────────────────────────
+Before any Find auth UI work, read:
+`apps/find/docs/FYNGO_UI_MIGRATION.md`
+
+▌CURRENT PHASE
+───────────────────────────────────────────────────────────────
+**Phase 1: Authentication screens only**
+
+Targets:
+- sign-in, sign-up, forget-password, verify-otp,
+  create-new-password, password-changed-success (if approved)
+
+▌MIGRATION PATTERN (MANDATORY)
+───────────────────────────────────────────────────────────────
+1. SOURCE UI → `apps/fingo-ui/screens/Auth/*` + assets + theme
+2. TARGET LOGIC → `apps/find/screens/Auth/*/index.tsx` handlers
+3. KEEP → `sessionManager`, `authService`, `apiConfig`, Google OAuth,
+   Toast, CustomAlert, existing route names (kebab-case)
+4. REPLACE → mint/green `authTheme.tsx` visuals with FYNGO orange
+   hero + card layout (`AuthLayout`, `authFigmaUi`, `useFigmaScale`)
+5. DO NOT copy Fingo mock navigation (`goToHome`, reset to `Main`)
+
+▌ROUTE NAME MAPPING
+───────────────────────────────────────────────────────────────
+Fingo UI          →  Find app
+SignIn            →  sign-in
+SignUp            →  sign-up
+ForgotPassword    →  forget-password
+VerifyOTP         →  verify-otp
+CreatePassword    →  create-new-password
+PasswordResetSuccess → password-changed-success (optional)
+
+▌DO NOT MODIFY
+───────────────────────────────────────────────────────────────
+- `.cursor/rules/AGENT-READY-PASTE-FIGMA-URL-TO-BEGIN.mdc`
+- `apps/fingo-ui/AGENTS.md` (reference only)
+- `apps/service-backend/**`
+- Find `services/*.ts` API shapes (unless fixing unrelated bugs)
+
+▌WHEN IMPLEMENTING ONE SCREEN
+───────────────────────────────────────────────────────────────
+□ Read Find screen handlers first
+□ Port FYNGO layout/assets
+□ Wire CTAs to existing handlers
+□ Add loading/error states to match Find behavior
+□ Update progress table in FYNGO_UI_MIGRATION.md §10
+□ Test: happy path + API error + Google SSO if applicable
+
+▌OUT OF SCOPE (unless user says otherwise)
+───────────────────────────────────────────────────────────────
+Main tabs, Home, Deals, Rewards, Scan, Profile, Onboarding
+
+═══════════════════════════════════════════════════════════════

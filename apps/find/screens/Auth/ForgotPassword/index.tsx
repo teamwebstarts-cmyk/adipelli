@@ -1,90 +1,70 @@
-import React, { useState } from "react";
+import { useCallback, useState } from 'react';
+import { Platform, Text, TextInput, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { RootStackParamList } from '@adipeli/shared-types/src/navigation';
+
+import Toast, { ToastType } from '../../../components/Toast';
+import { useFigmaScale } from '../../../hooks/useFigmaScale';
+import { AUTH_CONTENT_LAYOUT, FIGMA_LAYOUT } from '../../../theme/figmaTheme';
+import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
+import { passwordResetService } from '../../../services';
+
+import AuthLayout from '../AuthLayout';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StatusBar,
-  ActivityIndicator,
-  useWindowDimensions,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Toast, { ToastType } from "../../../components/Toast";
-import { passwordResetService } from "../../../services";
-import { styles } from "../styles";
-import { AuthKeyboardAwareScrollView } from "../AuthKeyboardAwareScrollView";
-import {
-  AuthStaticDecoration,
-  MINT_GRADIENT,
-  MINT_GRADIENT_LOCATIONS,
-  PRIMARY_CTA_GRADIENT,
-  PRIMARY_CTA_LOCATIONS,
-  AUTH_FOCUS,
-  AUTH_ICON_MUTED,
-} from "../authTheme";
+  AuthFieldRow,
+  AuthPromptRow,
+  authStyles,
+  PrimaryCta,
+} from '../authFigmaUi';
+import { FORGOT_PASSWORD_ASSETS, FORGOT_PASSWORD_LAYOUT } from '../forgotPasswordAssets';
 
-const ForgotScreen: React.FC = () => {
-  const navigation = useNavigation<any>();
-  const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
+type NavProp = NativeStackNavigationProp<RootStackParamList, 'forget-password'>;
 
-  const [email, setEmail] = useState("");
+const getErrorMessage = (error: any): string => {
+  if (!error) return 'Something went wrong. Please try again.';
+  const responseMessage = error?.response?.data?.message;
+  if (responseMessage) return responseMessage;
+  if (error?.message) return error.message;
+  return 'Something went wrong. Please try again.';
+};
 
-  const [contactFocused, setContactFocused] = useState(false);
+const ForgotScreen = () => {
+  const navigation = useNavigation<NavProp>();
+  const { sx, u } = useFigmaScale();
+  const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-
   const [toast, setToast] = useState<{
     visible: boolean;
     message: string;
     type: ToastType;
-  }>({
-    visible: false,
-    message: "",
-    type: "info",
-  });
+  }>({ visible: false, message: '', type: 'info' });
 
-  const showFeedback = (type: "success" | "error", message: string) => {
-    setToast({
-      visible: true,
-      message,
-      type: type === "success" ? "success" : "error",
-    });
+  const showFeedback = (type: 'success' | 'error', message: string) => {
+    setToast({ visible: true, message, type: type === 'success' ? 'success' : 'error' });
   };
 
-  const hideToast = () => {
-    setToast((prev) => ({ ...prev, visible: false }));
-  };
+  const hideToast = () => setToast((prev) => ({ ...prev, visible: false }));
 
-  const getErrorMessage = (error: any): string => {
-    if (!error) return "Something went wrong. Please try again.";
-    const responseMessage = error?.response?.data?.message;
-    if (responseMessage) return responseMessage;
-    if (error?.message) {
-      if (error.message.includes("404") || error.message.includes("Not Found"))
-        return "Service temporarily unavailable. Please try again in a moment.";
-      if (error.message.includes("Network Error") || error.message.includes("network"))
-        return "No internet connection. Please check your network and try again.";
-      if (error.message.includes("timeout")) return "Request timed out. Please try again.";
-      return error.message;
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    } else {
+      navigation.navigate('sign-in');
     }
-    const status = error?.response?.status;
-    if (status === 404) return "Service temporarily unavailable. Please try again in a moment.";
-    if (status === 400) return "Invalid request. Please check your information and try again.";
-    if (status === 401) return "Session expired. Please try again.";
-    if (status === 403) return "Access denied. Please contact support if this continues.";
-    if (status === 500) return "Server error. Please try again in a moment.";
-    if (status >= 500) return "Server is temporarily unavailable. Please try again later.";
-    return "Something went wrong. Please try again.";
-  };
+  }, [navigation]);
 
   const handleSendCode = async () => {
     const normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail) return showFeedback("error", "Please enter your email address");
+    if (!normalizedEmail) {
+      showFeedback('error', 'Please enter your email address');
+      return;
+    }
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(normalizedEmail)) return showFeedback("error", "Please enter a valid email address");
+    if (!emailRegex.test(normalizedEmail)) {
+      showFeedback('error', 'Please enter a valid email address');
+      return;
+    }
 
     setIsLoading(true);
     try {
@@ -92,135 +72,94 @@ const ForgotScreen: React.FC = () => {
         email: normalizedEmail,
         username: normalizedEmail,
       });
-      showFeedback("success", "Verification code sent to your email");
+      showFeedback('success', 'Verification code sent to your email');
       setTimeout(() => {
-        navigation.navigate("verify-otp", { email: normalizedEmail });
+        navigation.navigate('verify-otp', { email: normalizedEmail });
       }, 500);
     } catch (e: any) {
-      showFeedback("error", getErrorMessage(e));
+      showFeedback('error', getErrorMessage(e));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor="#E8F8F0" />
+    <View style={{ flex: 1 }}>
       <Toast
         visible={toast.visible}
         message={toast.message}
         type={toast.type}
         onHide={hideToast}
-        duration={toast.type === "error" ? 4000 : 3000}
+        duration={toast.type === 'error' ? 4000 : 3000}
       />
-      <View style={styles.flex1}>
-        <AuthKeyboardAwareScrollView>
-          <LinearGradient
-            colors={[...MINT_GRADIENT]}
-            locations={[...MINT_GRADIENT_LOCATIONS]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
+      <AuthLayout
+        title="Forgot Password"
+        subtitle="Enter your email and we will send a reset code."
+        titleStyle={FIGMA_TYPOGRAPHY.forgotPasswordTitle}
+        titleWidth={AUTH_CONTENT_LAYOUT.titleWidth}
+        subtitleMaxWidth={FORGOT_PASSWORD_LAYOUT.subtitleMaxWidth}
+        subtitleStyle={{ ...FIGMA_TYPOGRAPHY.subtitle, opacity: 0.7 }}
+        headerBg={FORGOT_PASSWORD_ASSETS.headerBg}
+        showCardDecorations
+        showBackButton
+        onBack={handleBack}
+        backIconBg={
+          <FORGOT_PASSWORD_ASSETS.iconBackBg
+            width={u(FIGMA_LAYOUT.backButtonSize)}
+            height={u(FIGMA_LAYOUT.backButtonSize)}
+            style={{ position: 'absolute' }}
+          />
+        }
+        backIconArrow={
+          <FORGOT_PASSWORD_ASSETS.iconBackArrow
+            width={u(FIGMA_LAYOUT.backArrowWidth)}
+            height={u(FIGMA_LAYOUT.backArrowHeight)}
+          />
+        }
+      >
+        <Text
+          style={[
+            authStyles.label,
+            { fontSize: u(16), marginBottom: u(FORGOT_PASSWORD_LAYOUT.labelGap) },
+          ]}
+        >
+          Email Address
+        </Text>
+        <AuthFieldRow
+          sx={sx}
+          iconElement={<FORGOT_PASSWORD_ASSETS.iconEmail width={u(22)} height={u(23)} />}
+        >
+          <TextInput
+            value={email}
+            onChangeText={setEmail}
+            placeholder="email"
+            placeholderTextColor="#c7c7c7"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
             style={[
-              styles.gradientFill,
-              {
-                minHeight: windowHeight,
-                paddingTop: Math.max(44, insets.top + 8),
-                paddingBottom: Math.max(12, insets.bottom + 8),
-              },
+              email ? authStyles.inputFilled : authStyles.inputPlaceholder,
+              { fontSize: u(16) },
             ]}
-          >
-            <AuthStaticDecoration />
-            <TouchableOpacity
-              style={[styles.backButtonHeader, { top: Math.max(48, insets.top + 4) }]}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.85}
-            >
-              <Ionicons name="arrow-back" size={22} color={AUTH_FOCUS} />
-            </TouchableOpacity>
+            {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+          />
+        </AuthFieldRow>
 
-            <View style={styles.screenInner}>
-              <View style={styles.headerContent}>
-                <View style={styles.logoCircle}>
-                  <View style={styles.logoInner}>
-                    <Ionicons
-                      name="key"
-                      size={40}
-                      color={AUTH_FOCUS}
-                    />
-                  </View>
-                </View>
-                <Text style={styles.headerTitle}>
-                  Forgot password
-                </Text>
-                <Text style={styles.headerSubtitle}>
-                  Enter your email and we will send a reset code
-                </Text>
-              </View>
+        <PrimaryCta
+          sx={sx}
+          label="Sign in"
+          marginTop={FORGOT_PASSWORD_LAYOUT.primaryCtaMarginTop}
+          onPress={handleSendCode}
+          loading={isLoading}
+        />
 
-              <View style={styles.formContainer}>
-                <View style={styles.formCard}>
-                  <View
-                    style={[
-                      styles.inputWrapper,
-                      contactFocused && styles.inputFocused,
-                      { marginTop: 4 },
-                    ]}
-                  >
-                    <View style={styles.inputIconContainer}>
-                      <Ionicons
-                        name="mail-outline"
-                        size={20}
-                        color={contactFocused ? AUTH_FOCUS : AUTH_ICON_MUTED}
-                      />
-                    </View>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Email"
-                      placeholderTextColor={AUTH_ICON_MUTED}
-                      value={email}
-                      onChangeText={setEmail}
-                      onFocus={() => setContactFocused(true)}
-                      onBlur={() => setContactFocused(false)}
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                    />
-                  </View>
-
-                  <TouchableOpacity
-                    style={[styles.primaryButton, isLoading && styles.buttonDisabled]}
-                    onPress={handleSendCode}
-                    activeOpacity={0.9}
-                    disabled={isLoading}
-                  >
-                    <LinearGradient
-                      colors={[...PRIMARY_CTA_GRADIENT]}
-                      locations={[...PRIMARY_CTA_LOCATIONS]}
-                      start={{ x: 0, y: 0.5 }}
-                      end={{ x: 1, y: 0.5 }}
-                      style={styles.gradientButton}
-                    >
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                      ) : (
-                        <Text style={styles.primaryButtonText}>
-                          Send Code
-                        </Text>
-                      )}
-                    </LinearGradient>
-                  </TouchableOpacity>
-
-                  <View style={styles.footer}>
-                    <Text style={styles.footerText}>Remember your password? </Text>
-                    <TouchableOpacity onPress={() => navigation.navigate("sign-in")}>
-                      <Text style={styles.linkText}>Sign In</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            </View>
-          </LinearGradient>
-        </AuthKeyboardAwareScrollView>
-      </View>
+        <AuthPromptRow
+          sx={sx}
+          prompt="Remember Password?"
+          actionLabel="Sign In"
+          onPress={() => navigation.navigate('sign-in')}
+        />
+      </AuthLayout>
     </View>
   );
 };

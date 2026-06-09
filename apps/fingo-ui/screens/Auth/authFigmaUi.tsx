@@ -17,7 +17,6 @@ import { FIGMA_COLORS, FIGMA_LAYOUT, FIGMA_RADII, FIGMA_SHADOWS } from '../../th
 import { FIGMA_FONT, FIGMA_TYPOGRAPHY } from '../../theme/fonts';
 import { u } from '../../utils/figmaScale';
 import { AUTH_ASSETS } from './authAssets';
-import ButtonShadowSvg from '../../assets/images/auth/sign-in/buttone butto shadow.svg';
 
 /** Figma 101:664 / 101:687 — header decorative pin + glow (428pt frame). */
 export const AUTH_HEADER_DECO = {
@@ -199,25 +198,12 @@ export function PrimaryCta({
   return (
     <View style={{ width: '100%', marginTop: u(marginTop, sx) }}>
       <View style={{ width: '100%', height: u(60, sx) }}>
-        {showGlow ? (
-          <View
-            style={{
-              position: 'absolute',
-              bottom: u(-15, sx),
-              alignSelf: 'center',
-              width: '100%',
-              height: u(45, sx),
-              zIndex: -1,
-            }}
-          >
-            <ButtonShadowSvg width="100%" height="100%" />
-          </View>
-        ) : null}
         <Pressable
           onPress={onPress}
           disabled={loading}
           style={[
             authStyles.primaryButton,
+            showGlow && FIGMA_SHADOWS.primaryButtonGlow,
             {
               height: u(60, sx),
               borderRadius: u(FIGMA_RADII.primaryButton, sx),

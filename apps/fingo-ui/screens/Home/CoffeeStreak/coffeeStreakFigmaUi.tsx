@@ -38,6 +38,7 @@ export function CoffeeStreakHeroCard({
   const L = COFFEE_STREAK_LAYOUT;
   const copy = COFFEE_STREAK_COPY;
   const StorePin = COFFEE_STREAK_ICONS.storePin;
+  const HeroStar = COFFEE_STREAK_ICONS.heroStar;
 
   return (
     <ProductCardShadowShell
@@ -53,7 +54,7 @@ export function CoffeeStreakHeroCard({
       <View
         style={{
           width: u(L.contentWidth),
-          minHeight: u(L.heroCardHeight),
+          height: u(L.heroCardHeight),
           borderRadius: u(L.heroCardRadius),
           borderWidth: 1,
           borderColor: L.heroCardBorderColor,
@@ -67,23 +68,25 @@ export function CoffeeStreakHeroCard({
           style={[StyleSheet.absoluteFillObject, { borderRadius: u(L.heroCardRadius) }]}
         />
 
-        <Image
-          source={COFFEE_STREAK_IMAGES.heroSplash}
+        <View
           style={{
             position: 'absolute',
-            right: 0,
+            left: u(L.heroStarLeft),
             top: 0,
-            width: u(190),
-            height: u(112),
+            width: u(L.heroStarWidth),
+            height: u(L.heroStarHeight),
+            borderTopRightRadius: u(L.heroStarTopRightRadius),
+            overflow: 'hidden',
           }}
-          resizeMode="cover"
-          accessibilityLabel=""
-        />
+        >
+          <HeroStar width={u(L.heroStarWidth)} height={u(L.heroStarHeight)} />
+        </View>
+
         <Image
           source={COFFEE_STREAK_IMAGES.heroCoffee}
           style={{
             position: 'absolute',
-            right: u(L.heroCoffeeRight),
+            left: u(L.heroCoffeeLeft),
             top: u(L.heroCoffeeTop),
             width: u(L.heroCoffeeWidth),
             height: u(L.heroCoffeeHeight),
@@ -92,52 +95,80 @@ export function CoffeeStreakHeroCard({
           accessibilityLabel="Coffee cup"
         />
 
-        <View style={{ paddingHorizontal: u(22), paddingTop: u(30), paddingBottom: u(18) }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.storeRowGap) }}>
-            <StorePin width={u(16)} height={u(16)} />
-            <Text
-              style={{
-                fontFamily: FIGMA_FONT.medium,
-                fontSize: u(L.storeLabelSize),
-                lineHeight: u(L.storeLabelLineHeight),
-                color: '#190800',
-                textTransform: 'capitalize',
-                ...androidFont,
-              }}
-            >
-              {storeName}
-            </Text>
-          </View>
-
+        <View
+          style={{
+            position: 'absolute',
+            left: u(L.heroContentPadLeft),
+            top: u(L.heroStoreTop),
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: u(L.storeRowGap),
+          }}
+        >
+          <StorePin width={u(L.storeIconWidth)} height={u(L.storeIconHeight)} />
           <Text
             style={{
-              fontFamily: FIGMA_FONT.semibold,
-              fontSize: u(L.headlineSize),
-              lineHeight: u(L.headlineLineHeight),
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(L.storeLabelSize),
+              lineHeight: u(L.storeLabelLineHeight),
               color: '#190800',
               textTransform: 'capitalize',
-              marginTop: u(8),
               ...androidFont,
             }}
           >
-            {copy.headline}
+            {storeName}
           </Text>
+        </View>
 
-          <Text
-            style={{
-              fontFamily: FIGMA_FONT.regular,
-              fontSize: u(L.bodySize),
-              lineHeight: u(L.bodyLineHeight),
-              color: '#190800',
-              marginTop: u(8),
-              maxWidth: u(220),
-              ...androidFont,
-            }}
-          >
-            {copy.body}
-          </Text>
+        <Text
+          style={{
+            position: 'absolute',
+            left: u(L.heroContentPadLeft),
+            top: u(L.heroHeadlineTop),
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(L.headlineSize),
+            lineHeight: u(L.headlineLineHeight),
+            color: '#190800',
+            textTransform: 'capitalize',
+            maxWidth: u(240),
+            ...androidFont,
+          }}
+        >
+          {copy.headline}
+        </Text>
 
-          <CoffeeStreakScanButton u={u} onPress={onScanPress} />
+        <Text
+          style={{
+            position: 'absolute',
+            left: u(L.heroContentPadLeft),
+            top: u(L.heroBodyTop),
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(L.bodySize),
+            lineHeight: u(L.bodyLineHeight),
+            color: '#190800',
+            maxWidth: u(220),
+            ...androidFont,
+          }}
+        >
+          {copy.body}
+        </Text>
+
+        <View
+          style={{
+            position: 'absolute',
+            left: u(L.heroScanLeft),
+            top: u(L.heroScanTop),
+          }}
+        >
+          <FyngoScanReceiptBanner
+            u={u}
+            onPress={onScanPress ?? (() => { })}
+            width={L.scanButtonWidth}
+            height={L.scanButtonHeight}
+            borderRadius={L.scanButtonRadius}
+            embedded
+            showShadow={false}
+          />
         </View>
       </View>
     </ProductCardShadowShell>
@@ -336,7 +367,7 @@ export function CoffeeStreakStatsRow({
           u={u}
           value={bestStreak}
           label={copy.statBest}
-          icon={<Trophy width={u(18)} height={u(22)} />}
+          icon={<Trophy width={u(24)} height={u(24)} />}
         />
         <StatColumn
           u={u}
@@ -351,7 +382,7 @@ export function CoffeeStreakStatsRow({
 
 function StreakDayNode({ u, day }: ScaleProps & { day: CoffeeStreakDay }) {
   const L = COFFEE_STREAK_LAYOUT;
-  const Complete = COFFEE_STREAK_ICONS.dayComplete;
+  const DayCoffee = COFFEE_STREAK_ICONS.dayCoffee;
   const TodayRing = COFFEE_STREAK_ICONS.dayTodayRing;
   const Upcoming = COFFEE_STREAK_ICONS.dayUpcoming;
   const Gift = COFFEE_STREAK_ICONS.giftReward;
@@ -359,7 +390,14 @@ function StreakDayNode({ u, day }: ScaleProps & { day: CoffeeStreakDay }) {
   if (day.status === 'today') {
     return (
       <View style={{ alignItems: 'center', width: u(L.todayCircleSize) }}>
-        <View style={{ width: u(L.todayCircleSize), height: u(L.todayCircleSize), alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            width: u(L.todayCircleSize),
+            height: u(L.todayCircleSize),
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <TodayRing width={u(L.todayCircleSize)} height={u(L.todayCircleSize)} />
           <Text
             style={{
@@ -380,8 +418,17 @@ function StreakDayNode({ u, day }: ScaleProps & { day: CoffeeStreakDay }) {
 
   if (day.status === 'complete') {
     return (
-      <View style={{ width: u(L.dayCircleSize), height: u(L.dayCircleSize), alignItems: 'center', justifyContent: 'center' }}>
-        <Complete width={u(L.dayCircleSize)} height={u(L.dayCircleSize)} />
+      <View
+        style={{
+          width: u(L.dayCircleSize),
+          height: u(L.dayCircleSize),
+          borderRadius: u(L.dayCircleSize / 2),
+          backgroundColor: '#fe5200',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <DayCoffee width={u(13)} height={u(19)} />
       </View>
     );
   }
@@ -516,7 +563,14 @@ export function CoffeeStreakJourneyCard({
         ))}
       </View>
 
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: u(8) }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: u(24),
+        }}
+      >
         <LegendItem u={u} label={copy.legendComplete} color="#fe5200" />
         <LegendItem u={u} label={copy.legendToday} color="#f5b800" />
         <LegendItem u={u} label={copy.legendUpcoming} color="#c3c3c3" />

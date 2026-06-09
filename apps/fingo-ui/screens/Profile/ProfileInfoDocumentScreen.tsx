@@ -16,9 +16,9 @@ import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 
 import {
-  PROFILE_INFO_CARD_SHADOW,
   PROFILE_INFO_LAYOUT,
 } from './profileInfoDocumentAssets';
 import type {
@@ -268,18 +268,6 @@ export function ProfileInfoDocumentScreen({ config }: Props) {
           flexGrow: 1,
           paddingBottom: insets.bottom + u(40),
         },
-        card: {
-          width: u(L.contentWidth),
-          alignSelf: 'center',
-          backgroundColor: '#ffffff',
-          borderRadius: u(L.cardRadius),
-          borderWidth: 1,
-          borderColor: L.cardBorderColor,
-          paddingHorizontal: u(L.cardPadX),
-          paddingTop: u(L.cardPadTop),
-          paddingBottom: u(L.cardPadBottom),
-          ...PROFILE_INFO_CARD_SHADOW,
-        },
       }),
     [insets.top, insets.bottom, screenWidth, u],
   );
@@ -315,13 +303,28 @@ export function ProfileInfoDocumentScreen({ config }: Props) {
           <Text style={styles.subtitle}>{config.subtitle}</Text>
         </View>
 
-        <View style={styles.card}>
+        <ProductCardShadowShell
+          u={u}
+          borderRadius={L.cardRadius}
+          style={{
+            width: u(L.contentWidth),
+            alignSelf: 'center',
+          }}
+          contentStyle={{
+            backgroundColor: '#ffffff',
+            borderWidth: 1,
+            borderColor: L.cardBorderColor,
+            paddingHorizontal: u(L.cardPadX),
+            paddingTop: u(L.cardPadTop),
+            paddingBottom: u(L.cardPadBottom),
+          }}
+        >
           <Text style={docStyles.cardTitle}>{config.cardTitle}</Text>
           {bodyNodes}
           {config.lastUpdated ? (
             <Text style={docStyles.lastUpdated}>{config.lastUpdated}</Text>
           ) : null}
-        </View>
+        </ProductCardShadowShell>
       </ScrollView>
     </View>
   );

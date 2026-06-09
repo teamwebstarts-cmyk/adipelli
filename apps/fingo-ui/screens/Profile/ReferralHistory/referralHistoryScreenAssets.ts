@@ -1,3 +1,10 @@
+import IconCompleteChart from '../../../assets/icons/referral-history/icon-complete-chart.svg';
+import IconStepCheckBlue from '../../../assets/icons/referral-history/icon-step-check-blue.svg';
+import IconStepCheckGreen from '../../../assets/icons/referral-history/icon-step-check-green.svg';
+import IconStepCheckYellow from '../../../assets/icons/referral-history/icon-step-check-yellow.svg';
+import IconStepEmpty from '../../../assets/icons/referral-history/icon-step-empty.svg';
+import IconTotalReferral from '../../../assets/icons/referral-history/icon-total-referral.svg';
+
 /** Figma 1009:2260 — Referral History (428×926). */
 export const REFERRAL_HISTORY_LAYOUT = {
   frameWidth: 428,
@@ -16,13 +23,18 @@ export const REFERRAL_HISTORY_LAYOUT = {
   summaryCardBorderColor: '#ffd8c5',
   summaryIconTileSize: 47.709,
   summaryIconTileRadius: 8,
+  summaryTotalIconWidth: 22,
+  summaryTotalIconHeight: 27,
+  summaryCompleteIconSize: 20,
   summaryValueSize: 27,
-  summaryValueLineHeight: 35,
-  summaryLabelSize: 14,
-  summaryLabelLineHeight: 35,
+  summaryValueLineHeight: 28,
+  summaryLabelSize: 12,
+  summaryLabelLineHeight: 14,
+  summaryValueLabelGap: 2,
+  summaryIconTextGap: 8,
   summaryDividerColor: '#ffd8c5',
   listTopGap: 13,
-  cardHeight: 114.355,
+  cardHeight: 114.36,
   cardRadius: 12,
   cardBorderColor: '#ffd8c5',
   cardGap: 10.7,
@@ -38,10 +50,14 @@ export const REFERRAL_HISTORY_LAYOUT = {
   amountLineHeight: 20,
   amountColor: '#04c129',
   rowDividerColor: '#ffd8c5',
+  stepRowPadLeft: 16,
+  stepRowPadTop: 8,
   stepIconSize: 15,
+  stepIconLabelGap: 4,
   stepLabelSize: 12,
   stepLabelLineHeight: 20,
   stepLabelColor: '#020202',
+  stepGroupGap: 8,
   progressLineWidth: 47.262,
   progressLineHeight: 1,
   progressLineGreen: '#04c129',
@@ -55,17 +71,18 @@ export const REFERRAL_HISTORY_LAYOUT = {
 
 export const REFERRAL_HISTORY_IMAGES = {
   avatar: require('../../../assets/images/referral-history/avatar.png'),
-  totalReferralIcon: require('../../../assets/icons/referral-history/icon-total-referral-inner.png'),
-  completeChartIcon: require('../../../assets/icons/referral-history/icon-complete-chart.png'),
-  checkGreen: require('../../../assets/icons/referral-history/icon-check-green.png'),
-  checkOrange: require('../../../assets/icons/referral-history/icon-check-orange.png'),
-  checkBlue: require('../../../assets/icons/referral-history/icon-check-blue.png'),
-  stepEmpty: require('../../../assets/icons/referral-history/icon-step-empty.png'),
+} as const;
+
+export const REFERRAL_HISTORY_ICONS = {
+  totalReferral: IconTotalReferral,
+  completeChart: IconCompleteChart,
+  stepCheckGreen: IconStepCheckGreen,
+  stepCheckBlue: IconStepCheckBlue,
+  stepCheckYellow: IconStepCheckYellow,
+  stepEmpty: IconStepEmpty,
 } as const;
 
 export type ReferralHistoryStatus = 'completed' | 'pending' | 'in_progress';
-
-export type ReferralHistorySignedUpVariant = 'green' | 'orange' | 'blue';
 
 export type ReferralHistoryItem = {
   id: string;
@@ -73,7 +90,6 @@ export type ReferralHistoryItem = {
   timeAgo: string;
   amount?: string;
   status: ReferralHistoryStatus;
-  signedUpVariant: ReferralHistorySignedUpVariant;
   firstScanComplete: boolean;
   progressLineGreen: boolean;
 };
@@ -118,7 +134,6 @@ export const REFERRAL_HISTORY_MOCK = {
       timeAgo: '2 days ago',
       amount: '+$5.00',
       status: 'completed',
-      signedUpVariant: 'green',
       firstScanComplete: true,
       progressLineGreen: true,
     },
@@ -127,7 +142,6 @@ export const REFERRAL_HISTORY_MOCK = {
       name: 'James Wilson',
       timeAgo: '2 days ago',
       status: 'in_progress',
-      signedUpVariant: 'blue',
       firstScanComplete: false,
       progressLineGreen: false,
     },
@@ -136,7 +150,6 @@ export const REFERRAL_HISTORY_MOCK = {
       name: 'Henry Collins',
       timeAgo: '2 days ago',
       status: 'pending',
-      signedUpVariant: 'orange',
       firstScanComplete: false,
       progressLineGreen: true,
     },
@@ -146,7 +159,6 @@ export const REFERRAL_HISTORY_MOCK = {
       timeAgo: '2 days ago',
       amount: '+$5.00',
       status: 'completed',
-      signedUpVariant: 'green',
       firstScanComplete: true,
       progressLineGreen: true,
     },
@@ -156,7 +168,6 @@ export const REFERRAL_HISTORY_MOCK = {
       timeAgo: '2 days ago',
       amount: '+$5.00',
       status: 'completed',
-      signedUpVariant: 'green',
       firstScanComplete: true,
       progressLineGreen: true,
     },

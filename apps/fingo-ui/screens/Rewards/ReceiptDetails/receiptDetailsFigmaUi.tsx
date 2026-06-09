@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -8,12 +9,12 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {
   RECEIPT_DETAILS_ICONS,
   RECEIPT_DETAILS_LAYOUT as L,
-  RECEIPT_DETAILS_SHADOW,
   type ReceiptDetailData,
   type ReceiptLineItem,
   type ReceiptSummaryRow,
@@ -21,31 +22,36 @@ import {
 
 type ScaleProps = { u: (n: number) => number };
 
-function RewardsShadowCard({
+function ReceiptDetailCardShell({
   u,
   children,
   height,
   style,
+  contentStyle,
 }: ScaleProps & {
   children: React.ReactNode;
   height?: number;
   style?: object;
+  contentStyle?: object;
 }) {
   return (
-    <View
-      style={[
-        styles.shadowCard,
-        RECEIPT_DETAILS_SHADOW,
+    <ProductCardShadowShell
+      u={u}
+      borderRadius={L.cardRadius}
+      shadowBackgroundColor="#fefefe"
+      style={[{ width: u(L.paymentCardWidth), alignSelf: 'center' as const }, style]}
+      contentStyle={[
         {
-          borderRadius: u(L.cardRadius),
+          backgroundColor: '#fefefe',
+          borderWidth: 1,
           borderColor: L.cardBorderColor,
           minHeight: height ? u(height) : undefined,
         },
-        style,
+        contentStyle,
       ]}
     >
       {children}
-    </View>
+    </ProductCardShadowShell>
   );
 }
 
@@ -58,7 +64,7 @@ export function ReceiptDetailsSuccessBlock({
 
   return (
     <View style={[styles.successBlock, { marginTop: u(12) }]}>
-      <SuccessIcon width={u(70)} height={u(70)} />
+      <SuccessIcon width={u(L.successIconSize)} height={u(L.successIconSize)} />
       <Text
         style={[
           styles.successTitle,
@@ -72,6 +78,7 @@ export function ReceiptDetailsSuccessBlock({
           styles.successSubtitle,
           { fontSize: u(L.successSubtitleSize), lineHeight: u(20), marginTop: u(4) },
         ]}
+        numberOfLines={1}
       >
         {subtitle}
       </Text>
@@ -86,84 +93,117 @@ export function ReceiptDetailsPaymentCard({
   transactionId,
 }: ScaleProps & Pick<ReceiptDetailData, 'amountPaid' | 'paidAt' | 'transactionId'>) {
   const PaidClockIcon = RECEIPT_DETAILS_ICONS.paidClock;
+  const DecorStarIcon = RECEIPT_DETAILS_ICONS.paymentCardStar;
 
   return (
-    <View style={[styles.paymentWrap, { marginTop: u(14) }]}>
+    <View style={[styles.paymentWrap, { marginTop: u(14), marginBottom: u(10) }]}>
       <LinearGradient
         colors={[L.paymentGradientStart, L.paymentGradientEnd]}
-        start={{ x: 0.15, y: 0 }}
-        end={{ x: 0.85, y: 1 }}
+        start={{ x: 0.12, y: 0 }}
+        end={{ x: 0.88, y: 1 }}
         style={[
           styles.paymentCard,
           {
             width: u(L.paymentCardWidth),
-            minHeight: u(L.paymentCardHeight),
+            height: u(L.paymentCardHeight),
             borderRadius: u(L.paymentCardRadius),
             borderColor: L.paymentCardBorderColor,
-            paddingHorizontal: u(24),
-            paddingTop: u(22),
-            paddingBottom: u(18),
+            paddingLeft: u(L.paymentCardPadLeft),
+            paddingRight: u(L.paymentCardPadLeft),
+            paddingTop: u(L.paymentCardPadTop),
+            paddingBottom: u(L.paymentCardPadBottom),
           },
         ]}
       >
-        <View style={styles.paymentTopRow}>
-          <View style={{ flex: 1 }}>
+        <View
+          pointerEvents="none"
+          style={[
+            styles.paymentDecorStar,
+            {
+              width: u(L.paymentDecorStarWidth),
+              height: u(L.paymentDecorStarHeight),
+              borderTopRightRadius: u(L.paymentDecorStarTopRightRadius),
+            },
+          ]}
+        >
+          <DecorStarIcon
+            width={u(L.paymentDecorStarWidth)}
+            height={u(L.paymentDecorStarHeight)}
+          />
+        </View>
+
+        <View style={styles.paymentCardBody}>
+          <View>
             <Text
               style={[
                 styles.amountLabel,
                 {
                   fontSize: u(L.amountLabelSize),
+                  lineHeight: u(16),
                   letterSpacing: u(L.amountLabelTracking),
                 },
               ]}
             >
               Amount Paid
             </Text>
+
             <Text
               style={[
                 styles.amountValue,
-                { fontSize: u(L.amountValueSize), lineHeight: u(35), marginTop: u(6) },
+                { fontSize: u(L.amountValueSize), lineHeight: u(35), marginTop: u(2) },
               ]}
             >
               {amountPaid}
             </Text>
           </View>
 
-          <View
-            style={[
-              styles.paidPill,
-              {
-                width: u(L.paidPillWidth),
-                height: u(L.paidPillHeight),
-                borderRadius: u(L.paidPillRadius),
-                paddingHorizontal: u(10),
-              },
-            ]}
-          >
-            <PaidClockIcon width={u(14)} height={u(14)} />
-            <Text style={[styles.paidPillText, { fontSize: u(14), marginLeft: u(6) }]}>
-              Paid
-            </Text>
+          <View style={styles.paymentFooterRow}>
+            <View style={styles.paymentFooterCol}>
+              <Text style={[styles.metaLabel, { fontSize: u(L.metaLabelSize), lineHeight: u(20) }]}>
+                Date
+              </Text>
+              <Text
+                style={[
+                  styles.metaValueDate,
+                  { fontSize: u(L.metaValueSize), lineHeight: u(18), marginTop: u(2) },
+                ]}
+              >
+                {paidAt}
+              </Text>
+            </View>
+
+            <View style={[styles.paymentFooterCol, styles.paymentFooterColRight]}>
+              <Text style={[styles.metaLabel, { fontSize: u(L.metaLabelSize), lineHeight: u(20) }]}>
+                Transaction ID
+              </Text>
+              <Text
+                style={[
+                  styles.metaValueTxn,
+                  { fontSize: u(L.txnValueSize), lineHeight: u(18), marginTop: u(2) },
+                ]}
+              >
+                {transactionId}
+              </Text>
+            </View>
           </View>
         </View>
 
-        <View style={[styles.paymentFooterRow, { marginTop: u(22) }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.metaLabel, { fontSize: u(16), lineHeight: u(24) }]}>
-              Date
-            </Text>
-            <Text style={[styles.metaValue, { fontSize: u(16), lineHeight: u(24), marginTop: u(2) }]}>
-              {paidAt}
-            </Text>
-          </View>
-          <View style={{ flex: 1, alignItems: 'flex-end' }}>
-            <Text style={[styles.metaLabel, { fontSize: u(16), lineHeight: u(24) }]}>
-              Transaction ID
-            </Text>
-            <Text style={[styles.metaValue, { fontSize: u(16), lineHeight: u(24), marginTop: u(2) }]}>
-              {transactionId}
-            </Text>
-          </View>
+        <View
+          style={[
+            styles.paidPill,
+            {
+              width: u(L.paidPillWidth),
+              height: u(L.paidPillHeight),
+              borderRadius: u(L.paidPillRadius),
+              top: u(L.paidPillTop),
+              right: u(L.paidPillRight),
+            },
+          ]}
+        >
+          <PaidClockIcon width={u(14)} height={u(14)} />
+          <Text style={[styles.paidPillText, { fontSize: u(14), marginLeft: u(6) }]}>
+            Paid
+          </Text>
         </View>
       </LinearGradient>
     </View>
@@ -183,14 +223,15 @@ export function ReceiptDetailsStoreCard({
     ReceiptDetailData,
     'storeName' | 'storeAddress' | 'storeImage' | 'storeRating' | 'storeDistance' | 'storeCategory'
   >) {
-  const LocationIcon = RECEIPT_DETAILS_ICONS.locationPin;
+  const LocationIcon = RECEIPT_DETAILS_ICONS.locationPinYellow;
   const StarIcon = RECEIPT_DETAILS_ICONS.star;
+  const DotIcon = RECEIPT_DETAILS_ICONS.dotSeparator;
 
   return (
-    <RewardsShadowCard
+    <ReceiptDetailCardShell
       u={u}
       height={L.storeCardHeight}
-      style={{ marginTop: u(14), width: u(L.paymentCardWidth), alignSelf: 'center' }}
+      style={{ marginTop: u(14) }}
     >
       <View
         style={[
@@ -215,7 +256,7 @@ export function ReceiptDetailsStoreCard({
           accessibilityLabel={storeName}
         />
 
-        <View style={[styles.storeContent, { marginLeft: u(10), flex: 1 }]}>
+        <View style={[styles.storeContent, { marginLeft: u(10), flex: 1, minWidth: 0 }]}>
           <Text
             style={[styles.storeName, { fontSize: u(16), lineHeight: u(20) }]}
             numberOfLines={1}
@@ -224,7 +265,7 @@ export function ReceiptDetailsStoreCard({
           </Text>
 
           <View style={[styles.storeAddressRow, { marginTop: u(6) }]}>
-            <LocationIcon width={u(12)} height={u(12)} />
+            <LocationIcon width={u(10)} height={u(13)} />
             <Text
               style={[styles.storeAddress, { fontSize: u(12), lineHeight: u(16), marginLeft: u(6) }]}
               numberOfLines={1}
@@ -234,18 +275,14 @@ export function ReceiptDetailsStoreCard({
           </View>
 
           <View style={[styles.storeMetaRow, { marginTop: u(6) }]}>
-            <StarIcon width={u(12)} height={u(12)} />
+            <StarIcon width={u(10)} height={u(10)} />
             <Text style={[styles.storeMetaText, { fontSize: u(12), marginLeft: u(4) }]}>
               {storeRating}
             </Text>
-            <View
-              style={{
-                width: u(4.317),
-                height: u(4.317),
-                borderRadius: u(2.1585),
-                backgroundColor: '#fe5200',
-                marginHorizontal: u(8),
-              }}
+            <DotIcon
+              width={u(4.317)}
+              height={u(4.317)}
+              style={{ marginHorizontal: u(6) }}
             />
             <Text style={[styles.storeMetaText, { fontSize: u(12) }]}>{storeDistance}</Text>
           </View>
@@ -265,7 +302,7 @@ export function ReceiptDetailsStoreCard({
           <Text style={[styles.categoryPillText, { fontSize: u(14) }]}>{storeCategory}</Text>
         </View>
       </View>
-    </RewardsShadowCard>
+    </ReceiptDetailCardShell>
   );
 }
 
@@ -296,10 +333,10 @@ export function ReceiptDetailsLineItemCard({
   item,
 }: ScaleProps & { item: ReceiptLineItem }) {
   return (
-    <RewardsShadowCard
+    <ReceiptDetailCardShell
       u={u}
       height={L.lineItemCardHeight}
-      style={{ width: u(L.paymentCardWidth), alignSelf: 'center', marginBottom: u(10) }}
+      style={{ marginBottom: u(10) }}
     >
       <View
         style={[
@@ -323,7 +360,7 @@ export function ReceiptDetailsLineItemCard({
           </Text>
         </View>
       </View>
-    </RewardsShadowCard>
+    </ReceiptDetailCardShell>
   );
 }
 
@@ -355,15 +392,7 @@ export function ReceiptDetailsSummaryCard({
   const DividerIcon = RECEIPT_DETAILS_ICONS.summaryDivider;
 
   return (
-    <RewardsShadowCard
-      u={u}
-      style={{
-        width: u(L.paymentCardWidth),
-        alignSelf: 'center',
-        marginTop: u(10),
-        overflow: 'hidden',
-      }}
-    >
+    <ReceiptDetailCardShell u={u} style={{ marginTop: u(10) }}>
       <View style={{ paddingHorizontal: u(16), paddingTop: u(18), paddingBottom: u(12) }}>
         {summaryRows.map((row) => (
           <View key={row.label} style={[styles.summaryRow, { marginBottom: u(10) }]}>
@@ -402,7 +431,7 @@ export function ReceiptDetailsSummaryCard({
           {cashbackMessage}
         </Text>
       </View>
-    </RewardsShadowCard>
+    </ReceiptDetailCardShell>
   );
 }
 
@@ -412,18 +441,23 @@ function ReceiptActionButton({
   onPress,
   variant,
   icon: Icon,
+  iconWidth,
+  iconHeight,
   width,
 }: ScaleProps & {
   label: string;
   onPress?: () => void;
   variant: 'primary' | 'neutral' | 'danger';
   icon: React.ComponentType<{ width?: number; height?: number }>;
+  iconWidth: number;
+  iconHeight: number;
   width: number;
 }) {
   const borderColor =
     variant === 'primary' ? '#fe5200' : variant === 'danger' ? '#f53636' : '#6c6c6c';
   const textColor =
     variant === 'primary' ? '#fe5200' : variant === 'danger' ? '#f53636' : '#999999';
+  const textFamily = variant === 'neutral' ? FIGMA_FONT.medium : FIGMA_FONT.semibold;
 
   return (
     <Pressable
@@ -440,11 +474,12 @@ function ReceiptActionButton({
         },
       ]}
     >
-      <Icon width={u(18)} height={u(18)} />
+      <Icon width={u(iconWidth)} height={u(iconHeight)} />
       <Text
         style={[
           styles.actionButtonText,
           {
+            fontFamily: textFamily,
             fontSize: u(16),
             lineHeight: u(23),
             color: textColor,
@@ -479,6 +514,8 @@ export function ReceiptDetailsActions({
         label="Download PDF"
         variant="primary"
         icon={DownloadIcon}
+        iconWidth={L.downloadIconWidth}
+        iconHeight={L.downloadIconHeight}
         width={L.paymentCardWidth}
         onPress={onDownload}
       />
@@ -488,6 +525,8 @@ export function ReceiptDetailsActions({
           label="Share Receipt"
           variant="neutral"
           icon={ShareIcon}
+          iconWidth={L.shareIconWidth}
+          iconHeight={L.shareIconHeight}
           width={L.actionButtonHalfWidth}
           onPress={onShare}
         />
@@ -496,6 +535,8 @@ export function ReceiptDetailsActions({
           label="Report Issue"
           variant="danger"
           icon={ReportIcon}
+          iconWidth={L.reportIconWidth}
+          iconHeight={L.reportIconHeight}
           width={L.actionButtonHalfWidth}
           onPress={onReport}
         />
@@ -505,11 +546,6 @@ export function ReceiptDetailsActions({
 }
 
 const styles = StyleSheet.create({
-  shadowCard: {
-    backgroundColor: '#fefefe',
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
   successBlock: {
     alignItems: 'center',
     alignSelf: 'center',
@@ -524,7 +560,8 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.regular,
     color: '#191818',
     textAlign: 'center',
-    paddingHorizontal: 24,
+    paddingHorizontal: 16,
+    maxWidth: 320,
   },
   paymentWrap: {
     alignSelf: 'center',
@@ -532,11 +569,18 @@ const styles = StyleSheet.create({
   paymentCard: {
     borderWidth: 1,
     overflow: 'hidden',
+    position: 'relative',
   },
-  paymentTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+  paymentCardBody: {
+    flex: 1,
     justifyContent: 'space-between',
+  },
+  paymentDecorStar: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    overflow: 'hidden',
+    opacity: 0.4,
   },
   amountLabel: {
     fontFamily: FIGMA_FONT.medium,
@@ -546,9 +590,9 @@ const styles = StyleSheet.create({
   amountValue: {
     fontFamily: FIGMA_FONT.semibold,
     color: '#000000',
-    textTransform: 'capitalize',
   },
   paidPill: {
+    position: 'absolute',
     backgroundColor: '#fe5200',
     flexDirection: 'row',
     alignItems: 'center',
@@ -562,15 +606,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
+    gap: 12,
+  },
+  paymentFooterCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  paymentFooterColRight: {
+    alignItems: 'flex-end',
   },
   metaLabel: {
     fontFamily: FIGMA_FONT.regular,
     color: '#020202',
     opacity: 0.7,
   },
-  metaValue: {
+  metaValueDate: {
     fontFamily: FIGMA_FONT.semibold,
     color: '#000000',
+  },
+  metaValueTxn: {
+    fontFamily: FIGMA_FONT.semibold,
+    color: '#000000',
+    textAlign: 'right',
   },
   storeCardInner: {
     flexDirection: 'row',
@@ -601,6 +658,7 @@ const styles = StyleSheet.create({
   storeMetaText: {
     fontFamily: FIGMA_FONT.medium,
     color: '#999999',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
   },
   categoryPill: {
     backgroundColor: 'rgba(254,82,0,0.2)',
@@ -693,7 +751,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   actionButtonText: {
-    fontFamily: FIGMA_FONT.semibold,
     textTransform: 'uppercase',
   },
   actionRow: {

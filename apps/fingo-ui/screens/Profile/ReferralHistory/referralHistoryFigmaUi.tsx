@@ -12,26 +12,22 @@ import { FIGMA_FONT } from '@/theme/fonts';
 
 import {
   REFERRAL_HISTORY_COPY,
+  REFERRAL_HISTORY_ICONS,
   REFERRAL_HISTORY_IMAGES,
   REFERRAL_HISTORY_LAYOUT,
   REFERRAL_HISTORY_STATUS_STYLES,
   type ReferralHistoryItem,
-  type ReferralHistorySignedUpVariant,
   type ReferralHistoryStatus,
 } from './referralHistoryScreenAssets';
 
 type ScaleProps = { u: (n: number) => number };
 
+type SvgIcon = React.ComponentType<{ width?: number; height?: number }>;
+
 const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : {};
 
 const CARD_GRADIENT = ['#ffffff', '#fffdfb'] as const;
 const SUMMARY_GRADIENT = ['#ffffff', '#ffe6d5'] as const;
-
-function signedUpCheckSource(variant: ReferralHistorySignedUpVariant) {
-  if (variant === 'orange') return REFERRAL_HISTORY_IMAGES.checkOrange;
-  if (variant === 'blue') return REFERRAL_HISTORY_IMAGES.checkBlue;
-  return REFERRAL_HISTORY_IMAGES.checkGreen;
-}
 
 function statusLabel(status: ReferralHistoryStatus) {
   const copy = REFERRAL_HISTORY_COPY;
@@ -40,39 +36,102 @@ function statusLabel(status: ReferralHistoryStatus) {
   return copy.statusCompleted;
 }
 
-function ReferralStepIcon({
+function signedUpStepIcon(status: ReferralHistoryStatus): SvgIcon {
+  if (status === 'in_progress') return REFERRAL_HISTORY_ICONS.stepCheckBlue;
+  if (status === 'pending') return REFERRAL_HISTORY_ICONS.stepCheckYellow;
+  return REFERRAL_HISTORY_ICONS.stepCheckGreen;
+}
+
+function firstScanStepIcon(item: ReferralHistoryItem): SvgIcon {
+  if (item.firstScanComplete) return REFERRAL_HISTORY_ICONS.stepCheckGreen;
+  return REFERRAL_HISTORY_ICONS.stepEmpty;
+}
+
+function SummaryMetricColumn({
   u,
-  source,
-}: ScaleProps & { source: number }) {
+  Icon,
+  iconWidth,
+  iconHeight,
+  tileBg,
+  tileBorder,
+  value,
+  label,
+}: ScaleProps & {
+  Icon: SvgIcon;
+  iconWidth: number;
+  iconHeight: number;
+  tileBg: string;
+  tileBorder: string;
+  value: string | number;
+  label: string;
+}) {
   const L = REFERRAL_HISTORY_LAYOUT;
+
   return (
-    <Image
-      source={source}
-      style={{ width: u(L.stepIconSize), height: u(L.stepIconSize) }}
-      resizeMode="contain"
-      accessibilityLabel=""
-    />
+    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: u(L.summaryIconTileSize),
+          height: u(L.summaryIconTileSize),
+          borderRadius: u(L.summaryIconTileRadius),
+          backgroundColor: tileBg,
+          borderWidth: 1,
+          borderColor: tileBorder,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon width={u(iconWidth)} height={u(iconHeight)} />
+      </View>
+      <View style={{ marginLeft: u(L.summaryIconTextGap) }}>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(L.summaryValueSize),
+            lineHeight: u(L.summaryValueLineHeight),
+            color: '#191818',
+            letterSpacing: u(0.27),
+            textTransform: 'uppercase',
+            ...androidFont,
+          }}
+        >
+          {value}
+        </Text>
+        <Text
+          style={{
+            marginTop: u(L.summaryValueLabelGap),
+            fontFamily: FIGMA_FONT.medium,
+            fontSize: u(L.summaryLabelSize),
+            lineHeight: u(L.summaryLabelLineHeight),
+            color: '#0a0a0a',
+            textTransform: 'uppercase',
+            ...androidFont,
+          }}
+        >
+          {label}
+        </Text>
+      </View>
+    </View>
   );
 }
 
-function ReferralHistoryStepColumn({
+function ReferralHistoryStepGroup({
   u,
   label,
-  iconSource,
-}: ScaleProps & { label: string; iconSource: number }) {
+  Icon,
+}: ScaleProps & { label: string; Icon: SvgIcon }) {
   const L = REFERRAL_HISTORY_LAYOUT;
+
   return (
-    <View style={{ alignItems: 'center', width: u(72) }}>
-      <ReferralStepIcon u={u} source={iconSource} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.stepIconLabelGap) }}>
+      <Icon width={u(L.stepIconSize)} height={u(L.stepIconSize)} />
       <Text
         style={{
-          marginTop: u(4),
           fontFamily: FIGMA_FONT.regular,
           fontSize: u(L.stepLabelSize),
           lineHeight: u(L.stepLabelLineHeight),
           color: L.stepLabelColor,
           opacity: 0.7,
-          textAlign: 'center',
           ...androidFont,
         }}
       >
@@ -121,106 +180,27 @@ export function ReferralHistorySummaryCard({
         }}
       />
 
-      <View style={{ flex: 1, flexDirection: 'row' }}>
-        <View style={{ flex: 1, paddingLeft: u(38.12 - L.contentPadX), justifyContent: 'center' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(8) }}>
-            <View
-              style={{
-                width: u(L.summaryIconTileSize),
-                height: u(L.summaryIconTileSize),
-                borderRadius: u(L.summaryIconTileRadius),
-                backgroundColor: '#ffefe8',
-                borderWidth: 1,
-                borderColor: '#ffdece',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Image
-                source={REFERRAL_HISTORY_IMAGES.totalReferralIcon}
-                style={{ width: u(21.945), height: u(24.415) }}
-                resizeMode="contain"
-              />
-            </View>
-            <View>
-              <Text
-                style={{
-                  fontFamily: FIGMA_FONT.semibold,
-                  fontSize: u(L.summaryValueSize),
-                  lineHeight: u(L.summaryValueLineHeight),
-                  color: '#191818',
-                  letterSpacing: u(0.27),
-                  textTransform: 'uppercase',
-                  ...androidFont,
-                }}
-              >
-                {totalReferrals}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: FIGMA_FONT.medium,
-                  fontSize: u(L.summaryLabelSize),
-                  lineHeight: u(L.summaryLabelLineHeight),
-                  color: '#0a0a0a',
-                  textTransform: 'uppercase',
-                  ...androidFont,
-                }}
-              >
-                {copy.totalReferralLabel}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={{ flex: 1, paddingLeft: u(16), justifyContent: 'center' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(8) }}>
-            <View
-              style={{
-                width: u(L.summaryIconTileSize),
-                height: u(L.summaryIconTileSize),
-                borderRadius: u(L.summaryIconTileRadius),
-                backgroundColor: '#dbffe2',
-                borderWidth: 1,
-                borderColor: '#baf4c6',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Image
-                source={REFERRAL_HISTORY_IMAGES.completeChartIcon}
-                style={{ width: u(19.292), height: u(19.292) }}
-                resizeMode="contain"
-              />
-            </View>
-            <View>
-              <Text
-                style={{
-                  fontFamily: FIGMA_FONT.semibold,
-                  fontSize: u(L.summaryValueSize),
-                  lineHeight: u(L.summaryValueLineHeight),
-                  color: '#191818',
-                  letterSpacing: u(0.27),
-                  textTransform: 'uppercase',
-                  ...androidFont,
-                }}
-              >
-                {completeCount}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: FIGMA_FONT.medium,
-                  fontSize: u(L.summaryLabelSize),
-                  lineHeight: u(L.summaryLabelLineHeight),
-                  color: '#0a0a0a',
-                  textTransform: 'uppercase',
-                  ...androidFont,
-                }}
-              >
-                {copy.completeLabel}
-              </Text>
-            </View>
-          </View>
-        </View>
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+        <SummaryMetricColumn
+          u={u}
+          Icon={REFERRAL_HISTORY_ICONS.totalReferral}
+          iconWidth={L.summaryTotalIconWidth}
+          iconHeight={L.summaryTotalIconHeight}
+          tileBg="#ffefe8"
+          tileBorder="#ffdece"
+          value={totalReferrals}
+          label={copy.totalReferralLabel}
+        />
+        <SummaryMetricColumn
+          u={u}
+          Icon={REFERRAL_HISTORY_ICONS.completeChart}
+          iconWidth={L.summaryCompleteIconSize}
+          iconHeight={L.summaryCompleteIconSize}
+          tileBg="#dbffe2"
+          tileBorder="#baf4c6"
+          value={completeCount}
+          label={copy.completeLabel}
+        />
       </View>
     </View>
   );
@@ -233,9 +213,8 @@ export function ReferralHistoryItemCard({
   const L = REFERRAL_HISTORY_LAYOUT;
   const copy = REFERRAL_HISTORY_COPY;
   const statusStyle = REFERRAL_HISTORY_STATUS_STYLES[item.status];
-  const scanIcon = item.firstScanComplete
-    ? REFERRAL_HISTORY_IMAGES.checkGreen
-    : REFERRAL_HISTORY_IMAGES.stepEmpty;
+  const SignedUpIcon = signedUpStepIcon(item.status);
+  const FirstScanIcon = firstScanStepIcon(item);
 
   return (
     <View
@@ -263,7 +242,7 @@ export function ReferralHistoryItemCard({
           alignItems: 'center',
           paddingHorizontal: u(14),
           paddingTop: u(14),
-          paddingBottom: u(12),
+          paddingBottom: u(10),
         }}
       >
         <View
@@ -340,21 +319,18 @@ export function ReferralHistoryItemCard({
         style={{
           flex: 1,
           flexDirection: 'row',
-          alignItems: 'flex-start',
-          paddingHorizontal: u(14),
-          paddingTop: u(10),
-          paddingBottom: u(12),
+          alignItems: 'center',
+          paddingLeft: u(L.stepRowPadLeft),
+          paddingRight: u(14),
+          paddingTop: u(L.stepRowPadTop),
+          paddingBottom: u(10),
         }}
       >
-        <ReferralHistoryStepColumn
-          u={u}
-          label={copy.stepSignedUp}
-          iconSource={signedUpCheckSource(item.signedUpVariant)}
-        />
+        <ReferralHistoryStepGroup u={u} label={copy.stepSignedUp} Icon={SignedUpIcon} />
 
         <View
           style={{
-            marginTop: u(7),
+            marginHorizontal: u(L.stepGroupGap),
             width: u(L.progressLineWidth),
             height: u(L.progressLineHeight),
             borderRadius: u(100),
@@ -362,13 +338,12 @@ export function ReferralHistoryItemCard({
           }}
         />
 
-        <ReferralHistoryStepColumn u={u} label={copy.stepFirstScan} iconSource={scanIcon} />
+        <ReferralHistoryStepGroup u={u} label={copy.stepFirstScan} Icon={FirstScanIcon} />
 
         <View style={{ flex: 1 }} />
 
         <View
           style={{
-            marginTop: u(2),
             width: u(L.statusBadgeWidth),
             height: u(L.statusBadgeHeight),
             borderRadius: u(L.statusBadgeRadius),

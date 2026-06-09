@@ -11,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 import { FyngoScanReceiptBanner } from '@/components/scan-receipt-banner/FyngoScanReceiptBanner';
+import { SCAN_RECEIPT_BANNER_COFFEE_STREAK_SPACING } from '@/components/scan-receipt-banner/scanReceiptBannerAssets';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {
@@ -90,6 +91,7 @@ export function CoffeeStreakHeroCard({
             top: u(L.heroCoffeeTop),
             width: u(L.heroCoffeeWidth),
             height: u(L.heroCoffeeHeight),
+            zIndex: 1,
           }}
           resizeMode="contain"
           accessibilityLabel="Coffee cup"
@@ -103,9 +105,12 @@ export function CoffeeStreakHeroCard({
             flexDirection: 'row',
             alignItems: 'center',
             gap: u(L.storeRowGap),
+            zIndex: 3,
           }}
         >
-          <StorePin width={u(L.storeIconWidth)} height={u(L.storeIconHeight)} />
+          <View style={{ width: u(L.storeIconWidth), height: u(L.storeIconHeight) }}>
+            <StorePin width={u(L.storeIconWidth)} height={u(L.storeIconHeight)} />
+          </View>
           <Text
             style={{
               fontFamily: FIGMA_FONT.medium,
@@ -125,6 +130,7 @@ export function CoffeeStreakHeroCard({
             position: 'absolute',
             left: u(L.heroContentPadLeft),
             top: u(L.heroHeadlineTop),
+            zIndex: 3,
             fontFamily: FIGMA_FONT.semibold,
             fontSize: u(L.headlineSize),
             lineHeight: u(L.headlineLineHeight),
@@ -142,6 +148,7 @@ export function CoffeeStreakHeroCard({
             position: 'absolute',
             left: u(L.heroContentPadLeft),
             top: u(L.heroBodyTop),
+            zIndex: 3,
             fontFamily: FIGMA_FONT.regular,
             fontSize: u(L.bodySize),
             lineHeight: u(L.bodyLineHeight),
@@ -158,6 +165,7 @@ export function CoffeeStreakHeroCard({
             position: 'absolute',
             left: u(L.heroScanLeft),
             top: u(L.heroScanTop),
+            zIndex: 3,
           }}
         >
           <FyngoScanReceiptBanner
@@ -601,8 +609,8 @@ function HistoryActivityIcon({ u, type }: ScaleProps & { type: CoffeeStreakHisto
   return (
     <View style={{ width: iconSize, height: iconSize, alignItems: 'center', justifyContent: 'center' }}>
       <SuccessCircle width={iconSize} height={iconSize} />
-      <View style={{ position: 'absolute' }}>
-        <SuccessCoffee width={u(18)} height={u(18)} />
+      <View style={{ position: 'absolute', alignItems: 'center', justifyContent: 'center' }}>
+        <SuccessCoffee width={u(L.historyCoffeeIconWidth)} height={u(L.historyCoffeeIconHeight)} />
       </View>
     </View>
   );

@@ -8,6 +8,7 @@ import {
   SCAN_RECEIPT_BANNER_IMAGES,
   SCAN_RECEIPT_BANNER_LAYOUT,
   SCAN_RECEIPT_BANNER_SHADOW,
+  type ScanReceiptBannerSpacingOverrides,
 } from './scanReceiptBannerAssets';
 
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
   /** Hide drop shadow (embedded hero card). */
   showShadow?: boolean;
   borderRadius?: number;
+  spacingOverrides?: ScanReceiptBannerSpacingOverrides;
 };
 
 export function FyngoScanReceiptBanner({
@@ -33,10 +35,16 @@ export function FyngoScanReceiptBanner({
   embedded = false,
   showShadow = !embedded,
   borderRadius = SCAN_RECEIPT_BANNER_LAYOUT.radius,
+  spacingOverrides,
 }: Props) {
   const L = SCAN_RECEIPT_BANNER_LAYOUT;
   const ScanIcon = SCAN_RECEIPT_BANNER_ICONS.scanReceipt;
   const scale = height / L.height;
+  const gapScale = spacingOverrides?.gapScale ?? scale;
+  const titleDividerGap = spacingOverrides?.titleDividerGap ?? L.titleDividerGap * gapScale;
+  const dividerPillGap = spacingOverrides?.dividerPillGap ?? L.dividerPillGap * gapScale;
+  const coinsPillPaddingHorizontal = spacingOverrides?.coinsPillPaddingHorizontal ?? 8;
+  const coinsPillMarginRight = spacingOverrides?.coinsPillMarginRight ?? 0;
 
   const banner = (
       <Pressable
@@ -92,7 +100,7 @@ export function FyngoScanReceiptBanner({
               Scan Receipt
             </Text>
 
-            <View style={{ width: u(L.titleDividerGap * scale) }} />
+            <View style={{ width: u(titleDividerGap) }} />
 
             <View
               style={[
@@ -108,12 +116,13 @@ export function FyngoScanReceiptBanner({
               style={[
                 styles.coinsPill,
                 {
-                  marginLeft: u(L.dividerPillGap * scale),
-                  width: u(L.coinsPillWidth * scale),
+                  marginLeft: u(dividerPillGap),
+                  marginRight: u(coinsPillMarginRight),
+                  minWidth: u(L.coinsPillWidth * scale),
                   height: u(L.coinsPillHeight * scale),
                   borderRadius: u(L.coinsPillRadius),
                   gap: u(L.coinsPillGap),
-                  paddingHorizontal: u(8),
+                  paddingHorizontal: u(coinsPillPaddingHorizontal),
                 },
               ]}
             >

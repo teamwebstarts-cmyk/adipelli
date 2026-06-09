@@ -146,18 +146,6 @@ function SheetDualButtons({
       </Pressable>
 
       <View style={{ width: u(L.buttonWidth), height: u(L.buttonHeight) }}>
-        <View
-          style={{
-            position: 'absolute',
-            bottom: u(-6),
-            alignSelf: 'center',
-            width: u(174),
-            height: u(14.5),
-            borderRadius: u(12),
-            backgroundColor: 'rgba(255,127,38,0.4)',
-            opacity: 0.6,
-          }}
-        />
         <Pressable
           onPress={onPrimary}
           accessibilityRole="button"

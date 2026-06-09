@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { FIGMA_SHADOWS } from '@/theme/figmaTheme';
 
 import {
   WITHDRAW_MODAL_COPY,
@@ -508,10 +509,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#fe5200',
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#221B3F',
-    shadowOffset: { width: 0, height: 25 },
-    shadowOpacity: 0.06,
-    shadowRadius: 20,
-    elevation: 8,
+    ...FIGMA_SHADOWS.primaryButtonGlow,
   },
 });

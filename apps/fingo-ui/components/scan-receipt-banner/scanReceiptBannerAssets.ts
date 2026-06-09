@@ -1,5 +1,3 @@
-import IconScanReceipt from '../../assets/images/rewoard and offer icosn/Group 1171278047.svg';
-
 /** Figma 534:7181 — Scan Receipt banner (385×70), row layout with vertical center align. */
 export const SCAN_RECEIPT_BANNER_LAYOUT = {
   width: 385,
@@ -59,4 +57,27 @@ export const SCAN_RECEIPT_BANNER_SHADOW = {
   shadowRadius: 20,
   elevation: 8,
 } as const;
+
+/** Optional spacing tweaks — used by Coffee Streak embedded banner (340×55). */
+export type ScanReceiptBannerSpacingOverrides = {
+  /** Gap between title and vertical divider. */
+  titleDividerGap?: number;
+  /** Gap between divider and +Coins pill. */
+  dividerPillGap?: number;
+  /** Horizontal padding inside +Coins pill. */
+  coinsPillPaddingHorizontal?: number;
+  /** Nudge +Coins pill left (away from fox tail). */
+  coinsPillMarginRight?: number;
+  /** When set, gaps use this instead of height scale (keeps spacing on short banners). */
+  gapScale?: number;
+};
+
+/** Coffee Streak hero card — tighter banner with clearer separators. */
+export const SCAN_RECEIPT_BANNER_COFFEE_STREAK_SPACING: ScanReceiptBannerSpacingOverrides = {
+  titleDividerGap: 16,
+  dividerPillGap: 14,
+  coinsPillPaddingHorizontal: 12,
+  coinsPillMarginRight: 10,
+  gapScale: 1,
+};
 

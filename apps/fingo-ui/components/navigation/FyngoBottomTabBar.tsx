@@ -65,10 +65,8 @@ function ScanCenterButton({
   onPress: () => void;
 }) {
   const ScanIcon = BOTTOM_NAV_SCAN.icon;
-  const outer = u(BOTTOM_NAV_LAYOUT.scanButtonSize);
-  const padding = u(BOTTOM_NAV_LAYOUT.scanButtonPadding);
-  const border = u(BOTTOM_NAV_LAYOUT.scanButtonBorderWidth);
-  const iconSize = u(BOTTOM_NAV_LAYOUT.scanIconSize);
+  const buttonW = u(BOTTOM_NAV_LAYOUT.scanButtonWidth);
+  const buttonH = u(BOTTOM_NAV_LAYOUT.scanButtonHeight);
 
   return (
     <Pressable
@@ -79,27 +77,14 @@ function ScanCenterButton({
       style={[
         styles.scanPressable,
         {
-          width: outer,
-          height: outer,
+          width: buttonW,
+          height: buttonH,
           top: u(BOTTOM_NAV_LAYOUT.scanButtonTop),
-          marginLeft: -outer / 2,
+          marginLeft: -buttonW / 2,
         },
       ]}
     >
-      <View
-        style={[
-          styles.scanButton,
-          {
-            width: outer,
-            height: outer,
-            borderRadius: outer / 2,
-            padding,
-            backgroundColor: BOTTOM_NAV_COLORS.primary,
-          },
-        ]}
-      >
-        <ScanIcon width={iconSize} height={iconSize} />
-      </View>
+      <ScanIcon width={buttonW} height={buttonH} />
     </Pressable>
   );
 }
@@ -180,7 +165,7 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
             })}
           </View>
 
-          <View style={[styles.centerSlot, { width: u(BOTTOM_NAV_LAYOUT.scanButtonSize) }]} />
+          <View style={[styles.centerSlot, { width: u(BOTTOM_NAV_LAYOUT.scanButtonWidth) }]} />
 
           <View style={styles.sideGroup}>
             {sideTabs.right.map((tab) => {

@@ -647,30 +647,45 @@ function QuantityStepper({ sx, itemId, takenQuantity, onUpdateTakenQuantity }: Q
     }
   };
 
+  const shellW = u(90, sx);
+  const shellH = u(35, sx);
+  const sideW = u(28, sx);
+  const shellPadH = u(2, sx);
+  const iconSize = Math.min(Math.round(u(18, sx)), 20);
+
   return (
     <View
       style={[
         styles.qtyShell,
         {
-          width: u(90, sx),
-          height: u(35, sx),
+          width: shellW,
+          maxWidth: '100%',
+          height: shellH,
           borderRadius: u(6, sx),
+          paddingHorizontal: shellPadH,
         },
       ]}
     >
       <Pressable
         style={({ pressed }) => [
           styles.qtySide,
-          { minWidth: u(26, sx), height: u(35, sx), opacity: pressed ? 0.5 : 1 },
+          { width: sideW, height: shellH, opacity: pressed ? 0.5 : 1 },
         ]}
         accessibilityLabel="Decrease quantity"
         hitSlop={6}
         onPress={() => onUpdateTakenQuantity(itemId, -1)}
       >
-        <Ionicons name="remove" size={Math.round(u(18, sx))} color="#d32f2f" />
+        <Ionicons name="remove" size={iconSize} color="#d32f2f" />
       </Pressable>
       <TextInput
-        style={[styles.qtyCenterInput, { fontSize: u(12, sx) }]}
+        style={[
+          styles.qtyCenterInput,
+          {
+            fontSize: u(12, sx),
+            lineHeight: u(16, sx),
+            height: shellH,
+          },
+        ]}
         value={localVal}
         onChangeText={handleChangeText}
         onBlur={handleBlur}
@@ -682,13 +697,13 @@ function QuantityStepper({ sx, itemId, takenQuantity, onUpdateTakenQuantity }: Q
       <Pressable
         style={({ pressed }) => [
           styles.qtySide,
-          { minWidth: u(26, sx), height: u(35, sx), opacity: pressed ? 0.5 : 1 },
+          { width: sideW, height: shellH, opacity: pressed ? 0.5 : 1 },
         ]}
         accessibilityLabel="Increase quantity"
         hitSlop={6}
         onPress={() => onUpdateTakenQuantity(itemId, 1)}
       >
-        <Ionicons name="add" size={Math.round(u(18, sx))} color={C.inStock} />
+        <Ionicons name="add" size={iconSize} color={C.inStock} />
       </Pressable>
     </View>
   );
@@ -812,16 +827,15 @@ const styles = StyleSheet.create({
   qtyShell: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     backgroundColor: C.screenBg,
     borderWidth: 1,
     borderColor: C.qtyBorder,
-    paddingHorizontal: 4,
+    overflow: 'hidden',
   },
   qtySide: {
-    paddingHorizontal: 6,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   qtyCenter: {
     fontFamily: 'Parkinsans_400Regular',
@@ -833,8 +847,10 @@ const styles = StyleSheet.create({
     color: C.primaryText,
     textAlign: 'center',
     flex: 1,
-    padding: 0,
-    minWidth: 30,
+    minWidth: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    ...(Platform.OS === 'android' ? { includeFontPadding: false, textAlignVertical: 'center' as const } : {}),
   },
   modePrice: {
     fontFamily: 'Parkinsans_600SemiBold',

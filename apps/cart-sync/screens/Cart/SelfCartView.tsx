@@ -164,7 +164,7 @@ export default function SelfCartView({
   listFooter,
   listEmpty,
 }: Props) {
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const sx = screenW / FIGMA_W;
 
@@ -213,13 +213,22 @@ export default function SelfCartView({
     [tileRowGap],
   );
 
+  const toolbarH = u(14 + 12 + 28, sx);
+  const accentStripH = u(3, sx);
+  const emptyAreaMinH = Math.max(
+    u(280, sx),
+    screenH - headerBlockH - accentStripH - toolbarH - navInset - u(16, sx),
+  );
+  const isListEmpty = products.length === 0 && Boolean(listEmpty);
+
   const listContentPadding = useMemo(
     () => ({
       paddingHorizontal: insetX,
       paddingTop: u(2, sx),
       paddingBottom: u(120, sx) + navInset,
+      ...(isListEmpty ? { flexGrow: 1, justifyContent: 'center' as const } : {}),
     }),
-    [insetX, navInset, sx],
+    [insetX, isListEmpty, navInset, sx],
   );
 
   const handleEndReached = useCallback(() => {
@@ -750,10 +759,25 @@ export default function SelfCartView({
           data={products}
           key={viewMode}
           keyExtractor={(item) => item.id}
-          numColumns={viewMode === 'grid' ? 2 : 1}
+          numColumns={viewMode === 'grid' && products.length > 0 ? 2 : 1}
           renderItem={viewMode === 'list' ? renderListRow : renderGridRow}
           columnWrapperStyle={viewMode === 'grid' ? gridColumnWrapperStyle : undefined}
-          ListEmptyComponent={products.length === 0 ? () => <>{listEmpty}</> : null}
+          ListEmptyComponent={
+            isListEmpty
+              ? () => (
+                  <View
+                    style={{
+                      width: '100%',
+                      minHeight: emptyAreaMinH,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                    }}
+                  >
+                    {listEmpty}
+                  </View>
+                )
+              : null
+          }
           ListFooterComponent={listFooter ? <View>{listFooter}</View> : null}
           contentContainerStyle={listContentPadding}
           style={styles.scroll}

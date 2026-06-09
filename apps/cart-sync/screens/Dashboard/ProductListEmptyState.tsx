@@ -66,16 +66,12 @@ export function ProductListEmptyState({ sx, variant, minHeight }: Props) {
     variant === 'quickAddEmpty' ||
     variant === 'quickAddFiltered';
   const Icon = useInventoryIcon ? InventoryEmptyIcon : ProductListEmptyIcon;
-  const isEmbedded = minHeight == null;
-
   return (
     <View
       style={[
         styles.root,
-        isEmbedded ? styles.rootEmbedded : null,
         {
           minHeight,
-          paddingVertical: isEmbedded ? 0 : u(80, sx),
           paddingHorizontal: u(24, sx),
         },
       ]}
@@ -121,9 +117,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
-  },
-  rootEmbedded: {
-    flexGrow: 0,
   },
   title: {
     fontFamily: 'Parkinsans_600SemiBold',

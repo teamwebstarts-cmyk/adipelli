@@ -862,6 +862,8 @@ export default function PurchaseHistory() {
           flexGrow: 1,
           paddingBottom: navInset + phU(16, sx),
           minHeight: Math.max(bodyGradH, screenH - headerTotalH - navInset),
+          justifyContent:
+            !showPurchaseHistorySkeleton && filteredPurchases.length === 0 ? 'center' : undefined,
         }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

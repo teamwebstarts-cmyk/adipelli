@@ -257,9 +257,6 @@ export default function SupportChatScreen() {
     ? u(F.inputBarPadVPt, sx)
     : Math.max(insets.bottom, u(F.inputBarPadVPt, sx));
 
-  const composerHeight = u(F.inputMinHPt + F.inputBarPadVPt * 2 + 8, sx);
-  const scrollViewportInset = composerHeight + composerBottom;
-
   const scrollToLatest = useCallback((animated = true) => {
     const run = () => scrollRef.current?.scrollToEnd({ animated });
     requestAnimationFrame(run);
@@ -516,13 +513,7 @@ export default function SupportChatScreen() {
             <View style={styles.chatBody}>
               <ScrollView
                 ref={scrollRef}
-                style={[
-                  styles.messagesList,
-                  {
-                    backgroundColor: F.chatWell,
-                    marginBottom: scrollViewportInset,
-                  },
-                ]}
+                style={[styles.messagesList, { backgroundColor: F.chatWell }]}
                 contentContainerStyle={{
                   paddingHorizontal: insetX,
                   paddingTop: u(F.messagesPadTopPt, sx),
@@ -611,7 +602,7 @@ export default function SupportChatScreen() {
                 })}
               </ScrollView>
 
-              <View style={[styles.inputDock, { bottom: composerBottom }]}>
+              <View style={{ marginBottom: composerBottom }}>
                 <SupportChatInputBar
                   sx={sx}
                   insetX={insetX}
@@ -641,13 +632,7 @@ export default function SupportChatScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#ffffff' },
   chatAvoid: { flex: 1, minHeight: 0 },
-  chatBody: { flex: 1, minHeight: 0, position: 'relative' },
-  inputDock: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    backgroundColor: '#ffffff',
-  },
+  chatBody: { flex: 1, minHeight: 0 },
   headerTitle: { fontFamily: 'Parkinsans_700Bold', color: '#ffffff', textTransform: 'capitalize' },
   headerSupportRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
   headerIconSlot: { flexShrink: 0, alignItems: 'center', justifyContent: 'center' },

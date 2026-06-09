@@ -88,7 +88,6 @@ export function InventoryListEmptyState({
         styles.root,
         {
           minHeight,
-          paddingVertical: u(80, sx),
           paddingHorizontal: u(24, sx),
         },
       ]}

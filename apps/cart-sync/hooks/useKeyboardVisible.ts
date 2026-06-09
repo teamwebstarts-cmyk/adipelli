@@ -25,7 +25,7 @@ export type KeyboardComposerInset = {
 /**
  * Keeps the chat composer docked above the keyboard.
  * iOS: rely on parent KeyboardAvoidingView (composerBottom stays 0).
- * Android: when the window does not shrink (pan), lift by keyboard height.
+ * Android: lift by keyboard height minus any window shrink (resize / partial resize).
  */
 export function useKeyboardComposerInset(): KeyboardComposerInset {
   const insets = useSafeAreaInsets();
@@ -54,13 +54,17 @@ export function useKeyboardComposerInset(): KeyboardComposerInset {
         return;
       }
 
-      requestAnimationFrame(() => {
+      const updateComposerBottom = () => {
         const nextH = Dimensions.get('window').height;
-        const windowShrunk = baselineH - nextH > 48;
-        setComposerBottom(
-          windowShrunk ? 0 : Math.max(0, kbH - insets.bottom),
-        );
-      });
+        const windowShrink = Math.max(0, baselineH - nextH);
+        const residual = Math.max(0, kbH - windowShrink);
+        const clearance = residual > 0 ? 8 : 0;
+        setComposerBottom(Math.max(0, residual + clearance - insets.bottom));
+      };
+
+      requestAnimationFrame(updateComposerBottom);
+      setTimeout(updateComposerBottom, 50);
+      setTimeout(updateComposerBottom, 150);
     });
 
     const hideSub = Keyboard.addListener(hideEvent, () => {

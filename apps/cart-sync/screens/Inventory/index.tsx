@@ -2731,6 +2731,13 @@ const InventoryManagement = () => {
       invU(280, invSx),
       windowHeight - invHeaderBlockH - invToolbarH - invNavInset - invU(24, invSx),
     );
+    const showInventoryEmptyState =
+      filteredProducts.length === 0 &&
+      !isLoading &&
+      hasFetchedInventoryRef.current &&
+      !isRefreshing &&
+      !showInventoryListSkeleton &&
+      !showInventorySearchSkeleton;
     /** Match Quick Add sheet: anchored to screen bottom, not above tab bar. */
     const categoryProductsSheetH = Math.min(
       windowHeight * 0.92,
@@ -3029,7 +3036,7 @@ const InventoryManagement = () => {
                 }
                 return item.productId || String(item.productId);
               }}
-              numColumns={viewMode === 'grid' ? 2 : 1}
+              numColumns={viewMode === 'grid' && filteredProducts.length > 0 ? 2 : 1}
               key={viewMode}
               initialNumToRender={14}
               maxToRenderPerBatch={10}
@@ -3045,6 +3052,7 @@ const InventoryManagement = () => {
                   paddingBottom: invU(120, invSx) + invNavInset,
                   backgroundColor: 'transparent',
                 },
+                showInventoryEmptyState && { flexGrow: 1, justifyContent: 'center' },
               ]}
               keyboardShouldPersistTaps="handled"
               onScroll={handleScroll}
@@ -3067,38 +3075,49 @@ const InventoryManagement = () => {
               columnWrapperStyle={gridColumnWrapperStyle}
               ListEmptyComponent={
                 showInventoryListSkeleton || showInventorySearchSkeleton ? (
-                  <InventoryListSkeleton
-                    variant={viewMode === 'grid' ? 'grid' : 'list'}
-                    count={showInventorySearchSkeleton ? 4 : 6}
-                    invSx={invSx}
-                    invInsetX={invInsetX}
-                    invTileGap={invTileGap}
-                    invTileRowGap={invTileRowGap}
-                    invTileColW={invTileColW}
-                    invTilePadX={invTilePadX}
-                    invTileImageWellW={invTileImageWellW}
-                    invTileImageWellH={invTileImageWellH}
-                  />
-                ) : filteredProducts.length === 0 && !isLoading && hasFetchedInventoryRef.current && !isRefreshing ? (
-                  <InventoryListEmptyState
-                    sx={invSx}
-                    minHeight={invEmptyAreaMinH}
-                    variant={
-                      searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All'
-                        ? 'filtered'
-                        : 'empty'
-                    }
-                    onAddProduct={() => {
-                      resetForm();
-                      setCurrentScreen('form');
+                  <View style={{ width: '100%', alignSelf: 'stretch' }}>
+                    <InventoryListSkeleton
+                      variant={viewMode === 'grid' ? 'grid' : 'list'}
+                      count={showInventorySearchSkeleton ? 4 : 6}
+                      invSx={invSx}
+                      invInsetX={invInsetX}
+                      invTileGap={invTileGap}
+                      invTileRowGap={invTileRowGap}
+                      invTileColW={invTileColW}
+                      invTilePadX={invTilePadX}
+                      invTileImageWellW={invTileImageWellW}
+                      invTileImageWellH={invTileImageWellH}
+                    />
+                  </View>
+                ) : showInventoryEmptyState ? (
+                  <View
+                    style={{
+                      width: '100%',
+                      minHeight: invEmptyAreaMinH,
+                      justifyContent: 'center',
+                      alignItems: 'center',
                     }}
-                    onQuickAdd={() => {
-                      setAutoPopulateVisible(true);
-                      if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
-                        fetchAllProducts();
+                  >
+                    <InventoryListEmptyState
+                      sx={invSx}
+                      minHeight={invEmptyAreaMinH}
+                      variant={
+                        searchQuery || selectedCategory !== 'All' || selectedStatus !== 'All'
+                          ? 'filtered'
+                          : 'empty'
                       }
-                    }}
-                  />
+                      onAddProduct={() => {
+                        resetForm();
+                        setCurrentScreen('form');
+                      }}
+                      onQuickAdd={() => {
+                        setAutoPopulateVisible(true);
+                        if (!isLoadingProducts && !fetchingProductsRef.current && allProducts.length === 0) {
+                          fetchAllProducts();
+                        }
+                      }}
+                    />
+                  </View>
                 ) : null
               }
               renderItem={({ item: product, index }) => {

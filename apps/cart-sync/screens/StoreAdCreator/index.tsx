@@ -123,23 +123,24 @@ function FigmaCtaButton({
 }) {
   const h = u(height, sx);
   const r = u(10, sx);
+  const isInactive = Boolean(disabled || busy);
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled || busy}
+      disabled={isInactive}
       style={({ pressed }) => [
         styles.ctaShell,
         {
           width: stretch ? "100%" : width,
           height: h,
           borderRadius: r,
-          opacity: disabled ? 0.2 : pressed ? 0.92 : 1,
+          opacity: pressed && !disabled ? 0.92 : 1,
         },
       ]}
     >
       <FigmaPrimaryButtonFill style={StyleSheet.absoluteFillObject} />
       {busy ? (
-        <ActivityIndicator color="#FFFFFF" size="small" />
+        <ActivityIndicator color="#FFFFFF" size="small" style={{ zIndex: 1 }} />
       ) : (
         <Text style={[shared.ctaLabel, { fontSize: u(16, sx), lineHeight: u(23, sx) }]}>{label}</Text>
       )}
@@ -1307,6 +1308,7 @@ export default function StoreAdCreatorScreen() {
                   busy={isBusy}
                   sx={sx}
                   width={contentW}
+                  height={55}
                   stretch
                 />
               </View>
@@ -1427,7 +1429,7 @@ const styles = StyleSheet.create({
     zIndex: 0,
   },
   runningListContent: { zIndex: 1 },
-  runningListEmpty: { flexGrow: 1 },
+  runningListEmpty: { flexGrow: 1, justifyContent: 'center' },
   centered: { flex: 1, justifyContent: "center", alignItems: "center", paddingTop: 48, zIndex: 1 },
   loadingSub: { fontFamily: "Parkinsans_400Regular", color: DEALS_C.tabInactive },
 });

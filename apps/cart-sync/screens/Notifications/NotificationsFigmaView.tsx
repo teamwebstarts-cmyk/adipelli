@@ -406,6 +406,14 @@ export function NotificationFigmaEmpty({ sx, screenW }: { sx: number; screenW: n
   const emptyAreaMinH = Math.max(u(320, sx), screenW * 0.55);
 
   return (
+    <View
+      style={{
+        width: '100%',
+        minHeight: emptyAreaMinH,
+        justifyContent: 'center',
+        alignItems: 'center',
+      }}
+    >
     <FigmaListEmptyState
       sx={sx}
       minHeight={emptyAreaMinH}
@@ -439,6 +447,7 @@ export function NotificationFigmaEmpty({ sx, screenW }: { sx: number; screenW: n
       title="All Clear!"
       subtitle="You're all caught up! We'll notify you of important updates."
     />
+    </View>
   );
 }
 

@@ -1105,7 +1105,8 @@ export const InventoryListSkeleton: React.FC<InventoryListSkeletonProps> = ({
   const insetX = invInsetX ?? (isSmallScreen ? 14 : 18);
   const tileGap = invTileGap ?? (12 * sx);
   const tileRowGap = invTileRowGap ?? (12 * sx);
-  const gridContentW = SCREEN_WIDTH - insetX * 2;
+  const { width: windowW } = useWindowDimensions();
+  const gridContentW = windowW - insetX * 2;
   const tileColW = invTileColW ?? (gridContentW - tileGap) / 2;
 
   if (variant === 'list') {
@@ -1188,45 +1189,108 @@ export const InventoryListSkeleton: React.FC<InventoryListSkeletonProps> = ({
     );
   }
 
-  return (
+  const tilePadX = invTilePadX ?? (tileColW * 11.3095) / 190;
+  const tileImageWellW = invTileImageWellW ?? tileColW - 2 * tilePadX;
+  const tileImageWellH = invTileImageWellH ?? 120 * sx;
+  const tileImageInset = Math.min(tileImageWellW, tileImageWellH) * 0.72;
+  const tileHeight = 248.935 * sx;
+  const rowCount = Math.ceil(count / 2);
+
+  const renderGridTile = (index: number, marginRight = 0) => (
     <View
+      key={index}
       style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        width: '100%',
-        paddingTop: 2 * sx,
+        width: tileColW,
+        marginRight,
+        height: tileHeight,
+        borderRadius: 10 * sx,
+        borderWidth: 1,
+        borderColor: '#f3f3f3',
+        backgroundColor: '#ffffff',
+        overflow: 'hidden',
+        shadowColor: '#e9e9e9',
+        shadowOffset: { width: 15, height: 20 },
+        shadowOpacity: 0.25,
+        shadowRadius: 45,
+        elevation: 4,
       }}
     >
-      {Array.from({ length: count }, (_, i) => (
+      <View style={{ paddingHorizontal: tilePadX, paddingTop: 12 * sx }}>
         <View
-          key={i}
           style={{
-            width: tileColW,
-            marginRight: i % 2 === 0 ? tileGap : 0,
-            marginBottom: tileRowGap,
-            borderRadius: 10 * sx,
+            width: tileImageWellW,
+            height: tileImageWellH,
+            borderRadius: 12 * sx,
             borderWidth: 1,
-            borderColor: '#f3f3f3',
+            borderColor: '#f8f8f8',
             backgroundColor: '#ffffff',
-            overflow: 'hidden',
-            shadowColor: '#e9e9e9',
-            shadowOffset: { width: 15, height: 20 },
-            shadowOpacity: 0.25,
-            shadowRadius: 45,
-            elevation: 4,
+            alignSelf: 'center',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          <ProductCardSkeleton
-            variant="grid"
-            isUnwrapped={true}
-            invSx={sx}
-            invTilePadX={invTilePadX}
-            invTileImageWellW={invTileImageWellW}
-            invTileImageWellH={invTileImageWellH}
-          />
+          <Skeleton width={tileImageInset} height={tileImageInset} borderRadius={8 * sx} />
         </View>
-      ))}
+      </View>
+
+      <View style={{ paddingHorizontal: tilePadX, marginTop: 10 * sx }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Skeleton width={5 * sx} height={5 * sx} borderRadius={2.5 * sx} style={{ marginRight: 6 * sx }} />
+          <Skeleton width={50 * sx} height={12 * sx} borderRadius={3 * sx} />
+        </View>
+        <View style={{ marginTop: 10 * sx }}>
+          <Skeleton width="88%" height={12 * sx} borderRadius={3 * sx} />
+          <Skeleton width="64%" height={12 * sx} borderRadius={3 * sx} style={{ marginTop: 6 * sx }} />
+        </View>
+      </View>
+
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          height: 44 * sx,
+          borderTopWidth: 1,
+          borderTopColor: '#e6e6e6',
+        }}
+      >
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={18 * sx} height={18 * sx} borderRadius={9 * sx} />
+        </View>
+        <View style={{ width: StyleSheet.hairlineWidth, height: 28 * sx, backgroundColor: '#e6e6e6' }} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={45 * sx} height={12 * sx} borderRadius={3 * sx} />
+        </View>
+        <View style={{ width: StyleSheet.hairlineWidth, height: 28 * sx, backgroundColor: '#e6e6e6' }} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={18 * sx} height={18 * sx} borderRadius={9 * sx} />
+        </View>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={{ width: '100%', paddingTop: 2 * sx }}>
+      {Array.from({ length: rowCount }, (_, rowIdx) => {
+        const leftIdx = rowIdx * 2;
+        const rightIdx = leftIdx + 1;
+        const hasRight = rightIdx < count;
+        return (
+          <View
+            key={rowIdx}
+            style={{
+              flexDirection: 'row',
+              marginBottom: rowIdx < rowCount - 1 ? tileRowGap : 0,
+            }}
+          >
+            {renderGridTile(leftIdx, hasRight ? tileGap : 0)}
+            {hasRight ? renderGridTile(rightIdx) : null}
+          </View>
+        );
+      })}
     </View>
   );
 };
@@ -1728,96 +1792,106 @@ export const SelfCartListSkeleton: React.FC<{
     );
   }
 
-  return (
+  const tileHeight = selfCartU(248.935, sx);
+  const rowCount = Math.ceil(count / 2);
+
+  const renderGridTile = (index: number, marginRight = 0) => (
     <View
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        width: '100%',
-        paddingTop: selfCartU(8, sx),
-      }}
+      key={index}
+      style={[
+        {
+          width: tileColW,
+          marginRight,
+          height: tileHeight,
+          borderRadius: selfCartU(10, sx),
+          borderWidth: 1,
+          borderColor: '#f3f3f3',
+          backgroundColor: '#ffffff',
+          overflow: 'hidden',
+        },
+        selfCartTileCardShadow(),
+      ]}
     >
-      {Array.from({ length: count }).map((_, i) => (
+      <View style={{ paddingHorizontal: tilePadX, paddingTop: selfCartU(12, sx) }}>
         <View
-          key={i}
-          style={[
-            {
-              width: tileColW,
-              height: selfCartU(248.935, sx),
-              borderRadius: selfCartU(10, sx),
-              borderWidth: 1,
-              borderColor: '#f3f3f3',
-              backgroundColor: '#ffffff',
-              overflow: 'hidden',
-              marginBottom: tileRowGap,
-            },
-            selfCartTileCardShadow(),
-          ]}
+          style={{
+            width: tileImageWellW,
+            height: tileImageWellH,
+            borderRadius: selfCartU(12, sx),
+            borderWidth: 1,
+            borderColor: '#f8f8f8',
+            backgroundColor: '#ffffff',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          {/* Image well placeholder */}
-          <View style={{ paddingHorizontal: tilePadX, paddingTop: selfCartU(12, sx) }}>
-            <View
-              style={{
-                width: tileImageWellW,
-                height: tileImageWellH,
-                borderRadius: selfCartU(12, sx),
-                borderWidth: 1,
-                borderColor: '#f8f8f8',
-                backgroundColor: '#ffffff',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Skeleton
-                width={tileImageInset}
-                height={tileImageInset}
-                borderRadius={selfCartU(8, sx)}
-              />
-            </View>
-          </View>
+          <Skeleton
+            width={tileImageInset}
+            height={tileImageInset}
+            borderRadius={selfCartU(8, sx)}
+          />
+        </View>
+      </View>
 
-          {/* Info section placeholders */}
-          <View style={{ paddingHorizontal: tilePadX, marginTop: selfCartU(10, sx) }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Skeleton width={selfCartU(5, sx)} height={selfCartU(5, sx)} borderRadius={selfCartU(2.5, sx)} style={{ marginRight: selfCartU(6, sx) }} />
-              <Skeleton width={selfCartU(50, sx)} height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
-            </View>
-            <View style={{ marginTop: selfCartU(10, sx) }}>
-              <Skeleton width="85%" height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
-              <Skeleton width="60%" height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} style={{ marginTop: selfCartU(6, sx) }} />
-            </View>
-          </View>
+      <View style={{ paddingHorizontal: tilePadX, marginTop: selfCartU(10, sx) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Skeleton width={selfCartU(5, sx)} height={selfCartU(5, sx)} borderRadius={selfCartU(2.5, sx)} style={{ marginRight: selfCartU(6, sx) }} />
+          <Skeleton width={selfCartU(50, sx)} height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
+        </View>
+        <View style={{ marginTop: selfCartU(10, sx) }}>
+          <Skeleton width="85%" height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
+          <Skeleton width="60%" height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} style={{ marginTop: selfCartU(6, sx) }} />
+        </View>
+      </View>
 
-          {/* Bottom quantity selector actions placeholder */}
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          width: '100%',
+          height: selfCartU(44, sx),
+          borderTopWidth: 1,
+          borderTopColor: '#e6e6e6',
+        }}
+      >
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={selfCartU(14, sx)} height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />
+        </View>
+        <View style={{ width: StyleSheet.hairlineWidth, height: selfCartU(28, sx), backgroundColor: '#e6e6e6' }} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={selfCartU(45, sx)} height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
+        </View>
+        <View style={{ width: StyleSheet.hairlineWidth, height: selfCartU(28, sx), backgroundColor: '#e6e6e6' }} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton width={selfCartU(14, sx)} height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />
+        </View>
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={{ width: '100%', paddingTop: selfCartU(8, sx) }}>
+      {Array.from({ length: rowCount }, (_, rowIdx) => {
+        const leftIdx = rowIdx * 2;
+        const rightIdx = leftIdx + 1;
+        const hasRight = rightIdx < count;
+        return (
           <View
+            key={rowIdx}
             style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
               flexDirection: 'row',
-              alignItems: 'center',
-              width: '100%',
-              height: selfCartU(44, sx),
-              borderTopWidth: 1,
-              borderTopColor: '#e6e6e6',
+              marginBottom: rowIdx < rowCount - 1 ? tileRowGap : 0,
             }}
           >
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Skeleton width={selfCartU(14, sx)} height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />
-            </View>
-            <View style={{ width: StyleSheet.hairlineWidth, height: selfCartU(28, sx), backgroundColor: '#e6e6e6' }} />
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Skeleton width={selfCartU(45, sx)} height={selfCartU(12, sx)} borderRadius={selfCartU(3, sx)} />
-            </View>
-            <View style={{ width: StyleSheet.hairlineWidth, height: selfCartU(28, sx), backgroundColor: '#e6e6e6' }} />
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <Skeleton width={selfCartU(14, sx)} height={selfCartU(14, sx)} borderRadius={selfCartU(4, sx)} />
-            </View>
+            {renderGridTile(leftIdx, hasRight ? tileGap : 0)}
+            {hasRight ? renderGridTile(rightIdx) : null}
           </View>
-        </View>
-      ))}
+        );
+      })}
     </View>
   );
 };

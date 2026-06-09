@@ -216,6 +216,7 @@ export default function PendingReviewModal({
                 paddingTop: u(14, sx),
                 paddingBottom: u(14, sx),
                 flexGrow: 1,
+                justifyContent: items.length === 0 && !loading ? 'center' : undefined,
               }}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"

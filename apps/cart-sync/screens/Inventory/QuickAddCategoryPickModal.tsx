@@ -560,6 +560,7 @@ export default function QuickAddCategoryPickModal({
             style={styles.list}
             contentContainerStyle={{
               flexGrow: 1,
+              justifyContent: !isLoading && products.length === 0 ? 'center' : undefined,
               paddingTop: stickyHeaderH,
               paddingBottom: u(132, sx) + navBottom,
               paddingHorizontal: insetX,

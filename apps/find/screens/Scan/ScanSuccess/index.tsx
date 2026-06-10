@@ -34,6 +34,11 @@ export default function ScanSuccessScreen() {
     navigation.navigate('top-deals-detail', { productId: params.productId });
   }, [navigation, params.productId]);
 
+  const handleViewAvailability = useCallback(() => {
+    if (!params.productId) return;
+    navigation.navigate('product-availability', { productId: params.productId });
+  }, [navigation, params.productId]);
+
   const styles = useMemo(
     () =>
       StyleSheet.create({
@@ -119,7 +124,10 @@ export default function ScanSuccessScreen() {
           {upc ? <Text style={styles.upc}>{upc}</Text> : null}
           <View style={styles.actions}>
             {params.productId ? (
-              <ScanOrangeButton u={u} label="View product" onPress={handleViewProduct} />
+              <>
+                <ScanOrangeButton u={u} label="View product" onPress={handleViewProduct} />
+                <ScanOrangeButton u={u} label="Find in stores" onPress={handleViewAvailability} />
+              </>
             ) : null}
             <ScanOrangeButton u={u} label="Scan again" onPress={handleScanAgain} />
           </View>

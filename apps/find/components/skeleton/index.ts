@@ -5,3 +5,5 @@ export {
   TopDealsListSkeleton,
   TopDealsDetailSkeleton,
 } from './FyngoScreenSkeletons';
+export { ProfileScreenSkeleton } from './ProfileScreenSkeleton';
+export { RewardsScreenSkeleton } from './RewardsScreenSkeleton';

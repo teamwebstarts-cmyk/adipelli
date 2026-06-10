@@ -17,6 +17,7 @@ import {
   enrichCategoryForHome,
   enrichDealCardForHome,
   enrichStoreForHome,
+  dealHasOfferBadge,
   filterStoresByCategoryId,
   filterStoresByHomeFilter,
   resolveRewardsTier,
@@ -99,7 +100,7 @@ async function loadRewardsSummary(req: Request) {
 async function loadStoreCategories(req: Request): Promise<ICategory[]> {
   const Category = (req as any).models.category;
   const rows = await Category.find({
-    $or: [{ type: "store" }, { type: "stores" }],
+    type: { $in: ["store", "products"] },
   })
     .sort({ sortOrder: 1, name: 1 })
     .lean();
@@ -115,6 +116,54 @@ async function loadStoreCategories(req: Request): Promise<ICategory[]> {
     })
   );
   return enriched;
+}
+
+async function pickRandomProductsForHome(req: Request, limit: number) {
+  const Product = (req as any).models?.product;
+  if (!Product) return [];
+
+  const pool = await Product.find({ name: { $exists: true, $ne: "" } })
+    .select("name category brand images price description")
+    .limit(Math.max(Number(limit) * 25, 50))
+    .lean();
+
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  return shuffled.slice(0, limit).map((product: any) => ({
+    productId: String(product._id),
+    productName: product.name || "Product",
+    productImage: Array.isArray(product.images) && product.images.length ? product.images[0] : undefined,
+    brand: product.brand,
+    category: product.category,
+    storeId: "",
+    storeName: "",
+    originalPrice: product.price ?? null,
+    dealPrice: null,
+    savingsPercent: null,
+    savingsAmount: null,
+    source: "deal" as const,
+  }));
+}
+
+async function pickRandomStoresForHome(req: Request, limit: number) {
+  const Store = (req as any).models?.store;
+  if (!Store) return [];
+
+  const pool = await Store.find({ verified: true, status: "active" })
+    .limit(Math.max(limit * 12, 48))
+    .lean();
+
+  const shuffled = [...pool];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  return shuffled.slice(0, limit).map((s: any) => enrichStoreForHome(s));
 }
 
 async function loadHomeBanners(req: Request) {
@@ -163,9 +212,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
     storeTypes,
   } = req.body ?? {};
 
-  if (typeof lat !== "number" || typeof lng !== "number") {
-    throw new Exception("Latitude and longitude are required", Exception.Type.InvalidParam);
-  }
+  const hasCoords = typeof lat === "number" && typeof lng === "number";
 
   const user = (req as any).user;
   const userId = user?._id ? String(user._id) : undefined;
@@ -180,12 +227,15 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
 
   const selectedCategory = categoryId
     ? categories.find((c) => String(c._id) === String(categoryId)) ||
-      (await Category.findById(categoryId).lean())
+    (await Category.findById(categoryId).lean())
     : null;
 
-  const storeReq = {
-    ...req,
-    body: {
+  let stores: any[] = [];
+  let topDeals: ReturnType<typeof enrichDealCardForHome>[] = [];
+
+  if (hasCoords) {
+    const prevBody = req.body;
+    req.body = {
       lat,
       lng,
       radius,
@@ -193,35 +243,54 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
       categoryIds: categoryIds || (categoryId ? [categoryId] : undefined),
       storeTypes,
       storeFilter,
-    },
-  } as Request;
+    };
+    try {
+      stores = await getNearestStores(req);
+      stores = stores.map((s: any) => enrichStoreForHome(s));
+    } finally {
+      req.body = prevBody;
+    }
 
-  let stores = await getNearestStores(storeReq);
-  stores = stores.map((s: any) => enrichStoreForHome(s));
+    if (selectedCategory) {
+      stores = filterStoresByCategoryId(stores, enrichCategoryForHome(selectedCategory as ICategory));
+    }
+    if (storeFilter) {
+      stores = filterStoresByHomeFilter(stores, storeFilter);
+    }
 
-  if (selectedCategory) {
-    stores = filterStoresByCategoryId(stores, enrichCategoryForHome(selectedCategory as ICategory));
+    if (stores.length === 0) {
+      stores = await pickRandomStoresForHome(req, Math.min(Number(storeLimit) || 4, 4));
+    }
+
+    const dealsResponse = await resolveNearbyDeals(req, {
+      lat,
+      lng,
+      radius: Math.min(Number(radius), 25000),
+      limit: 10,
+      sortBy: "savings",
+    });
+
+    const rawDeals =
+      dealsResponse.deals.length > 0
+        ? dealsResponse.deals
+        : [...(dealsResponse.fallbackCoupons || []), ...(dealsResponse.coupons || [])];
+
+    const enrichedDeals = rawDeals.map((deal) => enrichDealCardForHome(deal, favoriteProductIds));
+    const dealsWithOffers = enrichedDeals.filter((deal) => dealHasOfferBadge(deal));
+    const dealCap = Number(dealLimit) || 6;
+
+    if (dealsWithOffers.length > 0) {
+      topDeals = dealsWithOffers.slice(0, dealCap);
+    } else {
+      const randomProducts = await pickRandomProductsForHome(req, dealCap);
+      topDeals = randomProducts.map((deal) => enrichDealCardForHome(deal, favoriteProductIds));
+    }
+  } else {
+    stores = await pickRandomStoresForHome(req, Math.min(Number(storeLimit) || 4, 4));
+    const dealCap = Number(dealLimit) || 6;
+    const randomProducts = await pickRandomProductsForHome(req, dealCap);
+    topDeals = randomProducts.map((deal) => enrichDealCardForHome(deal, favoriteProductIds));
   }
-  if (storeFilter) {
-    stores = filterStoresByHomeFilter(stores, storeFilter);
-  }
-
-  const dealsResponse = await resolveNearbyDeals(req, {
-    lat,
-    lng,
-    radius: Math.min(Number(radius), 25000),
-    limit: 10,
-    sortBy: "savings",
-  });
-
-  const rawDeals =
-    dealsResponse.deals.length > 0
-      ? dealsResponse.deals
-      : [...(dealsResponse.fallbackCoupons || []), ...(dealsResponse.coupons || [])];
-
-  const topDeals = rawDeals
-    .slice(0, Number(dealLimit) || 6)
-    .map((deal) => enrichDealCardForHome(deal, favoriteProductIds));
 
   return {
     rewardsSummary: {

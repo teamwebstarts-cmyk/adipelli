@@ -1,11 +1,13 @@
 import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PRODUCT_CARD_LAYOUT } from '@/components/product/productCardAssets';
 import { PRODUCT_DETAIL_LAYOUT } from '@/components/product-detail/productDetailAssets';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
+import { HOME_ASSETS, HOME_LAYOUT } from '@/screens/Dashboard/figma/homeScreenAssets';
 
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 
@@ -94,21 +96,50 @@ function TrendingProductSkeleton({ u }: { u: ScaleFn }) {
 
 /** Home dashboard — location, search, categories, banner, deals carousel, stores. */
 export function HomeScreenSkeleton() {
-  const { u, screenWidth } = useFigmaScale();
+  const { u, screenWidth, sx } = useFigmaScale();
   const insets = useSafeAreaInsets();
-  const padX = u(22);
+  const padX = u(HOME_LAYOUT.contentPadX);
+  const headerBgHeight = u(HOME_LAYOUT.headerBgHeight) + insets.top;
 
   return (
     <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
-      <View style={{ height: u(200) + insets.top, backgroundColor: '#1a1a1a', paddingTop: insets.top + u(12), paddingHorizontal: padX }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(16) }}>
-          <FyngoShimmerBone width={u(140)} height={u(14)} borderRadius={u(4)} />
-          <FyngoShimmerBone width={u(32)} height={u(32)} borderRadius={u(16)} />
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
+        <Image
+          source={HOME_ASSETS.headerBg}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            width: screenWidth,
+            height: headerBgHeight,
+          }}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+        <TopToMiddleBg
+          width={screenWidth}
+          height={headerBgHeight}
+          preserveAspectRatio="none"
+          style={{ position: 'absolute', top: 0, left: 0 }}
+        />
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
+      </View>
+
+      <View
+        style={{
+          height: headerBgHeight,
+          paddingTop: insets.top + u(HOME_LAYOUT.headerContentTop),
+          paddingHorizontal: padX,
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: u(16) }}>
+          <FyngoShimmerBone width={u(160)} height={u(16)} borderRadius={u(6)} />
+          <FyngoShimmerBone width={u(74)} height={u(35)} borderRadius={u(20)} />
         </View>
-        <FyngoShimmerBone width="100%" height={u(48)} borderRadius={u(12)} style={{ marginBottom: u(16) }} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: u(8) }}>
+        <FyngoShimmerBone width="100%" height={u(HOME_LAYOUT.searchHeight)} borderRadius={u(HOME_LAYOUT.searchRadius)} style={{ marginBottom: u(20) }} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: u(10) }}>
           {[1, 2, 3, 4, 5].map((i) => (
-            <FyngoShimmerBone key={i} width={u(72)} height={u(32)} borderRadius={u(16)} />
+            <FyngoShimmerBone key={i} width={u(90)} height={u(80)} borderRadius={u(12)} />
           ))}
         </ScrollView>
       </View>

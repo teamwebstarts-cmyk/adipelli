@@ -1,104 +1,129 @@
-import React from 'react';
-import { View, Text, ScrollView, Pressable } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StatusBar, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import { Lock, CheckCircle2, CalendarDays } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Header } from '../../components/Header';
-import { styles } from './styles';
-import { LOCKED_TIER_COPY, type LockedTierModalKey } from './rewardsLockedTierContent';
+
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import type { TaskLevel } from '@adipeli/shared-types/src/task';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { session, taskCustomerService, type RewardsWallet } from '../../services';
+
+import {
+  GOLD_TIER_MODAL,
+  RewardsTierModalContent,
+  SILVER_TIER_MODAL,
+  type TierModalContent,
+} from './shared/rewardsTierModalFigmaUi';
+import { UNLOCK_GOLD_MONTH_USD, UNLOCK_SILVER_MONTH_USD } from './rewardsDataMappers';
+
+function buildTierContent(tier: 'silver' | 'gold', wallet: RewardsWallet | null): TierModalContent {
+  const spend = wallet?.monthSpend ?? 0;
+  const base = tier === 'silver' ? SILVER_TIER_MODAL : GOLD_TIER_MODAL;
+  const goal = tier === 'silver' ? UNLOCK_SILVER_MONTH_USD : UNLOCK_GOLD_MONTH_USD;
+  const current = Math.min(spend, goal);
+  const ratio = goal > 0 ? Math.min(1, current / goal) : 0;
+
+  return {
+    ...base,
+    spendCurrent: current,
+    spendGoal: goal,
+    progressRatio: ratio,
+    unlockDescription:
+      tier === 'silver'
+        ? `Spend $${UNLOCK_SILVER_MONTH_USD} on reward receipt scans this month (UTC).`
+        : `Spend $${UNLOCK_GOLD_MONTH_USD} on reward receipt scans this month (UTC).`,
+  };
+}
+
+type LockedTierNavigation = NativeStackNavigationProp<{
+  'rewards-receipt-scan': { rewardsTier: TaskLevel };
+}>;
 
 export default function RewardsLockedTierScreen() {
-  const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
+  const navigation = useNavigation<LockedTierNavigation>();
   const route = useRoute();
+  const { u, screenWidth } = useFigmaScale();
+  const insets = useSafeAreaInsets();
   const raw = (route.params as { tier?: string } | undefined)?.tier;
-  const tier: LockedTierModalKey = raw === 'gold' || raw === 'silver' ? raw : 'silver';
-  const copy = LOCKED_TIER_COPY[tier];
+  const tier: 'silver' | 'gold' = raw === 'gold' ? 'gold' : 'silver';
+
+  const [wallet, setWallet] = useState<RewardsWallet | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const user = await session.getUser();
+        if (!user?._id) return;
+        const w = await taskCustomerService.getWallet();
+        if (active) setWallet(w);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const content = useMemo(() => buildTierContent(tier, wallet), [tier, wallet]);
+
+  const handleClose = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+  }, [navigation]);
+
+  const handleScan = useCallback(() => {
+    handleClose();
+    navigation.navigate('rewards-receipt-scan', { rewardsTier: 'bronze' });
+  }, [handleClose, navigation]);
 
   return (
-    <View style={styles.container}>
-      <Header title={copy.title} subtitle={copy.subtitle} icon={Lock} onBackPress={() => navigation.goBack()} />
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 24 + insets.bottom }]}
-        showsVerticalScrollIndicator
-        keyboardShouldPersistTaps="handled"
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      <Pressable style={styles.backdrop} onPress={handleClose} accessibilityLabel="Close" />
+      <View
+        style={[
+          styles.sheetHost,
+          { paddingBottom: insets.bottom, maxWidth: screenWidth, alignSelf: 'center' },
+        ]}
       >
-        <LinearGradient
-          colors={[...copy.introGradient]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.infoModalIntro, tier === 'silver' ? styles.lockedTierIntroSilver : styles.lockedTierIntroGold]}
-        >
-          <View style={styles.infoModalIntroIcon}>
-            <LinearGradient colors={[...copy.introIconGradient]} style={styles.infoModalIntroIconInner}>
-              <Lock size={20} color="#FFFFFF" strokeWidth={2.2} />
-            </LinearGradient>
+        {loading ? (
+          <View style={styles.loader}>
+            <ActivityIndicator color="#FE5200" />
           </View>
-          <View style={styles.infoModalIntroCopy}>
-            <Text
-              style={[
-                styles.infoModalIntroKicker,
-                tier === 'silver' ? styles.lockedTierKickerSilver : styles.lockedTierKickerGold,
-              ]}
-            >
-              {copy.introKicker}
-            </Text>
-            <Text
-              style={[
-                styles.infoModalIntroText,
-                tier === 'silver' ? styles.lockedTierIntroTextSilver : styles.lockedTierIntroTextGold,
-              ]}
-            >
-              {copy.introBody}
-            </Text>
-          </View>
-        </LinearGradient>
-
-        <View style={styles.infoSectionCard}>
-          <View style={styles.infoSectionTitleRow}>
-            <LinearGradient colors={['#166534', '#15803D']} style={styles.infoSectionIconWrap}>
-              <CheckCircle2 size={18} color="#FFFFFF" strokeWidth={2.2} />
-            </LinearGradient>
-            <Text style={styles.infoSectionTitle}>Next steps</Text>
-          </View>
-          {copy.bullets.map((line, idx) => (
-            <View key={String(idx)} style={styles.infoBulletRow}>
-              <View style={styles.infoBulletIconWrap}>
-                <CheckCircle2 size={17} color="#15803D" strokeWidth={2.4} />
-              </View>
-              <Text style={styles.infoBulletText}>{line}</Text>
-            </View>
-          ))}
-        </View>
-
-        <View style={styles.infoUtcNote}>
-          <LinearGradient colors={['#FEF3C7', '#FFFBEB']} style={styles.infoUtcIconRing}>
-            <CalendarDays size={18} color="#B45309" strokeWidth={2.2} />
-          </LinearGradient>
-          <View style={styles.infoUtcNoteCopy}>
-            <Text style={styles.infoUtcNoteLabel}>This month</Text>
-            <Text style={styles.infoUtcNoteText}>
-              Targets use the <Text style={styles.infoUtcBold}>current UTC month</Text>.
-            </Text>
-          </View>
-        </View>
-
-        <Pressable
-          onPress={() => navigation.goBack()}
-          style={({ pressed }) => [styles.infoModalGotItWrap, pressed && styles.infoModalGotItPressed]}
-        >
-          <LinearGradient
-            colors={['#166534', '#15803D', '#22C55E']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={styles.infoModalGotIt}
-          >
-            <Text style={styles.infoModalGotItText}>Got it</Text>
-          </LinearGradient>
-        </Pressable>
-      </ScrollView>
+        ) : (
+          <RewardsTierModalContent
+            u={u}
+            content={content}
+            onEarnCoins={handleScan}
+            onExclusiveOffers={handleClose}
+            onGotIt={handleClose}
+          />
+        )}
+      </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'transparent',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  sheetHost: {
+    width: '100%',
+  },
+  loader: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    paddingVertical: 48,
+    alignItems: 'center',
+  },
+});

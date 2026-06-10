@@ -1,8 +1,9 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
   Linking,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,7 +20,7 @@ import { FyngoSearchBar } from '@/components/search';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
-import { AuthCardBackground } from '../Auth/authFigmaUi';
+import { AuthCardBackground, PrimaryCta } from '../Auth/authFigmaUi';
 
 import { getGreeting, getUserFirstName } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapStationToHomeStoreCard } from './homeDataMappers';
@@ -36,8 +37,6 @@ import {
   HomeSectionHeader,
   HomeStoreCard,
 } from './figma/homeFigmaUi';
-import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
-import { HOME_STORES_EMPTY_COPY } from '@/components/common/emptyStateAssets';
 import { HomeScreenSkeleton } from '@/components/skeleton';
 import { useDashboardData } from './useDashboardData';
 
@@ -49,6 +48,7 @@ export default function CustomerHomeScreen() {
   const {
     user,
     locationName,
+    coordinates,
     displayedCategories,
     displayedStations,
     adBanners,
@@ -61,12 +61,15 @@ export default function CustomerHomeScreen() {
     selectCategory,
     storeFilters,
     isStationLoading,
+    locationHydrated,
+    needsLocation,
     refreshing,
     onRefresh,
     toggleDealFavorite,
   } = useDashboardData();
 
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
+  const [showLocationPrompt, setShowLocationPrompt] = useState(false);
   const bannerScrollRef = React.useRef<ScrollView>(null);
 
   const padX = u(HOME_LAYOUT.contentPadX);
@@ -74,21 +77,9 @@ export default function CustomerHomeScreen() {
   const headerBgHeight = u(HOME_LAYOUT.headerBgHeight) + insets.top;
 
   const storeCards = useMemo(
-    () => displayedStations.map(mapStationToHomeStoreCard),
+    () => displayedStations.slice(0, 2).map(mapStationToHomeStoreCard),
     [displayedStations],
   );
-
-  const showInitialSkeleton =
-    isStationLoading && topDeals.length === 0 && storeCards.length === 0 && !refreshing;
-
-  if (showInitialSkeleton) {
-    return (
-      <View style={{ flex: 1 }}>
-        <StatusBar barStyle="light-content" />
-        <HomeScreenSkeleton />
-      </View>
-    );
-  }
 
   const categoryChips = useMemo(
     () => displayedCategories.map((cat, index) => mapCategoryToHomeChip(cat, index)),
@@ -310,6 +301,38 @@ export default function CustomerHomeScreen() {
   const locationDisplay =
     locationName && locationName !== 'Select Location' ? locationName : 'Choose your location';
 
+  useEffect(() => {
+    if (!needsLocation) {
+      setShowLocationPrompt(false);
+      return;
+    }
+
+    const firstPrompt = setTimeout(() => setShowLocationPrompt(true), 8000);
+    const interval = setInterval(() => setShowLocationPrompt(true), 2 * 60 * 1000);
+
+    return () => {
+      clearTimeout(firstPrompt);
+      clearInterval(interval);
+    };
+  }, [needsLocation]);
+
+  const showInitialSkeleton =
+    !locationHydrated ||
+    (isStationLoading &&
+      topDeals.length === 0 &&
+      storeCards.length === 0 &&
+      categoryChips.length === 0 &&
+      !refreshing);
+
+  if (showInitialSkeleton) {
+    return (
+      <View style={{ flex: 1 }}>
+        <StatusBar barStyle="light-content" />
+        <HomeScreenSkeleton />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
@@ -510,18 +533,9 @@ export default function CustomerHomeScreen() {
         </ScrollView>
 
         <View style={styles.sectionBlock}>
-          {isStationLoading ? (
+          {isStationLoading && storeCards.length === 0 ? (
             <View style={styles.emptyStores}>
               <ActivityIndicator size="small" color="#fe5200" />
-            </View>
-          ) : storeCards.length === 0 ? (
-            <View style={[styles.emptyStores, { paddingVertical: u(24) }]}>
-              <FyngoEmptyState
-                u={u}
-                title={HOME_STORES_EMPTY_COPY.title}
-                description={HOME_STORES_EMPTY_COPY.description}
-                showSparkle={false}
-              />
             </View>
           ) : (
             storeCards.map((store) => (
@@ -535,6 +549,74 @@ export default function CustomerHomeScreen() {
           )}
         </View>
       </ScrollView>
+
+      <Modal
+        visible={showLocationPrompt}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowLocationPrompt(false)}
+      >
+        <Pressable
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.45)',
+            justifyContent: 'center',
+            paddingHorizontal: u(24),
+          }}
+          onPress={() => setShowLocationPrompt(false)}
+        >
+          <Pressable
+            onPress={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: u(20),
+              padding: u(24),
+              borderWidth: 1,
+              borderColor: '#ffe6d5',
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.semibold,
+                fontSize: u(20),
+                color: '#101010',
+                marginBottom: u(8),
+              }}
+            >
+              Set your location
+            </Text>
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.medium,
+                fontSize: u(14),
+                color: '#8a8a8a',
+                lineHeight: u(20),
+                marginBottom: u(20),
+              }}
+            >
+              Choose your area to see nearby stores and personalized deals around you.
+            </Text>
+            <PrimaryCta
+              sx={sx}
+              label="Choose location"
+              marginTop={0}
+              onPress={() => {
+                setShowLocationPrompt(false);
+                openLocation();
+              }}
+            />
+            <Pressable
+              onPress={() => setShowLocationPrompt(false)}
+              accessibilityRole="button"
+              style={{ alignItems: 'center', marginTop: u(12), paddingVertical: u(8) }}
+            >
+              <Text style={{ fontFamily: FIGMA_FONT.medium, fontSize: u(14), color: '#8a8a8a' }}>
+                Not now
+              </Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }

@@ -38,6 +38,8 @@ if (isProduction) {
 
 const app = express();
 
+let authReady = false;
+
 // Security headers with Helmet
 app.use(helmet({
   contentSecurityPolicy: isProduction ? undefined : false, // Disable in dev for easier debugging
@@ -86,14 +88,15 @@ connectDB()
 
     // Initialize Passport with authentication strategies
     initialize(models);
+    authReady = true;
     logger.info("[Auth] Passport initialized successfully");
 
     // Initialize Scheduler
     const { startScheduler } = require('./services/src/scheduler');
     startScheduler(models);
 
-    // In development, clear any leftover sessions on startup to avoid stale session conflicts
-    if (!isProduction) {
+    // Only clear persisted sessions when explicitly requested (never by default in dev).
+    if (process.env.CLEAR_SESSIONS_ON_STARTUP === "true") {
       (async () => {
         try {
           if (models && (models as any).session) {
@@ -101,10 +104,37 @@ connectDB()
             logger.info(`[Startup] Cleared sessions on startup, deleted count: ${deleted?.deletedCount ?? 0}`);
           }
         } catch (err) {
-          logger.warn('[Startup] Failed to clear sessions on startup', { error: err });
+          logger.warn("[Startup] Failed to clear sessions on startup", { error: err });
         }
       })();
     }
+
+    const PORT = parseInt(config("PORT") || "8000", 10);
+    const HOST = process.env.HOST || (isProduction ? "0.0.0.0" : "0.0.0.0");
+    app.listen(PORT, HOST, () => {
+      logger.info(`Server running on http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
+      if (!isProduction) {
+        const os = require("os");
+        const networkInterfaces = os.networkInterfaces();
+        let localIP = "localhost";
+        for (const interfaceName in networkInterfaces) {
+          const addresses = networkInterfaces[interfaceName];
+          if (addresses) {
+            for (const addr of addresses) {
+              if (addr.family === "IPv4" && !addr.internal) {
+                localIP = addr.address;
+                break;
+              }
+            }
+            if (localIP !== "localhost") break;
+          }
+        }
+        logger.info(`Backend is accessible at http://${localIP}:${PORT}/api/v1/`);
+        logger.info(`Backend is also accessible at http://localhost:${PORT}/api/v1/`);
+      } else {
+        logger.info("Backend API available at /api/v1/");
+      }
+    });
   })
   .catch((error) => {
     logger.error("Failed to connect to database:", error);
@@ -124,6 +154,15 @@ app.use((req: Request, res: Response, next) => {
   next();
 });
 
+app.use("/api/v1", (req: Request, res: Response, next) => {
+  if (!authReady) {
+    return res.status(503).json({
+      message: "Server is starting up. Please retry shortly.",
+      code: "STARTING_UP",
+    });
+  }
+  next();
+});
 app.use("/api/v1", controllerRouter);
 logger.info("Main Router connected successfully");
 // Health check endpoint
@@ -133,33 +172,4 @@ app.get("/health", (req, res) => res.json({ status: "ok" }));
 app.use(errorHandler);
 
 
-// Start the server
-const PORT = parseInt(config("PORT") || "8000", 10);
-// HOST is optional - use process.env directly to avoid throwing error if not set
-const HOST = process.env.HOST || (isProduction ? "0.0.0.0" : "0.0.0.0"); // Listen on all interfaces
-app.listen(PORT, HOST, () => {
-  logger.info(`Server running on http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
-  if (!isProduction) {
-    // Only log local network IP in development
-    const os = require('os');
-    const networkInterfaces = os.networkInterfaces();
-    let localIP = 'localhost';
-    for (const interfaceName in networkInterfaces) {
-      const addresses = networkInterfaces[interfaceName];
-      if (addresses) {
-        for (const addr of addresses) {
-          if (addr.family === 'IPv4' && !addr.internal) {
-            localIP = addr.address;
-            break;
-          }
-        }
-        if (localIP !== 'localhost') break;
-      }
-    }
-    logger.info(`Backend is accessible at http://${localIP}:${PORT}/api/v1/`);
-    logger.info(`Backend is also accessible at http://localhost:${PORT}/api/v1/`);
-  } else {
-    logger.info(`Backend API available at /api/v1/`);
-  }
-});
 // Force restart

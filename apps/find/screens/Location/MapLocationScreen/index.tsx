@@ -13,7 +13,8 @@ import {
     Pressable,
     Linking,
     Alert,
-    StatusBar
+    StatusBar,
+    Keyboard,
 } from 'react-native';
 import * as Location from 'expo-location';
 import MapView, { Marker, PROVIDER_GOOGLE, Region, MapPressEvent, type MapStyleElement } from 'react-native-maps';
@@ -36,8 +37,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import SelectOnMapTopGradient from '@/assets/images/select-on-map/top-gradient.svg';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { FyngoSearchBar } from '@/components/search';
 import { PrimaryCta } from '@/screens/Auth/authFigmaUi';
 import { FIGMA_FONT } from '@/theme/fonts';
+import type { LocationSuggestion } from '@/services/location';
 import { SelectOnMapMarker } from '../figma/selectOnMapFigmaUi';
 import {
     SELECT_ON_MAP_COPY,
@@ -210,6 +213,10 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     const [mode, setMode] = useState<'stores' | 'picker'>(routeMode === 'new' || routeMode === 'picker' ? 'picker' : 'stores');
 
     const [centerAddress, setCenterAddress] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState<LocationSuggestion[]>([]);
+    const [isSearching, setIsSearching] = useState(false);
+    const [showSuggestions, setShowSuggestions] = useState(false);
 
     const [loading, setLoading] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
@@ -261,6 +268,27 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     // OR allow user to default.
     // If name is provided, maybe show it?
 
+    const reverseGeocodeCenter = async (latitude: number, longitude: number) => {
+        try {
+            const reverse = await Location.reverseGeocodeAsync({ latitude, longitude });
+            if (reverse.length > 0) {
+                const r = reverse[0];
+                const parts = [
+                    r.street,
+                    r.district,
+                    r.city,
+                    r.region,
+                ].filter(Boolean);
+                const formatted = parts.join(', ') || r.name || 'Selected Location';
+                setCenterAddress(formatted);
+                return formatted;
+            }
+        } catch {
+            /* ignore */
+        }
+        return '';
+    };
+
     useEffect(() => {
         const initialize = async () => {
             let loc: { lat: number; lng: number } | null = null;
@@ -273,6 +301,10 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 const currentAddr = locationService.getCurrentLocation();
                 if (currentAddr?.lat != null && currentAddr?.lng != null) {
                     loc = { lat: currentAddr.lat, lng: currentAddr.lng };
+                    if (mode === 'picker' && currentAddr.address) {
+                        setCenterAddress(currentAddr.address);
+                        setSearchQuery(currentAddr.address);
+                    }
                 } else {
                     loc = await getUserLocation();
                 }
@@ -288,13 +320,44 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 };
                 setRegion(userRegion);
                 mapRef.current?.animateToRegion(userRegion, 400);
-                if (mode === 'stores') fetchStores(loc);
+                if (mode === 'picker') {
+                    await reverseGeocodeCenter(loc.lat, loc.lng);
+                } else if (mode === 'stores') {
+                    fetchStores(loc);
+                }
             } else if (mode === 'stores') {
                 fetchStores();
+            } else if (mode === 'picker') {
+                await reverseGeocodeCenter(region.latitude, region.longitude);
             }
         };
         initialize();
     }, []);
+
+    useEffect(() => {
+        if (mode !== 'picker') return;
+
+        const trimmed = searchQuery.trim();
+        const timer = setTimeout(async () => {
+            if (trimmed.length <= 2) {
+                setSearchResults([]);
+                setIsSearching(false);
+                return;
+            }
+
+            setIsSearching(true);
+            try {
+                const results = await locationService.searchOnce(searchQuery);
+                setSearchResults(results || []);
+            } catch {
+                setSearchResults([]);
+            } finally {
+                setIsSearching(false);
+            }
+        }, 400);
+
+        return () => clearTimeout(timer);
+    }, [mode, searchQuery]);
 
     useEffect(() => {
         if (showStoreModal) {
@@ -604,26 +667,33 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
         outputRange: ['0deg', '360deg'],
     });
 
+    const handleSelectSearchResult = async (item: LocationSuggestion) => {
+        Keyboard.dismiss();
+        setShowSuggestions(false);
+        setSearchQuery(item.description);
+        try {
+            const details = await locationService.fetchPlaceDetailsOnce(item.placeId);
+            if (!details) return;
+
+            const nextRegion = {
+                latitude: details.lat,
+                longitude: details.lng,
+                latitudeDelta: 0.015,
+                longitudeDelta: 0.0121,
+            };
+            setRegion(nextRegion);
+            mapRef.current?.animateToRegion(nextRegion, 450);
+            setCenterAddress(details.formattedAddress || item.description);
+        } catch {
+            /* ignore */
+        }
+    };
+
     const onRegionChangeComplete = async (newRegion: Region) => {
         setRegion(newRegion);
         if (mode === 'picker') {
             setIsMoving(false);
-            // Reverse Geocode Center
-            try {
-                const reverse = await Location.reverseGeocodeAsync({
-                    latitude: newRegion.latitude,
-                    longitude: newRegion.longitude
-                });
-                if (reverse.length > 0) {
-                    const r = reverse[0];
-                    // Strict formatting: Street, District/City
-                    // Avoid r.name (often landmark)
-                    const parts = [r.street, r.district || r.city].filter(Boolean);
-                    setCenterAddress(parts.join(', '));
-                }
-            } catch (e) {
-                // ignore
-            }
+            await reverseGeocodeCenter(newRegion.latitude, newRegion.longitude);
         }
         // Logic to show "Search this area" button if moved significantly in Store mode
         if (mode === 'stores') {
@@ -641,34 +711,34 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     return (
         <View style={styles.container}>
             {mode !== 'picker' ? (
-            <Header
-                title="Stations Nearby"
-                icon={MapPin}
-                rightElement={
-                    (
-                        <View style={{ flexDirection: 'row', gap: 8 }}>
-                            <TouchableOpacity
-                                style={styles.headerActionButton}
-                                onPress={async () => {
-                                    if (userLocation) {
-                                        mapRef.current?.animateToRegion({
-                                            latitude: userLocation.lat,
-                                            longitude: userLocation.lng,
-                                            latitudeDelta: 0.015,
-                                            longitudeDelta: 0.0121,
-                                        }, 500);
-                                    } else {
-                                        await getUserLocation();
-                                    }
-                                }}
-                                activeOpacity={0.7}
-                            >
-                                <Feather name="navigation" size={18} color="#FFFFFF" />
-                            </TouchableOpacity>
-                        </View>
-                    )
-                }
-            />
+                <Header
+                    title="Stations Nearby"
+                    icon={MapPin}
+                    rightElement={
+                        (
+                            <View style={{ flexDirection: 'row', gap: 8 }}>
+                                <TouchableOpacity
+                                    style={styles.headerActionButton}
+                                    onPress={async () => {
+                                        if (userLocation) {
+                                            mapRef.current?.animateToRegion({
+                                                latitude: userLocation.lat,
+                                                longitude: userLocation.lng,
+                                                latitudeDelta: 0.015,
+                                                longitudeDelta: 0.0121,
+                                            }, 500);
+                                        } else {
+                                            await getUserLocation();
+                                        }
+                                    }}
+                                    activeOpacity={0.7}
+                                >
+                                    <Feather name="navigation" size={18} color="#FFFFFF" />
+                                </TouchableOpacity>
+                            </View>
+                        )
+                    }
+                />
             ) : null}
 
             {/* MAP VIEW */}
@@ -761,22 +831,72 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                                 lineHeight: u(35),
                                 color: SELECT_ON_MAP_LAYOUT.titleColor,
                                 textTransform: 'capitalize',
-                                marginBottom: u(8),
+                                marginBottom: u(12),
                             }}
                         >
                             {SELECT_ON_MAP_COPY.title}
                         </Text>
-                        {centerAddress ? (
-                            <Text
+                        <FyngoSearchBar
+                            u={u}
+                            width={SELECT_ON_MAP_LAYOUT.contentWidth}
+                            value={searchQuery}
+                            onChangeText={(text) => {
+                                setSearchQuery(text);
+                                setShowSuggestions(text.trim().length > 2);
+                            }}
+                            onFocus={() => {
+                                if (searchQuery.trim().length > 2) setShowSuggestions(true);
+                            }}
+                            onBlur={() => {
+                                setTimeout(() => setShowSuggestions(false), 180);
+                            }}
+                            placeholder={SELECT_ON_MAP_COPY.searchPlaceholder}
+                            marginBottom={0}
+                        />
+                        {isSearching ? (
+                            <View style={{ alignItems: 'center', paddingVertical: u(8) }}>
+                                <ActivityIndicator size="small" color="#FE5200" />
+                            </View>
+                        ) : null}
+                        {showSuggestions && searchResults.length > 0 ? (
+                            <View
                                 style={{
-                                    fontFamily: FIGMA_FONT.medium,
-                                    fontSize: u(14),
-                                    color: '#8a8a8a',
+                                    marginTop: u(8),
+                                    backgroundColor: '#ffffff',
+                                    borderRadius: u(12),
+                                    borderWidth: 1,
+                                    borderColor: '#ffe6d5',
+                                    maxHeight: u(180),
+                                    overflow: 'hidden',
                                 }}
-                                numberOfLines={2}
                             >
-                                {centerAddress}
-                            </Text>
+                                <ScrollView keyboardShouldPersistTaps="handled" nestedScrollEnabled>
+                                    {searchResults.map((item) => (
+                                        <Pressable
+                                            key={item.placeId}
+                                            onPress={() => handleSelectSearchResult(item)}
+                                            style={({ pressed }) => ({
+                                                paddingHorizontal: u(14),
+                                                paddingVertical: u(12),
+                                                backgroundColor: pressed ? '#fff3ee' : '#ffffff',
+                                                borderBottomWidth: 1,
+                                                borderBottomColor: '#f5f5f5',
+                                            })}
+                                        >
+                                            <Text
+                                                style={{
+                                                    fontFamily: FIGMA_FONT.medium,
+                                                    fontSize: u(14),
+                                                    color: '#101010',
+                                                }}
+                                                numberOfLines={2}
+                                            >
+                                                {item.description}
+                                            </Text>
+                                        </Pressable>
+                                    ))}
+                                </ScrollView>
+                            </View>
                         ) : null}
                     </View>
                 </>
@@ -801,6 +921,41 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                         zIndex: 50,
                     }}
                 >
+                    {centerAddress ? (
+                        <View
+                            style={{
+                                backgroundColor: '#ffffff',
+                                borderRadius: u(14),
+                                borderWidth: 1,
+                                borderColor: '#ffe6d5',
+                                paddingHorizontal: u(14),
+                                paddingVertical: u(12),
+                                marginBottom: u(12),
+                            }}
+                        >
+                            <Text
+                                style={{
+                                    fontFamily: FIGMA_FONT.semibold,
+                                    fontSize: u(13),
+                                    color: '#101010',
+                                    marginBottom: u(4),
+                                }}
+                            >
+                                Selected location
+                            </Text>
+                            <Text
+                                style={{
+                                    fontFamily: FIGMA_FONT.medium,
+                                    fontSize: u(14),
+                                    color: '#8a8a8a',
+                                    lineHeight: u(20),
+                                }}
+                                numberOfLines={3}
+                            >
+                                {centerAddress}
+                            </Text>
+                        </View>
+                    ) : null}
                     <PrimaryCta
                         sx={sx}
                         label={SELECT_ON_MAP_COPY.confirmLabel}
@@ -820,204 +975,204 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 <View style={styles.modalOverlayWrapper}>
                     <Pressable style={styles.modalOverlayBg} onPress={() => setShowStoreModal(false)} />
                     <Pressable
-                    style={styles.modalOverlay}
-                    onPress={() => setShowStoreModal(false)}
-                >
-                    <Animated.View
-                        style={[
-                            styles.bottomSheet,
-                            { transform: [{ translateY: slideAnim }] }
-                        ]}
+                        style={styles.modalOverlay}
+                        onPress={() => setShowStoreModal(false)}
                     >
-                        <Pressable onPress={(e) => e.stopPropagation()}>
-                            {/* Handle */}
-                            <View style={styles.bottomSheetHandle} />
+                        <Animated.View
+                            style={[
+                                styles.bottomSheet,
+                                { transform: [{ translateY: slideAnim }] }
+                            ]}
+                        >
+                            <Pressable onPress={(e) => e.stopPropagation()}>
+                                {/* Handle */}
+                                <View style={styles.bottomSheetHandle} />
 
-                            {selectedStore && (
-                                <View style={styles.sheetContent}>
-                                    {/* Store Header Card */}
-                                    <View style={styles.sheetStoreCard}>
-                                        {/* Store Icon with Gradient Ring */}
-                                        <View style={styles.sheetIconWrapper}>
-                                            <LinearGradient
-                                                colors={['#166534', '#15803d', '#22c55e']}
-                                                start={{ x: 0, y: 0 }}
-                                                end={{ x: 1, y: 1 }}
-                                                style={styles.sheetIconRing}
+                                {selectedStore && (
+                                    <View style={styles.sheetContent}>
+                                        {/* Store Header Card */}
+                                        <View style={styles.sheetStoreCard}>
+                                            {/* Store Icon with Gradient Ring */}
+                                            <View style={styles.sheetIconWrapper}>
+                                                <LinearGradient
+                                                    colors={['#166534', '#15803d', '#22c55e']}
+                                                    start={{ x: 0, y: 0 }}
+                                                    end={{ x: 1, y: 1 }}
+                                                    style={styles.sheetIconRing}
+                                                >
+                                                    <View style={styles.sheetIconInner}>
+                                                        <MaterialCommunityIcons name="store" size={28} color="#166534" />
+                                                    </View>
+                                                </LinearGradient>
+                                                {/* Rating Badge on Icon */}
+                                                {!!selectedStore.rating?.avg && (
+                                                    <View style={styles.sheetIconRatingBadge}>
+                                                        <Ionicons name="star" size={10} color="#FFFFFF" />
+                                                        <Text style={styles.sheetIconRatingText}>
+                                                            {selectedStore.rating.avg.toFixed(1)}
+                                                        </Text>
+                                                    </View>
+                                                )}
+                                            </View>
+
+                                            {/* Store Info */}
+                                            <View style={styles.sheetStoreInfo}>
+                                                <Text style={styles.sheetStoreName} numberOfLines={2}>
+                                                    {selectedStore.name}
+                                                </Text>
+                                                {selectedStore.category && (
+                                                    <View style={styles.sheetCategoryBadge}>
+                                                        <View style={styles.sheetCategoryDot} />
+                                                        <Text style={styles.sheetCategoryLabel}>
+                                                            {selectedStore.category}
+                                                        </Text>
+                                                    </View>
+                                                )}
+                                            </View>
+
+                                            {/* Close Button */}
+                                            <TouchableOpacity
+                                                style={styles.sheetCloseBtn}
+                                                onPress={() => setShowStoreModal(false)}
+                                                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                                             >
-                                                <View style={styles.sheetIconInner}>
-                                                    <MaterialCommunityIcons name="store" size={28} color="#166534" />
+                                                <Feather name="x" size={18} color="#64748B" />
+                                            </TouchableOpacity>
+                                        </View>
+
+                                        {/* Quick Stats Pills */}
+                                        <View style={styles.sheetStatsPills}>
+                                            {selectedStore.distance && (
+                                                <View style={styles.sheetStatPill}>
+                                                    <View style={[styles.sheetStatPillIcon, { backgroundColor: '#DCFCE7' }]}>
+                                                        <Feather name="navigation" size={14} color="#166534" />
+                                                    </View>
+                                                    <View>
+                                                        <Text style={styles.sheetStatPillValue}>{selectedStore.distance}</Text>
+                                                        <Text style={styles.sheetStatPillLabel}>away</Text>
+                                                    </View>
                                                 </View>
-                                            </LinearGradient>
-                                            {/* Rating Badge on Icon */}
-                                            {!!selectedStore.rating?.avg && (
-                                                <View style={styles.sheetIconRatingBadge}>
-                                                    <Ionicons name="star" size={10} color="#FFFFFF" />
-                                                    <Text style={styles.sheetIconRatingText}>
-                                                        {selectedStore.rating.avg.toFixed(1)}
-                                                    </Text>
+                                            )}
+                                            {selectedStore.time && (
+                                                <View style={styles.sheetStatPill}>
+                                                    <View style={[styles.sheetStatPillIcon, { backgroundColor: '#FEF3C7' }]}>
+                                                        <Feather name="clock" size={14} color="#D97706" />
+                                                    </View>
+                                                    <View>
+                                                        <Text style={[styles.sheetStatPillValue, { color: '#D97706' }]}>{selectedStore.time}</Text>
+                                                        <Text style={styles.sheetStatPillLabel}>drive</Text>
+                                                    </View>
+                                                </View>
+                                            )}
+                                            {!!selectedStore.rating?.avg && !!selectedStore.rating?.count && (
+                                                <View style={styles.sheetStatPill}>
+                                                    <View style={[styles.sheetStatPillIcon, { backgroundColor: '#FEF9C3' }]}>
+                                                        <Ionicons name="star" size={14} color="#CA8A04" />
+                                                    </View>
+                                                    <View>
+                                                        <Text style={[styles.sheetStatPillValue, { color: '#CA8A04' }]}>{selectedStore.rating.count}</Text>
+                                                        <Text style={styles.sheetStatPillLabel}>reviews</Text>
+                                                    </View>
                                                 </View>
                                             )}
                                         </View>
 
-                                        {/* Store Info */}
-                                        <View style={styles.sheetStoreInfo}>
-                                            <Text style={styles.sheetStoreName} numberOfLines={2}>
-                                                {selectedStore.name}
-                                            </Text>
-                                            {selectedStore.category && (
-                                                <View style={styles.sheetCategoryBadge}>
-                                                    <View style={styles.sheetCategoryDot} />
-                                                    <Text style={styles.sheetCategoryLabel}>
-                                                        {selectedStore.category}
-                                                    </Text>
+                                        {/* Address Card */}
+                                        {selectedStore.address && (
+                                            <View style={styles.sheetAddressCard}>
+                                                <View style={styles.sheetAddressIconBox}>
+                                                    <Ionicons name="location" size={16} color="#166534" />
                                                 </View>
-                                            )}
-                                        </View>
-
-                                        {/* Close Button */}
-                                        <TouchableOpacity
-                                            style={styles.sheetCloseBtn}
-                                            onPress={() => setShowStoreModal(false)}
-                                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                                        >
-                                            <Feather name="x" size={18} color="#64748B" />
-                                        </TouchableOpacity>
-                                    </View>
-
-                                    {/* Quick Stats Pills */}
-                                    <View style={styles.sheetStatsPills}>
-                                        {selectedStore.distance && (
-                                            <View style={styles.sheetStatPill}>
-                                                <View style={[styles.sheetStatPillIcon, { backgroundColor: '#DCFCE7' }]}>
-                                                    <Feather name="navigation" size={14} color="#166534" />
-                                                </View>
-                                                <View>
-                                                    <Text style={styles.sheetStatPillValue}>{selectedStore.distance}</Text>
-                                                    <Text style={styles.sheetStatPillLabel}>away</Text>
-                                                </View>
+                                                <Text style={styles.sheetAddressText} numberOfLines={2}>
+                                                    {selectedStore.address}
+                                                </Text>
                                             </View>
                                         )}
-                                        {selectedStore.time && (
-                                            <View style={styles.sheetStatPill}>
-                                                <View style={[styles.sheetStatPillIcon, { backgroundColor: '#FEF3C7' }]}>
-                                                    <Feather name="clock" size={14} color="#D97706" />
-                                                </View>
-                                                <View>
-                                                    <Text style={[styles.sheetStatPillValue, { color: '#D97706' }]}>{selectedStore.time}</Text>
-                                                    <Text style={styles.sheetStatPillLabel}>drive</Text>
-                                                </View>
-                                            </View>
-                                        )}
-                                        {!!selectedStore.rating?.avg && !!selectedStore.rating?.count && (
-                                            <View style={styles.sheetStatPill}>
-                                                <View style={[styles.sheetStatPillIcon, { backgroundColor: '#FEF9C3' }]}>
-                                                    <Ionicons name="star" size={14} color="#CA8A04" />
-                                                </View>
-                                                <View>
-                                                    <Text style={[styles.sheetStatPillValue, { color: '#CA8A04' }]}>{selectedStore.rating.count}</Text>
-                                                    <Text style={styles.sheetStatPillLabel}>reviews</Text>
-                                                </View>
-                                            </View>
-                                        )}
-                                    </View>
 
-                                    {/* Address Card */}
-                                    {selectedStore.address && (
-                                        <View style={styles.sheetAddressCard}>
-                                            <View style={styles.sheetAddressIconBox}>
-                                                <Ionicons name="location" size={16} color="#166534" />
-                                            </View>
-                                            <Text style={styles.sheetAddressText} numberOfLines={2}>
-                                                {selectedStore.address}
-                                            </Text>
-                                        </View>
-                                    )}
-
-                                    {/* Action Buttons */}
-                                    <View style={styles.sheetActions}>
-                                        <TouchableOpacity
-                                            style={styles.sheetPrimaryBtn}
-                                            activeOpacity={0.9}
-                                            onPress={() => {
-                                                setShowStoreModal(false);
-                                                (navigation as any)?.navigate('station-profile', { stationId: selectedStore.id });
-                                            }}
-                                        >
-                                            <LinearGradient
-                                                colors={['#166534', '#15803d']}
-                                                start={{ x: 0, y: 0 }}
-                                                end={{ x: 1, y: 0 }}
-                                                style={styles.sheetPrimaryBtnGradient}
+                                        {/* Action Buttons */}
+                                        <View style={styles.sheetActions}>
+                                            <TouchableOpacity
+                                                style={styles.sheetPrimaryBtn}
+                                                activeOpacity={0.9}
+                                                onPress={() => {
+                                                    setShowStoreModal(false);
+                                                    (navigation as any)?.navigate('station-profile', { stationId: selectedStore.id });
+                                                }}
                                             >
-                                                <MaterialCommunityIcons name="store" size={20} color="#FFFFFF" />
-                                                <Text style={styles.sheetPrimaryBtnText}>View Store</Text>
-                                                <View style={styles.sheetBtnArrow}>
-                                                    <Feather name="chevron-right" size={18} color="#FFFFFF" />
-                                                </View>
-                                            </LinearGradient>
-                                        </TouchableOpacity>
+                                                <LinearGradient
+                                                    colors={['#166534', '#15803d']}
+                                                    start={{ x: 0, y: 0 }}
+                                                    end={{ x: 1, y: 0 }}
+                                                    style={styles.sheetPrimaryBtnGradient}
+                                                >
+                                                    <MaterialCommunityIcons name="store" size={20} color="#FFFFFF" />
+                                                    <Text style={styles.sheetPrimaryBtnText}>View Store</Text>
+                                                    <View style={styles.sheetBtnArrow}>
+                                                        <Feather name="chevron-right" size={18} color="#FFFFFF" />
+                                                    </View>
+                                                </LinearGradient>
+                                            </TouchableOpacity>
 
-                                        <TouchableOpacity
-                                            style={styles.sheetSecondaryBtn}
-                                            activeOpacity={0.9}
-                                            onPress={async () => {
-                                                if (!selectedStore) return;
+                                            <TouchableOpacity
+                                                style={styles.sheetSecondaryBtn}
+                                                activeOpacity={0.9}
+                                                onPress={async () => {
+                                                    if (!selectedStore) return;
 
-                                                const lat = selectedStore.latitude;
-                                                const lng = selectedStore.longitude;
+                                                    const lat = selectedStore.latitude;
+                                                    const lng = selectedStore.longitude;
 
-                                                const urls = Platform.select({
-                                                    ios: [
-                                                        `maps://app?daddr=${lat},${lng}&dirflg=d`,
-                                                        `http://maps.apple.com/?daddr=${lat},${lng}&dirflg=d`,
-                                                    ],
-                                                    android: [
-                                                        `google.navigation:q=${lat},${lng}`,
-                                                        `geo:${lat},${lng}?q=${lat},${lng}`,
-                                                        `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
-                                                    ],
-                                                }) || [];
+                                                    const urls = Platform.select({
+                                                        ios: [
+                                                            `maps://app?daddr=${lat},${lng}&dirflg=d`,
+                                                            `http://maps.apple.com/?daddr=${lat},${lng}&dirflg=d`,
+                                                        ],
+                                                        android: [
+                                                            `google.navigation:q=${lat},${lng}`,
+                                                            `geo:${lat},${lng}?q=${lat},${lng}`,
+                                                            `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
+                                                        ],
+                                                    }) || [];
 
-                                                let opened = false;
-                                                for (const url of urls) {
-                                                    try {
-                                                        const canOpen = await Linking.canOpenURL(url);
-                                                        if (canOpen) {
-                                                            await Linking.openURL(url);
-                                                            opened = true;
-                                                            break;
+                                                    let opened = false;
+                                                    for (const url of urls) {
+                                                        try {
+                                                            const canOpen = await Linking.canOpenURL(url);
+                                                            if (canOpen) {
+                                                                await Linking.openURL(url);
+                                                                opened = true;
+                                                                break;
+                                                            }
+                                                        } catch (err) {
+                                                            console.warn('Failed to open URL:', url, err);
                                                         }
-                                                    } catch (err) {
-                                                        console.warn('Failed to open URL:', url, err);
                                                     }
-                                                }
 
-                                                if (!opened) {
-                                                    const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-                                                    try {
-                                                        await Linking.openURL(webUrl);
-                                                    } catch (err) {
-                                                        Alert.alert(
-                                                            'Unable to open maps',
-                                                            'Please install a maps app or check your internet connection.',
-                                                            [{ text: 'OK' }]
-                                                        );
+                                                    if (!opened) {
+                                                        const webUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+                                                        try {
+                                                            await Linking.openURL(webUrl);
+                                                        } catch (err) {
+                                                            Alert.alert(
+                                                                'Unable to open maps',
+                                                                'Please install a maps app or check your internet connection.',
+                                                                [{ text: 'OK' }]
+                                                            );
+                                                        }
                                                     }
-                                                }
-                                            }}
-                                        >
-                                            <View style={styles.sheetSecondaryBtnIcon}>
-                                                <Feather name="navigation" size={16} color="#166534" />
-                                            </View>
-                                            <Text style={styles.sheetSecondaryBtnText}>Get Directions</Text>
-                                        </TouchableOpacity>
+                                                }}
+                                            >
+                                                <View style={styles.sheetSecondaryBtnIcon}>
+                                                    <Feather name="navigation" size={16} color="#166534" />
+                                                </View>
+                                                <Text style={styles.sheetSecondaryBtnText}>Get Directions</Text>
+                                            </TouchableOpacity>
+                                        </View>
                                     </View>
-                                </View>
-                            )}
-                        </Pressable>
-                    </Animated.View>
-                </Pressable>
+                                )}
+                            </Pressable>
+                        </Animated.View>
+                    </Pressable>
                 </View>
             </Modal>
 

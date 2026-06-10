@@ -156,6 +156,11 @@ export async function getSession(sessionId: string): Promise<Session | null> {
   return session;
 }
 
+/** Re-hydrate an in-memory session after a process restart. */
+export function restoreSession(session: Session): void {
+  sessionStore.add(session);
+}
+
 /**
  * Get all sessions for a user
  */

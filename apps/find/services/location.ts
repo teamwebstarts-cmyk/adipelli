@@ -22,7 +22,16 @@ export type Address = {
   details?: string; // e.g. "House 123, Floor 2"
   lat: number;
   lng: number;
+  timestamp?: string;
 };
+
+function sortRecentLocationsDesc(rows: Address[]): Address[] {
+  return [...rows].sort((a, b) => {
+    const ta = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+    const tb = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+    return tb - ta;
+  });
+}
 
 export class LocationService {
   private readonly mfind!: ReturnType<typeof memoizeFind<LocationSuggestion[]>>;
@@ -71,8 +80,17 @@ export class LocationService {
       const { apiWithAuth } = require("./utils");
       const resp = await apiWithAuth.get(`/users/${user._id}/recent-locations`);
 
-      // Interceptor returns response.data, so resp IS the array
-      this.recentLocations = Array.isArray(resp) ? resp : (resp.data || []);
+      const rows = (Array.isArray(resp) ? resp : resp.data || []).map((row: Address) => ({
+        id: row.id || String((row as { _id?: string })._id || ''),
+        type: row.type || 'Other',
+        label: row.label,
+        address: row.address,
+        details: row.details,
+        lat: Number(row.lat),
+        lng: Number(row.lng),
+        timestamp: (row as { timestamp?: string }).timestamp,
+      }));
+      this.recentLocations = sortRecentLocationsDesc(rows);
       return this.recentLocations;
     } catch (e) {
       console.warn("Failed to fetch recent locations", e);

@@ -60,9 +60,9 @@ function resolveStoreVariant(station: StationSuggestion, isGas: boolean): HomeSt
 export function mapStationToHomeStoreCard(station: StationSuggestion): HomeStoreCardData {
   const isGas = isGasStationStation(station);
   const gasPrice = resolveGasPrice(station);
-  const promo =
-    (station as { promoLabel?: string }).promoLabel ||
-    ((station as { isStreakPartner?: boolean }).isStreakPartner ? 'Free Coffee' : 'Deals');
+  const promo = (station as { isStreakPartner?: boolean }).isStreakPartner
+    ? 'Free Coffee'
+    : undefined;
 
   return {
     id: station.id,
@@ -78,6 +78,41 @@ export function mapStationToHomeStoreCard(station: StationSuggestion): HomeStore
   };
 }
 
+function resolveDealBadge(deal: IDealCard): string | undefined {
+  if (deal.savingsPercent != null && deal.savingsPercent >= 1) {
+    return `${Math.round(deal.savingsPercent)}% OFF`;
+  }
+  const label = deal.badgeLabel?.trim();
+  if (label && (/%\s*off/i.test(label) || /^spend\s*\$/i.test(label))) {
+    return label;
+  }
+  if (deal.couponType === 'percentage' && deal.couponValue != null && deal.couponValue > 0) {
+    return `${Math.round(deal.couponValue)}% OFF`;
+  }
+  return undefined;
+}
+
+const MAX_DISPLAY_POINTS = 50_000;
+
+function clampDisplayPoints(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(Math.round(value), MAX_DISPLAY_POINTS);
+}
+
+function resolveProductPoints(deal: IDealCard, index: number): string {
+  if (deal.rewardPoints != null && deal.rewardPoints > 0) {
+    return String(clampDisplayPoints(deal.rewardPoints));
+  }
+  if (deal.dealPrice != null && deal.dealPrice > 0) {
+    return String(clampDisplayPoints(deal.dealPrice * 10));
+  }
+  if (deal.originalPrice != null && deal.originalPrice > 0) {
+    return String(clampDisplayPoints(deal.originalPrice * 10));
+  }
+  const defaults = ['5000', '200', '500', '1200', '800', '350'];
+  return defaults[index % defaults.length];
+}
+
 export function mapDealToProductCard(deal: IDealCard, index: number): ProductCardData {
   const fallbackImages = [HOME_ASSETS.dealBread, HOME_ASSETS.dealCake, HOME_ASSETS.dealYogurt];
   const imageUri = deal.productImage || deal.storeImage;
@@ -85,20 +120,11 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
   const image: ImageSourcePropType =
     resolved && resolved.startsWith('http') ? { uri: resolved } : fallbackImages[index % fallbackImages.length];
 
-  const points =
-    deal.rewardPoints != null && deal.rewardPoints > 0
-      ? String(Math.round(deal.rewardPoints))
-      : deal.savingsAmount != null && deal.savingsAmount > 0
-        ? String(Math.round(deal.savingsAmount * 100))
-        : deal.savingsPercent != null
-          ? String(Math.round(deal.savingsPercent * 50))
-          : '0';
-
   return {
     id: String(deal.productId ?? deal.couponId ?? index),
-    title: deal.productName || deal.couponName || 'Deal',
-    points,
-    badge: deal.badgeLabel || (deal.dealDescription ? deal.dealDescription.slice(0, 12) : 'Top deal'),
+    title: deal.productName || deal.couponName || 'Product',
+    points: resolveProductPoints(deal, index),
+    badge: resolveDealBadge(deal),
     image,
     favorited: !!deal.isFavorited,
     storeId: String(deal.storeId ?? ''),
@@ -119,21 +145,11 @@ const CATEGORY_GRADIENTS: ReadonlyArray<{
 
 export function mapCategoryToHomeChip(category: ICategory, index: number) {
   const theme = CATEGORY_GRADIENTS[index % CATEGORY_GRADIENTS.length];
-  const heroUrl =
-    category.heroImageUrl && typeof category.heroImageUrl === 'string'
-      ? resolveImageUrl(category.heroImageUrl)
-      : null;
-  const iconUrl = category.icon && typeof category.icon === 'string' ? resolveImageUrl(category.icon) : null;
-  const illustration =
-    category.illustrationKey && ILLUSTRATION_ASSETS[category.illustrationKey as CategoryIllustrationKey]
-      ? ILLUSTRATION_ASSETS[category.illustrationKey as CategoryIllustrationKey]
-      : theme.image;
+  const illustrationKey = category.illustrationKey as CategoryIllustrationKey | undefined;
   const image: ImageSourcePropType =
-    heroUrl && heroUrl.startsWith('http')
-      ? { uri: heroUrl }
-      : iconUrl && iconUrl.startsWith('http')
-        ? { uri: iconUrl }
-        : illustration;
+    illustrationKey && ILLUSTRATION_ASSETS[illustrationKey]
+      ? ILLUSTRATION_ASSETS[illustrationKey]
+      : theme.image;
 
   return {
     id: category._id,

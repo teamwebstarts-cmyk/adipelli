@@ -121,7 +121,40 @@ export function addJWTStrategy(models: Models) {
 
           // Get the session from session store
           const { getSession } = await import('./sessionManager');
-          const session = await getSession(sessionId);
+          let session = await getSession(sessionId);
+
+          if (!session) {
+            const SessionModel = models.session;
+            const mongoSession = SessionModel
+              ? await SessionModel.findOne({ jwtId: sessionId }).lean()
+              : null;
+
+            if (mongoSession?.userId) {
+              const User = models.user;
+              const user = await User.findById(mongoSession.userId);
+              if (user) {
+                const plainUser = user && typeof user.toObject === "function" ? user.toObject() : user;
+                const expireAt = new Date();
+                expireAt.setHours(expireAt.getHours() + 24);
+                const { restoreSession } = await import("./sessionManager");
+                const restored = {
+                  sessionId,
+                  userId: String(mongoSession.userId),
+                  accessProfile: { role: plainUser.role },
+                  device: {
+                    ip: (req.ip as string) || "",
+                    userAgent: req.headers["user-agent"] || "",
+                  },
+                  expireAt,
+                  createdAt: mongoSession.lastSeenAt ? new Date(mongoSession.lastSeenAt) : new Date(),
+                  user: plainUser,
+                };
+                restoreSession(restored);
+                session = restored;
+                logger.info("[JWT Strategy] Restored session from database after restart:", sessionId);
+              }
+            }
+          }
 
           if (!session) {
             logger.warn('[JWT Strategy] Session not found or expired:', sessionId);

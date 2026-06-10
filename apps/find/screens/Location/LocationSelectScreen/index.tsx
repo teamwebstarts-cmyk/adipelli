@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   DeviceEventEmitter,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -30,6 +32,7 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { locationService } from '@/services';
+import { requestGpsLocation } from '@/services/locationHydration';
 import type { Address, LocationSuggestion } from '@/services/location';
 
 type LocationCardItem = {
@@ -253,9 +256,9 @@ export default function LocationSelectScreen() {
 
   const refreshCurrentLocationLabel = useCallback(async () => {
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
+      const { status } = await Location.getForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setCurrentLocationText('Location permission denied');
+        setCurrentLocationText('Tap to enable GPS and use your location');
         return;
       }
 
@@ -333,37 +336,26 @@ export default function LocationSelectScreen() {
   const handleUseCurrentLocation = useCallback(async () => {
     setLocating(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setCurrentLocationText('Permission denied');
+      const addr = await requestGpsLocation();
+      if (!addr) {
+        setCurrentLocationText('Location permission denied');
+        Alert.alert(
+          'Location permission needed',
+          'Allow location access to use your current position, or pick a place on the map.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            {
+              text: 'Open settings',
+              onPress: () => {
+                Linking.openSettings().catch(() => { });
+              },
+            },
+          ],
+        );
         return;
       }
 
-      let loc = await Location.getLastKnownPositionAsync({});
-      if (!loc) {
-        loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      }
-      if (!loc) throw new Error('Could not fetch location');
-
-      const reverse = await Location.reverseGeocodeAsync({
-        latitude: loc.coords.latitude,
-        longitude: loc.coords.longitude,
-      });
-
-      let addressName = 'Current Location';
-      if (reverse?.length) {
-        const r = reverse[0];
-        addressName = [r.street, r.district, r.city, r.region].filter(Boolean).join(', ');
-      }
-
-      applyLocation({
-        id: 'curr',
-        type: 'Other',
-        label: 'Current Location',
-        address: addressName,
-        lat: loc.coords.latitude,
-        lng: loc.coords.longitude,
-      });
+      applyLocation(addr);
     } catch {
       setCurrentLocationText('Failed to get location');
     } finally {

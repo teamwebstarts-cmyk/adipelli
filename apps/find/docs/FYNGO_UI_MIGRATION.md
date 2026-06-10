@@ -371,9 +371,97 @@ When implementing one auth screen:
 | Home View All → `top-deals-list` | ✅ | ✅ | ⬜ device |
 | Home deal card → `top-deals-detail` | ✅ | ✅ | ⬜ device |
 
+### Favorites & Sub-screens (Phase 6–8)
+
+| Item | UI ported | Logic wired | QA |
+|------|-----------|-------------|-----|
+| Favorites screen (Stores tab) | ✅ | ✅ `favoriteService.list` + location | ⬜ device |
+| Favorites screen (Products tab) | ✅ | ✅ live list (GET /favorites/products) + toggle API | ⬜ device |
+| Skeleton shimmer loaders | ✅ | — | ⬜ device |
+| Fyngo Empty State (Favorites) | ✅ | — | ⬜ device |
+
+### Wallet & Withdraw (Phase 9)
+
+| Item | UI ported | Logic wired | QA |
+|------|-----------|-------------|-----|
+| Wallet screen layout (orange) | ✅ | ✅ `walletService.getBalance` | ⬜ device |
+| PayPal email linking / disconnect | ✅ | ✅ `walletService.linkPayPalEmail` / `disconnectPayPal` | ⬜ device |
+| Recent transactions history | ✅ | ✅ mapped backend transactions | ⬜ device |
+| Withdrawal limits card & progress | ✅ | ✅ `walletService.getBalance` limits | ⬜ device |
+| Withdraw screen layout & forms | ✅ | ✅ | ⬜ device |
+| Limits validation on submit | ✅ | ✅ client-side limit checks | ⬜ device |
+| Withdraw verification & success modals | ✅ | ✅ `walletService.requestWithdrawal` | ⬜ device |
+| Register Withdraw screen in navigation | ✅ | ✅ App.tsx Stack | ⬜ device |
+
 ---
 
-## 12. Related paths quick reference
+## Phase 10 — Notifications Screen (2026-06-10)
+
+Replaced the old green/Lucide-icon Notifications screen with a pixel-perfect Fingo UI layout.
+
+### Files changed / added
+
+| File | Action |
+|------|--------|
+| `screens/Notifications/index.tsx` | **Replaced** — full Fingo UI layout, all API logic preserved |
+| `screens/Notifications/notificationsScreenAssets.ts` | **New** — Figma layout tokens (559:10310), icon refs, `NotificationItem` type, fallback mock |
+| `screens/Notifications/notificationsFigmaUi.tsx` | **New** — `NotificationRow` + `NotificationDivider` pixel-perfect components |
+| `assets/icons/notifications/icon-nearby-store.svg` | **Copied** from `apps/fingo-ui` |
+
+### What changed visually
+
+| Element | Before | After |
+|---------|--------|-------|
+| Background | Solid `#F8FAFC` | `TopToMiddleBg` orange gradient + `AuthCardBackground` white card |
+| Header | `<Header>` component (green) | `SettingsBackButton` + title "Notifications" + subtitle (Fingo pattern) |
+| Status bar | default | `light-content`, translucent |
+| Notification rows | Card with LinearGradient icon box | Flat row with store photo / `NearbyStoreIcon` SVG tile, Fingo divider |
+| Unread indicator | Red "New" badge + border change | Small `#fe5200` dot left of title |
+| Empty state | Custom purple gradient | `FyngoEmptyState` (mascot + sparkle — same as Search/Favorites) |
+| Loading | Green `ActivityIndicator` inside green circle | Orange `ActivityIndicator` centered |
+| Font | System default | General Sans (semibold / regular) via `FIGMA_FONT` |
+
+### What was NOT changed
+
+- `notificationService.find()` call and params
+- `session.getUser()` auth guard
+- `notificationService.markAsRead()` on tap
+- `DeviceEventEmitter.emit('notification_updated')` for badge count
+- `streak_reminder` navigation to `coffee-streak` screen
+- Screen route name in the navigator
+
+---
+
+## Phase 11 — Settings & Document Screens (2026-06-10)
+
+Migrated Settings/Profile screen and legal document/support screens (Terms & Conditions, Privacy Policy, Help Center, Contact Support) to Fingo UI orange layout.
+
+### Changes Made
+- Created [ProfileInfoDocumentScreen.tsx](file:///c:/Users/lenovo/source/repos/adipelli/apps/find/screens/Profile/ProfileInfoDocumentScreen.tsx) reusable wrapper layout.
+- Rewrote `TermsAndConditions`, `PrivacyPolicy`, `HelpCenter`, and `ContactSupport` screen index entry points.
+- Deleted legacy `styles.ts` files under those screen directories.
+- Added back navigation button aligned with Figma spacing (`titleGapAfterBackButton = 23.74`) on Settings main screen.
+- Set Quick Action card heights (Favorites, Wallet, Invite & Earn) to 88 and vertically centered their contents.
+- Centered orange circular hero badge above "Account" header inside the update email/password account sheet modal.
+- Made the settings screen divider full-width (end-to-end).
+
+---
+
+## Phase 12 — Invite & Earn and Referral History Screens (2026-06-10)
+
+Ported the Invite & Earn (`Referral`) and Referral History (`ReferralHistory`) screens to pixel-perfect Fingo UI orange layouts with real data and pagination.
+
+### Changes Made
+- Mapped all mock data and assets from Fingo UI to real API metrics and records via `referralService.getStats()` and `referralService.getMyReferrals()`.
+- Created [referralFigmaUi.tsx](file:///c:/Users/lenovo/source/repos/adipelli/apps/find/screens/Referral/referralFigmaUi.tsx) and [referralHistoryFigmaUi.tsx](file:///c:/Users/lenovo/source/repos/adipelli/apps/find/screens/ReferralHistory/referralHistoryFigmaUi.tsx).
+- Installed `expo-clipboard` to safely replace the missing `@react-native-clipboard/clipboard` dependency.
+- Fixed font references in style configurations (changed unsupported `FIGMA_FONT.bold` to `FIGMA_FONT.semibold`).
+- Deleted legacy `styles.ts` files under `screens/Referral/` and `screens/ReferralHistory/`.
+- Maintained strict gap consistency (`titleGapAfterBackButton = 23.74` for header margin top) for the back navigation button, title, and subtitle across all settings and referral sub-screens.
+
+---
+
+## 13. Related paths quick reference
 
 ```text
 apps/find/App.tsx

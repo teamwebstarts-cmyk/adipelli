@@ -1,555 +1,524 @@
-import React, { useEffect, useState, useRef, useMemo } from "react";
-import { View, Text, FlatList, TouchableOpacity, Animated, Easing, Image, DeviceEventEmitter } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { useNavigation } from "@react-navigation/native";
-import { MapPin, Star, Clock, Heart, Map, Coffee } from "lucide-react-native";
-import * as Location from "expo-location";
-import { styles } from "./styles";
-import { favoriteService, locationService, session } from "../../services";
-import { filterStationsForUser } from "../../services/ageRestriction";
-import { Header } from "../../components/Header";
-import StandaloneBottomBar from "../../components/StandaloneBottomBar";
-import { resolveImageUrl } from "../../services/utils";
-import { formatDuration } from "../../utils/formatters";
+import React, { useCallback, useMemo, useState, useEffect, useRef } from 'react';
+import {
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  RefreshControl,
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Location from 'expo-location';
 
-const FavoritesScreen: React.FC = () => {
-    const navigation = useNavigation();
-    const [favorites, setFavorites] = useState<any[]>([]);
-    const [user, setUser] = useState<any>(null);
-    const [loading, setLoading] = useState(true);
-    const [location, setLocation] = useState<{ lat: number, lng: number } | null>(null);
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { TrendingProductCard, TRENDING_PRODUCT_IMAGES } from '@/components/trending-product';
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
+import { FIGMA_FONT } from '@/theme/fonts';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { AuthCardBackground } from '../Auth/authFigmaUi';
+import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { SettingsBackButton } from '../Profile/settingsFigmaUi';
+import StandaloneBottomBar from '../../components/StandaloneBottomBar';
 
-    useEffect(() => {
-        let mounted = true;
-        session.getUser().then((u) => { if (mounted) setUser(u); });
-        return () => { mounted = false; };
-    }, []);
+import { favoriteService, locationService, session } from '../../services';
+import { filterStationsForUser } from '../../services/ageRestriction';
+import { resolveImageUrl } from '../../services/utils';
+import { isGasStationStation } from '../Dashboard/dashboardHelpers';
+import { FyngoShimmerBone } from '@/components/skeleton';
 
-    const displayedFavorites = useMemo(() => {
-        const stationList = favorites.map((f) => f.station).filter(Boolean);
-        const filtered = filterStationsForUser(stationList, user);
-        const set = new Set(filtered);
-        return favorites.filter((f) => f.station && set.has(f.station));
-    }, [favorites, user]);
+import {
+  FAVOURITES_COPY,
+  FAVOURITES_EMPTY_COPY,
+  FAVOURITES_LAYOUT,
+  type FavouritesTabId,
+} from './myFavouritesScreenAssets';
+import { FavoriteStoreCardRow, FavouritesTabSwitcher } from './myFavouritesFigmaUi';
 
-    // Get location from locationService (same as Dashboard)
-    useEffect(() => {
-        const updateLocation = () => {
-            const current = locationService.getCurrentLocation();
-            if (current) {
-                setLocation({
-                    lat: current.lat,
-                    lng: current.lng
-                });
-            } else {
-                // Fallback to GPS if no selected location
-                (async () => {
-                    try {
-                        const { status } = await Location.getForegroundPermissionsAsync();
-                        if (status === 'granted') {
-                            const loc = await Location.getLastKnownPositionAsync({}) || await Location.getCurrentPositionAsync({});
-                            if (loc) {
-                                setLocation({
-                                    lat: loc.coords.latitude,
-                                    lng: loc.coords.longitude
-                                });
-                            }
-                        }
-                    } catch (e) {
-                        console.warn("Location permission/fetch failed", e);
-                    }
-                })();
-            }
-        };
+import { HOME_ASSETS } from '../Dashboard/figma/homeScreenAssets';
 
-        // Initial load
-        updateLocation();
+const FALLBACK_STORE_IMAGE = HOME_ASSETS.storeRetailInline;
 
-        // Subscribe to location changes
-        const unsubscribe = locationService.subscribe((addr) => {
-            if (addr) {
-                setLocation({
-                    lat: addr.lat,
-                    lng: addr.lng
-                });
-            }
-        });
+function toImageSource(uri?: string | null): any {
+  const resolved = uri ? resolveImageUrl(uri) : null;
+  if (resolved && (resolved.startsWith('http') || resolved.startsWith('file'))) {
+    return { uri: resolved };
+  }
+  return FALLBACK_STORE_IMAGE;
+}
 
-        // Listen for navigation focus to update location
-        const focusUnsubscribe = navigation.addListener('focus', updateLocation);
-        
-        // Listen for location_updated event
-        const eventSubscription = DeviceEventEmitter.addListener('location_updated', updateLocation);
+function formatRating(rating: any): string {
+  if (!rating) return '–';
+  if (typeof rating === 'number') return rating.toFixed(1);
+  if (typeof rating === 'object' && rating.avg) return Number(rating.avg).toFixed(1);
+  const num = Number(rating);
+  if (Number.isFinite(num) && num > 0) return num.toFixed(1);
+  return '–';
+}
 
-        return () => {
-            unsubscribe();
-            focusUnsubscribe();
-            eventSubscription.remove();
-        };
-    }, [navigation]);
+function resolveGasPrice(station: any): string | undefined {
+  const prices = station.effectiveGasStationPrices || station.gasStationPrices;
+  const pick =
+    prices?.regularCash ??
+    prices?.regularCredit ??
+    station.effectiveGasStationPrice ??
+    station.gasStationPrice;
+  if (pick == null || !Number.isFinite(Number(pick))) return undefined;
+  return Number(pick).toFixed(2);
+}
 
-    const loadFavorites = async () => {
-        setLoading(true);
-        try {
-            // Use location from state (which comes from locationService)
-            const data = await favoriteService.list(location?.lat, location?.lng);
-            setFavorites(data || []);
-        } catch (error) {
-            console.error("Failed to load favorites", error);
-        } finally {
-            setLoading(false);
-        }
-    };
+function resolveStoreVariant(station: any, isGas: boolean): 'gas-station' | 'retail-time' | 'retail-inline' {
+  if (isGas) return 'gas-station';
+  if (station._durationText || station.time) return 'retail-time';
+  return 'retail-inline';
+}
 
-    // Load favorites only when lat/lng change (not on every focus or new location object ref)
-    const lastFavoritesCoordsRef = useRef<string | null>(null);
-    useEffect(() => {
-        if (!location?.lat || !location?.lng) return;
-        const key = `${location.lat.toFixed(6)}_${location.lng.toFixed(6)}`;
-        if (lastFavoritesCoordsRef.current === key) return;
-        lastFavoritesCoordsRef.current = key;
-        loadFavorites();
-    }, [location?.lat, location?.lng]);
+function mapFavoriteStoreToCardData(station: any): any {
+  const isGas = isGasStationStation({
+    ...station,
+    categories: station.categories,
+    category: station.category,
+  } as any);
 
-    const handleUnlike = async (stationId: string) => {
-        try {
-            // Optimistic update
-            setFavorites(prev => prev.filter(f => f.station?._id !== stationId));
-            await favoriteService.toggle(stationId);
-        } catch (error) {
-            console.error("Failed to unlike", error);
-            loadFavorites(); // Revert on error
-        }
-    };
+  const gasPrice = resolveGasPrice(station);
+  const promo = station.promoLabel || (station.isStreakPartner ? 'Free Coffee' : 'Deals');
+  const isOpen = station.status === 'active' || station.status === 'open' || station.status === 'Open';
+  const imageUri = station.photos?.[0] || station.imageUrl || station.image;
 
-    // Professional Skeleton Loader Component - Matches exact StationCard layout
-    const SkeletonCard = () => {
-        const shimmerAnim = useRef(new Animated.Value(0)).current;
+  return {
+    id: station._id,
+    name: station.name,
+    image: toImageSource(imageUri),
+    promo,
+    status: isOpen ? 'Open' : 'Closed',
+    rating: formatRating(station.rating),
+    distance: station._distanceText || '–',
+    eta: station._durationText ? station._durationText.replace(/\s*drive/i, '').trim() : undefined,
+    gasPrice,
+    variant: resolveStoreVariant(station, isGas),
+  };
+}
 
-        useEffect(() => {
-            Animated.loop(
-                Animated.timing(shimmerAnim, {
-                    toValue: 1,
-                    duration: 1500,
-                    easing: Easing.linear,
-                    useNativeDriver: true,
-                })
-            ).start();
-        }, []);
+function toProductImage(uri?: string | null, index = 0): any {
+  const resolved = uri ? resolveImageUrl(uri) : null;
+  if (resolved && (resolved.startsWith('http') || resolved.startsWith('file'))) {
+    return { uri: resolved };
+  }
+  const fallbackImages = [
+    TRENDING_PRODUCT_IMAGES.fallback,
+    HOME_ASSETS.dealBread,
+    HOME_ASSETS.dealCake,
+    HOME_ASSETS.dealYogurt,
+  ];
+  return fallbackImages[index % fallbackImages.length];
+}
 
-        // Smooth shimmer effect with gradient-like animation
-        const shimmerTranslateX = shimmerAnim.interpolate({
-            inputRange: [0, 1],
-            outputRange: [-200, 200],
-        });
+function formatMoney(value?: number | null): string | undefined {
+  if (value == null || !Number.isFinite(Number(value))) return undefined;
+  return `$${Number(value).toFixed(2)}`;
+}
 
-        const shimmerOpacity = shimmerAnim.interpolate({
-            inputRange: [0, 0.3, 0.5, 0.7, 1],
-            outputRange: [0.3, 0.6, 0.9, 0.6, 0.3],
-        });
+function mapFavoriteProductToCardData(product: any, index: number): any {
+  const imageRaw = product.images?.[0] ?? product.image;
+  const dealPrice = product.dealPrice;
+  const originalPrice = product.originalPrice ?? product.price;
+  const savingsPercent = product.savingsPercent;
+  const storeName = product.storeName || 'Nearby store';
+  const rewardPoints = product.rewardPoints;
 
-        return (
-            <View style={styles.stationCard}>
-                {/* Top Section: Icon | Info | Actions */}
-                <View style={styles.cardHeader}>
-                    {/* Left Icon Box with Container */}
-                    <View style={styles.iconBoxContainer}>
-                        <View style={[styles.iconBox, styles.skeletonBox]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                    </View>
-                    
-                    {/* Middle Info */}
-                    <View style={styles.cardInfo}>
-                        {/* Title Row */}
-                        <View style={styles.skeletonLineContainer}>
-                            <View style={[styles.skeletonLine, styles.skeletonTitle]} />
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                        
-                        {/* Badge Row */}
-                        <View style={styles.skeletonLineContainer}>
-                            <View style={[styles.skeletonBadge, styles.skeletonOpenBadge]} />
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                    </View>
+  return {
+    id: String(product.productId ?? product._id ?? index),
+    title: [product.brand, product.name, product.sizeOrVariant].filter(Boolean).join(' ') || product.name,
+    description: String(product.category || product.description || 'Product').slice(0, 48),
+    storeName,
+    image: toProductImage(imageRaw, index),
+    discountBadge: savingsPercent ? `${Math.round(savingsPercent)}% off` : undefined,
+    price: formatMoney(dealPrice ?? product.price) ?? '—',
+    originalPrice:
+      originalPrice != null && dealPrice != null && originalPrice > dealPrice
+        ? formatMoney(originalPrice)
+        : undefined,
+    points: rewardPoints != null && rewardPoints > 0 ? String(Math.round(rewardPoints)) : undefined,
+    favorited: true,
+    storeId: String(product.storeId ?? ''),
+  };
+}
 
-                    {/* Right: like only (matches live card) */}
-                    <View style={styles.cardActions}>
-                        <View style={[styles.likeButton, styles.skeletonButton]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                    </View>
-                </View>
-
-                {/* Bottom Metrics Section: Duration & Rating only */}
-                <View style={styles.metricsContainer}>
-                    {/* Duration Column */}
-                    <View style={styles.metricCol}>
-                        <View style={[styles.metricIconBoxDuration, styles.skeletonMetricIcon]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                        <View>
-                            <View style={styles.skeletonLineContainer}>
-                                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
-                                <Animated.View
-                                    style={[
-                                        styles.shimmerOverlay,
-                                        {
-                                            transform: [{ translateX: shimmerTranslateX }],
-                                            opacity: shimmerOpacity,
-                                        },
-                                    ]}
-                                />
-                            </View>
-                            <View style={styles.skeletonLineContainer}>
-                                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
-                                <Animated.View
-                                    style={[
-                                        styles.shimmerOverlay,
-                                        {
-                                            transform: [{ translateX: shimmerTranslateX }],
-                                            opacity: shimmerOpacity,
-                                        },
-                                    ]}
-                                />
-                            </View>
-                        </View>
-                    </View>
-
-                    <View style={styles.vertLine} />
-
-                    {/* Rating Column */}
-                    <View style={styles.metricCol}>
-                        <View style={[styles.metricIconBoxRating, styles.skeletonMetricIcon]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                        <View>
-                            <View style={styles.skeletonLineContainer}>
-                                <View style={[styles.skeletonLine, styles.skeletonMetricValue]} />
-                                <Animated.View
-                                    style={[
-                                        styles.shimmerOverlay,
-                                        {
-                                            transform: [{ translateX: shimmerTranslateX }],
-                                            opacity: shimmerOpacity,
-                                        },
-                                    ]}
-                                />
-                            </View>
-                            <View style={styles.skeletonLineContainer}>
-                                <View style={[styles.skeletonLine, styles.skeletonMetricLabel]} />
-                                <Animated.View
-                                    style={[
-                                        styles.shimmerOverlay,
-                                        {
-                                            transform: [{ translateX: shimmerTranslateX }],
-                                            opacity: shimmerOpacity,
-                                        },
-                                    ]}
-                                />
-                            </View>
-                        </View>
-                    </View>
-                </View>
-            </View>
-        );
-    };
-
-    const renderItem = ({ item }: { item: any }) => {
-        const station = item.station;
-        if (!station) return null;
-
-        const time = station._durationText ? formatDuration(station._durationText) : (station.durationText ? formatDuration(station.durationText) : (station.time ? formatDuration(station.time) : "-"));
-        
-        // Rating handling - match Dashboard format
-        let ratingDisplay: string | number = "New";
-        let reviewsCount = 0;
-        if (typeof station.rating === 'number') {
-            ratingDisplay = station.rating;
-            reviewsCount = station.reviews || station.rating?.count || 0;
-        } else if (station.rating?.avg) {
-            ratingDisplay = station.rating.avg;
-            reviewsCount = station.rating.count || 0;
-        } else if (station.rating) {
-            ratingDisplay = station.rating;
-            reviewsCount = station.reviews || 0;
-        }
-
-        // Determine if store is open - check status field
-        const isOpen = station.status === 'active' || station.status === 'open' || true; // Default to open if status not available
-
-        const isStreakPartner = !!(station.isStreakPartner || station.raw?.isStreakPartner);
-
-        const addressLine =
-            typeof station.address === "string"
-                ? station.address
-                : station.address
-                  ? [station.address?.street, station.address?.streetAddress, (station.address as any)?.address, station.address?.city, station.address?.zip]
-                        .filter(Boolean)
-                        .join(", ")
-                  : "";
-
-        // Get station image
-        const stationImage = station.photos && station.photos.length > 0 
-            ? station.photos[0] 
-            : station.imageUrl || station.image || null;
-
-        // Categories handling - limit to 2 with +X more
-        const maxCategories = 2;
-        const categoriesToShow = station.categories && Array.isArray(station.categories) && station.categories.length > 0 
-            ? station.categories.slice(0, maxCategories)
-            : station.category 
-                ? [station.category] 
-                : [];
-        const remainingCount = station.categories && Array.isArray(station.categories) && station.categories.length > maxCategories
-            ? station.categories.length - maxCategories
-            : 0;
-
-        return (
-            <TouchableOpacity
-                style={styles.stationCard}
-                activeOpacity={0.95}
-                onPress={() => (navigation as any).navigate("station-profile", { stationId: station._id })}
-            >
-                {isStreakPartner ? (
-                    <View style={styles.offerRibbonWrap} pointerEvents="none">
-                        <LinearGradient
-                            colors={["#1C1917", "#422006", "#B45309", "#D97706"]}
-                            locations={[0, 0.35, 0.72, 1]}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 1 }}
-                            style={styles.offerRibbon}
-                        >
-                            <View style={styles.offerRibbonInner}>
-                                <Coffee size={12} color="#FEF3C7" strokeWidth={2.5} />
-                                <Text style={styles.offerRibbonText} numberOfLines={1}>
-                                    FREE COFFEE
-                                </Text>
-                            </View>
-                        </LinearGradient>
-                    </View>
-                ) : null}
-
-                {/* Top Section: Icon | Info | Actions */}
-                <View style={styles.cardHeader}>
-                    {/* Left Icon Box with Status Dot Overlay */}
-                    <View style={styles.iconBoxContainer}>
-                        <View style={[styles.iconBox, stationImage && { padding: 0, overflow: 'hidden' }]}>
-                            {(() => {
-                                const imageUrl = stationImage ? resolveImageUrl(stationImage) : null;
-                                const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
-                                return isValidImageUrl ? (
-                                    <Image
-                                        source={{ uri: imageUrl }}
-                                        style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
-                                    />
-                                ) : (
-                                    <MapPin size={26} color="#166534" strokeWidth={2.5} />
-                                );
-                            })()}
-                        </View>
-                        {/* Status Dot - Green for Open, Red for Closed - Overlay on Icon */}
-                        <View style={[
-                            styles.statusDotOverlay,
-                            { backgroundColor: isOpen ? "#10B981" : "#EF4444" }
-                        ]} />
-                    </View>
-
-                    {/* Middle Info */}
-                    <View style={styles.cardInfo}>
-                        <View style={styles.cardTitleRow}>
-                            <Text style={styles.cardTitle} numberOfLines={1}>{station.name}</Text>
-                        </View>
-
-                        <View style={styles.badgeRow}>
-                            {categoriesToShow.map((cat: string, index: number) => (
-                                <View key={index} style={styles.categoryBadge}>
-                                    <Text style={styles.categoryText} numberOfLines={1}>
-                                        {cat}
-                                    </Text>
-                                </View>
-                            ))}
-                            {remainingCount > 0 && (
-                                <View style={styles.categoryBadgeMore}>
-                                    <Text style={styles.categoryTextMore}>
-                                        +{remainingCount}
-                                    </Text>
-                                </View>
-                            )}
-                        </View>
-                        {addressLine ? (
-                            <Text style={styles.cardAddressText} numberOfLines={1}>
-                                {addressLine}
-                            </Text>
-                        ) : null}
-                    </View>
-
-                    {/* Save only — directions live on store profile */}
-                    <View style={styles.cardActions}>
-                        <TouchableOpacity 
-                            style={styles.likeButton} 
-                            onPress={(e) => {
-                                e.stopPropagation();
-                                handleUnlike(station._id);
-                            }}
-                        >
-                            <Heart size={20} color="#EF4444" fill="#EF4444" />
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                {/* Bottom Metrics Section: Duration & Rating only (no Distance) */}
-                <View style={styles.metricsContainer}>
-                    {/* Duration Column */}
-                    <View style={styles.metricCol}>
-                        <View style={styles.metricIconBoxDuration}>
-                            <Clock size={15} color="#06B6D4" />
-                        </View>
-                        <View>
-                            <Text style={styles.metricValue}>{time}</Text>
-                            <Text style={styles.metricLabel}>Duration</Text>
-                        </View>
-                    </View>
-
-                    <View style={styles.vertLine} />
-
-                    {/* Rating Column */}
-                    <View style={styles.metricCol}>
-                        <View style={styles.metricIconBoxRating}>
-                            <Star size={15} color="#F59E0B" fill="#F59E0B" />
-                        </View>
-                        <View>
-                            <Text style={styles.metricValue}>
-                                {typeof ratingDisplay === 'number' ? ratingDisplay.toFixed(1) : ratingDisplay}
-                            </Text>
-                            <Text style={styles.metricLabel}>
-                                {reviewsCount} reviews
-                            </Text>
-                        </View>
-                    </View>
-                </View>
-            </TouchableOpacity>
-        );
-    };
-
-    const ListHeader = () => (
-        <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleContainer}>
-                <Text style={styles.sectionTitle}>Favorites</Text>
-                {displayedFavorites.length > 0 && (
-                    <View style={styles.storeCountBadge}>
-                        <Text style={styles.storeCountText}>{displayedFavorites.length}</Text>
-                    </View>
-                )}
-            </View>
-            <TouchableOpacity
-                style={styles.seeAllButton}
-                onPress={() => {
-                    const loc = location || locationService.getCurrentLocation();
-                    (navigation as any).navigate("map-location", {
-                        mode: "stores",
-                        ...(loc && { latitude: loc.lat, longitude: loc.lng }),
-                    });
-                }}
-                activeOpacity={0.8}
-            >
-                <Text style={styles.seeAllText}>View on Map</Text>
-                <Map size={16} color="#166534" />
-            </TouchableOpacity>
+function StoreCardSkeleton({ u }: { u: (n: number) => number }) {
+  const layout = FAVOURITES_LAYOUT;
+  return (
+    <View
+      style={{
+        width: u(layout.contentWidth),
+        alignSelf: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: u(14),
+        borderRadius: u(16),
+        borderWidth: 1,
+        borderColor: '#ffe6d5',
+        backgroundColor: '#ffffff',
+        marginBottom: u(layout.storeCardGap),
+      }}
+    >
+      <FyngoShimmerBone width={u(56)} height={u(56)} borderRadius={u(12)} />
+      <View style={{ flex: 1, marginLeft: u(12) }}>
+        <FyngoShimmerBone width="65%" height={u(14)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <FyngoShimmerBone width="40%" height={u(10)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <View style={{ flexDirection: 'row', gap: u(8) }}>
+          <FyngoShimmerBone width={u(48)} height={u(20)} borderRadius={u(10)} />
+          <FyngoShimmerBone width={u(56)} height={u(20)} borderRadius={u(10)} />
         </View>
-    );
+      </View>
+    </View>
+  );
+}
 
-    return (
-        <View style={styles.container}>
-            <Header title="My Favorites" icon={Heart} />
+function ProductCardSkeleton({ u }: { u: (n: number) => number }) {
+  const layout = FAVOURITES_LAYOUT;
+  return (
+    <View
+      style={{
+        width: u(layout.contentWidth),
+        alignSelf: 'center',
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: u(12),
+        borderRadius: u(16),
+        borderWidth: 1,
+        borderColor: '#ffe6d5',
+        backgroundColor: '#ffffff',
+        marginBottom: u(12),
+      }}
+    >
+      <FyngoShimmerBone width={u(72)} height={u(72)} borderRadius={u(12)} />
+      <View style={{ flex: 1, marginLeft: u(12) }}>
+        <FyngoShimmerBone width="75%" height={u(14)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <FyngoShimmerBone width="50%" height={u(10)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <FyngoShimmerBone width={u(64)} height={u(22)} borderRadius={u(11)} />
+      </View>
+      <FyngoShimmerBone width={u(28)} height={u(28)} borderRadius={u(14)} style={{ marginLeft: 'auto' }} />
+    </View>
+  );
+}
 
-            {loading ? (
-                <FlatList
-                    data={[1, 2, 3]}
-                    renderItem={() => <SkeletonCard />}
-                    keyExtractor={(item) => item.toString()}
-                    contentContainerStyle={styles.contentContainer}
-                    ListHeaderComponent={<ListHeader />}
-                />
-            ) : (
-                <FlatList
-                    data={displayedFavorites}
-                    renderItem={renderItem}
-                    keyExtractor={(item) => item._id}
-                    contentContainerStyle={styles.contentContainer}
-                    ListHeaderComponent={<ListHeader />}
-                    ListEmptyComponent={
-                        <View style={styles.emptyState}>
-                            <LinearGradient
-                                colors={['#FEE2E2', '#FECACA', '#FCA5A5']}
-                                style={styles.emptyIconBg}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 1 }}
-                            >
-                                <View style={styles.emptyIconGlow} />
-                                <Heart size={56} color="#EF4444" strokeWidth={2} />
-                            </LinearGradient>
-                            <Text style={styles.emptyStateText}>No Favorites Yet</Text>
-                            <Text style={styles.emptyStateSubtext}>
-                                Start exploring stores and tap the heart icon to save your favorites!
-                            </Text>
-                        </View>
-                    }
-                />
-            )}
+export default function FavoritesScreen() {
+  const navigation = useNavigation<any>();
+  const { u, sx, screenWidth } = useFigmaScale();
+  const insets = useSafeAreaInsets();
+  const layout = FAVOURITES_LAYOUT;
 
-            <StandaloneBottomBar />
+  const [activeTab, setActiveTab] = useState<FavouritesTabId>('stores');
+  const [favoriteStores, setFavoriteStores] = useState<any[]>([]);
+  const [favoriteProducts, setFavoriteProducts] = useState<any[]>([]);
+  const [user, setUser] = useState<any>(null);
+  const [loadingStores, setLoadingStores] = useState(true);
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+
+  // Get current user for age restriction filtering
+  useEffect(() => {
+    let mounted = true;
+    session.getUser().then((u) => {
+      if (mounted) setUser(u);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Filter stores based on age restrictions
+  const displayedStores = useMemo(() => {
+    const stationList = favoriteStores.map((f) => f.station).filter(Boolean);
+    const filtered = filterStationsForUser(stationList, user);
+    const set = new Set(filtered);
+    return favoriteStores.filter((f) => f.station && set.has(f.station));
+  }, [favoriteStores, user]);
+
+  // Subscribe to locationService changes
+  useEffect(() => {
+    const updateLocation = () => {
+      const current = locationService.getCurrentLocation();
+      if (current) {
+        setLocation({ lat: current.lat, lng: current.lng });
+      } else {
+        // Fallback to GPS if no selected location
+        (async () => {
+          try {
+            const { status } = await Location.getForegroundPermissionsAsync();
+            if (status === 'granted') {
+              const loc =
+                (await Location.getLastKnownPositionAsync({})) ||
+                (await Location.getCurrentPositionAsync({}));
+              if (loc) {
+                setLocation({
+                  lat: loc.coords.latitude,
+                  lng: loc.coords.longitude,
+                });
+              }
+            }
+          } catch (e) {
+            console.warn('Location permission/fetch failed in favorites screen', e);
+          }
+        })();
+      }
+    };
+
+    updateLocation();
+
+    const unsubscribe = locationService.subscribe((addr) => {
+      if (addr) {
+        setLocation({ lat: addr.lat, lng: addr.lng });
+      }
+    });
+
+    const focusUnsubscribe = navigation.addListener('focus', updateLocation);
+
+    return () => {
+      unsubscribe();
+      focusUnsubscribe();
+    };
+  }, [navigation]);
+
+  // Load favorite stores from the API
+  const loadFavoriteStores = async (isRefresh = false) => {
+    if (!isRefresh) setLoadingStores(true);
+    try {
+      const data = await favoriteService.list(location?.lat, location?.lng);
+      setFavoriteStores(data || []);
+    } catch (error) {
+      console.error('Failed to load favorite stores', error);
+    } finally {
+      setLoadingStores(false);
+      setRefreshing(false);
+    }
+  };
+
+  // Load favorite products from the API
+  const loadFavoriteProducts = async (isRefresh = false) => {
+    if (!isRefresh) setLoadingProducts(true);
+    try {
+      const data = await favoriteService.listProducts();
+      setFavoriteProducts(data || []);
+    } catch (error) {
+      console.error('Failed to load favorite products', error);
+    } finally {
+      setLoadingProducts(false);
+      setRefreshing(false);
+    }
+  };
+
+  // Trigger reload when lat/lng change
+  const lastCoordsRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!location?.lat || !location?.lng) return;
+    const key = `${location.lat.toFixed(6)}_${location.lng.toFixed(6)}`;
+    if (lastCoordsRef.current === key) return;
+    lastCoordsRef.current = key;
+    loadFavoriteStores();
+  }, [location?.lat, location?.lng]);
+
+  // Load products on mount and refresh on screen focus
+  useEffect(() => {
+    loadFavoriteProducts();
+    const unsubscribe = navigation.addListener('focus', () => {
+      loadFavoriteProducts(true);
+    });
+    return unsubscribe;
+  }, [navigation]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    if (activeTab === 'stores') {
+      loadFavoriteStores(true);
+    } else {
+      loadFavoriteProducts(true);
+    }
+  }, [activeTab, location?.lat, location?.lng]);
+
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [navigation]);
+
+  const removeStoreFavorite = async (stationId: string) => {
+    try {
+      // Optimistic update
+      setFavoriteStores((prev) => prev.filter((item) => item.station?._id !== stationId));
+      await favoriteService.toggle(stationId);
+    } catch (error) {
+      console.error('Failed to remove favorite store', error);
+      loadFavoriteStores(); // Revert on error
+    }
+  };
+
+  const toggleProductFavorite = async (productId: string) => {
+    // Optimistic update
+    setFavoriteProducts((prev) => prev.filter((p) => String(p.productId) !== String(productId)));
+    try {
+      await favoriteService.toggleProduct(productId);
+    } catch (error) {
+      console.error('Failed to toggle product favorite', error);
+      loadFavoriteProducts(); // Revert on error
+    }
+  };
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: {
+          flex: 1,
+          backgroundColor: FIGMA_COLORS.screenBg,
+        },
+        headerGradient: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: screenWidth,
+          height: u(layout.headerGradientHeight) + insets.top,
+        },
+        content: {
+          flex: 1,
+          paddingHorizontal: u(layout.contentPadX),
+        },
+        headerBlock: {
+          paddingTop: insets.top + u(16),
+        },
+        title: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(layout.titleSize),
+          lineHeight: u(layout.titleLineHeight),
+          color: layout.titleColor,
+          textTransform: 'capitalize',
+          marginTop: u(layout.titleGapAfterBackButton),
+        },
+        subtitle: {
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(layout.subtitleSize),
+          lineHeight: u(layout.subtitleLineHeight),
+          color: layout.subtitleColor,
+          marginTop: u(layout.subtitleMarginTop),
+          marginBottom: u(layout.subtitleMarginBottom),
+        },
+        tabBlock: {
+          marginBottom: u(layout.tabMarginBottom),
+        },
+        emptyBlock: {
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: u(350),
+          paddingBottom: u(60),
+        },
+        scrollContent: {
+          flexGrow: 1,
+          paddingBottom: insets.bottom + u(32),
+        },
+      }),
+    [insets.top, insets.bottom, layout, screenWidth, u],
+  );
+
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
+        <TopToMiddleBg
+          width={screenWidth}
+          height={u(layout.headerGradientHeight) + insets.top}
+          preserveAspectRatio="none"
+          style={styles.headerGradient}
+        />
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
+      </View>
+
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />
+        }
+      >
+        <View style={styles.headerBlock}>
+          <SettingsBackButton u={u} onPress={handleBack} />
+          <Text style={styles.title}>{FAVOURITES_COPY.title}</Text>
+          <Text style={styles.subtitle}>{FAVOURITES_COPY.subtitle}</Text>
         </View>
-    );
-};
 
-export default FavoritesScreen;
+        <View style={styles.tabBlock}>
+          <FavouritesTabSwitcher
+            u={u}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            width={layout.contentWidth}
+          />
+        </View>
+
+        {activeTab === 'stores' ? (
+          loadingStores ? (
+            <View style={{ gap: u(8) }}>
+              <StoreCardSkeleton u={u} />
+              <StoreCardSkeleton u={u} />
+              <StoreCardSkeleton u={u} />
+            </View>
+          ) : displayedStores.length === 0 ? (
+            <View style={styles.emptyBlock}>
+              <FyngoEmptyState
+                u={u}
+                title={FAVOURITES_EMPTY_COPY.title}
+                description={FAVOURITES_EMPTY_COPY.description}
+              />
+            </View>
+          ) : (
+            displayedStores.map((fav) => {
+              const storeData = mapFavoriteStoreToCardData(fav.station);
+              return (
+                <FavoriteStoreCardRow
+                  key={fav.station._id}
+                  u={u}
+                  sx={sx}
+                  store={storeData}
+                  onPress={() => navigation.navigate('station-profile', { stationId: fav.station._id })}
+                  onRemoveFavorite={() => removeStoreFavorite(fav.station._id)}
+                />
+              );
+            })
+          )
+        ) : loadingProducts ? (
+          <View style={{ gap: u(8) }}>
+            <ProductCardSkeleton u={u} />
+            <ProductCardSkeleton u={u} />
+            <ProductCardSkeleton u={u} />
+          </View>
+        ) : favoriteProducts.length === 0 ? (
+          <View style={styles.emptyBlock}>
+            <FyngoEmptyState
+              u={u}
+              title={FAVOURITES_EMPTY_COPY.title}
+              description={FAVOURITES_EMPTY_COPY.description}
+            />
+          </View>
+        ) : (
+          favoriteProducts.map((product, index) => {
+            const productData = mapFavoriteProductToCardData(product, index);
+            return (
+              <TrendingProductCard
+                key={product.productId || product._id || index}
+                u={u}
+                coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
+                {...productData}
+                onToggleFavorite={() => toggleProductFavorite(product.productId || product._id)}
+              />
+            );
+          })
+        )}
+      </ScrollView>
+
+      <StandaloneBottomBar />
+    </View>
+  );
+}

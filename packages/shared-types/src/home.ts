@@ -25,8 +25,8 @@ export interface IHomeFeedBanner {
 }
 
 export interface IHomeFeedRequest {
-  lat: number;
-  lng: number;
+  lat?: number;
+  lng?: number;
   radius?: number;
   storeLimit?: number;
   dealLimit?: number;

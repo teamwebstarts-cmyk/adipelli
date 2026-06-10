@@ -55,7 +55,7 @@ const TIER_CHIP: Record<TaskLevel, { bg: string; text: string }> = {
   gold: { bg: 'rgba(254, 249, 195, 0.95)', text: '#854D0E' },
 };
 
-const HEADER_GRADIENT: [string, string, string] = ['#022C22', '#064E3B', '#166534'];
+const HEADER_GRADIENT: [string, string, string] = ['#1A1A1A', '#2D2D2D', '#FE5200'];
 
 function friendlyError(e: unknown): string {
   const err = e as { response?: { data?: { message?: string } }; message?: string };
@@ -130,185 +130,185 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
   return (
     <View style={styles.safe}>
       <StatusBar barStyle="light-content" />
-        <LinearGradient
-          colors={HEADER_GRADIENT}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.headerGradient, { paddingTop: insets.top + 12 }]}
-        >
-          <View style={styles.headerGlow} />
-          <View style={styles.headerGlow2} />
-          <View style={styles.headerRow}>
-            <View style={styles.headerLeft}>
-              <View style={styles.headerIconBadge}>
-                <ScanLine color="#FFFFFF" size={20} strokeWidth={2.2} />
-              </View>
-              <View style={styles.headerTitleCol}>
-                <Text style={styles.headerTitle}>Scan receipt</Text>
-                <Text style={styles.headerSubtitle}>Counts toward {TIER_LABEL[rewardsTier]}</Text>
-                <View style={[styles.tierChip, { backgroundColor: tierChip.bg }]}>
-                  <Medal size={12} color={tierChip.text} strokeWidth={2.4} />
-                  <Text style={[styles.tierChipText, { color: tierChip.text }]}>{TIER_LABEL[rewardsTier]}</Text>
-                </View>
+      <LinearGradient
+        colors={HEADER_GRADIENT}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={[styles.headerGradient, { paddingTop: insets.top + 12 }]}
+      >
+        <View style={styles.headerGlow} />
+        <View style={styles.headerGlow2} />
+        <View style={styles.headerRow}>
+          <View style={styles.headerLeft}>
+            <View style={styles.headerIconBadge}>
+              <ScanLine color="#FFFFFF" size={20} strokeWidth={2.2} />
+            </View>
+            <View style={styles.headerTitleCol}>
+              <Text style={styles.headerTitle}>Scan receipt</Text>
+              <Text style={styles.headerSubtitle}>Counts toward {TIER_LABEL[rewardsTier]}</Text>
+              <View style={[styles.tierChip, { backgroundColor: tierChip.bg }]}>
+                <Medal size={12} color={tierChip.text} strokeWidth={2.4} />
+                <Text style={[styles.tierChipText, { color: tierChip.text }]}>{TIER_LABEL[rewardsTier]}</Text>
               </View>
             </View>
-            <Pressable
-              onPress={handleClose}
-              style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-            >
-              <X color="#FFFFFF" size={20} strokeWidth={2.2} />
-            </Pressable>
           </View>
-        </LinearGradient>
+          <Pressable
+            onPress={handleClose}
+            style={({ pressed }) => [styles.closeBtn, pressed && styles.closeBtnPressed]}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          >
+            <X color="#FFFFFF" size={20} strokeWidth={2.2} />
+          </Pressable>
+        </View>
+      </LinearGradient>
 
-        <ScrollView
-          style={styles.body}
-          contentContainerStyle={[styles.bodyContent, { paddingBottom: 36 + insets.bottom }]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {error ? (
-            <View style={styles.errorBanner}>
-              <View style={styles.errorIconWrap}>
-                <AlertCircle size={20} color="#B45309" strokeWidth={2.2} />
-              </View>
-              <Text style={styles.errorText}>{error}</Text>
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={[styles.bodyContent, { paddingBottom: 36 + insets.bottom }]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {error ? (
+          <View style={styles.errorBanner}>
+            <View style={styles.errorIconWrap}>
+              <AlertCircle size={20} color="#B45309" strokeWidth={2.2} />
             </View>
-          ) : null}
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
 
-          {step === 'pick' && (
-            <>
-              <LinearGradient colors={['#ECFDF5', '#D1FAE5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.introCard}>
-                <View style={styles.introIconRing}>
-                  <LinearGradient colors={['#166534', '#15803D']} style={styles.introIconInner}>
-                    <Sparkles size={22} color="#FFFFFF" strokeWidth={2.2} />
-                  </LinearGradient>
-                </View>
-                <View style={styles.introCopy}>
-                  <Text style={styles.introKicker}>Tips</Text>
-                  <Text style={styles.introLead}>
-                    Good light, full receipt in frame, avoid blur. Cash back goes to your {TIER_LABEL[rewardsTier]} balance.
-                  </Text>
-                </View>
-              </LinearGradient>
+        {step === 'pick' && (
+          <>
+            <LinearGradient colors={['#FFF5F0', '#FFE6D5']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.introCard}>
+              <View style={styles.introIconRing}>
+                <LinearGradient colors={['#FE5200', '#FF6B00']} style={styles.introIconInner}>
+                  <Sparkles size={22} color="#FFFFFF" strokeWidth={2.2} />
+                </LinearGradient>
+              </View>
+              <View style={styles.introCopy}>
+                <Text style={styles.introKicker}>Tips</Text>
+                <Text style={styles.introLead}>
+                  Good light, full receipt in frame, avoid blur. Cash back goes to your {TIER_LABEL[rewardsTier]} balance.
+                </Text>
+              </View>
+            </LinearGradient>
 
-              <Text style={styles.sectionHeading}>Add photo</Text>
+            <Text style={styles.sectionHeading}>Add photo</Text>
 
-              <TouchableOpacity style={styles.optionCardOutline} onPress={pickFromCamera} activeOpacity={0.9}>
-                <View style={styles.optionIconGreen}>
-                  <Camera color="#166534" size={24} strokeWidth={2} />
-                </View>
-                <View style={styles.optionTextCol}>
-                  <Text style={styles.optionTitleDark}>Take photo</Text>
-                  <Text style={styles.optionSubDark}>Open camera</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
+            <TouchableOpacity style={styles.optionCardOutline} onPress={pickFromCamera} activeOpacity={0.9}>
+              <View style={styles.optionIconOrange}>
+                <Camera color="#FE5200" size={24} strokeWidth={2} />
+              </View>
+              <View style={styles.optionTextCol}>
+                <Text style={styles.optionTitleDark}>Take photo</Text>
+                <Text style={styles.optionSubDark}>Open camera</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#94A3B8" />
+            </TouchableOpacity>
+          </>
+        )}
+
+        {step === 'preview' && asset && (
+          <>
+            <View style={styles.previewHeader}>
+              <FileImage size={18} color="#FE5200" strokeWidth={2.2} />
+              <Text style={styles.previewHeaderText}>Preview</Text>
+            </View>
+            <View style={styles.previewFrame}>
+              <Image source={{ uri: asset.uri }} style={styles.preview} resizeMode="contain" />
+            </View>
+            <View style={styles.previewActions}>
+              <TouchableOpacity
+                style={styles.ghostBtn}
+                onPress={() => {
+                  setAsset(null);
+                  setStep('pick');
+                }}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.ghostLabel}>Retake</Text>
               </TouchableOpacity>
-            </>
-          )}
-
-          {step === 'preview' && asset && (
-            <>
-              <View style={styles.previewHeader}>
-                <FileImage size={18} color="#166534" strokeWidth={2.2} />
-                <Text style={styles.previewHeaderText}>Preview</Text>
-              </View>
-              <View style={styles.previewFrame}>
-                <Image source={{ uri: asset.uri }} style={styles.preview} resizeMode="contain" />
-              </View>
-              <View style={styles.previewActions}>
-                <TouchableOpacity
-                  style={styles.ghostBtn}
-                  onPress={() => {
-                    setAsset(null);
-                    setStep('pick');
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Text style={styles.ghostLabel}>Retake</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.extractBtn} onPress={processReceipt} activeOpacity={0.9}>
-                  <LinearGradient colors={['#166534', '#15803D']} style={styles.extractGradient}>
-                    <Text style={styles.extractLabel}>Submit</Text>
-                    <Ionicons name="document-text-outline" size={18} color="#fff" />
-                  </LinearGradient>
-                </TouchableOpacity>
-              </View>
-            </>
-          )}
-
-          {step === 'processing' && (
-            <View style={styles.processingCard}>
-              <LinearGradient colors={['#DCFCE7', '#ECFDF5']} style={styles.processingIconRing}>
-                <ActivityIndicator size="large" color="#166534" />
-              </LinearGradient>
-              <Text style={styles.processingTitle}>Processing…</Text>
-              <Text style={styles.processingText}>Usually under a minute.</Text>
-              <View style={styles.processingHintRow}>
-                <Loader2 size={14} color="#64748B" strokeWidth={2.2} />
-                <Text style={styles.processingHint}>Keep this screen open</Text>
-              </View>
-            </View>
-          )}
-
-          {step === 'done' && cashbackCredited != null && (
-            <>
-              <LinearGradient colors={['#F0FDF4', '#FFFFFF']} style={styles.successShell}>
-                <View style={styles.successIconRing}>
-                  <LinearGradient colors={['#16A34A', '#15803D']} style={styles.successIconInner}>
-                    <CheckCircle2 size={36} color="#FFFFFF" strokeWidth={2.4} />
-                  </LinearGradient>
-                </View>
-                <Text style={styles.successTitle}>
-                  {cashbackCredited > 0 ? 'Cash back added' : 'Saved'}
-                </Text>
-                {cashbackCredited > 0 ? (
-                  <View style={styles.amountPill}>
-                    <Text style={styles.amountPillLabel}>Credited</Text>
-                    <Text style={styles.amountPillValue}>${cashbackCredited.toFixed(2)}</Text>
-                  </View>
-                ) : null}
-                <Text style={styles.successBody}>
-                  {rewardsTier === 'bronze' ? (
-                    cashbackCredited > 0 ? (
-                      <>Added to Bronze (0.8% of today’s qualifying total, once per UTC day after 10 receipts or $200).</>
-                    ) : (
-                      <>
-                        Bronze pays once per UTC day after <Text style={styles.successEm}>10 receipts</Text> or{' '}
-                        <Text style={styles.successEm}>$200</Text> (0.8% that day). Receipt is in Digital receipts.
-                      </>
-                    )
-                  ) : rewardsTier === 'silver' ? (
-                    cashbackCredited > 0 ? (
-                      <>Added to Silver (1% after 15 receipts or $300 that UTC day).</>
-                    ) : (
-                      <>
-                        Silver pays after <Text style={styles.successEm}>15 receipts</Text> or{' '}
-                        <Text style={styles.successEm}>$300</Text> that UTC day (1%). Receipt in Digital receipts.
-                      </>
-                    )
-                  ) : cashbackCredited > 0 ? (
-                    <>Added to Gold (1.2% after 20 receipts or $800 that UTC day).</>
-                  ) : (
-                    <>
-                      Gold pays after <Text style={styles.successEm}>20 receipts</Text> or{' '}
-                      <Text style={styles.successEm}>$800</Text> that UTC day (1.2%). Receipt in Digital receipts.
-                    </>
-                  )}
-                </Text>
-              </LinearGradient>
-
-              <TouchableOpacity style={styles.doneBtnWrap} onPress={finishDone} activeOpacity={0.9}>
-                <LinearGradient colors={['#166534', '#15803D', '#22C55E']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.doneBtn}>
-                  <Text style={styles.doneBtnText}>Done</Text>
+              <TouchableOpacity style={styles.extractBtn} onPress={processReceipt} activeOpacity={0.9}>
+                <LinearGradient colors={['#FE5200', '#FF6B00']} style={styles.extractGradient}>
+                  <Text style={styles.extractLabel}>Submit</Text>
+                  <Ionicons name="document-text-outline" size={18} color="#fff" />
                 </LinearGradient>
               </TouchableOpacity>
-            </>
-          )}
-        </ScrollView>
+            </View>
+          </>
+        )}
+
+        {step === 'processing' && (
+          <View style={styles.processingCard}>
+            <LinearGradient colors={['#FFE6D5', '#FFF5F0']} style={styles.processingIconRing}>
+              <ActivityIndicator size="large" color="#FE5200" />
+            </LinearGradient>
+            <Text style={styles.processingTitle}>Processing…</Text>
+            <Text style={styles.processingText}>Usually under a minute.</Text>
+            <View style={styles.processingHintRow}>
+              <Loader2 size={14} color="#64748B" strokeWidth={2.2} />
+              <Text style={styles.processingHint}>Keep this screen open</Text>
+            </View>
+          </View>
+        )}
+
+        {step === 'done' && cashbackCredited != null && (
+          <>
+            <LinearGradient colors={['#FFF5F0', '#FFFFFF']} style={styles.successShell}>
+              <View style={styles.successIconRing}>
+                <LinearGradient colors={['#FE5200', '#FF6B00']} style={styles.successIconInner}>
+                  <CheckCircle2 size={36} color="#FFFFFF" strokeWidth={2.4} />
+                </LinearGradient>
+              </View>
+              <Text style={styles.successTitle}>
+                {cashbackCredited > 0 ? 'Cash back added' : 'Saved'}
+              </Text>
+              {cashbackCredited > 0 ? (
+                <View style={styles.amountPill}>
+                  <Text style={styles.amountPillLabel}>Credited</Text>
+                  <Text style={styles.amountPillValue}>${cashbackCredited.toFixed(2)}</Text>
+                </View>
+              ) : null}
+              <Text style={styles.successBody}>
+                {rewardsTier === 'bronze' ? (
+                  cashbackCredited > 0 ? (
+                    <>Added to Bronze (0.8% of today’s qualifying total, once per UTC day after 10 receipts or $200).</>
+                  ) : (
+                    <>
+                      Bronze pays once per UTC day after <Text style={styles.successEm}>10 receipts</Text> or{' '}
+                      <Text style={styles.successEm}>$200</Text> (0.8% that day). Receipt is in Digital receipts.
+                    </>
+                  )
+                ) : rewardsTier === 'silver' ? (
+                  cashbackCredited > 0 ? (
+                    <>Added to Silver (1% after 15 receipts or $300 that UTC day).</>
+                  ) : (
+                    <>
+                      Silver pays after <Text style={styles.successEm}>15 receipts</Text> or{' '}
+                      <Text style={styles.successEm}>$300</Text> that UTC day (1%). Receipt in Digital receipts.
+                    </>
+                  )
+                ) : cashbackCredited > 0 ? (
+                  <>Added to Gold (1.2% after 20 receipts or $800 that UTC day).</>
+                ) : (
+                  <>
+                    Gold pays after <Text style={styles.successEm}>20 receipts</Text> or{' '}
+                    <Text style={styles.successEm}>$800</Text> that UTC day (1.2%). Receipt in Digital receipts.
+                  </>
+                )}
+              </Text>
+            </LinearGradient>
+
+            <TouchableOpacity style={styles.doneBtnWrap} onPress={finishDone} activeOpacity={0.9}>
+              <LinearGradient colors={['#FE5200', '#FF6B00', '#FF8533']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.doneBtn}>
+                <Text style={styles.doneBtnText}>Done</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 22,
     borderBottomRightRadius: 22,
     overflow: 'hidden',
-    shadowColor: '#022C22',
+    shadowColor: '#1A1A1A',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.3,
     shadowRadius: 12,
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
     width: 90,
     height: 90,
     borderRadius: 45,
-    backgroundColor: 'rgba(34, 197, 94, 0.12)',
+    backgroundColor: 'rgba(254, 82, 0, 0.15)',
     bottom: -25,
     left: -15,
   },
@@ -479,7 +479,7 @@ const styles = StyleSheet.create({
   introKicker: {
     fontSize: 11,
     fontWeight: '800',
-    color: '#166534',
+    color: '#FE5200',
     letterSpacing: 1,
     textTransform: 'uppercase',
     marginBottom: 6,
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
   introLead: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#14532D',
+    color: '#2A2929',
     lineHeight: 21,
   },
   sectionHeading: {
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     marginBottom: 10,
-    shadowColor: '#166534',
+    shadowColor: '#FE5200',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
@@ -555,11 +555,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     minWidth: 0,
   },
-  optionIconGreen: {
+  optionIconOrange: {
     width: 48,
     height: 48,
     borderRadius: 14,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: '#FFE6D5',
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
@@ -689,7 +689,7 @@ const styles = StyleSheet.create({
     padding: 20,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#BBF7D0',
+    borderColor: '#FFE6D5',
     overflow: 'hidden',
   },
   successIconRing: {
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
     borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#166534',
+    shadowColor: '#FE5200',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -721,25 +721,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     gap: 8,
-    backgroundColor: '#DCFCE7',
+    backgroundColor: '#FFF5F0',
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#86EFAC',
+    borderColor: '#FFE6D5',
     marginBottom: 14,
   },
   amountPillLabel: {
     fontSize: 12,
     fontWeight: '800',
-    color: '#166534',
+    color: '#FE5200',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   amountPillValue: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#15803D',
+    color: '#FE5200',
     letterSpacing: -0.5,
   },
   successBody: {
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
   doneBtnWrap: {
     borderRadius: 14,
     overflow: 'hidden',
-    shadowColor: '#166534',
+    shadowColor: '#FE5200',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,

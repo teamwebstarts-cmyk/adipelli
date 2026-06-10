@@ -112,12 +112,13 @@ export function HomeCategoryChip({
       style={[
         styles.categoryOuter,
         {
-          width: u(90, sx),
-          height: u(80, sx),
+          width: u(96, sx),
+          height: u(88, sx),
           borderRadius: u(12, sx),
           borderColor: selected ? '#fe5200' : borderColor,
           borderWidth: selected ? 2 : 1,
           marginRight: u(8, sx),
+          paddingHorizontal: u(4, sx),
         },
       ]}
     >
@@ -130,12 +131,27 @@ export function HomeCategoryChip({
         style={{
           width: u(35.38, sx),
           height: u(32.65, sx),
-          marginTop: u(12, sx),
+          marginTop: u(10, sx),
         }}
         resizeMode="contain"
         accessibilityLabel={label}
       />
-      <Text style={[styles.categoryLabel, { fontSize: u(14, sx), marginTop: u(8, sx) }]}>{label}</Text>
+      <Text
+        style={[
+          styles.categoryLabel,
+          {
+            fontSize: u(11, sx),
+            lineHeight: u(13, sx),
+            marginTop: u(6, sx),
+            textAlign: 'center',
+            width: '100%',
+          },
+        ]}
+        numberOfLines={2}
+        ellipsizeMode="tail"
+      >
+        {label}
+      </Text>
     </Wrapper>
   );
 }
@@ -526,7 +542,7 @@ export function HomeStoreCard({
 
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <StoreStatusBadge sx={sx} status={status} />
-            {promo ? <StorePromoBadge sx={sx} promo={promo} /> : null}
+            {promo === 'Free Coffee' ? <StorePromoBadge sx={sx} promo={promo} /> : null}
           </View>
 
           <StoreMetaRow sx={sx} rating={rating} distance={distance} />

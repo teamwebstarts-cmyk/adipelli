@@ -22,6 +22,7 @@ export const SELECT_ON_MAP_LAYOUT = {
 
 export const SELECT_ON_MAP_COPY = {
   title: 'Select Location',
+  searchPlaceholder: 'search for area, street name...',
   confirmLabel: 'confirm location',
 } as const;
 

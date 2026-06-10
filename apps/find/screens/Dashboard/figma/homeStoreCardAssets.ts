@@ -98,7 +98,7 @@ export type HomeStoreCardData = {
   id: string;
   name: string;
   image: ImageSourcePropType;
-  promo: string;
+  promo?: string;
   status: 'Open' | 'Closed';
   rating: string;
   distance: string;

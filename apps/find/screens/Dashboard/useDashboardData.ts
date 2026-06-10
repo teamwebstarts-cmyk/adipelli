@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, DeviceEventEmitter } from 'react-native';
-import * as Location from 'expo-location';
+import { DeviceEventEmitter } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 
 import type { ICategory } from '@adipeli/shared-types/src/category';
@@ -14,6 +13,7 @@ import {
   notificationService,
   session,
 } from '../../services';
+import { hydrateUserLocation } from '../../services/locationHydration';
 import { filterCategoriesForUser, filterStationsForUser } from '../../services/ageRestriction';
 import type { StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
@@ -88,6 +88,7 @@ export function useDashboardData() {
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [isStationLoading, setIsStationLoading] = useState(true);
+  const [locationHydrated, setLocationHydrated] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchingRef = useRef(false);
@@ -140,70 +141,75 @@ export function useDashboardData() {
     };
   }, [navigation]);
 
-  useEffect(() => {
-    (async () => {
-      if (locationService.getCurrentLocation()) return;
+  const syncLocationState = useCallback(() => {
+    const current = locationService.getCurrentLocation();
+    if (!current) return;
+    setLocationName(current.address || 'Unknown Address');
+    setLocationLabel(current.label || current.type || 'Current Location');
+    setCoordinates({ lat: current.lat, lng: current.lng });
+  }, []);
 
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert('Permission denied', 'Allow location access to find nearby stores.');
+  useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      if (locationService.getCurrentLocation()) {
+        if (!cancelled) {
+          syncLocationState();
+          setLocationHydrated(true);
+        }
         return;
       }
 
-      try {
-        const recents = await locationService.getRecentLocations();
-        if (recents?.length) {
-          locationService.setCurrentLocation(recents[0]);
-          return;
+      // Ensure session is ready so recent-locations API can run for returning users.
+      await session.getUser().catch(() => null);
+
+      const addr = await hydrateUserLocation({ requestPermission: false });
+
+      if (!cancelled) {
+        if (addr) {
+          syncLocationState();
+          DeviceEventEmitter.emit('location_updated');
         }
-      } catch (e) {
-        console.warn('Failed to load recent location', e);
+        setLocationHydrated(true);
       }
-
-      let location = await Location.getLastKnownPositionAsync({});
-      if (!location) {
-        location = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      }
-      if (!location) return;
-
-      const reverse = await Location.reverseGeocodeAsync({
-        latitude: location.coords.latitude,
-        longitude: location.coords.longitude,
-      });
-
-      let addressName = 'Current Location';
-      if (reverse?.length) {
-        const r = reverse[0];
-        addressName = [r.street, r.district, r.city, r.region].filter(Boolean).join(', ');
-      }
-
-      locationService.setCurrentLocation({
-        id: 'curr',
-        type: 'Other' as const,
-        label: 'Current Location',
-        address: addressName,
-        lat: location.coords.latitude,
-        lng: location.coords.longitude,
-      });
     })();
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [syncLocationState]);
 
   const loadHomeFeed = useCallback(async () => {
-    if (!coordinates) return;
-
     fetchingRef.current = true;
     setIsStationLoading(true);
 
-    try {
-      const feed = await homeService.getFeed({
-        lat: coordinates.lat,
-        lng: coordinates.lng,
+    const fetchFeed = () =>
+      homeService.getFeed({
+        ...(coordinates
+          ? { lat: coordinates.lat, lng: coordinates.lng }
+          : {}),
         radius: 100000,
         storeLimit: 20,
         dealLimit: 6,
         storeFilter: activeFilter !== 'all' ? activeFilter : undefined,
         categoryId: selectedCategoryId || undefined,
       });
+
+    try {
+      let feed;
+      try {
+        feed = await fetchFeed();
+      } catch (firstErr: any) {
+        const status = firstErr?.response?.status;
+        const code = firstErr?.response?.data?.code;
+        if (status === 503 || code === 'STARTING_UP') {
+          await new Promise((resolve) => setTimeout(resolve, 1200));
+          feed = await fetchFeed();
+        } else {
+          throw firstErr;
+        }
+      }
 
       setCategories(feed.categories || []);
       setCoinAmount(String(feed.rewardsSummary?.points ?? 0));
@@ -222,30 +228,32 @@ export function useDashboardData() {
       setTopDeals((feed.topDeals || []).map((deal, index) => mapDealToProductCard(deal, index)));
       setStations((feed.stores || []).map(mapStoreToStation));
 
-      try {
-        const currentUser = await session.getUser();
-        if (currentUser?._id) {
-          let tz: string | undefined = (currentUser as { timezone?: string }).timezone;
-          if (!tz) {
-            try {
-              tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-            } catch {
-              /* ignore */
+      if (coordinates) {
+        try {
+          const currentUser = await session.getUser();
+          if (currentUser?._id) {
+            let tz: string | undefined = (currentUser as { timezone?: string }).timezone;
+            if (!tz) {
+              try {
+                tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+              } catch {
+                /* ignore */
+              }
+            }
+            const syncRes = await notificationService.syncSmartNearby({
+              lat: coordinates.lat,
+              lng: coordinates.lng,
+              radius: 100000,
+              limit: 20,
+              timezone: tz,
+            });
+            if (syncRes?.created) {
+              DeviceEventEmitter.emit('notification_updated');
             }
           }
-          const syncRes = await notificationService.syncSmartNearby({
-            lat: coordinates.lat,
-            lng: coordinates.lng,
-            radius: 100000,
-            limit: 20,
-            timezone: tz,
-          });
-          if (syncRes?.created) {
-            DeviceEventEmitter.emit('notification_updated');
-          }
+        } catch {
+          /* best-effort */
         }
-      } catch {
-        /* best-effort */
       }
     } catch (err: any) {
       const isNetworkError = err?.message === 'Network Error' || err?.code === 'ERR_NETWORK';
@@ -263,11 +271,14 @@ export function useDashboardData() {
   }, [loadHomeFeed]);
 
   useEffect(() => {
-    if (!coordinates) return;
+    if (!locationHydrated) return;
 
     if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);
 
-    const fetchKey = `${coordinates.lat.toFixed(6)}_${coordinates.lng.toFixed(6)}_${activeFilter}_${selectedCategoryId || 'none'}`;
+    const coordKey = coordinates
+      ? `${coordinates.lat.toFixed(6)}_${coordinates.lng.toFixed(6)}`
+      : 'no_coords';
+    const fetchKey = `${coordKey}_${activeFilter}_${selectedCategoryId || 'none'}`;
     if (fetchingRef.current || lastFetchKeyRef.current === fetchKey) return;
 
     fetchTimeoutRef.current = setTimeout(async () => {
@@ -279,7 +290,14 @@ export function useDashboardData() {
     return () => {
       if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);
     };
-  }, [coordinates?.lat, coordinates?.lng, activeFilter, selectedCategoryId, loadHomeFeed]);
+  }, [
+    locationHydrated,
+    coordinates?.lat,
+    coordinates?.lng,
+    activeFilter,
+    selectedCategoryId,
+    loadHomeFeed,
+  ]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -324,6 +342,8 @@ export function useDashboardData() {
     selectCategory,
     storeFilters,
     isStationLoading,
+    locationHydrated,
+    needsLocation: locationHydrated && coordinates == null,
     refreshing,
     onRefresh,
     fetchStationsRef,

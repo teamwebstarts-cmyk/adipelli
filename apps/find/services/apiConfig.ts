@@ -132,7 +132,7 @@ export const getApiBaseUrlCandidates = (): string[] => {
   }
 
   return [PROD_API_BASE_URL];
-  
+
 };
 
 export const apiBaseUrl = getApiBaseUrlCandidates()[0];
@@ -311,19 +311,25 @@ export function makeApi(
           const suppress = shouldSuppressGlobalApiToast(error);
 
           if (status === 401) {
-            console.warn("[API Response] Session expired. Navigate to login.");
-            try {
-              const { session } = await import("./sessionManager");
-              session.clearSessionCache();
-              const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
-              await AsyncStorage.removeItem(AUTHINFO_KEY);
-              if (typeof sessionStorage !== "undefined") {
-                sessionStorage.removeItem(AUTHINFO_KEY);
+            const isSessionDelete =
+              (error.config?.url || "").includes("/session") &&
+              (error.config?.method || "").toLowerCase() === "delete";
+
+            if (!isSessionDelete) {
+              console.warn("[API Response] Session expired. Navigate to login.");
+              try {
+                const { session } = await import("./sessionManager");
+                session.clearSessionCache();
+                const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
+                await AsyncStorage.removeItem(AUTHINFO_KEY);
+                if (typeof sessionStorage !== "undefined") {
+                  sessionStorage.removeItem(AUTHINFO_KEY);
+                }
+                session.triggerInvalidation();
+                console.log("[API Response] Session cleared due to 401 error");
+              } catch (clearError) {
+                console.error("[API Response] Failed to clear session on 401", clearError);
               }
-              session.triggerInvalidation();
-              console.log("[API Response] Session cleared due to 401 error");
-            } catch (clearError) {
-              console.error("[API Response] Failed to clear session on 401", clearError);
             }
           }
 

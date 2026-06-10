@@ -1,0 +1,259 @@
+import React, { useCallback, useMemo, useState, useEffect } from 'react';
+import {
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  Alert,
+} from 'react-native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
+import { FIGMA_FONT } from '@/theme/fonts';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
+import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { walletService } from '../../services';
+
+import {
+  WITHDRAW_COPY,
+  WITHDRAW_DEFAULT_AMOUNT,
+  WITHDRAW_LAYOUT,
+  WITHDRAW_QUICK_AMOUNTS,
+  formatWithdrawAmount,
+  type WithdrawPaymentMethod,
+} from './withdrawScreenAssets';
+import {
+  WithdrawBalanceCard,
+  WithdrawFormCard,
+  WithdrawSubmitButton,
+} from './withdrawFigmaUi';
+import {
+  WithdrawSuccessModal,
+  WithdrawVerificationModal,
+} from './withdrawModalFigmaUi';
+
+export default function WithdrawScreen() {
+  const navigation = useNavigation<any>();
+  const { u, sx, screenWidth } = useFigmaScale();
+  const insets = useSafeAreaInsets();
+  const layout = WITHDRAW_LAYOUT;
+
+  const [amount, setAmount] = useState(WITHDRAW_DEFAULT_AMOUNT);
+  const [selectedPayment, setSelectedPayment] = useState<WithdrawPaymentMethod>('paypal');
+  const [verificationVisible, setVerificationVisible] = useState(false);
+  const [successVisible, setSuccessVisible] = useState(false);
+  const [walletInfo, setWalletInfo] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [withdrawLoading, setWithdrawLoading] = useState(false);
+
+  const fetchBalance = useCallback(async () => {
+    try {
+      const info = await walletService.getBalance();
+      setWalletInfo(info);
+    } catch (err) {
+      if (__DEV__) {
+        console.error('Failed to fetch wallet info on withdraw screen', err);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchBalance();
+    }, [fetchBalance])
+  );
+
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [navigation]);
+
+  const handleAmountChange = useCallback((value: string) => {
+    setAmount(formatWithdrawAmount(value));
+  }, []);
+
+  const handleQuickAmountPress = useCallback((value: number) => {
+    setAmount(String(value));
+  }, []);
+
+  const handleWithdraw = useCallback(() => {
+    const numeric = Number.parseFloat(amount);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      Alert.alert('Invalid Amount', 'Please enter a valid withdrawal amount.');
+      return;
+    }
+
+    const minVal = walletInfo?.limits?.minWithdrawalAmount ?? 20;
+    const maxVal = walletInfo?.limits?.maxWithdrawalAmount ?? 100;
+    const remainingVal = walletInfo?.limits?.remainingDailyLimit ?? 50;
+    const availableVal = walletInfo?.balance?.availableBalance ?? 0;
+
+    if (numeric < minVal) {
+      Alert.alert('Withdrawal Limit', `Minimum withdrawal is $${minVal.toFixed(2)}.`);
+      return;
+    }
+    if (numeric > maxVal) {
+      Alert.alert('Withdrawal Limit', `Maximum pre-request withdrawal is $${maxVal.toFixed(2)}.`);
+      return;
+    }
+    if (numeric > remainingVal) {
+      Alert.alert('Withdrawal Limit', `You have exceeded your remaining daily withdrawal limit of $${remainingVal.toFixed(2)}.`);
+      return;
+    }
+    if (numeric > availableVal) {
+      Alert.alert('Insufficient Balance', 'You do not have enough available balance to perform this withdrawal.');
+      return;
+    }
+
+    // Check if PayPal is linked before withdrawing
+    if (!walletInfo?.paypal?.linked || !walletInfo?.paypal?.payoutsEnabled) {
+      Alert.alert(
+        'PayPal Account Required',
+        'Please link your PayPal email address on the Wallet screen before requesting a withdrawal.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
+    setVerificationVisible(true);
+  }, [amount, walletInfo]);
+
+  const closeVerification = useCallback(() => {
+    setVerificationVisible(false);
+  }, []);
+
+  const handleVerified = useCallback(async () => {
+    setVerificationVisible(false);
+    setWithdrawLoading(true);
+    try {
+      const numeric = Number.parseFloat(amount);
+      const res = await walletService.requestWithdrawal(numeric);
+      if (res.success) {
+        setSuccessVisible(true);
+      } else {
+        Alert.alert('Withdrawal Failed', res.message || 'Please try again later.');
+      }
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to process withdrawal.');
+    } finally {
+      setWithdrawLoading(false);
+    }
+  }, [amount]);
+
+  const closeSuccess = useCallback(() => {
+    setSuccessVisible(false);
+  }, []);
+
+  const handleBackToWallet = useCallback(() => {
+    setSuccessVisible(false);
+    navigation.navigate('wallet');
+  }, [navigation]);
+
+  const balanceValue = walletInfo?.balance?.availableBalance ?? 0;
+  const balanceAmountStr = `$${balanceValue.toFixed(2)}`;
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: {
+          flex: 1,
+          backgroundColor: FIGMA_COLORS.screenBg,
+        },
+        headerGradient: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: screenWidth,
+          height: u(layout.headerGradientHeight) + insets.top,
+        },
+        content: {
+          flex: 1,
+          paddingHorizontal: u(layout.contentPadX),
+        },
+        headerBlock: {
+          paddingTop: insets.top + u(16),
+        },
+        title: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(layout.titleSize),
+          lineHeight: u(layout.titleLineHeight),
+          color: layout.titleColor,
+          textTransform: 'capitalize',
+          marginTop: u(layout.titleGapAfterBackButton),
+          marginBottom: u(16),
+        },
+        scrollContent: {
+          paddingBottom: insets.bottom + u(32),
+        },
+      }),
+    [insets.top, insets.bottom, layout, screenWidth, u],
+  );
+
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
+        <TopToMiddleBg
+          width={screenWidth}
+          height={u(layout.headerGradientHeight) + insets.top}
+          preserveAspectRatio="none"
+          style={styles.headerGradient}
+        />
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
+      </View>
+
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.headerBlock}>
+          <SettingsBackButton u={u} onPress={handleBack} />
+          <Text style={styles.title}>{WITHDRAW_COPY.title}</Text>
+        </View>
+
+        <WithdrawBalanceCard u={u} balanceAmount={loading ? '...' : balanceAmountStr} />
+
+        <WithdrawFormCard
+          u={u}
+          amount={amount}
+          onAmountChange={handleAmountChange}
+          quickAmounts={WITHDRAW_QUICK_AMOUNTS}
+          onQuickAmountPress={handleQuickAmountPress}
+          selectedPayment={selectedPayment}
+          onSelectPayment={setSelectedPayment}
+        />
+
+        <WithdrawSubmitButton u={u} onPress={handleWithdraw} loading={withdrawLoading} />
+      </ScrollView>
+
+      <WithdrawVerificationModal
+        u={u}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={verificationVisible}
+        onClose={closeVerification}
+        onVerify={handleVerified}
+      />
+
+      <WithdrawSuccessModal
+        u={u}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={successVisible}
+        onClose={closeSuccess}
+        onBackToWallet={handleBackToWallet}
+      />
+    </View>
+  );
+}

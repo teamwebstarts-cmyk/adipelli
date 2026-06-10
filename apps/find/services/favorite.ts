@@ -31,4 +31,8 @@ export class FavoriteService {
     async checkProduct(productId: string): Promise<IFavorite> {
         return await apiWithAuth.get(`${this.mountPath}/products/check/${productId}`);
     }
+
+    async listProducts(): Promise<any[]> {
+        return await apiWithAuth.get(`${this.mountPath}/products`);
+    }
 }

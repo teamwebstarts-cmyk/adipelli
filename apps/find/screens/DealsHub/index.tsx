@@ -9,6 +9,7 @@ import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { Header } from "../../components/Header";
 import { styles as headerStyles } from "../../components/Header/styles";
 import { locationService } from "../../services";
+import { hydrateUserLocation } from "../../services/locationHydration";
 import { DealDetailModal } from "./DealDetailModal";
 import { ForYouTab } from "./ForYouTab";
 import { SmartBasketSheet } from "./SmartBasketSheet";
@@ -46,17 +47,32 @@ export default function DealsHubScreen() {
       return;
     }
 
-    const current = locationService.getCurrentLocation();
-    if (current) {
-      setCoords({ lat: current.lat, lng: current.lng });
-    }
+    let cancelled = false;
+
+    const syncFromService = () => {
+      const current = locationService.getCurrentLocation();
+      if (current) {
+        setCoords({ lat: current.lat, lng: current.lng });
+      }
+    };
+
+    syncFromService();
+
+    void (async () => {
+      if (locationService.getCurrentLocation()) return;
+      await hydrateUserLocation({ requestPermission: false });
+      if (!cancelled) syncFromService();
+    })();
 
     const unsubscribe = locationService.subscribe((addr) => {
       if (!addr) return;
       setCoords({ lat: addr.lat, lng: addr.lng });
     });
 
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [route.params]);
 
   const basketKeys = useMemo(() => new Set(basketItems.map((item) => itemKey(item))), [basketItems]);

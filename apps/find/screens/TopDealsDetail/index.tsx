@@ -28,6 +28,7 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { favoriteService, productService } from '../../services';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
+import { ScanOrangeButton } from '@/screens/Scan/scanFigmaUi';
 
 type RouteParams = {
   productId?: string;
@@ -54,7 +55,11 @@ export default function TopDealsDetailScreen() {
       dealDescription:
         rawParams.dealDescription || rawParams.productDescription || undefined,
       dealPrice:
-        rawParams.dealPrice != null ? rawParams.dealPrice : rawParams.productPrice,
+        rawParams.dealPrice != null
+          ? rawParams.dealPrice
+          : rawParams.productPrice != null
+            ? rawParams.productPrice
+            : undefined,
     }),
     [rawParams],
   );
@@ -131,6 +136,11 @@ export default function TopDealsDetailScreen() {
       setDeal((prev) => ({ ...prev, favorited: !next }));
     }
   }, [favorited, params.productId]);
+
+  const handleFindInStores = useCallback(() => {
+    if (!params.productId) return;
+    navigation.navigate('product-availability', { productId: params.productId });
+  }, [navigation, params.productId]);
 
   const styles = useMemo(
     () =>
@@ -235,6 +245,12 @@ export default function TopDealsDetailScreen() {
             Icon={PRODUCT_DETAIL_ICONS.conditions}
             showLineChecks
           />
+
+          {params.productId ? (
+            <View style={{ marginTop: u(24) }}>
+              <ScanOrangeButton u={u} label="Find in stores" onPress={handleFindInStores} />
+            </View>
+          ) : null}
         </View>
       </ScrollView>
     </View>

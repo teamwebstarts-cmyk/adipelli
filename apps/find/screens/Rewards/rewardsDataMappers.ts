@@ -1,0 +1,108 @@
+import type { TaskWithProgress } from '@/services/task';
+import type { RewardsWallet } from '@/services/task';
+
+/** Mirrors `customerRewardsTier.ts` — monthly rewards-receipt spend thresholds. */
+export const UNLOCK_SILVER_MONTH_USD = 400;
+export const UNLOCK_GOLD_MONTH_USD = 800;
+
+export function formatCash(n: number): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
+}
+
+export function formatCoinBalance(wallet: RewardsWallet | null): string {
+  if (!wallet) return '0';
+  const total =
+    wallet.totalCashback ?? wallet.bronze + wallet.silver + wallet.gold;
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(total);
+}
+
+export type TierJourneyView = {
+  spendRemaining: string;
+  nextTierLabel: 'Silver' | 'Gold';
+  bronzeToSilverProgress: number;
+  unlockSilver: boolean;
+  unlockGold: boolean;
+};
+
+export function getTierJourneyView(wallet: RewardsWallet | null): TierJourneyView {
+  const spend = wallet?.monthSpend ?? 0;
+  const unlockSilver = wallet?.unlockSilver ?? spend >= UNLOCK_SILVER_MONTH_USD;
+  const unlockGold = wallet?.unlockGold ?? spend >= UNLOCK_GOLD_MONTH_USD;
+
+  if (!unlockSilver) {
+    const remaining = Math.max(0, UNLOCK_SILVER_MONTH_USD - spend);
+    return {
+      spendRemaining: formatCash(remaining),
+      nextTierLabel: 'Silver',
+      bronzeToSilverProgress: Math.min(1, spend / UNLOCK_SILVER_MONTH_USD),
+      unlockSilver: false,
+      unlockGold: false,
+    };
+  }
+
+  if (!unlockGold) {
+    const remaining = Math.max(0, UNLOCK_GOLD_MONTH_USD - spend);
+    const span = UNLOCK_GOLD_MONTH_USD - UNLOCK_SILVER_MONTH_USD;
+    const progressInSpan = Math.max(0, spend - UNLOCK_SILVER_MONTH_USD);
+    return {
+      spendRemaining: formatCash(remaining),
+      nextTierLabel: 'Gold',
+      bronzeToSilverProgress: Math.min(1, progressInSpan / span),
+      unlockSilver: true,
+      unlockGold: false,
+    };
+  }
+
+  return {
+    spendRemaining: formatCash(0),
+    nextTierLabel: 'Gold',
+    bronzeToSilverProgress: 1,
+    unlockSilver: true,
+    unlockGold: true,
+  };
+}
+
+export function isCustomerTaskFullyDone(task: TaskWithProgress): boolean {
+  const p = task.progress;
+  if (!p || !p.progressTarget || p.progressTarget <= 0) return false;
+  if (p.status === 'rewarded') return true;
+  return (
+    p.status === 'completed' &&
+    (p.progressPercent >= 100 || p.progressValue >= p.progressTarget)
+  );
+}
+
+export function taskProgressPercent(task: TaskWithProgress): number {
+  if (!task.progress || task.progress.progressTarget <= 0) return 0;
+  const pct =
+    task.progress.progressPercent ??
+    (task.progress.progressValue / task.progress.progressTarget) * 100;
+  return Math.min(100, Math.max(0, pct || 0));
+}
+
+export function taskProgressValues(task: TaskWithProgress): { current: number; goal: number } {
+  if (!task.progress || task.progress.progressTarget <= 0) {
+    return { current: 0, goal: 0 };
+  }
+  const goal = task.progress.progressTarget;
+  const current = Math.min(task.progress.progressValue, goal);
+  return { current, goal };
+}
+
+export function taskAmountLabel(task: TaskWithProgress): string {
+  const { goal } = taskProgressValues(task);
+  if (goal > 0 && task.progress?.metric === 'spend_amount') {
+    return formatCash(goal);
+  }
+  if (goal > 0) {
+    return String(goal);
+  }
+  return '—';
+}
+
+export function countOpenTasks(tasks: TaskWithProgress[]): number {
+  return tasks.filter((t) => !isCustomerTaskFullyDone(t)).length;
+}

@@ -2,6 +2,7 @@ import express, { Request } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { googleMapsService, formatDistanceMiles, LatLng } from "./googleMaps";
+import { bucket, bucketName } from "../../config/storage";
 
 const router = express.Router();
 
@@ -194,10 +195,101 @@ const checkProduct = async (req: Request) => {
   return { isFavorite: !!existing };
 };
 
+// --- PRODUCT IMAGES SIGNING HELPERS ---
+
+const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
+  if (!url) return undefined;
+  if (typeof url !== "string" || !url.includes("storage.googleapis.com")) return url;
+  try {
+    const parts = url.split(`${bucketName}/`);
+    if (parts.length < 2) return url;
+    const filename = parts[1].split("?")[0].split("#")[0];
+    const [signedUrl] = await bucket.file(filename).getSignedUrl({
+      version: "v4",
+      action: "read",
+      expires: Date.now() + 60 * 60 * 1000,
+    });
+    return signedUrl;
+  } catch {
+    return url;
+  }
+};
+
+const signProductImages = async (product: any) => {
+  if (!product) return product;
+  const p = product.toObject ? product.toObject() : product;
+  if (p.images && Array.isArray(p.images) && p.images.length > 0) {
+    p.images = await Promise.all(p.images.map((img: string) => signDocumentUrl(img)));
+  }
+  return p;
+};
+
+// List user's favorite products
+const listProducts = async (req: Request) => {
+  const user = (req as any).user;
+  if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
+
+  const ProductFavorite = (req as any).models.productFavorite;
+  const Product = (req as any).models.product;
+  const StoreProductConfig = (req as any).models.storeProductConfig;
+  if (!ProductFavorite || !Product) {
+    throw new Exception("Product models unavailable", Exception.Type.InternalError);
+  }
+
+  const favs = await ProductFavorite.find({ user: user._id }).sort({ createdAt: -1 }).lean();
+  const productIds = favs.map((f: any) => String(f.productId));
+
+  // Fetch product details for these IDs
+  const products = await Product.find({ productId: { $in: productIds } }).lean();
+
+  // Sort products to match the favorites order (createdAt descending)
+  const productMap = new Map(products.map((p: any) => [String(p.productId), p]));
+  const sortedProducts = productIds
+    .map((id: string) => productMap.get(id))
+    .filter(Boolean);
+
+  // Sign images and enrich with store configurations
+  const enrichedProducts = await Promise.all(
+    sortedProducts.map(async (p: any) => {
+      const signedP = await signProductImages(p);
+      
+      if (StoreProductConfig) {
+        const config = await StoreProductConfig.findOne({ productId: p._id })
+          .populate("storeId", "name")
+          .lean();
+        
+        if (config) {
+          const storeInfo = config.storeId as any;
+          signedP.storeId = storeInfo?._id ? String(storeInfo._id) : undefined;
+          signedP.storeName = storeInfo?.name || "Nearby store";
+          signedP.dealPrice = config.dealPrice != null ? config.dealPrice : undefined;
+          signedP.dealDescription = config.dealDescription || undefined;
+          signedP.productDescription = config.productDescription || p.description;
+          
+          if (config.productPrice != null) {
+            signedP.price = config.productPrice;
+          }
+          
+          if (config.dealPrice != null && config.productPrice != null && config.productPrice > config.dealPrice) {
+            signedP.originalPrice = config.productPrice;
+            signedP.savingsPercent = ((config.productPrice - config.dealPrice) / config.productPrice) * 100;
+            signedP.rewardPoints = Math.round(config.dealPrice * 10);
+          }
+        }
+      }
+      
+      return signedP;
+    })
+  );
+
+  return enrichedProducts;
+};
+
 // Routes
 // Authentication is handled in the main router (index.ts) before this router is mounted.
 router.post("/toggle", json(toggle));
 router.get("/check/:stationId", json(check));
+router.get("/products", json(listProducts));
 router.get("/", json(list));
 router.post("/products/toggle", json(toggleProduct));
 router.get("/products/check/:productId", json(checkProduct));

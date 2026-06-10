@@ -1,383 +1,253 @@
-import React, { useEffect, useState, useRef, useCallback } from "react";
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  StatusBar,
-  RefreshControl,
-  Dimensions,
-  Animated,
-  Easing,
   ActivityIndicator,
+  FlatList,
   Platform,
-} from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+  RefreshControl,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
+import { FIGMA_FONT } from '@/theme/fonts';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
+import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { referralService, type ReferralRecord } from '@/services';
+
+import { REFERRAL_HISTORY_COPY, REFERRAL_HISTORY_LAYOUT } from './referralHistoryScreenAssets';
 import {
-  ArrowLeft,
-  Users,
-  UserPlus,
-  Check,
-  Clock,
-  Gift,
-  ChevronRight,
-  AlertCircle,
-} from "lucide-react-native";
-import { useNavigation, useFocusEffect } from "@react-navigation/native";
+  ReferralHistoryItemCard,
+  ReferralHistorySummaryCard,
+} from './referralHistoryFigmaUi';
 
-import { referralService, type ReferralRecord } from "../../services";
-import { styles } from "./styles";
+// ─── Types ────────────────────────────────────────────────────────────────────
 
-const { width: SCREEN_WIDTH } = Dimensions.get("window");
+type NavProp = NativeStackNavigationProp<any, 'ReferralHistory'>;
 
-// Shimmer skeleton component
-function ShimmerSkeleton({ width, height, style }: { width: number | string; height: number; style?: any }) {
-  const shimmerAnim = useRef(new Animated.Value(0)).current;
+const PAGE_LIMIT = 20;
 
-  useEffect(() => {
-    const shimmer = Animated.loop(
-      Animated.timing(shimmerAnim, {
-        toValue: 1,
-        duration: 1500,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    );
-    shimmer.start();
-    return () => shimmer.stop();
-  }, []);
-
-  const translateX = shimmerAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-SCREEN_WIDTH, SCREEN_WIDTH],
-  });
-
-  return (
-    <View
-      style={[
-        {
-          width,
-          height,
-          borderRadius: height / 2,
-          backgroundColor: "#E2E8F0",
-          overflow: "hidden",
-        },
-        style,
-      ]}
-    >
-      <Animated.View
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          transform: [{ translateX }],
-        }}
-      >
-        <LinearGradient
-          colors={["transparent", "rgba(255,255,255,0.4)", "transparent"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={{ flex: 1, width: SCREEN_WIDTH * 0.5 }}
-        />
-      </Animated.View>
-    </View>
-  );
-}
+// ─── Screen ──────────────────────────────────────────────────────────────────
 
 export default function ReferralHistoryScreen() {
-  const navigation = useNavigation<any>();
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const navigation = useNavigation<NavProp>();
+  const { u, sx, screenWidth } = useFigmaScale();
+  const insets = useSafeAreaInsets();
+  const layout = REFERRAL_HISTORY_LAYOUT;
+
   const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
+  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [total, setTotal] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  const LIMIT = 20;
+  // ── Fetch ─────────────────────────────────────────────────────────────────
 
-  const fetchReferrals = useCallback(async (pageNum: number, isRefresh = false) => {
+  const fetchReferrals = useCallback(async (pageNum: number, replace = false) => {
     try {
-      setError(null);
-      const res = await referralService.getMyReferrals(pageNum, LIMIT);
-      
-      if (isRefresh) {
-        setReferrals(res.referrals);
-      } else {
-        setReferrals(prev => [...prev, ...res.referrals]);
-      }
-      
-      setTotal(res.total);
-      setHasMore(res.referrals.length === LIMIT && referrals.length + res.referrals.length < res.total);
-    } catch (err: any) {
-      console.error("[ReferralHistory] Failed to fetch:", err);
-      setError(err?.message || "Failed to load referrals");
+      const res = await referralService.getMyReferrals(pageNum, PAGE_LIMIT);
+      const incoming = res.referrals ?? [];
+      setTotal(res.total ?? 0);
+      setReferrals((prev) => (replace ? incoming : [...prev, ...incoming]));
+      setHasMore(
+        incoming.length === PAGE_LIMIT &&
+          (replace ? incoming.length : referrals.length + incoming.length) < (res.total ?? 0),
+      );
+    } catch (err) {
+      console.warn('[ReferralHistory] Fetch error:', err);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+      setIsLoading(false);
+      setIsRefreshing(false);
+      setIsLoadingMore(false);
     }
-  }, []);
+  }, [referrals.length]);
 
   useFocusEffect(
     useCallback(() => {
       setPage(1);
-      setLoading(true);
+      setIsLoading(true);
       fetchReferrals(1, true);
-    }, [fetchReferrals])
+    }, [fetchReferrals]),
   );
 
-  const handleRefresh = () => {
-    setRefreshing(true);
+  const onRefresh = useCallback(() => {
+    setIsRefreshing(true);
     setPage(1);
     fetchReferrals(1, true);
-  };
+  }, [fetchReferrals]);
 
-  const handleLoadMore = () => {
-    if (loadingMore || !hasMore) return;
-    setLoadingMore(true);
+  const onLoadMore = useCallback(() => {
+    if (isLoadingMore || !hasMore) return;
+    setIsLoadingMore(true);
     const nextPage = page + 1;
     setPage(nextPage);
     fetchReferrals(nextPage);
-  };
+  }, [isLoadingMore, hasMore, page, fetchReferrals]);
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24));
-    
-    if (diffDays === 0) return "Today";
-    if (diffDays === 1) return "Yesterday";
-    if (diffDays < 7) return `${diffDays} days ago`;
-    
-    return date.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-    });
-  };
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+  }, [navigation]);
 
-  const getStatusConfig = (referral: ReferralRecord) => {
-    if (referral.rewardCredited) {
-      return {
-        label: "Completed",
-        bgColor: "#DCFCE7",
-        textColor: "#166534",
-        icon: Check,
-      };
-    }
-    if (referral.step1Complete && !referral.step2Complete) {
-      return {
-        label: "Pending Scan",
-        bgColor: "#FEF3C7",
-        textColor: "#92400E",
-        icon: Clock,
-      };
-    }
-    if (referral.status === "PENDING") {
-      return {
-        label: "Pending",
-        bgColor: "#F1F5F9",
-        textColor: "#64748B",
-        icon: Clock,
-      };
-    }
-    if (referral.status === "FAILED") {
-      return {
-        label: "Failed",
-        bgColor: "#FEE2E2",
-        textColor: "#991B1B",
-        icon: AlertCircle,
-      };
-    }
-    return {
-      label: "In Progress",
-      bgColor: "#DBEAFE",
-      textColor: "#1E40AF",
-      icon: UserPlus,
-    };
-  };
+  // ── Computed values ────────────────────────────────────────────────────────
 
-  const renderReferralItem = ({ item, index }: { item: ReferralRecord; index: number }) => {
-    const statusConfig = getStatusConfig(item);
-    const StatusIcon = statusConfig.icon;
-    const initial = item.referredUserName?.charAt(0)?.toUpperCase() || "?";
-    
-    return (
-      <TouchableOpacity 
-        style={[styles.referralItem, index === 0 && styles.firstItem]}
-        activeOpacity={0.7}
-      >
-        {/* Avatar */}
-        <LinearGradient
-          colors={item.rewardCredited ? ["#16A34A", "#166534"] : ["#94A3B8", "#64748B"]}
-          style={styles.avatar}
-        >
-          <Text style={styles.avatarText}>{initial}</Text>
-        </LinearGradient>
+  const completeCount = referrals.filter((r) => r.rewardCredited).length;
 
-        {/* Info */}
-        <View style={styles.itemInfo}>
-          <Text style={styles.userName} numberOfLines={1}>
-            {item.referredUserName || "Unknown User"}
-          </Text>
-          <Text style={styles.dateText}>{formatDate(item.createdAt)}</Text>
-          
-          {/* Progress Steps */}
-          <View style={styles.progressRow}>
-            <View style={styles.stepIndicator}>
-              <View style={[
-                styles.stepDot, 
-                item.step1Complete && styles.stepDotComplete
-              ]}>
-                {item.step1Complete && <Check size={8} color="#FFF" />}
-              </View>
-              <Text style={styles.stepText}>Signed Up</Text>
-            </View>
-            
-            <View style={styles.stepConnector} />
-            
-            <View style={styles.stepIndicator}>
-              <View style={[
-                styles.stepDot, 
-                item.step2Complete && styles.stepDotComplete
-              ]}>
-                {item.step2Complete && <Check size={8} color="#FFF" />}
-              </View>
-              <Text style={styles.stepText}>First Scan</Text>
-            </View>
-          </View>
-        </View>
+  // ── Styles ────────────────────────────────────────────────────────────────
 
-        {/* Right Side */}
-        <View style={styles.itemRight}>
-          {item.rewardCredited && (
-            <Text style={styles.rewardText}>+${item.rewardAmount}</Text>
-          )}
-          <View style={[styles.statusBadge, { backgroundColor: statusConfig.bgColor }]}>
-            <Text style={[styles.statusText, { color: statusConfig.textColor }]}>
-              {statusConfig.label}
-            </Text>
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
-  const renderHeader = () => (
-    <View style={styles.listHeader}>
-      <View style={styles.totalCard}>
-        <View style={styles.totalIconContainer}>
-          <Users size={24} color="#166534" />
-        </View>
-        <View style={styles.totalInfo}>
-          <Text style={styles.totalLabel}>Total Referrals</Text>
-          <Text style={styles.totalValue}>{total}</Text>
-        </View>
-      </View>
-    </View>
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: {
+          flex: 1,
+          backgroundColor: FIGMA_COLORS.screenBg,
+        },
+        headerGradient: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: screenWidth,
+          height: u(layout.headerGradientHeight) + insets.top,
+        },
+        content: {
+          flex: 1,
+        },
+        headerBlock: {
+          paddingHorizontal: u(layout.contentPadX),
+          paddingTop: insets.top + u(16),
+        },
+        title: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(layout.titleSize),
+          lineHeight: u(layout.titleLineHeight),
+          color: layout.titleColor,
+          textTransform: 'capitalize',
+          marginTop: u(layout.titleGapAfterBackButton),
+          ...Platform.select({ android: { includeFontPadding: false } }),
+        },
+        subtitle: {
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(layout.subtitleSize),
+          lineHeight: u(layout.subtitleLineHeight),
+          color: layout.subtitleColor,
+          marginTop: u(6),
+          marginBottom: u(16),
+          ...Platform.select({ android: { includeFontPadding: false } }),
+        },
+        listContent: {
+          paddingBottom: insets.bottom + u(32),
+          paddingHorizontal: u(layout.contentPadX),
+        },
+        emptyWrap: {
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: u(350),
+          paddingBottom: u(60),
+        },
+        footerLoader: {
+          alignItems: 'center',
+          paddingVertical: u(16),
+        },
+      }),
+    [insets.top, insets.bottom, layout, screenWidth, u],
   );
 
-  const renderFooter = () => {
-    if (!loadingMore) return null;
-    return (
-      <View style={styles.footerLoader}>
-        <ActivityIndicator size="small" color="#166534" />
-        <Text style={styles.footerText}>Loading more...</Text>
-      </View>
-    );
-  };
+  // ── List header ───────────────────────────────────────────────────────────
 
-  const renderEmpty = () => (
-    <View style={styles.emptyState}>
-      <View style={styles.emptyIconContainer}>
-        <UserPlus size={40} color="#94A3B8" />
-      </View>
-      <Text style={styles.emptyTitle}>No Referrals Yet</Text>
-      <Text style={styles.emptySubtitle}>
-        Share your referral code with friends and family to start earning rewards!
-      </Text>
-      <TouchableOpacity 
-        style={styles.emptyButton}
-        onPress={() => navigation.goBack()}
-      >
-        <Text style={styles.emptyButtonText}>Go Back & Share</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
-  const renderSkeleton = () => (
-    <View style={styles.skeletonContainer}>
-      {[1, 2, 3, 4, 5].map((i) => (
-        <View key={i} style={styles.skeletonItem}>
-          <ShimmerSkeleton width={48} height={48} style={{ borderRadius: 16 }} />
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <ShimmerSkeleton width="60%" height={16} style={{ marginBottom: 8, borderRadius: 4 }} />
-            <ShimmerSkeleton width="40%" height={12} style={{ borderRadius: 4 }} />
-          </View>
-          <ShimmerSkeleton width={70} height={24} style={{ borderRadius: 8 }} />
+  const ListHeader = useMemo(
+    () => (
+      <>
+        {/* Screen header */}
+        <View style={styles.headerBlock}>
+          <SettingsBackButton u={u} onPress={handleBack} />
+          <Text style={styles.title}>{REFERRAL_HISTORY_COPY.title}</Text>
+          <Text style={styles.subtitle}>{REFERRAL_HISTORY_COPY.subtitle}</Text>
         </View>
-      ))}
-    </View>
+
+        {/* Summary card: total referrals + completed count */}
+        {!isLoading && (
+          <ReferralHistorySummaryCard
+            u={u}
+            totalReferrals={total}
+            completeCount={completeCount}
+          />
+        )}
+      </>
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isLoading, total, completeCount, u, styles],
   );
+
+  // ── Footer spinner ────────────────────────────────────────────────────────
+
+  const ListFooter = isLoadingMore ? (
+    <View style={styles.footerLoader}>
+      <ActivityIndicator size="small" color="#fe5200" />
+    </View>
+  ) : null;
+
+  // ── Empty state ───────────────────────────────────────────────────────────
+
+  const ListEmpty = !isLoading ? (
+    <View style={styles.emptyWrap}>
+      <FyngoEmptyState
+        u={u}
+        title="No Referrals Yet"
+        description="Share your referral code to start earning rewards when friends sign up."
+      />
+    </View>
+  ) : null;
+
+  // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
-      
-      {/* Header */}
-      <LinearGradient
-        colors={["#166534", "#15803D", "#16A34A"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.header}
-      >
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <ArrowLeft size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Referral History</Text>
-        <View style={styles.headerSpacer} />
-      </LinearGradient>
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      {/* Content */}
-      {loading ? (
-        renderSkeleton()
-      ) : error ? (
-        <View style={styles.errorContainer}>
-          <AlertCircle size={48} color="#EF4444" />
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={() => fetchReferrals(1, true)}>
-            <Text style={styles.retryText}>Try Again</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <FlatList
-          data={referrals}
-          keyExtractor={(item) => item._id}
-          renderItem={renderReferralItem}
-          ListHeaderComponent={renderHeader}
-          ListFooterComponent={renderFooter}
-          ListEmptyComponent={renderEmpty}
-          contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={handleRefresh}
-              colors={["#166534"]}
-              tintColor="#166534"
-            />
-          }
-          onEndReached={handleLoadMore}
-          onEndReachedThreshold={0.3}
-          showsVerticalScrollIndicator={false}
+      {/* Background layers */}
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
+        <TopToMiddleBg
+          width={screenWidth}
+          height={u(layout.headerGradientHeight) + insets.top}
+          preserveAspectRatio="none"
+          style={styles.headerGradient}
         />
-      )}
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
+      </View>
+
+      <FlatList<ReferralRecord>
+        style={styles.content}
+        contentContainerStyle={styles.listContent}
+        data={referrals}
+        keyExtractor={(item) => item._id}
+        renderItem={({ item }) => (
+          <ReferralHistoryItemCard u={u} record={item} />
+        )}
+        ListHeaderComponent={ListHeader}
+        ListEmptyComponent={ListEmpty}
+        ListFooterComponent={ListFooter}
+        showsVerticalScrollIndicator={false}
+        bounces
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={onRefresh}
+            tintColor="#fe5200"
+            colors={['#fe5200']}
+          />
+        }
+        onEndReached={onLoadMore}
+        onEndReachedThreshold={0.3}
+      />
     </View>
   );
 }

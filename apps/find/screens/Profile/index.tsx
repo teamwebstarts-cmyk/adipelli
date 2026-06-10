@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   ScrollView,
-  Image,
   TouchableOpacity,
   StatusBar,
   Modal,
@@ -11,33 +10,42 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  StyleSheet,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import {
-  ArrowLeft,
-  FileText,
-  Gift,
-  HelpCircle,
-  MessageCircle,
-  Star,
-  ChevronRight,
-  LogOut,
-  Trash2,
-  X,
-  Heart, // For Favorites
-  Bell, // For Notifications
-  Mail,
-  Check,
-  Lock,
-  User,
-  Shield,
-  type LucideIcon,
-  Users, // For Referral/Invite
-  Wallet,
-} from 'lucide-react-native';
-import { useNavigation } from '@react-navigation/native';
+import { Trash2, X } from 'lucide-react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { styles } from "./styles";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { ProfileScreenSkeleton } from '@/components/skeleton/ProfileScreenSkeleton';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
+import { FIGMA_FONT } from '@/theme/fonts';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
+
+import {
+  SETTINGS_GENERAL_ITEMS,
+  SETTINGS_LAYOUT,
+  SETTINGS_QUICK_ACTIONS,
+  SETTINGS_SESSION_ITEMS,
+  type SettingsMenuItem,
+} from './settingsScreenAssets';
+import {
+  SettingsDivider,
+  SettingsMenuRow,
+  SettingsProfileCard,
+  SettingsQuickActionCard,
+  SettingsSectionLabel,
+  SettingsBackButton,
+} from './settingsFigmaUi';
+import {
+  ProfileAccountSheets,
+  type ProfileAccountSheetBindings,
+  type ProfileAccountSheetMode,
+} from './profileAccountFigmaUi';
+import { styles } from './styles';
 import { session, pushNotificationService, userService } from '../../services';
 import CustomAlert from '../../components/CustomAlert';
 import { IUser } from '@adipeli/shared-types/src/user';
@@ -116,27 +124,20 @@ const ProfileScreen = () => {
     useRef<TextInput>(null),
   ];
 
-  // Profile action modal (cart-sync style: Change Email / Change Password choice)
-  const [showProfileActionModal, setShowProfileActionModal] = useState(false);
-
-  // Change Password flow
-  const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
+  // FYNGO account sheets (email / password / OTP)
+  const [accountSheetMode, setAccountSheetMode] = useState<ProfileAccountSheetMode>(null);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [changePasswordError, setChangePasswordError] = useState('');
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
-
-  // Change email: modal state
-  const [showChangeContactModal, setShowChangeContactModal] = useState(false);
-  const [changeContactType, setChangeContactType] = useState<'email' | 'phone'>('email');
   const [newContactValue, setNewContactValue] = useState('');
-  const [changeContactStep, setChangeContactStep] = useState<'input' | 'otp'>('input');
+  const [accountOtp, setAccountOtp] = useState('');
   const [changeContactOtpError, setChangeContactOtpError] = useState('');
   const [changeContactCountdown, setChangeContactCountdown] = useState(0);
   const [isSendingChangeOtp, setIsSendingChangeOtp] = useState(false);
   const [isUpdatingContact, setIsUpdatingContact] = useState(false);
-  const [pendingContactUpdate, setPendingContactUpdate] = useState<{ type: 'email' | 'phone'; value: string; otp: string } | null>(null);
+  const [pendingContactUpdate, setPendingContactUpdate] = useState<{ type: 'email'; value: string; otp: string } | null>(null);
 
   // const fetchAvailableCoupons = async () => {
   //   try {
@@ -156,27 +157,24 @@ const ProfileScreen = () => {
   //   }
   // };
 
-  useEffect(() => {
-    const fetchUserData = async () => {
-      try {
-        const userData = await session.getUser();
-        setUser(userData);
-      } catch (error) {
-        console.warn("Failed to fetch user data", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchUserData();
-    // fetchAvailableCoupons();
-  }, []);
-
-  // useFocusEffect(
-  //   React.useCallback(() => {
-  //     fetchAvailableCoupons();
-  //   }, [])
-  // );
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      (async () => {
+        try {
+          const userData = await session.getUser();
+          if (active) setUser(userData);
+        } catch (error) {
+          console.warn('Failed to fetch user data', error);
+        } finally {
+          if (active) setLoading(false);
+        }
+      })();
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   // Countdown for OTP resend
   useEffect(() => {
@@ -222,6 +220,12 @@ const ProfileScreen = () => {
       cancelText: 'Cancel',
     });
   };
+
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [navigation]);
 
   const handleCloseOtpModal = () => {
     setShowOtpModal(false);
@@ -327,7 +331,7 @@ const ProfileScreen = () => {
     try {
       try {
         await pushNotificationService.unregisterPushToken(user._id);
-      } catch (_) {}
+      } catch (_) { }
       await userService.deleteAccount(user._id);
       try {
         await AsyncStorage.removeItem('authInfo');
@@ -336,10 +340,10 @@ const ProfileScreen = () => {
           (k) => k.includes('auth') || k.includes('token') || k.includes('session') || (k.includes('user_') && k.includes('_has_logged_in'))
         );
         if (authKeys.length > 0) await AsyncStorage.multiRemove(authKeys);
-      } catch (_) {}
+      } catch (_) { }
       try {
         await session.end();
-      } catch (_) {}
+      } catch (_) { }
       setAlertConfig({
         visible: true,
         title: 'Account Deleted',
@@ -378,15 +382,18 @@ const ProfileScreen = () => {
     }).finally(() => setIsSendingOtp(false));
   };
 
-  const handleCloseChangeContactModal = () => {
-    setShowChangeContactModal(false);
-    setChangeContactStep('input');
+  const handleCloseAccountSheets = useCallback(() => {
+    setAccountSheetMode(null);
     setNewContactValue('');
+    setAccountOtp('');
     setChangeContactOtpError('');
     setChangeContactCountdown(0);
-    setOtp(['', '', '', '', '', '']);
     setPendingContactUpdate(null);
-  };
+    setOldPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setChangePasswordError('');
+  }, []);
 
   const handleSendChangeContactOtp = async () => {
     const value = newContactValue.trim();
@@ -404,10 +411,9 @@ const ProfileScreen = () => {
     setChangeContactOtpError('');
     try {
       await userService.sendVerificationCode(contactValue);
-      setChangeContactStep('otp');
+      setAccountSheetMode('verifyOtp');
       setChangeContactCountdown(60);
-      setOtp(['', '', '', '', '', '']);
-      otpRefs[0].current?.focus();
+      setAccountOtp('');
     } catch (error: any) {
       const msg = error?.response?.data?.message || error?.message || 'Failed to send verification code to email.';
       setChangeContactOtpError(msg);
@@ -417,14 +423,14 @@ const ProfileScreen = () => {
   };
 
   const handleChangeContactVerifyAndConfirm = () => {
-    const otpString = otp.join('');
+    const otpString = accountOtp.trim();
     if (otpString.length !== 6) {
       setChangeContactOtpError('Please enter the complete 6-digit code');
       return;
     }
     setChangeContactOtpError('');
     const contactValue = newContactValue.trim();
-    const pendingData = { type: changeContactType, value: contactValue, otp: otpString };
+    const pendingData = { type: 'email' as const, value: contactValue, otp: otpString };
     setPendingContactUpdate(pendingData);
     setAlertConfig({
       visible: true,
@@ -441,7 +447,7 @@ const ProfileScreen = () => {
     });
   };
 
-  const performUpdateContact = async (data?: { type: 'email' | 'phone'; value: string; otp: string } | null) => {
+  const performUpdateContact = async (data?: { type: 'email'; value: string; otp: string } | null) => {
     const pendingData = data ?? pendingContactUpdate;
     if (!pendingData || !user?._id) {
       setAlertConfig({ visible: true, title: 'Error', message: 'Session expired. Please sign in again.', type: 'error', onClose: () => setAlertConfig((p) => ({ ...p, visible: false })) });
@@ -461,7 +467,7 @@ const ProfileScreen = () => {
         type: 'success',
         onClose: () => {
           setAlertConfig((p) => ({ ...p, visible: false }));
-          handleCloseChangeContactModal();
+          handleCloseAccountSheets();
         },
       });
       setPendingContactUpdate(null);
@@ -475,41 +481,42 @@ const ProfileScreen = () => {
     }
   };
 
-  // ----- Profile action modal (cart-sync style) -----
   const handleOpenProfileActionModal = () => {
-    setShowProfileActionModal(true);
-  };
-
-  const handleCloseProfileActionModal = () => {
-    setShowProfileActionModal(false);
+    setAccountSheetMode('account');
   };
 
   const handleChooseChangeEmail = () => {
-    setShowProfileActionModal(false);
-    setChangeContactType('email');
     setNewContactValue('');
-    setChangeContactStep('input');
     setChangeContactOtpError('');
-    setShowChangeContactModal(true);
+    setAccountOtp('');
+    setAccountSheetMode('changeEmail');
   };
 
   const handleChooseChangePassword = () => {
-    setShowProfileActionModal(false);
     setOldPassword('');
     setNewPassword('');
     setConfirmPassword('');
     setChangePasswordError('');
-    setShowChangePasswordModal(true);
+    setAccountSheetMode('changePassword');
   };
 
-  // ----- Change Password flow -----
-  const handleCloseChangePasswordModal = () => {
-    setShowChangePasswordModal(false);
-    setOldPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setChangePasswordError('');
-  };
+  const handleResendAccountOtp = useCallback(async () => {
+    if (changeContactCountdown > 0 || isSendingChangeOtp) return;
+    const contactValue = newContactValue.trim();
+    if (!contactValue) return;
+    setIsSendingChangeOtp(true);
+    setChangeContactOtpError('');
+    try {
+      await userService.sendVerificationCode(contactValue);
+      setChangeContactCountdown(60);
+      setAccountOtp('');
+    } catch (err: unknown) {
+      const error = err as { response?: { data?: { message?: string } }; message?: string };
+      setChangeContactOtpError(error?.response?.data?.message || error?.message || 'Failed to resend.');
+    } finally {
+      setIsSendingChangeOtp(false);
+    }
+  }, [changeContactCountdown, isSendingChangeOtp, newContactValue]);
 
   const handleUpdatePassword = async () => {
     const current = oldPassword.trim();
@@ -539,7 +546,7 @@ const ProfileScreen = () => {
     setIsUpdatingPassword(true);
     try {
       await userService.updatePassword(user._id, current, newP);
-      handleCloseChangePasswordModal();
+      handleCloseAccountSheets();
       setAlertConfig({
         visible: true,
         title: 'Password updated',
@@ -559,199 +566,221 @@ const ProfileScreen = () => {
     }
   };
 
-  const handleChangeContactOtpChange = (index: number, value: string) => {
-    if (value && !/^\d+$/.test(value)) return;
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
-    setOtp(newOtp);
-    setChangeContactOtpError('');
-    if (value && index < 5) otpRefs[index + 1].current?.focus();
-    if (newOtp.every((d) => d !== '') && index === 5) {
-      setChangeContactOtpError('');
-      // Don't auto-submit; user taps Verify to see confirmation
-    }
-  };
+  const { u, screenWidth, sx } = useFigmaScale(SETTINGS_LAYOUT.frameWidth);
+  const insets = useSafeAreaInsets();
+  const layout = SETTINGS_LAYOUT;
 
-  const getRewardsBadge = (): string | null => {
-    // if (availableCouponsCount === null) return null;
-    // if (availableCouponsCount === 0) return null;
-    // return `${availableCouponsCount} New`;
-    return null;
-  };
+  const displayName = user?.name || user?.email?.split('@')[0] || 'User';
+  const displayEmail = user?.email || user?.phone || 'No contact info';
 
-  type ProfileMenuItem = {
-    icon: LucideIcon;
-    label: string;
-    badge?: string | null;
-    hasToggle?: boolean;
-    route: string | null;
-  };
-
-  const menuItems: ProfileMenuItem[] = [
-    { icon: Heart, label: 'My Favorites', badge: null, route: 'favorites' },
-    { icon: Wallet, label: 'Wallet', badge: null, route: 'wallet' },
-    { icon: Users, label: 'Invite & Earn', badge: 'NEW', route: 'referral' },
-    { icon: Gift, label: 'Rewards & Offers', badge: getRewardsBadge(), route: 'rewards' },
-    { icon: Bell, label: 'Notifications', badge: null, hasToggle: true, route: 'alerts' },
-    { icon: FileText, label: 'Terms and Conditions', badge: null, route: 'TermsAndConditions' },
-    { icon: Shield, label: 'Privacy Policy', badge: null, route: 'PrivacyPolicy' },
-    { icon: HelpCircle, label: 'Help Center', badge: null, route: 'HelpCenter' },
-    { icon: MessageCircle, label: 'Contact Support', badge: null, route: 'ContactSupport' },
-    { icon: Star, label: 'Rate Us', badge: null, route: null },
-  ];
-
-  const handleMenuItemPress = (item: ProfileMenuItem) => {
-    if (item.route) {
-      // Navigate to tab if it's a tab route, otherwise use stack navigation
-      if (item.route === 'rewards' || item.route === 'home') {
-        // Navigate to AppTabs and then to the specific tab screen
-        navigation.navigate('AppTabs', { screen: item.route });
-      } else if (item.route === 'alerts') {
-        // alerts is a Stack screen, not a tab - navigate directly
-        navigation.navigate('alerts');
-      } else {
-        // For stack screens like 'favorites', navigate directly
-        navigation.navigate(item.route);
+  const handleMenuPress = useCallback(
+    (item: SettingsMenuItem) => {
+      if (item.action === 'logout') {
+        handleLogout();
+        return;
       }
-    }
-  };
+      if (item.action === 'delete') {
+        handleDeleteAccount();
+        return;
+      }
+      if (item.action === 'rate') {
+        setAlertConfig({
+          visible: true,
+          title: 'Rate Us',
+          message: 'App store rating will be available in a future update.',
+          type: 'info',
+          onClose: () => setAlertConfig((p) => ({ ...p, visible: false })),
+        });
+        return;
+      }
+      if (item.stackRoute) {
+        navigation.navigate(item.stackRoute);
+      }
+    },
+    [handleDeleteAccount, handleLogout, navigation],
+  );
+
+  const handleQuickActionPress = useCallback(
+    (actionId: (typeof SETTINGS_QUICK_ACTIONS)[number]['id']) => {
+      if (actionId === 'favorites') navigation.navigate('favorites');
+      if (actionId === 'wallet') navigation.navigate('wallet');
+      if (actionId === 'invite') navigation.navigate('referral');
+    },
+    [navigation],
+  );
+
+  const accountSheetBindings = useMemo<ProfileAccountSheetBindings>(
+    () => ({
+      newEmail: newContactValue,
+      onNewEmailChange: (value) => {
+        setNewContactValue(value);
+        setChangeContactOtpError('');
+      },
+      emailError: accountSheetMode === 'changeEmail' ? changeContactOtpError : '',
+      isSendingEmailCode: isSendingChangeOtp,
+      onSendEmailCode: handleSendChangeContactOtp,
+      accountOtp,
+      onAccountOtpChange: (value) => {
+        setAccountOtp(value);
+        setChangeContactOtpError('');
+      },
+      otpError: accountSheetMode === 'verifyOtp' ? changeContactOtpError : '',
+      otpCountdown: changeContactCountdown,
+      onResendOtp: handleResendAccountOtp,
+      isVerifyingOtp: isUpdatingContact,
+      onVerifyOtp: handleChangeContactVerifyAndConfirm,
+      pendingEmail: newContactValue.trim(),
+      oldPassword,
+      onOldPasswordChange: (value) => {
+        setOldPassword(value);
+        setChangePasswordError('');
+      },
+      newPassword,
+      onNewPasswordChange: (value) => {
+        setNewPassword(value);
+        setChangePasswordError('');
+      },
+      confirmPassword,
+      onConfirmPasswordChange: (value) => {
+        setConfirmPassword(value);
+        setChangePasswordError('');
+      },
+      passwordError: changePasswordError,
+      isUpdatingPassword,
+      onUpdatePassword: handleUpdatePassword,
+    }),
+    [
+      accountOtp,
+      accountSheetMode,
+      changeContactCountdown,
+      changeContactOtpError,
+      changePasswordError,
+      confirmPassword,
+      handleResendAccountOtp,
+      handleSendChangeContactOtp,
+      handleChangeContactVerifyAndConfirm,
+      handleUpdatePassword,
+      isSendingChangeOtp,
+      isUpdatingContact,
+      isUpdatingPassword,
+      newContactValue,
+      newPassword,
+      oldPassword,
+    ],
+  );
+
+  const figmaStyles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
+        headerGradient: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: screenWidth,
+          height: u(layout.headerGradientHeight) + insets.top,
+        },
+        content: { flex: 1, paddingHorizontal: u(layout.contentPadX) },
+        headerBlock: { paddingTop: insets.top + u(16) },
+        title: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(layout.titleSize),
+          lineHeight: u(layout.titleLineHeight),
+          color: layout.titleColor,
+          textTransform: 'capitalize',
+          marginBottom: u(6),
+        },
+        subtitle: {
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(layout.subtitleSize),
+          lineHeight: u(layout.subtitleLineHeight),
+          color: layout.subtitleColor,
+          marginBottom: u(24),
+        },
+        quickRow: {
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          width: u(layout.contentWidth),
+          alignSelf: 'center',
+          marginBottom: u(4),
+        },
+        scrollContent: { paddingBottom: insets.bottom + u(100), paddingTop: u(2) },
+      }),
+    [insets.bottom, insets.top, layout, screenWidth, u],
+  );
+
+  if (loading) {
+    return (
+      <View style={figmaStyles.root}>
+        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <ProfileScreenSkeleton />
+      </View>
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+    <View style={figmaStyles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
-      {/* Header - plain green */}
-      <View style={[styles.headerBg, { backgroundColor: '#166534' }]}>
-        <View style={[styles.headerCircle, { top: -50, right: -30 }]} />
-        <View style={[styles.headerCircle, { top: 100, left: -40 }]} />
-        <View style={[styles.headerCircle, { bottom: -20, right: 50, width: 80, height: 80 }]} />
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-            <ArrowLeft size={22} color="#fff" />
-          </TouchableOpacity>
-          <View style={styles.headerTitleContainer}>
-            <Text style={styles.headerTitle}>Profile</Text>
-          </View>
-          <View style={styles.headerRight}>
-            {/* Spacer to balance layout */}
-            <View style={{ width: 44 }} />
-          </View>
-        </View>
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
+        <TopToMiddleBg
+          width={screenWidth}
+          height={u(layout.headerGradientHeight) + insets.top}
+          preserveAspectRatio="none"
+          style={figmaStyles.headerGradient}
+        />
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
       <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={figmaStyles.scrollContent}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        style={styles.scrollView}
+        bounces
       >
-        {/* Profile Card - cart-sync style: horizontal row, tappable for change email/phone */}
-        <View style={styles.profileSection}>
-          <Text style={styles.profileSectionTitle}>Profile</Text>
-          <TouchableOpacity
-            style={styles.profileCard}
-            activeOpacity={0.8}
-            onPress={handleOpenProfileActionModal}
-            disabled={isUpdatingContact || isUpdatingPassword}
-          >
-            <View style={styles.profileAvatarContainer}>
-              {(() => {
-                if (!user) {
-                  return (
-                    <View style={[styles.profileAvatar, styles.avatarInitials, { backgroundColor: '#166534' }]}>
-                      <Text style={styles.profileAvatarInitialsText}>U</Text>
-                    </View>
-                  );
-                }
-                const initials = getInitials(user.name, user.email);
-                const avatarColor = getAvatarColor(initials);
-                const hasImage = false;
-                return hasImage ? (
-                  <Image source={{ uri: 'https://i.pravatar.cc/150?img=32' }} style={styles.profileAvatar} />
-                ) : (
-                  <View style={[styles.profileAvatar, styles.avatarInitials, { backgroundColor: avatarColor }]}>
-                    <Text style={styles.profileAvatarInitialsText}>{initials}</Text>
-                  </View>
-                );
-              })()}
-              <View style={styles.profileOnlineBadge}>
-                <Check size={10} color="#FFFFFF" strokeWidth={3} />
+        <View style={figmaStyles.content}>
+          <View style={figmaStyles.headerBlock}>
+            {navigation.canGoBack() && (
+              <View style={{ marginBottom: u(layout.titleGapAfterBackButton) }}>
+                <SettingsBackButton u={u} onPress={handleBack} />
               </View>
-            </View>
-            <View style={styles.profileInfo}>
-              <Text style={styles.profileName} numberOfLines={1}>
-                {user?.name || user?.email?.split('@')[0] || 'User'}
-              </Text>
-              <Text style={styles.profileEmail} numberOfLines={1}>
-                {user?.phone || user?.email || 'No contact info'}
-              </Text>
-            </View>
-            <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Promo Banner */}
-
-        {/* Menu Items */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Preferences</Text>
-          <View style={styles.menuCard}>
-            {menuItems.map((item, index) => {
-              const Icon = item.icon;
-              return (
-                <TouchableOpacity
-                  key={index}
-                  style={[
-                    styles.menuItem,
-                    index === menuItems.length - 1 && styles.menuItemLast
-                  ]}
-                  activeOpacity={0.7}
-                  onPress={() => handleMenuItemPress(item)}
-                >
-                  <View style={styles.menuLeft}>
-                    <View style={styles.menuIconBg}>
-                      <Icon size={20} color="#166534" />
-                    </View>
-                    <Text style={styles.menuLabel}>{item.label}</Text>
-                  </View>
-                  <View style={styles.menuRight}>
-                    {item.badge && (
-                      <View style={styles.menuBadge}>
-                        <Text style={styles.menuBadgeText}>{item.badge}</Text>
-                      </View>
-                    )}
-                    <ChevronRight size={20} color="#94A3B8" />
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
+            )}
+            <Text style={figmaStyles.title}>Settings</Text>
+            <Text style={figmaStyles.subtitle}>Manage your account details</Text>
           </View>
+
+          <SettingsProfileCard
+            u={u}
+            name={displayName}
+            email={displayEmail}
+            showVerified={!!user?.email}
+            onPress={handleOpenProfileActionModal}
+          />
+
+          <View style={figmaStyles.quickRow}>
+            {SETTINGS_QUICK_ACTIONS.map((action) => (
+              <SettingsQuickActionCard
+                key={action.id}
+                u={u}
+                actionId={action.id}
+                label={action.label}
+                onPress={() => handleQuickActionPress(action.id)}
+              />
+            ))}
+          </View>
+
+          <SettingsDivider u={u} screenWidth={screenWidth} />
+
+          <SettingsSectionLabel u={u} title="General" />
+          {SETTINGS_GENERAL_ITEMS.map((item) => (
+            <SettingsMenuRow key={item.id} u={u} item={item} onPress={() => handleMenuPress(item)} />
+          ))}
+
+          <SettingsSectionLabel u={u} title="session & data" />
+          {SETTINGS_SESSION_ITEMS.map((item) => (
+            <SettingsMenuRow key={item.id} u={u} item={item} onPress={() => handleMenuPress(item)} />
+          ))}
         </View>
-
-        {/* Delete Account - above Logout */}
-        <TouchableOpacity
-          style={[styles.deleteAccountBtn, (isDeletingAccount) && styles.buttonDisabled]}
-          activeOpacity={0.8}
-          onPress={handleDeleteAccount}
-          disabled={isDeletingAccount}
-        >
-          <Trash2 size={18} color="#EF4444" />
-          <Text style={styles.deleteAccountText}>
-            {isDeletingAccount ? 'Deleting account...' : 'Delete Account'}
-          </Text>
-        </TouchableOpacity>
-
-        {/* Logout */}
-        <TouchableOpacity
-          style={[styles.logoutBtn, isDeletingAccount && styles.buttonDisabled]}
-          activeOpacity={0.8}
-          onPress={handleLogout}
-          disabled={isDeletingAccount}
-        >
-          <LogOut size={18} color="#EF4444" />
-          <Text style={styles.logoutText}>Log Out</Text>
-        </TouchableOpacity>
-
-        <Text style={styles.version}>v1.0.0 • Made with 💚 (Adipelli)</Text>
       </ScrollView>
 
       {/* Delete Account – OTP Verification Modal (professional card UI) */}
@@ -764,232 +793,83 @@ const ProfileScreen = () => {
       >
         <View style={styles.modalOverlayWrapper}>
           <View style={styles.modalOverlayBg} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={styles.deleteModalOverlay}
-          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-        >
-          <View style={styles.deleteModalCard}>
-            <LinearGradient
-              colors={['#DC2626', '#B91C1C', '#991B1B']}
-              style={styles.deleteModalAccent}
-            />
-            <View style={styles.deleteModalBody}>
-              <TouchableOpacity onPress={handleCloseOtpModal} style={styles.deleteModalCloseBtn}>
-                <X size={20} color="#64748B" strokeWidth={2} />
-              </TouchableOpacity>
-              <View style={styles.deleteModalIconWrap}>
-                <Trash2 size={28} color="#DC2626" strokeWidth={2} />
-              </View>
-              <Text style={styles.deleteModalTitle}>Verify before deleting</Text>
-              <Text style={styles.deleteModalSubtitle}>
-                We sent a 6-digit code to{' '}
-                <Text style={styles.deleteModalEmailHighlight}>{user?.email || user?.phone}</Text>
-                . Enter it below to confirm account deletion. This action cannot be undone.
-              </Text>
-              <View style={styles.otpInputRow}>
-                {otp.map((digit, index) => (
-                  <TextInput
-                    key={index}
-                    ref={otpRefs[index]}
-                    style={[
-                      styles.otpInput,
-                      otpError && styles.otpInputError,
-                      digit && styles.otpInputFilled,
-                    ]}
-                    value={digit}
-                    onChangeText={(v) => handleOtpChange(index, v)}
-                    onKeyPress={({ nativeEvent }) => handleOtpKeyPress(index, nativeEvent.key)}
-                    keyboardType="number-pad"
-                    maxLength={1}
-                    selectTextOnFocus
-                    autoFocus={index === 0 && !otp[0]}
-                  />
-                ))}
-              </View>
-              {otpError ? <Text style={styles.otpErrorText}>{otpError}</Text> : null}
-              <View style={styles.otpResendRow}>
-                <Text style={styles.otpResendLabel}>Didn’t receive the code? </Text>
-                <TouchableOpacity
-                  onPress={handleSendOtp}
-                  disabled={countdown > 0 || isSendingOtp}
-                  style={{ opacity: countdown > 0 || isSendingOtp ? 0.5 : 1 }}
-                >
-                  <Text style={[styles.otpResendLink, { color: '#DC2626' }]}>
-                    {countdown > 0 ? `Resend in ${countdown}s` : isSendingOtp ? 'Sending...' : 'Resend code'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-              <View style={styles.otpModalButtons}>
-                <TouchableOpacity
-                  style={[styles.otpModalBtn, styles.otpModalBtnCancel]}
-                  onPress={handleCloseOtpModal}
-                  disabled={isVerifyingOtp}
-                >
-                  <Text style={styles.otpModalBtnCancelText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.otpModalBtn,
-                    styles.deleteModalVerifyBtn,
-                    (otp.some((d) => !d) || isVerifyingOtp) && styles.deleteModalVerifyBtnDisabled,
-                  ]}
-                  onPress={handleVerifyOtp}
-                  disabled={otp.some((d) => !d) || isVerifyingOtp}
-                >
-                  {isVerifyingOtp ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.otpModalBtnVerifyText} numberOfLines={1}>Verify</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-        </View>
-      </Modal>
-
-      {/* Profile action modal (cart-sync style): Change Email / Change Password */}
-      <Modal
-        visible={showProfileActionModal}
-        transparent
-        animationType="fade"
-        onRequestClose={handleCloseProfileActionModal}
-        statusBarTranslucent
-      >
-        <View style={styles.modalOverlayWrapper}>
-          <View style={styles.modalOverlayBg} />
-          <View style={styles.profileActionModalContent}>
-            <View style={styles.profileActionModalCard}>
-              <View style={styles.profileActionModalAccent} />
-              <View style={styles.profileActionModalBody}>
-                <TouchableOpacity onPress={handleCloseProfileActionModal} style={styles.profileActionModalCloseBtn}>
-                  <X size={20} color="#64748B" strokeWidth={2} />
-                </TouchableOpacity>
-                <View style={styles.profileActionModalIconWrap}>
-                  <User size={28} color="#166534" strokeWidth={2} />
-                </View>
-                <Text style={styles.profileActionModalTitle}>Account</Text>
-                <Text style={styles.profileActionModalSubtitle}>
-                  Update your email or password
-                </Text>
-                <TouchableOpacity
-                  style={styles.profileActionOption}
-                  onPress={handleChooseChangeEmail}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.profileActionOptionIcon, { backgroundColor: '#E0F2FE' }]}>
-                    <Mail size={22} color="#0284C7" strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.profileActionOptionTitle}>Change Email</Text>
-                    <Text style={styles.profileActionOptionSubtitle}>Update your email address with OTP verification</Text>
-                  </View>
-                  <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.profileActionOption}
-                  onPress={handleChooseChangePassword}
-                  activeOpacity={0.7}
-                >
-                  <View style={[styles.profileActionOptionIcon, { backgroundColor: '#DBEAFE' }]}>
-                    <Lock size={22} color="#2563EB" strokeWidth={2} />
-                  </View>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.profileActionOptionTitle}>Change Password</Text>
-                    <Text style={styles.profileActionOptionSubtitle}>Set a new password using your current password</Text>
-                  </View>
-                  <ChevronRight size={20} color="#94A3B8" strokeWidth={2} />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Change Password Modal */}
-      <Modal
-        visible={showChangePasswordModal}
-        transparent
-        animationType="fade"
-        onRequestClose={handleCloseChangePasswordModal}
-        statusBarTranslucent
-      >
-        <View style={styles.modalOverlayWrapper}>
-          <View style={styles.modalOverlayBg} />
           <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.changeContactModalOverlay}
+            style={styles.deleteModalOverlay}
             keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
           >
-            <View style={styles.changeContactModalCard}>
-              <View style={[styles.changeContactModalAccent, { backgroundColor: '#2563EB' }]} />
-              <View style={styles.changeContactModalBody}>
-                <TouchableOpacity onPress={handleCloseChangePasswordModal} style={styles.changeContactModalCloseBtn}>
+            <View style={styles.deleteModalCard}>
+              <LinearGradient
+                colors={['#DC2626', '#B91C1C', '#991B1B']}
+                style={styles.deleteModalAccent}
+              />
+              <View style={styles.deleteModalBody}>
+                <TouchableOpacity onPress={handleCloseOtpModal} style={styles.deleteModalCloseBtn}>
                   <X size={20} color="#64748B" strokeWidth={2} />
                 </TouchableOpacity>
-                <View style={[styles.changeContactModalIconWrap, { backgroundColor: '#DBEAFE' }]}>
-                  <Lock size={28} color="#2563EB" strokeWidth={2} />
+                <View style={styles.deleteModalIconWrap}>
+                  <Trash2 size={28} color="#DC2626" strokeWidth={2} />
                 </View>
-                <Text style={styles.changeContactModalTitle}>Change Password</Text>
-                <Text style={styles.changeContactModalSubtitle}>
-                  Enter your current password and choose a new one.
+                <Text style={styles.deleteModalTitle}>Verify before deleting</Text>
+                <Text style={styles.deleteModalSubtitle}>
+                  We sent a 6-digit code to{' '}
+                  <Text style={styles.deleteModalEmailHighlight}>{user?.email || user?.phone}</Text>
+                  . Enter it below to confirm account deletion. This action cannot be undone.
                 </Text>
-                <TextInput
-                  style={styles.changeContactInput}
-                  placeholder="Current password"
-                  placeholderTextColor="#94A3B8"
-                  value={oldPassword}
-                  onChangeText={(t) => { setOldPassword(t); setChangePasswordError(''); }}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <TextInput
-                  style={styles.changeContactInput}
-                  placeholder="New password (min 6 characters)"
-                  placeholderTextColor="#94A3B8"
-                  value={newPassword}
-                  onChangeText={(t) => { setNewPassword(t); setChangePasswordError(''); }}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                <TextInput
-                  style={styles.changeContactInput}
-                  placeholder="Confirm new password"
-                  placeholderTextColor="#94A3B8"
-                  value={confirmPassword}
-                  onChangeText={(t) => { setConfirmPassword(t); setChangePasswordError(''); }}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                />
-                {changePasswordError ? (
-                  <Text style={styles.otpErrorText}>{changePasswordError}</Text>
-                ) : null}
+                <View style={styles.otpInputRow}>
+                  {otp.map((digit, index) => (
+                    <TextInput
+                      key={index}
+                      ref={otpRefs[index]}
+                      style={[
+                        styles.otpInput,
+                        otpError && styles.otpInputError,
+                        digit && styles.otpInputFilled,
+                      ]}
+                      value={digit}
+                      onChangeText={(v) => handleOtpChange(index, v)}
+                      onKeyPress={({ nativeEvent }) => handleOtpKeyPress(index, nativeEvent.key)}
+                      keyboardType="number-pad"
+                      maxLength={1}
+                      selectTextOnFocus
+                      autoFocus={index === 0 && !otp[0]}
+                    />
+                  ))}
+                </View>
+                {otpError ? <Text style={styles.otpErrorText}>{otpError}</Text> : null}
+                <View style={styles.otpResendRow}>
+                  <Text style={styles.otpResendLabel}>Didn’t receive the code? </Text>
+                  <TouchableOpacity
+                    onPress={handleSendOtp}
+                    disabled={countdown > 0 || isSendingOtp}
+                    style={{ opacity: countdown > 0 || isSendingOtp ? 0.5 : 1 }}
+                  >
+                    <Text style={[styles.otpResendLink, { color: '#DC2626' }]}>
+                      {countdown > 0 ? `Resend in ${countdown}s` : isSendingOtp ? 'Sending...' : 'Resend code'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
                 <View style={styles.otpModalButtons}>
                   <TouchableOpacity
                     style={[styles.otpModalBtn, styles.otpModalBtnCancel]}
-                    onPress={handleCloseChangePasswordModal}
-                    disabled={isUpdatingPassword}
+                    onPress={handleCloseOtpModal}
+                    disabled={isVerifyingOtp}
                   >
                     <Text style={styles.otpModalBtnCancelText}>Cancel</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[
                       styles.otpModalBtn,
-                      styles.otpModalBtnVerify,
-                      isUpdatingPassword && styles.otpModalBtnDisabled,
+                      styles.deleteModalVerifyBtn,
+                      (otp.some((d) => !d) || isVerifyingOtp) && styles.deleteModalVerifyBtnDisabled,
                     ]}
-                    onPress={handleUpdatePassword}
-                    disabled={isUpdatingPassword}
+                    onPress={handleVerifyOtp}
+                    disabled={otp.some((d) => !d) || isVerifyingOtp}
                   >
-                    {isUpdatingPassword ? (
+                    {isVerifyingOtp ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <Text style={styles.otpModalBtnVerifyText}>Update</Text>
+                      <Text style={styles.otpModalBtnVerifyText} numberOfLines={1}>Verify</Text>
                     )}
                   </TouchableOpacity>
                 </View>
@@ -999,146 +879,17 @@ const ProfileScreen = () => {
         </View>
       </Modal>
 
-      {/* Change email modal – professional card UI */}
-      <Modal
-        visible={showChangeContactModal}
-        transparent
-        animationType="fade"
-        onRequestClose={handleCloseChangeContactModal}
-        statusBarTranslucent
-      >
-        <View style={styles.modalOverlayWrapper}>
-          <View style={styles.modalOverlayBg} />
-          <View style={styles.changeContactModalOverlay}>
-          <View style={styles.changeContactModalCard}>
-            <View style={[styles.changeContactModalAccent, { backgroundColor: '#166534' }]} />
-            <View style={styles.changeContactModalBody}>
-              <TouchableOpacity onPress={handleCloseChangeContactModal} style={styles.changeContactModalCloseBtn}>
-                <X size={20} color="#64748B" strokeWidth={2} />
-              </TouchableOpacity>
-
-              {changeContactStep === 'input' ? (
-                <>
-                  <View style={styles.changeContactModalIconWrap}>
-                    <Mail size={28} color="#166534" strokeWidth={2} />
-                  </View>
-                  <Text style={styles.changeContactModalTitle}>Update your email</Text>
-                  <Text style={styles.changeContactModalSubtitle}>
-                    Enter your new email address. We will send a code to verify.
-                  </Text>
-                  <TextInput
-                    style={styles.changeContactInput}
-                    placeholder="Email address"
-                    placeholderTextColor="#94A3B8"
-                    value={newContactValue}
-                    onChangeText={(v) => { setNewContactValue(v); setChangeContactOtpError(''); }}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    editable={!isSendingChangeOtp}
-                  />
-                  {changeContactOtpError ? <Text style={styles.otpErrorText}>{changeContactOtpError}</Text> : null}
-                  <TouchableOpacity
-                    style={[
-                      styles.changeContactPrimaryBtn,
-                      (isSendingChangeOtp || !newContactValue.trim()) && styles.changeContactPrimaryBtnDisabled,
-                    ]}
-                    onPress={handleSendChangeContactOtp}
-                    disabled={isSendingChangeOtp || !newContactValue.trim()}
-                  >
-                    {isSendingChangeOtp ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.changeContactPrimaryBtnText}>Send verification code</Text>
-                    )}
-                  </TouchableOpacity>
-                </>
-              ) : (
-                <>
-                  <View style={styles.changeContactModalIconWrap}>
-                    <Mail size={28} color="#166534" strokeWidth={2} />
-                  </View>
-                  <View style={styles.changeContactStepPill}>
-                    <Text style={styles.changeContactStepPillText}>Step 2 of 2</Text>
-                  </View>
-                  <Text style={styles.changeContactModalTitle}>Enter verification code</Text>
-                  <Text style={styles.changeContactOtpSentTo}>
-                    We sent a 6-digit code to{' '}
-                    <Text style={styles.changeContactOtpSentToValue}>{newContactValue}</Text>
-                    . Enter it below.
-                  </Text>
-                  <View style={styles.otpInputRow}>
-                    {otp.map((digit, index) => (
-                      <TextInput
-                        key={index}
-                        ref={otpRefs[index]}
-                        style={[
-                          styles.otpInput,
-                          changeContactOtpError && styles.otpInputError,
-                          digit && styles.otpInputFilled,
-                        ]}
-                        value={digit}
-                        onChangeText={(v) => handleChangeContactOtpChange(index, v)}
-                        onKeyPress={({ nativeEvent }) => handleOtpKeyPress(index, nativeEvent.key)}
-                        keyboardType="number-pad"
-                        maxLength={1}
-                        selectTextOnFocus
-                        autoFocus={index === 0 && !otp[0]}
-                      />
-                    ))}
-                  </View>
-                  {changeContactOtpError ? <Text style={styles.otpErrorText}>{changeContactOtpError}</Text> : null}
-                  <View style={styles.otpResendRow}>
-                    <Text style={styles.otpResendLabel}>Didn’t receive the code? </Text>
-                    <TouchableOpacity
-                      onPress={async () => {
-                        setIsSendingChangeOtp(true);
-                        setChangeContactOtpError('');
-                        try {
-                          const contactValue = newContactValue.trim();
-                          await userService.sendVerificationCode(contactValue);
-                          setChangeContactCountdown(60);
-                        } catch (err: any) {
-                          setChangeContactOtpError(err?.response?.data?.message || err?.message || 'Failed to resend.');
-                        } finally {
-                          setIsSendingChangeOtp(false);
-                        }
-                      }}
-                      disabled={changeContactCountdown > 0 || isSendingChangeOtp}
-                      style={{ opacity: changeContactCountdown > 0 || isSendingChangeOtp ? 0.5 : 1 }}
-                    >
-                      <Text style={styles.otpResendLink}>
-                        {changeContactCountdown > 0 ? `Resend in ${changeContactCountdown}s` : isSendingChangeOtp ? 'Sending...' : 'Resend code'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={styles.otpModalButtons}>
-                    <TouchableOpacity
-                      style={[styles.otpModalBtn, styles.otpModalBtnCancel]}
-                      onPress={() => setChangeContactStep('input')}
-                      disabled={isUpdatingContact}
-                    >
-                      <Text style={styles.otpModalBtnCancelText}>Back</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[
-                        styles.otpModalBtn,
-                        styles.otpModalBtnVerify,
-                        (otp.some((d) => !d) || isUpdatingContact) && styles.otpModalBtnDisabled,
-                      ]}
-                      onPress={handleChangeContactVerifyAndConfirm}
-                      disabled={otp.some((d) => !d) || isUpdatingContact}
-                    >
-                      {isUpdatingContact ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.otpModalBtnVerifyText}>Verify</Text>}
-                    </TouchableOpacity>
-                  </View>
-                </>
-              )}
-            </View>
-          </View>
-          </View>
-        </View>
-      </Modal>
+      <ProfileAccountSheets
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        mode={accountSheetMode}
+        bindings={accountSheetBindings}
+        onClose={handleCloseAccountSheets}
+        onOpenChangeEmail={handleChooseChangeEmail}
+        onOpenChangePassword={handleChooseChangePassword}
+      />
 
       <CustomAlert
         visible={alertConfig.visible}

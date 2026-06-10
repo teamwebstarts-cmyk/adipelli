@@ -97,27 +97,32 @@ export function ProductCard({
             resizeMode="cover"
             accessibilityLabel={title}
           />
-          <View
-            style={[
-              styles.badge,
-              {
-                top: u(L.badgeOffset, sx),
-                right: u(L.badgeOffset, sx),
-                width: u(L.badgeWidth, sx),
-                height: u(L.badgeHeight, sx),
-                borderRadius: u(L.badgeRadius, sx),
-              },
-            ]}
-          >
-            <Text
+          {badge ? (
+            <View
               style={[
-                styles.badgeText,
-                { fontSize: u(L.badgeTextSize, sx), lineHeight: u(L.badgeHeight, sx) },
+                styles.badge,
+                {
+                  top: u(L.badgeOffset, sx),
+                  right: u(L.badgeOffset, sx),
+                  minWidth: u(L.badgeWidth, sx),
+                  height: u(L.badgeHeight, sx),
+                  borderRadius: u(L.badgeRadius, sx),
+                  paddingHorizontal: u(6, sx),
+                },
               ]}
             >
-              {badge}
-            </Text>
-          </View>
+              <Text
+                style={[
+                  styles.badgeText,
+                  { fontSize: u(L.badgeTextSize, sx), lineHeight: u(L.badgeHeight, sx) },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {badge}
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>

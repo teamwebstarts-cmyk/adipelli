@@ -552,7 +552,8 @@ function WalletTransactionRow({ u, tx }: ScaleProps & { tx: WalletTransaction })
 export function WalletRecentTransactionsCard({
   u,
   transactions,
-}: ScaleProps & { transactions: readonly WalletTransaction[] }) {
+  loading,
+}: ScaleProps & { transactions: readonly WalletTransaction[]; loading?: boolean }) {
   const L = WALLET_LAYOUT;
   const copy = WALLET_COPY;
   const hasTransactions = transactions.length > 0;
@@ -585,7 +586,7 @@ export function WalletRecentTransactionsCard({
             {
               fontSize: u(L.sectionTitleSize),
               lineHeight: u(20),
-              marginBottom: u(hasTransactions ? 16 : 0),
+              marginBottom: u((hasTransactions && !loading) ? 16 : 0),
               textTransform: 'capitalize',
             },
           ]}
@@ -593,7 +594,11 @@ export function WalletRecentTransactionsCard({
           {copy.recentTransactionsTitle}
         </Text>
 
-        {hasTransactions ? (
+        {loading ? (
+          <View style={{ alignItems: 'center', paddingVertical: u(24) }}>
+            <ActivityIndicator color="#FE5200" size="small" />
+          </View>
+        ) : hasTransactions ? (
           transactions.map((tx) => <WalletTransactionRow key={tx.id} u={u} tx={tx} />)
         ) : (
           <View style={{ alignItems: 'center', paddingVertical: u(24) }}>

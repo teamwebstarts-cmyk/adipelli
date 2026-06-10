@@ -203,8 +203,8 @@ export function useDashboardData() {
       } catch (firstErr: any) {
         const status = firstErr?.response?.status;
         const code = firstErr?.response?.data?.code;
-        if (status === 503 || code === 'STARTING_UP') {
-          await new Promise((resolve) => setTimeout(resolve, 1200));
+        if (status === 503 || code === 'STARTING_UP' || code === 'DATABASE_UNAVAILABLE') {
+          await new Promise((resolve) => setTimeout(resolve, 2000));
           feed = await fetchFeed();
         } else {
           throw firstErr;

@@ -125,14 +125,20 @@ export default function App() {
         setInitialRoute("Onboarding");
         setIsReady(true);
       }
-    }, 5000); // 5 second timeout
+    }, 12000); // Allow backend cold-start / DB retry before falling back
 
     const checkAuthAndOnboarding = async () => {
       try {
         const hasSeen = await AsyncStorage.getItem("hasSeenOnboarding");
 
         try {
-          const hasActiveSession = await session.hasActiveSession(false);
+          const localUser = await session.getUser();
+          const localToken = await session.getToken();
+          const hasLocalCredentials = !!(localToken && localUser?._id);
+
+          const hasActiveSession = hasLocalCredentials
+            ? await session.hasActiveSession(false)
+            : false;
           if (!isMounted) return;
 
           setIsLoggedIn(hasActiveSession);

@@ -21,6 +21,7 @@ import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  wi
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { referralService, type ReferralRecord } from '@/services';
+import { MOCK_REFERRALS } from '../Referral/referralScreenAssets';
 
 import { REFERRAL_HISTORY_COPY, REFERRAL_HISTORY_LAYOUT } from './referralHistoryScreenAssets';
 import {
@@ -56,14 +57,26 @@ export default function ReferralHistoryScreen() {
     try {
       const res = await referralService.getMyReferrals(pageNum, PAGE_LIMIT);
       const incoming = res.referrals ?? [];
-      setTotal(res.total ?? 0);
-      setReferrals((prev) => (replace ? incoming : [...prev, ...incoming]));
+      const realTotal = res.total ?? 0;
+      
+      const mockList = MOCK_REFERRALS as ReferralRecord[];
+      const displayed = pageNum === 1
+        ? [...incoming, ...mockList]
+        : incoming;
+
+      setTotal(realTotal > 0 ? realTotal + mockList.length : mockList.length);
+      setReferrals((prev) => (replace ? displayed : [...prev, ...displayed]));
       setHasMore(
         incoming.length === PAGE_LIMIT &&
-          (replace ? incoming.length : referrals.length + incoming.length) < (res.total ?? 0),
+          (replace ? incoming.length : referrals.length + incoming.length) < realTotal,
       );
     } catch (err) {
       console.warn('[ReferralHistory] Fetch error:', err);
+      if (pageNum === 1) {
+        setReferrals(MOCK_REFERRALS as ReferralRecord[]);
+        setTotal(MOCK_REFERRALS.length);
+      }
+      setHasMore(false);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);

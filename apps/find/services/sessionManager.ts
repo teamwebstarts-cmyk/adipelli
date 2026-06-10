@@ -140,35 +140,55 @@ class Session {
                 }
             }
 
-            // Validate session with server by making a lightweight API call
-            // We'll use the user service to get current user, which validates the token
+            // Validate session with server — bounded wait so cold starts don't block the app.
+            const VALIDATION_TIMEOUT_MS = 4000;
             try {
-                // Try to fetch current user by ID - this validates the session
-                const currentUser = await userService.get(user._id);
+                const currentUser = await Promise.race([
+                    userService.get(user._id),
+                    new Promise<null>((_, reject) =>
+                        setTimeout(() => reject(new Error('SESSION_VALIDATION_TIMEOUT')), VALIDATION_TIMEOUT_MS)
+                    ),
+                ]);
 
                 if (currentUser && currentUser._id) {
                     logger.info('[Session] Session validated successfully with server');
                     this.lastSessionCheck = { result: true, timestamp: Date.now() };
                     return true;
-                } else {
-                    logger.warn('[Session] User not found on server - session invalid');
-                    await this.clearSession();
-                    this.lastSessionCheck = { result: false, timestamp: Date.now() };
-                    return false;
                 }
+
+                logger.warn('[Session] User not found on server - session invalid');
+                await this.clearSession();
+                this.lastSessionCheck = { result: false, timestamp: Date.now() };
+                return false;
             } catch (apiError: any) {
-                // If we get 401 or 403, session is invalid
-                if (apiError?.response?.status === 401 || apiError?.response?.status === 403) {
+                const status = apiError?.response?.status;
+                const code = apiError?.response?.data?.code;
+
+                if (status === 401 || status === 403) {
                     logger.warn('[Session] Session validation failed - 401/403 received');
                     await this.clearSession();
                     this.lastSessionCheck = { result: false, timestamp: Date.now() };
                     return false;
                 }
 
-                // For other errors (network, etc.), assume session might still be valid
-                // but log the error
+                const isTransient =
+                    apiError?.message === 'SESSION_VALIDATION_TIMEOUT' ||
+                    apiError?.isNetworkError ||
+                    status === 503 ||
+                    status === 500 ||
+                    code === 'STARTING_UP' ||
+                    code === 'DATABASE_UNAVAILABLE';
+
+                if (isTransient) {
+                    logger.warn('[Session] Server unavailable during validation — keeping local session', {
+                        message: apiError?.message,
+                        status,
+                        code,
+                    });
+                    return true;
+                }
+
                 logger.warn('[Session] Error validating session with server', { message: apiError?.message });
-                // Return true to avoid logging out on network errors, but don't cache this
                 return true;
             }
         } catch (error) {

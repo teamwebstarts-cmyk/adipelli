@@ -41,26 +41,6 @@ import {
   WalletWithdrawalLimitsCard,
 } from './myWalletFigmaUi';
 
-function WalletSkeletonView({ u, insets }: { u: (n: number) => number; insets: any }) {
-  const L = WALLET_LAYOUT;
-  return (
-    <View style={{ flex: 1, paddingHorizontal: u(L.contentPadX), paddingTop: insets.top + u(16) }}>
-      <View style={{ height: u(35), width: u(120), backgroundColor: '#F1F5F9', borderRadius: u(6), marginBottom: u(24) }} />
-      {/* Balance card skeleton */}
-      <View style={{ height: u(L.balanceCardHeight), width: u(L.contentWidth), backgroundColor: '#E2E8F0', borderRadius: u(L.balanceCardRadius), marginBottom: u(16), justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator color="#FE5200" size="large" />
-      </View>
-      {/* Actions skeleton */}
-      <View style={{ flexDirection: 'row', gap: u(25), marginBottom: u(22) }}>
-        <View style={{ height: u(L.actionCardHeight), width: u(L.actionCardWidth), backgroundColor: '#E2E8F0', borderRadius: u(L.actionCardRadius) }} />
-        <View style={{ height: u(L.actionCardHeight), width: u(L.actionCardWidth), backgroundColor: '#E2E8F0', borderRadius: u(L.actionCardRadius) }} />
-      </View>
-      {/* Payout card skeleton */}
-      <View style={{ height: u(150), width: u(L.contentWidth), backgroundColor: '#E2E8F0', borderRadius: u(L.cardRadius), marginBottom: u(16) }} />
-    </View>
-  );
-}
-
 export default function WalletScreen() {
   const navigation = useNavigation<any>();
   const { u, sx, screenWidth } = useFigmaScale();
@@ -271,23 +251,6 @@ export default function WalletScreen() {
     [insets.top, insets.bottom, layout, screenWidth, u],
   );
 
-  if (loading && !refreshing) {
-    return (
-      <View style={styles.root}>
-        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-        <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
-          <TopToMiddleBg
-            width={screenWidth}
-            height={u(layout.headerGradientHeight) + insets.top}
-            preserveAspectRatio="none"
-            style={styles.headerGradient}
-          />
-          <AuthCardBackground screenW={screenWidth} sx={sx} />
-        </View>
-        <WalletSkeletonView u={u} insets={insets} />
-      </View>
-    );
-  }
 
   const availableBalance = walletInfo?.balance?.availableBalance ?? 0;
   const balanceCoins = Math.round(availableBalance * 100);
@@ -351,7 +314,7 @@ export default function WalletScreen() {
           loading={paypalLoading}
         />
         
-        <WalletRecentTransactionsCard u={u} transactions={mappedTransactions} />
+        <WalletRecentTransactionsCard u={u} transactions={mappedTransactions} loading={loading} />
         
         <WalletWithdrawalLimitsCard
           u={u}

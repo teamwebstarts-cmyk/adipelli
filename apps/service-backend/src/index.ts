@@ -2,7 +2,8 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import logger from "./utils/src/logger";
-import { connectDB } from "./database/src";
+import { connectDBWithRetry } from "./database/src";
+import type { Models } from "./models/src";
 import { Exception } from "./utils/src/exception";
 import { initialize } from "./auth/src";
 import { config } from "./utils/src/config";
@@ -39,6 +40,8 @@ if (isProduction) {
 const app = express();
 
 let authReady = false;
+let dbModels: Models | null = null;
+let dbStatus: "connecting" | "connected" | "retrying" = "connecting";
 
 // Security headers with Helmet
 app.use(helmet({
@@ -74,72 +77,62 @@ app.use(cors({
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' })); // 10MB limit for URL-encoded payloads
 
-// Connect to the database
-connectDB()
-  .then((models) => {
-    Object.defineProperty(app.request, "models", {
-      configurable: true,
-      enumerable: true,
-      get() {
-        if (!models) throw new Exception("No valid database setup");
-        return models;
-      },
-    });
-
-    // Initialize Passport with authentication strategies
-    initialize(models);
-    authReady = true;
-    logger.info("[Auth] Passport initialized successfully");
-
-    // Initialize Scheduler
-    const { startScheduler } = require('./services/src/scheduler');
-    startScheduler(models);
-
-    // Only clear persisted sessions when explicitly requested (never by default in dev).
-    if (process.env.CLEAR_SESSIONS_ON_STARTUP === "true") {
-      (async () => {
-        try {
-          if (models && (models as any).session) {
-            const deleted = await (models as any).session.deleteMany({});
-            logger.info(`[Startup] Cleared sessions on startup, deleted count: ${deleted?.deletedCount ?? 0}`);
-          }
-        } catch (err) {
-          logger.warn("[Startup] Failed to clear sessions on startup", { error: err });
-        }
-      })();
-    }
-
-    const PORT = parseInt(config("PORT") || "8000", 10);
-    const HOST = process.env.HOST || (isProduction ? "0.0.0.0" : "0.0.0.0");
-    app.listen(PORT, HOST, () => {
-      logger.info(`Server running on http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
-      if (!isProduction) {
-        const os = require("os");
-        const networkInterfaces = os.networkInterfaces();
-        let localIP = "localhost";
-        for (const interfaceName in networkInterfaces) {
-          const addresses = networkInterfaces[interfaceName];
-          if (addresses) {
-            for (const addr of addresses) {
-              if (addr.family === "IPv4" && !addr.internal) {
-                localIP = addr.address;
-                break;
-              }
-            }
-            if (localIP !== "localhost") break;
-          }
-        }
-        logger.info(`Backend is accessible at http://${localIP}:${PORT}/api/v1/`);
-        logger.info(`Backend is also accessible at http://localhost:${PORT}/api/v1/`);
-      } else {
-        logger.info("Backend API available at /api/v1/");
-      }
-    });
-  })
-  .catch((error) => {
-    logger.error("Failed to connect to database:", error);
-    process.exit(1);
+function attachModelsToRequest(models: Models) {
+  Object.defineProperty(app.request, "models", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      if (!models) throw new Exception("No valid database setup");
+      return models;
+    },
   });
+}
+
+function onDatabaseReady(models: Models) {
+  dbModels = models;
+  attachModelsToRequest(models);
+  initialize(models);
+  authReady = true;
+  dbStatus = "connected";
+  logger.info("[Auth] Passport initialized successfully");
+
+  const { startScheduler } = require('./services/src/scheduler');
+  startScheduler(models);
+
+  if (process.env.CLEAR_SESSIONS_ON_STARTUP === "true") {
+    (async () => {
+      try {
+        if (models && (models as any).session) {
+          const deleted = await (models as any).session.deleteMany({});
+          logger.info(`[Startup] Cleared sessions on startup, deleted count: ${deleted?.deletedCount ?? 0}`);
+        }
+      } catch (err) {
+        logger.warn("[Startup] Failed to clear sessions on startup", { error: err });
+      }
+    })();
+  }
+}
+
+// Connect to the database with background retries (keeps HTTP server alive in dev).
+connectDBWithRetry(
+  onDatabaseReady,
+  (attempt, error) => {
+    dbStatus = "retrying";
+    authReady = false;
+    logger.error(`[Database] Connection attempt ${attempt} failed`, {
+      message: (error as Error)?.message,
+    });
+    if (isProduction && attempt >= 5) {
+      logger.error("[Database] Exhausted production retry budget — shutting down");
+      process.exit(1);
+    }
+  }
+).catch((error) => {
+  logger.error("Failed to connect to database:", error);
+  if (isProduction) {
+    process.exit(1);
+  }
+});
 
 // Middleware to define dynamic `reroute`
 app.use((req: Request, res: Response, next) => {
@@ -155,10 +148,13 @@ app.use((req: Request, res: Response, next) => {
 });
 
 app.use("/api/v1", (req: Request, res: Response, next) => {
-  if (!authReady) {
+  if (!authReady || !dbModels) {
     return res.status(503).json({
-      message: "Server is starting up. Please retry shortly.",
-      code: "STARTING_UP",
+      message:
+        dbStatus === "retrying"
+          ? "Database is temporarily unavailable. Retrying connection."
+          : "Server is starting up. Please retry shortly.",
+      code: dbStatus === "retrying" ? "DATABASE_UNAVAILABLE" : "STARTING_UP",
     });
   }
   next();
@@ -166,10 +162,40 @@ app.use("/api/v1", (req: Request, res: Response, next) => {
 app.use("/api/v1", controllerRouter);
 logger.info("Main Router connected successfully");
 // Health check endpoint
-app.get("/health", (req, res) => res.json({ status: "ok" }));
+app.get("/health", (_req, res) =>
+  res.json({
+    status: authReady ? "ok" : "degraded",
+    database: dbStatus,
+    authReady,
+  })
+);
 
 // Error handler must be registered last
 app.use(errorHandler);
 
-
-// Force restart
+const PORT = parseInt(config("PORT") || "8000", 10);
+const HOST = process.env.HOST || "0.0.0.0";
+app.listen(PORT, HOST, () => {
+  logger.info(`Server running on http://${HOST === "0.0.0.0" ? "localhost" : HOST}:${PORT}`);
+  if (!isProduction) {
+    const os = require("os");
+    const networkInterfaces = os.networkInterfaces();
+    let localIP = "localhost";
+    for (const interfaceName in networkInterfaces) {
+      const addresses = networkInterfaces[interfaceName];
+      if (addresses) {
+        for (const addr of addresses) {
+          if (addr.family === "IPv4" && !addr.internal) {
+            localIP = addr.address;
+            break;
+          }
+        }
+        if (localIP !== "localhost") break;
+      }
+    }
+    logger.info(`Backend is accessible at http://${localIP}:${PORT}/api/v1/`);
+    logger.info(`Backend is also accessible at http://localhost:${PORT}/api/v1/`);
+  } else {
+    logger.info("Backend API available at /api/v1/");
+  }
+});

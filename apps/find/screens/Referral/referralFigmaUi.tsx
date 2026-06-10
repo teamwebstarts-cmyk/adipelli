@@ -304,6 +304,9 @@ export function ReferralHowItWorks({ u }: ScaleProps) {
             <View key={step.id} style={[styles.stepItem, { width: u(124) }]}>
               <StepIcon width={u(L.stepIconSize)} height={u(L.stepIconSize)} />
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
                 style={[
                   styles.stepTitle,
                   { fontSize: u(14), lineHeight: u(16), marginTop: u(14) },
@@ -371,7 +374,6 @@ export function ReferralCodeCard({
   const copy = REFERRAL_COPY;
   const CopyIcon = REFERRAL_ICONS.copy;
   const ShareArrow = REFERRAL_ICONS.shareArrow;
-  const ShareSparkle = REFERRAL_ICONS.shareSparkle;
 
   return (
     <ReferralCardShell u={u} width={L.contentWidth}>
@@ -452,7 +454,6 @@ export function ReferralCodeCard({
               },
             ]}
           >
-            <ShareSparkle width={u(21)} height={u(18)} />
             <Text
               style={[
                 styles.shareButtonText,
@@ -460,7 +461,6 @@ export function ReferralCodeCard({
                   fontSize: u(16),
                   lineHeight: u(23),
                   letterSpacing: u(1),
-                  marginLeft: u(8),
                 },
               ]}
             >

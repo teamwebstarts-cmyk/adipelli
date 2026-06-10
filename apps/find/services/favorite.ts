@@ -23,4 +23,12 @@ export class FavoriteService {
         if (lng !== undefined) params.lng = lng;
         return await apiWithAuth.get(`${this.mountPath}/`, { params });
     }
+
+    async toggleProduct(productId: string): Promise<{ status: "added" | "removed"; productId: string }> {
+        return await apiWithAuth.post(`${this.mountPath}/products/toggle`, { productId });
+    }
+
+    async checkProduct(productId: string): Promise<IFavorite> {
+        return await apiWithAuth.get(`${this.mountPath}/products/check/${productId}`);
+    }
 }

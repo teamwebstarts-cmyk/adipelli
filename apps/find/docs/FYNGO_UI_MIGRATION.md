@@ -1,7 +1,7 @@
 # FYNGO UI → Find App Migration
 
-**Status:** Phase 1 (Auth) — **COMPLETE**  
-**Last updated:** 2026-06-05  
+**Status:** Phase 1 (Auth) ✅ · Phase 2 (Home) ✅ UI + Backend  
+**Last updated:** 2026-06-08  
 **Audience:** AI agents and engineers migrating `apps/fingo-ui` into `apps/find`
 
 ---
@@ -226,20 +226,72 @@ Google
 
 ---
 
-## 7. Future phases (out of scope for Phase 1)
+## 7. Phase 2 — Home / Dashboard
 
-| Phase | Area | Fingo UI location |
-|-------|------|-------------------|
-| 2 | Onboarding / splash | `Splash`, Find `Onboarding/` |
-| 3 | Main tabs + Home | `MainTabNavigator`, `screens/Home/` |
-| 4 | Deals / Smart Basket | `screens/Deals/` |
-| 5 | Rewards | `screens/Rewards/` |
-| 6 | Scan | `screens/Scan/` |
-| 7 | Profile / settings | `screens/Profile/` |
+**Find entry:** `AppTabs` → tab `home` → `screens/Dashboard/index.tsx` (`CustomerHomeScreen`)  
+**FYNGO reference:** `apps/fingo-ui/screens/Home/HomeScreen/index.tsx`
+
+### Pattern (same as auth)
+
+1. Port FYNGO layout + assets into `screens/Dashboard/figma/`
+2. Extract reusable components into `apps/find/components/` (`FyngoSearchBar`, `ProductCard`, `ProductCardCarousel`)
+3. Wire Find services; implement missing APIs in `apps/service-backend` per `docs/BACKEND_GAPS_FYNGO_UI.md`
+4. Keep navigation route names unchanged (`location-select`, `search-screen`, `station-profile`, `map-location`, `alerts`, `product-details`)
+
+### Home screen mapping
+
+| FYNGO section | Find implementation | Backend source |
+|---------------|---------------------|----------------|
+| Full home load | `homeService.getFeed()` | `POST /home/feed` (aggregated) |
+| Header (location, greeting, coins, bell) | `feed.rewardsSummary` + location | `locationService`, `session` |
+| Search bar | `FyngoSearchBar` → `search-screen` | — |
+| Promo banners | `feed.banners` | Ad campaigns (in feed) |
+| Shop by Categories | `feed.categories` + chip filter | Category schema + `categoryId` filter |
+| Top Deals | `feed.topDeals` + favorites | Deals hub enrichment in feed |
+| Nearby stores + filters | `feed.stores` + `feed.storeFilters` | Nearby stores + `storeFilter` |
+| Pull to refresh | `RefreshControl` | Re-fetch `/home/feed` |
+
+### Shared components added to Find
+
+| Component | Path |
+|-----------|------|
+| `FyngoSearchBar` | `components/search/` |
+| `ProductCard` / `ProductCardCarousel` | `components/product/` |
+| `HomeStoreCard`, `HomeCategoryChip`, etc. | `screens/Dashboard/figma/homeFigmaUi.tsx` |
+
+### Backend gaps
+
+See **`docs/BACKEND_GAPS_FYNGO_UI.md`** — per-section API gaps, recommended endpoints, QA warnings.
+
+### Known differences (product / QA)
+
+- Coin badge uses wallet cashback, not dedicated reward points API
+- Category chip images fall back to Figma PNGs when API has no illustration
+- Store filter chips are client-side string match on category names
+- Top Deals section hidden when API returns empty
+- Inline gas price edit removed from home (was on old green Dashboard)
+- Wallet removed from tab bar; still reachable from Profile → Wallet (stack route `wallet`)
+- AdMob banner from old home not re-added
 
 ---
 
-## 8. Architecture decisions (pending product confirmation)
+## 8. Future phases (after Home)
+
+| Phase | Area | Fingo UI location |
+|-------|------|-------------------|
+| 3 | Bottom tab bar | ✅ `components/navigation/FyngoBottomTabBar.tsx` |
+| 4 | Location flow | ✅ `LocationSelectScreen`, `MapLocationScreen` picker |
+| 4b | Search screen | ✅ `screens/SearchScreen` |
+| 4c | Top Deals list + detail | ✅ `screens/TopDealsList`, `TopDealsDetail` |
+| 5 | Deals / Smart Basket | `screens/Deals/` |
+| 6 | Rewards | `screens/Rewards/` |
+| 7 | Scan | `screens/Scan/` |
+| 8 | Profile / settings | `screens/Profile/` |
+| 9 | Onboarding / splash | `Splash`, Find `Onboarding/` |
+
+---
+
+## 9. Architecture decisions (pending product confirmation)
 
 | # | Question | Options | Recommendation |
 |---|----------|---------|----------------|
@@ -252,7 +304,7 @@ Google
 
 ---
 
-## 9. Agent workflow checklist
+## 10. Agent workflow checklist
 
 When implementing one auth screen:
 
@@ -265,7 +317,9 @@ When implementing one auth screen:
 
 ---
 
-## 10. Progress tracker
+## 11. Progress tracker
+
+### Auth (Phase 1)
 
 | Screen | UI ported | Logic wired | QA |
 |--------|-----------|-------------|-----|
@@ -278,17 +332,64 @@ When implementing one auth screen:
 | Create New Password | ✅ | ✅ | ⬜ device |
 | Password Reset Success | ✅ | ✅ | ⬜ device |
 
+### Home (Phase 2)
+
+| Item | UI ported | Logic wired | QA |
+|------|-----------|-------------|-----|
+| Home infrastructure (`@/` alias, home assets) | ✅ | — | ⬜ device |
+| `FyngoSearchBar` component | ✅ | ✅ nav | ⬜ device |
+| `ProductCard` / carousel | ✅ | ✅ feed + favorites | ⬜ device |
+| Home header + coin + notifications | ✅ | ✅ `/home/feed` | ⬜ device |
+| Promo banner carousel | ✅ | ✅ in feed | ⬜ device |
+| Category chips (tap to filter) | ✅ | ✅ backend categories | ⬜ device |
+| Top Deals row + heart toggle | ✅ | ✅ product favorites API | ⬜ device |
+| Nearby stores + backend filters | ✅ | ✅ storeType/promoLabel | ⬜ device |
+| Backend `/home/feed` + schema | ✅ | ✅ service-backend | ⬜ deploy |
+| Backend gaps doc | ✅ | ✅ | — |
+
+### Bottom nav + Location (Phase 3–4)
+
+| Item | UI ported | Logic wired | QA |
+|------|-----------|-------------|-----|
+| `FyngoBottomTabBar` + assets | ✅ | ✅ AppTabs | ⬜ device |
+| Scan center → `upc-scanner` | ✅ | ✅ stack nav | ⬜ device |
+| `StandaloneBottomBar` FYNGO | ✅ | ✅ | ⬜ device |
+| Orphan green Dashboard files removed | ✅ | — | — |
+| Select Location screen | ✅ | ✅ `locationService` + backend autocomplete | ⬜ device |
+| Select on Map (picker mode) | ✅ | ✅ reverse geocode + confirm | ⬜ device |
+| Stores map mode (`map-location` stores) | 🟡 | ✅ existing | ⬜ device (green chrome remains on stores sheet) |
+
+### Search + Top Deals (Phase 5)
+
+| Item | UI ported | Logic wired | QA |
+|------|-----------|-------------|-----|
+| Search Store screen | ✅ | ✅ suggest + popular stores/products | ⬜ device |
+| `TrendingProductCard` component | ✅ | ✅ | ⬜ device |
+| `FyngoScreenHeader` + `SearchSectionTitle` | ✅ | — | — |
+| Top Deals list (grid) | ✅ | ✅ `/home/feed` dealLimit 24 | ⬜ device |
+| Top Deals detail | ✅ | ✅ `productService.get` + deal params | ⬜ device |
+| Home View All → `top-deals-list` | ✅ | ✅ | ⬜ device |
+| Home deal card → `top-deals-detail` | ✅ | ✅ | ⬜ device |
+
 ---
 
-## 11. Related paths quick reference
+## 12. Related paths quick reference
 
 ```text
 apps/find/App.tsx
+apps/find/AppTabs.tsx                    ← FYNGO bottom tabs
+apps/find/components/navigation/         ← FyngoBottomTabBar
 apps/find/screens/Auth/
+apps/find/screens/Dashboard/             ← FYNGO home (Phase 2)
+apps/find/screens/Location/              ← FYNGO location flow (Phase 4)
+apps/find/components/search/
+apps/find/components/product/
+apps/find/docs/BACKEND_GAPS_FYNGO_UI.md  ← API gaps per UI section
 apps/find/services/sessionManager.ts
 packages/shared-types/src/navigation.ts
 
 apps/fingo-ui/screens/Auth/
+apps/fingo-ui/screens/Home/HomeScreen/
 apps/fingo-ui/navigation/AuthNavigator.tsx
 apps/fingo-ui/theme/figmaTheme.ts
 apps/fingo-ui/AGENTS.md          ← FYNGO UI shell docs (do not replace)

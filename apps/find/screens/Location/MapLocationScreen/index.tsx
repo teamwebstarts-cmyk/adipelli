@@ -16,7 +16,7 @@ import {
     StatusBar
 } from 'react-native';
 import * as Location from 'expo-location';
-import MapView, { Marker, PROVIDER_GOOGLE, Region, MapPressEvent } from 'react-native-maps';
+import MapView, { Marker, PROVIDER_GOOGLE, Region, MapPressEvent, type MapStyleElement } from 'react-native-maps';
 import {
     Ionicons,
     MaterialCommunityIcons,
@@ -31,6 +31,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Header } from '../../../components/Header';
 import { MapPin } from 'lucide-react-native';
 import { DeviceEventEmitter } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import SelectOnMapTopGradient from '@/assets/images/select-on-map/top-gradient.svg';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { PrimaryCta } from '@/screens/Auth/authFigmaUi';
+import { FIGMA_FONT } from '@/theme/fonts';
+import { SelectOnMapMarker } from '../figma/selectOnMapFigmaUi';
+import {
+    SELECT_ON_MAP_COPY,
+    SELECT_ON_MAP_LAYOUT,
+    SELECT_ON_MAP_LIGHT_STYLE,
+} from '../figma/selectOnMapScreenAssets';
 
 const { width, height } = Dimensions.get('window');
 
@@ -188,6 +201,8 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
 const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
     const navigation = useNavigation();
     const route: any = useRoute();
+    const insets = useSafeAreaInsets();
+    const { sx, u, screenWidth } = useFigmaScale(SELECT_ON_MAP_LAYOUT.frameWidth);
     const mapRef = useRef<MapView>(null);
     const rotateAnim = useRef(new Animated.Value(0)).current;
     const rotateAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
@@ -625,11 +640,12 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
 
     return (
         <View style={styles.container}>
+            {mode !== 'picker' ? (
             <Header
-                title={mode === 'picker' ? 'Select Location' : 'Stations Nearby'}
+                title="Stations Nearby"
                 icon={MapPin}
                 rightElement={
-                    mode === 'picker' ? undefined : (
+                    (
                         <View style={{ flexDirection: 'row', gap: 8 }}>
                             <TouchableOpacity
                                 style={styles.headerActionButton}
@@ -653,6 +669,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                     )
                 }
             />
+            ) : null}
 
             {/* MAP VIEW */}
             <MapView
@@ -665,7 +682,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 showsUserLocation={true}
                 showsMyLocationButton={false}
                 rotateEnabled={false}
-                customMapStyle={mapStyle} // Hide POIs
+                customMapStyle={mode === 'picker' ? (SELECT_ON_MAP_LIGHT_STYLE as unknown as MapStyleElement[]) : mapStyle}
             >
                 {mode === 'stores' && displayedStores.map((store) => (
                     <StoreMarker
@@ -700,38 +717,96 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 </View>
             )}
 
-            {/* PICKER MODE OVERLAY (CENTRAL PIN) */}
+            {mode === 'picker' && (
+                <>
+                    <SelectOnMapTopGradient
+                        width={screenWidth}
+                        height={u(SELECT_ON_MAP_LAYOUT.headerGradientHeight)}
+                        preserveAspectRatio="none"
+                        style={{ position: 'absolute', top: 0, left: 0, zIndex: 2 }}
+                        pointerEvents="none"
+                    />
+                    <View
+                        style={{
+                            position: 'absolute',
+                            top: insets.top + u(16),
+                            left: u(SELECT_ON_MAP_LAYOUT.contentPadX),
+                            right: u(SELECT_ON_MAP_LAYOUT.contentPadX),
+                            zIndex: 40,
+                        }}
+                        pointerEvents="box-none"
+                    >
+                        <Pressable
+                            onPress={() => navigation.goBack()}
+                            accessibilityRole="button"
+                            accessibilityLabel="Go back"
+                            style={{
+                                width: u(35),
+                                height: u(35),
+                                borderRadius: u(10),
+                                backgroundColor: '#ffffff',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                borderWidth: 1,
+                                borderColor: '#ffe6d5',
+                                marginBottom: u(20),
+                            }}
+                        >
+                            <BackArrowIcon width={u(8)} height={u(13)} />
+                        </Pressable>
+                        <Text
+                            style={{
+                                fontFamily: FIGMA_FONT.semibold,
+                                fontSize: u(SELECT_ON_MAP_LAYOUT.titleSize),
+                                lineHeight: u(35),
+                                color: SELECT_ON_MAP_LAYOUT.titleColor,
+                                textTransform: 'capitalize',
+                                marginBottom: u(8),
+                            }}
+                        >
+                            {SELECT_ON_MAP_COPY.title}
+                        </Text>
+                        {centerAddress ? (
+                            <Text
+                                style={{
+                                    fontFamily: FIGMA_FONT.medium,
+                                    fontSize: u(14),
+                                    color: '#8a8a8a',
+                                }}
+                                numberOfLines={2}
+                            >
+                                {centerAddress}
+                            </Text>
+                        ) : null}
+                    </View>
+                </>
+            )}
+
+            {/* PICKER MODE — FYNGO map marker */}
             {mode === 'picker' && (
                 <View style={styles.centerPinContainer} pointerEvents="none">
-                    <View style={[
-                        styles.pinWrapper,
-                        isMoving && styles.pinWrapperMoving
-                    ]}>
-                        <View style={styles.centerPinCircle}>
-                            <Ionicons name="location" size={24} color="#FFFFFF" />
-                        </View>
-                        <View style={styles.centerPinStick} />
+                    <View style={{ marginLeft: u(SELECT_ON_MAP_LAYOUT.markerCenterOffsetX), opacity: isMoving ? 0.85 : 1 }}>
+                        <SelectOnMapMarker u={u} />
                     </View>
-                    <View style={[
-                        styles.pinShadow,
-                        isMoving ? styles.pinShadowMoving : styles.pinShadowStatic
-                    ]} />
                 </View>
             )}
 
-            {/* BOTTOM ACTION BAR - Only show in picker mode */}
             {mode === 'picker' && (
-                <View style={styles.bottomContainer}>
-                    <TouchableOpacity
-                        style={styles.confirmButton}
-                        activeOpacity={0.9}
+                <View
+                    style={{
+                        position: 'absolute',
+                        left: u(SELECT_ON_MAP_LAYOUT.contentPadX),
+                        right: u(SELECT_ON_MAP_LAYOUT.contentPadX),
+                        bottom: insets.bottom + u(SELECT_ON_MAP_LAYOUT.confirmBottom),
+                        zIndex: 50,
+                    }}
+                >
+                    <PrimaryCta
+                        sx={sx}
+                        label={SELECT_ON_MAP_COPY.confirmLabel}
                         onPress={handleConfirmLocation}
-                    >
-                        <Text style={styles.confirmButtonText}>Confirm Location</Text>
-                        <View style={styles.checkIconCircle}>
-                            <Feather name="check" size={16} color="#FFFFFF" />
-                        </View>
-                    </TouchableOpacity>
+                        marginTop={0}
+                    />
                 </View>
             )}
 

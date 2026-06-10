@@ -1,0 +1,186 @@
+import React, { useCallback, useMemo } from 'react';
+import {
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  View,
+  type ListRenderItem,
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { FyngoScreenHeader } from '@/components/common/FyngoScreenHeader';
+import {
+  createProductCardGridRenderer,
+  productCardGridColumnStyle,
+  productCardGridKeyExtractor,
+  type ProductCardData,
+} from '@/components/product';
+import { FyngoSearchBar } from '@/components/search';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
+
+import { TopDealsListSkeleton } from '@/components/skeleton';
+import { TOP_DEALS_EMPTY_COPY, TOP_DEALS_LIST_LAYOUT } from './topDealsListAssets';
+import { useTopDealsListData } from './useTopDealsListData';
+
+export default function TopDealsListScreen() {
+  const navigation = useNavigation<any>();
+  const { sx, u, screenWidth } = useFigmaScale(TOP_DEALS_LIST_LAYOUT.frameWidth);
+  const insets = useSafeAreaInsets();
+
+  const {
+    searchQuery,
+    setSearchQuery,
+    visibleDeals,
+    loading,
+    refreshing,
+    refresh,
+    toggleFavorite,
+    isEmpty,
+  } = useTopDealsListData();
+
+  const layout = TOP_DEALS_LIST_LAYOUT;
+
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+  }, [navigation]);
+
+  const openDetail = useCallback(
+    (item: ProductCardData) => {
+      navigation.navigate('top-deals-detail', {
+        productId: item.id,
+        storeId: item.storeId,
+        dealPrice: item.dealPrice,
+        dealDescription: item.dealDescription,
+        badgeLabel: item.badge,
+        rewardPoints: item.points,
+      });
+    },
+    [navigation],
+  );
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
+        topToMiddleBg: { position: 'absolute', top: 0, left: 0 },
+        listContent: {
+          paddingHorizontal: u(layout.contentPadX),
+          paddingBottom: insets.bottom + u(32),
+        },
+        emptyScroll: { flexGrow: 1 },
+        emptyBlock: {
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingTop: u(24),
+          minHeight: u(420),
+        },
+        loader: { paddingTop: u(120), alignItems: 'center' },
+      }),
+    [insets.bottom, layout, u],
+  );
+
+  const renderItem: ListRenderItem<ProductCardData> = useCallback(
+    createProductCardGridRenderer(sx, {
+      onItemPress: openDetail,
+      onToggleFavorite: toggleFavorite,
+    }),
+    [openDetail, sx, toggleFavorite],
+  );
+
+  const columnWrapperStyle = useMemo(
+    () => productCardGridColumnStyle(u, layout.rowGap),
+    [layout.rowGap, u],
+  );
+
+  const listHeader = useMemo(
+    () => (
+      <View style={{ paddingTop: insets.top + u(16) }}>
+        <FyngoScreenHeader
+          u={u}
+          title="Top Deals"
+          onBack={handleBack}
+          titleMarginBottom={layout.searchBarTop}
+        />
+        <FyngoSearchBar
+          u={u}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          width={layout.contentWidth}
+          marginBottom={layout.searchBarMarginBottom}
+          placeholder={TOP_DEALS_EMPTY_COPY.searchPlaceholder}
+          hideScanner
+        />
+      </View>
+    ),
+    [
+      handleBack,
+      insets.top,
+      layout.contentWidth,
+      layout.searchBarMarginBottom,
+      layout.searchBarTop,
+      searchQuery,
+      u,
+    ],
+  );
+
+  if (loading && visibleDeals.length === 0) {
+    return (
+      <View style={styles.root}>
+        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <TopDealsListSkeleton />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
+        <TopToMiddleBg
+          width={screenWidth}
+          height={u(layout.headerGradientHeight)}
+          preserveAspectRatio="none"
+          style={styles.topToMiddleBg}
+        />
+      </View>
+
+      {isEmpty ? (
+        <ScrollView
+          contentContainerStyle={[styles.listContent, styles.emptyScroll]}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FE5200" />}
+        >
+          {listHeader}
+          <View style={styles.emptyBlock}>
+            <FyngoEmptyState
+              u={u}
+              title={TOP_DEALS_EMPTY_COPY.title}
+              description={TOP_DEALS_EMPTY_COPY.description}
+            />
+          </View>
+        </ScrollView>
+      ) : (
+        <FlatList
+          data={visibleDeals}
+          renderItem={renderItem}
+          keyExtractor={productCardGridKeyExtractor}
+          numColumns={2}
+          ListHeaderComponent={listHeader}
+          columnWrapperStyle={columnWrapperStyle}
+          contentContainerStyle={[styles.listContent, { paddingTop: 0 }]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FE5200" />}
+        />
+      )}
+    </View>
+  );
+}

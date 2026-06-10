@@ -11,6 +11,11 @@ import { bucket, bucketName } from "../../config/storage";
 import { sendStoreApprovedNotification, getStoreNotificationRecipients } from "./helper/pushNotification";
 import { generateUserCode } from "./helper/userCode";
 import { assertPasswordStrength } from "./helper/passwordValidation";
+import {
+  enrichStoreForHome,
+  filterStoresByHomeFilter,
+  resolveStoreType,
+} from "./helper/homeEnrichment";
 
 const router = express.Router();
 
@@ -625,7 +630,17 @@ const removeStoreManager = async (req: Request) => {
 
 export const getNearestStores = async (req: Request) => {
   const Store = (req as any).models.store;
-  const { lat, lng, radius = 50000, limit = 50 } = req.body;
+  const Category = (req as any).models.category;
+  const {
+    lat,
+    lng,
+    radius = 50000,
+    limit = 50,
+    categoryIds,
+    categoryNames,
+    storeTypes,
+    storeFilter,
+  } = req.body;
 
   console.log(req.user);
 
@@ -689,7 +704,46 @@ export const getNearestStores = async (req: Request) => {
     }
   }
 
-  return enriched;
+  let result = enriched.map((s: any) => enrichStoreForHome(s));
+
+  if (Array.isArray(categoryIds) && categoryIds.length > 0 && Category) {
+    const cats = await Category.find({ _id: { $in: categoryIds } }).select("name filterKey").lean();
+    const needles = cats
+      .flatMap((c: any) => [String(c.name || ""), String(c.filterKey || "")])
+      .map((v: string) => v.toLowerCase().replace(/_/g, " ").trim())
+      .filter(Boolean);
+    if (needles.length > 0) {
+      result = result.filter((store: any) => {
+        const storeCats = store.categories?.length ? store.categories : store.category ? [store.category] : [];
+        return storeCats.some((cat: string) => {
+          const n = String(cat).toLowerCase().replace(/_/g, " ").trim();
+          return needles.some((needle: string) => n === needle || n.includes(needle) || needle.includes(n));
+        });
+      });
+    }
+  }
+
+  if (Array.isArray(categoryNames) && categoryNames.length > 0) {
+    const needles = categoryNames.map((n: string) => String(n).toLowerCase().replace(/_/g, " ").trim());
+    result = result.filter((store: any) => {
+      const storeCats = store.categories?.length ? store.categories : store.category ? [store.category] : [];
+      return storeCats.some((cat: string) => {
+        const n = String(cat).toLowerCase().replace(/_/g, " ").trim();
+        return needles.some((needle: string) => n === needle || n.includes(needle) || needle.includes(n));
+      });
+    });
+  }
+
+  if (Array.isArray(storeTypes) && storeTypes.length > 0) {
+    const allowed = new Set(storeTypes.map((t: string) => String(t)));
+    result = result.filter((store: any) => allowed.has(resolveStoreType(store)));
+  }
+
+  if (storeFilter) {
+    result = filterStoresByHomeFilter(result, storeFilter);
+  }
+
+  return result;
 };
 
 const getUniqueLocations = async (req: Request) => {

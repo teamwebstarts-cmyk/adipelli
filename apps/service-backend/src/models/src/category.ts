@@ -10,6 +10,10 @@ const CategorySchema: Schema<_Category> = new Schema<_Category>(
     type: { type: String, required: true, enum: ["store", "products"], default: "products", index: true },
     icon: { type: String },
     bgGradient: { type: String, default: "" },
+    heroImageUrl: { type: String },
+    illustrationKey: { type: String },
+    filterKey: { type: String },
+    sortOrder: { type: Number, default: 0 },
   },
   {
     timestamps: false,

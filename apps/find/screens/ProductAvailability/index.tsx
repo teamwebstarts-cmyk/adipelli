@@ -316,12 +316,9 @@ export default function ProductAvailabilityScreen() {
                                         style={styles.storeCard}
                                         onPress={() => {
                                             if (store.stationId) {
-                                                navigation.navigate("product-details", {
+                                                navigation.navigate("top-deals-detail", {
                                                     productId: productId,
-                                                    stationId: store.stationId,
-                                                    stockCount: Number(store.quantity ?? 0),
-                                                    thresholdLow: Number(store.thresholdLow ?? 5),
-                                                    stockStatus: store.status,
+                                                    storeId: store.stationId,
                                                 });
                                             }
                                         }}

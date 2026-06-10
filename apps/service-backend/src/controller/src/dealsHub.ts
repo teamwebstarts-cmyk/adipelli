@@ -1431,6 +1431,8 @@ const deleteSmartBasketById = async (req: Request): Promise<{ success: boolean }
   return { success: true };
 };
 
+export { resolveNearbyDeals };
+
 router.post("/nearby-deals", json(nearbyDeals));
 router.post("/personalized", json(personalized));
 router.post("/smart-basket", json(smartBasket));

@@ -34,6 +34,7 @@ import { router as walletRouter, publicRouter as walletPublicRouter } from "./wa
 import { router as storeProductConfigRouter } from "./storeProductConfig";
 import { router as taskRouter } from "./task";
 import { router as dealsHubRouter } from "./dealsHub";
+import { router as homeRouter } from "./home";
 
 import { router as searchRouter } from "./search"
 
@@ -132,6 +133,9 @@ router.use("/tasks", taskRouter);
 
 // Finder deals hub (store discovery, personalized offers, smart basket)
 router.use("/deals-hub", dealsHubRouter);
+
+// FYNGO home / dashboard aggregated feed
+router.use("/home", homeRouter);
 
 // Protected review management routes
 router.use("/reviews", reviewRouter);

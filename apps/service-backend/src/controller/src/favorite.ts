@@ -161,10 +161,45 @@ const list = async (req: Request) => {
     return favorites;
 };
 
+const toggleProduct = async (req: Request) => {
+  const { productId } = req.body;
+  const user = (req as any).user;
+  if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
+
+  const ProductFavorite = (req as any).models.productFavorite;
+  if (!ProductFavorite) throw new Exception("Product favorites unavailable", Exception.Type.InternalError);
+  if (!productId) throw new Exception("Product ID is required", Exception.Type.InvalidParam);
+
+  const key = String(productId);
+  const existing = await ProductFavorite.findOne({ user: user._id, productId: key });
+  if (existing) {
+    await existing.deleteOne();
+    return { status: "removed", productId: key };
+  }
+
+  const row = new ProductFavorite({ user: user._id, productId: key });
+  await row.save();
+  return { status: "added", productId: key };
+};
+
+const checkProduct = async (req: Request) => {
+  const { productId } = req.params;
+  const user = (req as any).user;
+  if (!user || !user._id) return { isFavorite: false };
+
+  const ProductFavorite = (req as any).models.productFavorite;
+  if (!ProductFavorite) return { isFavorite: false };
+
+  const existing = await ProductFavorite.exists({ user: user._id, productId: String(productId) });
+  return { isFavorite: !!existing };
+};
+
 // Routes
 // Authentication is handled in the main router (index.ts) before this router is mounted.
 router.post("/toggle", json(toggle));
 router.get("/check/:stationId", json(check));
 router.get("/", json(list));
+router.post("/products/toggle", json(toggleProduct));
+router.get("/products/check/:productId", json(checkProduct));
 
 export { router };

@@ -1,0 +1,244 @@
+import express, { Request } from "express";
+import { Exception } from "../../utils/src/exception";
+import { json } from "../../middleware/src/middlewareFactory";
+import type { ICategory } from "@adipeli/shared-types/src/category";
+import type { IHomeFeedResponse } from "@adipeli/shared-types/src/home";
+import { bucket, bucketName } from "../../config/storage";
+import { getNearestStores } from "./store";
+import { resolveNearbyDeals } from "./dealsHub";
+import {
+  applyMonthlyTierBalanceTransfers,
+  sumCustomerRewardsMonthSpend,
+  utcMonthKey,
+} from "../../utils/src/customerRewardsTier";
+import {
+  buildStoreFilters,
+  computeDisplayPoints,
+  enrichCategoryForHome,
+  enrichDealCardForHome,
+  enrichStoreForHome,
+  filterStoresByCategoryId,
+  filterStoresByHomeFilter,
+  resolveRewardsTier,
+} from "./helper/homeEnrichment";
+
+const router = express.Router();
+
+const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
+  if (!url) return undefined;
+  if (typeof url !== "string" || !url.includes("storage.googleapis.com")) return url;
+  try {
+    const parts = url.split(`${bucketName}/`);
+    if (parts.length < 2) return url;
+    const filename = parts[1].split("?")[0].split("#")[0];
+    const [signedUrl] = await bucket.file(filename).getSignedUrl({
+      version: "v4",
+      action: "read",
+      expires: Date.now() + 60 * 60 * 1000,
+    });
+    return signedUrl;
+  } catch {
+    return url;
+  }
+};
+
+async function getFavoriteProductIds(req: Request, userId?: string): Promise<Set<string>> {
+  if (!userId) return new Set();
+  const ProductFavorite = (req as any).models?.productFavorite;
+  if (!ProductFavorite) return new Set();
+  const rows = await ProductFavorite.find({ user: userId }).select("productId").lean();
+  return new Set(rows.map((r: { productId: string }) => String(r.productId)));
+}
+
+async function loadRewardsSummary(req: Request) {
+  const user = (req as any).user;
+  const Notification = (req as any).models.notification;
+  let unreadNotifications = 0;
+
+  if (user?._id) {
+    await applyMonthlyTierBalanceTransfers(req, String(user._id));
+    const User = (req as any).models.user;
+    const Purchase = (req as any).models.purchase;
+    const u = await User.findById(user._id).select("rewardsCashbackByTier").lean();
+    const r = (u as any)?.rewardsCashbackByTier || {};
+    const bronze = Number(r.bronze) || 0;
+    const silver = Number(r.silver) || 0;
+    const gold = Number(r.gold) || 0;
+    const totalCashback = Math.round((bronze + silver + gold) * 100) / 100;
+    const points = computeDisplayPoints(bronze, silver, gold, totalCashback);
+    const tier = resolveRewardsTier(bronze, silver, gold);
+
+    if (Notification) {
+      unreadNotifications = await Notification.countDocuments({
+        userId: user._id,
+        channel: "inapp",
+        read: false,
+      });
+    }
+
+    return {
+      points,
+      coins: points,
+      tier,
+      totalCashback,
+      unreadNotifications,
+      monthKey: utcMonthKey(new Date()),
+      monthSpend: await sumCustomerRewardsMonthSpend(Purchase, String(user._id), utcMonthKey(new Date())),
+    };
+  }
+
+  return {
+    points: 0,
+    coins: 0,
+    tier: "bronze" as const,
+    totalCashback: 0,
+    unreadNotifications: 0,
+  };
+}
+
+async function loadStoreCategories(req: Request): Promise<ICategory[]> {
+  const Category = (req as any).models.category;
+  const rows = await Category.find({
+    $or: [{ type: "store" }, { type: "stores" }],
+  })
+    .sort({ sortOrder: 1, name: 1 })
+    .lean();
+
+  const enriched = await Promise.all(
+    rows.map(async (cat: ICategory) => {
+      const base = enrichCategoryForHome(cat);
+      return {
+        ...base,
+        icon: base.icon ? await signDocumentUrl(base.icon) : base.icon,
+        heroImageUrl: base.heroImageUrl ? await signDocumentUrl(base.heroImageUrl) : base.heroImageUrl,
+      };
+    })
+  );
+  return enriched;
+}
+
+async function loadHomeBanners(req: Request) {
+  const AdCampaign = (req as any).models.adCampaign;
+  const now = new Date();
+  const campaigns = await AdCampaign.find({
+    status: "running",
+    $or: [
+      { startAt: { $lte: now }, endAt: { $gte: now } },
+      { startAt: { $lte: now }, endAt: null },
+      { startAt: null, endAt: { $gte: now } },
+      { startAt: null, endAt: null },
+    ],
+    "target.audience": { $in: ["customers", "both"] },
+  })
+    .sort({ updatedAt: -1 })
+    .limit(12)
+    .lean();
+
+  const mapped = [];
+  for (const c of campaigns) {
+    const cfg = c.bannerConfig || {};
+    if (!cfg.backgroundImage) continue;
+    const imageUrl = await signDocumentUrl(cfg.backgroundImage);
+    const link = cfg.bannerLink || cfg.buttonLink;
+    mapped.push({
+      id: String(c._id),
+      imageUrl,
+      link: typeof link === "string" && link.startsWith("http") ? link : undefined,
+      title: cfg.title || c.name,
+    });
+  }
+  return mapped;
+}
+
+const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
+  const {
+    lat,
+    lng,
+    radius = 100000,
+    storeLimit = 20,
+    dealLimit = 6,
+    storeFilter,
+    categoryId,
+    categoryIds,
+    storeTypes,
+  } = req.body ?? {};
+
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Exception("Latitude and longitude are required", Exception.Type.InvalidParam);
+  }
+
+  const user = (req as any).user;
+  const userId = user?._id ? String(user._id) : undefined;
+  const Category = (req as any).models.category;
+
+  const [rewardsSummary, categories, banners, favoriteProductIds] = await Promise.all([
+    loadRewardsSummary(req),
+    loadStoreCategories(req),
+    loadHomeBanners(req),
+    getFavoriteProductIds(req, userId),
+  ]);
+
+  const selectedCategory = categoryId
+    ? categories.find((c) => String(c._id) === String(categoryId)) ||
+      (await Category.findById(categoryId).lean())
+    : null;
+
+  const storeReq = {
+    ...req,
+    body: {
+      lat,
+      lng,
+      radius,
+      limit: storeLimit,
+      categoryIds: categoryIds || (categoryId ? [categoryId] : undefined),
+      storeTypes,
+      storeFilter,
+    },
+  } as Request;
+
+  let stores = await getNearestStores(storeReq);
+  stores = stores.map((s: any) => enrichStoreForHome(s));
+
+  if (selectedCategory) {
+    stores = filterStoresByCategoryId(stores, enrichCategoryForHome(selectedCategory as ICategory));
+  }
+  if (storeFilter) {
+    stores = filterStoresByHomeFilter(stores, storeFilter);
+  }
+
+  const dealsResponse = await resolveNearbyDeals(req, {
+    lat,
+    lng,
+    radius: Math.min(Number(radius), 25000),
+    limit: 10,
+    sortBy: "savings",
+  });
+
+  const rawDeals =
+    dealsResponse.deals.length > 0
+      ? dealsResponse.deals
+      : [...(dealsResponse.fallbackCoupons || []), ...(dealsResponse.coupons || [])];
+
+  const topDeals = rawDeals
+    .slice(0, Number(dealLimit) || 6)
+    .map((deal) => enrichDealCardForHome(deal, favoriteProductIds));
+
+  return {
+    rewardsSummary: {
+      points: rewardsSummary.points,
+      coins: rewardsSummary.coins,
+      tier: rewardsSummary.tier,
+      totalCashback: rewardsSummary.totalCashback,
+      unreadNotifications: rewardsSummary.unreadNotifications,
+    },
+    categories,
+    banners,
+    topDeals,
+    stores,
+    storeFilters: buildStoreFilters(stores),
+  };
+};
+
+router.post("/feed", json(getHomeFeed));
+
+export { router, getHomeFeed };

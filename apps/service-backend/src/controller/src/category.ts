@@ -26,7 +26,7 @@ const router = express.Router();
 
 // Add category
 const add = async (req: Request) => {
-  const { name, type, icon, bgGradient } = req.body;
+  const { name, type, icon, bgGradient, heroImageUrl, illustrationKey, filterKey, sortOrder } = req.body;
   const Category = (req as any).models.category;
 
   if (!name) {
@@ -40,7 +40,16 @@ const add = async (req: Request) => {
     throw new Exception("Category with this name and type already exists", Exception.Type.InvalidParam);
   }
   // Default to 'product' if type not provided for backward compatibility
-  const instance = new Category({ name, icon, bgGradient, type: type || 'product' });
+  const instance = new Category({
+    name,
+    icon,
+    bgGradient,
+    type: type || "product",
+    heroImageUrl,
+    illustrationKey,
+    filterKey,
+    sortOrder,
+  });
   const saved = await instance.save();
   return saved;
 };
@@ -96,7 +105,7 @@ const get = async (req: Request) => {
 // Update
 const update = async (req: Request) => {
   const { id } = req.params;
-  const { name, icon, bgGradient, type } = req.body;
+  const { name, icon, bgGradient, type, heroImageUrl, illustrationKey, filterKey, sortOrder } = req.body;
   const Category = (req as any).models.category;
 
   const category = await Category.findById(id);
@@ -113,7 +122,10 @@ const update = async (req: Request) => {
   }
   if (icon !== undefined) category.icon = icon;
   if (bgGradient !== undefined) category.bgGradient = bgGradient;
-  if (type !== undefined) category.type = type;
+  if (heroImageUrl !== undefined) category.heroImageUrl = heroImageUrl;
+  if (illustrationKey !== undefined) category.illustrationKey = illustrationKey;
+  if (filterKey !== undefined) category.filterKey = filterKey;
+  if (sortOrder !== undefined) category.sortOrder = sortOrder;
 
   const updated = await category.save();
   return updated;

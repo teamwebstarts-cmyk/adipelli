@@ -7,60 +7,84 @@
 You are migrating pixel-perfect FYNGO UI from `apps/fingo-ui` into
 the production Find customer app at `apps/find`.
 
-**Frontend only.** Never change backend APIs, session logic, or
-`packages/shared-types` navigation contracts without explicit approval.
+**Full-stack migration:** UI from FYNGO + backend APIs in
+`apps/service-backend` + shared types in `packages/shared-types`.
 
 ▌READ FIRST
 ───────────────────────────────────────────────────────────────
-Before any Find auth UI work, read:
-`apps/find/docs/FYNGO_UI_MIGRATION.md`
+Before any screen work, read:
+- `apps/find/docs/FYNGO_UI_MIGRATION.md` — screen mapping & progress
+- `apps/find/docs/BACKEND_GAPS_FYNGO_UI.md` — API gaps per UI section
 
 ▌CURRENT PHASE
 ───────────────────────────────────────────────────────────────
-**Phase 1: Authentication screens only**
+**Phase 1: Auth** — ✅ COMPLETE
+**Phase 2: Home / Dashboard** — ✅ COMPLETE (UI + backend feed)
 
-Targets:
-- sign-in, sign-up, forget-password, verify-otp,
-  create-new-password, password-changed-success (if approved)
+Next targets (in order):
+- Bottom tab bar (`FyngoBottomTabBar`)
+- Search, Location, Select on Map
+- Deals, Rewards, Scan, Profile
 
 ▌MIGRATION PATTERN (MANDATORY)
 ───────────────────────────────────────────────────────────────
-1. SOURCE UI → `apps/fingo-ui/screens/Auth/*` + assets + theme
-2. TARGET LOGIC → `apps/find/screens/Auth/*/index.tsx` handlers
-3. KEEP → `sessionManager`, `authService`, `apiConfig`, Google OAuth,
-   Toast, CustomAlert, existing route names (kebab-case)
-4. REPLACE → mint/green `authTheme.tsx` visuals with FYNGO orange
-   hero + card layout (`AuthLayout`, `authFigmaUi`, `useFigmaScale`)
-5. DO NOT copy Fingo mock navigation (`goToHome`, reset to `Main`)
+For every FYNGO screen:
 
-▌ROUTE NAME MAPPING
+1. **Inspect** FYNGO UI in `apps/fingo-ui` (layout, assets, tokens)
+2. **Port UI** into `apps/find` (reuse `components/`, `useFigmaScale`)
+3. **Check backend gaps** in `BACKEND_GAPS_FYNGO_UI.md`
+4. **Implement missing APIs** in `apps/service-backend` if UI needs new data
+5. **Extend types** in `packages/shared-types` → `pnpm --filter @adipeli/shared-types build`
+6. **Wire Find services** in `apps/find/services/`
+7. **Update gap doc** — mark items ✅ when closed
+8. **Update progress** in `FYNGO_UI_MIGRATION.md` §11
+
+```text
+┌──────────────────┐
+│  FYNGO UI layer  │  Layout, assets, useFigmaScale, shared components
+├──────────────────┤
+│  Find services   │  apps/find/services/*.ts
+├──────────────────┤
+│  Backend API     │  apps/service-backend/src/controller/src/
+├──────────────────┤
+│  shared-types    │  packages/shared-types/src/
+└──────────────────┘
+```
+
+▌HOME SCREEN REFERENCE (Phase 2 — done)
 ───────────────────────────────────────────────────────────────
-Fingo UI          →  Find app
-SignIn            →  sign-in
-SignUp            →  sign-up
-ForgotPassword    →  forget-password
-VerifyOTP         →  verify-otp
-CreatePassword    →  create-new-password
-PasswordResetSuccess → password-changed-success (optional)
+| Layer | Path |
+|-------|------|
+| UI | `apps/find/screens/Dashboard/index.tsx` |
+| Data hook | `apps/find/screens/Dashboard/useDashboardData.ts` |
+| Mappers | `apps/find/screens/Dashboard/homeDataMappers.ts` |
+| Figma UI | `apps/find/screens/Dashboard/figma/homeFigmaUi.tsx` |
+| API client | `apps/find/services/home.ts` → `POST /home/feed` |
+| Backend | `apps/service-backend/src/controller/src/home.ts` |
+| Enrichment | `apps/service-backend/src/controller/src/helper/homeEnrichment.ts` |
+
+**Home feed returns:** rewardsSummary, categories, banners, topDeals,
+stores, storeFilters — single round-trip.
+
+▌BACKEND RULES
+───────────────────────────────────────────────────────────────
+- API base: `/api/v1/`
+- Register new routers in `controller/src/index.ts`
+- Add Mongoose models in `models/src/` + register in `models/src/index.ts`
+- Extend `packages/shared-types` before using new fields in apps
+- Document every new endpoint in `BACKEND_GAPS_FYNGO_UI.md`
+- Seed scripts live in `apps/service-backend/scripts/`
 
 ▌DO NOT MODIFY
 ───────────────────────────────────────────────────────────────
 - `.cursor/rules/AGENT-READY-PASTE-FIGMA-URL-TO-BEGIN.mdc`
 - `apps/fingo-ui/AGENTS.md` (reference only)
-- `apps/service-backend/**`
-- Find `services/*.ts` API shapes (unless fixing unrelated bugs)
 
-▌WHEN IMPLEMENTING ONE SCREEN
+▌DO NOT
 ───────────────────────────────────────────────────────────────
-□ Read Find screen handlers first
-□ Port FYNGO layout/assets
-□ Wire CTAs to existing handlers
-□ Add loading/error states to match Find behavior
-□ Update progress table in FYNGO_UI_MIGRATION.md §10
-□ Test: happy path + API error + Google SSO if applicable
-
-▌OUT OF SCOPE (unless user says otherwise)
-───────────────────────────────────────────────────────────────
-Main tabs, Home, Deals, Rewards, Scan, Profile, Onboarding
+- Leave UI on mock/fallback data when backend gap is documented — implement API
+- Copy FYNGO mock navigation (`goToHome`, reset to `Main`)
+- Skip updating `BACKEND_GAPS_FYNGO_UI.md` after backend changes
+- Break existing Find route names or session/auth flows
 
 ═══════════════════════════════════════════════════════════════

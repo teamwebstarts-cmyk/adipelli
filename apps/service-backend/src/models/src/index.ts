@@ -15,6 +15,7 @@ import { session } from "./session";
 import { category } from "./category"; // new model import
 import { history } from "./history";
 import { favorite } from "./favorite"; // new model import
+import { productFavorite } from "./productFavorite";
 import { coupon } from "./coupon";
 import { couponRedemption } from "./couponRedemption";
 import { deletedStore } from "./deletedStore";
@@ -49,6 +50,7 @@ export class Models {
   readonly category;
   readonly history;
   readonly favorite;
+  readonly productFavorite;
   readonly coupon;
   readonly couponRedemption;
   readonly deletedStore;
@@ -85,6 +87,7 @@ export class Models {
     this.category = category(this.connection); // new model added
     this.history = history(this.connection);
     this.favorite = favorite(this.connection);
+    this.productFavorite = productFavorite(this.connection);
     this.coupon = coupon(this.connection);
     this.couponRedemption = couponRedemption(this.connection);
     this.deletedStore = deletedStore(this.connection);

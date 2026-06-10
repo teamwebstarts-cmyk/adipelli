@@ -1,0 +1,232 @@
+import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import React, { useMemo } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { FIGMA_FONT } from '@/theme/fonts';
+
+import {
+  BOTTOM_NAV_COLORS,
+  BOTTOM_NAV_LAYOUT,
+  BOTTOM_NAV_SCAN,
+  BOTTOM_NAV_TABS,
+  type BottomNavTabConfig,
+} from './bottomNavAssets';
+
+function TabItem({
+  tab,
+  focused,
+  u,
+  onPress,
+}: {
+  tab: BottomNavTabConfig;
+  focused: boolean;
+  u: (n: number) => number;
+  onPress: () => void;
+}) {
+  const Icon = focused ? tab.iconActive : tab.iconInactive;
+  const iconW = u(tab.iconSize.width);
+  const iconH = u(tab.iconSize.height);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: focused }}
+      accessibilityLabel={tab.label}
+      style={styles.tabItem}
+    >
+      <Icon width={iconW} height={iconH} />
+      <Text
+        style={[
+          styles.tabLabel,
+          {
+            fontSize: u(BOTTOM_NAV_LAYOUT.labelFontSize),
+            letterSpacing: u(BOTTOM_NAV_LAYOUT.labelLetterSpacing),
+            marginTop: u(BOTTOM_NAV_LAYOUT.iconToLabelGap),
+            color: focused ? BOTTOM_NAV_COLORS.labelActive : BOTTOM_NAV_COLORS.labelInactive,
+          },
+        ]}
+      >
+        {tab.label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function ScanCenterButton({
+  u,
+  onPress,
+}: {
+  u: (n: number) => number;
+  onPress: () => void;
+}) {
+  const ScanIcon = BOTTOM_NAV_SCAN.icon;
+  const buttonW = u(BOTTOM_NAV_LAYOUT.scanButtonWidth);
+  const buttonH = u(BOTTOM_NAV_LAYOUT.scanButtonHeight);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Scan"
+      style={[
+        styles.scanPressable,
+        {
+          width: buttonW,
+          height: buttonH,
+          top: u(BOTTOM_NAV_LAYOUT.scanButtonTop),
+          marginLeft: -buttonW / 2,
+        },
+      ]}
+    >
+      <ScanIcon width={buttonW} height={buttonH} />
+    </Pressable>
+  );
+}
+
+/**
+ * FYNGO bottom navigation — wired to Find tab routes (home, deals, scan, rewards, profile).
+ * Center scan opens the root-stack `upc-scanner` screen.
+ */
+export default function FyngoBottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const insets = useSafeAreaInsets();
+  const { u, screenWidth } = useFigmaScale(BOTTOM_NAV_LAYOUT.frameWidth);
+
+  const sideTabs = useMemo(
+    () => ({
+      left: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'home' || t.routeName === 'deals'),
+      right: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'rewards' || t.routeName === 'profile'),
+      center: BOTTOM_NAV_TABS.find((t) => t.isCenterAction)!,
+    }),
+    [],
+  );
+
+  const focusedRoute = state.routes[state.index];
+  const focusedOptions = descriptors[focusedRoute.key]?.options;
+  const tabBarStyle = focusedOptions?.tabBarStyle;
+  const isHidden =
+    tabBarStyle &&
+    typeof tabBarStyle === 'object' &&
+    'display' in tabBarStyle &&
+    tabBarStyle.display === 'none';
+
+  if (isHidden) {
+    return null;
+  }
+
+  const barHeight = u(BOTTOM_NAV_LAYOUT.barHeight);
+  const tabRowHeight = u(BOTTOM_NAV_LAYOUT.tabRowHeight);
+
+  const pressTab = (routeName: string, routeKey: string, isFocused: boolean) => {
+    const event = navigation.emit({
+      type: 'tabPress',
+      target: routeKey,
+      canPreventDefault: true,
+    });
+    if (!isFocused && !event.defaultPrevented) {
+      navigation.navigate(routeName);
+    }
+  };
+
+  const routeIndex = (name: string) => state.routes.findIndex((r) => r.name === name);
+
+  const openScanner = () => {
+    const parent = navigation.getParent();
+    if (parent) {
+      parent.navigate('upc-scanner' as never);
+    }
+  };
+
+  return (
+    <View
+      style={[
+        styles.root,
+        {
+          backgroundColor: BOTTOM_NAV_COLORS.barBackground,
+          paddingBottom: insets.bottom,
+          width: screenWidth,
+        },
+      ]}
+    >
+      <View style={[styles.bar, { height: barHeight }]}>
+        <View style={[styles.tabRow, { height: tabRowHeight }]}>
+          <View style={styles.sideGroup}>
+            {sideTabs.left.map((tab) => {
+              const index = routeIndex(tab.routeName);
+              return (
+                <TabItem
+                  key={tab.routeName}
+                  tab={tab}
+                  focused={state.index === index}
+                  u={u}
+                  onPress={() => pressTab(tab.routeName, state.routes[index].key, state.index === index)}
+                />
+              );
+            })}
+          </View>
+
+          <View style={[styles.centerSlot, { width: u(BOTTOM_NAV_LAYOUT.scanButtonWidth) }]} />
+
+          <View style={styles.sideGroup}>
+            {sideTabs.right.map((tab) => {
+              const index = routeIndex(tab.routeName);
+              return (
+                <TabItem
+                  key={tab.routeName}
+                  tab={tab}
+                  focused={state.index === index}
+                  u={u}
+                  onPress={() => pressTab(tab.routeName, state.routes[index].key, state.index === index)}
+                />
+              );
+            })}
+          </View>
+        </View>
+
+        <ScanCenterButton u={u} onPress={openScanner} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    alignSelf: 'stretch',
+  },
+  bar: {
+    position: 'relative',
+    width: '100%',
+  },
+  tabRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+  sideGroup: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+  },
+  centerSlot: {
+    flexShrink: 0,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tabLabel: {
+    fontFamily: FIGMA_FONT.medium,
+    textAlign: 'center',
+  },
+  scanPressable: {
+    position: 'absolute',
+    left: '50%',
+    zIndex: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

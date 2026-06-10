@@ -120,6 +120,10 @@
     "./src/dealsHub": {
       "types": "./dist/dealsHub.d.ts",
       "default": "./dist/dealsHub.js"
+    },
+    "./src/home": {
+      "types": "./dist/home.d.ts",
+      "default": "./dist/home.js"
     }
   },
   "scripts": {

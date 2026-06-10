@@ -5,6 +5,19 @@ export enum StoreStatus {
   SUSPENDED = "suspended",
 }
 
+/** Normalized store type for home filter chips. */
+export type StoreType =
+  | "convenience_store"
+  | "dispenser"
+  | "gas_station"
+  | "liquor_store"
+  | "smoke_store"
+  | "grocery"
+  | "pharmacy"
+  | "restaurant"
+  | "retail"
+  | "other";
+
 // ---- Interfaces ----
 export interface IStore<_Id = string> {
   _id: _Id;
@@ -66,6 +79,10 @@ export interface IStore<_Id = string> {
   inventory?: {
     inventoryId?: _Id;
   };
+  /** Primary store type for home filter chips (derived or stored). */
+  storeType?: StoreType;
+  /** Short promo badge on home store cards (e.g. "Free Coffee", "10% Off"). */
+  promoLabel?: string;
   /** Whether this store participates in the Coffee Streak program */
   isStreakPartner?: boolean;
   /** Coffee Streak configuration */

@@ -1,0 +1,240 @@
+import React from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { PRODUCT_CARD_LAYOUT } from '@/components/product/productCardAssets';
+import { PRODUCT_DETAIL_LAYOUT } from '@/components/product-detail/productDetailAssets';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
+
+import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+
+import { FyngoShimmerBone } from './FyngoShimmer';
+
+type ScaleFn = (n: number) => number;
+
+function ProductCardSkeleton({ u }: { u: ScaleFn }) {
+  const layout = PRODUCT_CARD_LAYOUT;
+  return (
+    <View
+      style={{
+        width: u(layout.gridWidth),
+        height: u(layout.height),
+        borderRadius: u(layout.radius),
+        borderWidth: 1,
+        borderColor: layout.borderColor,
+        backgroundColor: '#fefefe',
+        padding: u(layout.padding),
+        marginBottom: u(layout.gridRowGap),
+      }}
+    >
+      <FyngoShimmerBone
+        width="100%"
+        height={u(layout.gridImageHeight)}
+        borderRadius={u(layout.imageRadius)}
+        style={{ marginBottom: u(8) }}
+      />
+      <FyngoShimmerBone width="70%" height={u(12)} borderRadius={u(4)} style={{ marginBottom: u(6) }} />
+      <FyngoShimmerBone width="45%" height={u(10)} borderRadius={u(4)} />
+    </View>
+  );
+}
+
+function StoreCardSkeleton({ u }: { u: ScaleFn }) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: u(14),
+        borderRadius: u(16),
+        borderWidth: 1,
+        borderColor: '#ffe6d5',
+        backgroundColor: '#ffffff',
+        marginBottom: u(12),
+      }}
+    >
+      <FyngoShimmerBone width={u(56)} height={u(56)} borderRadius={u(12)} />
+      <View style={{ flex: 1, marginLeft: u(12) }}>
+        <FyngoShimmerBone width="65%" height={u(14)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <FyngoShimmerBone width="40%" height={u(10)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <View style={{ flexDirection: 'row', gap: u(8) }}>
+          <FyngoShimmerBone width={u(48)} height={u(20)} borderRadius={u(10)} />
+          <FyngoShimmerBone width={u(56)} height={u(20)} borderRadius={u(10)} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function TrendingProductSkeleton({ u }: { u: ScaleFn }) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: u(12),
+        borderRadius: u(16),
+        borderWidth: 1,
+        borderColor: '#ffe6d5',
+        backgroundColor: '#ffffff',
+        marginBottom: u(12),
+      }}
+    >
+      <FyngoShimmerBone width={u(72)} height={u(72)} borderRadius={u(12)} />
+      <View style={{ flex: 1, marginLeft: u(12) }}>
+        <FyngoShimmerBone width="75%" height={u(14)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <FyngoShimmerBone width="50%" height={u(10)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <FyngoShimmerBone width={u(64)} height={u(22)} borderRadius={u(11)} />
+      </View>
+      <FyngoShimmerBone width={u(28)} height={u(28)} borderRadius={u(14)} />
+    </View>
+  );
+}
+
+/** Home dashboard — location, search, categories, banner, deals carousel, stores. */
+export function HomeScreenSkeleton() {
+  const { u, screenWidth } = useFigmaScale();
+  const insets = useSafeAreaInsets();
+  const padX = u(22);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
+      <View style={{ height: u(200) + insets.top, backgroundColor: '#1a1a1a', paddingTop: insets.top + u(12), paddingHorizontal: padX }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(16) }}>
+          <FyngoShimmerBone width={u(140)} height={u(14)} borderRadius={u(4)} />
+          <FyngoShimmerBone width={u(32)} height={u(32)} borderRadius={u(16)} />
+        </View>
+        <FyngoShimmerBone width="100%" height={u(48)} borderRadius={u(12)} style={{ marginBottom: u(16) }} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: u(8) }}>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <FyngoShimmerBone key={i} width={u(72)} height={u(32)} borderRadius={u(16)} />
+          ))}
+        </ScrollView>
+      </View>
+
+      <ScrollView contentContainerStyle={{ paddingHorizontal: padX, paddingTop: u(20), paddingBottom: insets.bottom + u(32) }}>
+        <FyngoShimmerBone width="100%" height={u(140)} borderRadius={u(16)} style={{ marginBottom: u(24) }} />
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(12) }}>
+          <FyngoShimmerBone width={u(100)} height={u(18)} borderRadius={u(4)} />
+          <FyngoShimmerBone width={u(60)} height={u(14)} borderRadius={u(4)} />
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: u(12), marginBottom: u(24) }}>
+          {[1, 2, 3].map((i) => (
+            <View key={i} style={{ width: u(PRODUCT_CARD_LAYOUT.carouselWidth) }}>
+              <FyngoShimmerBone width="100%" height={u(PRODUCT_CARD_LAYOUT.height)} borderRadius={u(15)} />
+            </View>
+          ))}
+        </ScrollView>
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(12) }}>
+          <FyngoShimmerBone width={u(120)} height={u(18)} borderRadius={u(4)} />
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: u(8), marginBottom: u(16) }}>
+          {[1, 2, 3, 4].map((i) => (
+            <FyngoShimmerBone key={i} width={u(64)} height={u(28)} borderRadius={u(14)} />
+          ))}
+        </ScrollView>
+
+        <StoreCardSkeleton u={u} />
+        <StoreCardSkeleton u={u} />
+        <StoreCardSkeleton u={u} />
+      </ScrollView>
+    </View>
+  );
+}
+
+/** Search screen — header + search bar + store + trending sections. */
+export function SearchScreenSkeleton() {
+  const { u, screenWidth } = useFigmaScale(428);
+  const insets = useSafeAreaInsets();
+  const padX = u(22);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
+      <TopToMiddleBg
+        width={screenWidth}
+        height={u(280) + insets.top}
+        preserveAspectRatio="none"
+        style={{ position: 'absolute', top: 0, left: 0 }}
+      />
+      <View style={{ paddingTop: insets.top + u(16), paddingHorizontal: padX }}>
+        <FyngoShimmerBone width={u(35)} height={u(35)} borderRadius={u(10)} style={{ marginBottom: u(12) }} />
+        <FyngoShimmerBone width={u(120)} height={u(28)} borderRadius={u(6)} style={{ marginBottom: u(20) }} />
+        <FyngoShimmerBone width="100%" height={u(52)} borderRadius={u(12)} style={{ marginBottom: u(28) }} />
+
+        <FyngoShimmerBone width={u(180)} height={u(16)} borderRadius={u(4)} style={{ marginBottom: u(16) }} />
+        <StoreCardSkeleton u={u} />
+        <StoreCardSkeleton u={u} />
+
+        <FyngoShimmerBone width={u(200)} height={u(16)} borderRadius={u(4)} style={{ marginTop: u(20), marginBottom: u(16) }} />
+        <TrendingProductSkeleton u={u} />
+        <TrendingProductSkeleton u={u} />
+        <TrendingProductSkeleton u={u} />
+      </View>
+    </View>
+  );
+}
+
+/** Top deals list — 2-column product grid. */
+export function TopDealsListSkeleton() {
+  const { u, screenWidth } = useFigmaScale(428);
+  const insets = useSafeAreaInsets();
+  const padX = u(22);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
+      <TopToMiddleBg
+        width={screenWidth}
+        height={u(200)}
+        preserveAspectRatio="none"
+        style={{ position: 'absolute', top: 0, left: 0 }}
+      />
+      <View style={{ paddingTop: insets.top + u(16), paddingHorizontal: padX }}>
+        <FyngoShimmerBone width={u(35)} height={u(35)} borderRadius={u(10)} style={{ marginBottom: u(12) }} />
+        <FyngoShimmerBone width={u(140)} height={u(28)} borderRadius={u(6)} style={{ marginBottom: u(20) }} />
+        <FyngoShimmerBone width="100%" height={u(52)} borderRadius={u(12)} style={{ marginBottom: u(24) }} />
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <ProductCardSkeleton key={i} u={u} />
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Product detail — hero image + badges + sections. */
+export function TopDealsDetailSkeleton() {
+  const { u, screenWidth } = useFigmaScale(PRODUCT_DETAIL_LAYOUT.frameWidth);
+  const insets = useSafeAreaInsets();
+  const layout = PRODUCT_DETAIL_LAYOUT;
+  const padX = u(layout.contentPadX);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
+      <FyngoShimmerBone width={screenWidth} height={u(layout.heroHeight)} borderRadius={0} />
+      <View style={{ paddingHorizontal: padX, paddingTop: u(layout.bodyTopPad), paddingBottom: insets.bottom + u(40) }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(16) }}>
+          <FyngoShimmerBone width={u(80)} height={u(28)} borderRadius={u(14)} />
+          <FyngoShimmerBone width={u(36)} height={u(36)} borderRadius={u(18)} />
+        </View>
+        <FyngoShimmerBone width={u(80)} height={u(12)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+        <FyngoShimmerBone width="85%" height={u(24)} borderRadius={u(6)} style={{ marginBottom: u(20) }} />
+        <FyngoShimmerBone width="100%" height={u(80)} borderRadius={u(16)} style={{ marginBottom: u(16) }} />
+        <FyngoShimmerBone width="100%" height={u(100)} borderRadius={u(16)} style={{ marginBottom: u(24) }} />
+
+        {[1, 2, 3].map((i) => (
+          <View key={i} style={{ marginBottom: u(20) }}>
+            <FyngoShimmerBone width={u(100)} height={u(16)} borderRadius={u(4)} style={{ marginBottom: u(12) }} />
+            <FyngoShimmerBone width="100%" height={u(14)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+            <FyngoShimmerBone width="90%" height={u(14)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+            <FyngoShimmerBone width="75%" height={u(14)} borderRadius={u(4)} />
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}

@@ -23,11 +23,14 @@ import { pushNotificationService } from "./services/pushNotification";
 import { setNetworkErrorHandler } from "./services/apiConfig";
 
 // Detail Screens moved to Stack for proper history/back behavior
-import ProductDetailsScreen from "./screens/Product";
 import StattionProfile from "./screens/StattionProfile";
 import FavoritesScreen from "./screens/Favorites";
 import SearchScreen from "./screens/SearchScreen";
-import UPCScannerScreen from "./screens/UPCScanner";
+import TopDealsListScreen from "./screens/TopDealsList";
+import TopDealsDetailScreen from "./screens/TopDealsDetail";
+import ScanMainScreen from "./screens/Scan/ScanMain";
+import ScanSuccessScreen from "./screens/Scan/ScanSuccess";
+import ScanErrorScreen from "./screens/Scan/ScanError";
 import ProductAvailabilityScreen from "./screens/ProductAvailability";
 import CoffeeStreakScreen from "./screens/CoffeeStreak";
 import ScanReceiptScreen from "./screens/CoffeeStreak/ScanReceipt";
@@ -278,7 +281,7 @@ export default function App() {
             // Navigation state changed
           }}
           fallback={
-            <View style={{ flex: 1, backgroundColor: '#166534' }} />
+            <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />
           }
           key={key}
         >
@@ -304,8 +307,8 @@ export default function App() {
             {/* Detail Screens (Pushed on top of Tabs) */}
             <Stack.Screen name="station-profile" component={StattionProfile} />
             <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} />
-            <Stack.Screen name="ProductDetails" component={ProductDetailsScreen as any} />
-            <Stack.Screen name="product-details" component={ProductDetailsScreen as any} />
+            <Stack.Screen name="ProductDetails" component={TopDealsDetailScreen} />
+            <Stack.Screen name="product-details" component={TopDealsDetailScreen} />
             <Stack.Screen name="favorites" component={FavoritesScreen} />
             <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} />
             <Stack.Screen name="location-select" component={LocationSelectScreen} />
@@ -314,7 +317,11 @@ export default function App() {
             <Stack.Screen name="search-screen" component={SearchScreen}
               options={{ animation: 'fade_from_bottom' }}
             />
-            <Stack.Screen name="upc-scanner" component={UPCScannerScreen} />
+            <Stack.Screen name="top-deals-list" component={TopDealsListScreen} />
+            <Stack.Screen name="top-deals-detail" component={TopDealsDetailScreen} />
+            <Stack.Screen name="upc-scanner" component={ScanMainScreen} />
+            <Stack.Screen name="scan-success" component={ScanSuccessScreen} />
+            <Stack.Screen name="scan-error" component={ScanErrorScreen} />
             <Stack.Screen name="scan-receipt" component={ScanReceiptScreen} />
 
             <Stack.Screen name="Rewards" component={RewardsScreen} />

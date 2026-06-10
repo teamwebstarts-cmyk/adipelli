@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DeviceEventEmitter } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { IProduct } from '@adipeli/shared-types/src/product';
+
+import {
+  favoriteService,
+  locationService,
+  productService,
+  searchService,
+  session,
+  storeService,
+} from '../../services';
+import { filterProductsForUser, filterStationsForUser } from '../../services/ageRestriction';
+import type { ProductSuggestion, StationSuggestion } from '../../services/search';
+
+import {
+  mapPopularProductToTrending,
+  mapProductSuggestionToTrending,
+  mapStationSuggestions,
+} from './searchDataMappers';
+import type { TrendingProductCardData } from '@/components/trending-product';
+import type { HomeStoreCardData } from '../Dashboard/figma/homeStoreCardAssets';
+
+export function useSearchScreenData(initialQuery = '') {
+  const navigation = useNavigation<any>();
+
+  const [query, setQuery] = useState(initialQuery);
+  const [loading, setLoading] = useState(false);
+  const [popularLoading, setPopularLoading] = useState(true);
+  const [user, setUser] = useState<any>(null);
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+
+  const [stations, setStations] = useState<StationSuggestion[]>([]);
+  const [products, setProducts] = useState<ProductSuggestion[]>([]);
+  const [popularStores, setPopularStores] = useState<StationSuggestion[]>([]);
+  const [popularProducts, setPopularProducts] = useState<IProduct[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<Record<string, boolean>>({});
+
+  const lastPopularCoordsRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    session.getUser().then((u) => {
+      if (mounted) setUser(u);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const syncLocation = useCallback(() => {
+    const current = locationService.getCurrentLocation();
+    if (current) {
+      setLocation({ lat: current.lat, lng: current.lng });
+    }
+  }, []);
+
+  useEffect(() => {
+    syncLocation();
+    const unsub = locationService.subscribe((addr) => {
+      if (addr) setLocation({ lat: addr.lat, lng: addr.lng });
+    });
+    const focusUnsub = navigation.addListener('focus', syncLocation);
+    const eventSub = DeviceEventEmitter.addListener('location_updated', syncLocation);
+    return () => {
+      unsub();
+      focusUnsub();
+      eventSub.remove();
+    };
+  }, [navigation, syncLocation]);
+
+  const loadPopular = useCallback(async (lat: number, lng: number) => {
+    setPopularLoading(true);
+    try {
+      const [stores, prods] = await Promise.all([
+        storeService.getNearestStores({ lat, lng, radius: 15000, limit: 10 }),
+        productService.getPopularNearby({ lat, lng, limit: 10 }),
+      ]);
+      const normalized = (stores || []).map((s) => {
+        const station = s as unknown as StationSuggestion;
+        return {
+          ...station,
+          distance: station.distance || (s as { _distanceText?: string })._distanceText || 'Nearby',
+        };
+      });
+      setPopularStores(normalized);
+      setPopularProducts(prods || []);
+    } catch {
+      setPopularStores([]);
+      setPopularProducts([]);
+    } finally {
+      setPopularLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!location?.lat || !location?.lng) return;
+    const key = `${location.lat.toFixed(6)}_${location.lng.toFixed(6)}`;
+    if (lastPopularCoordsRef.current === key) return;
+    lastPopularCoordsRef.current = key;
+    loadPopular(location.lat, location.lng);
+  }, [location?.lat, location?.lng, loadPopular]);
+
+  useEffect(() => {
+    if (!query.trim()) {
+      setStations([]);
+      setProducts([]);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await searchService.suggest({
+          q: query,
+          types: 'both',
+          lat: location?.lat,
+          lng: location?.lng,
+        });
+        setProducts((res?.products || []) as ProductSuggestion[]);
+        setStations((res?.stations || []) as StationSuggestion[]);
+      } catch {
+        setProducts([]);
+        setStations([]);
+      } finally {
+        setLoading(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [query, location]);
+
+  const trimmedQuery = query.trim();
+  const isSearching = trimmedQuery.length > 0;
+
+  const displayedStations = useMemo(
+    () => filterStationsForUser(isSearching ? stations : popularStores, user),
+    [isSearching, stations, popularStores, user],
+  );
+
+  const displayedSearchProducts = useMemo(
+    () => filterProductsForUser(products, user) as ProductSuggestion[],
+    [products, user],
+  );
+
+  const displayedPopularProducts = useMemo(
+    () => filterProductsForUser(popularProducts, user) as IProduct[],
+    [popularProducts, user],
+  );
+
+  const storeCards: HomeStoreCardData[] = useMemo(
+    () => mapStationSuggestions(displayedStations as StationSuggestion[]),
+    [displayedStations],
+  );
+
+  const trendingCards: TrendingProductCardData[] = useMemo(() => {
+    if (isSearching) {
+      return displayedSearchProducts.map((p, index) =>
+        mapProductSuggestionToTrending(p, index, {
+          favorited: favoriteIds[p.id || p.productId || String(index)],
+        }),
+      );
+    }
+    return displayedPopularProducts.map((p, index) => {
+      const card = mapPopularProductToTrending(p as IProduct & Record<string, unknown>, index);
+      const id = card.id;
+      return { ...card, favorited: favoriteIds[id] ?? card.favorited };
+    });
+  }, [displayedPopularProducts, displayedSearchProducts, favoriteIds, isSearching]);
+
+  const showNoResults =
+    isSearching && !loading && storeCards.length === 0 && trendingCards.length === 0;
+
+  const showIdleEmpty =
+    !isSearching &&
+    !popularLoading &&
+    storeCards.length === 0 &&
+    trendingCards.length === 0;
+
+  const openStation = useCallback(
+    (storeId: string, name: string) => {
+      searchService.record({ term: name, type: 'station', targetId: storeId });
+      navigation.navigate('station-profile', { stationId: storeId });
+    },
+    [navigation],
+  );
+
+  const openProduct = useCallback(
+    (productId: string, title: string, storeId?: string) => {
+      searchService.record({ term: title, type: 'product', targetId: productId });
+      navigation.navigate('top-deals-detail', {
+        productId,
+        storeId,
+      });
+    },
+    [navigation],
+  );
+
+  const toggleFavorite = useCallback(async (productId: string) => {
+    setFavoriteIds((prev) => ({ ...prev, [productId]: !prev[productId] }));
+    try {
+      await favoriteService.toggleProduct(productId);
+    } catch {
+      setFavoriteIds((prev) => ({ ...prev, [productId]: !prev[productId] }));
+    }
+  }, []);
+
+  const openScanner = useCallback(() => {
+    navigation.navigate('upc-scanner');
+  }, [navigation]);
+
+  return {
+    query,
+    setQuery,
+    loading,
+    isSearching,
+    showNoResults,
+    showIdleEmpty,
+    popularLoading,
+    storeCards,
+    trendingCards,
+    openStation,
+    openProduct,
+    toggleFavorite,
+    openScanner,
+  };
+}

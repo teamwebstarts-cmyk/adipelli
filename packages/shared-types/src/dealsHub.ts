@@ -31,6 +31,14 @@ export interface IDealCard<_Id = string> {
   couponName?: string;
   couponType?: CouponType;
   couponValue?: number;
+  /** Short badge on product cards (e.g. "Spend $5"). */
+  badgeLabel?: string;
+  /** Reward points shown on FYNGO product cards. */
+  rewardPoints?: number;
+  /** Whether the current user favorited this product. */
+  isFavorited?: boolean;
+  /** Minimum spend for coupon-style deals. */
+  minSpend?: number | null;
 }
 
 export interface INearbyDealsResponse<_Id = string> {

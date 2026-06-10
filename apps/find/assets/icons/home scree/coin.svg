@@ -1,0 +1,12 @@
+<svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="11" cy="11" r="10" fill="url(#paint0_linear_coin)" stroke="#F5A623" stroke-width="1"/>
+  <circle cx="11" cy="11" r="8" fill="none" stroke="#FFFFFF" stroke-width="0.75" stroke-dasharray="1.5 1.5" opacity="0.8"/>
+  <text x="11" y="15" font-family="System" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">F</text>
+  <defs>
+    <linearGradient id="paint0_linear_coin" x1="11" y1="1" x2="11" y2="21" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD26F"/>
+      <stop offset="0.5" stop-color="#F5A623"/>
+      <stop offset="1" stop-color="#D0021B"/>
+    </linearGradient>
+  </defs>
+</svg>

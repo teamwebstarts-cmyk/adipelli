@@ -39,6 +39,7 @@ import { StoreProductConfigService } from "./storeProductConfig";
 import { taskCustomerService } from "./task";
 import { purchaseRewardsService } from "./purchaseRewards";
 import { DealsHubService } from "./dealsHub";
+import { HomeService } from "./home";
 import { PasswordReset } from "./passwordReset";
 
 export * from "./utils";
@@ -64,6 +65,7 @@ const adCampaignMountPath = "ad-campaigns";
 const streakMountPath = "streak";
 const storeProductConfigMountPath = "store-product-configs";
 const dealsHubMountPath = "deals-hub";
+const homeMountPath = "home";
 const passwordResetMountPath = "password-reset";
 
 // Export APIs centrally
@@ -84,6 +86,7 @@ export const notificationService = new Notification(notificationMountPath);
 export const adCampaignService = new AdCampaign(adCampaignMountPath);
 export const streakService = new StreakService(streakMountPath);
 export const dealsHubService = new DealsHubService(dealsHubMountPath);
+export const homeService = new HomeService(homeMountPath);
 export const passwordResetService = new PasswordReset(passwordResetMountPath);
 
 // Referral & Wallet services

@@ -745,7 +745,7 @@ const StationProfile: React.FC = () => {
                 {ad.link ? (
                   <TouchableOpacity
                     activeOpacity={0.92}
-                    onPress={() => Linking.openURL(ad.link!).catch(() => {})}
+                    onPress={() => Linking.openURL(ad.link!).catch(() => { })}
                     style={s.storeAdsTouchable}
                   >
                     <Image source={{ uri: ad.imageUrl }} style={s.storeAdsImage} resizeMode="cover" />
@@ -814,8 +814,8 @@ const StationProfile: React.FC = () => {
     () =>
       showDealsOnly
         ? displayedItems.filter(
-            (item) => item.dealPrice != null && Number.isFinite(Number(item.dealPrice)) && Number(item.dealPrice) > 0
-          )
+          (item) => item.dealPrice != null && Number.isFinite(Number(item.dealPrice)) && Number(item.dealPrice) > 0
+        )
         : displayedItems,
     [displayedItems, showDealsOnly]
   );
@@ -1585,16 +1585,12 @@ const StationProfile: React.FC = () => {
     return (
       <TouchableOpacity
         style={styles.productCard}
-        onPress={() => (navigation as any).navigate("product-details", {
+        onPress={() => (navigation as any).navigate("top-deals-detail", {
           productId: item.id,
-          stationId,
-          stockCount: item.stock,
-          thresholdLow: item.thresholdLow ?? 5,
-          stockStatus: item.status,
-          productPrice: item.price ?? null,
+          storeId: stationId,
           dealPrice: item.dealPrice ?? null,
-          dealDescription: item.dealDescription ?? "",
-          productDescription: item.productDescription ?? "",
+          dealDescription: item.dealDescription ?? item.productDescription ?? "",
+          badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
         })}
         activeOpacity={0.8}
       >
@@ -1670,16 +1666,12 @@ const StationProfile: React.FC = () => {
       <View style={{ backgroundColor: STATION_PROFILE_PAGE_BG, paddingHorizontal: 22 }}>
         <TouchableOpacity
           style={styles.productListCard}
-          onPress={() => (navigation as any).navigate("product-details", {
+          onPress={() => (navigation as any).navigate("top-deals-detail", {
             productId: item.id,
-            stationId,
-            stockCount: item.stock,
-            thresholdLow: item.thresholdLow ?? 5,
-            stockStatus: item.status,
-            productPrice: item.price ?? null,
+            storeId: stationId,
             dealPrice: item.dealPrice ?? null,
-            dealDescription: item.dealDescription ?? "",
-            productDescription: item.productDescription ?? "",
+            dealDescription: item.dealDescription ?? item.productDescription ?? "",
+            badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
           })}
           activeOpacity={0.8}
         >
@@ -1849,12 +1841,12 @@ const StationProfile: React.FC = () => {
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <View key={i} style={[styles.skeletonProductCardOuter, { width: CARD_WIDTH, marginBottom: 20 }]}>
             <View style={styles.skeletonProductImage}>
-                              <LinearGradient
-                                colors={['#ECFDF5', '#DCFCE7']}
-                                style={StyleSheet.absoluteFillObject}
-                                start={{ x: 0, y: 0 }}
-                                end={{ x: 1, y: 1 }}
-                              />
+              <LinearGradient
+                colors={['#ECFDF5', '#DCFCE7']}
+                style={StyleSheet.absoluteFillObject}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+              />
               <View style={{ position: 'absolute', top: '50%', left: '50%', marginTop: -20, marginLeft: -20, opacity: 0.6 }}>
                 <Package size={40} color="#166534" strokeWidth={1.5} />
               </View>
@@ -2017,11 +2009,11 @@ const StationProfile: React.FC = () => {
               <View style={styles.emptyIconBg}>
                 <View style={styles.emptyIconGlow} />
                 <LinearGradient
-                                  colors={['#ECFDF5', '#DCFCE7', '#BBF7D0']}
-                                  style={StyleSheet.absoluteFillObject}
-                                  start={{ x: 0, y: 0 }}
-                                  end={{ x: 1, y: 1 }}
-                                />
+                  colors={['#ECFDF5', '#DCFCE7', '#BBF7D0']}
+                  style={StyleSheet.absoluteFillObject}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                />
                 <View style={styles.emptyIconInner}>
                   <Package size={44} color="#166534" strokeWidth={2} />
                 </View>
@@ -2033,8 +2025,8 @@ const StationProfile: React.FC = () => {
                 {showDealsOnly
                   ? 'No active deals are available for this store right now. Try turning off Deals filter.'
                   : searchQuery
-                  ? 'Try searching with different keywords or browse other categories'
-                  : 'This store doesn\'t have any products listed yet. Check back later!'}
+                    ? 'Try searching with different keywords or browse other categories'
+                    : 'This store doesn\'t have any products listed yet. Check back later!'}
               </Text>
             </View>
           )
@@ -2330,170 +2322,170 @@ const StationProfile: React.FC = () => {
       >
         <View style={writeReviewOverlayWrapper}>
           <View style={writeReviewOverlayBg} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{ flex: 1 }}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
-        >
-        <View style={styles.writeReviewModalContainer}>
-          <TouchableOpacity
+          <KeyboardAvoidingView
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
             style={{ flex: 1 }}
-            onPress={() => {
-              setWriteReviewVisible(false);
-              setSelectedRating(0);
-              setReviewText("");
-              setExistingReviewId(null);
-            }}
-            activeOpacity={1}
-          />
-          <View style={styles.writeReviewModalContent}>
-            {/* Handle Bar */}
-            <View style={styles.modalHandle} />
+            keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 20}
+          >
+            <View style={styles.writeReviewModalContainer}>
+              <TouchableOpacity
+                style={{ flex: 1 }}
+                onPress={() => {
+                  setWriteReviewVisible(false);
+                  setSelectedRating(0);
+                  setReviewText("");
+                  setExistingReviewId(null);
+                }}
+                activeOpacity={1}
+              />
+              <View style={styles.writeReviewModalContent}>
+                {/* Handle Bar */}
+                <View style={styles.modalHandle} />
 
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.writeReviewScrollContent}
-            >
-              {/* Compact Header with Store and User */}
-              <View style={styles.writeReviewHeader}>
-                <View style={styles.writeReviewHeaderLeft}>
-                  <View style={styles.writeReviewStoreIconContainer}>
-                    <Store size={20} color="#166534" />
+                <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                  contentContainerStyle={styles.writeReviewScrollContent}
+                >
+                  {/* Compact Header with Store and User */}
+                  <View style={styles.writeReviewHeader}>
+                    <View style={styles.writeReviewHeaderLeft}>
+                      <View style={styles.writeReviewStoreIconContainer}>
+                        <Store size={20} color="#166534" />
+                      </View>
+                      <View style={styles.writeReviewStoreInfo}>
+                        <Text style={styles.writeReviewStoreName}>
+                          {stationData?.name || "Store"}
+                        </Text>
+                      </View>
+                    </View>
+                    {!loadingExistingReview && (
+                      <View style={styles.writeReviewUserCompact}>
+                        <LinearGradient
+                          colors={[
+                            getAvatarColor(getInitials(userProfile?.name, userProfile?.email)),
+                            getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) + 'DD'
+                          ]}
+                          style={styles.writeReviewAvatarCompact}
+                        >
+                          <Text style={styles.writeReviewAvatarTextCompact}>
+                            {getInitials(userProfile?.name, userProfile?.email)}
+                          </Text>
+                        </LinearGradient>
+                      </View>
+                    )}
                   </View>
-                  <View style={styles.writeReviewStoreInfo}>
-                    <Text style={styles.writeReviewStoreName}>
-                      {stationData?.name || "Store"}
-                    </Text>
-                  </View>
-                </View>
+
+                  {/* Loading Indicator */}
+                  {loadingExistingReview && (
+                    <View style={styles.writeReviewLoadingContainer}>
+                      <ActivityIndicator size="large" color="#166534" />
+                      <Text style={styles.writeReviewLoadingText}>Loading your review...</Text>
+                    </View>
+                  )}
+
+                  {!loadingExistingReview && (
+                    <>
+                      {/* Compact Star Rating Section */}
+                      <View style={styles.writeReviewRatingSection}>
+                        <View style={styles.writeReviewRatingHeader}>
+                          <Text style={styles.writeReviewRatingLabel}>
+                            {selectedRating > 0
+                              ? selectedRating === 5 ? "Excellent!"
+                                : selectedRating === 4 ? "Great!"
+                                  : selectedRating === 3 ? "Good"
+                                    : selectedRating === 2 ? "Fair"
+                                      : "Poor"
+                              : "Rate your experience"}
+                          </Text>
+                          {selectedRating > 0 && (
+                            <View style={styles.writeReviewRatingBadge}>
+                              <Text style={styles.writeReviewRatingBadgeText}>{selectedRating}/5</Text>
+                            </View>
+                          )}
+                        </View>
+                        <View style={styles.writeReviewStarsContainer}>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <TouchableOpacity
+                              key={star}
+                              onPress={() => setSelectedRating(star)}
+                              activeOpacity={0.7}
+                              style={styles.writeReviewStarButton}
+                            >
+                              <LucideStar
+                                size={36}
+                                color={star <= selectedRating ? "#FBBF24" : "#E2E8F0"}
+                                fill={star <= selectedRating ? "#FBBF24" : "none"}
+                                strokeWidth={2.5}
+                              />
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      </View>
+
+                      {/* Compact Review Text Input */}
+                      <View style={styles.writeReviewInputSection}>
+                        <View style={styles.writeReviewInputHeader}>
+                          <Text style={styles.writeReviewInputLabel}>Your Review</Text>
+                          <Text style={styles.writeReviewInputCharCount}>
+                            {reviewText.length}
+                          </Text>
+                        </View>
+                        <View style={styles.writeReviewInputContainer}>
+                          <TextInput
+                            style={styles.writeReviewInput}
+                            placeholder="Share your experience with others..."
+                            placeholderTextColor="#94A3B8"
+                            value={reviewText}
+                            onChangeText={setReviewText}
+                            multiline
+                            numberOfLines={6}
+                            textAlignVertical="top"
+                          />
+                        </View>
+                      </View>
+                    </>
+                  )}
+
+                </ScrollView>
+
+                {/* Action Buttons */}
                 {!loadingExistingReview && (
-                  <View style={styles.writeReviewUserCompact}>
-                    <LinearGradient
-                      colors={[
-                        getAvatarColor(getInitials(userProfile?.name, userProfile?.email)),
-                        getAvatarColor(getInitials(userProfile?.name, userProfile?.email)) + 'DD'
-                      ]}
-                      style={styles.writeReviewAvatarCompact}
+                  <View style={styles.writeReviewActions}>
+                    <TouchableOpacity
+                      style={styles.writeReviewCancelButton}
+                      onPress={() => {
+                        setWriteReviewVisible(false);
+                        setSelectedRating(0);
+                        setReviewText("");
+                        setExistingReviewId(null);
+                      }}
+                      activeOpacity={0.7}
                     >
-                      <Text style={styles.writeReviewAvatarTextCompact}>
-                        {getInitials(userProfile?.name, userProfile?.email)}
-                      </Text>
-                    </LinearGradient>
+                      <Text style={styles.writeReviewCancelText}>Cancel</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.writeReviewPostButton,
+                        (!selectedRating || selectedRating === 0) && styles.writeReviewPostButtonDisabled
+                      ]}
+                      onPress={handleSubmitReview}
+                      disabled={!selectedRating || selectedRating === 0 || submittingReview}
+                      activeOpacity={0.8}
+                    >
+                      {submittingReview ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.writeReviewPostText}>
+                          {existingReviewId ? "Update Review" : "Post Review"}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
                   </View>
                 )}
               </View>
-
-              {/* Loading Indicator */}
-              {loadingExistingReview && (
-                <View style={styles.writeReviewLoadingContainer}>
-                  <ActivityIndicator size="large" color="#166534" />
-                  <Text style={styles.writeReviewLoadingText}>Loading your review...</Text>
-                </View>
-              )}
-
-              {!loadingExistingReview && (
-                <>
-                  {/* Compact Star Rating Section */}
-                  <View style={styles.writeReviewRatingSection}>
-                    <View style={styles.writeReviewRatingHeader}>
-                      <Text style={styles.writeReviewRatingLabel}>
-                        {selectedRating > 0
-                          ? selectedRating === 5 ? "Excellent!"
-                            : selectedRating === 4 ? "Great!"
-                              : selectedRating === 3 ? "Good"
-                                : selectedRating === 2 ? "Fair"
-                                  : "Poor"
-                          : "Rate your experience"}
-                      </Text>
-                      {selectedRating > 0 && (
-                        <View style={styles.writeReviewRatingBadge}>
-                          <Text style={styles.writeReviewRatingBadgeText}>{selectedRating}/5</Text>
-                        </View>
-                      )}
-                    </View>
-                    <View style={styles.writeReviewStarsContainer}>
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <TouchableOpacity
-                          key={star}
-                          onPress={() => setSelectedRating(star)}
-                          activeOpacity={0.7}
-                          style={styles.writeReviewStarButton}
-                        >
-                          <LucideStar
-                            size={36}
-                            color={star <= selectedRating ? "#FBBF24" : "#E2E8F0"}
-                            fill={star <= selectedRating ? "#FBBF24" : "none"}
-                            strokeWidth={2.5}
-                          />
-                        </TouchableOpacity>
-                      ))}
-                    </View>
-                  </View>
-
-                  {/* Compact Review Text Input */}
-                  <View style={styles.writeReviewInputSection}>
-                    <View style={styles.writeReviewInputHeader}>
-                      <Text style={styles.writeReviewInputLabel}>Your Review</Text>
-                      <Text style={styles.writeReviewInputCharCount}>
-                        {reviewText.length}
-                      </Text>
-                    </View>
-                    <View style={styles.writeReviewInputContainer}>
-                      <TextInput
-                        style={styles.writeReviewInput}
-                        placeholder="Share your experience with others..."
-                        placeholderTextColor="#94A3B8"
-                        value={reviewText}
-                        onChangeText={setReviewText}
-                        multiline
-                        numberOfLines={6}
-                        textAlignVertical="top"
-                      />
-                    </View>
-                  </View>
-                </>
-              )}
-
-            </ScrollView>
-
-            {/* Action Buttons */}
-            {!loadingExistingReview && (
-              <View style={styles.writeReviewActions}>
-                <TouchableOpacity
-                  style={styles.writeReviewCancelButton}
-                  onPress={() => {
-                    setWriteReviewVisible(false);
-                    setSelectedRating(0);
-                    setReviewText("");
-                    setExistingReviewId(null);
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.writeReviewCancelText}>Cancel</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[
-                    styles.writeReviewPostButton,
-                    (!selectedRating || selectedRating === 0) && styles.writeReviewPostButtonDisabled
-                  ]}
-                  onPress={handleSubmitReview}
-                  disabled={!selectedRating || selectedRating === 0 || submittingReview}
-                  activeOpacity={0.8}
-                >
-                  {submittingReview ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.writeReviewPostText}>
-                      {existingReviewId ? "Update Review" : "Post Review"}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        </View>
-        </KeyboardAvoidingView>
+            </View>
+          </KeyboardAvoidingView>
         </View>
       </Modal>
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -30,6 +30,8 @@ type WriteReviewModalProps = ScaleProps & {
   onClose: () => void;
   onSubmit?: (payload: { rating: number; review: string }) => void;
   submitting?: boolean;
+  initialRating?: number;
+  initialReview?: string;
 };
 
 function ModalStarPicker({
@@ -88,15 +90,23 @@ export function WriteReviewModal({
   onClose,
   onSubmit,
   submitting = false,
+  initialRating = 0,
+  initialReview = '',
 }: WriteReviewModalProps) {
   const L = WRITE_REVIEW_MODAL_LAYOUT;
   const copy = WRITE_REVIEW_MODAL_COPY;
-  const [rating, setRating] = useState(4);
+  const [rating, setRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
+
+  useEffect(() => {
+    if (!visible) return;
+    setRating(initialRating > 0 ? initialRating : 0);
+    setReviewText(initialReview);
+  }, [visible, initialRating, initialReview]);
 
   const handleClose = useCallback(() => {
     setReviewText('');
-    setRating(4);
+    setRating(0);
     onClose();
   }, [onClose]);
 

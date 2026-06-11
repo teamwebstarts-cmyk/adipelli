@@ -267,6 +267,11 @@ export function RouteOverviewModal({
     onStartNavigation(travelMode);
   }, [onStartNavigation, travelMode]);
 
+  const activeTimeValue =
+    travelMode === 'walking'
+      ? walkingDuration ?? timeValue ?? copy.totalTime
+      : vehicleDuration ?? timeValue ?? copy.totalTime;
+
   return (
     <Modal
       visible={visible}
@@ -390,7 +395,7 @@ export function RouteOverviewModal({
                       sx={sx}
                       timeLabel={copy.timeLabel}
                       distanceLabel={copy.distanceLabel}
-                      timeValue={timeValue ?? copy.totalTime}
+                      timeValue={activeTimeValue}
                       distanceValue={distanceValue ?? copy.totalDistance}
                     />
                   )}

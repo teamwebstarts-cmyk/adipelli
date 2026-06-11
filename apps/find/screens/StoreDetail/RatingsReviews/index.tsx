@@ -23,6 +23,7 @@ import { reviewService } from '@/services';
 import {
   RATINGS_REVIEWS_IMAGES,
   RATINGS_REVIEWS_LAYOUT,
+  computeRatingDistribution,
   type ReviewItem,
 } from '../figma/ratingsReviewsScreenAssets';
 import {
@@ -86,10 +87,18 @@ export default function RatingsReviewsScreen() {
   const [writeReviewVisible, setWriteReviewVisible] = useState(false);
   const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [rawRatings, setRawRatings] = useState<number[]>([]);
   const [summaryScore, setSummaryScore] = useState('0.0');
   const [reviewCountLabel, setReviewCountLabel] = useState('Based on 0 Reviews');
   const [existingReviewId, setExistingReviewId] = useState<string | null>(null);
+  const [initialReviewRating, setInitialReviewRating] = useState(0);
+  const [initialReviewText, setInitialReviewText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const distributionRows = useMemo(
+    () => computeRatingDistribution(rawRatings.map((rating) => ({ rating }))),
+    [rawRatings],
+  );
 
   const loadReviews = useCallback(async () => {
     if (!stationId) {
@@ -102,6 +111,7 @@ export default function RatingsReviewsScreen() {
       const response = await reviewService.getByStore(stationId, { page: 1, limit: 50 });
       const mapped = mapReviewResponse(response.reviews ?? []);
       setReviews(mapped.map(mapToReviewItem));
+      setRawRatings(mapped.map((review) => review.rating));
 
       const total = response.pagination?.total ?? mapped.length;
       const avg =
@@ -113,6 +123,7 @@ export default function RatingsReviewsScreen() {
     } catch (loadErr) {
       console.error('Failed to load reviews:', loadErr);
       setReviews([]);
+      setRawRatings([]);
     } finally {
       setLoading(false);
     }
@@ -134,17 +145,22 @@ export default function RatingsReviewsScreen() {
       return;
     }
 
-    setWriteReviewVisible(true);
+    setInitialReviewRating(0);
+    setInitialReviewText('');
+    setExistingReviewId(null);
+
     try {
       const existing = await reviewService.getByUserAndStore(stationId);
       if (existing) {
         setExistingReviewId(String(existing._id));
-      } else {
-        setExistingReviewId(null);
+        setInitialReviewRating(existing.rating ?? 0);
+        setInitialReviewText(existing.comment ?? '');
       }
     } catch {
       setExistingReviewId(null);
     }
+
+    setWriteReviewVisible(true);
   }, [stationId]);
 
   const handleCloseWriteReview = useCallback(() => {
@@ -272,6 +288,7 @@ export default function RatingsReviewsScreen() {
               u={u}
               score={summaryScore}
               reviewCount={reviewCountLabel}
+              distributionRows={distributionRows}
             />
           </View>
 
@@ -282,19 +299,7 @@ export default function RatingsReviewsScreen() {
           <View style={styles.reviewsBlock}>
             {loading ? (
               <ActivityIndicator color="#fe5200" style={{ marginVertical: u(24) }} />
-            ) : reviews.length === 0 ? (
-              <Text
-                style={{
-                  fontFamily: FIGMA_FONT.regular,
-                  fontSize: u(14),
-                  color: '#666666',
-                  textAlign: 'center',
-                  marginVertical: u(24),
-                }}
-              >
-                No reviews yet. Be the first to write one!
-              </Text>
-            ) : (
+            ) : reviews.length === 0 ? null : (
               reviews.map((item) => <RatingsReviewCard key={item.id} u={u} item={item} />)
             )}
           </View>

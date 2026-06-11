@@ -14,8 +14,8 @@ import {
   RATINGS_REVIEWS_ICONS,
   RATINGS_REVIEWS_IMAGES,
   RATINGS_REVIEWS_LAYOUT,
-  RATINGS_DISTRIBUTION,
   RATINGS_SUMMARY,
+  computeRatingDistribution,
   type RatingDistributionRow,
   type ReviewItem,
 } from './ratingsReviewsScreenAssets';
@@ -98,6 +98,29 @@ export function RatingsDistributionRowView({
   );
 }
 
+function SummaryStarRow({
+  u,
+  score,
+}: ScaleProps & { score: string }) {
+  const L = RATINGS_REVIEWS_LAYOUT;
+  const Filled = RATINGS_REVIEWS_ICONS.reviewStarFilled;
+  const Empty = RATINGS_REVIEWS_ICONS.reviewStarEmpty;
+  const numericScore = Number.parseFloat(score);
+  const rating = Number.isFinite(numericScore) ? Math.round(numericScore) : 0;
+  const starSize = u(L.summaryStarsHeight);
+
+  return (
+    <View style={[styles.starRow, { gap: u(6), marginTop: u(8) }]}>
+      {Array.from({ length: 5 }, (_, index) => {
+        const StarIcon = rating >= index + 1 ? Filled : Empty;
+        return (
+          <StarIcon key={index} width={starSize} height={starSize} />
+        );
+      })}
+    </View>
+  );
+}
+
 export function RatingsSummaryCard({
   u,
   score = RATINGS_SUMMARY.score,
@@ -107,7 +130,6 @@ export function RatingsSummaryCard({
   reviewCount?: string;
 }) {
   const L = RATINGS_REVIEWS_LAYOUT;
-  const SummaryStars = RATINGS_REVIEWS_ICONS.summaryStars;
   return (
     <ProductCardShadowShell
       u={u}
@@ -144,11 +166,7 @@ export function RatingsSummaryCard({
         >
           {score}
         </Text>
-        <SummaryStars
-          width={u(L.summaryStarsWidth)}
-          height={u(L.summaryStarsHeight)}
-          style={{ marginTop: u(8) }}
-        />
+        <SummaryStarRow u={u} score={score} />
         <Text
           style={{
             fontFamily: FIGMA_FONT.regular,
@@ -167,8 +185,13 @@ export function RatingsSummaryCard({
   );
 }
 
-export function RatingsDistributionCard({ u }: ScaleProps) {
+export function RatingsDistributionCard({
+  u,
+  rows,
+}: ScaleProps & { rows: RatingDistributionRow[] }) {
   const L = RATINGS_REVIEWS_LAYOUT;
+  if (rows.length === 0) return null;
+
   return (
     <ProductCardShadowShell
       u={u}
@@ -190,12 +213,12 @@ export function RatingsDistributionCard({ u }: ScaleProps) {
           },
         ]}
       >
-        {RATINGS_DISTRIBUTION.map((row, index) => (
+        {rows.map((row, index) => (
           <RatingsDistributionRowView
             key={row.id}
             u={u}
             row={row}
-            isLast={index === RATINGS_DISTRIBUTION.length - 1}
+            isLast={index === rows.length - 1}
           />
         ))}
       </View>
@@ -211,12 +234,15 @@ export function RatingsHeroCardsStack({
   u,
   score,
   reviewCount,
+  distributionRows = [],
 }: ScaleProps & {
   score?: string;
   reviewCount?: string;
+  distributionRows?: RatingDistributionRow[];
 }) {
   const L = RATINGS_REVIEWS_LAYOUT;
   const mascotOffsetAboveSummary = L.summaryCardTop - L.mascotTop;
+  const showDistribution = distributionRows.length > 0;
 
   return (
     <View
@@ -261,16 +287,18 @@ export function RatingsHeroCardsStack({
         <RatingsSummaryCard u={u} score={score} reviewCount={reviewCount} />
       </View>
 
-      <View
-        style={{
-          zIndex: L.distributionCardZIndex,
-          marginTop: u(-L.cardsOverlap),
-          alignSelf: 'center',
-          width: u(L.distributionCardWidth),
-        }}
-      >
-        <RatingsDistributionCard u={u} />
-      </View>
+      {showDistribution ? (
+        <View
+          style={{
+            zIndex: L.distributionCardZIndex,
+            marginTop: u(-L.cardsOverlap),
+            alignSelf: 'center',
+            width: u(L.distributionCardWidth),
+          }}
+        >
+          <RatingsDistributionCard u={u} rows={distributionRows} />
+        </View>
+      ) : null}
     </View>
   );
 }

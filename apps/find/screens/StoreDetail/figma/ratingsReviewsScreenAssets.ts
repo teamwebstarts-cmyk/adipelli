@@ -161,6 +161,44 @@ export function getDistributionSegments(row: RatingDistributionRow): string[] {
   return buildSegments(row.filledCount, row.color);
 }
 
+export function computeRatingDistribution(
+  reviews: { rating: number }[],
+): RatingDistributionRow[] {
+  const total = reviews.length;
+  if (total === 0) return [];
+
+  const buckets: Array<{
+    id: string;
+    label: string;
+    match: (rating: number) => boolean;
+    color: string;
+  }> = [
+    { id: 'excellent', label: 'Excelent', match: (rating) => rating >= 5, color: '#04c129' },
+    { id: 'good', label: 'Good', match: (rating) => rating === 4, color: '#98d86c' },
+    { id: 'average', label: 'Average', match: (rating) => rating === 3, color: '#fbd121' },
+    {
+      id: 'below-average',
+      label: 'Below Average',
+      match: (rating) => rating === 2,
+      color: '#fba72c',
+    },
+    { id: 'poor', label: 'Poor', match: (rating) => rating <= 1, color: '#f91f12' },
+  ];
+
+  return buckets.map((bucket) => {
+    const count = reviews.filter((review) => bucket.match(review.rating)).length;
+    const percentValue = Math.round((count / total) * 100);
+    const filledCount = Math.max(0, Math.min(8, Math.round((percentValue / 100) * 8)));
+    return {
+      id: bucket.id,
+      label: bucket.label,
+      percent: `${percentValue}%`,
+      filledCount,
+      color: bucket.color,
+    };
+  });
+}
+
 export type ReviewItem = {
   id: string;
   name: string;

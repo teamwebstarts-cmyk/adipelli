@@ -1,7 +1,7 @@
-import LocationPinGrayIcon from '@/assets/icons/view-on-map/Layer 2-1.svg';
+import LocationPinGrayIcon from '@/assets/icons/view-on-map/location-pin-gray.svg';
 import MapActionFilterIcon from '@/assets/icons/view-on-map/map-action-filter.svg';
 import MapActionLocateIcon from '@/assets/icons/view-on-map/map-action-locate.svg';
-import MapCenterGlowIcon from '@/assets/icons/view-on-map/Group 1171278086.svg';
+import MapCenterGlowIcon from '@/assets/icons/view-on-map/center-glow.svg';
 import MapMarkerGasIcon from '@/assets/icons/view-on-map/map-marker-gas-station.svg';
 import MapMarkerStoreIcon from '@/assets/icons/view-on-map/map-marker-store.svg';
 

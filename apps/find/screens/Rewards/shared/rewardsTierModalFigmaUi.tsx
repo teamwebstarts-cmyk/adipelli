@@ -37,7 +37,7 @@ export const SILVER_TIER_MODAL: TierModalContent = {
   title: 'Silver Tier Locked',
   subtitle: 'Unlock Premium Features',
   unlockTitle: 'Unlock Silver Status',
-  unlockDescription: 'Spend $400 on receipt scans by end of the day',
+  unlockDescription: 'Spend $400 on reward receipt scans this month (UTC).',
   spendCurrent: 0,
   spendGoal: 400,
   progressRatio: 0.17,
@@ -50,10 +50,10 @@ export const GOLD_TIER_MODAL: TierModalContent = {
   title: 'Gold Tier Locked',
   subtitle: 'Unlock Premium Features',
   unlockTitle: 'Unlock Gold Status',
-  unlockDescription: 'Spend $400 on receipt scans by end of the day',
+  unlockDescription: 'Spend $800 on reward receipt scans this month (UTC).',
   spendCurrent: 0,
-  spendGoal: 400,
-  progressRatio: 0.5,
+  spendGoal: 800,
+  progressRatio: 0,
   primaryButtonColor: '#fe5200',
   headerGradient: ['#fff8f0', '#ffe8cc'],
   unlockCardGradient: ['#FFEFD0', '#FFC352'],
@@ -201,12 +201,12 @@ export function RewardsTierModalContent({
         <Pressable
           onPress={onEarnCoins}
           accessibilityRole="button"
-          accessibilityLabel="Earn more coins"
+          accessibilityLabel="Scan a Receipt"
           style={[styles.actionHalf, { paddingVertical: u(12) }]}
         >
           <EarnIcon width={u(28)} height={u(28)} />
           <Text style={[styles.actionLabel, { fontSize: u(14), marginTop: u(8) }]}>
-            Earn more Coins
+            Scan a Receipt
           </Text>
         </Pressable>
         <View style={[styles.actionDivider, { height: '100%' }]} />

@@ -31,11 +31,43 @@ function toTitleCase(value: string): string {
     .join(' ');
 }
 
+function formatCategoryLabel(value?: string | null): string {
+  if (!value) return '';
+  return String(value).replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function toRemoteImageSource(uri?: string | null): ImageSourcePropType | undefined {
   const resolved = uri ? resolveImageUrl(uri) : null;
   if (resolved && (resolved.startsWith('http') || resolved.startsWith('file'))) {
     return { uri: resolved };
   }
+  return undefined;
+}
+
+type StoreLike = StationSuggestion & {
+  _id?: string;
+  photos?: string[];
+  imageUrl?: string;
+  isStreakPartner?: boolean;
+};
+
+/** Store photo from API — never substitute product or placeholder assets. */
+export function resolveStoreImageUri(store: StoreLike): string | undefined {
+  if (store.image) return store.image;
+  if (Array.isArray(store.photos) && store.photos.length > 0) return store.photos[0];
+  if (store.imageUrl) return store.imageUrl;
+  return undefined;
+}
+
+/** Product photo only — do not fall back to store images. */
+export function resolveProductImageUri(source: {
+  productImage?: string | null;
+  images?: string[];
+  image?: string | null;
+}): string | undefined {
+  if (source.productImage) return source.productImage;
+  if (Array.isArray(source.images) && source.images.length > 0) return source.images[0];
+  if (source.image) return source.image;
   return undefined;
 }
 
@@ -64,17 +96,15 @@ function resolveStoreVariant(station: StationSuggestion, isGas: boolean): HomeSt
   return 'retail-inline';
 }
 
-export function mapStationToHomeStoreCard(station: StationSuggestion): HomeStoreCardData {
+export function mapStationToHomeStoreCard(station: StoreLike): HomeStoreCardData {
   const isGas = isGasStationStation(station);
   const gasPrice = resolveGasPrice(station);
-  const promo = (station as { isStreakPartner?: boolean }).isStreakPartner
-    ? 'Free Coffee'
-    : undefined;
+  const promo = station.isStreakPartner ? 'Free Coffee' : undefined;
 
   return {
-    id: station.id,
+    id: String(station.id ?? station._id ?? ''),
     name: toTitleCase(station.name),
-    image: toRemoteImageSource(station.image as string | undefined),
+    image: toRemoteImageSource(resolveStoreImageUri(station)),
     promo,
     status: station.openNow ? 'Open' : 'Closed',
     rating: formatRating(station.rating),
@@ -87,7 +117,7 @@ export function mapStationToHomeStoreCard(station: StationSuggestion): HomeStore
 
 function resolveDealBadge(deal: IDealCard): string | undefined {
   if (deal.savingsPercent != null && deal.savingsPercent >= 1) {
-    return `${Math.round(deal.savingsPercent)}% OFF`;
+    return `${Math.min(99, Math.round(deal.savingsPercent))}% OFF`;
   }
   const label = deal.badgeLabel?.trim();
   if (label && (/%\s*off/i.test(label) || /^spend\s*\$/i.test(label))) {
@@ -99,7 +129,7 @@ function resolveDealBadge(deal: IDealCard): string | undefined {
   return undefined;
 }
 
-const MAX_DISPLAY_POINTS = 50_000;
+const MAX_DISPLAY_POINTS = 5_000;
 
 function clampDisplayPoints(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
@@ -113,9 +143,6 @@ function resolveProductPoints(deal: IDealCard, index: number): string {
   if (deal.dealPrice != null && deal.dealPrice > 0) {
     return String(clampDisplayPoints(deal.dealPrice * 10));
   }
-  if (deal.originalPrice != null && deal.originalPrice > 0) {
-    return String(clampDisplayPoints(deal.originalPrice * 10));
-  }
   const defaults = ['5000', '200', '500', '1200', '800', '350'];
   return defaults[index % defaults.length];
 }
@@ -125,17 +152,19 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
   if (!badge) return null;
 
   const rawTitle = deal.productName || deal.couponName || 'Product';
-  const image = toRemoteImageSource(deal.productImage || deal.storeImage);
+  const image = toRemoteImageSource(resolveProductImageUri({ productImage: deal.productImage }));
 
   return {
     id: String(deal.productId ?? deal.couponId ?? index),
     title: toTitleCase(rawTitle),
+    category: deal.category ? formatCategoryLabel(deal.category) : undefined,
     points: resolveProductPoints(deal, index),
     badge,
     image,
     favorited: !!deal.isFavorited,
     storeId: String(deal.storeId ?? ''),
     dealPrice: deal.dealPrice ?? undefined,
+    originalPrice: deal.originalPrice ?? undefined,
     dealDescription: deal.dealDescription,
   };
 }

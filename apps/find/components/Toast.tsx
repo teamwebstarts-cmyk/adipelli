@@ -84,28 +84,28 @@ const Toast: React.FC<ToastProps> = ({
       case 'success':
         return {
           icon: 'checkmark-circle',
-          colors: ['#10B981', '#059669'],
+          colors: ['#10B981', '#059669'] as const,
           bgColor: '#ECFDF5',
           iconColor: '#10B981',
         };
       case 'error':
         return {
           icon: 'close-circle',
-          colors: ['#EF4444', '#DC2626'],
+          colors: ['#EF4444', '#DC2626'] as const,
           bgColor: '#FEF2F2',
           iconColor: '#EF4444',
         };
       case 'warning':
         return {
           icon: 'warning',
-          colors: ['#F59E0B', '#D97706'],
+          colors: ['#F59E0B', '#D97706'] as const,
           bgColor: '#FFFBEB',
           iconColor: '#F59E0B',
         };
       default:
         return {
           icon: 'information-circle',
-          colors: ['#3B82F6', '#2563EB'],
+          colors: ['#3B82F6', '#2563EB'] as const,
           bgColor: '#EFF6FF',
           iconColor: '#3B82F6',
         };

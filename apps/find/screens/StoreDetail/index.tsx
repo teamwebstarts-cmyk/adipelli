@@ -1,0 +1,586 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  ImageSourcePropType,
+  Linking,
+  ScrollView,
+  Share,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { ShopProductCard } from '@/components/product/ShopProductCard';
+import { SHOP_PRODUCT_CARD_LAYOUT, type ShopProductCardData } from '@/components/product/shopProductCardAssets';
+import { TrendingProductCard, TRENDING_PRODUCT_IMAGES } from '@/components/trending-product';
+import { FyngoSearchBar } from '@/components/search';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { ShopDetailProductsSkeleton } from '@/components/skeleton/FyngoScreenSkeletons';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
+import { HomeFilterChip } from '@/screens/Dashboard/figma/homeFigmaUi';
+import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { locationService } from '@/services';
+
+import {
+  ShopDetailActionRow,
+  ShopDetailCarouselDots,
+  ShopDetailFlashSaleCarousel,
+  ShopDetailHeroHeader,
+  ShopDetailProductsHeader,
+  ShopDetailRewardsBanner,
+  ShopDetailStatsRow,
+  ShopDetailStoreInfo,
+} from './figma/shopDetailFigmaUi';
+import { OpeningHoursModal } from './figma/openingHoursModalFigmaUi';
+import { OPENING_HOURS_MODAL_COPY } from './figma/openingHoursModalAssets';
+import { RouteOverviewModal } from './figma/routeOverviewModalFigmaUi';
+import type { RouteTravelMode } from './figma/routeOverviewModalAssets';
+import {
+  SHOP_DETAIL_FLASH_SALE_AFTER_INDEX,
+  SHOP_DETAIL_IMAGES,
+  SHOP_DETAIL_LAYOUT,
+  toShopDetailListCard,
+} from './figma/shopDetailScreenAssets';
+import { filterShopProducts } from './storeDetailMappers';
+import { fetchRouteQuotes, type LatLng } from './storeDetailRouteHelpers';
+import { useStoreDetailData } from './useStoreDetailData';
+
+type NavProp = NativeStackNavigationProp<Record<string, object | undefined>>;
+
+function chunkProducts<T>(items: T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    rows.push(items.slice(i, i + size));
+  }
+  return rows;
+}
+
+export default function StoreDetailScreen() {
+  const navigation = useNavigation<NavProp>();
+  const { sx, u, screenWidth } = useFigmaScale();
+  const insets = useSafeAreaInsets();
+
+  const {
+    loading,
+    loadingProducts,
+    error,
+    stationId,
+    store,
+    products,
+    filters,
+    flashSaleBanners,
+    isFavorite,
+    openingHoursSchedule,
+    coordinates,
+    toggleFavorite,
+    refresh,
+  } = useStoreDetailData();
+
+  const [openingHoursVisible, setOpeningHoursVisible] = useState(false);
+  const [routeOverviewVisible, setRouteOverviewVisible] = useState(false);
+  const [routeQuotesLoading, setRouteQuotesLoading] = useState(false);
+  const [routeTimeValue, setRouteTimeValue] = useState<string | undefined>();
+  const [routeDistanceValue, setRouteDistanceValue] = useState<string | undefined>();
+  const [routeVehicleDuration, setRouteVehicleDuration] = useState<string | undefined>();
+  const [routeWalkingDuration, setRouteWalkingDuration] = useState<string | undefined>();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState('All');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [productFavorites, setProductFavorites] = useState<Record<string, boolean>>({});
+
+  const layout = SHOP_DETAIL_LAYOUT;
+
+  const resolvedFilters = filters.length > 0 ? filters : ['All'];
+
+  const visibleProducts = useMemo(
+    () => filterShopProducts(products, searchQuery, activeFilter),
+    [products, searchQuery, activeFilter],
+  );
+
+  const flashSaleImages = useMemo((): readonly ImageSourcePropType[] => {
+    return flashSaleBanners.map((banner) => ({ uri: banner.imageUrl }));
+  }, [flashSaleBanners]);
+
+  const showFlashSaleCarousel = flashSaleBanners.length > 0;
+
+  const heroSource = useMemo((): ImageSourcePropType => {
+    if (!store) return SHOP_DETAIL_IMAGES.hero;
+    const img = store.heroImage;
+    if (
+      typeof img === 'object' &&
+      img !== null &&
+      'uri' in img &&
+      typeof img.uri === 'string' &&
+      !img.uri
+    ) {
+      return SHOP_DETAIL_IMAGES.hero;
+    }
+    return img;
+  }, [store]);
+
+  const beforeFlashSale = useMemo(
+    () =>
+      showFlashSaleCarousel
+        ? visibleProducts.slice(0, SHOP_DETAIL_FLASH_SALE_AFTER_INDEX)
+        : visibleProducts,
+    [showFlashSaleCarousel, visibleProducts],
+  );
+  const afterFlashSale = useMemo(
+    () =>
+      showFlashSaleCarousel
+        ? visibleProducts.slice(SHOP_DETAIL_FLASH_SALE_AFTER_INDEX)
+        : [],
+    [showFlashSaleCarousel, visibleProducts],
+  );
+
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [navigation]);
+
+  const openCoffeeStreak = useCallback(() => {
+    if (!stationId) return;
+    navigation.navigate('coffee-streak', { storeId: stationId });
+  }, [navigation, stationId]);
+
+  const openRatingsReviews = useCallback(() => {
+    if (!stationId || !store) return;
+    navigation.navigate('ratings-reviews', {
+      stationId,
+      storeName: store.name,
+      category: store.category,
+    });
+  }, [navigation, stationId, store]);
+
+  const openOpeningHours = useCallback(() => setOpeningHoursVisible(true), []);
+  const closeOpeningHours = useCallback(() => setOpeningHoursVisible(false), []);
+  const openRouteOverview = useCallback(() => setRouteOverviewVisible(true), []);
+  const closeRouteOverview = useCallback(() => setRouteOverviewVisible(false), []);
+
+  useEffect(() => {
+    if (!routeOverviewVisible || !coordinates) return;
+
+    let mounted = true;
+    setRouteQuotesLoading(true);
+
+    async function loadQuotes() {
+      const stored = locationService.getCurrentLocation();
+      const origin: LatLng = stored
+        ? { latitude: stored.lat, longitude: stored.lng }
+        : { latitude: coordinates!.lat, longitude: coordinates!.lng };
+      const destination: LatLng = {
+        latitude: coordinates!.lat,
+        longitude: coordinates!.lng,
+      };
+
+      try {
+        const { driving, walking } = await fetchRouteQuotes(origin, destination);
+        if (!mounted) return;
+
+        const activeQuote = driving ?? walking;
+        setRouteVehicleDuration(driving?.duration ?? store?.driveTime);
+        setRouteWalkingDuration(walking?.duration ?? '—');
+        setRouteTimeValue(activeQuote?.duration ?? store?.driveTime);
+        setRouteDistanceValue(activeQuote?.distance ?? store?.distance);
+      } catch {
+        if (!mounted) return;
+        setRouteTimeValue(store?.driveTime);
+        setRouteDistanceValue(store?.distance);
+        setRouteVehicleDuration(store?.driveTime);
+        setRouteWalkingDuration('—');
+      } finally {
+        if (mounted) setRouteQuotesLoading(false);
+      }
+    }
+
+    loadQuotes();
+    return () => {
+      mounted = false;
+    };
+  }, [coordinates, routeOverviewVisible, store?.distance, store?.driveTime]);
+
+  const handleShare = useCallback(async () => {
+    if (!store) return;
+    try {
+      await Share.share({
+        message: `Check out ${store.name}${store.address ? ` — ${store.address}` : ''}`,
+      });
+    } catch (shareErr) {
+      console.warn('Share failed:', shareErr);
+    }
+  }, [store]);
+
+  const handleStartNavigation = useCallback(
+    (travelMode: RouteTravelMode) => {
+      setRouteOverviewVisible(false);
+      if (!coordinates || !stationId) {
+        Alert.alert('Location not available', 'Unable to get directions for this store.');
+        return;
+      }
+
+      const userLoc = locationService.getCurrentLocation();
+      const quoteDuration =
+        travelMode === 'walking' ? routeWalkingDuration : routeVehicleDuration;
+      const quoteDistance = routeDistanceValue ?? store?.distance;
+
+      navigation.navigate('route-navigation', {
+        storeId: stationId,
+        destinationName: store?.name,
+        destinationAddress: store?.address,
+        latitude: coordinates.lat,
+        longitude: coordinates.lng,
+        travelMode,
+        estimatedTime: quoteDuration ?? store?.driveTime ?? '—',
+        remainingDistance: quoteDistance ?? '—',
+        originLat: userLoc?.lat,
+        originLng: userLoc?.lng,
+      });
+    },
+    [
+      coordinates,
+      navigation,
+      routeDistanceValue,
+      routeVehicleDuration,
+      routeWalkingDuration,
+      stationId,
+      store?.address,
+      store?.distance,
+      store?.driveTime,
+      store?.name,
+    ],
+  );
+
+  const openProduct = useCallback(
+    (item: ShopProductCardData) => {
+      if (!stationId) return;
+      navigation.navigate('top-deals-detail', {
+        productId: item.id,
+        storeId: stationId,
+      });
+    },
+    [navigation, stationId],
+  );
+
+  const toggleListFavorite = useCallback((id: string) => {
+    setProductFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: {
+          flex: 1,
+          backgroundColor: '#ffffff',
+        },
+        bgLayer: {
+          ...StyleSheet.absoluteFillObject,
+          backgroundColor: '#ffffff',
+        },
+        hero: {
+          width: screenWidth,
+          height: u(layout.heroHeight),
+        },
+        heroOverlay: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: u(layout.heroOverlayHeight),
+        },
+        productsSheet: {
+          backgroundColor: '#ffffff',
+          borderTopLeftRadius: u(layout.productsSheetRadius),
+          borderTopRightRadius: u(layout.productsSheetRadius),
+          marginTop: u(layout.productsSheetMarginTop),
+          paddingBottom: insets.bottom + u(32),
+        },
+        filterRow: {
+          flexDirection: 'row',
+          flexWrap: 'nowrap',
+          paddingHorizontal: u(layout.contentPadX),
+          marginTop: u(layout.filterMarginTop),
+        },
+        gridWrap: {
+          paddingHorizontal: u(layout.gridPadX),
+          marginTop: u(layout.gridMarginTop),
+        },
+        gridRow: {
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          marginBottom: u(layout.rowGap),
+        },
+        listItem: {
+          alignItems: 'center',
+        },
+        loadingRoot: {
+          flex: 1,
+          backgroundColor: '#ffffff',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: u(24),
+        },
+        errorText: {
+          marginTop: u(16),
+          fontSize: u(16),
+          color: '#666666',
+          textAlign: 'center',
+        },
+        retryHint: {
+          marginTop: u(8),
+          fontSize: u(14),
+          color: '#fe5200',
+        },
+      }),
+    [insets.bottom, layout, screenWidth, u],
+  );
+
+  const renderGridRows = useCallback(
+    (items: ShopProductCardData[]) => {
+      if (!store) return null;
+
+      if (viewMode === 'list') {
+        return items.map((item) => {
+          const listItem = toShopDetailListCard(
+            { ...item, favorited: productFavorites[item.id] ?? item.favorited },
+            store.name,
+          );
+          return (
+            <View key={item.id} style={styles.listItem}>
+              <TrendingProductCard
+                u={u}
+                coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
+                {...listItem}
+                onToggleFavorite={() => toggleListFavorite(item.id)}
+                onPress={() => openProduct(item)}
+              />
+            </View>
+          );
+        });
+      }
+
+      return chunkProducts(items, 2).map((row, rowIndex) => (
+        <View key={`row-${rowIndex}`} style={styles.gridRow}>
+          {row.map((item) => (
+            <ShopProductCard
+              key={item.id}
+              sx={sx}
+              {...item}
+              onPress={() => openProduct(item)}
+            />
+          ))}
+          {row.length === 1 ? (
+            <View style={{ width: u(SHOP_PRODUCT_CARD_LAYOUT.width) }} />
+          ) : null}
+        </View>
+      ));
+    },
+    [
+      openProduct,
+      productFavorites,
+      store,
+      styles.gridRow,
+      styles.listItem,
+      sx,
+      toggleListFavorite,
+      u,
+      viewMode,
+    ],
+  );
+
+  if (loading && !store) {
+    return (
+      <View style={styles.loadingRoot}>
+        <StatusBar barStyle="dark-content" />
+        <SettingsBackButton u={u} onPress={handleBack} />
+        <ActivityIndicator size="large" color="#fe5200" style={{ marginTop: u(48) }} />
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      </View>
+    );
+  }
+
+  if (error && !store) {
+    return (
+      <View style={styles.loadingRoot}>
+        <StatusBar barStyle="dark-content" />
+        <SettingsBackButton u={u} onPress={handleBack} />
+        <Text style={[styles.errorText, { marginTop: u(48) }]}>{error}</Text>
+        <Text style={styles.retryHint} onPress={() => refresh()}>
+          Tap to retry
+        </Text>
+      </View>
+    );
+  }
+
+  if (!store) {
+    return null;
+  }
+
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+
+      <View style={styles.bgLayer} pointerEvents="none">
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingBottom: insets.bottom + u(16) }}
+      >
+        <View>
+          <Image
+            source={heroSource}
+            style={styles.hero}
+            resizeMode="cover"
+            accessibilityLabel={store.name}
+          />
+          <LinearGradient
+            colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
+            style={styles.heroOverlay}
+          />
+          <ShopDetailHeroHeader
+            u={u}
+            topInset={insets.top}
+            favorited={isFavorite}
+            onBack={handleBack}
+            onToggleFavorite={toggleFavorite}
+          />
+          <ShopDetailCarouselDots u={u} />
+        </View>
+
+        <ShopDetailStoreInfo u={u} store={store} onOpenHoursPress={openOpeningHours} />
+        <ShopDetailStatsRow
+          u={u}
+          store={store}
+          screenWidth={screenWidth}
+          onRatingPress={openRatingsReviews}
+        />
+        <ShopDetailActionRow
+          u={u}
+          onDirections={openRouteOverview}
+          onShare={handleShare}
+        />
+        <ShopDetailRewardsBanner u={u} onGetStarted={openCoffeeStreak} />
+
+        <View style={styles.productsSheet}>
+          <ShopDetailProductsHeader
+            u={u}
+            viewMode={viewMode}
+            onToggleViewMode={setViewMode}
+          />
+
+          <View
+            style={{
+              paddingHorizontal: u(layout.contentPadX),
+              marginTop: u(layout.searchMarginTop),
+            }}
+          >
+            <FyngoSearchBar
+              u={u}
+              width={layout.contentWidth}
+              marginBottom={layout.searchMarginBottom}
+              placeholder="search products..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {resolvedFilters.map((label) => (
+              <HomeFilterChip
+                key={label}
+                sx={sx}
+                label={label}
+                selected={label === activeFilter}
+                onPress={() => setActiveFilter(label)}
+              />
+            ))}
+          </ScrollView>
+
+          {loadingProducts ? (
+            <ActivityIndicator
+              color="#fe5200"
+              style={{ marginTop: u(32), marginBottom: u(40) }}
+            />
+          ) : visibleProducts.length === 0 ? (
+            <View
+              style={{
+                justifyContent: 'center',
+                alignItems: 'center',
+                paddingTop: u(32),
+                paddingBottom: u(40),
+                minHeight: u(250),
+              }}
+            >
+              <FyngoEmptyState
+                u={u}
+                query={searchQuery}
+                title="No Products Found"
+                description={
+                  searchQuery
+                    ? `No products matching "${searchQuery}"`
+                    : 'No products available in this category.'
+                }
+              />
+            </View>
+          ) : (
+            <>
+              <View style={styles.gridWrap}>{renderGridRows(beforeFlashSale)}</View>
+
+              {flashSaleImages.length > 0 ? (
+                <ShopDetailFlashSaleCarousel u={u} banners={flashSaleImages} />
+              ) : null}
+
+              {afterFlashSale.length > 0 ? (
+                <View style={styles.gridWrap}>{renderGridRows(afterFlashSale)}</View>
+              ) : null}
+            </>
+          )}
+        </View>
+      </ScrollView>
+
+      <OpeningHoursModal
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={openingHoursVisible}
+        onClose={closeOpeningHours}
+        schedule={openingHoursSchedule}
+        openStatus={
+          store.status === 'Open'
+            ? OPENING_HOURS_MODAL_COPY.openStatus
+            : store.status
+        }
+      />
+
+      <RouteOverviewModal
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={routeOverviewVisible}
+        onClose={closeRouteOverview}
+        onStartNavigation={handleStartNavigation}
+        timeValue={store.driveTime}
+        distanceValue={store.distance}
+        vehicleDuration={store.driveTime}
+        walkingDuration={store.driveTime}
+      />
+    </View>
+  );
+}

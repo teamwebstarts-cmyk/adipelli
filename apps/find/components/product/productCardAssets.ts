@@ -51,11 +51,13 @@ export const PRODUCT_CARD_SHADOW = {
 export type ProductCardData = {
   id: string;
   title: string;
+  category?: string;
   points: string;
   badge?: string;
   image?: ImageSourcePropType;
   favorited: boolean;
   storeId?: string;
   dealPrice?: number | null;
+  originalPrice?: number | null;
   dealDescription?: string;
 };

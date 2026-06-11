@@ -23,7 +23,9 @@ import { pushNotificationService } from "./services/pushNotification";
 import { setNetworkErrorHandler } from "./services/apiConfig";
 
 // Detail Screens moved to Stack for proper history/back behavior
-import StattionProfile from "./screens/StattionProfile";
+import StoreDetailScreen from "./screens/StoreDetail";
+import RouteNavigationScreen from "./screens/StoreDetail/RouteNavigation";
+import RatingsReviewsScreen from "./screens/StoreDetail/RatingsReviews";
 import FavoritesScreen from "./screens/Favorites";
 import SearchScreen from "./screens/SearchScreen";
 import TopDealsListScreen from "./screens/TopDealsList";
@@ -313,7 +315,9 @@ export default function App() {
             <Stack.Screen name="AppTabs" component={AppTabs} />
 
             {/* Detail Screens (Pushed on top of Tabs) */}
-            <Stack.Screen name="station-profile" component={StattionProfile} />
+            <Stack.Screen name="station-profile" component={StoreDetailScreen} />
+            <Stack.Screen name="route-navigation" component={RouteNavigationScreen} />
+            <Stack.Screen name="ratings-reviews" component={RatingsReviewsScreen} />
             <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} />
             <Stack.Screen name="ProductDetails" component={TopDealsDetailScreen} />
             <Stack.Screen name="product-details" component={TopDealsDetailScreen} />
@@ -332,7 +336,6 @@ export default function App() {
             <Stack.Screen name="scan-error" component={ScanErrorScreen} />
             <Stack.Screen name="scan-receipt" component={ScanReceiptScreen} />
 
-            <Stack.Screen name="Rewards" component={RewardsScreen} />
             <Stack.Screen name="rewards" component={RewardsScreen} />
             <Stack.Screen name="rewards-how-it-works" component={RewardsHowItWorksScreen} />
             <Stack.Screen name="rewards-locked-tier" component={RewardsLockedTierScreen} />

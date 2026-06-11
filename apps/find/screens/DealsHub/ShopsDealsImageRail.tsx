@@ -76,7 +76,7 @@ export function ShopsDealsImageRail({ items, onOpenStore }: ShopsDealsImageRailP
 
   const renderItem: ListRenderItem<IDealCard> = useCallback(
     ({ item }) => {
-      const raw = item.productImage || item.storeImage;
+      const raw = item.productImage;
       const uri = raw ? resolveImageUrl(raw) || raw : undefined;
       return (
         <TouchableOpacity

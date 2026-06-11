@@ -362,12 +362,13 @@ function StoreGasPricePanel({
     <View
       style={{
         width: u(CARD.gasPanelWidth, sx),
-        height: u(74, sx),
+        height: u(CARD.gasPanelHeight, sx),
         borderRadius: u(CARD.gasPanelRadius, sx),
         backgroundColor: CARD.gasPanelBg,
         marginRight: u(CARD.gasPanelMarginRight, sx),
         paddingHorizontal: u(CARD.gasPanelPadX, sx),
-        paddingVertical: u(7, sx),
+        paddingTop: u(7.5, sx),
+        paddingBottom: u(7.5, sx),
         justifyContent: 'space-between',
       }}
     >
@@ -597,8 +598,8 @@ export function HomeStoreCard({
             style={[
               styles.storeGasPanelCol,
               {
-                paddingTop: u(10.5, sx),
-                paddingBottom: u(10.5, sx),
+                paddingTop: u((CARD.height - CARD.gasPanelHeight) / 2, sx),
+                paddingBottom: u((CARD.height - CARD.gasPanelHeight) / 2, sx),
               },
             ]}
           >

@@ -114,55 +114,61 @@ export function ProductDetailBadges({
 
   return (
     <View style={[styles.badgesRow, { marginBottom: u(L.badgeRowMarginBottom) }]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.badgeGap) }}>
-        <View
-          style={[
-            styles.discountBadge,
-            {
-              width: u(L.badgeOffWidth),
-              height: u(L.badgeHeight),
-              borderRadius: u(L.badgeRadius),
-              paddingLeft: u(L.badgeIconPadLeft),
-              paddingRight: u(L.badgePadRight),
-              gap: u(L.badgeIconTextGap),
-            },
-          ]}
-        >
-          <BadgeOffIcon width={u(L.badgeIconSize)} height={u(L.badgeIconSize)} />
-          <Text
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.badgeGap), flexShrink: 1 }}>
+        {deal.discountBadge ? (
+          <View
             style={[
-              styles.badgeText,
+              styles.discountBadge,
               {
-                fontSize: u(L.badgeTextSize),
-                lineHeight: u(L.badgeTextLineHeight),
+                minWidth: u(L.badgeOffMinWidth),
+                height: u(L.badgeHeight),
+                borderRadius: u(L.badgeRadius),
+                paddingLeft: u(L.badgeIconPadLeft),
+                paddingRight: u(L.badgePadRight),
+                gap: u(L.badgeIconTextGap),
               },
             ]}
           >
-            {deal.discountBadge}
-          </Text>
-        </View>
-        <View
-          style={[
-            styles.spendBadge,
-            {
-              width: u(L.badgeSpendWidth),
-              height: u(L.badgeHeight),
-              borderRadius: u(L.badgeRadius),
-            },
-          ]}
-        >
-          <Text
+            <BadgeOffIcon width={u(L.badgeIconSize)} height={u(L.badgeIconSize)} />
+            <Text
+              style={[
+                styles.badgeText,
+                {
+                  fontSize: u(L.badgeTextSize),
+                  lineHeight: u(L.badgeTextLineHeight),
+                },
+              ]}
+            >
+              {deal.discountBadge}
+            </Text>
+          </View>
+        ) : null}
+        {deal.spendBadge ? (
+          <View
             style={[
-              styles.badgeText,
+              styles.spendBadge,
               {
-                fontSize: u(L.badgeTextSize),
-                lineHeight: u(L.badgeTextLineHeight),
+                minWidth: u(L.badgeSpendMinWidth),
+                height: u(L.badgeHeight),
+                borderRadius: u(L.badgeRadius),
+                paddingHorizontal: u(8),
               },
             ]}
           >
-            {deal.spendBadge}
-          </Text>
-        </View>
+            <Text
+              style={[
+                styles.badgeText,
+                {
+                  fontSize: u(L.badgeTextSize),
+                  lineHeight: u(L.badgeTextLineHeight),
+                },
+              ]}
+              numberOfLines={1}
+            >
+              {deal.spendBadge}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <Pressable
@@ -184,83 +190,93 @@ export function ProductDetailBadges({
 export function ProductDetailPointsProgress({
   u,
   deal,
-}: ScaleProps & { deal: ProductDetailData }) {
+  showProgressBar = true,
+}: ScaleProps & { deal: ProductDetailData; showProgressBar?: boolean }) {
   const L = PRODUCT_DETAIL_LAYOUT;
   const remaining = Math.max(deal.progressTarget - deal.progressCurrent, 0);
   const fillRatio = Math.min(
     deal.progressTarget > 0 ? deal.progressCurrent / deal.progressTarget : 0,
     1,
   );
+  const hasPoints = Number(deal.points) > 0;
+
+  if (!hasPoints && !showProgressBar) return null;
 
   return (
     <View style={{ marginBottom: u(L.progressSectionMarginBottom) }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(6) }}>
-        <Image
-          source={PRODUCT_DETAIL_IMAGES.goldCoin}
-          style={{ width: u(L.coinSize), height: u(L.coinSize) }}
-          resizeMode="contain"
-          accessibilityLabel="Points coin"
-        />
-        <Text
-          style={{
-            marginLeft: u(4),
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(L.pointsSize),
-            lineHeight: u(33),
-            color: '#000000',
-            textTransform: 'capitalize',
-          }}
-        >
-          {deal.points}
-        </Text>
-      </View>
+      {hasPoints ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(6) }}>
+          <Image
+            source={PRODUCT_DETAIL_IMAGES.goldCoin}
+            style={{ width: u(L.coinSize), height: u(L.coinSize) }}
+            resizeMode="contain"
+            accessibilityLabel="Points coin"
+          />
+          <Text
+            style={{
+              marginLeft: u(4),
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(L.pointsSize),
+              lineHeight: u(33),
+              color: '#000000',
+              textTransform: 'capitalize',
+            }}
+          >
+            {deal.points}
+          </Text>
+        </View>
+      ) : null}
 
-      <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          marginBottom: u(6),
-        }}
-      >
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(L.progressLabelSize),
-            color: L.progressLabelColor,
-          }}
-        >
-          ${deal.progressCurrent.toFixed(2)}
-        </Text>
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(L.progressLabelSize),
-            color: L.progressLabelColor,
-            textAlign: 'right',
-          }}
-        >
-          ${remaining.toFixed(2)} to go
-        </Text>
-      </View>
+      {showProgressBar && deal.progressTarget > 0 ? (
+        <>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: u(6),
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.medium,
+                fontSize: u(L.progressLabelSize),
+                color: L.progressLabelColor,
+              }}
+            >
+              ${deal.progressCurrent.toFixed(2)}
+            </Text>
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.medium,
+                fontSize: u(L.progressLabelSize),
+                color: L.progressLabelColor,
+                textAlign: 'right',
+              }}
+            >
+              ${remaining.toFixed(2)} to go
+            </Text>
+          </View>
 
-      <View
-        style={{
-          width: u(L.contentWidth),
-          height: u(L.progressBarHeight),
-          borderRadius: u(L.progressBarRadius),
-          backgroundColor: L.progressTrackColor,
-          overflow: 'hidden',
-        }}
-      >
-        <View
-          style={{
-            width: u(L.contentWidth * fillRatio),
-            height: '100%',
-            borderRadius: u(L.progressBarRadius),
-            backgroundColor: L.progressFillColor,
-          }}
-        />
-      </View>
+          <View
+            style={{
+              width: u(L.contentWidth),
+              height: u(L.progressBarHeight),
+              borderRadius: u(L.progressBarRadius),
+              backgroundColor: L.progressTrackColor,
+              overflow: 'hidden',
+            }}
+          >
+            <View
+              style={{
+                width: u(L.contentWidth * fillRatio),
+                height: '100%',
+                borderRadius: u(L.progressBarRadius),
+                backgroundColor: L.progressFillColor,
+              }}
+            />
+          </View>
+        </>
+      ) : null}
     </View>
   );
 }

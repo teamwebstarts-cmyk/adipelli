@@ -46,9 +46,9 @@ export function ProductCardCarousel({
         overflow: 'visible',
       }}
     >
-      {items.map((item) => (
+      {items.map((item, index) => (
         <ProductCard
-          key={item.id}
+          key={`${item.id}-${index}`}
           sx={sx}
           {...item}
           onPress={onItemPress ? () => onItemPress(item) : undefined}

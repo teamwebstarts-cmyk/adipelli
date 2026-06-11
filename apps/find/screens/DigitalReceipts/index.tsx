@@ -7,6 +7,8 @@ import {
   Modal,
   Pressable,
   Dimensions,
+  Alert,
+  StyleSheet,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import {
@@ -30,7 +32,19 @@ import { taskCustomerService, type RewardsWallet } from '../../services/task';
 import { session } from '../../services/sessionManager';
 import type { SavedReceiptItem } from '@/screens/Rewards/shared/rewardsSharedAssets';
 import { DigitalReceiptsFigma } from './DigitalReceiptsFigma';
-import { styles } from './styles';
+import Toast, { ToastType } from '../../components/Toast';
+import { FIGMA_FONT } from '@/theme/fonts';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { REWARDS_SHARED_LAYOUT } from '../Rewards/shared/rewardsSharedAssets';
+import {
+  ReceiptDetailsActions,
+  ReceiptDetailsLineItemCard,
+  ReceiptDetailsPaymentCard,
+  ReceiptDetailsSectionHeader,
+  ReceiptDetailsStoreCard,
+  ReceiptDetailsSuccessBlock,
+  ReceiptDetailsSummaryCard,
+} from './receiptDetailsFigmaUi';
 
 const RECEIPT_DETAIL_SHEET_HEIGHT = Math.round(Dimensions.get('window').height * 0.72);
 
@@ -65,12 +79,35 @@ const DigitalReceiptsScreen = () => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [accessMessage, setAccessMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({ visible: false, message: '', type: 'info' });
+
+  const showFeedback = useCallback((message: string, type: ToastType = 'error') => {
+    setToast({ visible: true, message, type });
+  }, []);
 
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detail, setDetail] = useState<CustomerReceiptDetail | null>(null);
   const hasLoadedRef = useRef(false);
+
+  const { u } = useFigmaScale(REWARDS_SHARED_LAYOUT.frameWidth);
+
+  const handleDownload = useCallback(() => {
+    Alert.alert('Download PDF', 'Receipt PDF download will be available soon.');
+  }, []);
+
+  const handleShare = useCallback(() => {
+    Alert.alert('Share Receipt', 'Receipt sharing will be available soon.');
+  }, []);
+
+  const handleReport = useCallback(() => {
+    Alert.alert('Report Issue', 'Receipt issue reporting will be available soon.');
+  }, []);
 
   const load = useCallback(async () => {
     const user = await session.getUser();
@@ -108,8 +145,8 @@ const DigitalReceiptsScreen = () => {
     try {
       await load();
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      if (msg) setAccessMessage(msg);
+      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Unable to load receipts. Please check your connection.';
+      showFeedback(msg, 'error');
       setTotalSpending(0);
       setReceipts([]);
       setWallet(null);
@@ -118,7 +155,7 @@ const DigitalReceiptsScreen = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [load]);
+  }, [load, showFeedback]);
 
   useFocusEffect(
     useCallback(() => {
@@ -178,20 +215,16 @@ const DigitalReceiptsScreen = () => {
           <View
             style={[
               styles.detailSheet,
-              { paddingBottom: Math.max(insets.bottom, 10), height: RECEIPT_DETAIL_SHEET_HEIGHT },
+              { paddingBottom: Math.max(insets.bottom, 10), height: Math.round(Dimensions.get('window').height * 0.85) },
             ]}
           >
             <View style={styles.detailHandleWrap}>
               <View style={styles.detailHandle} />
             </View>
             <View style={styles.detailHeadBar}>
-              <View style={styles.detailHeadIconCircle}>
-                <Receipt size={22} color="#FE5200" strokeWidth={2.1} />
-              </View>
               <View style={styles.detailHeadTextBlock}>
-                <Text style={styles.detailHeadKicker}>Receipt</Text>
-                <Text style={styles.detailHeadTitle} numberOfLines={2}>
-                  Details
+                <Text style={styles.detailHeadTitle} numberOfLines={1}>
+                  Receipt Details
                 </Text>
               </View>
               <Pressable onPress={closeDetail} style={styles.detailCloseBtn} accessibilityRole="button" accessibilityLabel="Close">
@@ -214,93 +247,227 @@ const DigitalReceiptsScreen = () => {
             ) : detail ? (
               <ScrollView
                 style={styles.detailScroll}
-                contentContainerStyle={styles.detailScrollContent}
+                contentContainerStyle={{ paddingHorizontal: u(16), paddingBottom: Math.max(insets.bottom, 16) + u(32) }}
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
                 nestedScrollEnabled
                 bounces
               >
-                <View style={styles.detailTotalCard}>
-                  <View style={styles.detailTotalCardAccent} />
-                  <View style={styles.detailTotalCardInner}>
-                    <Text style={styles.detailTotalKicker}>Total paid</Text>
-                    <Text style={styles.detailTotalAmount}>{formatCash(detail.totals.grandTotal)}</Text>
-                    <View style={styles.detailDatePill}>
-                      <Clock size={14} color="#64748B" strokeWidth={2.2} />
-                      <Text style={styles.detailDatePillText}>{formatReceiptDate(detail.createdAt)}</Text>
-                    </View>
-                  </View>
+                <ReceiptDetailsSuccessBlock
+                  u={u}
+                  title="Payment Successful!"
+                  subtitle={detail.notes || 'Your receipt scan is complete'}
+                />
+
+                <ReceiptDetailsPaymentCard
+                  u={u}
+                  amountPaid={formatCash(detail.totals.grandTotal)}
+                  paidAt={formatReceiptDate(detail.createdAt)}
+                  transactionId={detail._id.substring(Math.max(0, detail._id.length - 12)).toUpperCase()}
+                />
+
+                <ReceiptDetailsStoreCard
+                  u={u}
+                  storeName={detail.notes || 'Fyngo Merchant'}
+                  storeAddress="Brooklyn, NY"
+                  storeImage={undefined}
+                  storeRating="4.9"
+                  storeDistance="0.5 mi"
+                  storeCategory="Merchant"
+                />
+
+                <View style={{ marginTop: u(18) }}>
+                  <ReceiptDetailsSectionHeader
+                    u={u}
+                    title="Line Items"
+                    trailing={`${detail.items.length} ${detail.items.length === 1 ? 'Item' : 'Items'}`}
+                  />
                 </View>
 
-                {detail.notes ? (
-                  <View style={styles.detailNotesCallout}>
-                    <FileText size={16} color="#92400E" strokeWidth={2.1} />
-                    <Text style={styles.detailNotesCalloutText}>{detail.notes}</Text>
-                  </View>
-                ) : null}
-
-                <View style={styles.detailBreakdownCard}>
-                  <Text style={styles.detailBreakdownTitle}>Summary</Text>
-                  <View style={styles.detailBreakdownRow}>
-                    <Text style={styles.detailBreakdownLabel}>Subtotal</Text>
-                    <Text style={styles.detailBreakdownVal}>{formatCash(detail.totals.subTotal)}</Text>
-                  </View>
-                  <View style={styles.detailBreakdownDivider} />
-                  <View style={styles.detailBreakdownRow}>
-                    <Text style={styles.detailBreakdownLabel}>Tax</Text>
-                    <Text style={styles.detailBreakdownVal}>{formatCash(detail.totals.tax)}</Text>
-                  </View>
+                <View style={{ marginTop: u(12) }}>
+                  {detail.items.map((line, idx) => (
+                    <ReceiptDetailsLineItemCard
+                      key={`${line.name}-${idx}`}
+                      u={u}
+                      item={{
+                        id: idx.toString(),
+                        name: line.name || 'Item',
+                        quantity: line.qty,
+                        price: formatCash(line.totalPrice),
+                      }}
+                    />
+                  ))}
                 </View>
 
-                <View style={styles.detailLinesSectionHead}>
-                  <View style={styles.detailLinesSectionLeft}>
-                    <ListChecks size={16} color="#FE5200" strokeWidth={2.2} />
-                    <Text style={styles.detailLinesSectionTitle}>Line items</Text>
-                  </View>
-                  <View style={styles.detailLinesCountPill}>
-                    <Text style={styles.detailLinesCountText}>
-                      {detail.items.length} {detail.items.length === 1 ? 'item' : 'items'}
-                    </Text>
-                  </View>
+                <View style={{ marginTop: u(18) }}>
+                  <ReceiptDetailsSectionHeader
+                    u={u}
+                    title="Transaction Summary"
+                    trailing="2 Totals"
+                  />
                 </View>
 
-                <View style={styles.detailLinesCard}>
-                  {detail.items.length === 0 ? (
-                    <View style={styles.detailLinesEmpty}>
-                      <Sparkles size={22} color="#94A3B8" strokeWidth={1.8} />
-                      <Text style={styles.detailLinesEmptyText}>No line items for this receipt.</Text>
-                    </View>
-                  ) : (
-                    detail.items.map((line, i) => {
-                      const isLast = i === detail.items.length - 1;
-                      return (
-                        <View key={`${line.name}-${i}`} style={[styles.lineRowInner, !isLast && styles.lineRowInnerBorder]}>
-                          <View style={styles.lineMain}>
-                            <Text style={styles.lineName} numberOfLines={3}>
-                              {line.name || 'Item'}
-                            </Text>
-                            <View style={styles.lineMetaRow}>
-                              <View style={styles.lineQtyPill}>
-                                <Text style={styles.lineQtyPillText}>Qty {line.qty}</Text>
-                              </View>
-                              {line.qty > 1 ? (
-                                <Text style={styles.lineUnitHint}>{formatCash(line.unitPrice)} each</Text>
-                              ) : null}
-                            </View>
-                          </View>
-                          <Text style={styles.linePrice}>{formatCash(line.totalPrice)}</Text>
-                        </View>
-                      );
-                    })
-                  )}
+                <ReceiptDetailsSummaryCard
+                  u={u}
+                  summaryRows={[
+                    { label: 'Subtotal', value: formatCash(detail.totals.subTotal) },
+                    { label: 'Tax', value: formatCash(detail.totals.tax) },
+                  ]}
+                  totalPaid={formatCash(detail.totals.grandTotal)}
+                  cashbackMessage=""
+                />
+
+                <View style={{ marginTop: u(18) }}>
+                  <ReceiptDetailsSectionHeader u={u} title="Receipt Actions" />
                 </View>
+
+                <ReceiptDetailsActions
+                  u={u}
+                  onDownload={handleDownload}
+                  onShare={handleShare}
+                  onReport={handleReport}
+                />
               </ScrollView>
             ) : null}
           </View>
         </View>
       </Modal>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </View>
   );
 };
 
 export default DigitalReceiptsScreen;
+
+const styles = StyleSheet.create({
+  detailOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  detailBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(15, 23, 42, 0.52)',
+  },
+  detailSheet: {
+    backgroundColor: '#ECF4F0',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    width: '100%',
+    flexDirection: 'column',
+    flexShrink: 1,
+    overflow: 'hidden',
+    zIndex: 2,
+    elevation: 20,
+    shadowColor: '#064E3B',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+  },
+  detailHandleWrap: {
+    alignItems: 'center',
+    paddingTop: 10,
+    paddingBottom: 6,
+    backgroundColor: '#ECF4F0',
+  },
+  detailHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CBD5E1',
+  },
+  detailHeadBar: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minWidth: 0,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+  },
+  detailHeadTextBlock: {
+    flex: 1,
+    minWidth: 0,
+  },
+  detailHeadTitle: {
+    fontFamily: FIGMA_FONT.semibold,
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#0F172A',
+    letterSpacing: -0.4,
+    flex: 1,
+  },
+  detailCloseBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  detailLoading: {
+    flex: 1,
+    minHeight: 0,
+    paddingVertical: 40,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'transparent',
+    gap: 14,
+  },
+  detailLoadingText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  detailErrorCard: {
+    marginHorizontal: 16,
+    marginTop: 8,
+    marginBottom: 16,
+    padding: 18,
+    borderRadius: 16,
+    backgroundColor: '#FFFBEB',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    alignItems: 'center',
+  },
+  detailErrorIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  detailErrorTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#92400E',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  detailErrorText: {
+    fontSize: 14,
+    color: '#A16207',
+    fontWeight: '600',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  detailScroll: {
+    flex: 1,
+    minHeight: 120,
+    backgroundColor: 'transparent',
+  },
+});

@@ -187,13 +187,25 @@ export function useSearchScreenData(initialQuery = '') {
     [navigation],
   );
 
+  const parseMoneyParam = (value?: string) => {
+    if (!value) return undefined;
+    const n = Number(String(value).replace(/[^0-9.]/g, ''));
+    return Number.isFinite(n) ? n : undefined;
+  };
+
   const openProduct = useCallback(
-    (productId: string, title: string, storeId?: string, favorited?: boolean) => {
-      searchService.record({ term: title, type: 'product', targetId: productId });
+    (product: TrendingProductCardData) => {
+      searchService.record({ term: product.title, type: 'product', targetId: product.id });
       navigation.navigate('top-deals-detail', {
-        productId,
-        storeId,
-        favorited,
+        productId: product.id,
+        storeId: product.storeId,
+        productName: product.title,
+        category: product.description,
+        favorited: product.favorited,
+        dealPrice: parseMoneyParam(product.price),
+        originalPrice: parseMoneyParam(product.originalPrice),
+        badgeLabel: product.discountBadge,
+        rewardPoints: product.points,
       });
     },
     [navigation],

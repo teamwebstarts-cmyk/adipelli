@@ -3,6 +3,7 @@ import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PRODUCT_CARD_LAYOUT } from '@/components/product/productCardAssets';
+import { SHOP_PRODUCT_CARD_LAYOUT } from '@/components/product/shopProductCardAssets';
 import { PRODUCT_DETAIL_LAYOUT } from '@/components/product-detail/productDetailAssets';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
@@ -205,6 +206,54 @@ export function SearchScreenSkeleton() {
         <TrendingProductSkeleton u={u} />
       </View>
     </View>
+  );
+}
+
+function ShopProductCardSkeleton({ u }: { u: ScaleFn }) {
+  const layout = SHOP_PRODUCT_CARD_LAYOUT;
+  return (
+    <View
+      style={{
+        width: u(layout.width),
+        height: u(layout.height),
+        borderRadius: u(layout.radius),
+        borderWidth: layout.borderWidth,
+        borderColor: layout.borderColor,
+        backgroundColor: layout.background,
+        padding: u(layout.padding),
+      }}
+    >
+      <FyngoShimmerBone
+        width="100%"
+        height={u(layout.imageHeight)}
+        borderRadius={u(layout.imageRadius)}
+        style={{ marginBottom: u(8) }}
+      />
+      <FyngoShimmerBone width="55%" height={u(10)} borderRadius={u(4)} style={{ marginBottom: u(6) }} />
+      <FyngoShimmerBone width="80%" height={u(12)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+      <FyngoShimmerBone width="40%" height={u(14)} borderRadius={u(4)} />
+    </View>
+  );
+}
+
+/** Shop detail — 2-column product grid while inventory loads. */
+export function ShopDetailProductsSkeleton({ u, rows = 2 }: { u: ScaleFn; rows?: number }) {
+  return (
+    <>
+      {Array.from({ length: rows }, (_, rowIndex) => (
+        <View
+          key={`shop-skeleton-row-${rowIndex}`}
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: u(12),
+          }}
+        >
+          <ShopProductCardSkeleton u={u} />
+          <ShopProductCardSkeleton u={u} />
+        </View>
+      ))}
+    </>
   );
 }
 

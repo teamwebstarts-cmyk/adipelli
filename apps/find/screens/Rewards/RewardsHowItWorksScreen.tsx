@@ -32,7 +32,7 @@ const INFO_SECTIONS: InfoSection[] = [
   {
     id: 'tiers',
     icon: REWARDS_ICONS.tiersDoc,
-    title: 'Your Tires',
+    title: 'Your Tiers',
     subtitle: 'The Perfect Fit for Your Drive',
     label: 'BALANCE',
     accentLabel: true,

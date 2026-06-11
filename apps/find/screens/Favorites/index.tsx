@@ -34,10 +34,7 @@ import {
   type FavouritesTabId,
 } from './myFavouritesScreenAssets';
 import { FavoriteStoreCardRow, FavouritesTabSwitcher } from './myFavouritesFigmaUi';
-
-import { HOME_ASSETS } from '../Dashboard/figma/homeScreenAssets';
-
-const FALLBACK_STORE_IMAGE = HOME_ASSETS.storeRetailInline;
+import { resolveProductImageUri, resolveStoreImageUri } from '../Dashboard/homeDataMappers';
 
 function toImageSource(uri?: string | null): any {
   const resolved = uri ? resolveImageUrl(uri) : null;
@@ -83,7 +80,7 @@ function mapFavoriteStoreToCardData(station: any): any {
   const gasPrice = resolveGasPrice(station);
   const promo = station.promoLabel || (station.isStreakPartner ? 'Free Coffee' : 'Deals');
   const isOpen = station.status === 'active' || station.status === 'open' || station.status === 'Open';
-  const imageUri = station.photos?.[0] || station.imageUrl || station.image;
+  const imageUri = resolveStoreImageUri(station);
 
   return {
     id: station._id,
@@ -99,7 +96,7 @@ function mapFavoriteStoreToCardData(station: any): any {
   };
 }
 
-function toProductImage(uri?: string | null, index = 0): any {
+function toProductImage(uri?: string | null): any {
   const resolved = uri ? resolveImageUrl(uri) : null;
   if (resolved && (resolved.startsWith('http') || resolved.startsWith('file'))) {
     return { uri: resolved };
@@ -113,7 +110,11 @@ function formatMoney(value?: number | null): string | undefined {
 }
 
 function mapFavoriteProductToCardData(product: any, index: number): any {
-  const imageRaw = product.images?.[0] ?? product.image;
+  const imageRaw = resolveProductImageUri({
+    images: product.images,
+    image: product.image,
+    productImage: product.productImage,
+  });
   const dealPrice = product.dealPrice;
   const originalPrice = product.originalPrice ?? product.price;
   const savingsPercent = product.savingsPercent;
@@ -125,9 +126,9 @@ function mapFavoriteProductToCardData(product: any, index: number): any {
     title: [product.brand, product.name, product.sizeOrVariant].filter(Boolean).join(' ') || product.name,
     description: String(product.category || product.description || 'Product').slice(0, 48),
     storeName,
-    image: toProductImage(imageRaw, index),
+    image: toProductImage(imageRaw),
     discountBadge: savingsPercent ? `${Math.round(savingsPercent)}% off` : undefined,
-    price: formatMoney(dealPrice ?? product.price) ?? '—',
+    price: formatMoney(dealPrice ?? product.price),
     originalPrice:
       originalPrice != null && dealPrice != null && originalPrice > dealPrice
         ? formatMoney(originalPrice)
@@ -475,11 +476,11 @@ export default function FavoritesScreen() {
               />
             </View>
           ) : (
-            displayedStores.map((fav) => {
+            displayedStores.map((fav, index) => {
               const storeData = mapFavoriteStoreToCardData(fav.station);
               return (
                 <FavoriteStoreCardRow
-                  key={fav.station._id}
+                  key={`${fav.station._id}-${index}`}
                   u={u}
                   sx={sx}
                   store={storeData}
@@ -508,7 +509,7 @@ export default function FavoritesScreen() {
             const productData = mapFavoriteProductToCardData(product, index);
             return (
               <TrendingProductCard
-                key={product.productId || product._id || index}
+                key={`${product.productId || product._id || index}-${index}`}
                 u={u}
                 coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
                 {...productData}

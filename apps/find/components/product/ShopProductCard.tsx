@@ -25,6 +25,50 @@ export type ShopProductCardProps = ShopProductCardData & {
   style?: StyleProp<ViewStyle>;
 };
 
+function parseMoneyString(str?: string): number | null {
+  if (!str) return null;
+  const cleaned = str.replace(/[$,]/g, '').trim();
+  const val = parseFloat(cleaned);
+  return isNaN(val) ? null : val;
+}
+
+function formatPriceValue(priceStr?: string): string | undefined {
+  if (!priceStr) return undefined;
+  const num = parseMoneyString(priceStr);
+  if (num === null) return priceStr;
+
+  const prefixMatch = priceStr.match(/^[^0-9.]+/);
+  const prefix = prefixMatch ? prefixMatch[0].trim() : '$';
+
+  if (num < 1000) {
+    return priceStr;
+  }
+
+  try {
+    if (num < 10000) {
+      const formatted = new Intl.NumberFormat('en-US', {
+        maximumFractionDigits: 0,
+      }).format(num);
+      return `${prefix}${formatted}`;
+    }
+
+    const formatted = new Intl.NumberFormat('en-US', {
+      notation: 'compact',
+      compactDisplay: 'short',
+      maximumFractionDigits: 0,
+    }).format(num);
+    return `${prefix}${formatted}`;
+  } catch (e) {
+    if (num < 10000) {
+      return `${prefix}${Math.round(num).toLocaleString('en-US')}`;
+    }
+    if (num < 1000000) {
+      return `${prefix}${Math.round(num / 1000)}K`;
+    }
+    return `${prefix}${(num / 1000000).toFixed(1)}M`;
+  }
+}
+
 const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : {};
 
 export function ShopProductCard({
@@ -39,6 +83,9 @@ export function ShopProductCard({
   style,
 }: ShopProductCardProps) {
   const L = SHOP_PRODUCT_CARD_LAYOUT;
+
+  const formattedPrice = React.useMemo(() => formatPriceValue(price), [price]);
+  const formattedOriginalPrice = React.useMemo(() => formatPriceValue(originalPrice), [originalPrice]);
 
   const cWidth = u(L.width, sx);
   const cHeight = u(L.height, sx);
@@ -188,10 +235,12 @@ export function ShopProductCard({
                 lineHeight: u(L.priceLineHeight, sx),
               },
             ]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
           >
-            {price}
+            {formattedPrice}
           </Text>
-          {originalPrice ? (
+          {formattedOriginalPrice ? (
             <Text
               style={[
                 styles.originalPrice,
@@ -201,8 +250,10 @@ export function ShopProductCard({
                   marginLeft: u(L.priceToStrikeGap, sx),
                 },
               ]}
+              numberOfLines={1}
+              ellipsizeMode="tail"
             >
-              {originalPrice}
+              {formattedOriginalPrice}
             </Text>
           ) : null}
         </View>

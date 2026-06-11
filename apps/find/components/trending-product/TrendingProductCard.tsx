@@ -27,6 +27,86 @@ type Props = TrendingProductCardData & {
 
 const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : {};
 
+function toSentenceCase(str: string): string {
+  if (!str) return '';
+  const trimmed = str.trim();
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1).toLowerCase();
+}
+
+function parseMoneyString(str?: string): number | null {
+  if (!str) return null;
+  const cleaned = str.replace(/[$,]/g, '').trim();
+  const val = parseFloat(cleaned);
+  return isNaN(val) ? null : val;
+}
+
+function formatPriceValue(priceStr?: string): string | undefined {
+  if (!priceStr) return undefined;
+  const num = parseMoneyString(priceStr);
+  if (num === null) return priceStr;
+
+  const prefixMatch = priceStr.match(/^[^0-9.]+/);
+  const prefix = prefixMatch ? prefixMatch[0].trim() : '$';
+
+  if (num < 1000) {
+    return priceStr;
+  }
+
+  try {
+    if (num < 10000) {
+      const formatted = new Intl.NumberFormat('en-US', {
+        maximumFractionDigits: 0,
+      }).format(num);
+      return `${prefix}${formatted}`;
+    }
+
+    const formatted = new Intl.NumberFormat('en-US', {
+      notation: 'compact',
+      compactDisplay: 'short',
+      maximumFractionDigits: 0,
+    }).format(num);
+    return `${prefix}${formatted}`;
+  } catch (e) {
+    if (num < 10000) {
+      return `${prefix}${Math.round(num).toLocaleString('en-US')}`;
+    }
+    if (num < 1000000) {
+      return `${prefix}${Math.round(num / 1000)}K`;
+    }
+    return `${prefix}${(num / 1000000).toFixed(1)}M`;
+  }
+}
+
+function parsePointsString(str?: string): number | null {
+  if (!str) return null;
+  const cleaned = str.replace(/[,]/g, '').trim();
+  const val = parseFloat(cleaned);
+  return isNaN(val) ? null : val;
+}
+
+function formatPointsValue(pointsStr?: string): string | undefined {
+  if (!pointsStr) return undefined;
+  const num = parsePointsString(pointsStr);
+  if (num === null) return pointsStr;
+
+  if (num < 10000) {
+    return pointsStr;
+  }
+
+  try {
+    return new Intl.NumberFormat('en-US', {
+      notation: 'compact',
+      compactDisplay: 'short',
+      maximumFractionDigits: 1,
+    }).format(num);
+  } catch (e) {
+    if (num < 1000000) {
+      return `${(num / 1000).toFixed(1)}K`;
+    }
+    return `${(num / 1000000).toFixed(1)}M`;
+  }
+}
+
 export function TrendingProductCard({
   u,
   coinImage,
@@ -50,6 +130,10 @@ export function TrendingProductCard({
   const cWidth = u(L.width);
   const cHeight = u(L.height);
   const cRadius = u(L.radius);
+
+  const formattedPrice = React.useMemo(() => formatPriceValue(price), [price]);
+  const formattedOriginalPrice = React.useMemo(() => formatPriceValue(originalPrice), [originalPrice]);
+  const formattedPoints = React.useMemo(() => formatPointsValue(points), [points]);
 
   return (
     <Pressable
@@ -107,23 +191,23 @@ export function TrendingProductCard({
                   width: u(L.imageWidth),
                   height: u(L.imageHeight),
                   borderRadius: u(L.imageRadius),
-                  backgroundColor: '#F1F5F9',
+                  backgroundColor: '#FFF1E7',
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderWidth: 1,
-                  borderColor: '#E2E8F0',
+                  borderColor: '#FFE6D5',
                 }}
               >
                 <Text
                   style={{
                     fontFamily: FIGMA_FONT.semibold,
                     fontSize: u(28),
-                    color: '#94A3B8',
+                    color: '#FE5200',
                     textTransform: 'uppercase',
                     ...androidFont,
                   }}
                 >
-                  {title ? title.charAt(0) : ''}
+                  {title ? title.trim().charAt(0) : ''}
                 </Text>
               </View>
             )}
@@ -201,13 +285,12 @@ export function TrendingProductCard({
                   fontSize: u(L.titleSize),
                   lineHeight: u(L.titleLineHeight),
                   color: L.titleColor,
-                  textTransform: 'capitalize',
                   ...androidFont,
                 }}
                 numberOfLines={1}
                 ellipsizeMode="clip"
               >
-                {title}
+                {toSentenceCase(title)}
               </Text>
             ) : null}
             <Text
@@ -235,18 +318,22 @@ export function TrendingProductCard({
             ]}
           >
             <View style={styles.priceRow}>
-              <Text
-                style={{
-                  fontFamily: FIGMA_FONT.semibold,
-                  fontSize: u(L.priceSize),
-                  lineHeight: u(L.priceLineHeight),
-                  color: '#000000',
-                  ...androidFont,
-                }}
-              >
-                {price}
-              </Text>
-              {originalPrice ? (
+              {formattedPrice ? (
+                <Text
+                  style={{
+                    fontFamily: FIGMA_FONT.semibold,
+                    fontSize: u(L.priceSize),
+                    lineHeight: u(L.priceLineHeight),
+                    color: '#000000',
+                    ...androidFont,
+                  }}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {formattedPrice}
+                </Text>
+              ) : null}
+              {formattedOriginalPrice ? (
                 <Text
                   style={{
                     marginLeft: u(L.strikeGap),
@@ -257,16 +344,18 @@ export function TrendingProductCard({
                     textDecorationLine: 'line-through',
                     ...androidFont,
                   }}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
                 >
-                  {originalPrice}
+                  {formattedOriginalPrice}
                 </Text>
               ) : null}
             </View>
-            {points ? (
-              <View style={styles.pointsRow}>
+            {formattedPoints ? (
+              <View style={[styles.pointsRow, { left: u(120) }]}>
                 <Image
                   source={coinImage}
-                  style={{ width: u(L.pointsCoinWidth), height: u(L.pointsCoinHeight) }}
+                  style={{ width: u(15.27), height: u(16) }}
                   resizeMode="contain"
                 />
                 <Text
@@ -274,12 +363,14 @@ export function TrendingProductCard({
                     marginLeft: u(L.pointsCoinTextGap),
                     fontFamily: FIGMA_FONT.medium,
                     fontSize: u(L.pointsSize),
-                    lineHeight: u(L.pointsLineHeight),
+                    lineHeight: u(L.pointsSize),
                     color: '#000000',
                     ...androidFont,
                   }}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
                 >
-                  {points}
+                  {formattedPoints}
                 </Text>
               </View>
             ) : null}
@@ -334,8 +425,8 @@ const styles = StyleSheet.create({
   bottomRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     width: '100%',
+    position: 'relative',
     zIndex: 2,
   },
   priceRow: {
@@ -345,9 +436,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   pointsRow: {
+    position: 'absolute',
     flexDirection: 'row',
     alignItems: 'center',
-    flexShrink: 0,
-    marginLeft: 8,
+    top: 0,
+    bottom: 0,
   },
 });

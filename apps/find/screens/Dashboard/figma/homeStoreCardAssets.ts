@@ -67,7 +67,7 @@ export const HOME_STORE_CARD_LAYOUT = {
   imageTop: 12.5,
   imageBottom: 12.5,
   /** Vertical gap between name / badges / meta inside image band */
-  contentRowGap: 7,
+  contentRowGap: 4.5,
   /** Figma 881:2777 — normal retail store card */
   nameTop: 13.5,
   nameToBadgesGap: 5.63,

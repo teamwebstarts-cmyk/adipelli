@@ -1588,8 +1588,12 @@ const StationProfile: React.FC = () => {
         onPress={() => (navigation as any).navigate("top-deals-detail", {
           productId: item.id,
           storeId: stationId,
+          productName: item.name,
+          category: item.category,
           dealPrice: item.dealPrice ?? null,
+          originalPrice: item.price ?? null,
           dealDescription: item.dealDescription ?? item.productDescription ?? "",
+          productDescription: item.productDescription ?? "",
           badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
         })}
         activeOpacity={0.8}
@@ -1669,8 +1673,12 @@ const StationProfile: React.FC = () => {
           onPress={() => (navigation as any).navigate("top-deals-detail", {
             productId: item.id,
             storeId: stationId,
+            productName: item.name,
+            category: item.category,
             dealPrice: item.dealPrice ?? null,
+            originalPrice: item.price ?? null,
             dealDescription: item.dealDescription ?? item.productDescription ?? "",
+            productDescription: item.productDescription ?? "",
             badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
           })}
           activeOpacity={0.8}

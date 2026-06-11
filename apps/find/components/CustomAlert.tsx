@@ -83,31 +83,31 @@ const CustomAlert: React.FC<CustomAlertProps> = ({
             case 'success':
                 return {
                     name: 'checkmark-circle',
-                    colors: ['#34D399', '#10B981'],
+                    colors: ['#34D399', '#10B981'] as const,
                     iconColor: '#FFFFFF'
                 };
             case 'error':
                 return {
                     name: 'alert-circle',
-                    colors: ['#F87171', '#EF4444'],
+                    colors: ['#F87171', '#EF4444'] as const,
                     iconColor: '#FFFFFF'
                 };
             case 'warning':
                 return {
                     name: 'warning',
-                    colors: ['#FBBF24', '#F59E0B'],
+                    colors: ['#FBBF24', '#F59E0B'] as const,
                     iconColor: '#FFFFFF'
                 };
             case 'confirm':
                 return {
                     name: 'help',
-                    colors: ['#15803d', '#166534'],
+                    colors: ['#15803d', '#166534'] as const,
                     iconColor: '#FFFFFF'
                 };
             default:
                 return {
                     name: 'information',
-                    colors: ['#60A5FA', '#3B82F6'],
+                    colors: ['#60A5FA', '#3B82F6'] as const,
                     iconColor: '#FFFFFF'
                 };
         }

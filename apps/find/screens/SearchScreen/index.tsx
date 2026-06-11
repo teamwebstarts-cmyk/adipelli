@@ -153,7 +153,7 @@ export default function SearchScreen() {
                     <SearchSectionTitle u={u} light={storesCopy.light} bold={storesCopy.bold} />
                     {storeCards.map((store, index) => (
                       <HomeStoreCard
-                        key={store.id}
+                        key={`${store.id}-${index}`}
                         sx={sx}
                         {...store}
                         onPress={() => openStation(store.id, store.name)}
@@ -166,14 +166,14 @@ export default function SearchScreen() {
                 {trendingCards.length > 0 ? (
                   <View style={styles.sectionBlock}>
                     <SearchSectionTitle u={u} light={productsCopy.light} bold={productsCopy.bold} />
-                    {trendingCards.map((product) => (
+                    {trendingCards.map((product, index) => (
                       <TrendingProductCard
-                        key={product.id}
+                        key={`${product.id}-${index}`}
                         u={u}
                         coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
                         {...product}
                         onToggleFavorite={() => toggleFavorite(product.id)}
-                        onPress={() => openProduct(product.id, product.title, product.storeId, product.favorited)}
+                        onPress={() => openProduct(product)}
                       />
                     ))}
                   </View>

@@ -15,6 +15,7 @@ import {
   type TierModalContent,
 } from './shared/rewardsTierModalFigmaUi';
 import { UNLOCK_GOLD_MONTH_USD, UNLOCK_SILVER_MONTH_USD } from './rewardsDataMappers';
+import { REWARDS_SHARED_LAYOUT } from './shared/rewardsSharedAssets';
 
 function buildTierContent(tier: 'silver' | 'gold', wallet: RewardsWallet | null): TierModalContent {
   const spend = wallet?.monthSpend ?? 0;
@@ -42,7 +43,7 @@ type LockedTierNavigation = NativeStackNavigationProp<{
 export default function RewardsLockedTierScreen() {
   const navigation = useNavigation<LockedTierNavigation>();
   const route = useRoute();
-  const { u, screenWidth } = useFigmaScale();
+  const { u, screenWidth } = useFigmaScale(REWARDS_SHARED_LAYOUT.frameWidth);
   const insets = useSafeAreaInsets();
   const raw = (route.params as { tier?: string } | undefined)?.tier;
   const tier: 'silver' | 'gold' = raw === 'gold' ? 'gold' : 'silver';

@@ -20,7 +20,7 @@ import { resolveImageUrl } from '../../services/utils';
 import { formatDuration } from '../../utils/formatters';
 
 import { computeOpenNow } from './dashboardHelpers';
-import { mapCategoryToHomeChip, mapDealToProductCard, mapStationToHomeStoreCard } from './homeDataMappers';
+import { mapCategoryToHomeChip, mapDealToProductCard, mapStationToHomeStoreCard, resolveStoreImageUri } from './homeDataMappers';
 
 type AdBanner = {
   id: string;
@@ -60,7 +60,7 @@ function mapStoreToStation(s: any): StationSuggestion {
     address: s.location?.address || s.address,
     category: s.category,
     categories: s.categories || [],
-    image: Array.isArray(s.photos) && s.photos.length > 0 ? s.photos[0] : s.imageUrl || s.image,
+    image: resolveStoreImageUri(s),
     gasStationPrice: gasPrice,
     effectiveGasStationPrices: effectivePrices,
     isStreakPartner: !!s.isStreakPartner,
@@ -228,9 +228,14 @@ export function useDashboardData() {
       setTopDeals(
         (feed.topDeals || [])
           .map((deal, index) => mapDealToProductCard(deal, index))
-          .filter((deal): deal is ProductCardData => deal != null),
+          .filter((deal): deal is ProductCardData => deal != null)
+          .filter((deal, index, arr) => arr.findIndex((d) => d.id === deal.id) === index),
       );
-      setStations((feed.stores || []).map(mapStoreToStation));
+      setStations(
+        (feed.stores || [])
+          .map(mapStoreToStation)
+          .filter((station, index, arr) => arr.findIndex((s) => s.id === station.id) === index),
+      );
 
       if (coordinates) {
         try {

@@ -26,10 +26,10 @@ export const PRODUCT_DETAIL_LAYOUT = {
   headerTop: 39,
   headerSide: 21.21,
   bodyTopPad: 21.63,
-  /** Figma 507:3120 — 25% OFF pill */
+  /** Figma 507:3120 — discount pill (hug content, not fixed width) */
   badgeHeight: 22,
-  badgeOffWidth: 78,
-  badgeSpendWidth: 64.313,
+  badgeOffMinWidth: 78,
+  badgeSpendMinWidth: 64.313,
   badgeRadius: 200,
   badgeBorderWidth: 1,
   badgeIconSize: 11,
@@ -115,8 +115,8 @@ export type ProductDetailData = {
   points: string;
   discountBadge: string;
   spendBadge: string;
-  image: ImageSourcePropType;
-  heroImage: ImageSourcePropType;
+  image: ImageSourcePropType | undefined;
+  heroImage: ImageSourcePropType | undefined;
   favorited: boolean;
   progressCurrent: number;
   progressTarget: number;
@@ -137,8 +137,8 @@ export const DEFAULT_PRODUCT_DETAIL: ProductDetailData = {
   points: '5000',
   discountBadge: '25% OFF',
   spendBadge: 'Spend $5',
-  image: HOME_ASSETS.dealYogurt,
-  heroImage: PRODUCT_DETAIL_IMAGES.hero,
+  image: undefined,
+  heroImage: undefined,
   favorited: false,
   progressCurrent: 500,
   progressTarget: 5000,

@@ -38,6 +38,8 @@ import {
   taskProgressValues,
 } from './rewardsDataMappers';
 
+import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+
 export type RewardsFigmaMainProps = {
   wallet: RewardsWallet | null;
   tasks: TaskWithProgress[];
@@ -50,6 +52,7 @@ export type RewardsFigmaMainProps = {
   onSavedReceipts: () => void;
   onTaskPress: (task: TaskWithProgress) => void;
   onTierPress: (tier: RewardTier) => void;
+  onBack?: () => void;
 };
 
 function mapTasksToRows(tasks: TaskWithProgress[]): RewardsTaskRowData[] {
@@ -80,6 +83,7 @@ export function RewardsFigmaMain({
   onSavedReceipts,
   onTaskPress,
   onTierPress,
+  onBack,
 }: RewardsFigmaMainProps) {
   const { u, screenWidth } = useFigmaScale(REWARDS_SHARED_LAYOUT.frameWidth);
   const insets = useSafeAreaInsets();
@@ -198,7 +202,11 @@ export function RewardsFigmaMain({
       <View style={styles.content}>
         <View style={styles.headerBlock}>
           <View style={styles.headerTopRow}>
-            <View style={styles.headerLeftSpacer} />
+            {onBack ? (
+              <SettingsBackButton u={u} onPress={onBack} />
+            ) : (
+              <View style={styles.headerLeftSpacer} />
+            )}
             <View style={styles.headerRightRow}>
               <RewardsCoinBadge u={u} amount={coinBalance} />
               <RewardsHelpButton u={u} onPress={onHelp} />

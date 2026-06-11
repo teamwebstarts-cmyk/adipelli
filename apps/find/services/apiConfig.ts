@@ -163,6 +163,11 @@ function shouldSuppressGlobalApiToast(error: AxiosError): boolean {
 
   if (status === 401 && isSessionDelete) return true;
 
+  // Optional product lookups — missing product must not toast or clear session
+  if (method === "get" && (url.startsWith("products/") || url.startsWith("products?"))) {
+    if (status === 404 || status === 401) return true;
+  }
+
   if (status === 403) {
     const msg =
       getApiErrorUserMessage(error).toLowerCase();
@@ -315,7 +320,7 @@ export function makeApi(
               (error.config?.url || "").includes("/session") &&
               (error.config?.method || "").toLowerCase() === "delete";
 
-            if (!isSessionDelete) {
+            if (!isSessionDelete && !suppress) {
               console.warn("[API Response] Session expired. Navigate to login.");
               try {
                 const { session } = await import("./sessionManager");

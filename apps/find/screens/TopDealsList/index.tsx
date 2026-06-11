@@ -55,7 +55,10 @@ export default function TopDealsListScreen() {
       navigation.navigate('top-deals-detail', {
         productId: item.id,
         storeId: item.storeId,
+        productName: item.title,
+        category: item.category,
         dealPrice: item.dealPrice,
+        originalPrice: item.originalPrice,
         dealDescription: item.dealDescription,
         badgeLabel: item.badge,
         rewardPoints: item.points,

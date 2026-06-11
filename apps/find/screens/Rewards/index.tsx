@@ -11,6 +11,7 @@ import { session, taskCustomerService, type RewardsWallet } from '../../services
 import type { TaskWithProgress } from '../../services/task';
 import { REWARDS_SHARED_LAYOUT, type RewardTier } from './shared/rewardsSharedAssets';
 import { RewardsFigmaMain } from './RewardsFigmaMain';
+import Toast, { ToastType } from '../../components/Toast';
 import {
   RewardsTaskDetailSheet,
   type RewardsTaskModalData,
@@ -53,7 +54,16 @@ const RewardsScreen = () => {
   const [selectedTask, setSelectedTask] = useState<TaskWithProgress | null>(null);
   const [taskDetailOpen, setTaskDetailOpen] = useState(false);
   const [accessMessage, setAccessMessage] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({ visible: false, message: '', type: 'info' });
   const hasLoadedRef = useRef(false);
+
+  const showFeedback = useCallback((message: string, type: ToastType = 'error') => {
+    setToast({ visible: true, message, type });
+  }, []);
 
   const loadWalletAndTasks = useCallback(async () => {
     const user = await session.getUser();
@@ -91,10 +101,8 @@ const RewardsScreen = () => {
     try {
       await loadWalletAndTasks();
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
-      if (msg) {
-        setAccessMessage(msg);
-      }
+      const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Unable to load rewards. Please check your connection.';
+      showFeedback(msg, 'error');
       setWallet(null);
       setTasks([]);
     } finally {
@@ -102,7 +110,7 @@ const RewardsScreen = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [loadWalletAndTasks]);
+  }, [loadWalletAndTasks, showFeedback]);
 
   useFocusEffect(
     useCallback(() => {
@@ -118,6 +126,14 @@ const RewardsScreen = () => {
 
   const openRewardsInfo = useCallback(() => {
     navigation.navigate('rewards-how-it-works');
+  }, [navigation]);
+
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    navigation.getParent()?.navigate('HomeTab' as never);
   }, [navigation]);
 
   const openTaskDetail = useCallback((task: TaskWithProgress) => {
@@ -183,6 +199,7 @@ const RewardsScreen = () => {
         onSavedReceipts={() => navigation.navigate('digital-receipts')}
         onTaskPress={openTaskDetail}
         onTierPress={onTierPress}
+        onBack={handleBack}
       />
 
       <RewardsTaskDetailSheet
@@ -195,6 +212,13 @@ const RewardsScreen = () => {
           closeTaskDetail();
           navigation.navigate('rewards-receipt-scan', { rewardsTier: activeTier });
         }}
+      />
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
       />
     </View>
   );

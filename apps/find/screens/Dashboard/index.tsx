@@ -520,7 +520,10 @@ export default function CustomerHomeScreen() {
                 navigation.navigate('top-deals-detail', {
                   productId: deal.id,
                   storeId: deal.storeId,
+                  productName: deal.title,
+                  category: deal.category,
                   dealPrice: deal.dealPrice,
+                  originalPrice: deal.originalPrice,
                   dealDescription: deal.dealDescription,
                   badgeLabel: deal.badge,
                   rewardPoints: deal.points,
@@ -562,9 +565,9 @@ export default function CustomerHomeScreen() {
               <ActivityIndicator size="small" color="#fe5200" />
             </View>
           ) : (
-            storeCards.map((store) => (
+            storeCards.map((store, index) => (
               <HomeStoreCard
-                key={store.id}
+                key={`${store.id}-${index}`}
                 sx={sx}
                 onPress={() => navigation.navigate('station-profile', { stationId: store.id })}
                 {...store}

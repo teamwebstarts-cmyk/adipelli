@@ -512,10 +512,9 @@ export default function StoreDetailScreen() {
           </ScrollView>
 
           {loadingProducts ? (
-            <ActivityIndicator
-              color="#fe5200"
-              style={{ marginTop: u(32), marginBottom: u(40) }}
-            />
+            <View style={styles.gridWrap}>
+              <ShopDetailProductsSkeleton u={u} rows={3} />
+            </View>
           ) : visibleProducts.length === 0 ? (
             <View
               style={{
@@ -541,7 +540,7 @@ export default function StoreDetailScreen() {
             <>
               <View style={styles.gridWrap}>{renderGridRows(beforeFlashSale)}</View>
 
-              {flashSaleImages.length > 0 ? (
+              {showFlashSaleCarousel ? (
                 <ShopDetailFlashSaleCarousel u={u} banners={flashSaleImages} />
               ) : null}
 
@@ -576,10 +575,11 @@ export default function StoreDetailScreen() {
         visible={routeOverviewVisible}
         onClose={closeRouteOverview}
         onStartNavigation={handleStartNavigation}
-        timeValue={store.driveTime}
-        distanceValue={store.distance}
-        vehicleDuration={store.driveTime}
-        walkingDuration={store.driveTime}
+        loading={routeQuotesLoading}
+        timeValue={routeTimeValue ?? store.driveTime}
+        distanceValue={routeDistanceValue ?? store.distance}
+        vehicleDuration={routeVehicleDuration ?? store.driveTime}
+        walkingDuration={routeWalkingDuration ?? '—'}
       />
     </View>
   );

@@ -65,7 +65,6 @@ function RewardsEmptyReceiptsIcon({ u }: { u: (n: number) => number }) {
 }
 
 export type DigitalReceiptsFigmaProps = {
-  totalSpending: number;
   receipts: SavedReceiptItem[];
   wallet: RewardsWallet | null;
   loading: boolean;

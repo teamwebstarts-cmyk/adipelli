@@ -44,7 +44,6 @@ type DigitalReceiptsNavigation = NativeStackNavigationProp<{
 const DigitalReceiptsScreen = () => {
   const navigation = useNavigation<DigitalReceiptsNavigation>();
   const [wallet, setWallet] = useState<RewardsWallet | null>(null);
-  const [totalSpending, setTotalSpending] = useState(0);
   const [receipts, setReceipts] = useState<DigitalReceiptListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);

@@ -617,7 +617,6 @@ export function HomeStoreCard({
           <StoreMetaRow
             sx={sx}
             rating={rating}
-            reviewLabel={reviewLabel}
             distance={distance}
             onRatingPress={onRatingPress}
           />

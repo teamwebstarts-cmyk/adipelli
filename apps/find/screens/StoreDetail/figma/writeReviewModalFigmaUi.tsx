@@ -112,6 +112,12 @@ export function WriteReviewModal({
 
   const handleSubmit = useCallback(() => {
     if (submitting) return;
+    if (!rating) {
+      return;
+    }
+    if (!reviewText.trim()) {
+      return;
+    }
     onSubmit?.({ rating, review: reviewText.trim() });
   }, [onSubmit, rating, reviewText, submitting]);
 
@@ -258,17 +264,24 @@ export function WriteReviewModal({
                   <View style={{ alignSelf: 'center', marginTop: u(L.buttonMarginTop) }}>
                     <Pressable
                       onPress={handleSubmit}
-                      disabled={submitting}
+                      disabled={submitting || !rating || !reviewText.trim()}
                       accessibilityRole="button"
                       accessibilityLabel={copy.submitLabel}
-                      accessibilityState={{ disabled: submitting }}
+                      accessibilityState={{
+                        disabled: submitting || !rating || !reviewText.trim(),
+                      }}
                       style={({ pressed }) => [
                         styles.submitButton,
                         {
                           width: u(L.buttonWidth),
                           height: u(L.buttonHeight),
                           borderRadius: u(L.buttonRadius),
-                          opacity: submitting ? 0.6 : pressed ? 0.92 : 1,
+                          opacity:
+                            submitting || !rating || !reviewText.trim()
+                              ? 0.5
+                              : pressed
+                                ? 0.92
+                                : 1,
                         },
                       ]}
                     >

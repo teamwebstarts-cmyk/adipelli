@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   ScrollView,
   StatusBar,
@@ -12,16 +11,16 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
-import { reviewService } from '@/services';
+import { reviewService, session } from '@/services';
 
 import {
-  RATINGS_REVIEWS_IMAGES,
   RATINGS_REVIEWS_LAYOUT,
   computeRatingDistribution,
   type ReviewItem,
@@ -31,8 +30,10 @@ import {
   RatingsReviewCard,
   RatingsWriteReviewButton,
 } from '../figma/ratingsReviewsFigmaUi';
+import { RatingsReviewsSkeleton } from '../figma/ratingsReviewsSkeleton';
 import { WriteReviewModal } from '../figma/writeReviewModalFigmaUi';
 import { mapReviewResponse, type StoreDetailReview } from '../storeDetailMappers';
+import { emitStoreReviewUpdated } from '../storeReviewEvents';
 
 type NavProp = NativeStackNavigationProp<Record<string, object | undefined>>;
 
@@ -41,12 +42,6 @@ type RouteParams = {
   storeName?: string;
   category?: string;
 };
-
-const DEFAULT_AVATARS = [
-  RATINGS_REVIEWS_IMAGES.avatarCourtney,
-  RATINGS_REVIEWS_IMAGES.avatarCameron,
-  RATINGS_REVIEWS_IMAGES.avatarJane,
-] as const;
 
 function formatTimeAgo(dateStr?: string): string {
   if (!dateStr) return '';
@@ -62,15 +57,32 @@ function formatTimeAgo(dateStr?: string): string {
   return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
-function mapToReviewItem(review: StoreDetailReview, index: number): ReviewItem {
+function mapToReviewItem(
+  review: StoreDetailReview,
+  currentUserId: string | null,
+): ReviewItem {
   return {
     id: review.id,
     name: review.name,
-    avatar: DEFAULT_AVATARS[index % DEFAULT_AVATARS.length],
+    initials: review.initials,
     rating: review.rating,
     timeAgo: formatTimeAgo(review.date),
     body: review.comment,
+    isOwnReview: Boolean(currentUserId && review.userId === currentUserId),
   };
+}
+
+async function publishReviewUpdate(stationId: string): Promise<void> {
+  try {
+    const stats = await reviewService.getStats(stationId);
+    emitStoreReviewUpdated({
+      storeId: stationId,
+      averageRating: stats.averageRating,
+      totalReviews: stats.totalReviews,
+    });
+  } catch {
+    emitStoreReviewUpdated({ storeId: stationId });
+  }
 }
 
 export default function RatingsReviewsScreen() {
@@ -94,11 +106,24 @@ export default function RatingsReviewsScreen() {
   const [initialReviewRating, setInitialReviewRating] = useState(0);
   const [initialReviewText, setInitialReviewText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   const distributionRows = useMemo(
     () => computeRatingDistribution(rawRatings.map((rating) => ({ rating }))),
     [rawRatings],
   );
+
+  useEffect(() => {
+    let mounted = true;
+    session.getUser().then((user) => {
+      if (mounted) {
+        setCurrentUserId(user?._id ? String(user._id) : null);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const loadReviews = useCallback(async () => {
     if (!stationId) {
@@ -110,7 +135,10 @@ export default function RatingsReviewsScreen() {
     try {
       const response = await reviewService.getByStore(stationId, { page: 1, limit: 50 });
       const mapped = mapReviewResponse(response.reviews ?? []);
-      setReviews(mapped.map(mapToReviewItem));
+      const user = await session.getUser();
+      const userId = user?._id ? String(user._id) : null;
+      setCurrentUserId(userId);
+      setReviews(mapped.map((review) => mapToReviewItem(review, userId)));
       setRawRatings(mapped.map((review) => review.rating));
 
       const total = response.pagination?.total ?? mapped.length;
@@ -139,29 +167,44 @@ export default function RatingsReviewsScreen() {
     }
   }, [navigation]);
 
-  const handleWriteReview = useCallback(async () => {
-    if (!stationId) {
-      Alert.alert('Error', 'Store ID is missing.');
-      return;
-    }
-
-    setInitialReviewRating(0);
-    setInitialReviewText('');
-    setExistingReviewId(null);
-
-    try {
-      const existing = await reviewService.getByUserAndStore(stationId);
-      if (existing) {
-        setExistingReviewId(String(existing._id));
-        setInitialReviewRating(existing.rating ?? 0);
-        setInitialReviewText(existing.comment ?? '');
+  const openWriteReviewModal = useCallback(
+    async (prefill?: { reviewId: string; rating: number; text: string }) => {
+      if (!stationId) {
+        Alert.alert('Error', 'Store ID is missing.');
+        return;
       }
-    } catch {
-      setExistingReviewId(null);
-    }
 
-    setWriteReviewVisible(true);
-  }, [stationId]);
+      if (prefill) {
+        setExistingReviewId(prefill.reviewId);
+        setInitialReviewRating(prefill.rating);
+        setInitialReviewText(prefill.text);
+        setWriteReviewVisible(true);
+        return;
+      }
+
+      setInitialReviewRating(0);
+      setInitialReviewText('');
+      setExistingReviewId(null);
+
+      try {
+        const existing = await reviewService.getByUserAndStore(stationId);
+        if (existing) {
+          setExistingReviewId(String(existing._id));
+          setInitialReviewRating(existing.rating ?? 0);
+          setInitialReviewText(existing.comment ?? '');
+        }
+      } catch {
+        setExistingReviewId(null);
+      }
+
+      setWriteReviewVisible(true);
+    },
+    [stationId],
+  );
+
+  const handleWriteReview = useCallback(() => {
+    openWriteReviewModal();
+  }, [openWriteReviewModal]);
 
   const handleCloseWriteReview = useCallback(() => {
     setWriteReviewVisible(false);
@@ -177,6 +220,13 @@ export default function RatingsReviewsScreen() {
         Alert.alert('Rating Required', 'Please select a rating before submitting.');
         return;
       }
+      if (!payload.review.trim()) {
+        Alert.alert(
+          'Review Required',
+          'Please write a short description with your rating.',
+        );
+        return;
+      }
 
       setSubmitting(true);
       try {
@@ -188,6 +238,7 @@ export default function RatingsReviewsScreen() {
         setWriteReviewVisible(false);
         setExistingReviewId(null);
         await loadReviews();
+        await publishReviewUpdate(stationId);
       } catch (submitErr: unknown) {
         const message =
           (submitErr as { response?: { data?: { message?: string } }; message?: string })
@@ -200,6 +251,67 @@ export default function RatingsReviewsScreen() {
       }
     },
     [existingReviewId, loadReviews, stationId],
+  );
+
+  const handleDeleteReview = useCallback(
+    async (reviewId: string) => {
+      if (!stationId) return;
+
+      setSubmitting(true);
+      try {
+        await reviewService.delete(reviewId);
+        setExistingReviewId(null);
+        await loadReviews();
+        await publishReviewUpdate(stationId);
+      } catch (deleteErr: unknown) {
+        const message =
+          (deleteErr as { response?: { data?: { message?: string } }; message?: string })
+            ?.response?.data?.message ||
+          (deleteErr as { message?: string })?.message ||
+          'Failed to delete review. Please try again.';
+        Alert.alert('Error', message);
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [loadReviews, stationId],
+  );
+
+  const handleReviewMenuPress = useCallback(
+    (item: ReviewItem) => {
+      Alert.alert('Your Review', undefined, [
+        {
+          text: 'Edit',
+          onPress: () => {
+            openWriteReviewModal({
+              reviewId: item.id,
+              rating: item.rating,
+              text: item.body,
+            });
+          },
+        },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Delete review?',
+              'This will remove your review from this store.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete',
+                  style: 'destructive',
+                  onPress: () => handleDeleteReview(item.id),
+                },
+              ],
+            );
+          },
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    },
+    [handleDeleteReview, openWriteReviewModal],
   );
 
   const styles = useMemo(
@@ -251,6 +363,10 @@ export default function RatingsReviewsScreen() {
           paddingHorizontal: u(layout.contentPadX),
           paddingTop: u(8),
         },
+        emptyWrap: {
+          marginTop: u(8),
+          paddingVertical: u(16),
+        },
       }),
     [insets.top, insets.bottom, layout, screenWidth, u],
   );
@@ -283,26 +399,48 @@ export default function RatingsReviewsScreen() {
             <Text style={styles.subtitle}>{subtitle}</Text>
           </View>
 
-          <View style={styles.heroSpacer}>
-            <RatingsHeroCardsStack
-              u={u}
-              score={summaryScore}
-              reviewCount={reviewCountLabel}
-              distributionRows={distributionRows}
-            />
-          </View>
+          {loading ? (
+            <View style={styles.heroSpacer}>
+              <RatingsReviewsSkeleton u={u} />
+            </View>
+          ) : (
+            <>
+              <View style={styles.heroSpacer}>
+                <RatingsHeroCardsStack
+                  u={u}
+                  score={summaryScore}
+                  reviewCount={reviewCountLabel}
+                  distributionRows={distributionRows}
+                />
+              </View>
 
-          <View style={styles.writeReviewWrap}>
-            <RatingsWriteReviewButton u={u} onPress={handleWriteReview} />
-          </View>
+              <View style={styles.writeReviewWrap}>
+                <RatingsWriteReviewButton u={u} onPress={handleWriteReview} />
+              </View>
 
-          <View style={styles.reviewsBlock}>
-            {loading ? (
-              <ActivityIndicator color="#fe5200" style={{ marginVertical: u(24) }} />
-            ) : reviews.length === 0 ? null : (
-              reviews.map((item) => <RatingsReviewCard key={item.id} u={u} item={item} />)
-            )}
-          </View>
+              <View style={styles.reviewsBlock}>
+                {reviews.length === 0 ? (
+                  <View style={styles.emptyWrap}>
+                    <FyngoEmptyState
+                      u={u}
+                      title="No reviews yet"
+                      description="Be the first to share your experience at this store."
+                      showSparkle={false}
+                    />
+                  </View>
+                ) : (
+                  reviews.map((item) => (
+                    <RatingsReviewCard
+                      key={item.id}
+                      u={u}
+                      item={item}
+                      onMenuPress={handleReviewMenuPress}
+                    />
+                  ))
+                )}
+              </View>
+            </>
+          )}
         </ScrollView>
       </View>
 

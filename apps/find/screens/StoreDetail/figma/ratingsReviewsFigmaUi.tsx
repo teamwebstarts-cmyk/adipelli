@@ -353,25 +353,54 @@ export function RatingsWriteReviewButton({
   );
 }
 
+function ReviewInitialsAvatar({
+  u,
+  initials,
+  name,
+}: ScaleProps & { initials: string; name: string }) {
+  const L = RATINGS_REVIEWS_LAYOUT;
+  const size = u(L.reviewAvatarSize);
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: '#ffe6d5',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      accessibilityLabel={`${name} initials`}
+    >
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(14),
+          color: '#fe5200',
+          letterSpacing: u(-0.14),
+        }}
+      >
+        {initials}
+      </Text>
+    </View>
+  );
+}
+
 export function RatingsReviewCard({
   u,
   item,
-}: ScaleProps & { item: ReviewItem }) {
+  onMenuPress,
+}: ScaleProps & {
+  item: ReviewItem;
+  onMenuPress?: (item: ReviewItem) => void;
+}) {
   const L = RATINGS_REVIEWS_LAYOUT;
   const MoreIcon = RATINGS_REVIEWS_ICONS.menuDots;
   return (
     <View style={{ marginBottom: u(L.reviewSectionGap) }}>
       <View style={[styles.reviewHeader, { gap: u(L.reviewHeaderGap) }]}>
         <View style={[styles.reviewLead, { gap: u(L.reviewLeadGap), flex: 1 }]}>
-          <Image
-            source={item.avatar}
-            style={{
-              width: u(L.reviewAvatarSize),
-              height: u(L.reviewAvatarSize),
-              borderRadius: u(L.reviewAvatarSize / 2),
-            }}
-            accessibilityLabel={`${item.name} avatar`}
-          />
+          <ReviewInitialsAvatar u={u} initials={item.initials} name={item.name} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text
               style={{
@@ -408,17 +437,20 @@ export function RatingsReviewCard({
             </View>
           </View>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Review options"
-          hitSlop={8}
-          style={styles.moreButton}
-        >
-          <MoreIcon
-            width={u(L.reviewMoreIconSize)}
-            height={u(L.reviewMoreIconSize)}
-          />
-        </Pressable>
+        {item.isOwnReview ? (
+          <Pressable
+            onPress={() => onMenuPress?.(item)}
+            accessibilityRole="button"
+            accessibilityLabel="Review options"
+            hitSlop={8}
+            style={styles.moreButton}
+          >
+            <MoreIcon
+              width={u(L.reviewMoreIconSize)}
+              height={u(L.reviewMoreIconSize)}
+            />
+          </Pressable>
+        ) : null}
       </View>
       <Text
         style={{

@@ -88,7 +88,7 @@ export async function resolveRouteOrigin(): Promise<{
     const { status } = await Location.getForegroundPermissionsAsync();
     if (status === 'granted') {
       const position =
-        (await Location.getLastKnownPositionAsync({ maxAge: 120_000 })) ??
+        (await Location.getLastKnownPositionAsync({})) ??
         (await Location.getCurrentPositionAsync({
           accuracy: Location.Accuracy.Balanced,
         }));

@@ -99,7 +99,7 @@ function InfoCard({
         ]}
       >
         <View style={[infoStyles.infoIconTile, { width: u(45), height: u(45), borderRadius: u(10) }]}>
-          <Icon width={u(22.99)} height={u(22.73)} />
+          <Icon width={u(28)} height={u(28)} />
         </View>
         <View style={{ flex: 1, marginLeft: u(10), minWidth: 0 }}>
           <Text style={[infoStyles.infoCardTitle, { fontSize: u(16), lineHeight: u(22) }]}>
@@ -164,27 +164,7 @@ export default function RewardsHowItWorksScreen() {
           width: screenWidth,
           height: u(layout.headerGradientHeight) + insets.top,
         },
-        headerBlock: {
-          paddingHorizontal: u(layout.contentPadX),
-          paddingTop: insets.top + u(16),
-          marginBottom: u(16),
-        },
-        title: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(layout.titleSize),
-          lineHeight: u(layout.titleLineHeight),
-          color: layout.titleColor,
-          textTransform: 'capitalize',
-          marginTop: u(layout.titleGapAfterBackButton),
-        },
-        subtitle: {
-          fontFamily: FIGMA_FONT.regular,
-          fontSize: u(layout.subtitleSize),
-          lineHeight: u(layout.subtitleLineHeight),
-          color: layout.subtitleColor,
-          opacity: 0.7,
-          marginTop: u(4),
-        },
+        content: { flex: 1 },
         scrollContent: {
           paddingHorizontal: u(layout.contentPadX),
           paddingBottom: insets.bottom + u(32),
@@ -230,82 +210,86 @@ export default function RewardsHowItWorksScreen() {
         />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.headerBlock}>
-          <SettingsBackButton u={u} onPress={handleBack} />
-          <Text style={styles.title}>How Rewards work</Text>
-          <Text style={styles.subtitle}>Tiers, cash back & tasks</Text>
-        </View>
+      <View style={styles.content}>
+        <RewardsFlowHeader
+          u={u}
+          insetsTop={insets.top}
+          title="How Rewards work"
+          subtitle="Tiers, cash back & tasks"
+          onBack={handleBack}
+        />
 
-        <LinearGradient
-          colors={['rgba(255,255,255,0.6)', 'rgba(255,248,243,0.6)']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.overviewCard}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-            <OverviewIcon width={u(28)} height={u(28)} />
-            <View style={{ flex: 1, marginLeft: u(12) }}>
-              <Text style={[styles.overviewTitle, { fontSize: u(14), lineHeight: u(18) }]}>Quick overview</Text>
-              <Text style={[styles.overviewBody, { fontSize: u(14), lineHeight: u(19), marginTop: u(8) }]}>
-                Switch Bronze, Silver, or Gold tabs to see each balance. Scan receipts for cash back and complete tasks
-                for extra rewards.
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
-
-        <InfoCard u={u} section={INFO_SECTIONS[0]} />
-
-        <InfoCard u={u} section={INFO_SECTIONS[1]}>
-          <Text style={[infoStyles.sectionLabel, { fontSize: u(14), letterSpacing: u(0.7), color: '#3f3f3f', marginBottom: u(8) }]}>
-            Silver
-          </Text>
-          {SILVER_BULLETS.map((bullet) => (
-            <View key={bullet} style={[infoStyles.bulletRow, { marginBottom: u(8) }]}>
-              <View style={[infoStyles.bulletDot, { width: u(4), height: u(4), borderRadius: u(4), marginTop: u(8) }]} />
-              <Text style={[infoStyles.bulletText, { fontSize: u(14), lineHeight: u(19), flex: 1 }]}>{bullet}</Text>
-            </View>
-          ))}
-          <Text
-            style={[
-              infoStyles.sectionLabel,
-              { fontSize: u(14), letterSpacing: u(0.7), color: '#973b0f', marginTop: u(12), marginBottom: u(8) },
-            ]}
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+          <LinearGradient
+            colors={['rgba(255,255,255,0.6)', 'rgba(255,248,243,0.6)']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.overviewCard}
           >
-            Gold
-          </Text>
-          {GOLD_BULLETS.map((bullet) => (
-            <View key={bullet} style={[infoStyles.bulletRow, { marginBottom: u(8) }]}>
-              <View style={[infoStyles.bulletDot, { width: u(4), height: u(4), borderRadius: u(4), marginTop: u(8) }]} />
-              <Text style={[infoStyles.bulletText, { fontSize: u(14), lineHeight: u(19), flex: 1 }]}>{bullet}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+              <OverviewIcon width={u(28)} height={u(28)} />
+              <View style={{ flex: 1, marginLeft: u(12) }}>
+                <Text style={[styles.overviewTitle, { fontSize: u(14), lineHeight: u(18) }]}>Quick overview</Text>
+                <Text style={[styles.overviewBody, { fontSize: u(14), lineHeight: u(19), marginTop: u(8) }]}>
+                  Switch Bronze, Silver, or Gold tabs to see each balance. Scan receipts for cash back and complete tasks
+                  for extra rewards.
+                </Text>
+              </View>
             </View>
-          ))}
-        </InfoCard>
+          </LinearGradient>
 
-        <InfoCard u={u} section={INFO_SECTIONS[2]} />
+          <InfoCard u={u} section={INFO_SECTIONS[0]} />
 
-        <LinearGradient
-          colors={['#ffffff', 'rgba(255, 233, 223, 0.6)']}
-          start={{ x: 1, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={styles.datesCard}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-            <View style={[infoStyles.infoIconTile, { width: u(45), height: u(45), borderRadius: u(10) }]}>
-              <CalendarIcon width={u(20)} height={u(22)} />
+          <InfoCard u={u} section={INFO_SECTIONS[1]}>
+            <Text style={[infoStyles.sectionLabel, { fontSize: u(14), letterSpacing: u(0.7), color: '#3f3f3f', marginBottom: u(8) }]}>
+              Silver
+            </Text>
+            {SILVER_BULLETS.map((bullet) => (
+              <View key={bullet} style={[infoStyles.bulletRow, { marginBottom: u(8) }]}>
+                <View style={[infoStyles.bulletDot, { width: u(4), height: u(4), borderRadius: u(4), marginTop: u(8) }]} />
+                <Text style={[infoStyles.bulletText, { fontSize: u(14), lineHeight: u(19), flex: 1 }]}>{bullet}</Text>
+              </View>
+            ))}
+            <Text
+              style={[
+                infoStyles.sectionLabel,
+                { fontSize: u(14), letterSpacing: u(0.7), color: '#973b0f', marginTop: u(12), marginBottom: u(8) },
+              ]}
+            >
+              Gold
+            </Text>
+            {GOLD_BULLETS.map((bullet) => (
+              <View key={bullet} style={[infoStyles.bulletRow, { marginBottom: u(8) }]}>
+                <View style={[infoStyles.bulletDot, { width: u(4), height: u(4), borderRadius: u(4), marginTop: u(8) }]} />
+                <Text style={[infoStyles.bulletText, { fontSize: u(14), lineHeight: u(19), flex: 1 }]}>{bullet}</Text>
+              </View>
+            ))}
+          </InfoCard>
+
+          <InfoCard u={u} section={INFO_SECTIONS[2]} />
+
+          <LinearGradient
+            colors={['#ffffff', 'rgba(255, 233, 223, 0.6)']}
+            start={{ x: 1, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={styles.datesCard}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+              <View style={[infoStyles.infoIconTile, { width: u(45), height: u(45), borderRadius: u(10) }]}>
+                <CalendarIcon width={u(28)} height={u(28)} />
+              </View>
+              <View style={{ flex: 1, marginLeft: u(10) }}>
+                <Text style={[infoStyles.sectionLabel, { fontSize: u(14), letterSpacing: u(0.7), color: '#973b0f' }]}>
+                  dates & time
+                </Text>
+                <Text style={[infoStyles.bulletText, { fontSize: u(14), lineHeight: u(20), marginTop: u(8), color: '#7b2902' }]}>
+                  Monthly and daily rules use UTC, not your local time.
+                </Text>
+              </View>
             </View>
-            <View style={{ flex: 1, marginLeft: u(10) }}>
-              <Text style={[infoStyles.sectionLabel, { fontSize: u(14), letterSpacing: u(0.7), color: '#973b0f' }]}>
-                dates & time
-              </Text>
-              <Text style={[infoStyles.bulletText, { fontSize: u(14), lineHeight: u(20), marginTop: u(8), color: '#7b2902' }]}>
-                Monthly and daily rules use UTC, not your local time.
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
-      </ScrollView>
+          </LinearGradient>
+        </ScrollView>
+      </View>
     </View>
   );
 }

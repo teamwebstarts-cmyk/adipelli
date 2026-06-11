@@ -2,8 +2,8 @@ import React, { useCallback, useMemo } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
-  ScrollView,
-  StatusBar,
+    ScrollView,
+    StatusBar,
   StyleSheet,
   View,
 } from 'react-native';
@@ -26,7 +26,7 @@ import { SEARCH_SCREEN_COPY, SEARCH_SCREEN_LAYOUT } from './searchScreenAssets';
 import { useSearchScreenData } from './useSearchScreenData';
 
 export default function SearchScreen() {
-  const navigation = useNavigation<any>();
+    const navigation = useNavigation<any>();
   const { sx, u, screenWidth } = useFigmaScale(SEARCH_SCREEN_LAYOUT.frameWidth);
   const insets = useSafeAreaInsets();
 
@@ -51,7 +51,7 @@ export default function SearchScreen() {
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
-  }, [navigation]);
+    }, [navigation]);
 
   const styles = useMemo(
     () =>
@@ -87,15 +87,15 @@ export default function SearchScreen() {
     trendingCards.length === 0 &&
     !showNoResults
   ) {
-    return (
+            return (
       <View style={styles.root}>
         <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
         <SearchScreenSkeleton />
-      </View>
-    );
-  }
+                </View>
+            );
+        }
 
-  return (
+        return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
@@ -107,14 +107,14 @@ export default function SearchScreen() {
           style={{ position: 'absolute', top: 0, left: 0 }}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />
-      </View>
+            </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
+                <ScrollView
+                    contentContainerStyle={styles.scrollContent}
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                >
           <View style={styles.content}>
             <View style={styles.headerBlock}>
               <FyngoScreenHeader
@@ -137,7 +137,7 @@ export default function SearchScreen() {
             {showNoResults ? (
               <View style={styles.emptyBlock}>
                 <FyngoEmptyState u={u} query={query} />
-              </View>
+                            </View>
             ) : showIdleEmpty ? (
               <View style={styles.emptyBlock}>
                 <FyngoEmptyState
@@ -145,7 +145,7 @@ export default function SearchScreen() {
                   title={SEARCH_IDLE_EMPTY_COPY.title}
                   description={SEARCH_IDLE_EMPTY_COPY.description}
                 />
-              </View>
+                        </View>
             ) : (
               <>
                 {storeCards.length > 0 ? (
@@ -157,10 +157,17 @@ export default function SearchScreen() {
                         sx={sx}
                         {...store}
                         onPress={() => openStation(store.id, store.name)}
+                        onRatingPress={() =>
+                          navigation.navigate('ratings-reviews', {
+                            stationId: store.id,
+                            storeName: store.name,
+                            category: store.category,
+                          })
+                        }
                         marginBottom={index < storeCards.length - 1 ? layout.storeCardGap : 0}
                       />
                     ))}
-                  </View>
+                                        </View>
                 ) : null}
 
                 {trendingCards.length > 0 ? (
@@ -176,13 +183,13 @@ export default function SearchScreen() {
                         onPress={() => openProduct(product)}
                       />
                     ))}
-                  </View>
+                                    </View>
                 ) : null}
-              </>
-            )}
+                        </>
+                    )}
           </View>
-        </ScrollView>
+                </ScrollView>
       </KeyboardAvoidingView>
-    </View>
-  );
+        </View>
+    );
 }

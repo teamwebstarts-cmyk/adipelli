@@ -207,18 +207,22 @@ export function HomeFilterChip({
 function StoreMetaRow({
   sx,
   rating,
+  reviewLabel,
   distance,
+  onRatingPress,
 }: {
   sx: number;
   rating: string;
+  reviewLabel: string;
   distance: string;
+  onRatingPress?: () => void;
 }) {
   const StarIcon = HOME_ICONS.starNew;
   const PinIcon = HOME_ICONS.pinNew;
   const DotIcon = HOME_ICONS.dotSeparator;
 
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+  const ratingReviewBlock = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0 }}>
       <StarIcon width={u(10, sx)} height={u(10, sx)} />
       <Text
         style={{
@@ -236,6 +240,43 @@ function StoreMetaRow({
         height={u(CARD.metaDotSize, sx)}
         style={{ marginHorizontal: u(6, sx) }}
       />
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(CARD.metaTextSize, sx),
+          color: CARD.metaTextColor,
+          ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+        }}
+        numberOfLines={1}
+      >
+        {reviewLabel}
+      </Text>
+    </View>
+  );
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      {onRatingPress ? (
+        <Pressable
+          onPress={(event) => {
+            event.stopPropagation?.();
+            onRatingPress();
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`${rating}, ${reviewLabel}. View reviews`}
+          style={{ flexShrink: 1, minWidth: 0 }}
+        >
+          {ratingReviewBlock}
+        </Pressable>
+      ) : (
+        ratingReviewBlock
+      )}
+      <DotIcon
+        width={u(CARD.metaDotSize, sx)}
+        height={u(CARD.metaDotSize, sx)}
+        style={{ marginHorizontal: u(6, sx) }}
+      />
       <PinIcon width={u(8, sx)} height={u(10, sx)} />
       <Text
         style={{
@@ -243,6 +284,7 @@ function StoreMetaRow({
           fontSize: u(CARD.metaTextSize, sx),
           color: CARD.metaTextColor,
           marginLeft: u(4, sx),
+          flexShrink: 0,
           ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
         }}
       >
@@ -470,17 +512,20 @@ export function HomeStoreCard({
   promo,
   status,
   rating,
+  reviewLabel,
   distance,
   variant,
   gasPrice,
   marginBottom = 16,
   onPress,
+  onRatingPress,
   favorited = false,
   onFavoritePress,
 }: HomeStoreCardData & {
   sx: number;
   marginBottom?: number;
   onPress?: () => void;
+  onRatingPress?: () => void;
   favorited?: boolean;
   onFavoritePress?: () => void;
 }) {
@@ -590,7 +635,13 @@ export function HomeStoreCard({
             {promo === 'Free Coffee' ? <StorePromoBadge sx={sx} promo={promo} /> : null}
           </View>
 
-          <StoreMetaRow sx={sx} rating={rating} distance={distance} />
+          <StoreMetaRow
+            sx={sx}
+            rating={rating}
+            reviewLabel={reviewLabel}
+            distance={distance}
+            onRatingPress={onRatingPress}
+          />
         </View>
 
         {variant === 'gas-station' && gasPrice ? (

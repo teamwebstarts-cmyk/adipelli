@@ -72,9 +72,31 @@ export function resolveProductImageUri(source: {
 }
 
 function formatRating(rating: StationSuggestion['rating']): string {
-  const value = typeof rating === 'number' ? rating : Number(rating);
+  const value =
+    typeof rating === 'object' && rating != null && 'avg' in rating
+      ? Number((rating as { avg?: number }).avg)
+      : typeof rating === 'number'
+        ? rating
+        : Number(rating);
   if (!Number.isFinite(value) || value <= 0) return '–';
   return value.toFixed(1);
+}
+
+export function resolveStoreReviewCount(station: StoreLike): number {
+  if (typeof station.reviews === 'number' && Number.isFinite(station.reviews)) {
+    return Math.max(0, Math.round(station.reviews));
+  }
+  const rating = station.rating;
+  if (typeof rating === 'object' && rating != null && 'count' in rating) {
+    return Math.max(0, Math.round(Number((rating as { count?: number }).count) || 0));
+  }
+  return 0;
+}
+
+export function formatStoreReviewLabel(count: number): string {
+  if (count === 0) return '0 reviews';
+  if (count === 1) return '1 review';
+  return `${count} reviews`;
 }
 
 function resolveGasPrice(station: StationSuggestion): string | undefined {
@@ -108,10 +130,12 @@ export function mapStationToHomeStoreCard(station: StoreLike): HomeStoreCardData
     promo,
     status: station.openNow ? 'Open' : 'Closed',
     rating: formatRating(station.rating),
+    reviewLabel: formatStoreReviewLabel(resolveStoreReviewCount(station)),
     distance: station.distance || '–',
     eta: station.time && station.time !== '–' ? station.time.replace(/\s*drive/i, '').trim() : undefined,
     gasPrice,
     variant: resolveStoreVariant(station, isGas),
+    category: formatCategoryLabel(station.category || station.categories?.[0]),
   };
 }
 

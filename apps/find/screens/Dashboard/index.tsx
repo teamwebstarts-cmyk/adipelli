@@ -570,6 +570,13 @@ export default function CustomerHomeScreen() {
                 key={`${store.id}-${index}`}
                 sx={sx}
                 onPress={() => navigation.navigate('station-profile', { stationId: store.id })}
+                onRatingPress={() =>
+                  navigation.navigate('ratings-reviews', {
+                    stationId: store.id,
+                    storeName: store.name,
+                    category: store.category,
+                  })
+                }
                 {...store}
               />
             ))

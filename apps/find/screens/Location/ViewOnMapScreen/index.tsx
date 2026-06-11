@@ -352,6 +352,13 @@ export default function ViewOnMapScreen() {
         sx={sx}
         marginBottom={0}
         onPress={() => navigation.navigate('station-profile', { stationId: item.id })}
+        onRatingPress={() =>
+          navigation.navigate('ratings-reviews', {
+            stationId: item.id,
+            storeName: item.name,
+            category: item.category,
+          })
+        }
         {...item}
       />
     ),

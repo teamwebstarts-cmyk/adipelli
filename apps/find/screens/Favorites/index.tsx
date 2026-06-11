@@ -34,7 +34,7 @@ import {
   type FavouritesTabId,
 } from './myFavouritesScreenAssets';
 import { FavoriteStoreCardRow, FavouritesTabSwitcher } from './myFavouritesFigmaUi';
-import { resolveProductImageUri, resolveStoreImageUri } from '../Dashboard/homeDataMappers';
+import { resolveProductImageUri, resolveStoreImageUri, formatStoreReviewLabel, resolveStoreReviewCount } from '../Dashboard/homeDataMappers';
 
 function toImageSource(uri?: string | null): any {
   const resolved = uri ? resolveImageUrl(uri) : null;
@@ -89,10 +89,12 @@ function mapFavoriteStoreToCardData(station: any): any {
     promo,
     status: isOpen ? 'Open' : 'Closed',
     rating: formatRating(station.rating),
+    reviewLabel: formatStoreReviewLabel(resolveStoreReviewCount(station)),
     distance: station._distanceText || '–',
     eta: station._durationText ? station._durationText.replace(/\s*drive/i, '').trim() : undefined,
     gasPrice,
     variant: resolveStoreVariant(station, isGas),
+    category: station.category || station.categories?.[0],
   };
 }
 

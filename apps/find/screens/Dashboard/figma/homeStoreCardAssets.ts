@@ -101,8 +101,10 @@ export type HomeStoreCardData = {
   promo?: string;
   status: 'Open' | 'Closed';
   rating: string;
+  reviewLabel: string;
   distance: string;
   variant: HomeStoreCardVariant;
   eta?: string;
   gasPrice?: string;
+  category?: string;
 };

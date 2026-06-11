@@ -140,11 +140,13 @@ export function FavoriteStoreCardRow({
   sx,
   store,
   onPress,
+  onRatingPress,
   onRemoveFavorite,
 }: ScaleProps & {
   sx: number;
   store: HomeStoreCardData;
   onPress?: () => void;
+  onRatingPress?: () => void;
   onRemoveFavorite?: () => void;
 }) {
   const L = FAVOURITES_LAYOUT;
@@ -161,6 +163,7 @@ export function FavoriteStoreCardRow({
         sx={sx}
         marginBottom={0}
         onPress={onPress}
+        onRatingPress={onRatingPress}
         favorited={true}
         onFavoritePress={onRemoveFavorite}
         {...store}

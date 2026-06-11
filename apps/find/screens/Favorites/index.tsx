@@ -487,6 +487,13 @@ export default function FavoritesScreen() {
                   sx={sx}
                   store={storeData}
                   onPress={() => navigation.navigate('station-profile', { stationId: fav.station._id })}
+                  onRatingPress={() =>
+                    navigation.navigate('ratings-reviews', {
+                      stationId: fav.station._id,
+                      storeName: fav.station.name,
+                      category: fav.station.category || fav.station.categories?.[0],
+                    })
+                  }
                   onRemoveFavorite={() => removeStoreFavorite(fav.station._id)}
                 />
               );

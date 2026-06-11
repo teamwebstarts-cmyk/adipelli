@@ -21,6 +21,10 @@ import {
 } from './searchDataMappers';
 import type { TrendingProductCardData } from '@/components/trending-product';
 import type { HomeStoreCardData } from '../Dashboard/figma/homeStoreCardAssets';
+import {
+  STORE_REVIEW_UPDATED_EVENT,
+  type StoreReviewUpdatedPayload,
+} from '../StoreDetail/storeReviewEvents';
 
 export function useSearchScreenData(initialQuery = '') {
   const navigation = useNavigation<any>();
@@ -47,6 +51,34 @@ export function useSearchScreenData(initialQuery = '') {
     return () => {
       mounted = false;
     };
+  }, []);
+
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      STORE_REVIEW_UPDATED_EVENT,
+      (payload: StoreReviewUpdatedPayload) => {
+        if (!payload.storeId) return;
+        const applyUpdate = (list: StationSuggestion[]) =>
+          list.map((station) =>
+            String(station.id) !== payload.storeId
+              ? station
+              : {
+                ...station,
+                rating:
+                  payload.averageRating != null
+                    ? payload.averageRating
+                    : station.rating,
+                reviews:
+                  payload.totalReviews != null
+                    ? payload.totalReviews
+                    : station.reviews,
+              },
+          );
+        setStations((prev) => applyUpdate(prev));
+        setPopularStores((prev) => applyUpdate(prev));
+      },
+    );
+    return () => subscription.remove();
   }, []);
 
   const syncLocation = useCallback(() => {

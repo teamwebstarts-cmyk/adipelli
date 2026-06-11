@@ -1,10 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import { View, StyleSheet } from "react-native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { CommonActions, useNavigation } from "@react-navigation/native";
 import { useAuth } from "./hooks/useAuth";
 import { runPrefetch } from "./utils/prefetch";
-import { canAccessTabRoute, resolvePostLoginTab } from "./utils/storeAccessNavigation";
+import { resolvePostLoginTab } from "./utils/storeAccessNavigation";
 import { useBackgroundRefresh } from "./hooks/useBackgroundRefresh";
 
 import HomeScreen from "./screens/Dashboard";
@@ -18,9 +17,12 @@ import BottomBar from "./components/BottomBar";
 
 const Tab = createBottomTabNavigator();
 
+// Tab access for unverified stores is enforced by StoreAccessNavigationGuard in App.tsx
+// (root navigation ref + getActiveTabRouteName). Do not add a useNavigation guard here:
+// useNavigation() in this screen component resolves to the parent Stack, not Tab.Navigator.
+
 export default function AppTabs() {
   const { user, store, isAuthReady } = useAuth();
-  const navigation = useNavigation<any>();
   const hasPrefetchedRef = useRef(false);
   const initialTab = isAuthReady
     ? resolvePostLoginTab(store, { authReady: true })

@@ -228,16 +228,11 @@ export function ReceiptDetailsStoreCard({
   const DistancePinIcon = RECEIPT_DETAILS_ICONS.distancePin;
 
   return (
-    <ReceiptDetailCardShell
-      u={u}
-      height={L.storeCardHeight}
-      style={{ marginTop: u(14) }}
-    >
+    <ReceiptDetailCardShell u={u} style={{ marginTop: u(14) }}>
       <View
         style={[
           styles.storeCardInner,
           {
-            minHeight: u(L.storeCardHeight),
             paddingHorizontal: u(15),
             paddingVertical: u(12),
           },
@@ -276,18 +271,17 @@ export function ReceiptDetailsStoreCard({
         )}
 
         <View style={[styles.storeContent, { marginLeft: u(10), flex: 1, minWidth: 0 }]}>
-          <Text
-            style={[styles.storeName, { fontSize: u(16), lineHeight: u(20) }]}
-            numberOfLines={1}
-          >
+          <Text style={[styles.storeName, { fontSize: u(16), lineHeight: u(20) }]}>
             {storeName}
           </Text>
 
-          <View style={[styles.storeAddressRow, { marginTop: u(6) }]}>
+          <View style={[styles.storeAddressRow, { marginTop: u(6), alignItems: 'flex-start' }]}>
             <LocationIcon width={u(10)} height={u(13)} />
             <Text
-              style={[styles.storeAddress, { fontSize: u(12), lineHeight: u(16), marginLeft: u(6) }]}
-              numberOfLines={1}
+              style={[
+                styles.storeAddress,
+                { fontSize: u(12), lineHeight: u(16), marginLeft: u(6), flex: 1 },
+              ]}
             >
               {storeAddress}
             </Text>
@@ -519,15 +513,12 @@ export function ReceiptDetailsActions({
   u,
   onDownload,
   onShare,
-  onReport,
 }: ScaleProps & {
   onDownload?: () => void;
   onShare?: () => void;
-  onReport?: () => void;
 }) {
   const DownloadIcon = RECEIPT_DETAILS_ICONS.download;
   const ShareIcon = RECEIPT_DETAILS_ICONS.share;
-  const ReportIcon = RECEIPT_DETAILS_ICONS.report;
 
   return (
     <View style={{ gap: u(12), marginTop: u(10) }}>
@@ -541,28 +532,16 @@ export function ReceiptDetailsActions({
         width={L.paymentCardWidth}
         onPress={onDownload}
       />
-      <View style={[styles.actionRow, { gap: u(15) }]}>
-        <ReceiptActionButton
-          u={u}
-          label="Share Receipt"
-          variant="neutral"
-          icon={ShareIcon}
-          iconWidth={L.shareIconWidth}
-          iconHeight={L.shareIconHeight}
-          width={L.actionButtonHalfWidth}
-          onPress={onShare}
-        />
-        <ReceiptActionButton
-          u={u}
-          label="Report Issue"
-          variant="danger"
-          icon={ReportIcon}
-          iconWidth={L.reportIconWidth}
-          iconHeight={L.reportIconHeight}
-          width={L.actionButtonHalfWidth}
-          onPress={onReport}
-        />
-      </View>
+      <ReceiptActionButton
+        u={u}
+        label="Share Receipt"
+        variant="neutral"
+        icon={ShareIcon}
+        iconWidth={L.shareIconWidth}
+        iconHeight={L.shareIconHeight}
+        width={L.paymentCardWidth}
+        onPress={onShare}
+      />
     </View>
   );
 }

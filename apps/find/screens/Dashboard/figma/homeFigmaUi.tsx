@@ -207,13 +207,11 @@ export function HomeFilterChip({
 function StoreMetaRow({
   sx,
   rating,
-  reviewLabel,
   distance,
   onRatingPress,
 }: {
   sx: number;
   rating: string;
-  reviewLabel: string;
   distance: string;
   onRatingPress?: () => void;
 }) {
@@ -221,8 +219,8 @@ function StoreMetaRow({
   const PinIcon = HOME_ICONS.pinNew;
   const DotIcon = HOME_ICONS.dotSeparator;
 
-  const ratingReviewBlock = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, minWidth: 0 }}>
+  const ratingBlock = (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <StarIcon width={u(10, sx)} height={u(10, sx)} />
       <Text
         style={{
@@ -234,22 +232,6 @@ function StoreMetaRow({
         }}
       >
         {rating}
-      </Text>
-      <DotIcon
-        width={u(CARD.metaDotSize, sx)}
-        height={u(CARD.metaDotSize, sx)}
-        style={{ marginHorizontal: u(6, sx) }}
-      />
-      <Text
-        style={{
-          fontFamily: FIGMA_FONT.medium,
-          fontSize: u(CARD.metaTextSize, sx),
-          color: CARD.metaTextColor,
-          ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-        }}
-        numberOfLines={1}
-      >
-        {reviewLabel}
       </Text>
     </View>
   );
@@ -264,13 +246,12 @@ function StoreMetaRow({
           }}
           hitSlop={8}
           accessibilityRole="button"
-          accessibilityLabel={`${rating}, ${reviewLabel}. View reviews`}
-          style={{ flexShrink: 1, minWidth: 0 }}
+          accessibilityLabel={`Rating ${rating}. View reviews`}
         >
-          {ratingReviewBlock}
+          {ratingBlock}
         </Pressable>
       ) : (
-        ratingReviewBlock
+        ratingBlock
       )}
       <DotIcon
         width={u(CARD.metaDotSize, sx)}
@@ -284,7 +265,6 @@ function StoreMetaRow({
           fontSize: u(CARD.metaTextSize, sx),
           color: CARD.metaTextColor,
           marginLeft: u(4, sx),
-          flexShrink: 0,
           ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
         }}
       >
@@ -512,7 +492,6 @@ export function HomeStoreCard({
   promo,
   status,
   rating,
-  reviewLabel,
   distance,
   variant,
   gasPrice,

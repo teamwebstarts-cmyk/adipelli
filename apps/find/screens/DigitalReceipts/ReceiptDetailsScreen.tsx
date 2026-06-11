@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -17,7 +16,7 @@ import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { RewardsFlowHeader } from '@/screens/Rewards/shared/rewardsFlowHeaderFigmaUi';
 import { REWARDS_SHARED_LAYOUT } from '@/screens/Rewards/shared/rewardsSharedAssets';
-import { getMockReceiptDetail } from '@/screens/Rewards/rewardsMockData';
+import Toast, { ToastType } from '@/components/Toast';
 import {
   purchaseRewardsService,
   type CustomerReceiptDetail,
@@ -31,6 +30,7 @@ import {
   ReceiptDetailsSuccessBlock,
   ReceiptDetailsSummaryCard,
 } from './receiptDetailsFigmaUi';
+import { downloadReceiptPdf, shareReceiptDetail } from './receiptShareUtils';
 
 type RouteParams = { receiptId: string };
 
@@ -61,6 +61,16 @@ export default function ReceiptDetailsScreen() {
   const [detail, setDetail] = useState<CustomerReceiptDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({ visible: false, message: '', type: 'info' });
+
+  const showToast = useCallback((message: string, type: ToastType = 'error') => {
+    setToast({ visible: true, message, type });
+  }, []);
 
   React.useEffect(() => {
     let mounted = true;
@@ -68,19 +78,9 @@ export default function ReceiptDetailsScreen() {
       setLoading(true);
       setError(null);
       try {
-        const mockDetail = getMockReceiptDetail(receiptId);
-        if (mockDetail) {
-          if (mounted) setDetail(mockDetail);
-          return;
-        }
         const d = await purchaseRewardsService.getCustomerReceipt(receiptId);
         if (mounted) setDetail(d);
       } catch (e: unknown) {
-        const mockDetail = getMockReceiptDetail(receiptId);
-        if (mockDetail) {
-          if (mounted) setDetail(mockDetail);
-          return;
-        }
         const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
         if (mounted) setError(msg || 'Could not load receipt.');
       } finally {
@@ -96,21 +96,31 @@ export default function ReceiptDetailsScreen() {
     if (navigation.canGoBack()) navigation.goBack();
   }, [navigation]);
 
-  const handleDownload = useCallback(() => {
-    Alert.alert('Download PDF', 'Receipt PDF download will be available soon.');
-  }, []);
+  const handleDownload = useCallback(async () => {
+    if (!detail || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await downloadReceiptPdf(detail);
+    } catch {
+      showToast('Could not create receipt PDF. Please try again.');
+    } finally {
+      setActionBusy(false);
+    }
+  }, [actionBusy, detail, showToast]);
 
-  const handleShare = useCallback(() => {
-    Alert.alert('Share Receipt', 'Receipt sharing will be available soon.');
-  }, []);
+  const handleShare = useCallback(async () => {
+    if (!detail || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await shareReceiptDetail(detail);
+    } catch {
+      showToast('Could not share receipt. Please try again.');
+    } finally {
+      setActionBusy(false);
+    }
+  }, [actionBusy, detail, showToast]);
 
-  const handleReport = useCallback(() => {
-    Alert.alert('Report Issue', 'Receipt issue reporting will be available soon.');
-  }, []);
-
-  const subtitle = detail?.notes
-    ? detail.notes.split('—')[0]?.trim() || 'Receipt scan'
-    : 'Receipt scan';
+  const subtitle = detail?.notes?.trim() || 'Receipt scan';
 
   const styles = useMemo(
     () =>
@@ -180,20 +190,20 @@ export default function ReceiptDetailsScreen() {
             <ReceiptDetailsSuccessBlock
               u={u}
               title="Payment Successful!"
-              subtitle={detail.notes || 'Your receipt scan is complete'}
+              subtitle={detail.notes?.trim() || 'Your receipt scan is complete'}
             />
 
             <ReceiptDetailsPaymentCard
               u={u}
               amountPaid={formatCash(detail.totals.grandTotal)}
               paidAt={formatReceiptDate(detail.createdAt)}
-              transactionId={detail._id.substring(Math.max(0, detail._id.length - 12)).toUpperCase()}
+              transactionId={detail._id.toUpperCase()}
             />
 
             <ReceiptDetailsStoreCard
               u={u}
-              storeName={detail.notes || 'Fyngo Merchant'}
-              storeAddress="Brooklyn, NY"
+              storeName={detail.notes?.trim() || 'Fyngo Merchant'}
+              storeAddress="Receipt scan"
               storeImage={undefined}
               storeRating="4.9"
               storeDistance="0.5 mi"
@@ -243,13 +253,19 @@ export default function ReceiptDetailsScreen() {
 
             <ReceiptDetailsActions
               u={u}
-              onDownload={handleDownload}
-              onShare={handleShare}
-              onReport={handleReport}
+              onDownload={actionBusy ? undefined : handleDownload}
+              onShare={actionBusy ? undefined : handleShare}
             />
           </ScrollView>
         ) : null}
       </View>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        onHide={() => setToast((prev) => ({ ...prev, visible: false }))}
+      />
     </View>
   );
 }

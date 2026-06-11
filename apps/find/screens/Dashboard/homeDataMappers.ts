@@ -72,13 +72,20 @@ export function resolveProductImageUri(source: {
 }
 
 function formatRating(rating: StationSuggestion['rating']): string {
-  const value =
-    typeof rating === 'object' && rating != null && 'avg' in rating
-      ? Number((rating as { avg?: number }).avg)
-      : typeof rating === 'number'
-        ? rating
-        : Number(rating);
-  if (!Number.isFinite(value) || value <= 0) return '–';
+  return formatStoreRatingDisplay(rating);
+}
+
+/** Star row on store cards — always a number, never a dash. */
+export function formatStoreRatingDisplay(rating: unknown): string {
+  let value = 0;
+  if (typeof rating === 'object' && rating != null && 'avg' in rating) {
+    value = Number((rating as { avg?: number }).avg) || 0;
+  } else if (typeof rating === 'number') {
+    value = rating;
+  } else {
+    value = Number(rating) || 0;
+  }
+  if (!Number.isFinite(value) || value < 0) value = 0;
   return value.toFixed(1);
 }
 
@@ -130,7 +137,6 @@ export function mapStationToHomeStoreCard(station: StoreLike): HomeStoreCardData
     promo,
     status: station.openNow ? 'Open' : 'Closed',
     rating: formatRating(station.rating),
-    reviewLabel: formatStoreReviewLabel(resolveStoreReviewCount(station)),
     distance: station.distance || '–',
     eta: station.time && station.time !== '–' ? station.time.replace(/\s*drive/i, '').trim() : undefined,
     gasPrice,

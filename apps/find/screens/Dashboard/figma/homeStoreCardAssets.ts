@@ -97,7 +97,7 @@ export type HomeStoreCardVariant = 'retail-time' | 'retail-inline' | 'gas-statio
 export type HomeStoreCardData = {
   id: string;
   name: string;
-  image: ImageSourcePropType;
+  image?: ImageSourcePropType;
   promo?: string;
   status: 'Open' | 'Closed';
   rating: string;

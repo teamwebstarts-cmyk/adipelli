@@ -148,7 +148,6 @@ export function FavoriteStoreCardRow({
   onRemoveFavorite?: () => void;
 }) {
   const L = FAVOURITES_LAYOUT;
-  const HeartIcon = HOME_ICONS.heart;
 
   return (
     <View
@@ -162,21 +161,10 @@ export function FavoriteStoreCardRow({
         sx={sx}
         marginBottom={0}
         onPress={onPress}
+        favorited={true}
+        onFavoritePress={onRemoveFavorite}
         {...store}
       />
-      <Pressable
-        onPress={onRemoveFavorite}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={`Remove ${store.name} from favourites`}
-        style={{
-          position: 'absolute',
-          right: u(L.favoriteHeartRight),
-          top: u(L.favoriteHeartTop),
-        }}
-      >
-        <HeartIcon width={u(L.favoriteHeartWidth)} height={u(L.favoriteHeartHeight)} />
-      </Pressable>
     </View>
   );
 }

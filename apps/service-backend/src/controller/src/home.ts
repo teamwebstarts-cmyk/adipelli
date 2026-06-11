@@ -118,37 +118,6 @@ async function loadStoreCategories(req: Request): Promise<ICategory[]> {
   return enriched;
 }
 
-async function pickRandomProductsForHome(req: Request, limit: number) {
-  const Product = (req as any).models?.product;
-  if (!Product) return [];
-
-  const pool = await Product.find({ name: { $exists: true, $ne: "" } })
-    .select("name category brand images price description")
-    .limit(Math.max(Number(limit) * 25, 50))
-    .lean();
-
-  const shuffled = [...pool];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-
-  return shuffled.slice(0, limit).map((product: any) => ({
-    productId: String(product._id),
-    productName: product.name || "Product",
-    productImage: Array.isArray(product.images) && product.images.length ? product.images[0] : undefined,
-    brand: product.brand,
-    category: product.category,
-    storeId: "",
-    storeName: "",
-    originalPrice: product.price ?? null,
-    dealPrice: null,
-    savingsPercent: null,
-    savingsAmount: null,
-    source: "deal" as const,
-  }));
-}
-
 async function pickRandomStoresForHome(req: Request, limit: number) {
   const Store = (req as any).models?.store;
   if (!Store) return [];
@@ -233,63 +202,58 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
   let stores: any[] = [];
   let topDeals: ReturnType<typeof enrichDealCardForHome>[] = [];
 
+  const parsedStoreLimit = Number(storeLimit);
+  const shouldFetchStores = Number.isFinite(parsedStoreLimit) && parsedStoreLimit > 0;
+  const dealCap = Number(dealLimit) || 6;
+
   if (hasCoords) {
-    const prevBody = req.body;
-    req.body = {
-      lat,
-      lng,
-      radius,
-      limit: storeLimit,
-      categoryIds: categoryIds || (categoryId ? [categoryId] : undefined),
-      storeTypes,
-      storeFilter,
-    };
-    try {
-      stores = await getNearestStores(req);
-      stores = stores.map((s: any) => enrichStoreForHome(s));
-    } finally {
-      req.body = prevBody;
-    }
+    if (shouldFetchStores) {
+      const effectiveStoreLimit = Math.max(1, Math.round(parsedStoreLimit));
+      const prevBody = req.body;
+      req.body = {
+        lat,
+        lng,
+        radius,
+        limit: effectiveStoreLimit,
+        categoryIds: categoryIds || (categoryId ? [categoryId] : undefined),
+        storeTypes,
+        storeFilter,
+      };
+      try {
+        stores = await getNearestStores(req);
+        stores = stores.map((s: any) => enrichStoreForHome(s));
+      } finally {
+        req.body = prevBody;
+      }
 
-    if (selectedCategory) {
-      stores = filterStoresByCategoryId(stores, enrichCategoryForHome(selectedCategory as ICategory));
-    }
-    if (storeFilter) {
-      stores = filterStoresByHomeFilter(stores, storeFilter);
-    }
+      if (selectedCategory) {
+        stores = filterStoresByCategoryId(stores, enrichCategoryForHome(selectedCategory as ICategory));
+      }
+      if (storeFilter) {
+        stores = filterStoresByHomeFilter(stores, storeFilter);
+      }
 
-    if (stores.length === 0) {
-      stores = await pickRandomStoresForHome(req, Math.min(Number(storeLimit) || 4, 4));
+      if (stores.length === 0) {
+        stores = await pickRandomStoresForHome(req, Math.min(effectiveStoreLimit, 4));
+      }
     }
-
     const dealsResponse = await resolveNearbyDeals(req, {
       lat,
       lng,
-      radius: Math.min(Number(radius), 25000),
-      limit: 10,
+      radius: Number(radius) || 100000,
+      limit: Math.max(dealCap * 3, 20),
       sortBy: "savings",
     });
 
-    const rawDeals =
-      dealsResponse.deals.length > 0
-        ? dealsResponse.deals
-        : [...(dealsResponse.fallbackCoupons || []), ...(dealsResponse.coupons || [])];
-
-    const enrichedDeals = rawDeals.map((deal) => enrichDealCardForHome(deal, favoriteProductIds));
-    const dealsWithOffers = enrichedDeals.filter((deal) => dealHasOfferBadge(deal));
-    const dealCap = Number(dealLimit) || 6;
-
-    if (dealsWithOffers.length > 0) {
-      topDeals = dealsWithOffers.slice(0, dealCap);
-    } else {
-      const randomProducts = await pickRandomProductsForHome(req, dealCap);
-      topDeals = randomProducts.map((deal) => enrichDealCardForHome(deal, favoriteProductIds));
-    }
+    const enrichedDeals = dealsResponse.deals.map((deal) =>
+      enrichDealCardForHome(deal, favoriteProductIds)
+    );
+    topDeals = enrichedDeals.filter((deal) => dealHasOfferBadge(deal)).slice(0, dealCap);
   } else {
-    stores = await pickRandomStoresForHome(req, Math.min(Number(storeLimit) || 4, 4));
-    const dealCap = Number(dealLimit) || 6;
-    const randomProducts = await pickRandomProductsForHome(req, dealCap);
-    topDeals = randomProducts.map((deal) => enrichDealCardForHome(deal, favoriteProductIds));
+    if (shouldFetchStores) {
+      stores = await pickRandomStoresForHome(req, Math.min(Math.max(1, Math.round(parsedStoreLimit)), 4));
+    }
+    topDeals = [];
   }
 
   return {

@@ -225,7 +225,11 @@ export function useDashboardData() {
         })),
       );
 
-      setTopDeals((feed.topDeals || []).map((deal, index) => mapDealToProductCard(deal, index)));
+      setTopDeals(
+        (feed.topDeals || [])
+          .map((deal, index) => mapDealToProductCard(deal, index))
+          .filter((deal): deal is ProductCardData => deal != null),
+      );
       setStations((feed.stores || []).map(mapStoreToStation));
 
       if (coordinates) {

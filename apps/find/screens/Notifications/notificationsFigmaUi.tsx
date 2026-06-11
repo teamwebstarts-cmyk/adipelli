@@ -120,13 +120,24 @@ export function NotificationsSkeleton({ u, screenWidth }: ScaleProps & { screenW
 
 // ─── Real rows ──────────────────────────────────────────────────────────────
 
+function CrossIcon({ size, color }: { size: number; color: string }) {
+  return (
+    <View style={{ width: size, height: size, justifyContent: 'center', alignItems: 'center' }}>
+      <View style={{ position: 'absolute', width: size, height: 1.5, backgroundColor: color, transform: [{ rotate: '45deg' }] }} />
+      <View style={{ position: 'absolute', width: size, height: 1.5, backgroundColor: color, transform: [{ rotate: '-45deg' }] }} />
+    </View>
+  );
+}
+
 export function NotificationRow({
   u,
   item,
   onPress,
+  onCancel,
 }: ScaleProps & {
   item: NotificationItem;
   onPress?: () => void;
+  onCancel?: () => void;
 }) {
   const L = NOTIFICATIONS_LAYOUT;
   const NearbyStoreIcon = NOTIFICATIONS_ICONS.nearbyStore;
@@ -165,94 +176,110 @@ export function NotificationRow({
   }
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.title}. ${item.description}`}
-      android_ripple={{ color: 'rgba(254,82,0,0.06)' }}
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        minHeight: u(L.rowMinHeight),
-        paddingVertical: u(L.rowPadVertical),
-        opacity: pressed ? 0.85 : 1,
-      })}
-    >
-      {/* Lead icon — clipped container so every variant is the same square */}
-      <View
-        style={{
-          width: u(L.leadIconSize),
-          height: u(L.leadIconSize),
-          borderRadius: u(L.leadIconRadius),
-          overflow: 'hidden',
+    <View style={{ position: 'relative' }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.title}. ${item.description}`}
+        android_ripple={{ color: 'rgba(254,82,0,0.06)' }}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
           alignItems: 'center',
-          justifyContent: 'center',
-        }}
+          minHeight: u(L.rowMinHeight),
+          paddingVertical: u(L.rowPadVertical),
+          opacity: pressed ? 0.85 : 1,
+        })}
       >
-        {renderLead()}
-      </View>
+        {/* Lead icon — clipped container so every variant is the same square */}
+        <View
+          style={{
+            width: u(L.leadIconSize),
+            height: u(L.leadIconSize),
+            borderRadius: u(L.leadIconRadius),
+            overflow: 'hidden',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {renderLead()}
+        </View>
 
-      {/* Text column */}
-      <View style={{ flex: 1, marginLeft: u(L.leadToTextGap) }}>
-        {/* Title row with unread dot */}
-        <View style={styles.titleRow}>
-          {item.unread ? (
+        {/* Text column */}
+        <View style={{ flex: 1, marginLeft: u(L.leadToTextGap), marginRight: u(24) }}>
+          {/* Title row with unread dot */}
+          <View style={styles.titleRow}>
             <View
               style={{
                 width: u(L.unreadDotSize),
                 height: u(L.unreadDotSize),
                 borderRadius: u(L.unreadDotSize / 2),
-                backgroundColor: L.unreadDotColor,
+                backgroundColor: item.unread ? L.unreadDotColor : '#cccccc',
                 marginRight: u(L.unreadDotGap),
               }}
             />
-          ) : (
-            // Keeps text aligned even when no dot
-            <View style={{ width: u(L.unreadDotSize + L.unreadDotGap) }} />
-          )}
+            <Text
+              style={{
+                flex: 1,
+                fontFamily: FIGMA_FONT.semibold,
+                fontSize: u(L.itemTitleSize),
+                lineHeight: u(L.itemTitleLineHeight),
+                color: L.itemTitleColor,
+                textTransform: 'capitalize',
+              }}
+              numberOfLines={1}
+            >
+              {item.title}
+            </Text>
+          </View>
+
+          {/* Body */}
           <Text
             style={{
-              flex: 1,
-              fontFamily: FIGMA_FONT.semibold,
-              fontSize: u(L.itemTitleSize),
-              lineHeight: u(L.itemTitleLineHeight),
-              color: L.itemTitleColor,
-              textTransform: 'capitalize',
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(L.itemBodySize),
+              lineHeight: u(L.itemBodyLineHeight),
+              color: L.itemBodyColor,
+              marginTop: u(L.itemBodyMarginTop),
             }}
-            numberOfLines={1}
+            numberOfLines={2}
           >
-            {item.title}
+            {item.description}
+          </Text>
+
+          {/* Timestamp */}
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(L.itemTimeSize),
+              lineHeight: u(L.itemTimeLineHeight),
+              color: L.itemTimeColor,
+              marginTop: u(L.itemTimeMarginTop),
+            }}
+          >
+            {`• ${item.timeAgo}`}
           </Text>
         </View>
+      </Pressable>
 
-        {/* Body */}
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.regular,
-            fontSize: u(L.itemBodySize),
-            lineHeight: u(L.itemBodyLineHeight),
-            color: L.itemBodyColor,
-            marginTop: u(L.itemBodyMarginTop),
-          }}
-          numberOfLines={2}
+      {onCancel ? (
+        <Pressable
+          onPress={onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss notification"
+          style={({ pressed }) => ({
+            position: 'absolute',
+            top: u(8),
+            right: u(0),
+            padding: u(8),
+            opacity: pressed ? 0.6 : 1,
+            zIndex: 20,
+          })}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          {item.description}
-        </Text>
-
-        {/* Timestamp */}
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.regular,
-            fontSize: u(L.itemTimeSize),
-            lineHeight: u(L.itemTimeLineHeight),
-            color: L.itemTimeColor,
-            marginTop: u(L.itemTimeMarginTop),
-          }}
-        >
-          {`• ${item.timeAgo}`}
-        </Text>
-      </View>
-    </Pressable>
+          <CrossIcon size={u(10)} color="#999999" />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 

@@ -47,6 +47,7 @@ import {
     SELECT_ON_MAP_LAYOUT,
     SELECT_ON_MAP_LIGHT_STYLE,
 } from '../figma/selectOnMapScreenAssets';
+import ViewOnMapScreen from '../ViewOnMapScreen';
 
 const { width, height } = Dimensions.get('window');
 
@@ -201,7 +202,7 @@ const StoreMarker = memo(({ store, onPress, isSelected }: { store: StoreData, on
     );
 });
 
-const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
+function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps) {
     const navigation = useNavigation();
     const route: any = useRoute();
     const insets = useSafeAreaInsets();
@@ -587,55 +588,87 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
         fetchStores();
     };
 
-    // Handle location confirmation
+    const savePickedLocation = async (latitude: number, longitude: number, addressText?: string) => {
+        let resolvedAddress = addressText?.trim() || '';
+        if (!resolvedAddress) {
+            try {
+                const reverse = await Location.reverseGeocodeAsync({ latitude, longitude });
+                if (reverse.length > 0) {
+                    const r = reverse[0];
+                    const parts = [r.street, r.district || r.city].filter(Boolean);
+                    resolvedAddress = parts.join(', ') || r.name || 'Selected Location';
+                }
+            } catch {
+                resolvedAddress = 'Selected Location';
+            }
+        }
+
+        const newAddr = {
+            id: `map_${Date.now()}`,
+            lat: latitude,
+            lng: longitude,
+            address: resolvedAddress || `Location at ${latitude.toFixed(6)}, ${longitude.toFixed(6)}`,
+            label: resolvedAddress || 'Selected Location',
+            type: 'Other' as const,
+        };
+
+        locationService.setCurrentLocation(newAddr);
+        locationService.addRecentLocation(newAddr);
+        DeviceEventEmitter.emit('location_updated');
+
+        (navigation as any).reset({
+            index: 0,
+            routes: [{ name: 'AppTabs', params: { screen: 'home' } }],
+        });
+    };
+
     const handleConfirmLocation = async () => {
         if (!region) return;
-
         try {
-            // Get address from centerAddress or reverse geocode
-            let addressText = centerAddress;
-            if (!addressText) {
-                try {
-                    const reverse = await Location.reverseGeocodeAsync({
-                        latitude: region.latitude,
-                        longitude: region.longitude,
-                    });
-                    if (reverse.length > 0) {
-                        const r = reverse[0];
-                        const parts = [r.street, r.district || r.city].filter(Boolean);
-                        addressText = parts.join(', ') || r.name || 'Selected Location';
-                    }
-                } catch (e) {
-                    addressText = 'Selected Location';
-                }
-            }
-
-            // Create address object
-            const newAddr = {
-                id: `map_${Date.now()}`,
-                lat: region.latitude,
-                lng: region.longitude,
-                address: addressText || `Location at ${region.latitude.toFixed(6)}, ${region.longitude.toFixed(6)}`,
-                label: addressText || 'Selected Location',
-                type: 'Other' as const,
-            };
-
-            // Save location
-            locationService.setCurrentLocation(newAddr);
-            locationService.addRecentLocation(newAddr);
-
-            // Emit event to update other screens
-            DeviceEventEmitter.emit('location_updated');
-
-            // Navigate to home (clear stack so we don't return to select location)
-            (navigation as any).reset({
-                index: 0,
-                routes: [{ name: 'AppTabs', params: { screen: 'home' } }],
-            });
+            await savePickedLocation(region.latitude, region.longitude, centerAddress);
         } catch (error) {
             console.error('Error confirming location:', error);
             Alert.alert('Error', 'Failed to save location. Please try again.');
         }
+    };
+
+    const handleMapLongPress = async (event: MapPressEvent) => {
+        if (mode !== 'picker') return;
+
+        const { latitude, longitude } = event.nativeEvent.coordinate;
+        const nextRegion = {
+            ...region,
+            latitude,
+            longitude,
+        };
+        setRegion(nextRegion);
+        setIsMoving(false);
+        mapRef.current?.animateToRegion(
+            {
+                latitude,
+                longitude,
+                latitudeDelta: region.latitudeDelta,
+                longitudeDelta: region.longitudeDelta,
+            },
+            300,
+        );
+
+        const addr = await reverseGeocodeCenter(latitude, longitude);
+        Alert.alert(
+            'Set your location',
+            addr || 'Use this location?',
+            [
+                { text: 'Not now', style: 'cancel' },
+                {
+                    text: 'Choose location',
+                    onPress: () => {
+                        savePickedLocation(latitude, longitude, addr || centerAddress).catch(() => {
+                            Alert.alert('Error', 'Failed to save location. Please try again.');
+                        });
+                    },
+                },
+            ],
+        );
     };
 
     // Pull to refresh handler - refreshes stores on demand
@@ -749,6 +782,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
                 initialRegion={region}
                 onRegionChange={onRegionChange}
                 onRegionChangeComplete={onRegionChangeComplete}
+                onLongPress={handleMapLongPress}
                 showsUserLocation={true}
                 showsMyLocationButton={false}
                 rotateEnabled={false}
@@ -1178,7 +1212,7 @@ const MapLocationScreen = ({ navigation: navProp }: MapLocationScreenProps) => {
 
         </View>
     );
-};
+}
 
 const styles = StyleSheet.create({
     container: {
@@ -1771,4 +1805,14 @@ const styles = StyleSheet.create({
     },
 });
 
-export default MapLocationScreen;
+function MapLocationScreenRouter() {
+    const route: any = useRoute();
+    const routeMode = route.params?.mode;
+    const isPicker = routeMode === 'new' || routeMode === 'picker';
+    if (!isPicker) {
+        return <ViewOnMapScreen />;
+    }
+    return <MapLocationPickerScreen />;
+}
+
+export default MapLocationScreenRouter;

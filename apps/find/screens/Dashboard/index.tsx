@@ -141,7 +141,15 @@ export default function CustomerHomeScreen() {
         locationRow: {
           flexDirection: 'row',
           alignItems: 'center',
-          maxWidth: u(260),
+          alignSelf: 'flex-start',
+          maxWidth: '100%',
+        },
+        locationAddressGroup: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          flexShrink: 1,
+          minWidth: 0,
+          marginLeft: u(6),
         },
         locationText: {
           fontFamily: FIGMA_FONT.medium,
@@ -150,7 +158,6 @@ export default function CustomerHomeScreen() {
           color: '#ffffff',
           textTransform: 'capitalize',
           flexShrink: 1,
-          marginLeft: u(6),
           marginRight: u(4),
         },
         headerActions: {
@@ -167,7 +174,7 @@ export default function CustomerHomeScreen() {
           marginBottom: u(8),
         },
         headline: {
-          fontFamily: FIGMA_FONT.regular,
+          fontFamily: FIGMA_FONT.semibold,
           fontSize: u(30),
           lineHeight: u(35),
           color: '#ffffff',
@@ -176,7 +183,7 @@ export default function CustomerHomeScreen() {
           maxWidth: u(283),
         },
         headlineLight: {
-          fontFamily: FIGMA_FONT.semibold,
+          fontFamily: FIGMA_FONT.regular,
         },
         searchBlock: {
           position: 'relative',
@@ -286,8 +293,14 @@ export default function CustomerHomeScreen() {
   }, [navigation]);
 
   const openMap = useCallback(() => {
-    navigation.navigate('map-location', { mode: 'stores', initialStores: displayedStations });
-  }, [navigation, displayedStations]);
+    navigation.navigate('map-location', {
+      mode: 'stores',
+      initialStores: displayedStations,
+      latitude: coordinates?.lat,
+      longitude: coordinates?.lng,
+      address: locationName,
+    });
+  }, [navigation, displayedStations, coordinates?.lat, coordinates?.lng, locationName]);
 
   const openTopDealsList = useCallback(() => {
     navigation.navigate('top-deals-list');
@@ -298,8 +311,17 @@ export default function CustomerHomeScreen() {
   const NotificationIcon = HOME_ICONS.notification;
 
   const greetingLine = `${getGreeting()} ${getUserFirstName(user?.name)}! 👋`;
-  const locationDisplay =
-    locationName && locationName !== 'Select Location' ? locationName : 'Choose your location';
+  const locationDisplay = useMemo(() => {
+    const raw = locationName && locationName !== 'Select Location' ? locationName : 'Choose your location';
+    if (raw.length > 23) {
+      let truncated = raw.substring(0, 22);
+      while (truncated.endsWith(',') || truncated.endsWith(' ')) {
+        truncated = truncated.slice(0, -1);
+      }
+      return truncated;
+    }
+    return raw;
+  }, [locationName]);
 
   useEffect(() => {
     if (!needsLocation) {
@@ -364,10 +386,12 @@ export default function CustomerHomeScreen() {
                 onPress={openLocation}
               >
                 <LocationPin width={u(18)} height={u(15)} />
-                <Text style={styles.locationText} numberOfLines={1} ellipsizeMode="clip">
-                  {locationDisplay}
-                </Text>
-                <LocationChevron width={u(13)} height={u(8)} />
+                <View style={styles.locationAddressGroup}>
+                  <Text style={styles.locationText} numberOfLines={1} ellipsizeMode="clip">
+                    {locationDisplay}
+                  </Text>
+                  <LocationChevron width={u(13)} height={u(8)} />
+                </View>
               </Pressable>
             </View>
             <View style={styles.headerActions}>

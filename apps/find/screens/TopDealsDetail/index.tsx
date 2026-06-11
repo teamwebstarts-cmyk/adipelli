@@ -41,6 +41,7 @@ type RouteParams = {
   productDescription?: string;
   badgeLabel?: string;
   rewardPoints?: string | number;
+  favorited?: boolean;
 };
 
 export default function TopDealsDetailScreen() {
@@ -60,6 +61,7 @@ export default function TopDealsDetailScreen() {
           : rawParams.productPrice != null
             ? rawParams.productPrice
             : undefined,
+      favorited: rawParams.favorited,
     }),
     [rawParams],
   );
@@ -67,7 +69,7 @@ export default function TopDealsDetailScreen() {
   const insets = useSafeAreaInsets();
 
   const [loading, setLoading] = useState(true);
-  const [favorited, setFavorited] = useState(false);
+  const [favorited, setFavorited] = useState(!!params.favorited);
   const [deal, setDeal] = useState<ProductDetailData>(() =>
     mapDealRouteToProductDetail({ route: params }),
   );
@@ -80,7 +82,10 @@ export default function TopDealsDetailScreen() {
         return;
       }
       try {
-        const product = await productService.get(params.productId);
+        const [product, favCheck] = await Promise.all([
+          productService.get(params.productId),
+          favoriteService.checkProduct(params.productId).catch(() => ({ isFavorite: false })),
+        ]);
         if (!mounted) return;
         const mapped = mapDealRouteToProductDetail({
           product,
@@ -95,7 +100,10 @@ export default function TopDealsDetailScreen() {
             rewardPoints:
               params.rewardPoints != null ? Number(params.rewardPoints) : undefined,
           },
-          route: params,
+          route: {
+            ...params,
+            favorited: favCheck.isFavorite,
+          },
         });
         setDeal(mapped);
         setFavorited(mapped.favorited);

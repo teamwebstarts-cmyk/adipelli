@@ -44,7 +44,7 @@ function toImageSource(uri?: string | null): any {
   if (resolved && (resolved.startsWith('http') || resolved.startsWith('file'))) {
     return { uri: resolved };
   }
-  return FALLBACK_STORE_IMAGE;
+  return undefined;
 }
 
 function formatRating(rating: any): string {
@@ -104,13 +104,7 @@ function toProductImage(uri?: string | null, index = 0): any {
   if (resolved && (resolved.startsWith('http') || resolved.startsWith('file'))) {
     return { uri: resolved };
   }
-  const fallbackImages = [
-    TRENDING_PRODUCT_IMAGES.fallback,
-    HOME_ASSETS.dealBread,
-    HOME_ASSETS.dealCake,
-    HOME_ASSETS.dealYogurt,
-  ];
-  return fallbackImages[index % fallbackImages.length];
+  return undefined;
 }
 
 function formatMoney(value?: number | null): string | undefined {
@@ -202,6 +196,7 @@ function ProductCardSkeleton({ u }: { u: (n: number) => number }) {
   );
 }
 
+
 export default function FavoritesScreen() {
   const navigation = useNavigation<any>();
   const { u, sx, screenWidth } = useFigmaScale();
@@ -286,9 +281,11 @@ export default function FavoritesScreen() {
     if (!isRefresh) setLoadingStores(true);
     try {
       const data = await favoriteService.list(location?.lat, location?.lng);
-      setFavoriteStores(data || []);
+      const apiStores = data || [];
+      setFavoriteStores(apiStores);
     } catch (error) {
       console.error('Failed to load favorite stores', error);
+      setFavoriteStores([]);
     } finally {
       setLoadingStores(false);
       setRefreshing(false);
@@ -300,9 +297,11 @@ export default function FavoritesScreen() {
     if (!isRefresh) setLoadingProducts(true);
     try {
       const data = await favoriteService.listProducts();
-      setFavoriteProducts(data || []);
+      const apiProducts = data || [];
+      setFavoriteProducts(apiProducts);
     } catch (error) {
       console.error('Failed to load favorite products', error);
+      setFavoriteProducts([]);
     } finally {
       setLoadingProducts(false);
       setRefreshing(false);
@@ -319,14 +318,16 @@ export default function FavoritesScreen() {
     loadFavoriteStores();
   }, [location?.lat, location?.lng]);
 
-  // Load products on mount and refresh on screen focus
+  // Load products and stores on mount and refresh on screen focus
   useEffect(() => {
     loadFavoriteProducts();
+    loadFavoriteStores();
     const unsubscribe = navigation.addListener('focus', () => {
       loadFavoriteProducts(true);
+      loadFavoriteStores(true);
     });
     return unsubscribe;
-  }, [navigation]);
+  }, [navigation, location?.lat, location?.lng]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);

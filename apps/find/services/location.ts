@@ -1,5 +1,10 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
 import { apiWithoutAuth } from "./utils";
 import { memoizeFind, memoizeGet } from "./cache";
+
+const CURRENT_LOCATION_KEY = "fyngo_current_location";
+const RECENT_LOCATIONS_CACHE_KEY = "fyngo_recent_locations_cache";
 
 export type LocationSuggestion = {
   placeId: string;
@@ -67,15 +72,65 @@ export class LocationService {
   setCurrentLocation(addr: Address) {
     this.currentLocation = addr;
     this.listeners.forEach(l => l(addr));
+    void this.persistCurrentLocation(addr);
+  }
+
+  async getCachedCurrentLocation(): Promise<Address | null> {
+    if (this.currentLocation) return this.currentLocation;
+    try {
+      const raw = await AsyncStorage.getItem(CURRENT_LOCATION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Address;
+      if (!Number.isFinite(parsed.lat) || !Number.isFinite(parsed.lng)) return null;
+      this.currentLocation = parsed;
+      return parsed;
+    } catch {
+      return null;
+    }
+  }
+
+  private async persistCurrentLocation(addr: Address): Promise<void> {
+    try {
+      await AsyncStorage.setItem(CURRENT_LOCATION_KEY, JSON.stringify(addr));
+    } catch (e) {
+      console.warn("Failed to persist current location", e);
+    }
+  }
+
+  private async persistRecentLocationsCache(rows: Address[]): Promise<void> {
+    try {
+      await AsyncStorage.setItem(RECENT_LOCATIONS_CACHE_KEY, JSON.stringify(rows));
+    } catch (e) {
+      console.warn("Failed to persist recent locations cache", e);
+    }
+  }
+
+  private async loadRecentLocationsCache(): Promise<Address[]> {
+    try {
+      const raw = await AsyncStorage.getItem(RECENT_LOCATIONS_CACHE_KEY);
+      if (!raw) return [];
+      const rows = JSON.parse(raw) as Address[];
+      return sortRecentLocationsDesc(
+        rows.filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lng))
+      );
+    } catch {
+      return [];
+    }
   }
 
   // ... (Existing methods)
 
   async getRecentLocations(): Promise<Address[]> {
+    if (this.recentLocations.length > 0) {
+      return this.recentLocations;
+    }
+
     try {
       const { session } = require("./sessionManager"); // Lazy import to avoid cycle if any
       const user = await session.getUser();
-      if (!user?._id) return [];
+      if (!user?._id) {
+        return this.loadRecentLocationsCache();
+      }
 
       const { apiWithAuth } = require("./utils");
       const resp = await apiWithAuth.get(`/users/${user._id}/recent-locations`);
@@ -91,9 +146,17 @@ export class LocationService {
         timestamp: (row as { timestamp?: string }).timestamp,
       }));
       this.recentLocations = sortRecentLocationsDesc(rows);
+      if (this.recentLocations.length > 0) {
+        await this.persistRecentLocationsCache(this.recentLocations);
+      }
       return this.recentLocations;
     } catch (e) {
       console.warn("Failed to fetch recent locations", e);
+      const cached = await this.loadRecentLocationsCache();
+      if (cached.length > 0) {
+        this.recentLocations = cached;
+        return cached;
+      }
       return [];
     }
   }
@@ -110,6 +173,7 @@ export class LocationService {
       await apiWithAuth.delete(`/users/${user._id}/recent-locations/${id}`);
 
       this.recentLocations = this.recentLocations.filter(a => a.id !== id);
+      await this.persistRecentLocationsCache(this.recentLocations);
     } catch (e) {
       console.warn("Failed to remove recent location", e);
     }
@@ -142,7 +206,10 @@ export class LocationService {
       });
 
       // Interceptor returns response.data, so resp IS the array
-      this.recentLocations = Array.isArray(resp) ? resp : (resp.data || []);
+      this.recentLocations = sortRecentLocationsDesc(
+        Array.isArray(resp) ? resp : (resp.data || [])
+      );
+      await this.persistRecentLocationsCache(this.recentLocations);
       return locationData as Address; // Return what we added
     } catch (e) {
       console.warn("Failed to add recent location", e);

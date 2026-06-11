@@ -204,6 +204,24 @@ export default function NotificationsScreen() {
     [navigation],
   );
 
+  const handleCancel = useCallback(
+    async (item: NotificationItem) => {
+      // Optimistic delete
+      setItems((prev) => prev.filter((n) => n.id !== item.id));
+      try {
+        const raw = item._raw as INotification;
+        if (raw?._id) {
+          await notificationService.delete(String(raw._id));
+          DeviceEventEmitter.emit('notification_updated');
+        }
+      } catch (err) {
+        console.warn('[Notifications] Delete error:', err);
+        fetchNotifications();
+      }
+    },
+    [fetchNotifications],
+  );
+
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
   }, [navigation]);
@@ -332,6 +350,7 @@ export default function NotificationsScreen() {
                   u={u}
                   item={item}
                   onPress={() => handlePress(item)}
+                  onCancel={() => handleCancel(item)}
                 />
                 {index < displayItems.length - 1 && (
                   <NotificationDivider u={u} screenWidth={screenWidth} />

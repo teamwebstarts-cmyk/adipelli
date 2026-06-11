@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import CoinIcon from '@/assets/icons/home scree/coin.svg';
+import { REWARDS_IMAGES } from '@/screens/Rewards/shared/rewardsSharedAssets';
 import HeartIcon from '@/assets/icons/home scree/Group.svg';
 import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -87,16 +87,44 @@ export function ProductCard({
       <View style={shadowStyle} />
       <View style={cardStyle}>
         <View style={styles.imageWrap}>
-          <Image
-            source={image}
-            style={{
-              width: '100%',
-              height: u(imageHeight, sx),
-              borderRadius: u(L.imageRadius, sx),
-            }}
-            resizeMode="cover"
-            accessibilityLabel={title}
-          />
+          {image ? (
+            <Image
+              source={image}
+              style={{
+                width: '100%',
+                height: u(imageHeight, sx),
+                borderRadius: u(L.imageRadius, sx),
+              }}
+              resizeMode="cover"
+              accessibilityLabel={title}
+            />
+          ) : (
+            <View
+              style={{
+                width: '100%',
+                height: u(imageHeight, sx),
+                borderRadius: u(L.imageRadius, sx),
+                backgroundColor: '#F1F5F9',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+              }}
+              accessibilityLabel={`${title} image unavailable`}
+            >
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(28, sx),
+                  color: '#94A3B8',
+                  textTransform: 'uppercase',
+                  ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                }}
+              >
+                {title ? title.charAt(0) : ''}
+              </Text>
+            </View>
+          )}
           {badge ? (
             <View
               style={[
@@ -104,20 +132,19 @@ export function ProductCard({
                 {
                   top: u(L.badgeOffset, sx),
                   right: u(L.badgeOffset, sx),
-                  minWidth: u(L.badgeWidth, sx),
+                  width: u(L.badgeWidth, sx),
                   height: u(L.badgeHeight, sx),
                   borderRadius: u(L.badgeRadius, sx),
-                  paddingHorizontal: u(6, sx),
                 },
               ]}
             >
               <Text
                 style={[
                   styles.badgeText,
-                  { fontSize: u(L.badgeTextSize, sx), lineHeight: u(L.badgeHeight, sx) },
+                  { fontSize: u(L.badgeTextSize, sx) },
                 ]}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                 numberOfLines={1}
-                adjustsFontSizeToFit
               >
                 {badge}
               </Text>
@@ -127,13 +154,17 @@ export function ProductCard({
 
         <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
           <View style={styles.pointsLeft}>
-            <CoinIcon width={u(L.coinSize, sx)} height={u(L.coinSize, sx)} />
+            <Image
+              source={REWARDS_IMAGES.goldCoin}
+              style={{ width: u(L.coinSize, sx), height: u(L.coinSize, sx) }}
+              resizeMode="contain"
+              accessibilityLabel="Reward points coin"
+            />
             <Text
               style={[
                 styles.points,
                 {
                   fontSize: u(L.pointsSize, sx),
-                  lineHeight: u(L.pointsLineHeight, sx),
                   marginLeft: u(4, sx),
                 },
               ]}
@@ -163,8 +194,11 @@ export function ProductCard({
               fontSize: u(L.titleSize, sx),
               lineHeight: u(L.titleLineHeight, sx),
               marginTop: u(4, sx),
+              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
             },
           ]}
+          numberOfLines={2}
+          ellipsizeMode="clip"
         >
           {title}
         </Text>
@@ -215,10 +249,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    fontFamily: FIGMA_FONT.medium,
+    fontFamily: FIGMA_FONT.semibold,
     color: '#ffffff',
-    textTransform: 'capitalize',
+    textTransform: 'uppercase',
     textAlign: 'center',
+    letterSpacing: 0.2,
   },
   pointsRow: {
     flexDirection: 'row',
@@ -238,6 +273,5 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: FIGMA_FONT.medium,
     color: PRODUCT_CARD_LAYOUT.titleColor,
-    textTransform: 'capitalize',
   },
 });

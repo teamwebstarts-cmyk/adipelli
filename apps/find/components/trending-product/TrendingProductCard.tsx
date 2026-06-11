@@ -91,15 +91,42 @@ export function TrendingProductCard({
       >
         <View style={{ paddingTop: u(L.imageTop), paddingBottom: u(L.imageBottom) }}>
           <View style={{ width: u(L.imageWidth), height: u(L.imageHeight) }}>
-            <Image
-              source={image}
-              style={{
-                width: u(L.imageWidth),
-                height: u(L.imageHeight),
-                borderRadius: u(L.imageRadius),
-              }}
-              resizeMode="cover"
-            />
+            {image ? (
+              <Image
+                source={image}
+                style={{
+                  width: u(L.imageWidth),
+                  height: u(L.imageHeight),
+                  borderRadius: u(L.imageRadius),
+                }}
+                resizeMode="cover"
+              />
+            ) : (
+              <View
+                style={{
+                  width: u(L.imageWidth),
+                  height: u(L.imageHeight),
+                  borderRadius: u(L.imageRadius),
+                  backgroundColor: '#F1F5F9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: FIGMA_FONT.semibold,
+                    fontSize: u(28),
+                    color: '#94A3B8',
+                    textTransform: 'uppercase',
+                    ...androidFont,
+                  }}
+                >
+                  {title ? title.charAt(0) : ''}
+                </Text>
+              </View>
+            )}
             {discountBadge ? (
               <View
                 style={{
@@ -123,7 +150,6 @@ export function TrendingProductCard({
                     fontSize: u(10),
                     color: '#ffffff',
                     textTransform: 'capitalize',
-                    lineHeight: u(10),
                     ...androidFont,
                   }}
                 >
@@ -139,49 +165,53 @@ export function TrendingProductCard({
             flex: 1,
             marginLeft: u(L.imageToContentGap),
             paddingTop: u(L.imageTop),
-            height: u(L.imageHeight),
+            paddingBottom: u(L.imageBottom),
             minWidth: 0,
-            paddingRight: u(8),
+            paddingRight: u(36),
             justifyContent: 'space-between',
             zIndex: 2,
           }}
         >
           <View style={{ gap: u(L.contentRowGap) }}>
-            <View style={styles.storeRow}>
-              <StoreIcon width={u(L.storeIconWidth)} height={u(L.storeIconHeight)} />
+            {storeName ? (
+              <View style={styles.storeRow}>
+                <StoreIcon width={u(L.storeIconWidth)} height={u(L.storeIconHeight)} />
+                <Text
+                  style={{
+                    marginLeft: u(L.storeIconGap),
+                    fontFamily: FIGMA_FONT.medium,
+                    fontSize: u(L.storeNameSize),
+                    lineHeight: u(L.storeNameLineHeight),
+                    color: L.storeNameColor,
+                    textTransform: 'capitalize',
+                    flexShrink: 1,
+                    ...androidFont,
+                  }}
+                  numberOfLines={1}
+                  ellipsizeMode="clip"
+                >
+                  {storeName}
+                </Text>
+              </View>
+            ) : null}
+            {title ? (
               <Text
                 style={{
-                  marginLeft: u(L.storeIconGap),
-                  fontFamily: FIGMA_FONT.medium,
-                  fontSize: u(L.storeNameSize),
-                  lineHeight: u(L.storeNameLineHeight),
-                  color: L.storeNameColor,
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(L.titleSize),
+                  lineHeight: u(L.titleLineHeight),
+                  color: L.titleColor,
                   textTransform: 'capitalize',
-                  flexShrink: 1,
                   ...androidFont,
                 }}
                 numberOfLines={1}
+                ellipsizeMode="clip"
               >
-                {storeName}
+                {title}
               </Text>
-            </View>
+            ) : null}
             <Text
               style={{
-                width: u(L.titleWidth),
-                fontFamily: FIGMA_FONT.semibold,
-                fontSize: u(L.titleSize),
-                lineHeight: u(L.titleLineHeight),
-                color: L.titleColor,
-                textTransform: 'capitalize',
-                ...androidFont,
-              }}
-              numberOfLines={1}
-            >
-              {title}
-            </Text>
-            <Text
-              style={{
-                width: u(L.descWidth),
                 fontFamily: FIGMA_FONT.regular,
                 fontSize: u(L.descSize),
                 lineHeight: u(L.descLineHeight),
@@ -189,6 +219,7 @@ export function TrendingProductCard({
                 ...androidFont,
               }}
               numberOfLines={1}
+              ellipsizeMode="clip"
             >
               {description}
             </Text>

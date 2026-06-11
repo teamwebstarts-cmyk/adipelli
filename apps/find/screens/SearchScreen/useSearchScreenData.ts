@@ -188,11 +188,12 @@ export function useSearchScreenData(initialQuery = '') {
   );
 
   const openProduct = useCallback(
-    (productId: string, title: string, storeId?: string) => {
+    (productId: string, title: string, storeId?: string, favorited?: boolean) => {
       searchService.record({ term: title, type: 'product', targetId: productId });
       navigation.navigate('top-deals-detail', {
         productId,
         storeId,
+        favorited,
       });
     },
     [navigation],

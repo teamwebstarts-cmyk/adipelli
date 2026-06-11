@@ -15,12 +15,12 @@ const FALLBACK_IMAGES = [
   HOME_ASSETS.dealYogurt,
 ];
 
-function toProductImage(uri?: string | null, index = 0): ImageSourcePropType {
+function toProductImage(uri?: string | null, index = 0): ImageSourcePropType | undefined {
   const resolved = uri ? resolveImageUrl(uri) : null;
   if (resolved && (resolved.startsWith('http') || resolved.startsWith('file'))) {
     return { uri: resolved };
   }
-  return FALLBACK_IMAGES[index % FALLBACK_IMAGES.length];
+  return undefined;
 }
 
 function formatMoney(value?: number | null): string | undefined {

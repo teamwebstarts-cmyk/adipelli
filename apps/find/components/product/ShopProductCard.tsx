@@ -79,16 +79,44 @@ export function ShopProductCard({
       <View style={shadowStyle} />
       <View style={cardStyle}>
         <View style={styles.imageWrap}>
-          <Image
-            source={image}
-            style={{
-              width: u(L.imageWidth, sx),
-              height: u(L.imageHeight, sx),
-              borderRadius: u(L.imageRadius, sx),
-            }}
-            resizeMode="cover"
-            accessibilityLabel={title}
-          />
+          {image ? (
+            <Image
+              source={image}
+              style={{
+                width: u(L.imageWidth, sx),
+                height: u(L.imageHeight, sx),
+                borderRadius: u(L.imageRadius, sx),
+              }}
+              resizeMode="cover"
+              accessibilityLabel={title}
+            />
+          ) : (
+            <View
+              style={{
+                width: u(L.imageWidth, sx),
+                height: u(L.imageHeight, sx),
+                borderRadius: u(L.imageRadius, sx),
+                backgroundColor: '#F1F5F9',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+              }}
+              accessibilityLabel={`${title} image unavailable`}
+            >
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(28, sx),
+                  color: '#94A3B8',
+                  textTransform: 'uppercase',
+                  ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                }}
+              >
+                {title ? title.charAt(0) : ''}
+              </Text>
+            </View>
+          )}
           {discountLabel ? (
             <View
               style={[
@@ -107,7 +135,6 @@ export function ShopProductCard({
                   styles.discountText,
                   {
                     fontSize: u(L.discountTextSize, sx),
-                    lineHeight: u(L.discountTextSize, sx),
                   },
                 ]}
               >
@@ -127,6 +154,7 @@ export function ShopProductCard({
             },
           ]}
           numberOfLines={1}
+          ellipsizeMode="clip"
         >
           {category}
         </Text>
@@ -141,6 +169,7 @@ export function ShopProductCard({
             },
           ]}
           numberOfLines={1}
+          ellipsizeMode="clip"
         >
           {title}
         </Text>

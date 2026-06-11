@@ -56,7 +56,7 @@ export type ShopProductCardData = {
   price: string;
   originalPrice: string;
   discountLabel: string;
-  image: ImageSourcePropType;
+  image?: ImageSourcePropType;
   description?: string;
   favorited?: boolean;
 };

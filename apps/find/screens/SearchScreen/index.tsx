@@ -173,7 +173,7 @@ export default function SearchScreen() {
                         coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
                         {...product}
                         onToggleFavorite={() => toggleFavorite(product.id)}
-                        onPress={() => openProduct(product.id, product.title, product.storeId)}
+                        onPress={() => openProduct(product.id, product.title, product.storeId, product.favorited)}
                       />
                     ))}
                   </View>

@@ -53,7 +53,7 @@ export type ProductCardData = {
   title: string;
   points: string;
   badge?: string;
-  image: ImageSourcePropType;
+  image?: ImageSourcePropType;
   favorited: boolean;
   storeId?: string;
   dealPrice?: number | null;

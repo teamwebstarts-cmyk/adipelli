@@ -5,6 +5,7 @@ import type { ProductCardData } from '@/components/product';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 
 import { favoriteService, homeService, locationService } from '../../services';
+import { hydrateUserLocation } from '../../services/locationHydration';
 import { mapDealToProductCard } from '../Dashboard/homeDataMappers';
 
 function filterDeals(deals: ProductCardData[], query: string): ProductCardData[] {
@@ -24,7 +25,13 @@ export function useTopDealsListData() {
     else setLoading(true);
 
     try {
-      const loc = locationService.getCurrentLocation();
+      let loc = locationService.getCurrentLocation();
+      if (!loc) {
+        loc = await locationService.getCachedCurrentLocation();
+      }
+      if (!loc) {
+        loc = await hydrateUserLocation();
+      }
       if (!loc) {
         setDeals([]);
         return;
@@ -37,9 +44,9 @@ export function useTopDealsListData() {
         storeLimit: 0,
       });
 
-      const mapped = (feed.topDeals || []).map((deal: IDealCard, index: number) =>
-        mapDealToProductCard(deal, index),
-      );
+      const mapped = (feed.topDeals || [])
+        .map((deal: IDealCard, index: number) => mapDealToProductCard(deal, index))
+        .filter((deal): deal is ProductCardData => deal != null);
       setDeals(mapped);
     } catch {
       setDeals([]);

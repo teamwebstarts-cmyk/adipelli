@@ -1,0 +1,489 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  ImageBackground,
+  Platform,
+  StatusBar,
+  StyleSheet,
+  View,
+  type ListRenderItem,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import MapView, { Circle, Marker, PROVIDER_GOOGLE, type MapStyleElement, type Region } from 'react-native-maps';
+import * as Location from 'expo-location';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { HomeStoreCard } from '@/screens/Dashboard/figma/homeFigmaUi';
+import { HOME_STORE_CARD_LAYOUT } from '@/screens/Dashboard/figma/homeStoreCardAssets';
+import { locationService, session, storeService } from '@/services';
+import { filterStationsForUser } from '@/services/ageRestriction';
+import type { StationSuggestion } from '@/services/search';
+
+import {
+  ViewOnMapActionButtons,
+  ViewOnMapCenterGlow,
+  ViewOnMapLocationPill,
+  ViewOnMapSideActions,
+  ViewOnMapStoreMarker,
+} from '../figma/viewOnMapFigmaUi';
+import {
+  VIEW_ON_MAP_ASSETS,
+  VIEW_ON_MAP_DEFAULT_ADDRESS,
+  VIEW_ON_MAP_DEFAULT_REGION,
+  VIEW_ON_MAP_LAYOUT,
+  VIEW_ON_MAP_MAP_STYLE,
+  type ViewOnMapStore,
+} from '../figma/viewOnMapScreenAssets';
+import { mapApiStoreToViewOnMapStore, mapStationToViewOnMapStore } from '../viewOnMapMappers';
+
+type ViewOnMapRouteParams = {
+  latitude?: number;
+  longitude?: number;
+  address?: string;
+  name?: string;
+  initialStores?: StationSuggestion[];
+};
+
+function regionFromCenter(latitude: number, longitude: number): Region {
+  return {
+    latitude,
+    longitude,
+    latitudeDelta: VIEW_ON_MAP_DEFAULT_REGION.latitudeDelta,
+    longitudeDelta: VIEW_ON_MAP_DEFAULT_REGION.longitudeDelta,
+  };
+}
+
+function formatAddressLine(address?: string): string {
+  if (!address?.trim()) return VIEW_ON_MAP_DEFAULT_ADDRESS;
+  const parts = address.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length > 2) return parts.slice(0, 2).join(', ');
+  return address.trim();
+}
+
+export default function ViewOnMapScreen() {
+  const navigation = useNavigation<any>();
+  const route = useRoute<any>();
+  const { u, sx } = useFigmaScale(VIEW_ON_MAP_LAYOUT.frameWidth);
+  const insets = useSafeAreaInsets();
+  const layout = VIEW_ON_MAP_LAYOUT;
+
+  const params = (route.params ?? {}) as ViewOnMapRouteParams;
+
+  const mapRef = useRef<MapView | null>(null);
+  const carouselRef = useRef<FlatList<ViewOnMapStore> | null>(null);
+  const isFetchingRef = useRef(false);
+
+  const initialCenter = useMemo(() => {
+    const current = locationService.getCurrentLocation();
+    const lat = params.latitude ?? current?.lat ?? VIEW_ON_MAP_DEFAULT_REGION.latitude;
+    const lng = params.longitude ?? current?.lng ?? VIEW_ON_MAP_DEFAULT_REGION.longitude;
+    return { latitude: lat, longitude: lng };
+  }, [params.latitude, params.longitude]);
+
+  const [address, setAddress] = useState(
+    formatAddressLine(params.address ?? params.name ?? locationService.getCurrentLocation()?.address),
+  );
+  const [mapCenter, setMapCenter] = useState(initialCenter);
+  const [stores, setStores] = useState<ViewOnMapStore[]>(() => {
+    const fromNav = params.initialStores;
+    if (!Array.isArray(fromNav)) return [];
+    return fromNav
+      .map((station) => mapStationToViewOnMapStore(station))
+      .filter((s): s is ViewOnMapStore => s != null);
+  });
+  const [selectedStoreId, setSelectedStoreId] = useState(() => stores[0]?.id ?? '');
+  const [loading, setLoading] = useState(false);
+  const [user, setUser] = useState<unknown>(null);
+
+  const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
+  const cardWidth = HOME_STORE_CARD_LAYOUT.width;
+  const cardGap = layout.cardGap;
+  const snapInterval = u(cardWidth + cardGap);
+
+  const displayedStores = useMemo(() => {
+    const allowedIds = new Set(
+      filterStationsForUser(stores, user).map((s) => (s as ViewOnMapStore).id),
+    );
+    return stores.filter((store) => allowedIds.has(store.id));
+  }, [stores, user]);
+
+  useEffect(() => {
+    let mounted = true;
+    session.getUser().then((u) => {
+      if (mounted) setUser(u);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      const current = locationService.getCurrentLocation();
+      if (params.address) {
+        setAddress(formatAddressLine(params.address));
+      } else if (current?.address) {
+        setAddress(formatAddressLine(current.address));
+      }
+
+      const lat = params.latitude ?? current?.lat;
+      const lng = params.longitude ?? current?.lng;
+      if (lat != null && lng != null) {
+        const next = { latitude: lat, longitude: lng };
+        setMapCenter(next);
+        mapRef.current?.animateToRegion(regionFromCenter(next.latitude, next.longitude), 400);
+      }
+    }, [params.address, params.latitude, params.longitude]),
+  );
+
+  const fetchStores = useCallback(
+    async (center?: { latitude: number; longitude: number }) => {
+      if (isFetchingRef.current) return;
+      isFetchingRef.current = true;
+      setLoading(true);
+
+      try {
+        const lat = center?.latitude ?? mapCenter.latitude;
+        const lng = center?.longitude ?? mapCenter.longitude;
+
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        const results = await storeService.getNearestStores({
+          lat,
+          lng,
+          radius: layout.fetchRadiusMeters,
+          limit: 50,
+        });
+
+        const mapped = (results as Record<string, unknown>[])
+          .map(mapApiStoreToViewOnMapStore)
+          .filter((s): s is ViewOnMapStore => s != null);
+
+        if (mapped.length > 0) {
+          setStores(mapped);
+          setSelectedStoreId(mapped[0].id);
+          carouselRef.current?.scrollToOffset({ offset: 0, animated: true });
+
+          const fitCoords = mapped.map((s) => ({
+            latitude: s.latitude,
+            longitude: s.longitude,
+          }));
+          fitCoords.push({ latitude: lat, longitude: lng });
+
+          setTimeout(() => {
+            mapRef.current?.fitToCoordinates(fitCoords, {
+              edgePadding: { top: 140, right: 48, bottom: 200, left: 48 },
+              animated: true,
+            });
+          }, 400);
+        }
+      } catch {
+        /* keep existing markers */
+      } finally {
+        setLoading(false);
+        isFetchingRef.current = false;
+      }
+    },
+    [layout.fetchRadiusMeters, mapCenter.latitude, mapCenter.longitude],
+  );
+
+  useEffect(() => {
+    if (stores.length === 0) {
+      fetchStores(initialCenter);
+      return;
+    }
+
+    const fitCoords = stores.map((s) => ({
+      latitude: s.latitude,
+      longitude: s.longitude,
+    }));
+    fitCoords.push(initialCenter);
+    setTimeout(() => {
+      mapRef.current?.fitToCoordinates(fitCoords, {
+        edgePadding: { top: 140, right: 48, bottom: 200, left: 48 },
+        animated: true,
+      });
+    }, 500);
+  }, []);
+
+  const topControlsTop = insets.top + u(layout.locationPillTop - 47);
+  const carouselBottom = insets.bottom + u(layout.carouselBottomInset);
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: {
+          flex: 1,
+          backgroundColor: '#f5f5f5',
+        },
+        map: {
+          ...StyleSheet.absoluteFillObject,
+        },
+        topRow: {
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          height: u(layout.actionButtonsHeight),
+          zIndex: 2,
+        },
+        sideActionsWrap: {
+          position: 'absolute',
+          right: u(layout.sideActionsRight),
+          zIndex: 2,
+        },
+        carouselWrap: {
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          zIndex: 2,
+        },
+        loadingOverlay: {
+          position: 'absolute',
+          top: topControlsTop + u(60),
+          alignSelf: 'center',
+          zIndex: 3,
+        },
+      }),
+    [insets.top, layout, topControlsTop, u],
+  );
+
+  const scrollToStore = useCallback(
+    (storeId: string) => {
+      const index = displayedStores.findIndex((store) => store.id === storeId);
+      if (index < 0) return;
+      setSelectedStoreId(storeId);
+      carouselRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0 });
+    },
+    [displayedStores],
+  );
+
+  const focusStoreOnMap = useCallback((store: ViewOnMapStore) => {
+    mapRef.current?.animateToRegion(
+      regionFromCenter(store.latitude, store.longitude),
+      350,
+    );
+  }, []);
+
+  const handleRegionChangeComplete = useCallback((region: Region) => {
+    setMapCenter({
+      latitude: region.latitude,
+      longitude: region.longitude,
+    });
+  }, []);
+
+  const handleLocateMe = useCallback(async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Location access',
+          'Enable location permission to center the map on your position.',
+        );
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const next = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      };
+      setMapCenter(next);
+      setAddress('Current location');
+      mapRef.current?.animateToRegion(regionFromCenter(next.latitude, next.longitude), 450);
+    } catch {
+      mapRef.current?.animateToRegion(
+        regionFromCenter(initialCenter.latitude, initialCenter.longitude),
+        450,
+      );
+    }
+  }, [initialCenter.latitude, initialCenter.longitude]);
+
+  const handleFilterPress = useCallback(() => {
+    navigation.navigate('search-screen');
+  }, [navigation]);
+
+  const handleLocationPillPress = useCallback(() => {
+    navigation.navigate('location-select');
+  }, [navigation]);
+
+  const handleRefresh = useCallback(() => {
+    fetchStores(mapCenter);
+  }, [fetchStores, mapCenter]);
+
+  const handleMorePress = useCallback(() => {
+    Alert.alert('Map options', undefined, [
+      { text: 'Search this area', onPress: handleRefresh },
+      { text: 'Change location', onPress: handleLocationPillPress },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }, [handleLocationPillPress, handleRefresh]);
+
+  const handleMarkerPress = useCallback(
+    (store: ViewOnMapStore) => {
+      scrollToStore(store.id);
+      focusStoreOnMap(store);
+    },
+    [focusStoreOnMap, scrollToStore],
+  );
+
+  const handleCarouselMomentumEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const offsetX = event.nativeEvent.contentOffset.x;
+      const index = Math.round(offsetX / snapInterval);
+      const store = displayedStores[index];
+      if (!store) return;
+      setSelectedStoreId(store.id);
+      focusStoreOnMap(store);
+    },
+    [displayedStores, focusStoreOnMap, snapInterval],
+  );
+
+  const renderStore: ListRenderItem<ViewOnMapStore> = useCallback(
+    ({ item }) => (
+      <HomeStoreCard
+        sx={sx}
+        marginBottom={0}
+        onPress={() => navigation.navigate('station-profile', { stationId: item.id })}
+        {...item}
+      />
+    ),
+    [navigation, sx],
+  );
+
+  const keyExtractor = useCallback((item: ViewOnMapStore) => item.id, []);
+
+  const mapLayer = canUseNativeMap ? (
+    <MapView
+      ref={mapRef}
+      style={styles.map}
+      provider={PROVIDER_GOOGLE}
+      initialRegion={regionFromCenter(initialCenter.latitude, initialCenter.longitude)}
+      onRegionChangeComplete={handleRegionChangeComplete}
+      showsUserLocation
+      showsMyLocationButton={false}
+      showsCompass={false}
+      toolbarEnabled={false}
+      rotateEnabled={false}
+      pitchEnabled={false}
+      customMapStyle={VIEW_ON_MAP_MAP_STYLE as unknown as MapStyleElement[]}
+      accessibilityLabel="Interactive store map"
+    >
+      <Circle
+        center={mapCenter}
+        radius={layout.searchRadiusMeters}
+        strokeColor="rgba(254, 82, 0, 0.55)"
+        strokeWidth={2}
+        fillColor="rgba(254, 82, 0, 0.06)"
+        lineDashPattern={[10, 8]}
+      />
+
+      <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
+        <ViewOnMapCenterGlow u={u} />
+      </Marker>
+
+      {displayedStores.map((store) => (
+        <Marker
+          key={store.id}
+          coordinate={{ latitude: store.latitude, longitude: store.longitude }}
+          anchor={{ x: 0.5, y: 1 }}
+          tracksViewChanges={selectedStoreId === store.id}
+          onPress={() => handleMarkerPress(store)}
+        >
+          <ViewOnMapStoreMarker
+            u={u}
+            variant={store.variant}
+            selected={selectedStoreId === store.id}
+          />
+        </Marker>
+      ))}
+    </MapView>
+  ) : (
+    <ImageBackground
+      source={VIEW_ON_MAP_ASSETS.mapFallback}
+      style={styles.map}
+      resizeMode="cover"
+      accessibilityLabel="Map"
+    />
+  );
+
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+
+      {mapLayer}
+
+      {loading ? (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="small" color="#FE5200" />
+        </View>
+      ) : null}
+
+      <View style={[styles.topRow, { top: topControlsTop }]}>
+        <View style={{ position: 'absolute', left: u(layout.locationPillLeft), top: 0 }}>
+          <ViewOnMapLocationPill u={u} address={address} onPress={handleLocationPillPress} />
+        </View>
+
+        <View style={{ position: 'absolute', left: u(layout.actionButtonsLeft), top: 0 }}>
+          <ViewOnMapActionButtons
+            u={u}
+            onLocatePress={handleLocateMe}
+            onFilterPress={handleFilterPress}
+          />
+        </View>
+      </View>
+
+      <View
+        style={[
+          styles.sideActionsWrap,
+          { bottom: carouselBottom + u(layout.carouselHeight) + u(16) },
+        ]}
+      >
+        <ViewOnMapSideActions
+          u={u}
+          onRefreshPress={handleRefresh}
+          onMorePress={handleMorePress}
+        />
+      </View>
+
+      {displayedStores.length > 0 ? (
+        <View style={[styles.carouselWrap, { bottom: carouselBottom }]}>
+          <FlatList
+            ref={carouselRef}
+            data={displayedStores}
+            renderItem={renderStore}
+            keyExtractor={keyExtractor}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{
+              paddingLeft: u(layout.cardPaddingLeft),
+              paddingRight: u(layout.cardPaddingLeft),
+            }}
+            ItemSeparatorComponent={() => <View style={{ width: u(cardGap) }} />}
+            snapToInterval={snapInterval}
+            decelerationRate="fast"
+            onMomentumScrollEnd={handleCarouselMomentumEnd}
+            getItemLayout={(_, index) => ({
+              length: snapInterval,
+              offset: snapInterval * index,
+              index,
+            })}
+            onScrollToIndexFailed={(info) => {
+              carouselRef.current?.scrollToOffset({
+                offset: info.averageItemLength * info.index,
+                animated: true,
+              });
+            }}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}

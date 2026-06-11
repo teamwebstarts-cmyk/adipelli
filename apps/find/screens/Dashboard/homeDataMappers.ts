@@ -22,14 +22,21 @@ const ILLUSTRATION_ASSETS: Record<CategoryIllustrationKey, (typeof HOME_CATEGORI
 };
 import type { HomeStoreCardData, HomeStoreCardVariant } from './figma/homeStoreCardAssets';
 
-const FALLBACK_STORE_IMAGE = HOME_ASSETS.storeRetailInline;
+function toTitleCase(value: string): string {
+  return value
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
 
-function toImageSource(uri?: string | null, fallback: ImageSourcePropType = FALLBACK_STORE_IMAGE): ImageSourcePropType {
+function toRemoteImageSource(uri?: string | null): ImageSourcePropType | undefined {
   const resolved = uri ? resolveImageUrl(uri) : null;
   if (resolved && (resolved.startsWith('http') || resolved.startsWith('file'))) {
     return { uri: resolved };
   }
-  return fallback;
+  return undefined;
 }
 
 function formatRating(rating: StationSuggestion['rating']): string {
@@ -66,8 +73,8 @@ export function mapStationToHomeStoreCard(station: StationSuggestion): HomeStore
 
   return {
     id: station.id,
-    name: station.name,
-    image: toImageSource(station.image as string | undefined),
+    name: toTitleCase(station.name),
+    image: toRemoteImageSource(station.image as string | undefined),
     promo,
     status: station.openNow ? 'Open' : 'Closed',
     rating: formatRating(station.rating),
@@ -113,18 +120,18 @@ function resolveProductPoints(deal: IDealCard, index: number): string {
   return defaults[index % defaults.length];
 }
 
-export function mapDealToProductCard(deal: IDealCard, index: number): ProductCardData {
-  const fallbackImages = [HOME_ASSETS.dealBread, HOME_ASSETS.dealCake, HOME_ASSETS.dealYogurt];
-  const imageUri = deal.productImage || deal.storeImage;
-  const resolved = imageUri ? resolveImageUrl(imageUri) : null;
-  const image: ImageSourcePropType =
-    resolved && resolved.startsWith('http') ? { uri: resolved } : fallbackImages[index % fallbackImages.length];
+export function mapDealToProductCard(deal: IDealCard, index: number): ProductCardData | null {
+  const badge = resolveDealBadge(deal);
+  if (!badge) return null;
+
+  const rawTitle = deal.productName || deal.couponName || 'Product';
+  const image = toRemoteImageSource(deal.productImage || deal.storeImage);
 
   return {
     id: String(deal.productId ?? deal.couponId ?? index),
-    title: deal.productName || deal.couponName || 'Product',
+    title: toTitleCase(rawTitle),
     points: resolveProductPoints(deal, index),
-    badge: resolveDealBadge(deal),
+    badge,
     image,
     favorited: !!deal.isFavorited,
     storeId: String(deal.storeId ?? ''),
@@ -153,7 +160,7 @@ export function mapCategoryToHomeChip(category: ICategory, index: number) {
 
   return {
     id: category._id,
-    label: category.name,
+    label: toTitleCase(category.name),
     image,
     borderColor: theme.borderColor,
     gradient: theme.gradient,

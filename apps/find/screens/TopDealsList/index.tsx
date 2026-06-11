@@ -59,6 +59,7 @@ export default function TopDealsListScreen() {
         dealDescription: item.dealDescription,
         badgeLabel: item.badge,
         rewardPoints: item.points,
+        favorited: item.favorited,
       });
     },
     [navigation],

@@ -82,7 +82,7 @@ export type TrendingProductCardData = {
   title: string;
   description: string;
   storeName: string;
-  image: ImageSourcePropType;
+  image?: ImageSourcePropType;
   discountBadge?: string;
   price: string;
   originalPrice?: string;

@@ -92,6 +92,12 @@ export async function hydrateUserLocation(
   const existing = locationService.getCurrentLocation();
   if (existing) return existing;
 
+  const cached = await locationService.getCachedCurrentLocation();
+  if (cached) {
+    locationService.setCurrentLocation(cached);
+    return cached;
+  }
+
   try {
     const recents = await locationService.getRecentLocations();
     const best = pickMostRecentAddress(recents);

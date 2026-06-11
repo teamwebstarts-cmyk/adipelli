@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
   StyleSheet,
@@ -231,6 +232,7 @@ type RouteOverviewModalProps = ScaleProps & {
   bottomInset: number;
   onClose: () => void;
   onStartNavigation: (mode: RouteTravelMode) => void;
+  loading?: boolean;
   timeValue?: string;
   distanceValue?: string;
   vehicleDuration?: string;
@@ -245,6 +247,7 @@ export function RouteOverviewModal({
   visible,
   onClose,
   onStartNavigation,
+  loading = false,
   timeValue,
   distanceValue,
   vehicleDuration,
@@ -375,22 +378,30 @@ export function RouteOverviewModal({
                   style={{
                     marginTop: u(L.statsMarginTop),
                     alignSelf: 'center',
+                    minHeight: u(L.statsHeight),
+                    justifyContent: 'center',
                   }}
                 >
-                  <RouteStatsRow
-                    u={u}
-                    sx={sx}
-                    timeLabel={copy.timeLabel}
-                    distanceLabel={copy.distanceLabel}
-                    timeValue={timeValue ?? copy.totalTime}
-                    distanceValue={distanceValue ?? copy.totalDistance}
-                  />
+                  {loading ? (
+                    <ActivityIndicator color="#fe5200" />
+                  ) : (
+                    <RouteStatsRow
+                      u={u}
+                      sx={sx}
+                      timeLabel={copy.timeLabel}
+                      distanceLabel={copy.distanceLabel}
+                      timeValue={timeValue ?? copy.totalTime}
+                      distanceValue={distanceValue ?? copy.totalDistance}
+                    />
+                  )}
                 </View>
 
                 <Pressable
                   onPress={handleStart}
+                  disabled={loading}
                   accessibilityRole="button"
                   accessibilityLabel={copy.startNavigation}
+                  accessibilityState={{ disabled: loading }}
                   style={({ pressed }) => [
                     styles.cta,
                     {
@@ -399,7 +410,7 @@ export function RouteOverviewModal({
                       height: u(L.ctaHeight),
                       borderRadius: u(L.ctaRadius),
                       backgroundColor: L.ctaColor,
-                      opacity: pressed ? 0.92 : 1,
+                      opacity: loading ? 0.55 : pressed ? 0.92 : 1,
                     },
                   ]}
                 >

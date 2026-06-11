@@ -4,7 +4,6 @@ import {
   Alert,
   Image,
   ImageSourcePropType,
-  Linking,
   ScrollView,
   Share,
   StatusBar,

@@ -38,22 +38,6 @@ export default function AppTabs() {
     runPrefetch(store._id, user._id, user.role);
   }, [user?._id, store?._id, store?.verified, user?.role]);
 
-  useEffect(() => {
-    if (!isAuthReady || !user) return;
-
-    const state = navigation.getState();
-    const currentTab = state?.routes?.[state.index ?? 0]?.name;
-    if (currentTab && !canAccessTabRoute(currentTab, store, { authReady: true })) {
-      const targetTab = resolvePostLoginTab(store, { authReady: true });
-      navigation.dispatch(
-        CommonActions.reset({
-          index: 0,
-          routes: [{ name: targetTab }],
-        }),
-      );
-    }
-  }, [isAuthReady, user?._id, store?._id, store?.verified, navigation, store]);
-
   if (!isAuthReady) {
     return <View style={styles.authGate} />;
   }

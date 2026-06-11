@@ -64,14 +64,12 @@ const DigitalReceiptsScreen = () => {
     const user = await session.getUser();
     if (!user?._id) {
       setAccessMessage('Sign in to see your receipts.');
-      setTotalSpending(0);
       setReceipts([]);
       setWallet(null);
       return;
     }
     if (user.role !== UserRole.CUSTOMER) {
       setAccessMessage('Receipts are for customers only.');
-      setTotalSpending(0);
       setReceipts([]);
       setWallet(null);
       return;
@@ -82,7 +80,6 @@ const DigitalReceiptsScreen = () => {
       taskCustomerService.getWallet(),
     ]);
     setWallet(w);
-    setTotalSpending(data.totalSpending);
     setReceipts(data.receipts);
   }, []);
 
@@ -98,7 +95,6 @@ const DigitalReceiptsScreen = () => {
     } catch (e: unknown) {
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Unable to load receipts. Please check your connection.';
       showFeedback(msg, 'error');
-      setTotalSpending(0);
       setReceipts([]);
       setWallet(null);
     } finally {
@@ -135,7 +131,6 @@ const DigitalReceiptsScreen = () => {
   return (
     <View style={{ flex: 1 }}>
       <DigitalReceiptsFigma
-        totalSpending={totalSpending}
         receipts={receiptRows}
         wallet={wallet}
         loading={loading}

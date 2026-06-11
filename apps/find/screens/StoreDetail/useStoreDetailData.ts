@@ -259,8 +259,62 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     load();
   }, [load]);
 
+  const refreshReviewsSummary = useCallback(async () => {
+    if (!stationId) return;
+    try {
+      const [stats, reviewResponse] = await Promise.all([
+        reviewService.getStats(stationId),
+        reviewService.getByStore(stationId, { page: 1, limit: 50 }),
+      ]);
+      if (!mountedRef.current) return;
+
+      const avg = stats.averageRating ?? 0;
+      const count =
+        stats.totalReviews ??
+        reviewResponse.pagination?.total ??
+        reviewResponse.reviews?.length ??
+        0;
+      const ratingStr = avg > 0 ? avg.toFixed(1) : '–';
+      const ratingLabel =
+        count > 0 ? `${count} Review${count === 1 ? '' : 's'}:` : 'No Reviews:';
+
+      setReviewsSummary({
+        rating: avg,
+        count,
+        reviews: mapReviewResponse(reviewResponse.reviews ?? []),
+      });
+      setStore((prev) =>
+        prev ? { ...prev, rating: ratingStr, ratingLabel } : null,
+      );
+    } catch {
+      /* keep existing summary */
+    }
+  }, [stationId]);
+
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      STORE_REVIEW_UPDATED_EVENT,
+      (payload: StoreReviewUpdatedPayload) => {
+        if (payload.storeId === stationId) {
+          refreshReviewsSummary();
+        }
+      },
+    );
+    return () => subscription.remove();
+  }, [stationId, refreshReviewsSummary]);
+
   const toggleFavorite = useCallback(async () => {
     if (!stationId) return;
+
+    const token = await session.getToken();
+    if (!token) {
+      Alert.alert(
+        'Sign in required',
+        'Please sign in to save stores to your favorites.',
+      );
+      return;
+    }
+
     setIsFavorite((prev) => !prev);
     try {
       await favoriteService.toggle(stationId);

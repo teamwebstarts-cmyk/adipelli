@@ -202,17 +202,18 @@ export function computeRatingDistribution(
 export type ReviewItem = {
   id: string;
   name: string;
-  avatar: ImageSourcePropType;
+  initials: string;
   rating: number;
   timeAgo: string;
   body: string;
+  isOwnReview?: boolean;
 };
 
 export const RATINGS_REVIEWS_MOCK: ReviewItem[] = [
   {
     id: '1',
     name: 'Courtney Henry',
-    avatar: RATINGS_REVIEWS_IMAGES.avatarCourtney,
+    initials: 'CH',
     rating: 5,
     timeAgo: '2 mins ago',
     body:
@@ -221,7 +222,7 @@ export const RATINGS_REVIEWS_MOCK: ReviewItem[] = [
   {
     id: '2',
     name: 'Cameron Williamson',
-    avatar: RATINGS_REVIEWS_IMAGES.avatarCameron,
+    initials: 'CW',
     rating: 4,
     timeAgo: '2 mins ago',
     body:
@@ -230,7 +231,7 @@ export const RATINGS_REVIEWS_MOCK: ReviewItem[] = [
   {
     id: '3',
     name: 'Jane Cooper',
-    avatar: RATINGS_REVIEWS_IMAGES.avatarJane,
+    initials: 'JC',
     rating: 3,
     timeAgo: '2 mins ago',
     body: 'Ullamco tempor adipisicing et voluptate duis sit esse aliqua esse ex.',

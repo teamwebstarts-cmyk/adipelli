@@ -21,6 +21,10 @@ import { formatDuration } from '../../utils/formatters';
 
 import { computeOpenNow } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapDealToProductCard, mapStationToHomeStoreCard, resolveStoreImageUri } from './homeDataMappers';
+import {
+  STORE_REVIEW_UPDATED_EVENT,
+  type StoreReviewUpdatedPayload,
+} from '../StoreDetail/storeReviewEvents';
 
 type AdBanner = {
   id: string;
@@ -140,6 +144,33 @@ export function useDashboardData() {
       subscription.remove();
     };
   }, [navigation]);
+
+  useEffect(() => {
+    const subscription = DeviceEventEmitter.addListener(
+      STORE_REVIEW_UPDATED_EVENT,
+      (payload: StoreReviewUpdatedPayload) => {
+        if (!payload.storeId) return;
+        setStations((prev) =>
+          prev.map((station) =>
+            station.id === payload.storeId
+              ? {
+                  ...station,
+                  rating:
+                    payload.averageRating != null
+                      ? payload.averageRating
+                      : station.rating,
+                  reviews:
+                    payload.totalReviews != null
+                      ? payload.totalReviews
+                      : station.reviews,
+                }
+              : station,
+          ),
+        );
+      },
+    );
+    return () => subscription.remove();
+  }, []);
 
   const syncLocationState = useCallback(() => {
     const current = locationService.getCurrentLocation();

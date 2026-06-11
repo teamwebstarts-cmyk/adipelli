@@ -44,6 +44,7 @@ import RewardsHowItWorksScreen from "./screens/Rewards/RewardsHowItWorksScreen";
 import RewardsLockedTierScreen from "./screens/Rewards/RewardsLockedTierScreen";
 import RewardsReceiptScanScreen from "./screens/Rewards/RewardsReceiptScanScreen";
 import DigitalReceiptsScreen from "./screens/DigitalReceipts";
+import ReceiptDetailsScreen from "./screens/DigitalReceipts/ReceiptDetailsScreen";
 import ProfileScreen from "./screens/Profile";
 import NotificationScreen from "./screens/Notifications";
 import HelpCenterScreen from "./screens/HelpCenter";
@@ -341,6 +342,7 @@ export default function App() {
             <Stack.Screen name="rewards-locked-tier" component={RewardsLockedTierScreen} />
             <Stack.Screen name="rewards-receipt-scan" component={RewardsReceiptScanScreen} />
             <Stack.Screen name="digital-receipts" component={DigitalReceiptsScreen} />
+            <Stack.Screen name="receipt-details" component={ReceiptDetailsScreen} />
             <Stack.Screen name="profile" component={ProfileScreen} />
             <Stack.Screen name="alerts" component={NotificationScreen} />
             <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />

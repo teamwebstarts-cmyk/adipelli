@@ -72,6 +72,8 @@ export const REWARDS_SHARED_LAYOUT = {
   tierGapCoinToDots: 10.47,
   tierDotsWidth: 71.358,
   tierGapDotsToCoin: 10.47,
+  /** Fixed slot width so tier labels center under coins (widest coin ~52.77). */
+  tierCoinSlotWidth: 56,
   taskAmountPillWidth: 71.528,
   taskAmountPillHeight: 30,
   taskProgressRingSize: 67,

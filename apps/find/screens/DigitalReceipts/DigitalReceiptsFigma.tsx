@@ -18,11 +18,11 @@ import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
-import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import {
   REWARDS_SHARED_LAYOUT,
   type SavedReceiptItem,
 } from '@/screens/Rewards/shared/rewardsSharedAssets';
+import { RewardsFlowHeader } from '@/screens/Rewards/shared/rewardsFlowHeaderFigmaUi';
 import {
   RewardsHelpButton,
   RewardsScanReceiptBanner,
@@ -78,6 +78,7 @@ export type DigitalReceiptsFigmaProps = {
 type DigitalReceiptsNavigation = NativeStackNavigationProp<{
   'rewards-how-it-works': undefined;
   'rewards-receipt-scan': { rewardsTier: TaskLevel };
+  'receipt-details': { receiptId: string };
 }>;
 
 export function DigitalReceiptsFigma({
@@ -123,32 +124,7 @@ export function DigitalReceiptsFigma({
           width: screenWidth,
           height: u(layout.headerGradientHeight) + insets.top,
         },
-        headerBlock: { paddingTop: insets.top + u(16) },
-        headerTopRow: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: u(layout.contentPadX),
-        },
-        headerActions: { flexDirection: 'row', alignItems: 'center', gap: u(8) },
-        title: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(layout.titleSize),
-          lineHeight: u(layout.titleLineHeight),
-          color: layout.titleColor,
-          textTransform: 'capitalize',
-          marginTop: u(layout.titleGapAfterBackButton),
-          paddingHorizontal: u(layout.contentPadX),
-        },
-        subtitle: {
-          fontFamily: FIGMA_FONT.regular,
-          fontSize: u(layout.subtitleSize),
-          lineHeight: u(layout.subtitleLineHeight),
-          color: '#191818',
-          marginTop: u(4),
-          marginBottom: u(16),
-          paddingHorizontal: u(layout.contentPadX),
-        },
+        content: { flex: 1 },
         scrollContent: {
           paddingHorizontal: u(layout.contentPadX),
           paddingBottom: insets.bottom + u(32),
@@ -230,68 +206,68 @@ export function DigitalReceiptsFigma({
         />
       </View>
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FE5200" colors={['#FE5200']} />
-        }
-      >
-        <View style={styles.headerBlock}>
-          <View style={styles.headerTopRow}>
-            <SettingsBackButton u={u} onPress={handleBack} />
-            <View style={styles.headerActions}>
-              <RewardsHelpButton u={u} onPress={handleHelp} />
+      <View style={styles.content}>
+        <RewardsFlowHeader
+          u={u}
+          insetsTop={insets.top}
+          title="Saved Receipts"
+          subtitle="Your scans & spend"
+          onBack={handleBack}
+          right={<RewardsHelpButton u={u} onPress={handleHelp} />}
+        />
+
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FE5200" colors={['#FE5200']} />
+          }
+        >
+          {accessMessage ? (
+            <View style={styles.guestBanner}>
+              <Text style={styles.guestText}>{accessMessage}</Text>
             </View>
-          </View>
-          <Text style={styles.title}>Saved Receipts</Text>
-          <Text style={styles.subtitle}>Your scans & spend</Text>
-        </View>
+          ) : null}
 
-        {accessMessage ? (
-          <View style={styles.guestBanner}>
-            <Text style={styles.guestText}>{accessMessage}</Text>
-          </View>
-        ) : null}
-
-        {canScan ? (
-          <>
-            <RewardsSpendSummaryCard
-              u={u}
-              amount={loading ? '—' : formatCash(totalSpending)}
-              showStar
-            />
-            <RewardsScanReceiptBanner u={u} onPress={handleScan} contentPadX={0} />
-            <RewardsUnlockProgressCard u={u} current={unlockCurrent} goal={unlockGoal} />
-          </>
-        ) : null}
-
-        {loading && receipts.length === 0 ? (
-          <View style={styles.loader}>
-            <ActivityIndicator color="#FE5200" />
-          </View>
-        ) : receipts.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <RewardsEmptyReceiptsIcon u={u} />
-            <Text style={styles.emptyTitle}>No Receipts Yet</Text>
-            <Text style={styles.emptyDescription}>
-              Tap scan receipt above. Scans save here and count towards rewards.
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.receiptsCard}>
-            <Text style={styles.receiptsTitle}>Recent Receipts</Text>
-            {receipts.map((item) => (
-              <RewardsReceiptRow
-                key={item.id}
+          {canScan ? (
+            <>
+              <RewardsSpendSummaryCard
                 u={u}
-                item={item}
-                onViewDetails={() => onReceiptPress(item.id)}
+                amount={loading ? '—' : formatCash(totalSpending)}
+                showStar
               />
-            ))}
-          </View>
-        )}
-      </ScrollView>
+              <RewardsScanReceiptBanner u={u} onPress={handleScan} contentPadX={0} />
+              <RewardsUnlockProgressCard u={u} current={unlockCurrent} goal={unlockGoal} />
+            </>
+          ) : null}
+
+          {loading && receipts.length === 0 ? (
+            <View style={styles.loader}>
+              <ActivityIndicator color="#FE5200" />
+            </View>
+          ) : receipts.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <RewardsEmptyReceiptsIcon u={u} />
+              <Text style={styles.emptyTitle}>No Receipts Yet</Text>
+              <Text style={styles.emptyDescription}>
+                Tap scan receipt above. Scans save here and count towards rewards.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.receiptsCard}>
+              <Text style={styles.receiptsTitle}>Recent Receipts</Text>
+              {receipts.map((item) => (
+                <RewardsReceiptRow
+                  key={item.id}
+                  u={u}
+                  item={item}
+                  onViewDetails={() => onReceiptPress(item.id)}
+                />
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      </View>
     </View>
   );
 }

@@ -48,7 +48,7 @@ import {
   toShopDetailListCard,
 } from './figma/shopDetailScreenAssets';
 import { filterShopProducts } from './storeDetailMappers';
-import { fetchRouteQuotes, type LatLng } from './storeDetailRouteHelpers';
+import { fetchRouteQuotes, resolveRouteOriginWithPrompt, type LatLng } from './storeDetailRouteHelpers';
 import { useStoreDetailData } from './useStoreDetailData';
 
 type NavProp = NativeStackNavigationProp<Record<string, object | undefined>>;
@@ -89,6 +89,7 @@ export default function StoreDetailScreen() {
   const [routeDistanceValue, setRouteDistanceValue] = useState<string | undefined>();
   const [routeVehicleDuration, setRouteVehicleDuration] = useState<string | undefined>();
   const [routeWalkingDuration, setRouteWalkingDuration] = useState<string | undefined>();
+  const [routeOrigin, setRouteOrigin] = useState<LatLng | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -171,8 +172,12 @@ export default function StoreDetailScreen() {
     setRouteQuotesLoading(true);
 
     async function loadQuotes() {
-      const stored = locationService.getCurrentLocation();
-      if (!stored) {
+      const { origin } = await resolveRouteOriginWithPrompt();
+      if (!mounted) return;
+
+      setRouteOrigin(origin);
+
+      if (!origin) {
         setRouteTimeValue(store?.driveTime);
         setRouteDistanceValue(store?.distance);
         setRouteVehicleDuration(store?.driveTime);
@@ -181,7 +186,6 @@ export default function StoreDetailScreen() {
         return;
       }
 
-      const origin: LatLng = { latitude: stored.lat, longitude: stored.lng };
       const destination: LatLng = {
         latitude: coordinates!.lat,
         longitude: coordinates!.lng,
@@ -246,14 +250,15 @@ export default function StoreDetailScreen() {
         travelMode,
         estimatedTime: quoteDuration ?? store?.driveTime ?? '—',
         remainingDistance: quoteDistance ?? '—',
-        originLat: userLoc?.lat,
-        originLng: userLoc?.lng,
+        originLat: routeOrigin?.latitude ?? userLoc?.lat,
+        originLng: routeOrigin?.longitude ?? userLoc?.lng,
       });
     },
     [
       coordinates,
       navigation,
       routeDistanceValue,
+      routeOrigin,
       routeVehicleDuration,
       routeWalkingDuration,
       stationId,

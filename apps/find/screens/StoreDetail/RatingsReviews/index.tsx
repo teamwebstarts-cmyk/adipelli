@@ -106,24 +106,11 @@ export default function RatingsReviewsScreen() {
   const [initialReviewRating, setInitialReviewRating] = useState(0);
   const [initialReviewText, setInitialReviewText] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   const distributionRows = useMemo(
     () => computeRatingDistribution(rawRatings.map((rating) => ({ rating }))),
     [rawRatings],
   );
-
-  useEffect(() => {
-    let mounted = true;
-    session.getUser().then((user) => {
-      if (mounted) {
-        setCurrentUserId(user?._id ? String(user._id) : null);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
 
   const loadReviews = useCallback(async () => {
     if (!stationId) {
@@ -137,7 +124,6 @@ export default function RatingsReviewsScreen() {
       const mapped = mapReviewResponse(response.reviews ?? []);
       const user = await session.getUser();
       const userId = user?._id ? String(user._id) : null;
-      setCurrentUserId(userId);
       setReviews(mapped.map((review) => mapToReviewItem(review, userId)));
       setRawRatings(mapped.map((review) => review.rating));
 

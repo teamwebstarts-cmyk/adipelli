@@ -195,7 +195,7 @@ export function RewardsTierJourneyCard({
 
       <View style={[styles.tierTrack, { marginTop: u(L.tierSubtitleToTrackGap) }]}>
         <View style={[styles.tierProgressRow, { alignItems: 'center' }]}>
-          <View style={styles.tierCoinSlot}>
+          <View style={[styles.tierCoinSlot, { width: u(L.tierCoinSlotWidth) }]}>
             <Pressable
               onPress={() => onTierPress('bronze')}
               accessibilityRole="button"
@@ -228,7 +228,7 @@ export function RewardsTierJourneyCard({
 
           <View style={{ width: u(L.tierGapBarToCoin) }} />
 
-          <View style={styles.tierCoinSlot}>
+          <View style={[styles.tierCoinSlot, { width: u(L.tierCoinSlotWidth) }]}>
             <Pressable
               onPress={() => onTierPress('silver')}
               accessibilityRole="button"
@@ -260,7 +260,7 @@ export function RewardsTierJourneyCard({
 
           <View style={{ width: u(L.tierGapDotsToCoin) }} />
 
-          <View style={styles.tierCoinSlot}>
+          <View style={[styles.tierCoinSlot, { width: u(L.tierCoinSlotWidth) }]}>
             <Pressable
               onPress={() => onTierPress('gold')}
               accessibilityRole="button"
@@ -276,7 +276,7 @@ export function RewardsTierJourneyCard({
         </View>
 
         <View style={[styles.tierLabelsRow, { marginTop: u(L.tierCoinsToLabelsGap) }]}>
-          <View style={styles.tierCoinSlot}>
+          <View style={[styles.tierCoinSlot, { width: u(L.tierCoinSlotWidth) }]}>
             <Text
               style={[
                 styles.tierLabel,
@@ -289,11 +289,11 @@ export function RewardsTierJourneyCard({
           <View style={{ width: u(L.tierGapCoinToBar) }} />
           <View style={{ width: u(L.tierBarWidth) }} />
           <View style={{ width: u(L.tierGapBarToCoin) }} />
-          <View style={styles.tierCoinSlot}>
+          <View style={[styles.tierCoinSlot, { width: u(L.tierCoinSlotWidth) }]}>
             <Text
               style={[
                 styles.tierLabel,
-                { fontSize: u(L.tierLabelSize), lineHeight: u(L.tierLabelLineHeight) },
+                { fontSize: u(L.tierLabelSize), lineHeight: u(L.tierLabelLineHeight), textAlign: 'center' },
               ]}
             >
               Silver
@@ -302,7 +302,7 @@ export function RewardsTierJourneyCard({
           <View style={{ width: u(L.tierGapCoinToDots) }} />
           <View style={{ width: u(L.tierDotsWidth) }} />
           <View style={{ width: u(L.tierGapDotsToCoin) }} />
-          <View style={styles.tierCoinSlot}>
+          <View style={[styles.tierCoinSlot, { width: u(L.tierCoinSlotWidth) }]}>
             <Text
               style={[
                 styles.tierLabelGold,

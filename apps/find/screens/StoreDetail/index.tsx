@@ -173,9 +173,16 @@ export default function StoreDetailScreen() {
 
     async function loadQuotes() {
       const stored = locationService.getCurrentLocation();
-      const origin: LatLng = stored
-        ? { latitude: stored.lat, longitude: stored.lng }
-        : { latitude: coordinates!.lat, longitude: coordinates!.lng };
+      if (!stored) {
+        setRouteTimeValue(store?.driveTime);
+        setRouteDistanceValue(store?.distance);
+        setRouteVehicleDuration(store?.driveTime);
+        setRouteWalkingDuration('—');
+        setRouteQuotesLoading(false);
+        return;
+      }
+
+      const origin: LatLng = { latitude: stored.lat, longitude: stored.lng };
       const destination: LatLng = {
         latitude: coordinates!.lat,
         longitude: coordinates!.lng,

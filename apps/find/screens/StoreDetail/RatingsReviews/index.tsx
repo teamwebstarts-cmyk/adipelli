@@ -315,6 +315,8 @@ export default function RatingsReviewsScreen() {
         onClose={handleCloseWriteReview}
         onSubmit={handleSubmitReview}
         submitting={submitting}
+        initialRating={initialReviewRating}
+        initialReview={initialReviewText}
       />
     </View>
   );

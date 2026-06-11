@@ -21,11 +21,11 @@ import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  wi
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { referralService, type ReferralRecord } from '@/services';
-import { MOCK_REFERRALS } from '../Referral/referralScreenAssets';
 
 import { REFERRAL_HISTORY_COPY, REFERRAL_HISTORY_LAYOUT } from './referralHistoryScreenAssets';
 import {
   ReferralHistoryItemCard,
+  ReferralHistorySkeleton,
   ReferralHistorySummaryCard,
 } from './referralHistoryFigmaUi';
 
@@ -58,14 +58,9 @@ export default function ReferralHistoryScreen() {
       const res = await referralService.getMyReferrals(pageNum, PAGE_LIMIT);
       const incoming = res.referrals ?? [];
       const realTotal = res.total ?? 0;
-      
-      const mockList = MOCK_REFERRALS as ReferralRecord[];
-      const displayed = pageNum === 1
-        ? [...incoming, ...mockList]
-        : incoming;
 
-      setTotal(realTotal > 0 ? realTotal + mockList.length : mockList.length);
-      setReferrals((prev) => (replace ? displayed : [...prev, ...displayed]));
+      setTotal(realTotal);
+      setReferrals((prev) => (replace ? incoming : [...prev, ...incoming]));
       setHasMore(
         incoming.length === PAGE_LIMIT &&
           (replace ? incoming.length : referrals.length + incoming.length) < realTotal,
@@ -73,8 +68,8 @@ export default function ReferralHistoryScreen() {
     } catch (err) {
       console.warn('[ReferralHistory] Fetch error:', err);
       if (pageNum === 1) {
-        setReferrals(MOCK_REFERRALS as ReferralRecord[]);
-        setTotal(MOCK_REFERRALS.length);
+        setReferrals([]);
+        setTotal(0);
       }
       setHasMore(false);
     } finally {
@@ -134,7 +129,6 @@ export default function ReferralHistoryScreen() {
           flex: 1,
         },
         headerBlock: {
-          paddingHorizontal: u(layout.contentPadX),
           paddingTop: insets.top + u(16),
         },
         title: {
@@ -210,15 +204,20 @@ export default function ReferralHistoryScreen() {
 
   // ── Empty state ───────────────────────────────────────────────────────────
 
-  const ListEmpty = !isLoading ? (
-    <View style={styles.emptyWrap}>
-      <FyngoEmptyState
-        u={u}
-        title="No Referrals Yet"
-        description="Share your referral code to start earning rewards when friends sign up."
-      />
-    </View>
-  ) : null;
+  const ListEmpty = useMemo(() => {
+    if (isLoading) {
+      return <ReferralHistorySkeleton u={u} />;
+    }
+    return (
+      <View style={styles.emptyWrap}>
+        <FyngoEmptyState
+          u={u}
+          title="No Referrals Yet"
+          description="Share your referral code to start earning rewards when friends sign up."
+        />
+      </View>
+    );
+  }, [isLoading, u, styles.emptyWrap]);
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -240,7 +239,7 @@ export default function ReferralHistoryScreen() {
       <FlatList<ReferralRecord>
         style={styles.content}
         contentContainerStyle={styles.listContent}
-        data={referrals}
+        data={isLoading ? [] : referrals}
         keyExtractor={(item) => item._id}
         renderItem={({ item }) => (
           <ReferralHistoryItemCard u={u} record={item} />

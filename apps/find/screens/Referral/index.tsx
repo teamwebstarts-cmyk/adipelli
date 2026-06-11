@@ -23,7 +23,7 @@ import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  wi
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { referralService, type ReferralRecord, type ReferralStats } from '@/services';
 
-import { MOCK_REFERRALS, REFERRAL_COPY, REFERRAL_LAYOUT } from './referralScreenAssets';
+import { REFERRAL_COPY, REFERRAL_LAYOUT } from './referralScreenAssets';
 import {
   ReferralCodeCard,
   ReferralCoinBadge,
@@ -61,10 +61,10 @@ export default function ReferralScreen() {
       ]);
       setStats(statsRes);
       const realList = referralsRes.referrals ?? [];
-      setReferrals([...realList, ...(MOCK_REFERRALS as ReferralRecord[])]);
+      setReferrals(realList);
     } catch (err) {
       console.warn('[Referral] Fetch error:', err);
-      setReferrals(MOCK_REFERRALS as ReferralRecord[]);
+      setReferrals([]);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);

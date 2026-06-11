@@ -1,5 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   Platform,
   StyleSheet,
@@ -416,6 +418,232 @@ export function ReferralHistoryItemCard({
           </Text>
         </View>
       </View>
+    </View>
+  );
+}
+
+// ─── Skeleton shimmer ───────────────────────────────────────────────────────
+
+function useShimmer(): Animated.Value {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(anim, {
+          toValue: 1,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(anim, {
+          toValue: 0,
+          duration: 900,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    ).start();
+  }, [anim]);
+  return anim;
+}
+
+function ShimmerBox({
+  u,
+  width,
+  height,
+  borderRadius = 8,
+  shimmer,
+  style,
+}: ScaleProps & {
+  width?: number | string;
+  height?: number | string;
+  borderRadius?: number;
+  shimmer: Animated.Value;
+  style?: any;
+}) {
+  const opacity = shimmer.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.55, 1],
+  });
+  return (
+    <Animated.View
+      style={[
+        {
+          width: typeof width === 'number' ? u(width) : width,
+          height: typeof height === 'number' ? u(height) : height,
+          borderRadius: u(borderRadius),
+          backgroundColor: '#f0f0f0',
+          opacity,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+export function ReferralHistorySummarySkeleton({ u, shimmer }: ScaleProps & { shimmer: Animated.Value }) {
+  const L = REFERRAL_HISTORY_LAYOUT;
+  return (
+    <View
+      style={{
+        width: u(L.contentWidth),
+        height: u(L.summaryCardHeight),
+        alignSelf: 'center',
+        borderRadius: u(L.summaryCardRadius),
+        borderWidth: 1,
+        borderColor: L.summaryCardBorderColor,
+        overflow: 'hidden',
+        marginBottom: u(L.listTopGap),
+        backgroundColor: '#ffffff',
+        flexDirection: 'row',
+        alignItems: 'center',
+      }}
+    >
+      <View
+        style={{
+          position: 'absolute',
+          left: '50%',
+          top: 0,
+          bottom: 0,
+          width: 1,
+          backgroundColor: L.summaryDividerColor,
+        }}
+      />
+      {/* Left column */}
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+        <ShimmerBox
+          u={u}
+          width={L.summaryIconTileSize}
+          height={L.summaryIconTileSize}
+          borderRadius={L.summaryIconTileRadius}
+          shimmer={shimmer}
+        />
+        <View style={{ marginLeft: u(L.summaryIconTextGap), gap: u(4) }}>
+          <ShimmerBox u={u} width={30} height={18} borderRadius={4} shimmer={shimmer} />
+          <ShimmerBox u={u} width={65} height={10} borderRadius={3} shimmer={shimmer} />
+        </View>
+      </View>
+      {/* Right column */}
+      <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+        <ShimmerBox
+          u={u}
+          width={L.summaryIconTileSize}
+          height={L.summaryIconTileSize}
+          borderRadius={L.summaryIconTileRadius}
+          shimmer={shimmer}
+        />
+        <View style={{ marginLeft: u(L.summaryIconTextGap), gap: u(4) }}>
+          <ShimmerBox u={u} width={30} height={18} borderRadius={4} shimmer={shimmer} />
+          <ShimmerBox u={u} width={65} height={10} borderRadius={3} shimmer={shimmer} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export function ReferralHistoryItemSkeleton({ u, shimmer }: ScaleProps & { shimmer: Animated.Value }) {
+  const L = REFERRAL_HISTORY_LAYOUT;
+  return (
+    <View
+      style={{
+        width: u(L.contentWidth),
+        height: u(L.cardMinHeight),
+        alignSelf: 'center',
+        borderRadius: u(L.cardRadius),
+        borderWidth: 1,
+        borderColor: L.cardBorderColor,
+        overflow: 'hidden',
+        marginBottom: u(L.cardGap),
+        backgroundColor: '#ffffff',
+      }}
+    >
+      {/* Top row: avatar placeholder, name, time placeholders */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: u(14),
+          paddingTop: u(L.topSectionPadTop),
+          paddingBottom: u(L.topSectionPadBottom),
+        }}
+      >
+        <ShimmerBox
+          u={u}
+          width={L.avatarSize}
+          height={L.avatarSize}
+          borderRadius={L.avatarSize / 2}
+          shimmer={shimmer}
+        />
+        <View style={{ flex: 1, marginLeft: u(12), gap: u(6) }}>
+          <ShimmerBox u={u} width={100} height={12} borderRadius={4} shimmer={shimmer} />
+          <ShimmerBox u={u} width={60} height={10} borderRadius={3} shimmer={shimmer} />
+        </View>
+        <ShimmerBox u={u} width={40} height={14} borderRadius={4} shimmer={shimmer} />
+      </View>
+
+      {/* Divider */}
+      <View
+        style={{
+          height: 1,
+          backgroundColor: L.rowDividerColor,
+          marginHorizontal: u(0.81),
+        }}
+      />
+
+      {/* Bottom row: step progress row placeholders */}
+      <View
+        style={{
+          height: u(L.stepRowMinHeight),
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingLeft: u(L.stepRowPadLeft),
+          paddingRight: u(14),
+          paddingTop: u(L.stepRowPadTop),
+          paddingBottom: u(L.stepRowPadBottom),
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.stepIconLabelGap) }}>
+          <ShimmerBox u={u} width={L.stepIconSize} height={L.stepIconSize} borderRadius={L.stepIconSize / 2} shimmer={shimmer} />
+          <ShimmerBox u={u} width={55} height={10} borderRadius={3} shimmer={shimmer} />
+        </View>
+
+        <View
+          style={{
+            marginHorizontal: u(L.stepGroupGap),
+            width: u(L.progressLineWidth),
+            height: u(L.progressLineHeight),
+            backgroundColor: L.progressLineGrey,
+            opacity: 0.3,
+          }}
+        />
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(L.stepIconLabelGap) }}>
+          <ShimmerBox u={u} width={L.stepIconSize} height={L.stepIconSize} borderRadius={L.stepIconSize / 2} shimmer={shimmer} />
+          <ShimmerBox u={u} width={55} height={10} borderRadius={3} shimmer={shimmer} />
+        </View>
+
+        <View style={{ flex: 1 }} />
+
+        <ShimmerBox
+          u={u}
+          width={L.statusBadgeMinWidth}
+          height={L.statusBadgeHeight}
+          borderRadius={L.statusBadgeRadius}
+          shimmer={shimmer}
+        />
+      </View>
+    </View>
+  );
+}
+
+export function ReferralHistorySkeleton({ u }: ScaleProps) {
+  const shimmer = useShimmer();
+  return (
+    <View style={{ flex: 1 }}>
+      <ReferralHistorySummarySkeleton u={u} shimmer={shimmer} />
+      {Array.from({ length: 4 }).map((_, i) => (
+        <ReferralHistoryItemSkeleton key={i} u={u} shimmer={shimmer} />
+      ))}
     </View>
   );
 }

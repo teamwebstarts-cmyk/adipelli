@@ -10,6 +10,8 @@ import BackBgIcon from '../../../assets/icons/store-details/back-bg.svg';
 import BackArrowIcon from '../../../assets/icons/store-details/icon-back-arrow.svg';
 import CarouselDotsIcon from '../../../assets/icons/store-details/carousel-dots.svg';
 import HeroHeartIcon from '../../../assets/icons/store-details/hero-heart.svg';
+import HeartFilledIcon from '../../../assets/icons/home scree/Group.svg';
+import HeartOutlineIcon from '../../../assets/icons/home scree/Group-Outline.svg';
 import LocationPinIcon from '../../../assets/icons/store-details/location-pin.svg';
 import RatingStarIcon from '../../../assets/icons/store-details/star.svg';
 import DirectionsIcon from '../../../assets/icons/store-details/directions.svg';
@@ -151,6 +153,8 @@ export const SHOP_DETAIL_ICONS = {
   backBg: BackBgIcon,
   backArrow: BackArrowIcon,
   heroHeart: HeroHeartIcon,
+  heartFilled: HeartFilledIcon,
+  heartOutline: HeartOutlineIcon,
   carouselDots: CarouselDotsIcon,
   locationPin: LocationPinIcon,
   star: RatingStarIcon,
@@ -200,7 +204,7 @@ export function toShopDetailListCard(
     storeName,
     image: item.image,
     discountBadge: item.discountLabel || undefined,
-    price: item.price,
+    price: item.price || undefined,
     originalPrice: item.originalPrice || undefined,
     favorited: item.favorited,
   };

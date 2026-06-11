@@ -1,4 +1,9 @@
+import { Alert } from 'react-native';
+import * as Location from 'expo-location';
+
 import { locationService } from '@/services';
+
+export type RouteOriginSource = 'live' | 'saved' | 'none';
 
 export type RouteQuote = {
   distance: string;
@@ -72,4 +77,101 @@ export async function fetchRouteQuotes(
     fetchRouteQuote(origin, destination, 'walking'),
   ]);
   return { driving, walking };
+}
+
+/** Prefer live GPS, then saved app location. */
+export async function resolveRouteOrigin(): Promise<{
+  origin: LatLng | null;
+  source: RouteOriginSource;
+}> {
+  try {
+    const { status } = await Location.getForegroundPermissionsAsync();
+    if (status === 'granted') {
+      const position =
+        (await Location.getLastKnownPositionAsync({ maxAge: 120_000 })) ??
+        (await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        }));
+      if (position) {
+        return {
+          origin: {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          },
+          source: 'live',
+        };
+      }
+    }
+  } catch {
+    /* ignore GPS errors */
+  }
+
+  const stored = locationService.getCurrentLocation();
+  if (stored?.lat != null && stored?.lng != null) {
+    return {
+      origin: { latitude: stored.lat, longitude: stored.lng },
+      source: 'saved',
+    };
+  }
+
+  return { origin: null, source: 'none' };
+}
+
+export async function requestLiveLocationPermission(): Promise<LatLng | null> {
+  try {
+    const { status: existing } = await Location.getForegroundPermissionsAsync();
+    let status = existing;
+    if (existing !== 'granted') {
+      const requested = await Location.requestForegroundPermissionsAsync();
+      status = requested.status;
+    }
+    if (status !== 'granted') return null;
+
+    const position =
+      (await Location.getLastKnownPositionAsync({})) ??
+      (await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      }));
+    if (!position) return null;
+
+    return {
+      latitude: position.coords.latitude,
+      longitude: position.coords.longitude,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function promptShareLiveLocation(): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Share your location',
+      'Allow location access so we can calculate accurate driving and walking times to this store.',
+      [
+        { text: 'Not now', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Share Location', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
+/** Live GPS → saved location → prompt for live location. */
+export async function resolveRouteOriginWithPrompt(): Promise<{
+  origin: LatLng | null;
+  source: RouteOriginSource;
+}> {
+  const first = await resolveRouteOrigin();
+  if (first.origin) return first;
+
+  const shouldRequest = await promptShareLiveLocation();
+  if (!shouldRequest) return { origin: null, source: 'none' };
+
+  const live = await requestLiveLocationPermission();
+  if (live) {
+    return { origin: live, source: 'live' };
+  }
+
+  return { origin: null, source: 'none' };
 }

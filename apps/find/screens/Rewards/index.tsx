@@ -20,7 +20,15 @@ import {
   isCustomerTaskFullyDone,
   taskProgressPercent,
   taskProgressValues,
+  buildTierModalContent,
 } from './rewardsDataMappers';
+import {
+  mergeRewardsTasks,
+  mergeRewardsWallet,
+} from './rewardsMockData';
+import {
+  RewardsTierDetailSheet,
+} from './shared/rewardsTierModalFigmaUi';
 
 function taskProgressText(task: TaskWithProgress): string {
   const { current, goal } = taskProgressValues(task);
@@ -53,6 +61,8 @@ const RewardsScreen = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskWithProgress | null>(null);
   const [taskDetailOpen, setTaskDetailOpen] = useState(false);
+  const [tierModalOpen, setTierModalOpen] = useState(false);
+  const [lockedTier, setLockedTier] = useState<'silver' | 'gold' | null>(null);
   const [accessMessage, setAccessMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<{
     visible: boolean;
@@ -84,8 +94,8 @@ const RewardsScreen = () => {
       taskCustomerService.getWallet(),
       taskCustomerService.listAllAvailable(),
     ]);
-    setWallet(w);
-    setTasks(list);
+    setWallet(mergeRewardsWallet(w));
+    setTasks(mergeRewardsTasks(list));
   }, []);
 
   /** Always show the member's current tier (highest unlocked); receipt scans use this tier. */
@@ -142,6 +152,16 @@ const RewardsScreen = () => {
   }, []);
   const closeTaskDetail = useCallback(() => setTaskDetailOpen(false), []);
 
+  const closeTierModal = useCallback(() => {
+    setTierModalOpen(false);
+    setLockedTier(null);
+  }, []);
+
+  const tierModalContent = useMemo(() => {
+    if (!lockedTier) return null;
+    return buildTierModalContent(lockedTier, wallet);
+  }, [lockedTier, wallet]);
+
   const selectedTaskModal = useMemo((): RewardsTaskModalData | null => {
     if (!selectedTask) return null;
     const done = isCustomerTaskFullyDone(selectedTask);
@@ -165,14 +185,16 @@ const RewardsScreen = () => {
       const us = wallet?.unlockSilver ?? false;
       const ug = wallet?.unlockGold ?? false;
       if (tier === 'silver' && !us) {
-        navigation.navigate('rewards-locked-tier', { tier: 'silver' });
+        setLockedTier('silver');
+        setTierModalOpen(true);
         return;
       }
       if (tier === 'gold' && !ug) {
-        navigation.navigate('rewards-locked-tier', { tier: 'gold' });
+        setLockedTier('gold');
+        setTierModalOpen(true);
       }
     },
-    [navigation, wallet],
+    [wallet],
   );
 
   const handleScan = useCallback(() => {
@@ -212,6 +234,19 @@ const RewardsScreen = () => {
           closeTaskDetail();
           navigation.navigate('rewards-receipt-scan', { rewardsTier: activeTier });
         }}
+      />
+
+      <RewardsTierDetailSheet
+        u={u}
+        visible={tierModalOpen}
+        bottomInset={insets.bottom}
+        content={tierModalContent}
+        onClose={closeTierModal}
+        onEarnCoins={() => {
+          closeTierModal();
+          navigation.navigate('rewards-receipt-scan', { rewardsTier: activeTier });
+        }}
+        onExclusiveOffers={closeTierModal}
       />
 
       <Toast

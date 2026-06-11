@@ -1,11 +1,14 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   Image,
+  Modal,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -324,6 +327,77 @@ function UnlockCardBody({
     </>
   );
 }
+
+export function RewardsTierDetailSheet({
+  u,
+  visible,
+  bottomInset,
+  content,
+  loading,
+  onClose,
+  onEarnCoins,
+  onExclusiveOffers,
+}: ScaleProps & {
+  visible: boolean;
+  bottomInset: number;
+  content: TierModalContent | null;
+  loading?: boolean;
+  onClose: () => void;
+  onEarnCoins: () => void;
+  onExclusiveOffers: () => void;
+}) {
+  if (!visible) return null;
+
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={sheetStyles.root}>
+        <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
+        <Pressable
+          style={sheetStyles.backdrop}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close tier details"
+        />
+        <View style={[sheetStyles.host, { paddingBottom: Math.max(bottomInset, 12) }]}>
+          {loading || !content ? (
+            <View style={sheetStyles.loader}>
+              <ActivityIndicator color="#FE5200" />
+            </View>
+          ) : (
+            <RewardsTierModalContent
+              u={u}
+              content={content}
+              onEarnCoins={onEarnCoins}
+              onExclusiveOffers={onExclusiveOffers}
+              onGotIt={onClose}
+            />
+          )}
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const sheetStyles = StyleSheet.create({
+  root: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+  },
+  host: {
+    width: '100%',
+  },
+  loader: {
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    paddingVertical: 48,
+    alignItems: 'center',
+  },
+});
 
 const styles = StyleSheet.create({
   root: {

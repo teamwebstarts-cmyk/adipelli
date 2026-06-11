@@ -8,32 +8,12 @@ import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { session, taskCustomerService, type RewardsWallet } from '../../services';
 
-import {
-  GOLD_TIER_MODAL,
-  RewardsTierModalContent,
-  SILVER_TIER_MODAL,
-  type TierModalContent,
-} from './shared/rewardsTierModalFigmaUi';
-import { UNLOCK_GOLD_MONTH_USD, UNLOCK_SILVER_MONTH_USD } from './rewardsDataMappers';
+import { buildTierModalContent } from './rewardsDataMappers';
+import { RewardsTierModalContent } from './shared/rewardsTierModalFigmaUi';
 import { REWARDS_SHARED_LAYOUT } from './shared/rewardsSharedAssets';
 
-function buildTierContent(tier: 'silver' | 'gold', wallet: RewardsWallet | null): TierModalContent {
-  const spend = wallet?.monthSpend ?? 0;
-  const base = tier === 'silver' ? SILVER_TIER_MODAL : GOLD_TIER_MODAL;
-  const goal = tier === 'silver' ? UNLOCK_SILVER_MONTH_USD : UNLOCK_GOLD_MONTH_USD;
-  const current = Math.min(spend, goal);
-  const ratio = goal > 0 ? Math.min(1, current / goal) : 0;
-
-  return {
-    ...base,
-    spendCurrent: current,
-    spendGoal: goal,
-    progressRatio: ratio,
-    unlockDescription:
-      tier === 'silver'
-        ? `Spend $${UNLOCK_SILVER_MONTH_USD} on reward receipt scans this month (UTC).`
-        : `Spend $${UNLOCK_GOLD_MONTH_USD} on reward receipt scans this month (UTC).`,
-  };
+function buildTierContent(tier: 'silver' | 'gold', wallet: RewardsWallet | null) {
+  return buildTierModalContent(tier, wallet);
 }
 
 type LockedTierNavigation = NativeStackNavigationProp<{

@@ -43,6 +43,7 @@ function parseMoneyString(str?: string): number | null {
 function formatPriceValue(priceStr?: string): string | undefined {
   if (!priceStr) return undefined;
   const num = parseMoneyString(priceStr);
+  if (num !== null && num <= 0) return undefined;
   if (num === null) return priceStr;
 
   const prefixMatch = priceStr.match(/^[^0-9.]+/);

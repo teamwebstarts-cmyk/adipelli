@@ -32,7 +32,9 @@ export type ShopDetailStore = {
 
 export type StoreDetailReview = {
   id: string;
+  userId: string;
   name: string;
+  initials: string;
   rating: number;
   comment: string;
   date?: string;
@@ -85,7 +87,7 @@ function formatCategoryLabel(cat: string): string {
 }
 
 function formatMoney(value?: number | null): string {
-  if (value == null || !Number.isFinite(Number(value))) return '';
+  if (value == null || !Number.isFinite(Number(value)) || Number(value) <= 0) return '';
   return `$${Number(value).toFixed(2)}`;
 }
 
@@ -306,7 +308,7 @@ export function mapInventoryItemToShopProduct(
     id: item.id,
     title: item.name,
     category: formatCategoryLabel(item.category),
-    price: formatMoney(displayPrice) || '$0.00',
+    price: formatMoney(displayPrice),
     originalPrice: originalPrice != null ? formatMoney(originalPrice) : '',
     discountLabel,
     image: toRemoteImage(imageUri),
@@ -354,13 +356,23 @@ export function filterShopProducts(
   });
 }
 
+function initialsFromName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`.toUpperCase();
+}
+
 export function mapReviewResponse(reviews: unknown[]): StoreDetailReview[] {
   return (Array.isArray(reviews) ? reviews : []).map((r) => {
     const row = r as Record<string, unknown>;
-    const user = row.user as { name?: string; email?: string } | undefined;
+    const user = row.user as { _id?: string; name?: string; email?: string } | undefined;
+    const name = user?.name || user?.email?.split('@')[0] || 'Anonymous';
     return {
       id: String(row._id ?? row.id ?? ''),
-      name: user?.name || user?.email?.split('@')[0] || 'Anonymous',
+      userId: String(user?._id ?? row.userId ?? ''),
+      name,
+      initials: initialsFromName(name),
       rating: toNumber(row.rating),
       comment: String(row.comment ?? ''),
       date: row.createdAt ? String(row.createdAt) : undefined,

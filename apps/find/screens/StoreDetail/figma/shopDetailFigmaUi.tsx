@@ -42,6 +42,10 @@ export function ShopDetailHeroHeader({
   const BackBg = SHOP_DETAIL_ICONS.backBg;
   const BackArrow = SHOP_DETAIL_ICONS.backArrow;
   const HeroHeart = SHOP_DETAIL_ICONS.heroHeart;
+  const HeartFilled = SHOP_DETAIL_ICONS.heartFilled;
+  const buttonSize = u(L.headerButtonSize);
+  const heartIconW = u(L.heroHeartWidth);
+  const heartIconH = u(L.heroHeartHeight);
 
   return (
     <View
@@ -63,15 +67,15 @@ export function ShopDetailHeroHeader({
         style={[
           styles.heroButton,
           {
-            width: u(L.headerButtonSize),
-            height: u(L.headerButtonSize),
+            width: buttonSize,
+            height: buttonSize,
             borderRadius: u(L.headerButtonRadius),
           },
         ]}
       >
         <BackBg
-          width={u(L.headerButtonSize)}
-          height={u(L.headerButtonSize)}
+          width={buttonSize}
+          height={buttonSize}
           style={StyleSheet.absoluteFillObject}
         />
         <BackArrow width={u(7)} height={u(12)} />
@@ -81,10 +85,20 @@ export function ShopDetailHeroHeader({
         onPress={onToggleFavorite}
         accessibilityRole="button"
         accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
-        hitSlop={10}
-        style={{ opacity: favorited ? 1 : 0.92 }}
+        style={[
+          styles.heroButton,
+          {
+            width: buttonSize,
+            height: buttonSize,
+            borderRadius: u(L.headerButtonRadius),
+          },
+        ]}
       >
-        <HeroHeart width={u(L.heroHeartWidth)} height={u(L.heroHeartHeight)} />
+        {favorited ? (
+          <HeartFilled width={heartIconW} height={heartIconH} />
+        ) : (
+          <HeroHeart width={heartIconW} height={heartIconH} />
+        )}
       </Pressable>
     </View>
   );

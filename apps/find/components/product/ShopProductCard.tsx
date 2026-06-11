@@ -35,6 +35,7 @@ function parseMoneyString(str?: string): number | null {
 function formatPriceValue(priceStr?: string): string | undefined {
   if (!priceStr) return undefined;
   const num = parseMoneyString(priceStr);
+  if (num !== null && num <= 0) return undefined;
   if (num === null) return priceStr;
 
   const prefixMatch = priceStr.match(/^[^0-9.]+/);
@@ -221,42 +222,46 @@ export function ShopProductCard({
           {title}
         </Text>
 
-        <View
-          style={[
-            styles.priceRow,
-            { marginTop: u(L.titleToPriceGap, sx) },
-          ]}
-        >
-          <Text
+        {(formattedPrice || formattedOriginalPrice) ? (
+          <View
             style={[
-              styles.price,
-              {
-                fontSize: u(L.priceSize, sx),
-                lineHeight: u(L.priceLineHeight, sx),
-              },
+              styles.priceRow,
+              { marginTop: u(L.titleToPriceGap, sx) },
             ]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
           >
-            {formattedPrice}
-          </Text>
-          {formattedOriginalPrice ? (
-            <Text
-              style={[
-                styles.originalPrice,
-                {
-                  fontSize: u(L.originalPriceSize, sx),
-                  lineHeight: u(L.originalPriceLineHeight, sx),
-                  marginLeft: u(L.priceToStrikeGap, sx),
-                },
-              ]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-            >
-              {formattedOriginalPrice}
-            </Text>
-          ) : null}
-        </View>
+            {formattedPrice ? (
+              <Text
+                style={[
+                  styles.price,
+                  {
+                    fontSize: u(L.priceSize, sx),
+                    lineHeight: u(L.priceLineHeight, sx),
+                  },
+                ]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {formattedPrice}
+              </Text>
+            ) : null}
+            {formattedOriginalPrice ? (
+              <Text
+                style={[
+                  styles.originalPrice,
+                  {
+                    fontSize: u(L.originalPriceSize, sx),
+                    lineHeight: u(L.originalPriceLineHeight, sx),
+                    marginLeft: u(L.priceToStrikeGap, sx),
+                  },
+                ]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {formattedOriginalPrice}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </View>
   );

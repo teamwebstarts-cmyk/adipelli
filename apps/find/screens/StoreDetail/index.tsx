@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Image,
   ImageSourcePropType,
@@ -25,7 +24,6 @@ import { ShopDetailProductsSkeleton } from '@/components/skeleton/FyngoScreenSke
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { HomeFilterChip } from '@/screens/Dashboard/figma/homeFigmaUi';
-import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { locationService } from '@/services';
 
 import {
@@ -41,6 +39,7 @@ import {
 import { OpeningHoursModal } from './figma/openingHoursModalFigmaUi';
 import { OPENING_HOURS_MODAL_COPY } from './figma/openingHoursModalAssets';
 import { RouteOverviewModal } from './figma/routeOverviewModalFigmaUi';
+import { ShopDetailScreenSkeleton } from './figma/shopDetailSkeleton';
 import type { RouteTravelMode } from './figma/routeOverviewModalAssets';
 import {
   SHOP_DETAIL_FLASH_SALE_AFTER_INDEX,
@@ -327,13 +326,6 @@ export default function StoreDetailScreen() {
         listItem: {
           alignItems: 'center',
         },
-        loadingRoot: {
-          flex: 1,
-          backgroundColor: '#ffffff',
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: u(24),
-        },
         errorText: {
           marginTop: u(16),
           fontSize: u(16),
@@ -402,26 +394,38 @@ export default function StoreDetailScreen() {
     ],
   );
 
-  if (loading && !store) {
+  if ((loading || error) && !store) {
     return (
-      <View style={styles.loadingRoot}>
-        <StatusBar barStyle="dark-content" />
-        <SettingsBackButton u={u} onPress={handleBack} />
-        <ActivityIndicator size="large" color="#fe5200" style={{ marginTop: u(48) }} />
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      </View>
-    );
-  }
-
-  if (error && !store) {
-    return (
-      <View style={styles.loadingRoot}>
-        <StatusBar barStyle="dark-content" />
-        <SettingsBackButton u={u} onPress={handleBack} />
-        <Text style={[styles.errorText, { marginTop: u(48) }]}>{error}</Text>
-        <Text style={styles.retryHint} onPress={() => refresh()}>
-          Tap to retry
-        </Text>
+      <View style={{ flex: 1 }}>
+        <ShopDetailScreenSkeleton
+          u={u}
+          sx={sx}
+          screenWidth={screenWidth}
+          topInset={insets.top}
+          bottomInset={insets.bottom}
+          onBack={handleBack}
+        />
+        {error ? (
+          <View
+            style={{
+              position: 'absolute',
+              left: u(24),
+              right: u(24),
+              bottom: insets.bottom + u(32),
+              padding: u(16),
+              borderRadius: u(12),
+              backgroundColor: 'rgba(255,255,255,0.96)',
+              borderWidth: 1,
+              borderColor: '#ffe6d5',
+              alignItems: 'center',
+            }}
+          >
+            <Text style={styles.errorText}>{error}</Text>
+            <Text style={styles.retryHint} onPress={() => refresh()}>
+              Tap to retry
+            </Text>
+          </View>
+        ) : null}
       </View>
     );
   }

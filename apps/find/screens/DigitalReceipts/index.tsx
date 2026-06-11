@@ -37,6 +37,10 @@ import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { REWARDS_SHARED_LAYOUT } from '../Rewards/shared/rewardsSharedAssets';
 import {
+  getMockReceiptDetail,
+  mergeDigitalReceipts,
+} from '../Rewards/rewardsMockData';
+import {
   ReceiptDetailsActions,
   ReceiptDetailsLineItemCard,
   ReceiptDetailsPaymentCard,
@@ -130,9 +134,10 @@ const DigitalReceiptsScreen = () => {
       purchaseRewardsService.listDigitalReceipts(),
       taskCustomerService.getWallet(),
     ]);
+    const merged = mergeDigitalReceipts(data.receipts, data.totalSpending);
     setWallet(w);
-    setTotalSpending(data.totalSpending);
-    setReceipts(data.receipts);
+    setTotalSpending(merged.totalSpending);
+    setReceipts(merged.receipts);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -180,9 +185,19 @@ const DigitalReceiptsScreen = () => {
     setDetailOpen(true);
     setDetailLoading(true);
     try {
+      const mockDetail = getMockReceiptDetail(id);
+      if (mockDetail) {
+        setDetail(mockDetail);
+        return;
+      }
       const d = await purchaseRewardsService.getCustomerReceipt(id);
       setDetail(d);
     } catch (e: unknown) {
+      const mockDetail = getMockReceiptDetail(id);
+      if (mockDetail) {
+        setDetail(mockDetail);
+        return;
+      }
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
       setDetailError(msg || 'Could not load receipt.');
     } finally {

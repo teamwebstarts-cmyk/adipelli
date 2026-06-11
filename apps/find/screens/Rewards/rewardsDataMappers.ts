@@ -1,6 +1,12 @@
 import type { TaskWithProgress } from '@/services/task';
 import type { RewardsWallet } from '@/services/task';
 
+import {
+  GOLD_TIER_MODAL,
+  SILVER_TIER_MODAL,
+  type TierModalContent,
+} from './shared/rewardsTierModalFigmaUi';
+
 /** Mirrors `customerRewardsTier.ts` — monthly rewards-receipt spend thresholds. */
 export const UNLOCK_SILVER_MONTH_USD = 400;
 export const UNLOCK_GOLD_MONTH_USD = 800;
@@ -105,4 +111,26 @@ export function taskAmountLabel(task: TaskWithProgress): string {
 
 export function countOpenTasks(tasks: TaskWithProgress[]): number {
   return tasks.filter((t) => !isCustomerTaskFullyDone(t)).length;
+}
+
+export function buildTierModalContent(
+  tier: 'silver' | 'gold',
+  wallet: RewardsWallet | null,
+): TierModalContent {
+  const spend = wallet?.monthSpend ?? 0;
+  const base = tier === 'silver' ? SILVER_TIER_MODAL : GOLD_TIER_MODAL;
+  const goal = tier === 'silver' ? UNLOCK_SILVER_MONTH_USD : UNLOCK_GOLD_MONTH_USD;
+  const current = Math.min(spend, goal);
+  const ratio = goal > 0 ? Math.min(1, current / goal) : 0;
+
+  return {
+    ...base,
+    spendCurrent: current,
+    spendGoal: goal,
+    progressRatio: ratio,
+    unlockDescription:
+      tier === 'silver'
+        ? `Spend $${UNLOCK_SILVER_MONTH_USD} on reward receipt scans this month (UTC).`
+        : `Spend $${UNLOCK_GOLD_MONTH_USD} on reward receipt scans this month (UTC).`,
+  };
 }

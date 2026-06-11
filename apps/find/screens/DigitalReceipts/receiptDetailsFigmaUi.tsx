@@ -78,7 +78,6 @@ export function ReceiptDetailsSuccessBlock({
           styles.successSubtitle,
           { fontSize: u(L.successSubtitleSize), lineHeight: u(20), marginTop: u(4) },
         ]}
-        numberOfLines={1}
       >
         {subtitle}
       </Text>
@@ -163,7 +162,6 @@ export function ReceiptDetailsPaymentCard({
                 Date
               </Text>
               <Text
-                numberOfLines={1}
                 style={[
                   styles.metaValueDate,
                   { fontSize: u(12), lineHeight: u(18), marginTop: u(2) },
@@ -178,7 +176,6 @@ export function ReceiptDetailsPaymentCard({
                 Transaction ID
               </Text>
               <Text
-                numberOfLines={1}
                 style={[
                   styles.metaValueTxn,
                   { fontSize: u(12), lineHeight: u(18), marginTop: u(2) },

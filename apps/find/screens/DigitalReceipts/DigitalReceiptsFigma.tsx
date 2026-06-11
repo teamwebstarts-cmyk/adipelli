@@ -233,7 +233,7 @@ export function DigitalReceiptsFigma({
             <>
               <RewardsSpendSummaryCard
                 u={u}
-                amount={loading ? '—' : formatCash(totalSpending)}
+                amount={formatCash(0)}
                 showStar
               />
               <RewardsScanReceiptBanner u={u} onPress={handleScan} contentPadX={0} />

@@ -13,7 +13,6 @@ import { session } from '../../services/sessionManager';
 import type { SavedReceiptItem } from '@/screens/Rewards/shared/rewardsSharedAssets';
 import { DigitalReceiptsFigma } from './DigitalReceiptsFigma';
 import Toast, { ToastType } from '../../components/Toast';
-import { mergeDigitalReceipts } from '../Rewards/rewardsMockData';
 
 function formatCash(n: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
@@ -83,10 +82,9 @@ const DigitalReceiptsScreen = () => {
       purchaseRewardsService.listDigitalReceipts(),
       taskCustomerService.getWallet(),
     ]);
-    const merged = mergeDigitalReceipts(data.receipts, data.totalSpending);
     setWallet(w);
-    setTotalSpending(merged.totalSpending);
-    setReceipts(merged.receipts);
+    setTotalSpending(data.totalSpending);
+    setReceipts(data.receipts);
   }, []);
 
   const refresh = useCallback(async () => {

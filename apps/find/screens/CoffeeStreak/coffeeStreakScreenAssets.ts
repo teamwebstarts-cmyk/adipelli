@@ -117,6 +117,17 @@ export const COFFEE_STREAK_LAYOUT = {
   emptyTitleLineHeight: 24,
   emptyBodySize: 13,
   emptyBodyLineHeight: 18,
+  /** Reward-ready card — peach gradient + orange CTA. */
+  rewardCardRadius: 14,
+  rewardCardMinHeight: 180,
+  rewardIconSize: 44,
+  rewardTitleSize: 18,
+  rewardTitleLineHeight: 24,
+  rewardBodySize: 13,
+  rewardBodyLineHeight: 18,
+  rewardCodeSize: 16,
+  rewardCodeLineHeight: 22,
+  rewardCtaHeight: 44,
 } as const;
 
 export const COFFEE_STREAK_IMAGES = {
@@ -193,6 +204,12 @@ export const COFFEE_STREAK_COPY = {
   emptyBody:
     'This store isn\'t running a streak program right now. Browse other partners in the deals hub to start your streak.',
   emptyCta: 'Browse streak partners',
+  rewardTitle: 'Your free coffee is ready',
+  rewardBody:
+    'Show this code at the counter on your next visit to claim your reward.',
+  rewardCodeLabel: 'Reward code',
+  rewardCta: 'View in app',
+  rewardCtaQrless: 'Got it',
 } as const;
 
 export const COFFEE_STREAK_GUIDE_STEPS: readonly CoffeeStreakGuideStep[] = [

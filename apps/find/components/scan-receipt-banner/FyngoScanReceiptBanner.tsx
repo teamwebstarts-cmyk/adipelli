@@ -13,7 +13,7 @@ import {
 
 type Props = {
   u: (n: number) => number;
-  onPress: () => void;
+  onPress?: () => void;
   /** Defaults to 21.5 — Figma contentPadX on Rewards screens. */
   contentPadX?: number;
   width?: number;
@@ -49,8 +49,10 @@ export function FyngoScanReceiptBanner({
   const banner = (
       <Pressable
         onPress={onPress}
+        disabled={!onPress}
         accessibilityRole="button"
         accessibilityLabel="Scan receipt"
+        accessibilityState={{ disabled: !onPress }}
         style={{ width: u(width), position: 'relative', overflow: 'visible' }}
       >
         {showShadow ? (

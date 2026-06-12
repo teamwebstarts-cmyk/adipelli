@@ -38,28 +38,34 @@ function statusToHistoryType(
   return status === 'valid' ? 'counted' : 'invalid';
 }
 
-/** Build the 7-day chip array for the Journey card. */
+/**
+ * Build the 7-day chip array for the Journey card.
+ *
+ * The "today" highlight is the next un-completed day in the cycle
+ * (e.g. 1 of 6, 2 of 6, etc.) — independent of the calendar date so
+ * a streak started on day 5 of a month still highlights the right cell.
+ */
 export function buildJourneyDays(
-  status: StreakStatusResponse['streak'],
+  streak: StreakStatusResponse['streak'],
   maxDays: number,
 ): CoffeeStreakDay[] {
-  const completed = new Set<number>(status.completedDays ?? []);
-  const days: CoffeeStreakDay[] = [];
-  const today = new Date(status.today ?? new Date().toISOString());
-  const todayDate = today.getDate();
+  const completed = new Set<number>(streak.completedDays ?? []);
+  const completedCount = streak.completedDays?.length ?? 0;
+  const todayIndex = Math.min(completedCount + 1, maxDays - 1);
 
+  const days: CoffeeStreakDay[] = [];
   for (let day = 1; day <= maxDays; day += 1) {
-    let next: CoffeeStreakDayStatus;
+    let status: CoffeeStreakDayStatus;
     if (day === maxDays) {
-      next = 'reward';
+      status = 'reward';
     } else if (completed.has(day)) {
-      next = 'complete';
-    } else if (day === todayDate) {
-      next = 'today';
+      status = 'complete';
+    } else if (day === todayIndex) {
+      status = 'today';
     } else {
-      next = 'upcoming';
+      status = 'upcoming';
     }
-    days.push({ day, status: next });
+    days.push({ day, status });
   }
   return days;
 }
@@ -84,17 +90,23 @@ export function buildHistoryItems(
   });
 }
 
-/** Scans left until reward — never below zero. */
-export function buildScansLeft(status: StreakStatusResponse['streak']): number {
-  const remaining = Math.max(0, status.maxDays - status.completedDays.length - 1);
+/** Scans left until the 7th day (the claim day) — never below zero. */
+export function buildScansLeft(streak: StreakStatusResponse['streak']): number {
+  const remaining = Math.max(0, streak.maxDays - 1 - (streak.completedDays?.length ?? 0));
   return Math.max(0, remaining);
 }
 
+/** Whether the cycle has completed and the reward is ready to claim. */
+export function isRewardReady(streak: StreakStatusResponse['streak']): boolean {
+  if (streak.status === 'completed' || streak.status === 'redeemed') return true;
+  return (streak.completedDays?.length ?? 0) >= streak.maxDays;
+}
+
 /** Hero headline dynamically derived from current streak progress. */
-export function buildHeroHeadline(status: StreakStatusResponse['streak']): string {
-  const today = status.completedDays.length + 1;
-  if (status.status === 'completed' || status.status === 'redeemed') {
+export function buildHeroHeadline(streak: StreakStatusResponse['streak']): string {
+  if (isRewardReady(streak)) {
     return 'Reward is ready!';
   }
+  const today = (streak.completedDays?.length ?? 0) + 1;
   return `Day ${today} is ready`;
 }

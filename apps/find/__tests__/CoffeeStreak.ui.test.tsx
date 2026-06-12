@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen, waitFor } from "@testing-library/react-native";
 import CoffeeStreakScreen from "../screens/CoffeeStreak";
 import { streakService } from "../services";
+import { session } from "../services/sessionManager";
 
 const mockNavigate = jest.fn();
 const mockGoBack = jest.fn();
@@ -28,7 +29,16 @@ jest.mock("../services", () => ({
   },
 }));
 
+jest.mock("../services/sessionManager", () => ({
+  session: {
+    getUser: jest.fn(),
+    getToken: jest.fn(),
+    onInvalidation: jest.fn(() => () => {}),
+  },
+}));
+
 const mockedStreakService = streakService as jest.Mocked<typeof streakService>;
+const mockedSession = session as jest.Mocked<typeof session>;
 
 const baseStore = {
   _id: "store-123",
@@ -43,6 +53,7 @@ describe("CoffeeStreak screen (Fyngo UI) flow", () => {
     jest.useRealTimers();
     jest.clearAllMocks();
     mockedStreakService.getHistory.mockResolvedValue({ history: [] } as any);
+    mockedSession.getUser.mockResolvedValue({ name: "Alex", _id: "u1" } as any);
   });
 
   it("renders the Fyngo journey and stats for an active streak", async () => {
@@ -66,9 +77,9 @@ describe("CoffeeStreak screen (Fyngo UI) flow", () => {
 
     render(<CoffeeStreakScreen />);
 
+    // Greeting is now time-of-day + real first name from session
     await waitFor(() => {
-      // Header (greeting has empty name when we don't pass one)
-      expect(screen.getByText("Good Morning, !")).toBeTruthy();
+      expect(screen.getByText(/Good (Morning|Afternoon|Evening|Night), Alex!/)).toBeTruthy();
     }, { timeout: 8000 });
 
     // Stat columns rendered
@@ -105,4 +116,30 @@ describe("CoffeeStreak screen (Fyngo UI) flow", () => {
       expect(screen.getByText("Guide")).toBeTruthy();
     }, { timeout: 8000 });
   });
+
+  it("shows the reward-ready card when the cycle is completed", async () => {
+    mockedStreakService.getStatus.mockResolvedValue({
+      store: baseStore,
+      streak: {
+        currentStreak: 7,
+        longestStreak: 7,
+        totalCompletedCycles: 1,
+        status: "completed",
+        canScanToday: false,
+        daysRemaining: 0,
+        maxDays: 7,
+        completedDays: [1, 2, 3, 4, 5, 6, 7],
+        rewardCode: "COFFEE-FREE-1234",
+        today: "2026-04-07",
+      },
+    } as any);
+
+    render(<CoffeeStreakScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Your free coffee is ready")).toBeTruthy();
+      expect(screen.getByText("COFFEE-FREE-1234")).toBeTruthy();
+    }, { timeout: 8000 });
+  });
 });
+

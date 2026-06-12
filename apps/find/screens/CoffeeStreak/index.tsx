@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Platform,
   Pressable,
   RefreshControl,
@@ -22,8 +23,11 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { getGreeting, getUserFirstName } from '@/screens/Dashboard/dashboardHelpers';
 
 import { streakService } from '../../services';
+import { session } from '../../services/sessionManager';
+import { logger } from '../../utils/logger';
 import type {
   StreakHistoryItem,
   StreakStatusResponse,
@@ -39,6 +43,7 @@ import {
   CoffeeStreakHistoryCard,
   CoffeeStreakHeroCard,
   CoffeeStreakJourneyCard,
+  CoffeeStreakRewardReadyCard,
   CoffeeStreakStatsRow,
   CoffeeStreakTabBar,
 } from './coffeeStreakFigmaUi';
@@ -47,6 +52,7 @@ import {
   buildHistoryItems,
   buildJourneyDays,
   buildScansLeft,
+  isRewardReady,
 } from './coffeeStreakAdapter';
 
 const PEACH_GRADIENT = ['#ffffff', 'rgba(255, 229, 217, 0.6)'] as const;
@@ -78,6 +84,25 @@ export default function CoffeeStreakScreen() {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<CoffeeStreakTab>('overview');
+  const [userName, setUserName] = useState<string | null>(null);
+
+  // Fetch the active user once on mount so the greeting reflects the
+  // signed-in account. We don't block the screen on this — it can
+  // resolve after the streak data without affecting the layout.
+  useEffect(() => {
+    let mounted = true;
+    session
+      .getUser()
+      .then((u) => {
+        if (mounted) setUserName(u?.name ?? null);
+      })
+      .catch((err) => {
+        logger.warn('[CoffeeStreak] Failed to load user name', { error: err });
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const load = useCallback(
     async (showSpinner: boolean) => {
@@ -127,6 +152,29 @@ export default function CoffeeStreakScreen() {
       storeName: status?.store?.name ?? storeName,
     });
   }, [navigation, storeId, status?.store?.name, storeName]);
+
+  const handleClaimReward = useCallback(() => {
+    // The Fyngo design keeps reward claim lightweight — when a code
+    // is present we copy it to the clipboard so the user can paste it
+    // at checkout; otherwise we simply confirm acknowledgement.
+    const code = status?.streak?.rewardCode;
+    if (!code) {
+      logger.info('[CoffeeStreak] Reward acknowledged without code');
+      return;
+    }
+    try {
+      // Lazy require so this file remains web-safe.
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const Clipboard = require('expo-clipboard');
+      Clipboard.setStringAsync(code).catch((err: unknown) => {
+        logger.warn('[CoffeeStreak] Clipboard copy failed', { error: err });
+      });
+      Alert.alert('Reward code copied', `${code} is now in your clipboard.`);
+    } catch (err) {
+      logger.warn('[CoffeeStreak] Clipboard module unavailable, falling back to alert', { error: err });
+      Alert.alert('Your reward code', code);
+    }
+  }, [status?.streak?.rewardCode]);
 
   const styles = useMemo(
     () =>
@@ -333,13 +381,15 @@ export default function CoffeeStreakScreen() {
   const heroStoreName = status?.store?.name ?? storeName ?? 'Store';
   const isPartner = status?.store?.isStreakPartner ?? true;
   const historyItems = useMemo(() => buildHistoryItems(history), [history]);
+  const firstName = useMemo(() => getUserFirstName(userName), [userName]);
+  const greeting = useMemo(() => `${getGreeting()}, ${firstName}!`, [firstName]);
 
   const renderHeader = () => (
     <View style={styles.headerBlock}>
       <View style={styles.headerTopRow}>
         <SettingsBackButton u={u} onPress={handleBack} />
       </View>
-      <Text style={styles.title}>{COFFEE_STREAK_COPY.greeting('')}</Text>
+      <Text style={styles.title}>{greeting}</Text>
       <Text style={styles.subtitle}>
         {COFFEE_STREAK_COPY.subtitleLine1}
         {'\n'}
@@ -418,6 +468,8 @@ export default function CoffeeStreakScreen() {
   const isNonPartner = isPartner === false;
   const streak = status.streak;
   const heroHeadline = buildHeroHeadline(streak);
+  const rewardReady = isRewardReady(streak);
+  const rewardCode = streak.rewardCode ?? null;
 
   return (
     <View style={styles.root}>
@@ -473,7 +525,9 @@ export default function CoffeeStreakScreen() {
             <CoffeeStreakHeroCard
               u={u}
               storeName={heroStoreName}
-              onScanPress={handleScan}
+              onScanPress={rewardReady ? undefined : handleScan}
+              headline={heroHeadline}
+              scanDisabled={rewardReady}
             />
 
             <CoffeeStreakTabBar
@@ -495,7 +549,13 @@ export default function CoffeeStreakScreen() {
                   days={buildJourneyDays(streak, streak.maxDays)}
                   scansLeft={buildScansLeft(streak)}
                 />
-                {heroHeadline ? null : null}
+                {rewardReady ? (
+                  <CoffeeStreakRewardReadyCard
+                    u={u}
+                    rewardCode={rewardCode}
+                    onClaimPress={handleClaimReward}
+                  />
+                ) : null}
               </>
             ) : null}
 

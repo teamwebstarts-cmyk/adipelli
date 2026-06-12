@@ -1002,11 +1002,16 @@ export default function ScanReceiptScreen() {
         getTimezone()
       );
       if (response.success) {
+        const isComplete = response.streakCompleted === true;
         setScanResult({
           kind: "success",
-          title: "Receipt Counted",
-          message: response.message,
-          helperText: "Your streak has been updated.",
+          title: isComplete ? "Reward unlocked!" : "Receipt Counted",
+          message: isComplete
+            ? "You hit a 7-day streak! Head back to your streak to claim your free coffee."
+            : response.message,
+          helperText: isComplete
+            ? "Show your reward code at the counter on your next visit."
+            : "Your streak has been updated.",
           dayNumber: response.dayNumber,
           newStreak: response.newStreak,
         });

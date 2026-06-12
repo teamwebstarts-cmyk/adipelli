@@ -35,11 +35,19 @@ export function CoffeeStreakHeroCard({
   u,
   storeName,
   onScanPress,
-}: ScaleProps & { storeName: string; onScanPress?: () => void }) {
+  headline,
+  scanDisabled,
+}: ScaleProps & {
+  storeName: string;
+  onScanPress?: () => void;
+  headline?: string;
+  scanDisabled?: boolean;
+}) {
   const L = COFFEE_STREAK_LAYOUT;
   const copy = COFFEE_STREAK_COPY;
   const StorePin = COFFEE_STREAK_ICONS.storePin;
   const HeroStar = COFFEE_STREAK_ICONS.heroStar;
+  const resolvedHeadline = headline ?? copy.headline;
 
   return (
     <ProductCardShadowShell
@@ -140,7 +148,7 @@ export function CoffeeStreakHeroCard({
             ...androidFont,
           }}
         >
-          {copy.headline}
+          {resolvedHeadline}
         </Text>
 
         <Text
@@ -166,11 +174,12 @@ export function CoffeeStreakHeroCard({
             left: u(L.heroScanLeft),
             top: u(L.heroScanTop),
             zIndex: 3,
+            opacity: scanDisabled ? 0.5 : 1,
           }}
         >
           <FyngoScanReceiptBanner
             u={u}
-            onPress={onScanPress ?? (() => { })}
+            onPress={scanDisabled ? undefined : (onScanPress ?? (() => {}))}
             width={L.scanButtonWidth}
             height={L.scanButtonHeight}
             borderRadius={L.scanButtonRadius}
@@ -795,6 +804,179 @@ export function CoffeeStreakHistoryCard({
         {items.map((item) => (
           <HistoryActivityRow key={item.id} u={u} item={item} />
         ))}
+      </View>
+    </View>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+   REWARD READY CARD
+   Renders the peach-gradient claim card shown when the cycle is
+   complete. Mirrors the Figma chrome (border, radius, gradient
+   direction) and surfaces the reward code if the API returned
+   one. The CTA defaults to a dismiss action; the scanner
+   continues to be disabled by the parent so users claim first.
+   ───────────────────────────────────────────────────────────── */
+
+export function CoffeeStreakRewardReadyCard({
+  u,
+  rewardCode,
+  onClaimPress,
+}: ScaleProps & {
+  rewardCode?: string | null;
+  onClaimPress: () => void;
+}) {
+  const L = COFFEE_STREAK_LAYOUT;
+  const copy = COFFEE_STREAK_COPY;
+  const Gift = COFFEE_STREAK_ICONS.giftReward;
+
+  const ctaLabel = rewardCode ? copy.rewardCta : copy.rewardCtaQrless;
+
+  return (
+    <View
+      style={{
+        width: u(L.contentWidth),
+        alignSelf: 'center',
+        borderRadius: u(L.rewardCardRadius),
+        borderWidth: 1,
+        borderColor: PEACH_BORDER,
+        overflow: 'hidden',
+        minHeight: u(L.rewardCardMinHeight),
+        marginTop: u(16),
+      }}
+    >
+      <LinearGradient
+        colors={[...PEACH_GRADIENT]}
+        start={{ x: 0.15, y: 0.5 }}
+        end={{ x: 0.85, y: 0.5 }}
+        style={[
+          StyleSheet.absoluteFillObject,
+          { borderRadius: u(L.rewardCardRadius) },
+        ]}
+      />
+      <View
+        style={{
+          paddingHorizontal: u(20),
+          paddingTop: u(20),
+          paddingBottom: u(20),
+          alignItems: 'center',
+        }}
+      >
+        <View
+          style={{
+            width: u(L.rewardIconSize),
+            height: u(L.rewardIconSize),
+            borderRadius: u(L.rewardIconSize / 2),
+            backgroundColor: 'rgba(254, 82, 0, 0.12)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginBottom: u(12),
+          }}
+        >
+          <Gift width={u(L.rewardIconSize * 0.55)} height={u(L.rewardIconSize * 0.55)} />
+        </View>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(L.rewardTitleSize),
+            lineHeight: u(L.rewardTitleLineHeight),
+            color: '#190800',
+            textAlign: 'center',
+            textTransform: 'capitalize',
+            ...androidFont,
+          }}
+        >
+          {copy.rewardTitle}
+        </Text>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(L.rewardBodySize),
+            lineHeight: u(L.rewardBodyLineHeight),
+            color: '#190800',
+            opacity: 0.7,
+            textAlign: 'center',
+            marginTop: u(6),
+            ...androidFont,
+          }}
+        >
+          {copy.rewardBody}
+        </Text>
+
+        {rewardCode ? (
+          <View
+            style={{
+              marginTop: u(14),
+              paddingHorizontal: u(16),
+              paddingVertical: u(10),
+              borderRadius: u(10),
+              backgroundColor: '#ffffff',
+              borderWidth: 1,
+              borderColor: 'rgba(254, 82, 0, 0.25)',
+              borderStyle: 'dashed',
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.medium,
+                fontSize: u(11),
+                lineHeight: u(14),
+                color: '#7a4a3a',
+                textAlign: 'center',
+                textTransform: 'uppercase',
+                letterSpacing: 0.6,
+                ...androidFont,
+              }}
+            >
+              {copy.rewardCodeLabel}
+            </Text>
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.semibold,
+                fontSize: u(L.rewardCodeSize),
+                lineHeight: u(L.rewardCodeLineHeight),
+                color: '#190800',
+                textAlign: 'center',
+                marginTop: u(4),
+                letterSpacing: 1.2,
+                ...androidFont,
+              }}
+              accessibilityLabel={`Reward code ${rewardCode}`}
+              selectable
+            >
+              {rewardCode}
+            </Text>
+          </View>
+        ) : null}
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={ctaLabel}
+          onPress={onClaimPress}
+          style={({ pressed }) => ({
+            marginTop: u(16),
+            minWidth: u(160),
+            height: u(L.rewardCtaHeight),
+            paddingHorizontal: u(24),
+            borderRadius: u(12),
+            backgroundColor: '#fe5200',
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.85 : 1,
+          })}
+        >
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.semibold,
+              fontSize: u(14),
+              color: '#ffffff',
+              textTransform: 'capitalize',
+              ...androidFont,
+            }}
+          >
+            {ctaLabel}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );

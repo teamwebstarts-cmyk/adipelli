@@ -17,8 +17,8 @@ import {
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ScanSearch } from "lucide-react-native";
 
+import BackArrowIcon from "../../assets/icons/auth/sign-in/icon-back-arrow.svg";
 import TopToMiddleBg from "../../assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { locationService } from "../../services";
@@ -26,6 +26,8 @@ import { hydrateUserLocation } from "../../services/locationHydration";
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { FIGMA_FONT } from "../../theme/fonts";
 import { FIGMA_COLORS } from "../../theme/figmaTheme";
+import { FyngoSearchBar } from "../../components/search/FyngoSearchBar";
+import { HomeCoinBadge } from "../../screens/Dashboard/figma/homeFigmaUi";
 
 import { DealDetailModal } from "./DealDetailModal";
 import { ForYouTab } from "./ForYouTab";
@@ -60,6 +62,8 @@ export default function DealsHubScreen() {
   const { sx, u, screenWidth } = useFigmaScale();
 
   const [activeTab, setActiveTab] = useState<DealsHubTab>("store");
+  const [storedSearchQuery, setStoredSearchQuery] = useState("");
+  const [forYouSearchQuery, setForYouSearchQuery] = useState("");
   const [detailItem, setDetailItem] = useState<IDealCard | null>(null);
   const [basketVisible, setBasketVisible] = useState(false);
   const [basketItems, setBasketItems] = useState<IDealCard[]>([]);
@@ -171,6 +175,11 @@ export default function DealsHubScreen() {
           justifyContent: "space-between",
           marginBottom: u(20),
         },
+        headerActions: {
+          flexDirection: "row",
+          alignItems: "center",
+          gap: u(10),
+        },
         backButton: {
           backgroundColor: "#ffffff",
           alignItems: "center",
@@ -247,56 +256,65 @@ export default function DealsHubScreen() {
               style={[
                 styles.backButton,
                 {
-                  width: u(40),
-                  height: u(40),
-                  borderRadius: u(13),
+                  width: u(35),
+                  height: u(35),
+                  borderRadius: u(10),
                 },
               ]}
             >
-              <Text style={{ fontSize: u(20), color: "#fe5200", lineHeight: u(20) }}>‹</Text>
+              <BackArrowIcon width={u(8)} height={u(13)} />
             </Pressable>
 
-            <Pressable
-              onPress={() => setBasketVisible(true)}
-              style={[
-                styles.cartButton,
-                {
-                  width: u(40),
-                  height: u(40),
-                  borderRadius: u(13),
-                },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={basketCount ? `Compare prices, ${basketCount} items` : "Compare prices"}
-            >
-              <ScanSearch size={u(20)} color="#fe5200" strokeWidth={2.2} />
-              {basketCount > 0 ? (
-                <View
-                  style={{
-                    position: "absolute",
-                    top: u(2),
-                    right: u(2),
-                    minWidth: u(18),
-                    height: u(18),
-                    borderRadius: u(9),
-                    backgroundColor: "#fe5200",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    paddingHorizontal: u(4),
-                  }}
-                >
-                  <Text
+            <View style={styles.headerActions}>
+              <HomeCoinBadge sx={sx} amount={String(DEALS_LAYOUT.coinAmount)} />
+              <Pressable
+                onPress={() => setBasketVisible(true)}
+                style={[
+                  styles.cartButton,
+                  {
+                    width: u(35),
+                    height: u(35),
+                    borderRadius: u(20),
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={basketCount ? `Smart basket, ${basketCount} items` : "Smart basket"}
+              >
+                <BasketIcon
+                  width={u(18)}
+                  height={u(18)}
+                  color="#fe5200"
+                />
+                {basketCount > 0 ? (
+                  <View
                     style={{
-                      color: "#ffffff",
-                      fontSize: u(10),
-                      fontWeight: "800",
+                      position: "absolute",
+                      top: u(-2),
+                      right: u(-2),
+                      minWidth: u(18),
+                      height: u(18),
+                      borderRadius: u(9),
+                      backgroundColor: "#fe5200",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingHorizontal: u(4),
+                      borderWidth: 1.5,
+                      borderColor: "#ffffff",
                     }}
                   >
-                    {basketCount > 99 ? "99+" : String(basketCount)}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
+                    <Text
+                      style={{
+                        color: "#ffffff",
+                        fontSize: u(10),
+                        fontFamily: FIGMA_FONT.semibold,
+                      }}
+                    >
+                      {basketCount > 99 ? "99+" : String(basketCount)}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            </View>
           </View>
 
           <Text style={styles.title}>{DEALS_COPY.title}</Text>
@@ -311,6 +329,16 @@ export default function DealsHubScreen() {
             onTabChange={(next) => setActiveTab(next as DealsHubTab)}
             width={tabWidth}
           />
+
+          <FyngoSearchBar
+            u={u}
+            width={tabWidth}
+            value={activeTab === "store" ? storedSearchQuery : forYouSearchQuery}
+            onChangeText={activeTab === "store" ? setStoredSearchQuery : setForYouSearchQuery}
+            hideScanner
+            marginBottom={DEALS_LAYOUT.sectionMarginBottom}
+            placeholder={DEALS_COPY.searchPlaceholder}
+          />
         </View>
 
         <View style={styles.tabContent}>
@@ -319,20 +347,18 @@ export default function DealsHubScreen() {
               lat={coords.lat}
               lng={coords.lng}
               basketItems={basketItems}
+              searchQuery={storedSearchQuery}
               onAddToBasket={addToBasket}
             />
           ) : (
             <ForYouTab
               lat={coords.lat}
               lng={coords.lng}
+              searchQuery={forYouSearchQuery}
               onOpenStore={openForYouStore}
             />
           )}
         </View>
-
-        {activeTab === "store" ? (
-          <DealsBannerCarousel u={u} sx={sx} banners={DEALS_BANNERS} padX={padX} />
-        ) : null}
       </ScrollView>
 
       <DealDetailModal

@@ -460,6 +460,7 @@ function ReceiptActionButton({
   iconWidth,
   iconHeight,
   width,
+  disabled,
 }: ScaleProps & {
   label: string;
   onPress?: () => void;
@@ -468,6 +469,7 @@ function ReceiptActionButton({
   iconWidth: number;
   iconHeight: number;
   width: number;
+  disabled?: boolean;
 }) {
   const borderColor =
     variant === 'primary' ? '#fe5200' : variant === 'danger' ? '#f53636' : '#6c6c6c';
@@ -478,8 +480,10 @@ function ReceiptActionButton({
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled || !onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: disabled || !onPress }}
       style={[
         styles.actionButton,
         {
@@ -487,6 +491,7 @@ function ReceiptActionButton({
           height: u(L.actionButtonHeight),
           borderRadius: u(L.actionButtonRadius),
           borderColor,
+          opacity: disabled ? 0.5 : 1,
         },
       ]}
     >
@@ -513,12 +518,17 @@ export function ReceiptDetailsActions({
   u,
   onDownload,
   onShare,
+  onReport,
+  busy,
 }: ScaleProps & {
   onDownload?: () => void;
   onShare?: () => void;
+  onReport?: () => void;
+  busy?: boolean;
 }) {
   const DownloadIcon = RECEIPT_DETAILS_ICONS.download;
   const ShareIcon = RECEIPT_DETAILS_ICONS.share;
+  const ReportIcon = RECEIPT_DETAILS_ICONS.report;
 
   return (
     <View style={{ gap: u(12), marginTop: u(10) }}>
@@ -531,6 +541,7 @@ export function ReceiptDetailsActions({
         iconHeight={L.downloadIconHeight}
         width={L.paymentCardWidth}
         onPress={onDownload}
+        disabled={busy}
       />
       <ReceiptActionButton
         u={u}
@@ -541,6 +552,18 @@ export function ReceiptDetailsActions({
         iconHeight={L.shareIconHeight}
         width={L.paymentCardWidth}
         onPress={onShare}
+        disabled={busy}
+      />
+      <ReceiptActionButton
+        u={u}
+        label="Report Issue"
+        variant="danger"
+        icon={ReportIcon}
+        iconWidth={L.reportIconWidth}
+        iconHeight={L.reportIconHeight}
+        width={L.paymentCardWidth}
+        onPress={onReport}
+        disabled={busy}
       />
     </View>
   );

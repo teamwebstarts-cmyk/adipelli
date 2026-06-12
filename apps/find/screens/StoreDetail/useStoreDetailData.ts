@@ -274,9 +274,9 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
         reviewResponse.pagination?.total ??
         reviewResponse.reviews?.length ??
         0;
-      const ratingStr = avg > 0 ? avg.toFixed(1) : '–';
+      const ratingStr = avg > 0 ? avg.toFixed(1) : '0.0';
       const ratingLabel =
-        count > 0 ? `${count} Review${count === 1 ? '' : 's'}:` : 'No Reviews:';
+        count > 0 ? `${count} Review${count === 1 ? '' : 's'}:` : '0 Reviews:';
 
       setReviewsSummary({
         rating: avg,

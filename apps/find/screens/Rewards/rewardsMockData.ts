@@ -189,7 +189,7 @@ export function mergeDigitalReceipts(
   const mockTotal = MOCK_DIGITAL_RECEIPTS.reduce((s, r) => s + r.grandTotal, 0);
   return {
     receipts: merged,
-    totalSpening: totalSpending > 0 ? totalSpending : mockTotal,
+    totalSpending: totalSpending > 0 ? totalSpending : mockTotal,
   };
 }
 

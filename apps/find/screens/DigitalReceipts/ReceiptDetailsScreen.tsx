@@ -30,7 +30,7 @@ import {
   ReceiptDetailsSuccessBlock,
   ReceiptDetailsSummaryCard,
 } from './receiptDetailsFigmaUi';
-import { downloadReceiptPdf, shareReceiptDetail } from './receiptShareUtils';
+import { downloadReceiptPdf, reportReceiptIssue, shareReceiptDetail } from './receiptShareUtils';
 
 type RouteParams = { receiptId: string };
 
@@ -115,6 +115,18 @@ export default function ReceiptDetailsScreen() {
       await shareReceiptDetail(detail);
     } catch {
       showToast('Could not share receipt. Please try again.');
+    } finally {
+      setActionBusy(false);
+    }
+  }, [actionBusy, detail, showToast]);
+
+  const handleReport = useCallback(async () => {
+    if (!detail || actionBusy) return;
+    setActionBusy(true);
+    try {
+      await reportReceiptIssue(detail);
+    } catch {
+      showToast('Could not open email app. Please try again.');
     } finally {
       setActionBusy(false);
     }
@@ -253,8 +265,10 @@ export default function ReceiptDetailsScreen() {
 
             <ReceiptDetailsActions
               u={u}
-              onDownload={actionBusy ? undefined : handleDownload}
-              onShare={actionBusy ? undefined : handleShare}
+              onDownload={handleDownload}
+              onShare={handleShare}
+              onReport={handleReport}
+              busy={actionBusy}
             />
           </ScrollView>
         ) : null}

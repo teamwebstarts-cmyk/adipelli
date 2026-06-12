@@ -11,7 +11,7 @@ import {
   ROUTE_NAVIGATION_LAYOUT,
 } from './routeNavigationScreenAssets';
 
-type ScaleProps = { u: (n: number) => number; sx: number };
+type ScaleProps = { u: (n: number) => number; sx?: number };
 
 export function NavigationLiveLocationMarker({ u }: ScaleProps) {
   const LiveLocation = ROUTE_NAVIGATION_ICONS.liveLocation;
@@ -27,6 +27,7 @@ export function NavigationSearchRadiusOverlay({ u }: ScaleProps) {
 
 export function NavigationPrimaryInstructionCard({
   u,
+  sx,
   screenWidth,
   topInset,
   session,
@@ -43,6 +44,8 @@ export function NavigationPrimaryInstructionCard({
   const cardTop = topInset + u(L.headerTopGap);
   const BackBg = ROUTE_NAVIGATION_ICONS.backBg;
   const BackArrow = ROUTE_NAVIGATION_ICONS.backArrow;
+
+  const instructionText = session.primaryInstruction ?? session.primaryTitle;
 
   return (
     <View
@@ -90,28 +93,47 @@ export function NavigationPrimaryInstructionCard({
       </Pressable>
 
       <View style={{ marginLeft: u(L.instructionTextLeft), marginTop: u(24) }}>
+        {session.primaryInstruction ? (
+          <Text
+            numberOfLines={1}
+            style={{
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(12),
+              lineHeight: u(16),
+              color: L.instructionTitleColor,
+              opacity: 0.65,
+              textTransform: 'uppercase',
+              letterSpacing: 1,
+            }}
+          >
+            To {session.primaryTitle}
+          </Text>
+        ) : null}
         <Text
           style={{
+            marginTop: u(session.primaryInstruction ? 2 : 0),
             fontFamily: FIGMA_FONT.semibold,
             fontSize: u(L.instructionTitleSize),
             lineHeight: u(33),
             color: L.instructionTitleColor,
             textTransform: 'capitalize',
           }}
+          numberOfLines={1}
         >
-          {session.primaryTitle}
+          {instructionText}
         </Text>
         <Text
           style={{
             marginTop: u(4),
             fontFamily: FIGMA_FONT.regular,
             fontSize: u(L.instructionSubtitleSize),
-            lineHeight: u(33),
+            lineHeight: u(22),
             color: L.instructionTitleColor,
             textTransform: 'capitalize',
           }}
+          numberOfLines={1}
         >
-          {session.primaryDistance}
+          {session.primaryDistance || session.remainingDistance}
         </Text>
       </View>
     </View>
@@ -195,9 +217,11 @@ export function NavigationRecenterButton({
   u,
   bottomInset,
   onPress,
+  liveTracking = false,
 }: ScaleProps & {
   bottomInset: number;
   onPress?: () => void;
+  liveTracking?: boolean;
 }) {
   const L = ROUTE_NAVIGATION_LAYOUT;
   const RecenterIcon = ROUTE_NAVIGATION_ICONS.recenter;
@@ -212,6 +236,7 @@ export function NavigationRecenterButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel="Re-centre map"
+      accessibilityState={{ busy: liveTracking }}
       style={({ pressed }) => [
         styles.recenter,
         {
@@ -224,6 +249,15 @@ export function NavigationRecenterButton({
         },
       ]}
     >
+      <View
+        style={[
+          styles.liveDot,
+          {
+            backgroundColor: liveTracking ? '#34D17B' : '#ffffff',
+            borderColor: liveTracking ? '#34D17B' : 'rgba(255,255,255,0.7)',
+          },
+        ]}
+      />
       <Text
         style={{
           fontFamily: FIGMA_FONT.semibold,
@@ -242,6 +276,57 @@ export function NavigationRecenterButton({
         style={{ marginLeft: u(10) }}
       />
     </Pressable>
+  );
+}
+
+/** Banner shown when the polyline is the 2-point straight-line fallback. */
+export function NavigationFallbackBanner({
+  u,
+  screenWidth,
+  bottomInset,
+}: ScaleProps & {
+  screenWidth: number;
+  bottomInset: number;
+}) {
+  const L = ROUTE_NAVIGATION_LAYOUT;
+  const bannerWidth = Math.min(u(360), screenWidth - u(32));
+  const bannerLeft = (screenWidth - bannerWidth) / 2;
+  const bottomOffset =
+    bottomInset +
+    u(L.bottomSheetBottom) +
+    u(L.bottomSheetHeight) +
+    u(L.recenterGapAboveSheet) +
+    u(L.recenterHeight) +
+    u(10);
+
+  return (
+    <View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left: bannerLeft,
+        bottom: bottomOffset,
+        width: bannerWidth,
+        paddingHorizontal: u(14),
+        paddingVertical: u(8),
+        borderRadius: u(10),
+        backgroundColor: 'rgba(20,20,20,0.78)',
+        zIndex: 3,
+      }}
+      accessibilityLabel="Showing straight-line route. Turn-by-turn directions are unavailable."
+    >
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(12),
+          lineHeight: u(16),
+          color: '#ffffff',
+          textAlign: 'center',
+        }}
+      >
+        Showing straight-line route — turn-by-turn directions are unavailable.
+      </Text>
+    </View>
   );
 }
 
@@ -289,7 +374,7 @@ export function NavigationBottomSheet({
 
       <RouteStatsRow
         u={u}
-        sx={sx}
+        sx={sx ?? 1}
         width={L.statsWidth}
         timeLabel="Estimated Time:"
         distanceLabel="Remaining:"
@@ -308,5 +393,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#fe5200',
     zIndex: 3,
+  },
+  liveDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1,
+    marginRight: 8,
   },
 });

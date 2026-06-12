@@ -34,7 +34,7 @@ import {
   type FavouritesTabId,
 } from './myFavouritesScreenAssets';
 import { FavoriteStoreCardRow, FavouritesTabSwitcher } from './myFavouritesFigmaUi';
-import { resolveProductImageUri, resolveStoreImageUri, formatStoreReviewLabel, resolveStoreReviewCount } from '../Dashboard/homeDataMappers';
+import { resolveProductImageUri, resolveStoreImageUri } from '../Dashboard/homeDataMappers';
 
 function toImageSource(uri?: string | null): any {
   const resolved = uri ? resolveImageUrl(uri) : null;
@@ -45,12 +45,12 @@ function toImageSource(uri?: string | null): any {
 }
 
 function formatRating(rating: any): string {
-  if (!rating) return '–';
+  if (rating == null) return '0.0';
   if (typeof rating === 'number') return rating.toFixed(1);
-  if (typeof rating === 'object' && rating.avg) return Number(rating.avg).toFixed(1);
+  if (typeof rating === 'object' && rating.avg != null) return Number(rating.avg).toFixed(1);
   const num = Number(rating);
-  if (Number.isFinite(num) && num > 0) return num.toFixed(1);
-  return '–';
+  if (Number.isFinite(num)) return num.toFixed(1);
+  return '0.0';
 }
 
 function resolveGasPrice(station: any): string | undefined {
@@ -89,7 +89,6 @@ function mapFavoriteStoreToCardData(station: any): any {
     promo,
     status: isOpen ? 'Open' : 'Closed',
     rating: formatRating(station.rating),
-    reviewLabel: formatStoreReviewLabel(resolveStoreReviewCount(station)),
     distance: station._distanceText || '–',
     eta: station._durationText ? station._durationText.replace(/\s*drive/i, '').trim() : undefined,
     gasPrice,

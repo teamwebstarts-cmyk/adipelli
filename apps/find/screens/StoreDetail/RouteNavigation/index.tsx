@@ -5,6 +5,7 @@ import {
   Platform,
   StatusBar,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
@@ -19,6 +20,7 @@ import { ViewOnMapStoreMarker } from '@/screens/Location/figma/viewOnMapFigmaUi'
 
 import {
   NavigationBottomSheet,
+  NavigationFallbackBanner,
   NavigationLiveLocationMarker,
   NavigationPrimaryInstructionCard,
   NavigationRecenterButton,
@@ -36,9 +38,12 @@ import {
   type RouteNavigationSession,
 } from '../routeNavigationData';
 import {
+  ROUTE_ORIGIN_FRESH_MS,
   decodePolyline,
   fetchRouteQuote,
+  synthesizeFirstInstruction,
   type LatLng,
+  type RouteTravelMode,
 } from '../storeDetailRouteHelpers';
 
 type NavProp = NativeStackNavigationProp<Record<string, object | undefined>>;
@@ -52,6 +57,15 @@ function regionFromCenter(latitude: number, longitude: number): Region {
   };
 }
 
+const POLYLINE_STYLES: Record<RouteTravelMode, { color: string; width: number; dash: number[] | undefined }> = {
+  driving: { color: '#FE5200', width: 5, dash: undefined },
+  walking: { color: '#3D7BFE', width: 4, dash: [12, 8] },
+};
+
+function mapTravelMode(travelMode: RouteNavigationSession['travelMode'] | undefined): RouteTravelMode {
+  return travelMode === 'walking' ? 'walking' : 'driving';
+}
+
 export default function RouteNavigationScreen() {
   const navigation = useNavigation<NavProp>();
   const route = useRoute();
@@ -59,48 +73,89 @@ export default function RouteNavigationScreen() {
   const { u, sx, screenWidth } = useFigmaScale();
   const insets = useSafeAreaInsets();
   const mapRef = useRef<MapView | null>(null);
+  const mapReadyRef = useRef(false);
+  const fitDoneRef = useRef(false);
+  const liveSubRef = useRef<Location.LocationSubscription | null>(null);
 
   const baseSession = useMemo(() => resolveRouteNavigationSession(params), [params]);
 
-  const [userLocation, setUserLocation] = useState<LatLng>(() => {
-    const stored = locationService.getCurrentLocation();
-    if (stored) return { latitude: stored.lat, longitude: stored.lng };
+  const travelMode = mapTravelMode(params.travelMode);
+
+  const initialOrigin = useMemo<LatLng>(() => {
     if (params.originLat != null && params.originLng != null) {
       return { latitude: params.originLat, longitude: params.originLng };
+    }
+    const stored = locationService.getCurrentLocation();
+    if (stored?.lat != null && stored?.lng != null) {
+      return { latitude: stored.lat, longitude: stored.lng };
     }
     return {
       latitude: ROUTE_NAVIGATION_DEFAULT_REGION.latitude,
       longitude: ROUTE_NAVIGATION_DEFAULT_REGION.longitude,
     };
-  });
+  }, [params.originLat, params.originLng]);
+
+  const [userLocation, setUserLocation] = useState<LatLng>(initialOrigin);
+  const [liveTracking, setLiveTracking] = useState(false);
 
   const destination = useMemo(
     () => ({ latitude: params.latitude, longitude: params.longitude }),
     [params.latitude, params.longitude],
   );
 
-  const [routeCoords, setRouteCoords] = useState<LatLng[]>([]);
-  const [loadingRoute, setLoadingRoute] = useState(true);
-  const [session, setSession] = useState<RouteNavigationSession>(baseSession);
+  const initialRoutePoints = useMemo(() => {
+    if (!params.routePoints) return [];
+    const decoded = decodePolyline(params.routePoints);
+    if (decoded.length > 1) return decoded;
+    return [initialOrigin, destination];
+  }, [params.routePoints, initialOrigin, destination]);
 
-  const travelMode = params.travelMode ?? 'vehicle';
-  const googleMode = travelMode === 'walking' ? 'walking' : 'driving';
+  const [routeCoords, setRouteCoords] = useState<LatLng[]>(initialRoutePoints);
+  const [isFallbackRoute, setIsFallbackRoute] = useState(
+    !params.routePoints || initialRoutePoints.length < 3,
+  );
+  const [loadingRoute, setLoadingRoute] = useState(!params.routePoints);
+  const [session, setSession] = useState<RouteNavigationSession>(() => {
+    const seeded: RouteNavigationSession = {
+      ...baseSession,
+      estimatedTime: params.estimatedTime ?? '—',
+      remainingDistance: params.remainingDistance ?? '—',
+    };
+    if (params.routePoints) {
+      const decoded = decodePolyline(params.routePoints);
+      const instruction = synthesizeFirstInstruction(
+        decoded,
+        params.routeDistance ?? baseSession.remainingDistance,
+      );
+      if (instruction) {
+        seeded.primaryInstruction = `Head ${instruction.heading}`;
+        seeded.primaryInstructionDistance = instruction.distance;
+        seeded.primaryHeading = instruction.heading;
+        seeded.primaryDistance = `${instruction.distance} · ${params.routeDuration ?? ''}`.trim().replace(/·\s*$/, '');
+      }
+    }
+    return seeded;
+  });
 
   const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
 
+  // Keep the base session in sync if the user backs out and re-enters with new params.
   useEffect(() => {
     setSession(baseSession);
   }, [baseSession]);
 
+  // Only fetch if the overview did not pass us a polyline.
   useEffect(() => {
+    if (params.routePoints) {
+      setLoadingRoute(false);
+      return;
+    }
     let mounted = true;
-
     async function loadRoute() {
       setLoadingRoute(true);
       try {
         const { status } = await Location.requestForegroundPermissionsAsync();
-        let origin = userLocation;
-
+        let origin = initialOrigin;
         if (status === 'granted') {
           const position =
             (await Location.getLastKnownPositionAsync({})) ||
@@ -114,43 +169,129 @@ export default function RouteNavigationScreen() {
           }
         }
 
-        const quote = await fetchRouteQuote(origin, destination, googleMode);
+        const quote = await fetchRouteQuote(origin, destination, travelMode);
         if (!mounted) return;
 
         if (quote) {
           const points = decodePolyline(quote.points);
           setRouteCoords(points);
+          setIsFallbackRoute(false);
           setSession((prev) => ({
             ...prev,
-            primaryTitle: params.destinationName ?? prev.primaryTitle,
-            primaryDistance: `${quote.distance} · ${quote.duration}`,
+            primaryInstruction: quote.firstInstruction
+              ? `Head ${quote.firstInstruction.heading}`
+              : prev.primaryInstruction,
+            primaryInstructionDistance:
+              quote.firstInstruction?.distance ?? prev.primaryInstructionDistance,
+            primaryHeading: quote.firstInstruction?.heading ?? prev.primaryHeading,
+            primaryDistance: `${quote.distance} · ${quote.duration}`.replace(/·\s*$/, ''),
             estimatedTime: quote.duration,
             remainingDistance: quote.distance,
           }));
-
-          if (points.length > 1) {
-            setTimeout(() => {
-              mapRef.current?.fitToCoordinates(points, {
-                edgePadding: { top: 200, right: 48, bottom: 240, left: 48 },
-                animated: true,
-              });
-            }, 350);
-          }
         } else {
           setRouteCoords([origin, destination]);
+          setIsFallbackRoute(true);
         }
       } catch {
-        if (mounted) setRouteCoords([userLocation, destination]);
+        if (mounted) {
+          setRouteCoords([initialOrigin, destination]);
+          setIsFallbackRoute(true);
+        }
       } finally {
         if (mounted) setLoadingRoute(false);
       }
     }
-
     loadRoute();
     return () => {
       mounted = false;
     };
-  }, [destination.latitude, destination.longitude, googleMode, params.destinationName]);
+  }, [destination.latitude, destination.longitude, initialOrigin, params.routePoints, travelMode]);
+
+  // Fit the map to the route once we have one and the map is ready.
+  const fitMapToRoute = useCallback(() => {
+    if (!mapReadyRef.current) return false;
+    if (routeCoords.length < 2) return false;
+    mapRef.current?.fitToCoordinates(routeCoords, {
+      edgePadding: { top: 200, right: 48, bottom: 240, left: 48 },
+      animated: true,
+    });
+    fitDoneRef.current = true;
+    return true;
+  }, [routeCoords]);
+
+  useEffect(() => {
+    if (fitMapToRoute()) return;
+    // Map may not be ready yet; retry briefly.
+    const t = setTimeout(() => {
+      fitMapToRoute();
+    }, 250);
+    const t2 = setTimeout(() => {
+      fitMapToRoute();
+    }, 700);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(t2);
+    };
+  }, [fitMapToRoute]);
+
+  // Subscribe to live GPS updates when the origin was just resolved
+  // (i.e. the overview asked for permission) or when we have a fresh fix
+  // and the screen is in the foreground. Cheap to skip if permission denied.
+  useEffect(() => {
+    let cancelled = false;
+    async function startWatching() {
+      try {
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status !== 'granted') return;
+        // Throttle updates to a balanced accuracy and at least 5s apart.
+        const sub = await Location.watchPositionAsync(
+          { accuracy: Location.Accuracy.Balanced, timeInterval: 5000, distanceInterval: 5 },
+          (position) => {
+            if (cancelled) return;
+            setUserLocation({
+              latitude: position.coords.latitude,
+              longitude: position.coords.longitude,
+            });
+          },
+        );
+        liveSubRef.current = sub;
+        if (!cancelled) setLiveTracking(true);
+      } catch {
+        /* live tracking is a best-effort enhancement */
+      }
+    }
+    startWatching();
+    return () => {
+      cancelled = true;
+      liveSubRef.current?.remove();
+      liveSubRef.current = null;
+    };
+  }, []);
+
+  // If the origin on the params side is older than the freshness window
+  // and we have permission, try a last-known fix on focus.
+  useEffect(() => {
+    const resolvedAt = params.originResolvedAt ?? 0;
+    if (resolvedAt && Date.now() - resolvedAt < ROUTE_ORIGIN_FRESH_MS) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status !== 'granted') return;
+        const pos =
+          (await Location.getLastKnownPositionAsync({})) ||
+          (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+        if (!cancelled && pos) {
+          setUserLocation({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+        }
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [params.originResolvedAt]);
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -163,13 +304,9 @@ export default function RouteNavigationScreen() {
 
   const handleRecenter = useCallback(async () => {
     if (routeCoords.length > 1) {
-      mapRef.current?.fitToCoordinates(routeCoords, {
-        edgePadding: { top: 200, right: 48, bottom: 240, left: 48 },
-        animated: true,
-      });
+      fitMapToRoute();
       return;
     }
-
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') return;
@@ -180,7 +317,7 @@ export default function RouteNavigationScreen() {
     } catch {
       /* ignore */
     }
-  }, [focusOnUser, routeCoords]);
+  }, [fitMapToRoute, focusOnUser, routeCoords]);
 
   const mapCenter = useMemo(
     () => ({
@@ -189,6 +326,8 @@ export default function RouteNavigationScreen() {
     }),
     [destination.latitude, destination.longitude, userLocation.latitude, userLocation.longitude],
   );
+
+  const polylineStyle = POLYLINE_STYLES[travelMode];
 
   const styles = useMemo(
     () =>
@@ -206,6 +345,8 @@ export default function RouteNavigationScreen() {
     [],
   );
 
+  const a11yMapLabel = `Navigation map. ${session.primaryTitle}. ${session.estimatedTime} remaining.`;
+
   const mapLayer = canUseNativeMap ? (
     <MapView
       ref={mapRef}
@@ -218,14 +359,19 @@ export default function RouteNavigationScreen() {
       toolbarEnabled={false}
       rotateEnabled={false}
       pitchEnabled={false}
-      customMapStyle={ROUTE_NAVIGATION_MAP_STYLE}
-      accessibilityLabel="Navigation map"
+      customMapStyle={[...ROUTE_NAVIGATION_MAP_STYLE] as unknown as MapView['props']['customMapStyle']}
+      onMapReady={() => {
+        mapReadyRef.current = true;
+        if (!fitDoneRef.current) fitMapToRoute();
+      }}
+      accessibilityLabel={a11yMapLabel}
     >
       {routeCoords.length > 1 ? (
         <Polyline
           coordinates={routeCoords}
-          strokeColor="#FE5200"
-          strokeWidth={5}
+          strokeColor={polylineStyle.color}
+          strokeWidth={polylineStyle.width}
+          lineDashPattern={polylineStyle.dash}
           lineCap="round"
           lineJoin="round"
         />
@@ -248,7 +394,7 @@ export default function RouteNavigationScreen() {
       source={ROUTE_NAVIGATION_ASSETS.mapFallback}
       style={styles.map}
       resizeMode="cover"
-      accessibilityLabel="Navigation map"
+      accessibilityLabel={a11yMapLabel}
     />
   );
 
@@ -281,7 +427,21 @@ export default function RouteNavigationScreen() {
         session={session}
       />
 
-      <NavigationRecenterButton u={u} sx={sx} bottomInset={insets.bottom} onPress={handleRecenter} />
+      {isFallbackRoute ? (
+        <NavigationFallbackBanner
+          u={u}
+          screenWidth={screenWidth}
+          bottomInset={insets.bottom}
+        />
+      ) : null}
+
+      <NavigationRecenterButton
+        u={u}
+        sx={sx}
+        bottomInset={insets.bottom}
+        liveTracking={liveTracking}
+        onPress={handleRecenter}
+      />
 
       <NavigationBottomSheet
         u={u}

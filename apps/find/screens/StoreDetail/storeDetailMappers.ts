@@ -163,8 +163,8 @@ function formatRatingValue(rating: unknown, reviewsCount: number): { rating: str
     typeof rating === 'object' && rating != null && 'count' in rating
       ? toNumber((rating as { count?: number }).count)
       : reviewsCount;
-  const ratingStr = value > 0 ? value.toFixed(1) : '–';
-  const ratingLabel = count > 0 ? `${count} Review${count === 1 ? '' : 's'}:` : 'No Reviews:';
+  const ratingStr = value > 0 ? value.toFixed(1) : '0.0';
+  const ratingLabel = count > 0 ? `${count} Review${count === 1 ? '' : 's'}:` : '0 Reviews:';
   return { rating: ratingStr, ratingLabel };
 }
 

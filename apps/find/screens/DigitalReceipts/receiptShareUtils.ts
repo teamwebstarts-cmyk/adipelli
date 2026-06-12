@@ -1,4 +1,4 @@
-import { Share } from 'react-native';
+import { Alert, Linking, Share } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
@@ -128,4 +128,50 @@ export async function downloadReceiptPdf(detail: CustomerReceiptDetail): Promise
     url: uri,
     title: 'Receipt PDF',
   });
+}
+
+export async function reportReceiptIssue(
+  detail: CustomerReceiptDetail,
+): Promise<boolean> {
+  const date = formatReceiptDate(detail.createdAt);
+  const storeLine = detail.notes?.trim() || 'Fyngo Merchant';
+  const subject = `Receipt issue – ${storeLine} – ${formatCash(detail.totals.grandTotal)}`;
+  const body = [
+    'Hi Fyngo Support,',
+    '',
+    "I'm reporting an issue with this receipt:",
+    '',
+    `• Store: ${storeLine}`,
+    `• Date: ${date}`,
+    `• Total: ${formatCash(detail.totals.grandTotal)}`,
+    `• Transaction ID: ${detail._id}`,
+    '',
+    'Describe the issue:',
+    '—',
+    '',
+    'Thanks,',
+    '',
+    '(Reply directly to this email with any screenshots.)',
+  ].join('\n');
+
+  const url = `mailto:findsupport@adipelli.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  try {
+    const can = await Linking.canOpenURL(url);
+    if (!can) {
+      Alert.alert(
+        'Email app unavailable',
+        'Please send your report to findsupport@adipelli.com.',
+      );
+      return false;
+    }
+    await Linking.openURL(url);
+    return true;
+  } catch {
+    Alert.alert(
+      'Email app unavailable',
+      'Please send your report to findsupport@adipelli.com.',
+    );
+    return false;
+  }
 }

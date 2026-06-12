@@ -24,7 +24,6 @@ import { ShopDetailProductsSkeleton } from '@/components/skeleton/FyngoScreenSke
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { HomeFilterChip } from '@/screens/Dashboard/figma/homeFigmaUi';
-import { locationService } from '@/services';
 
 import {
   ShopDetailActionRow,
@@ -90,6 +89,11 @@ export default function StoreDetailScreen() {
   const [routeVehicleDuration, setRouteVehicleDuration] = useState<string | undefined>();
   const [routeWalkingDuration, setRouteWalkingDuration] = useState<string | undefined>();
   const [routeOrigin, setRouteOrigin] = useState<LatLng | null>(null);
+  const [routeOriginResolvedAt, setRouteOriginResolvedAt] = useState<number>(0);
+  const [routeQuote, setRouteQuote] = useState<{
+    driving: import('./storeDetailRouteHelpers').RouteQuote | null;
+    walking: import('./storeDetailRouteHelpers').RouteQuote | null;
+  } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
@@ -172,16 +176,18 @@ export default function StoreDetailScreen() {
     setRouteQuotesLoading(true);
 
     async function loadQuotes() {
-      const { origin } = await resolveRouteOriginWithPrompt();
+      const resolved = await resolveRouteOriginWithPrompt();
       if (!mounted) return;
 
-      setRouteOrigin(origin);
+      setRouteOrigin(resolved.origin);
+      setRouteOriginResolvedAt(Date.now());
 
-      if (!origin) {
+      if (!resolved.origin) {
         setRouteTimeValue(store?.driveTime);
         setRouteDistanceValue(store?.distance);
         setRouteVehicleDuration(store?.driveTime);
         setRouteWalkingDuration('—');
+        setRouteQuote(null);
         setRouteQuotesLoading(false);
         return;
       }
@@ -192,10 +198,11 @@ export default function StoreDetailScreen() {
       };
 
       try {
-        const { driving, walking } = await fetchRouteQuotes(origin, destination);
+        const { driving, walking } = await fetchRouteQuotes(resolved.origin, destination);
         if (!mounted) return;
 
         const activeQuote = driving ?? walking;
+        setRouteQuote({ driving, walking });
         setRouteVehicleDuration(driving?.duration ?? store?.driveTime);
         setRouteWalkingDuration(walking?.duration ?? '—');
         setRouteTimeValue(activeQuote?.duration ?? store?.driveTime);
@@ -206,6 +213,7 @@ export default function StoreDetailScreen() {
         setRouteDistanceValue(store?.distance);
         setRouteVehicleDuration(store?.driveTime);
         setRouteWalkingDuration('—');
+        setRouteQuote(null);
       } finally {
         if (mounted) setRouteQuotesLoading(false);
       }
@@ -229,17 +237,37 @@ export default function StoreDetailScreen() {
   }, [store]);
 
   const handleStartNavigation = useCallback(
-    (travelMode: RouteTravelMode) => {
+    async (travelMode: RouteTravelMode) => {
       setRouteOverviewVisible(false);
       if (!coordinates || !stationId) {
         Alert.alert('Location not available', 'Unable to get directions for this store.');
         return;
       }
 
-      const userLoc = locationService.getCurrentLocation();
-      const quoteDuration =
+      // Re-resolve origin if the modal has been open for a while; otherwise
+      // reuse the GPS we already grabbed so the navigation screen doesn't
+      // prompt for permission twice.
+      const ageMs = Date.now() - routeOriginResolvedAt;
+      let origin = routeOrigin;
+      if (!origin || ageMs > 60_000) {
+        const refreshed = await resolveRouteOriginWithPrompt();
+        if (refreshed.origin) {
+          origin = refreshed.origin;
+          setRouteOrigin(origin);
+          setRouteOriginResolvedAt(Date.now());
+        }
+      }
+
+      const googleMode: 'driving' | 'walking' =
+        travelMode === 'walking' ? 'walking' : 'driving';
+      const chosenQuote =
+        routeQuote?.[googleMode] ??
+        (travelMode === 'walking'
+          ? routeQuote?.walking
+          : routeQuote?.driving);
+      const fallbackDuration =
         travelMode === 'walking' ? routeWalkingDuration : routeVehicleDuration;
-      const quoteDistance = routeDistanceValue ?? store?.distance;
+      const fallbackDistance = routeDistanceValue ?? store?.distance;
 
       navigation.navigate('route-navigation', {
         storeId: stationId,
@@ -248,10 +276,14 @@ export default function StoreDetailScreen() {
         latitude: coordinates.lat,
         longitude: coordinates.lng,
         travelMode,
-        estimatedTime: quoteDuration ?? store?.driveTime ?? '—',
-        remainingDistance: quoteDistance ?? '—',
-        originLat: routeOrigin?.latitude ?? userLoc?.lat,
-        originLng: routeOrigin?.longitude ?? userLoc?.lng,
+        estimatedTime: chosenQuote?.duration ?? fallbackDuration ?? store?.driveTime ?? '—',
+        remainingDistance: chosenQuote?.distance ?? fallbackDistance ?? '—',
+        originLat: origin?.latitude,
+        originLng: origin?.longitude,
+        originResolvedAt: origin ? Date.now() : routeOriginResolvedAt,
+        routePoints: chosenQuote?.points,
+        routeDistance: chosenQuote?.distance,
+        routeDuration: chosenQuote?.duration,
       });
     },
     [
@@ -259,6 +291,8 @@ export default function StoreDetailScreen() {
       navigation,
       routeDistanceValue,
       routeOrigin,
+      routeOriginResolvedAt,
+      routeQuote,
       routeVehicleDuration,
       routeWalkingDuration,
       stationId,

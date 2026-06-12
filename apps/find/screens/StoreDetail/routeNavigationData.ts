@@ -11,6 +11,13 @@ export type RouteNavigationParams = {
   remainingDistance?: string;
   originLat?: number;
   originLng?: number;
+  /** Epoch ms at which `originLat/Lng` were resolved; 0 if unknown. */
+  originResolvedAt?: number;
+  /** Encoded polyline (Google polyline algorithm) for the chosen mode. */
+  routePoints?: string;
+  /** Resolved route distance / duration text for the chosen mode. */
+  routeDistance?: string;
+  routeDuration?: string;
 };
 
 export type RouteNavigationSession = {
@@ -28,6 +35,12 @@ export type RouteNavigationSession = {
   secondaryAction: string;
   estimatedTime: string;
   remainingDistance: string;
+  /** Headline turn instruction (e.g. "Head north-east"). */
+  primaryInstruction?: string;
+  /** Distance to the next maneuver (e.g. "0.3 mi"). */
+  primaryInstructionDistance?: string;
+  /** Direction the polyline is heading. */
+  primaryHeading?: string;
 };
 
 export function resolveRouteNavigationSession(
@@ -50,5 +63,8 @@ export function resolveRouteNavigationSession(
     secondaryAction: 'Follow the highlighted route',
     estimatedTime: params?.estimatedTime ?? '—',
     remainingDistance: params?.remainingDistance ?? '—',
+    primaryInstruction: undefined,
+    primaryInstructionDistance: undefined,
+    primaryHeading: undefined,
   };
 }

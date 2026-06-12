@@ -28,7 +28,6 @@ import { purchaseRewardsService } from '../../services';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { REWARDS_ICONS, REWARDS_IMAGES, REWARDS_SHARED_LAYOUT } from './shared/rewardsSharedAssets';
-import { USE_REWARDS_UI_MOCK } from './rewardsMockData';
 
 type Step = 'pick' | 'preview' | 'processing' | 'done';
 
@@ -162,13 +161,6 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
       setStep('done');
       onScanSuccess?.();
     } catch (e: unknown) {
-      if (USE_REWARDS_UI_MOCK) {
-        await new Promise((resolve) => setTimeout(resolve, 1600));
-        setCashbackCredited(2.45);
-        setStep('done');
-        onScanSuccess?.();
-        return;
-      }
       setBarActive(false);
       setStep('preview');
       setError(friendlyError(e));

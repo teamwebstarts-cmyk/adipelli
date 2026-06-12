@@ -75,6 +75,7 @@ export default function StoreDetailScreen() {
     filters,
     flashSaleBanners,
     isFavorite,
+    isStreakPartner,
     openingHoursSchedule,
     coordinates,
     toggleFavorite,
@@ -519,7 +520,9 @@ export default function StoreDetailScreen() {
           onDirections={openRouteOverview}
           onShare={handleShare}
         />
-        <ShopDetailRewardsBanner u={u} onGetStarted={openCoffeeStreak} />
+        {isStreakPartner ? (
+          <ShopDetailRewardsBanner u={u} onGetStarted={openCoffeeStreak} />
+        ) : null}
 
         <View style={styles.productsSheet}>
           <ShopDetailProductsHeader

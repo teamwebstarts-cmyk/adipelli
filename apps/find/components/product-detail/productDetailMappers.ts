@@ -229,7 +229,7 @@ export function mapDealRouteToProductDetail(input: {
     'Scan your receipt in FYNGO after purchase to earn rewards.',
   ]);
 
-  const progressTarget = minSpend != null && minSpend > 0 ? minSpend : 0;
+  const progressTarget = minSpend != null && minSpend > 0 ? minSpend : 100;
   const progressCurrent = 0;
 
   const limit =
@@ -254,8 +254,8 @@ export function mapDealRouteToProductDetail(input: {
     progressTarget,
     validUntil: 'While supplies last at this store',
     limit,
-    challengeRedemptions: 0,
-    challengeCompleted: 0,
+    challengeRedemptions: 5,
+    challengeCompleted: 2,
     includes,
     excludes: [],
     conditions,

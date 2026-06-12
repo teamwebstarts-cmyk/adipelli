@@ -1,16 +1,16 @@
-import IconDayComplete from '../../../assets/icons/coffee-streak/icon-day-complete.svg';
-import IconDayCoffee from '../../../assets/icons/coffee-streak/icon-day-coffee.svg';
-import IconDayTodayRing from '../../../assets/icons/coffee-streak/icon-day-today-ring.svg';
-import IconDayUpcoming from '../../../assets/icons/coffee-streak/icon-day-upcoming.svg';
-import IconFlame from '../../../assets/icons/coffee-streak/icon-flame.svg';
-import IconGiftReward from '../../../assets/icons/coffee-streak/icon-gift-reward.svg';
-import IconHeroStar from '../../../assets/icons/coffee-streak/icon-hero-star.svg';
-import IconStorePin from '../../../assets/icons/coffee-streak/icon-store-pin.svg';
-import IconTrophy from '../../../assets/icons/coffee-streak/icon-trophy.svg';
-import IconHistorySuccessCircle from '../../../assets/icons/coffee-streak/history/icon-success-circle.svg';
-import IconHistorySuccessCoffee from '../../../assets/icons/coffee-streak/history/icon-success-coffee.svg';
-import IconHistoryInvalidCircle from '../../../assets/icons/coffee-streak/history/icon-invalid-circle.svg';
-import IconHistoryInvalidX from '../../../assets/icons/coffee-streak/history/icon-invalid-x.svg';
+import IconDayComplete from '@/assets/icons/coffee-streak/icon-day-complete.svg';
+import IconDayCoffee from '@/assets/icons/coffee-streak/icon-day-coffee.svg';
+import IconDayTodayRing from '@/assets/icons/coffee-streak/icon-day-today-ring.svg';
+import IconDayUpcoming from '@/assets/icons/coffee-streak/icon-day-upcoming.svg';
+import IconFlame from '@/assets/icons/coffee-streak/icon-flame.svg';
+import IconGiftReward from '@/assets/icons/coffee-streak/icon-gift-reward.svg';
+import IconHeroStar from '@/assets/icons/coffee-streak/icon-hero-star.svg';
+import IconStorePin from '@/assets/icons/coffee-streak/icon-store-pin.svg';
+import IconTrophy from '@/assets/icons/coffee-streak/icon-trophy.svg';
+import IconHistorySuccessCircle from '@/assets/icons/coffee-streak/history/icon-success-circle.svg';
+import IconHistorySuccessCoffee from '@/assets/icons/coffee-streak/history/icon-success-coffee.svg';
+import IconHistoryInvalidCircle from '@/assets/icons/coffee-streak/history/icon-invalid-circle.svg';
+import IconHistoryInvalidX from '@/assets/icons/coffee-streak/history/icon-invalid-x.svg';
 
 /** Figma 947:3063 — Coffee Streak (428×926). */
 export const COFFEE_STREAK_LAYOUT = {
@@ -131,7 +131,7 @@ export const COFFEE_STREAK_LAYOUT = {
 } as const;
 
 export const COFFEE_STREAK_IMAGES = {
-  heroCoffee: require('../../../assets/images/coffee-streak/hero-coffee-cup.png'),
+  heroCoffee: require('@/assets/images/coffee-streak/hero-coffee-cup.png'),
 } as const;
 
 export const COFFEE_STREAK_ICONS = {

@@ -36,6 +36,7 @@ type ComparisonItem = {
   comparisonKey: string;
   productId: string;
   productName: string;
+  productImage?: string;
   brand?: string;
   category?: string;
   bestOffer: IDealCard & { effectivePrice: number };

@@ -100,6 +100,7 @@ export function HomeScreenSkeleton() {
   const { u, screenWidth, sx } = useFigmaScale();
   const insets = useSafeAreaInsets();
   const padX = u(HOME_LAYOUT.contentPadX);
+  const contentWidth = u(HOME_LAYOUT.contentWidth);
   const headerBgHeight = u(HOME_LAYOUT.headerBgHeight) + insets.top;
 
   return (
@@ -146,7 +147,54 @@ export function HomeScreenSkeleton() {
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: padX, paddingTop: u(20), paddingBottom: insets.bottom + u(32) }}>
-        <FyngoShimmerBone width="100%" height={u(140)} borderRadius={u(16)} style={{ marginBottom: u(24) }} />
+        <View
+          style={{
+            width: contentWidth,
+            height: u(HOME_LAYOUT.bannerHeight),
+            borderRadius: u(HOME_LAYOUT.bannerRadius),
+            overflow: 'hidden',
+            alignSelf: 'center',
+            marginBottom: u(24),
+            position: 'relative',
+          }}
+        >
+          <FyngoShimmerBone
+            width="100%"
+            height="100%"
+            borderRadius={u(HOME_LAYOUT.bannerRadius)}
+          />
+          <View
+            style={{
+              position: 'absolute',
+              bottom: u(8),
+              alignSelf: 'center',
+              left: 0,
+              right: 0,
+              alignItems: 'center',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: u(6),
+                backgroundColor: 'rgba(255,255,255,0.85)',
+                paddingHorizontal: u(8),
+                paddingVertical: u(4),
+                borderRadius: u(100),
+              }}
+            >
+              {[1, 2, 3].map((i) => (
+                <FyngoShimmerBone
+                  key={i}
+                  width={i === 1 ? u(20) : u(6)}
+                  height={u(6)}
+                  borderRadius={u(3)}
+                />
+              ))}
+            </View>
+          </View>
+        </View>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(12) }}>
           <FyngoShimmerBone width={u(100)} height={u(18)} borderRadius={u(4)} />

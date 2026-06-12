@@ -50,6 +50,15 @@ import { session, pushNotificationService, userService } from '../../services';
 import CustomAlert from '../../components/CustomAlert';
 import { IUser } from '@adipeli/shared-types/src/user';
 
+/** Mirror of the streak-service flag — keeps the dev row out of release builds. */
+const USE_MOCK_STREAK =
+  typeof process !== 'undefined' &&
+  !!(
+    process.env.EXPO_PUBLIC_USE_MOCK_STREAK &&
+    process.env.EXPO_PUBLIC_USE_MOCK_STREAK !== '0' &&
+    process.env.EXPO_PUBLIC_USE_MOCK_STREAK !== 'false'
+  );
+
 // Helper function to generate initials from name or email
 const getInitials = (name?: string, email?: string): string => {
   if (name) {
@@ -775,6 +784,23 @@ const ProfileScreen = () => {
           {SETTINGS_GENERAL_ITEMS.map((item) => (
             <SettingsMenuRow key={item.id} u={u} item={item} onPress={() => handleMenuPress(item)} />
           ))}
+
+          {USE_MOCK_STREAK ? (
+            <>
+              <SettingsSectionLabel u={u} title="Developer" />
+              <SettingsMenuRow
+                key="coffee-streak-dev"
+                u={u}
+                item={{
+                  id: 'coffee-streak-dev',
+                  title: '☕ Coffee Streak mocks',
+                  subtitle: 'Active / Completed / Non-partner',
+                  stackRoute: 'coffee-streak-dev',
+                }}
+                onPress={() => navigation.navigate('coffee-streak-dev')}
+              />
+            </>
+          ) : null}
 
           <SettingsSectionLabel u={u} title="session & data" />
           {SETTINGS_SESSION_ITEMS.map((item) => (

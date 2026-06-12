@@ -1,36 +1,64 @@
+/**
+ * Deals (Find app) — Fyngo UI pixel-perfect rebuild.
+ *
+ * Source of truth for visuals: `apps/fingo-ui/screens/Deals/DealsMain/index.tsx`
+ * (Figma 527:1774). Source of truth for behavior: existing /deals-hub endpoints
+ * + navigation routes — preserved from the previous green DealsHub implementation.
+ */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Platform, Text, TouchableOpacity, View } from "react-native";
-import { BlurView } from "expo-blur";
-import { LinearGradient } from "expo-linear-gradient";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ScanSearch, Sparkles, Store } from "lucide-react-native";
+import { ScanSearch } from "lucide-react-native";
+
+import TopToMiddleBg from "../../assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
-import { Header } from "../../components/Header";
-import { styles as headerStyles } from "../../components/Header/styles";
 import { locationService } from "../../services";
 import { hydrateUserLocation } from "../../services/locationHydration";
+import { useFigmaScale } from "../../hooks/useFigmaScale";
+import { FIGMA_FONT } from "../../theme/fonts";
+import { FIGMA_COLORS } from "../../theme/figmaTheme";
+
 import { DealDetailModal } from "./DealDetailModal";
 import { ForYouTab } from "./ForYouTab";
 import { SmartBasketSheet } from "./SmartBasketSheet";
 import { StoreDealsTab } from "./StoreDealsTab";
-import { DH } from "./dealsHubTheme";
-import { styles } from "./styles";
+import {
+  DEALS_BANNERS,
+  DEALS_COPY,
+  DEALS_ICONS,
+  DEALS_LAYOUT,
+} from "./dealsScreenFyngoAssets";
+import {
+  DealsBannerCarousel,
+  DealsSectionHeader,
+  DealsTabSwitcher,
+} from "./dealsFyngoUi";
 
-type DealsHubTab = "store" | "foryou";
-
-/** Space reserved for the custom glass bottom tab bar (see BottomBar/styles). */
-const MAIN_TAB_BAR_OFFSET = Platform.OS === "ios" ? 96 : 92;
-const SEGMENT_BAR_HEIGHT = 62;
+type DealsHubTab = "store" | "forYou";
 
 function itemKey(item: IDealCard): string {
   return `${item.source || "deal"}:${String(item.couponId || item.productId)}:${String(item.storeId)}`;
 }
 
+/** Space reserved for the custom glass bottom tab bar (see BottomBar/styles). */
+const MAIN_TAB_BAR_OFFSET = Platform.OS === "ios" ? 96 : 92;
+const SEGMENT_BAR_HEIGHT = 62;
+
 export default function DealsHubScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const insets = useSafeAreaInsets();
+  const { sx, u, screenWidth } = useFigmaScale();
+
   const [activeTab, setActiveTab] = useState<DealsHubTab>("store");
   const [detailItem, setDetailItem] = useState<IDealCard | null>(null);
   const [basketVisible, setBasketVisible] = useState(false);
@@ -39,7 +67,6 @@ export default function DealsHubScreen() {
     lat: route.params?.lat,
     lng: route.params?.lng,
   });
-  const bottomChrome = MAIN_TAB_BAR_OFFSET + SEGMENT_BAR_HEIGHT + Math.max(insets.bottom, 8);
 
   useEffect(() => {
     if (typeof route.params?.lat === "number" && typeof route.params?.lng === "number") {
@@ -116,93 +143,197 @@ export default function DealsHubScreen() {
     [navigation]
   );
 
-  const basketCount = basketItems.length;
+  const handleBack = useCallback(() => {
+    try {
+      navigation.navigate("home");
+    } catch {
+      navigation.goBack();
+    }
+  }, [navigation]);
 
-  const segmentInner = (
-    <View style={styles.bottomSegmentInner}>
-      <TouchableOpacity
-        style={[styles.bottomTabButton, activeTab === "store" && styles.bottomTabButtonActive]}
-        onPress={() => setActiveTab("store")}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === "store" }}
-      >
-        <Store size={18} color={activeTab === "store" ? "#FFFFFF" : DH.textMuted} strokeWidth={2} />
-        <Text style={[styles.bottomTabLabel, activeTab === "store" && styles.bottomTabLabelActive]}>Store Deals</Text>
-      </TouchableOpacity>
-      <TouchableOpacity
-        style={[styles.bottomTabButton, activeTab === "foryou" && styles.bottomTabButtonActive]}
-        onPress={() => setActiveTab("foryou")}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: activeTab === "foryou" }}
-      >
-        <Sparkles size={18} color={activeTab === "foryou" ? "#FFFFFF" : DH.textMuted} strokeWidth={2} />
-        <Text style={[styles.bottomTabLabel, activeTab === "foryou" && styles.bottomTabLabelActive]}>For You</Text>
-      </TouchableOpacity>
-    </View>
+  const basketCount = basketItems.length;
+  const padX = DEALS_LAYOUT.contentPadX;
+  const tabWidth = DEALS_LAYOUT.contentWidth;
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
+        topToMiddleBg: { position: "absolute", top: 0, left: 0 },
+        scrollContent: { flexGrow: 1, paddingBottom: MAIN_TAB_BAR_OFFSET + SEGMENT_BAR_HEIGHT + insets.bottom },
+        headerBlock: {
+          paddingHorizontal: u(padX),
+          paddingTop: insets.top + u(16),
+        },
+        topRow: {
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          marginBottom: u(20),
+        },
+        backButton: {
+          backgroundColor: "#ffffff",
+          alignItems: "center",
+          justifyContent: "center",
+          borderWidth: 1,
+          borderColor: "#ffe6d5",
+        },
+        cartButton: {
+          backgroundColor: "rgba(255,255,255,0.8)",
+          alignItems: "center",
+          justifyContent: "center",
+          borderWidth: 1,
+          borderColor: "#ffffff",
+        },
+        title: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(DEALS_LAYOUT.titleSize),
+          lineHeight: u(35),
+          color: DEALS_LAYOUT.titleColor,
+          textTransform: "capitalize",
+        },
+        subtitle: {
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(DEALS_LAYOUT.subtitleSize),
+          lineHeight: u(24),
+          color: DEALS_LAYOUT.subtitleColor,
+          opacity: DEALS_LAYOUT.subtitleOpacity,
+          marginTop: u(4),
+          marginBottom: u(16),
+        },
+        tabContent: {
+          paddingHorizontal: u(padX),
+        },
+        tabBodyWrap: {
+          flex: 1,
+          minHeight: 320,
+        },
+        segmentPosition: {
+          position: "absolute",
+          left: u(16),
+          right: u(16),
+        },
+        emptyState: {
+          flex: 1,
+          minHeight: 280,
+        },
+      }),
+    [insets.bottom, insets.top, padX, u]
   );
 
   return (
-    <LinearGradient
-      colors={[DH.surface, DH.surface2, "#ECECEA"]}
-      locations={[0, 0.45, 1]}
-      start={{ x: 0.5, y: 0 }}
-      end={{ x: 0.5, y: 1 }}
-      style={styles.gradientRoot}
-    >
-    <View style={styles.container}>
-      <Header
-        title="Deals"
-        subtitle={activeTab === "store" ? "Nearby stores" : "Picked for you"}
-        onBackPress={() => {
-          try {
-            navigation.navigate("home");
-          } catch {
-            navigation.goBack();
-          }
-        }}
-        rightElement={
-          <TouchableOpacity
-            style={[headerStyles.backBtn, { position: "relative" }]}
-            onPress={() => setBasketVisible(true)}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={basketCount ? `Compare prices, ${basketCount} items` : "Compare prices"}
-          >
-            <ScanSearch size={22} color="#FFFFFF" strokeWidth={2} />
-            {basketCount > 0 ? (
-              <View style={styles.headerBasketBadge}>
-                <Text style={styles.headerBasketBadgeText}>
-                  {basketCount > 99 ? "99+" : String(basketCount)}
-                </Text>
-              </View>
-            ) : null}
-          </TouchableOpacity>
-        }
-      />
-
-      <View style={styles.mainColumn}>
-        <View style={[styles.tabBody, { paddingBottom: bottomChrome }]}>
-          <View style={{ flex: 1, display: activeTab === "store" ? "flex" : "none" }}>
-            <StoreDealsTab lat={coords.lat} lng={coords.lng} basketItems={basketItems} onAddToBasket={addToBasket} />
-          </View>
-          <View style={{ flex: 1, display: activeTab === "foryou" ? "flex" : "none" }}>
-            <ForYouTab lat={coords.lat} lng={coords.lng} onOpenStore={openForYouStore} />
-          </View>
-        </View>
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "#ffffff" }]}>
+        <TopToMiddleBg
+          width={screenWidth}
+          height={u(DEALS_LAYOUT.headerGradientHeight)}
+          preserveAspectRatio="none"
+          style={styles.topToMiddleBg}
+        />
       </View>
 
-      <View
-        style={[styles.bottomSegmentPosition, { bottom: MAIN_TAB_BAR_OFFSET, paddingBottom: Math.max(insets.bottom, 12) }]}
-        accessibilityRole="tablist"
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
       >
-        {Platform.OS === "ios" ? (
-          <BlurView intensity={80} tint="light" style={styles.bottomSegmentBlur}>
-            {segmentInner}
-          </BlurView>
-        ) : (
-          <View style={styles.bottomSegmentSolid}>{segmentInner}</View>
-        )}
-      </View>
+        <View style={styles.headerBlock}>
+          <View style={styles.topRow}>
+            <Pressable
+              onPress={handleBack}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              style={[
+                styles.backButton,
+                {
+                  width: u(40),
+                  height: u(40),
+                  borderRadius: u(13),
+                },
+              ]}
+            >
+              <Text style={{ fontSize: u(20), color: "#fe5200", lineHeight: u(20) }}>‹</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setBasketVisible(true)}
+              style={[
+                styles.cartButton,
+                {
+                  width: u(40),
+                  height: u(40),
+                  borderRadius: u(13),
+                },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={basketCount ? `Compare prices, ${basketCount} items` : "Compare prices"}
+            >
+              <ScanSearch size={u(20)} color="#fe5200" strokeWidth={2.2} />
+              {basketCount > 0 ? (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: u(2),
+                    right: u(2),
+                    minWidth: u(18),
+                    height: u(18),
+                    borderRadius: u(9),
+                    backgroundColor: "#fe5200",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    paddingHorizontal: u(4),
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: "#ffffff",
+                      fontSize: u(10),
+                      fontWeight: "800",
+                    }}
+                  >
+                    {basketCount > 99 ? "99+" : String(basketCount)}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          </View>
+
+          <Text style={styles.title}>{DEALS_COPY.title}</Text>
+          <Text style={styles.subtitle}>
+            {activeTab === "store" ? DEALS_COPY.storeSubtitle : DEALS_COPY.forYouSubtitle}
+          </Text>
+
+          <DealsTabSwitcher
+            u={u}
+            sx={sx}
+            activeTab={activeTab}
+            onTabChange={(next) => setActiveTab(next as DealsHubTab)}
+            width={tabWidth}
+          />
+        </View>
+
+        <View style={styles.tabContent}>
+          {activeTab === "store" ? (
+            <StoreDealsTab
+              lat={coords.lat}
+              lng={coords.lng}
+              basketItems={basketItems}
+              onAddToBasket={addToBasket}
+            />
+          ) : (
+            <ForYouTab
+              lat={coords.lat}
+              lng={coords.lng}
+              onOpenStore={openForYouStore}
+            />
+          )}
+        </View>
+
+        {activeTab === "store" ? (
+          <DealsBannerCarousel u={u} sx={sx} banners={DEALS_BANNERS} padX={padX} />
+        ) : null}
+      </ScrollView>
 
       <DealDetailModal
         visible={!!detailItem}
@@ -222,6 +353,8 @@ export default function DealsHubScreen() {
         onOpenStore={(storeId) => navigation.navigate("station-profile", { stationId: storeId })}
       />
     </View>
-    </LinearGradient>
   );
 }
+
+// Re-export sub-components that the previous DealsHub barrel exported.
+export { DealsSectionHeader };

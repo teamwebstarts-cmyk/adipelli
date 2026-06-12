@@ -25,7 +25,7 @@ function TabItem({
   u: (n: number) => number;
   onPress: () => void;
 }) {
-  const Icon = focused ? tab.iconActive : tab.iconInactive;
+  const Icon = tab.icon;
   const iconW = u(tab.iconSize.width);
   const iconH = u(tab.iconSize.height);
 
@@ -37,7 +37,11 @@ function TabItem({
       accessibilityLabel={tab.label}
       style={styles.tabItem}
     >
-      <Icon width={iconW} height={iconH} />
+      <Icon
+        width={iconW}
+        height={iconH}
+        color={focused ? BOTTOM_NAV_COLORS.iconActive : BOTTOM_NAV_COLORS.iconInactive}
+      />
       <Text
         style={[
           styles.tabLabel,
@@ -45,6 +49,7 @@ function TabItem({
             fontSize: u(BOTTOM_NAV_LAYOUT.labelFontSize),
             letterSpacing: u(BOTTOM_NAV_LAYOUT.labelLetterSpacing),
             marginTop: u(BOTTOM_NAV_LAYOUT.iconToLabelGap),
+            fontWeight: focused ? BOTTOM_NAV_LAYOUT.labelActiveFontWeight : '500',
             color: focused ? BOTTOM_NAV_COLORS.labelActive : BOTTOM_NAV_COLORS.labelInactive,
           },
         ]}

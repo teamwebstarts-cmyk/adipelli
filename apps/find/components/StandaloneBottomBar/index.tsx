@@ -50,7 +50,7 @@ function TabItem({
   u: (n: number) => number;
   onPress: () => void;
 }) {
-  const Icon = focused ? tab.iconActive : tab.iconInactive;
+  const Icon = tab.icon;
 
   return (
     <Pressable
@@ -60,7 +60,11 @@ function TabItem({
       accessibilityLabel={tab.label}
       style={styles.tabItem}
     >
-      <Icon width={u(tab.iconSize.width)} height={u(tab.iconSize.height)} />
+      <Icon
+        width={u(tab.iconSize.width)}
+        height={u(tab.iconSize.height)}
+        color={focused ? BOTTOM_NAV_COLORS.iconActive : BOTTOM_NAV_COLORS.iconInactive}
+      />
       <Text
         style={[
           styles.tabLabel,
@@ -68,6 +72,7 @@ function TabItem({
             fontSize: u(BOTTOM_NAV_LAYOUT.labelFontSize),
             letterSpacing: u(BOTTOM_NAV_LAYOUT.labelLetterSpacing),
             marginTop: u(BOTTOM_NAV_LAYOUT.iconToLabelGap),
+            fontWeight: focused ? BOTTOM_NAV_LAYOUT.labelActiveFontWeight : '500',
             color: focused ? BOTTOM_NAV_COLORS.labelActive : BOTTOM_NAV_COLORS.labelInactive,
           },
         ]}

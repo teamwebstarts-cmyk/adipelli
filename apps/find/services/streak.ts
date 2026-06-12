@@ -1,5 +1,20 @@
 import { IStore } from "@adipeli/shared-types/src/store";
 import { apiWithAuth } from "./utils";
+import {
+  getMockHistory,
+  getMockScanResponse,
+  getMockStatus,
+  isMockStreakStore,
+} from "./streakServiceMock";
+
+/** Toggle to short-circuit streak API calls with bundled mock data. */
+const USE_MOCK_STREAK =
+  typeof process !== "undefined" &&
+  !!(
+    process.env.EXPO_PUBLIC_USE_MOCK_STREAK &&
+    process.env.EXPO_PUBLIC_USE_MOCK_STREAK !== "0" &&
+    process.env.EXPO_PUBLIC_USE_MOCK_STREAK !== "false"
+  );
 
 export interface StreakStatusResponse {
   store: Pick<IStore, "_id" | "name" | "photos" | "location" | "isStreakPartner">;
@@ -51,9 +66,12 @@ export interface ScanReceiptResponse {
 }
 
 export class StreakService {
-  constructor(private readonly mountPath: string) {}
+  constructor(private readonly mountPath: string) { }
 
   async getStatus(storeId: string, timezone?: string): Promise<StreakStatusResponse> {
+    if (USE_MOCK_STREAK && isMockStreakStore(storeId)) {
+      return getMockStatus(storeId);
+    }
     const params = new URLSearchParams();
     if (timezone) params.append("timezone", timezone);
     const url =
@@ -64,6 +82,9 @@ export class StreakService {
   }
 
   async getHistory(storeId: string): Promise<{ history: StreakHistoryItem[] }> {
+    if (USE_MOCK_STREAK && isMockStreakStore(storeId)) {
+      return getMockHistory(storeId);
+    }
     const res = await apiWithAuth.get(
       `${this.mountPath}/history/${encodeURIComponent(storeId)}`
     );
@@ -94,6 +115,9 @@ export class StreakService {
     file: ScanReceiptFile,
     timezone?: string
   ): Promise<ScanReceiptResponse> {
+    if (USE_MOCK_STREAK && isMockStreakStore(storeId)) {
+      return getMockScanResponse(storeId, file);
+    }
     const formData = new FormData();
     formData.append("storeId", storeId);
     if (timezone) {

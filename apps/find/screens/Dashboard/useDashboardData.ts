@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 
 import type { ICategory } from '@adipeli/shared-types/src/category';
 import type { IHomeStoreFilter } from '@adipeli/shared-types/src/home';
+import type { IStore } from '@adipeli/shared-types/src/store';
 import type { ProductCardData } from '@/components/product';
 
 import {
@@ -18,6 +19,10 @@ import { filterCategoriesForUser, filterStationsForUser } from '../../services/a
 import type { StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
 import { formatDuration } from '../../utils/formatters';
+import {
+  useStoreSpecialDealsBanner,
+  type NearbyStoreCoordinate,
+} from '../../hooks/useStoreSpecialDealsBanner';
 
 import { computeOpenNow } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapDealToProductCard, mapStationToHomeStoreCard, resolveStoreImageUri } from './homeDataMappers';
@@ -32,6 +37,25 @@ type AdBanner = {
   link?: string;
   title?: string;
 };
+
+/** Extract lat/lng from an IStore. Returns null when the store has no usable coordinates. */
+function extractStoreCoordinates(store: any): NearbyStoreCoordinate | null {
+  // Prefer the canonical GeoJSON `location.geo.coordinates` ([lng, lat]).
+  const geoCoords = store?.location?.geo?.coordinates;
+  if (Array.isArray(geoCoords) && geoCoords.length >= 2) {
+    const lng = Number(geoCoords[0]);
+    const lat = Number(geoCoords[1]);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng };
+  }
+
+  // Fallback: the home feed sometimes exposes a `lat`/`lng` pair directly on the
+  // raw store record.
+  const lat = Number(store?.lat);
+  const lng = Number(store?.lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng };
+
+  return null;
+}
 
 function mapStoreToStation(s: any): StationSuggestion {
   const apiPrices = s.effectiveGasStationPrices;
@@ -79,6 +103,8 @@ export function useDashboardData() {
   const [user, setUser] = useState<any>(null);
   const [categories, setCategories] = useState<ICategory[]>([]);
   const [stations, setStations] = useState<StationSuggestion[]>([]);
+  /** Raw store records from the home feed; kept for radius filtering of banners. */
+  const [feedStores, setFeedStores] = useState<IStore[]>([]);
   const [adBanners, setAdBanners] = useState<AdBanner[]>([]);
   const [topDeals, setTopDeals] = useState<ProductCardData[]>([]);
   const [coinAmount, setCoinAmount] = useState('0');
@@ -94,6 +120,31 @@ export function useDashboardData() {
   const [isStationLoading, setIsStationLoading] = useState(true);
   const [locationHydrated, setLocationHydrated] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+
+  /**
+   * Build a `storeId -> {lat,lng}` map from the raw feed stores. Used to filter
+   * store-special-deal banners down to the user's nearby radius. Recomputed only
+   * when `feedStores` changes (i.e. when the home feed re-fetches).
+   */
+  const storeCoordsById = useMemo(() => {
+    const map = new Map<string, NearbyStoreCoordinate>();
+    for (const s of feedStores) {
+      if (!s || s._id == null) continue;
+      const coord = extractStoreCoordinates(s);
+      if (coord) map.set(String(s._id), coord);
+    }
+    return map;
+  }, [feedStores]);
+
+  // Store special-deal banners: campaigns uploaded by store owners, filtered to the user's nearby radius.
+  const {
+    banners: storeSpecialBanners,
+    loading: storeSpecialBannersLoading,
+    refresh: refreshStoreSpecialBanners,
+  } = useStoreSpecialDealsBanner({
+    userCoords: coordinates,
+    storeCoordsById,
+  });
 
   const fetchingRef = useRef(false);
   const lastFetchKeyRef = useRef<string | null>(null);
@@ -154,16 +205,16 @@ export function useDashboardData() {
           prev.map((station) =>
             station.id === payload.storeId
               ? {
-                  ...station,
-                  rating:
-                    payload.averageRating != null
-                      ? payload.averageRating
-                      : station.rating,
-                  reviews:
-                    payload.totalReviews != null
-                      ? payload.totalReviews
-                      : station.reviews,
-                }
+                ...station,
+                rating:
+                  payload.averageRating != null
+                    ? payload.averageRating
+                    : station.rating,
+                reviews:
+                  payload.totalReviews != null
+                    ? payload.totalReviews
+                    : station.reviews,
+              }
               : station,
           ),
         );
@@ -262,6 +313,7 @@ export function useDashboardData() {
           .filter((deal): deal is ProductCardData => deal != null)
           .filter((deal, index, arr) => arr.findIndex((d) => d.id === deal.id) === index),
       );
+      setFeedStores(feed.stores || []);
       setStations(
         (feed.stores || [])
           .map(mapStoreToStation)
@@ -342,9 +394,9 @@ export function useDashboardData() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     lastFetchKeyRef.current = null;
-    await loadHomeFeed();
+    await Promise.all([loadHomeFeed(), refreshStoreSpecialBanners()]);
     setRefreshing(false);
-  }, [loadHomeFeed]);
+  }, [loadHomeFeed, refreshStoreSpecialBanners]);
 
   const toggleDealFavorite = useCallback(async (productId: string) => {
     try {
@@ -370,6 +422,10 @@ export function useDashboardData() {
     displayedCategories,
     displayedStations,
     adBanners,
+    /** Store-scoped special-deal banners (e.g. "7-Eleven 20% off"). */
+    storeSpecialBanners,
+    /** True while the first batch of store-special banners is being fetched. */
+    storeSpecialBannersLoading,
     topDeals,
     coinAmount,
     unreadNotificationCount,

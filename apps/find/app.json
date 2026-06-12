@@ -20,6 +20,12 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Find to access your camera to scan receipts for Coffee Streak."
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/find-notif-white.png",
@@ -41,7 +47,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.find",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Allow Find to access your camera to scan receipts for Coffee Streak."
       }
     },
     "android": {
@@ -62,7 +69,8 @@
         "POST_NOTIFICATIONS",
         "VIBRATE",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA"
       ],
       "config": {
         "googleMaps": {

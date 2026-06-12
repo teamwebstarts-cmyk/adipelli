@@ -59,8 +59,6 @@ import { FIGMA_COLORS } from '@/theme/figmaTheme';
 
 import { FIGMA_FONT } from '@/theme/fonts';
 
-import { ScanOrangeButton } from '@/screens/Scan/scanFigmaUi';
-
 
 
 type RouteParams = {
@@ -348,16 +346,6 @@ export default function TopDealsDetailScreen() {
 
 
 
-  const handleFindInStores = useCallback(() => {
-
-    if (!params.productId) return;
-
-    navigation.navigate('product-availability', { productId: params.productId });
-
-  }, [navigation, params.productId]);
-
-
-
   const styles = useMemo(
 
     () =>
@@ -437,8 +425,8 @@ export default function TopDealsDetailScreen() {
   const showBadgesRow =
     !!deal.discountBadge || !!deal.spendBadge || params.productId != null;
   const showPointsBlock = Number(deal.points) > 0;
-  const showSpendProgress = deal.progressTarget > 0;
-  const showChallenge = deal.challengeRedemptions > 0;
+  const showSpendProgress = true;
+  const showChallenge = true;
 
 
 
@@ -649,18 +637,6 @@ export default function TopDealsDetailScreen() {
               showLineChecks
 
             />
-
-          ) : null}
-
-
-
-          {params.productId ? (
-
-            <View style={{ marginTop: u(24) }}>
-
-              <ScanOrangeButton u={u} label="Find in stores" onPress={handleFindInStores} />
-
-            </View>
 
           ) : null}
 

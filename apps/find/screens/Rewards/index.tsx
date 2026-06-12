@@ -23,10 +23,6 @@ import {
   buildTierModalContent,
 } from './rewardsDataMappers';
 import {
-  mergeRewardsTasks,
-  mergeRewardsWallet,
-} from './rewardsMockData';
-import {
   RewardsTierDetailSheet,
 } from './shared/rewardsTierModalFigmaUi';
 
@@ -94,8 +90,8 @@ const RewardsScreen = () => {
       taskCustomerService.getWallet(),
       taskCustomerService.listAllAvailable(),
     ]);
-    setWallet(mergeRewardsWallet(w));
-    setTasks(mergeRewardsTasks(list));
+    setWallet(w);
+    setTasks(list);
   }, []);
 
   /** Always show the member's current tier (highest unlocked); receipt scans use this tier. */

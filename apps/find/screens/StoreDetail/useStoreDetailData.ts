@@ -57,6 +57,8 @@ export type UseStoreDetailDataResult = {
   openingHoursSchedule: OpeningHoursDay[];
   coordinates: { lat: number; lng: number } | null;
   rawStation: Record<string, unknown> | null;
+  /** True only when the backend says this store is in the Coffee Streak program. */
+  isStreakPartner: boolean;
   toggleFavorite: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -347,6 +349,12 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     [rawStation?.openingHours],
   );
 
+  const isStreakPartner = useMemo(() => {
+    if (!rawStation) return false;
+    const flag = (rawStation as { isStreakPartner?: unknown }).isStreakPartner;
+    return flag === true;
+  }, [rawStation]);
+
   return {
     loading,
     loadingProducts,
@@ -361,6 +369,7 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     openingHoursSchedule,
     coordinates,
     rawStation,
+    isStreakPartner,
     toggleFavorite,
     refresh: load,
   };

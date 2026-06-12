@@ -52,6 +52,7 @@ export default function CustomerHomeScreen() {
     displayedCategories,
     displayedStations,
     adBanners,
+    storeSpecialBanners,
     topDeals,
     coinAmount,
     unreadNotificationCount,
@@ -87,19 +88,47 @@ export default function CustomerHomeScreen() {
   );
 
   const banners = useMemo(() => {
-    if (adBanners.length > 0) {
-      return adBanners.map((b) => ({
-        id: b.id,
+    const merged: {
+      id: string;
+      source: any;
+      link?: string;
+      storeId?: string;
+      origin: 'store' | 'global' | 'fallback';
+    }[] = [];
+
+    // 1) Store-specific special-deal banners first (most relevant to the user's area).
+    for (const b of storeSpecialBanners) {
+      if (!b.imageUrl) continue;
+      merged.push({
+        id: `store:${b.id}`,
+        source: { uri: b.imageUrl },
+        link: b.link,
+        storeId: b.storeId,
+        origin: 'store',
+      });
+    }
+
+    // 2) Global admin-curated banners from the home feed.
+    for (const b of adBanners) {
+      merged.push({
+        id: `global:${b.id}`,
         source: b.imageUrl ? { uri: b.imageUrl } : HOME_ASSETS.flashSaleBanner,
         link: b.link,
-      }));
+        origin: 'global',
+      });
     }
-    return [
-      { id: 'fallback-1', source: HOME_ASSETS.flashSaleBanner, link: undefined },
-      { id: 'fallback-2', source: HOME_ASSETS.flashSaleBanner, link: undefined },
-      { id: 'fallback-3', source: HOME_ASSETS.flashSaleBanner, link: undefined },
-    ];
-  }, [adBanners]);
+
+    // 3) Fallback to the static image if neither source has anything to show.
+    if (merged.length === 0) {
+      return [
+        { id: 'fallback-1', source: HOME_ASSETS.flashSaleBanner, link: undefined, storeId: undefined, origin: 'fallback' as const },
+        { id: 'fallback-2', source: HOME_ASSETS.flashSaleBanner, link: undefined, storeId: undefined, origin: 'fallback' as const },
+        { id: 'fallback-3', source: HOME_ASSETS.flashSaleBanner, link: undefined, storeId: undefined, origin: 'fallback' as const },
+      ];
+    }
+
+    return merged;
+  }, [adBanners, storeSpecialBanners]);
 
   const styles = useMemo(
     () =>
@@ -458,15 +487,26 @@ export default function CustomerHomeScreen() {
               <Pressable
                 key={banner.id}
                 onPress={() => {
-                  if (banner.link) Linking.openURL(banner.link).catch(() => { });
+                  if (banner.link) {
+                    Linking.openURL(banner.link).catch(() => { });
+                    return;
+                  }
+                  if (banner.storeId) {
+                    navigation.navigate('station-profile', { stationId: banner.storeId });
+                  }
                 }}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  banner.origin === 'store'
+                    ? `Special deal from nearby store (banner ${index + 1})`
+                    : `Promotional banner ${index + 1}`
+                }
                 style={{ width: contentWidth, height: '100%' }}
               >
                 <Image
                   source={banner.source}
                   style={{ width: contentWidth, height: '100%' }}
                   resizeMode="cover"
-                  accessibilityLabel={`Promotional banner ${index + 1}`}
                 />
               </Pressable>
             ))}

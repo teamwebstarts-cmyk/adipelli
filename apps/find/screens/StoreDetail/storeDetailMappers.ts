@@ -50,6 +50,12 @@ export type FlashSaleBanner = {
   id: string;
   imageUrl: string;
   link?: string;
+  /** When the campaign is tied to a specific store, this is set so the home banner can navigate to the store detail. */
+  storeId?: string;
+  /** Optional title for accessibility / debugging. */
+  title?: string;
+  /** Optional caption shown on the banner (e.g. "Special deal from 7-Eleven"). */
+  subtitle?: string;
 };
 
 export type StoreInventoryItem = {
@@ -387,7 +393,7 @@ export function mapAdCampaignsToFlashSaleBanners(campaigns: unknown): FlashSaleB
   for (const c of list) {
     const row = c as Record<string, unknown>;
     const cfg = row.bannerConfig as
-      | { backgroundImage?: string; bannerLink?: string; buttonLink?: string }
+      | { backgroundImage?: string; bannerLink?: string; buttonLink?: string; title?: string; description?: string }
       | undefined;
     const link = cfg?.bannerLink || cfg?.buttonLink;
     const creatives = Array.isArray(row.creatives)
@@ -395,6 +401,9 @@ export function mapAdCampaignsToFlashSaleBanners(campaigns: unknown): FlashSaleB
       : [];
     const fallbackImage = cfg?.backgroundImage;
     const images = creatives.length > 0 ? creatives : fallbackImage ? [fallbackImage] : [];
+    const storeId = row.storeId != null ? String(row.storeId) : undefined;
+    const title = cfg?.title || (typeof row.name === 'string' ? row.name : undefined);
+    const subtitle = cfg?.description;
 
     images.forEach((imageUrl, idx) => {
       const resolved = resolveImageUrl(imageUrl) ?? '';
@@ -406,6 +415,9 @@ export function mapAdCampaignsToFlashSaleBanners(campaigns: unknown): FlashSaleB
           typeof link === 'string' && (link.startsWith('http://') || link.startsWith('https://'))
             ? link
             : undefined,
+        storeId,
+        title,
+        subtitle,
       });
     });
   }

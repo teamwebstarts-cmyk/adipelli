@@ -138,27 +138,37 @@ export function HomeCategoryChip({
         style={{
           width: u(35.38, sx),
           height: u(32.65, sx),
-          marginTop: u(8, sx),
+          marginTop: u(14, sx),
         }}
         resizeMode="contain"
         accessibilityLabel={label}
       />
-      <Text
-        style={[
-          styles.categoryLabel,
-          {
-            fontSize: u(11, sx),
-            lineHeight: u(13, sx),
-            marginTop: u(4, sx),
-            textAlign: 'center',
-            width: '100%',
-          },
-        ]}
-        numberOfLines={2}
-        ellipsizeMode="tail"
+      <View
+        style={{
+          marginTop: u(6, sx),
+          flexDirection: 'row',
+          justifyContent: 'center',
+          alignItems: 'center',
+          overflow: 'visible',
+        }}
       >
-        {label}
-      </Text>
+        <Text
+          style={[
+            styles.categoryLabel,
+            {
+              fontSize: u(12, sx),
+              lineHeight: u(14, sx),
+              letterSpacing: 0,
+              textAlign: 'center',
+              flexShrink: 0,
+              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </View>
     </Wrapper>
   );
 }
@@ -767,12 +777,13 @@ const styles = StyleSheet.create({
   categoryOuter: {
     alignItems: 'center',
     borderWidth: 1,
-    overflow: 'hidden',
+    overflow: 'visible',
   },
   categoryLabel: {
     fontFamily: FIGMA_FONT.medium,
     color: '#070606',
     textTransform: 'capitalize',
+    textAlign: 'center',
   },
   filterChip: {
     justifyContent: 'center',

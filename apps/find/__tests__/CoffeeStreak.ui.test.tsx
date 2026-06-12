@@ -21,8 +21,6 @@ jest.mock("@react-navigation/native", () => ({
   }),
 }));
 
-jest.mock("react-native-barcode-svg", () => "Barcode");
-
 jest.mock("../services", () => ({
   streakService: {
     getStatus: jest.fn(),
@@ -40,48 +38,14 @@ const baseStore = {
   isStreakPartner: true,
 };
 
-describe("CoffeeStreak screen UI flow", () => {
+describe("CoffeeStreak screen (Fyngo UI) flow", () => {
   beforeEach(() => {
     jest.useRealTimers();
     jest.clearAllMocks();
     mockedStreakService.getHistory.mockResolvedValue({ history: [] } as any);
   });
 
-  it(
-    "shows reward barcode UI when streak is completed",
-    async () => {
-    mockedStreakService.getStatus.mockResolvedValue({
-      store: baseStore,
-      streak: {
-        currentStreak: 2,
-        longestStreak: 7,
-        totalCompletedCycles: 1,
-        status: "completed",
-        lastScanDate: "2026-04-07",
-        rewardIssuedAt: "2026-04-07T10:00:00.000Z",
-        rewardCode: "ABC123XYZ789",
-        canScanToday: false,
-        daysRemaining: 0,
-        maxDays: 7,
-        completedDays: [1, 2, 3, 4, 5, 6, 7],
-        today: "2026-04-07",
-      },
-    } as any);
-
-    render(<CoffeeStreakScreen />);
-
-    await waitFor(() => {
-      expect(screen.getByText("Reward ready! ☕")).toBeTruthy();
-    }, { timeout: 8000 });
-
-    expect(screen.getByText("Your free coffee barcode")).toBeTruthy();
-    expect(screen.getByText("ABC123XYZ789")).toBeTruthy();
-    expect(screen.getByText("Reward Barcode Below")).toBeTruthy();
-  },
-    15000
-  );
-
-  it("does not render barcode card for active streak", async () => {
+  it("renders the Fyngo journey and stats for an active streak", async () => {
     mockedStreakService.getStatus.mockResolvedValue({
       store: baseStore,
       streak: {
@@ -103,11 +67,42 @@ describe("CoffeeStreak screen UI flow", () => {
     render(<CoffeeStreakScreen />);
 
     await waitFor(() => {
-      expect(screen.getByText("Day 4 is ready")).toBeTruthy();
+      // Header (greeting has empty name when we don't pass one)
+      expect(screen.getByText("Good Morning, !")).toBeTruthy();
     }, { timeout: 8000 });
 
-    expect(screen.queryByText("Your Free Coffee Barcode")).toBeNull();
-    expect(screen.queryByText("Reward ready! ☕")).toBeNull();
-    expect(screen.getByText("Scan Today's Receipt")).toBeTruthy();
+    // Stat columns rendered
+    expect(screen.getByText("Current Streak")).toBeTruthy();
+    expect(screen.getByText("Best Streak")).toBeTruthy();
+    expect(screen.getByText("Guide Rewards")).toBeTruthy();
+    // Journey card title
+    expect(screen.getByText("Your Streak Journey")).toBeTruthy();
+    // Scan CTA exists
+    expect(screen.getByLabelText("Scan receipt")).toBeTruthy();
+  });
+
+  it("renders the 3 tab bar (Overview, History, Guide)", async () => {
+    mockedStreakService.getStatus.mockResolvedValue({
+      store: baseStore,
+      streak: {
+        currentStreak: 1,
+        longestStreak: 1,
+        totalCompletedCycles: 0,
+        status: "active",
+        canScanToday: true,
+        daysRemaining: 6,
+        maxDays: 7,
+        completedDays: [1],
+        today: "2026-04-01",
+      },
+    } as any);
+
+    render(<CoffeeStreakScreen />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Overview")).toBeTruthy();
+      expect(screen.getByText("History")).toBeTruthy();
+      expect(screen.getByText("Guide")).toBeTruthy();
+    }, { timeout: 8000 });
   });
 });

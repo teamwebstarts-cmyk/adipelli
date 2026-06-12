@@ -55,6 +55,7 @@ import ReferralScreen from "./screens/Referral";
 import ReferralHistoryScreen from "./screens/ReferralHistory";
 import WalletScreen from "./screens/Wallet";
 import WithdrawScreen from "./screens/Withdraw";
+import WithdrawHistoryScreen from "./screens/WithdrawHistory";
 
 
 const Stack = createNativeStackNavigator();
@@ -353,6 +354,7 @@ export default function App() {
             <Stack.Screen name="ReferralHistory" component={ReferralHistoryScreen} />
             <Stack.Screen name="wallet" component={WalletScreen} />
             <Stack.Screen name="Withdraw" component={WithdrawScreen} />
+            <Stack.Screen name="WithdrawHistory" component={WithdrawHistoryScreen} />
           </Stack.Navigator>
           <Toast
             visible={networkErrorToast.visible}

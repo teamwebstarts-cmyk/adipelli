@@ -6,6 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Pressable,
   RefreshControl,
   ActivityIndicator,
 } from 'react-native';
@@ -108,6 +109,10 @@ export default function WalletScreen() {
 
   const handleInviteEarn = useCallback(() => {
     navigation.navigate('referral');
+  }, [navigation]);
+
+  const handleViewWithdrawHistory = useCallback(() => {
+    navigation.navigate('WithdrawHistory');
   }, [navigation]);
 
   const handleSaveEmail = useCallback(async () => {
@@ -247,6 +252,43 @@ export default function WalletScreen() {
         scrollContent: {
           paddingBottom: insets.bottom + u(32),
         },
+        withdrawHistoryLink: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          alignSelf: 'center',
+          width: u(layout.contentWidth),
+          paddingVertical: u(12),
+          paddingHorizontal: u(16),
+          borderRadius: u(10),
+          borderWidth: 1,
+          borderColor: '#ffd6c3',
+          backgroundColor: '#fff8f5',
+          marginBottom: u(16),
+        },
+        withdrawHistoryLinkTextWrap: {
+          flex: 1,
+        },
+        withdrawHistoryLinkTitle: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(14),
+          lineHeight: u(18),
+          color: '#191818',
+        },
+        withdrawHistoryLinkSubtitle: {
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(12),
+          lineHeight: u(16),
+          color: '#626262',
+          opacity: 0.8,
+          marginTop: u(2),
+        },
+        withdrawHistoryLinkAction: {
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(12),
+          lineHeight: u(16),
+          color: '#fe5200',
+        },
       }),
     [insets.top, insets.bottom, layout, screenWidth, u],
   );
@@ -293,13 +335,13 @@ export default function WalletScreen() {
         </View>
 
         <WalletBalanceCard u={u} balanceCoins={balanceCoins} />
-        
+
         <WalletQuickActions
           u={u}
           onWithdraw={handleWithdraw}
           onInviteEarn={handleInviteEarn}
         />
-        
+
         <WalletPayoutAccountCard
           u={u}
           linked={walletInfo?.paypal?.linked ?? false}
@@ -313,9 +355,27 @@ export default function WalletScreen() {
           setIsEditing={setIsEditingPayPal}
           loading={paypalLoading}
         />
-        
+
         <WalletRecentTransactionsCard u={u} transactions={mappedTransactions} loading={loading} />
-        
+
+        <Pressable
+          onPress={handleViewWithdrawHistory}
+          accessibilityRole="link"
+          accessibilityLabel="View withdraw history"
+          style={({ pressed }) => [
+            styles.withdrawHistoryLink,
+            { opacity: pressed ? 0.85 : 1 },
+          ]}
+        >
+          <View style={styles.withdrawHistoryLinkTextWrap}>
+            <Text style={styles.withdrawHistoryLinkTitle}>Withdraw History</Text>
+            <Text style={styles.withdrawHistoryLinkSubtitle}>
+              See all past payouts and cancel pending requests
+            </Text>
+          </View>
+          <Text style={styles.withdrawHistoryLinkAction}>View All →</Text>
+        </Pressable>
+
         <WalletWithdrawalLimitsCard
           u={u}
           min={limitMin}

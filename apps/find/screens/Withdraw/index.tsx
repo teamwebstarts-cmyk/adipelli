@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   View,
+  Pressable,
   Alert,
 } from 'react-native';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -17,7 +18,6 @@ import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { walletService } from '../../services';
-
 import {
   WITHDRAW_COPY,
   WITHDRAW_DEFAULT_AMOUNT,
@@ -73,6 +73,10 @@ export default function WithdrawScreen() {
     if (navigation.canGoBack()) {
       navigation.goBack();
     }
+  }, [navigation]);
+
+  const handleViewHistory = useCallback(() => {
+    navigation.navigate('WithdrawHistory');
   }, [navigation]);
 
   const handleAmountChange = useCallback((value: string) => {
@@ -180,6 +184,17 @@ export default function WithdrawScreen() {
         headerBlock: {
           paddingTop: insets.top + u(16),
         },
+        headerTopRow: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        },
+        historyLink: {
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(14),
+          lineHeight: u(18),
+          color: '#fe5200',
+        },
         title: {
           fontFamily: FIGMA_FONT.semibold,
           fontSize: u(layout.titleSize),
@@ -218,7 +233,17 @@ export default function WithdrawScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerBlock}>
-          <SettingsBackButton u={u} onPress={handleBack} />
+          <View style={styles.headerTopRow}>
+            <SettingsBackButton u={u} onPress={handleBack} />
+            <Pressable
+              onPress={handleViewHistory}
+              accessibilityRole="link"
+              accessibilityLabel="View withdraw history"
+              hitSlop={8}
+            >
+              <Text style={styles.historyLink}>View History</Text>
+            </Pressable>
+          </View>
           <Text style={styles.title}>{WITHDRAW_COPY.title}</Text>
         </View>
 

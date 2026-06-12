@@ -19,12 +19,12 @@ import { Review } from "./review"; // <-- newly added
 import { StreakService } from "./streak";
 export type { StreakHistoryItem, StreakStatusResponse, ScanReceiptResponse } from "./streak";
 import { ReferralService } from "./referral";
-export type { 
-  ReferralStats, 
-  ReferralRecord, 
-  ReferralStatus, 
-  CanClaimResponse, 
-  ClaimStatusResponse 
+export type {
+  ReferralStats,
+  ReferralRecord,
+  ReferralStatus,
+  CanClaimResponse,
+  ClaimStatusResponse
 } from "./referral";
 import { WalletService } from "./wallet";
 export type {
@@ -32,6 +32,7 @@ export type {
   WalletTransaction,
   TransactionType,
   WithdrawalRecord,
+  WithdrawalStatus,
   WalletInfoResponse,
   PayPalWalletInfo,
 } from "./wallet";

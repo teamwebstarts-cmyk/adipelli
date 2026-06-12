@@ -462,9 +462,24 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
       timezone || user.timezone
     );
 
+    // Echo a minimal, *safe* summary of the AI-extracted data so the client can
+    // confirm to the user what the receipt analysis read. We deliberately do NOT
+    // echo full items array or transactionId back to the client to keep the
+    // response small and to avoid leaking receipt numbers.
+    const extractedData =
+      result?.success && aiResult
+        ? {
+            storeName: aiResult.storeName,
+            receiptDate: aiResult.receiptDate,
+            itemsCount: Array.isArray(aiResult.items) ? aiResult.items.length : 0,
+            totalAmount: aiResult.totalAmount,
+          }
+        : undefined;
+
     return res.status(result.success ? 200 : 400).json({
       ...result,
       status: statusPayload,
+      ...(extractedData ? { extractedData } : {}),
     });
   } catch (error) {
     return sendError(res, error);

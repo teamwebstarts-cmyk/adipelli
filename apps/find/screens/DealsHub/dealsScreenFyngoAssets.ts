@@ -5,9 +5,9 @@
  *
  * Source of truth for visuals: Figma node 527:1774 (428×926) — orange FYNGO brand.
  */
-import BasketIcon from '../../../../assets/icons/deals/basket-icon.svg';
-import ForYouTabIcon from '../../../../assets/icons/deals/for-you-icon.svg';
-import StoredDealsTabIcon from '../../../../assets/icons/deals/stored-deals-icon.svg';
+import BasketIcon from '../../../assets/icons/deals/basket-icon.svg';
+import ForYouTabIcon from '../../../assets/icons/deals/for-you-icon.svg';
+import StoredDealsTabIcon from '../../../assets/icons/deals/stored-deals-icon.svg';
 
 export const DEALS_LAYOUT = {
   frameWidth: 428,
@@ -34,6 +34,7 @@ export const DEALS_LAYOUT = {
   sectionMarginBottom: 12,
   sectionGap: 10,
   dealsRowHeight: 190,
+  coinAmount: '2000',
   /** Top tab: "Stored Deals". Bottom tab: "For You". */
   tabStored: 'Store Deals',
   tabForYou: 'For You',

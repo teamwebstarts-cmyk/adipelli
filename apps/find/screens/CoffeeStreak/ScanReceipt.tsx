@@ -24,7 +24,9 @@ import {
   ImageOff,
   ScanLine,
   Send,
+  Sparkles,
   Store,
+  X,
   XCircle,
   Flame,
   Info,
@@ -43,7 +45,13 @@ type ScanResultState = {
   helperText?: string;
   errorType?: string;
   dayNumber?: number;
-  newStreak?: number;
+  /** Server-extracted data so the user can verify the right receipt was read. */
+  extractedData?: {
+    storeName?: string;
+    receiptDate?: string;
+    itemsCount?: number;
+    totalAmount?: number;
+  };
 };
 
 type ProcessingPhase =
@@ -312,7 +320,15 @@ function ProcessingStepRow({
 }
 
 /* ─── Processing screen ─── */
-function ProcessingScreen({ phase }: { phase: ProcessingPhase }) {
+function ProcessingScreen({
+  phase,
+  onCancel,
+  elapsedSeconds = 0,
+}: {
+  phase: ProcessingPhase;
+  onCancel?: () => void;
+  elapsedSeconds?: number;
+}) {
   const bgOpacity = useRef(new Animated.Value(0)).current;
   const cardY = useRef(new Animated.Value(24)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
@@ -455,7 +471,9 @@ function ProcessingScreen({ phase }: { phase: ProcessingPhase }) {
 
         <Text style={styles.processingTitle}>Processing…</Text>
         <Text style={styles.processingSubtitle}>
-          This will take a few seconds
+          {elapsedSeconds > 0
+            ? `Working for ${elapsedSeconds}s — usually finishes in under 8s`
+            : "This will take a few seconds"}
         </Text>
 
         {/* Simplified 3-step indicator */}
@@ -478,6 +496,20 @@ function ProcessingScreen({ phase }: { phase: ProcessingPhase }) {
             );
           })}
         </View>
+
+        {/* Cancel escape hatch — only shown after a few seconds of waiting */}
+        {onCancel && elapsedSeconds >= 4 ? (
+          <TouchableOpacity
+            style={styles.processingCancelBtn}
+            onPress={onCancel}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel scan"
+          >
+            <X size={13} color="#64748B" strokeWidth={2.2} />
+            <Text style={styles.processingCancelText}>Cancel scan</Text>
+          </TouchableOpacity>
+        ) : null}
       </Animated.View>
     </Animated.View>
   );
@@ -597,6 +629,28 @@ function SuccessScreen({
             <Text style={styles.popupStoreChipText}>{storeName}</Text>
           </View>
         )}
+
+        {/* Extracted data chip — confirms to the user what the AI read */}
+        {result.extractedData &&
+        (result.extractedData.storeName ||
+          result.extractedData.receiptDate ||
+          result.extractedData.itemsCount) ? (
+          <View style={styles.popupExtractedRow}>
+            <Sparkles size={12} color="#15803D" strokeWidth={2.2} />
+            <Text style={styles.popupExtractedText} numberOfLines={1}>
+              {[
+                result.extractedData.storeName && result.extractedData.storeName,
+                result.extractedData.receiptDate && result.extractedData.receiptDate,
+                typeof result.extractedData.itemsCount === "number" &&
+                  `${result.extractedData.itemsCount} item${
+                    result.extractedData.itemsCount === 1 ? "" : "s"
+                  }`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </Text>
+          </View>
+        ) : null}
 
         {/* Buttons */}
         <View style={styles.popupActions}>
@@ -938,8 +992,12 @@ export default function ScanReceiptScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const [phase, setPhase] = useState<ProcessingPhase>("idle");
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const uploadStartedAtRef = useRef<number | null>(null);
+  const cancelRequestRef = useRef(false);
 
   const cameraRef = useRef<any>(null);
 
@@ -963,6 +1021,33 @@ export default function ScanReceiptScreen() {
     }, 2400);
     return () => clearInterval(iv);
   }, [uploading]);
+
+  /* Tick elapsed seconds so the user knows the request is alive */
+  useEffect(() => {
+    if (!uploading) {
+      setElapsedSeconds(0);
+      uploadStartedAtRef.current = null;
+      return;
+    }
+    uploadStartedAtRef.current = Date.now();
+    const tick = setInterval(() => {
+      if (uploadStartedAtRef.current) {
+        setElapsedSeconds(
+          Math.floor((Date.now() - uploadStartedAtRef.current) / 1000)
+        );
+      }
+    }, 500);
+    return () => clearInterval(tick);
+  }, [uploading]);
+
+  const handleCancelScan = useCallback(() => {
+    if (cancelled) return;
+    cancelRequestRef.current = true;
+    setCancelled(true);
+    setUploading(false);
+    setScanResult(null);
+    setPhase("idle");
+  }, [cancelled]);
 
   const goBackToStreak = useCallback(() => {
     navigation.replace("coffee-streak", {
@@ -994,6 +1079,8 @@ export default function ScanReceiptScreen() {
   const handleSubmit = async () => {
     if (!photoUri || !storeId) return;
     setUploading(true);
+    setCancelled(false);
+    cancelRequestRef.current = false;
     setScanResult(null);
     try {
       const response = await streakService.scanReceipt(
@@ -1001,8 +1088,12 @@ export default function ScanReceiptScreen() {
         { uri: photoUri, name: `receipt-${Date.now()}.jpg`, type: "image/jpeg" },
         getTimezone()
       );
+      if (cancelRequestRef.current) return;
       if (response.success) {
         const isComplete = response.streakCompleted === true;
+        const extracted = (response as any).extractedData as
+          | { storeName?: string; receiptDate?: string; itemsCount?: number; totalAmount?: number }
+          | undefined;
         setScanResult({
           kind: "success",
           title: isComplete ? "Reward unlocked!" : "Receipt Counted",
@@ -1013,19 +1104,37 @@ export default function ScanReceiptScreen() {
             ? "Show your reward code at the counter on your next visit."
             : "Your streak has been updated.",
           dayNumber: response.dayNumber,
-          newStreak: response.newStreak,
+          extractedData: extracted,
         });
       } else {
         const f = getFriendlyError(response.rejectionReason, response.message);
         setScanResult({ kind: "error", ...f });
       }
     } catch (err: any) {
+      if (cancelRequestRef.current) return;
       const reason = err?.response?.data?.rejectionReason;
       const message = err?.response?.data?.message || err?.message;
+      // Map axios timeout / abort to a friendly retry-able error
+      if (
+        err?.code === "ECONNABORTED" ||
+        err?.message?.toLowerCase().includes("timeout")
+      ) {
+        setScanResult({
+          kind: "error",
+          errorType: "image",
+          title: "Scan Took Too Long",
+          message: "The receipt analysis took longer than expected.",
+          helperText:
+            "Check your connection and try again. If it keeps failing, try a clearer photo.",
+        });
+        return;
+      }
       const f = getFriendlyError(reason, message);
       setScanResult({ kind: "error", ...f });
     } finally {
-      setUploading(false);
+      if (!cancelRequestRef.current) {
+        setUploading(false);
+      }
     }
   };
 
@@ -1097,7 +1206,13 @@ export default function ScanReceiptScreen() {
           onSubmit={handleSubmit}
           uploading={uploading}
         />
-        {uploading && !scanResult && <ProcessingScreen phase={phase} />}
+        {uploading && !scanResult && (
+          <ProcessingScreen
+            phase={phase}
+            elapsedSeconds={elapsedSeconds}
+            onCancel={handleCancelScan}
+          />
+        )}
         {scanResult?.kind === "success" && (
           <SuccessScreen
             result={scanResult}
@@ -1811,6 +1926,24 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "500",
   },
+  processingCancelBtn: {
+    marginTop: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: "rgba(100,116,139,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(100,116,139,0.18)",
+  },
+  processingCancelText: {
+    color: "#64748B",
+    fontSize: 12,
+    fontWeight: "600",
+  },
 
   /* ── Popup overlay (shared by error & success) ── */
   popupOverlay: {
@@ -1978,5 +2111,19 @@ const styles = StyleSheet.create({
     color: "#166534",
     fontSize: 11,
     fontWeight: "600",
+  },
+  popupExtractedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: -4,
+    paddingHorizontal: 4,
+  },
+  popupExtractedText: {
+    color: "#15803D",
+    fontSize: 11,
+    fontWeight: "600",
+    opacity: 0.85,
+    flexShrink: 1,
   },
 });

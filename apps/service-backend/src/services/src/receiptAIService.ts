@@ -393,9 +393,12 @@ function buildPrompt(today?: string) {
 }
 
 function openRouterMaxTokens(): number {
+  // Receipts are tiny structured documents — most vision models comfortably
+  // produce a complete JSON response in well under 1024 tokens. Default to
+  // 1024 for speed; allow env override up to 16384 for heavier prompts.
   const n = Number(process.env.OPENROUTER_MAX_TOKENS);
   if (Number.isFinite(n) && n > 0) return Math.min(16384, Math.max(512, Math.floor(n)));
-  return 4096;
+  return 1024;
 }
 
 /**

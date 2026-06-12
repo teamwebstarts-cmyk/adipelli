@@ -33,17 +33,9 @@ import { DealDetailModal } from "./DealDetailModal";
 import { ForYouTab } from "./ForYouTab";
 import { SmartBasketSheet } from "./SmartBasketSheet";
 import { StoreDealsTab } from "./StoreDealsTab";
-import {
-  DEALS_BANNERS,
-  DEALS_COPY,
-  DEALS_ICONS,
-  DEALS_LAYOUT,
-} from "./dealsScreenFyngoAssets";
-import {
-  DealsBannerCarousel,
-  DealsSectionHeader,
-  DealsTabSwitcher,
-} from "./dealsFyngoUi";
+import BasketIcon from "../../assets/icons/deals/basket-icon.svg";
+import { DEALS_COPY, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
+import { DealsSectionHeader, DealsTabSwitcher } from "./dealsFyngoUi";
 
 type DealsHubTab = "store" | "forYou";
 

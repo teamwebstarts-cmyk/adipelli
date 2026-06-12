@@ -845,9 +845,9 @@ export function SmartBasketSheet({
             {/* ── Default empty state: only when no products loaded at all ── */}
             {!loading && compareOutcome == null && filteredComparisonItems.length === 0 && comparisonItems.length === 0 && suggestions.length === 0 && searchQuery.trim() === "" ? (
               <View style={styles.emptyCard}>
-                <LinearGradient colors={["#ECFDF5", "#D1FAE5"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.emptyIconRing}>
+                <View style={styles.emptyIconRing}>
                   <Sparkles size={26} color="#fe5200" strokeWidth={2} />
-                </LinearGradient>
+                </View>
                 <Text style={styles.emptyTitle}>Search a product</Text>
                 <Text style={styles.emptyText}>Type a product name above and tap to compare prices across nearby stores.</Text>
               </View>
@@ -1005,7 +1005,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(15, 23, 42, 0.52)",
   },
   sheet: {
-    backgroundColor: "#ECF4F0",
+    backgroundColor: "#ffffff",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     width: "100%",
@@ -1150,8 +1150,8 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   popularChipAccent: {
-    borderColor: "#86EFAC",
-    backgroundColor: "#ECFDF5",
+    borderColor: "#fe5200",
+    backgroundColor: "#fff5ee",
   },
   popularChipActive: {
     backgroundColor: "#fe5200",
@@ -1293,7 +1293,7 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#BBF7D0",
+    borderColor: "#ffe6d5",
     borderRadius: 999,
     paddingVertical: 8,
     paddingHorizontal: 10,
@@ -1332,6 +1332,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 12,
+    backgroundColor: "#fff5ee",
   },
   emptyTitle: {
     color: "#0F172A",
@@ -1358,7 +1359,7 @@ const styles = StyleSheet.create({
     padding: 18,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#BBF7D0",
+    borderColor: "#ffe6d5",
   },
   notFoundStrip: {
     minHeight: 40,
@@ -1502,7 +1503,7 @@ const styles = StyleSheet.create({
   bestPriceLabel: {
     fontSize: 9,
     fontWeight: "800",
-    color: "#D1FAE5",
+    color: "#fff5ee",
     letterSpacing: 0.6,
     textTransform: "uppercase",
   },

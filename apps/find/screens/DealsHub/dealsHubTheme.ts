@@ -1,11 +1,11 @@
 /**
- * Deals Hub — premium surface system (Find green + warm neutrals + retail accent).
+ * Deals Hub — Fyngo surface system (Find orange + warm neutrals + retail accent).
  */
 export const DH = {
   primary: "#fe5200",
   primaryDark: "#e04900",
-  primaryDeepest: "#052e1a",
-  primaryLight: "#fe5200",
+  primaryDeepest: "#fe5200",
+  primaryLight: "#ff7a33",
   accent: "#ea580c",
   accentSoft: "rgba(234, 88, 12, 0.14)",
   surface: "#FAFAF9",

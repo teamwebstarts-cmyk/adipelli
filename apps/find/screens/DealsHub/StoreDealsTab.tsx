@@ -1,8 +1,9 @@
 /**
  * Store Deals tab — Fyngo UI rebuild.
  *
- * Source of truth for visuals: Fyngo UI's `DealsMain` screen and `ProductCard`
- * carousel. Source of truth for behavior: existing /deals-hub/nearby-deals endpoint.
+ * Source of truth for visuals: Fyngo `DealsStoredTabContent` in
+ * `apps/fingo-ui/screens/Deals/DealsStoredTabContent.tsx`.
+ * Source of truth for behavior: existing /deals-hub/nearby-deals endpoint.
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -21,17 +22,19 @@ import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService } from "../../services";
 import { ProductCardCarousel } from "../../components/product";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
+import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { FIGMA_FONT } from "../../theme/fonts";
 
 import { dealCardToProductCardData } from "./dealCardAdapter";
-import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
-import { DealsSectionHeader } from "./dealsFyngoUi";
+import { DEALS_BANNERS, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
+import { DealsBannerCarousel } from "./dealsFyngoUi";
 
 type StoreDealsTabProps = {
   lat?: number;
   lng?: number;
   basketItems: IDealCard[];
+  searchQuery?: string;
   onAddToBasket: (item: IDealCard) => void;
 };
 
@@ -83,7 +86,26 @@ function mergeCouponRows(fromDeals: IDealCard[], fromApi: IDealCard[] | undefine
   return out;
 }
 
-export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDealsTabProps) {
+function matchesQuery(item: IDealCard, q: string): boolean {
+  if (!q) return true;
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  return [
+    item.productName,
+    item.brand,
+    item.category,
+    item.storeName,
+    item.dealDescription,
+  ].some((field) => !!field && field.toLowerCase().includes(needle));
+}
+
+export function StoreDealsTab({
+  lat,
+  lng,
+  basketItems,
+  searchQuery = "",
+  onAddToBasket,
+}: StoreDealsTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
 
@@ -190,10 +212,24 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
     return { products: [], hasAny: false };
   }, [deals]);
 
-  const productCards = useMemo(
-    () => products.map((item) => dealCardToProductCardData(item, !!item.isFavorited)),
-    [products]
+  const visibleProducts = useMemo(
+    () => products.filter((p) => matchesQuery(p, searchQuery)),
+    [products, searchQuery]
   );
+
+  const sectionDeals = useMemo(() => {
+    if (visibleProducts.length === 0) return [[], [], []] as IDealCard[][];
+    const chunk = Math.max(1, Math.ceil(visibleProducts.length / 3));
+    return [
+      visibleProducts.slice(0, chunk),
+      visibleProducts.slice(chunk, chunk * 2),
+      visibleProducts.slice(chunk * 2),
+    ];
+  }, [visibleProducts]);
+
+  const openTopDealsList = useCallback(() => {
+    navigation.navigate("top-deals-list");
+  }, [navigation]);
 
   const handleToggleFavorite = useCallback((id: string) => {
     // Optimistic toggle only; the Favorites service is the source of truth
@@ -216,6 +252,17 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
       StyleSheet.create({
         container: { flex: 1, backgroundColor: "transparent" },
         content: { paddingBottom: u(160), paddingTop: u(4) },
+        sectionBlock: {
+          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
+          marginBottom: u(6),
+        },
+        dealsSection: {
+          marginBottom: u(DEALS_LAYOUT.sectionGap),
+        },
+        filterRowWrap: {
+          paddingLeft: u(DEALS_LAYOUT.contentPadX),
+          marginBottom: u(12),
+        },
         filterPill: {
           paddingHorizontal: u(14),
           paddingVertical: u(8),
@@ -231,12 +278,12 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
         },
         filterPillText: {
           color: "#070606",
-          fontSize: u(13),
-          fontWeight: "600",
+          fontSize: u(14),
+          fontFamily: FIGMA_FONT.regular,
         },
         filterPillTextActive: {
           color: "#ffffff",
-          fontWeight: "700",
+          fontFamily: FIGMA_FONT.medium,
         },
         stateCard: {
           marginHorizontal: 0,
@@ -248,7 +295,6 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
           fontFamily: FIGMA_FONT.semibold,
           color: "#101010",
           fontSize: u(18),
-          fontWeight: "700",
           textAlign: "center",
         },
         stateText: {
@@ -273,6 +319,80 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
     [u]
   );
 
+  // Loading state
+  if (loading) {
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.stateCard}>
+          <View style={styles.stateIcon}>
+            <ActivityIndicator size="large" color="#fe5200" />
+          </View>
+          <Text style={styles.stateTitle}>Loading deals…</Text>
+          <Text style={styles.stateText}>
+            Hang on — we’re fetching offers near you.
+          </Text>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // Search yielded no matches
+  if (searchQuery && products.length > 0 && visibleProducts.length === 0) {
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={["#fe5200"]}
+            tintColor="#fe5200"
+          />
+        }
+      >
+        <View style={styles.stateCard}>
+          <FyngoEmptyState u={u} title="No deals yet" query={searchQuery} />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // No data ever loaded
+  if (!hasAny) {
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={["#fe5200"]}
+            tintColor="#fe5200"
+          />
+        }
+      >
+        <View style={styles.stateCard}>
+          <View style={styles.stateIcon}>
+            <Sparkles size={22} color="#fe5200" strokeWidth={2.2} />
+          </View>
+          <Text style={styles.stateTitle}>No deals yet</Text>
+          <Text style={styles.stateText}>
+            Nothing in range right now. Try again later or widen your search area.
+          </Text>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // Normal state — 3 sections interleaved with banner carousel
   return (
     <ScrollView
       style={styles.container}
@@ -287,81 +407,111 @@ export function StoreDealsTab({ lat, lng, basketItems, onAddToBasket }: StoreDea
         />
       }
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginBottom: u(6) }}
-        contentContainerStyle={{
-          flexDirection: "row",
-          alignItems: "center",
-          paddingRight: 4,
-        }}
-      >
-        {categoryOptions.map((category) => {
-          const active = category === selectedCategory;
-          return (
-            <TouchableOpacity
-              key={category}
-              style={[styles.filterPill, active && styles.filterPillActive]}
-              onPress={() => setSelectedCategory(category)}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
-                {category}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <View style={styles.filterRowWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{
+            flexDirection: "row",
+            alignItems: "center",
+            paddingRight: u(DEALS_LAYOUT.contentPadX),
+          }}
+        >
+          {categoryOptions.map((category) => {
+            const active = category === selectedCategory;
+            return (
+              <TouchableOpacity
+                key={category}
+                style={[styles.filterPill, active && styles.filterPillActive]}
+                onPress={() => setSelectedCategory(category)}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
+                  {category}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
-      {loading ? (
-        <View style={styles.stateCard}>
-          <View style={styles.stateIcon}>
-            <ActivityIndicator size="large" color="#fe5200" />
+      {sectionDeals[0].length > 0 ? (
+        <View style={styles.dealsSection}>
+          <View style={styles.sectionBlock}>
+            <HomeSectionHeader
+              sx={sx}
+              title="Top "
+              titleBold="Deals"
+              actionLabel="View All"
+              onActionPress={openTopDealsList}
+            />
           </View>
-          <Text style={styles.stateTitle}>Loading deals…</Text>
-          <Text style={styles.stateText}>
-            Hang on — we’re fetching offers near you.
-          </Text>
-        </View>
-      ) : null}
-
-      {!loading && !hasAny ? (
-        <View style={styles.stateCard}>
-          <View style={styles.stateIcon}>
-            <Sparkles size={22} color="#fe5200" strokeWidth={2.2} />
-          </View>
-          <Text style={styles.stateTitle}>No deals yet</Text>
-          <Text style={styles.stateText}>
-            Nothing in range right now. Try again later or widen your search area.
-          </Text>
-        </View>
-      ) : null}
-
-      {!loading && hasAny ? (
-        <>
-          <DealsSectionHeader
-            u={u}
-            sx={sx}
-            title="Top"
-            titleBold="Deals"
-            actionLabel="View All"
-            onActionPress={() => navigation.navigate("top-deals-list")}
-          />
           <ProductCardCarousel
             sx={sx}
             u={u}
-            items={productCards}
-            paddingLeft={0}
-            paddingRight={0}
+            items={sectionDeals[0].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            paddingLeft={DEALS_LAYOUT.contentPadX}
+            paddingRight={DEALS_LAYOUT.contentPadX}
             paddingBottom={35}
             marginBottom={DEALS_LAYOUT.sectionGap}
             onItemPress={handleItemPress}
             onToggleFavorite={handleToggleFavorite}
           />
-        </>
+        </View>
+      ) : null}
+
+      <DealsBannerCarousel u={u} sx={sx} banners={DEALS_BANNERS} padX={DEALS_LAYOUT.contentPadX} />
+
+      {sectionDeals[1].length > 0 ? (
+        <View style={styles.dealsSection}>
+          <View style={styles.sectionBlock}>
+            <HomeSectionHeader
+              sx={sx}
+              title="Top "
+              titleBold="Deals"
+              actionLabel="View All"
+              onActionPress={openTopDealsList}
+            />
+          </View>
+          <ProductCardCarousel
+            sx={sx}
+            u={u}
+            items={sectionDeals[1].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            paddingLeft={DEALS_LAYOUT.contentPadX}
+            paddingRight={DEALS_LAYOUT.contentPadX}
+            paddingBottom={35}
+            marginBottom={DEALS_LAYOUT.sectionGap}
+            onItemPress={handleItemPress}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        </View>
+      ) : null}
+
+      {sectionDeals[2].length > 0 ? (
+        <View style={styles.dealsSection}>
+          <View style={styles.sectionBlock}>
+            <HomeSectionHeader
+              sx={sx}
+              title="Top "
+              titleBold="Deals"
+              actionLabel="View All"
+              onActionPress={openTopDealsList}
+            />
+          </View>
+          <ProductCardCarousel
+            sx={sx}
+            u={u}
+            items={sectionDeals[2].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            paddingLeft={DEALS_LAYOUT.contentPadX}
+            paddingRight={DEALS_LAYOUT.contentPadX}
+            paddingBottom={35}
+            marginBottom={DEALS_LAYOUT.sectionGap}
+            onItemPress={handleItemPress}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        </View>
       ) : null}
     </ScrollView>
   );

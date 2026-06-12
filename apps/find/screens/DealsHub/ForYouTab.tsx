@@ -1,3 +1,10 @@
+/**
+ * For You tab — Fyngo UI rebuild.
+ *
+ * Source of truth for visuals: Fyngo `DealsForYouTabContent` in
+ * `apps/fingo-ui/screens/Deals/DealsMain/index.tsx`.
+ * Source of truth for behavior: existing /deals-hub/personalized endpoint.
+ */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -12,62 +19,45 @@ import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { ProductCardCarousel } from "../../components/product/ProductCardCarousel";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
+import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { dealsHubService } from "../../services";
 
 import { dealCardToProductCardData } from "./dealCardAdapter";
-import { DealsBannerCarousel, DealsSectionHeader } from "./dealsFyngoUi";
+import { DealsBannerCarousel } from "./dealsFyngoUi";
 import { DEALS_BANNERS, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 
 type ForYouTabProps = {
   lat?: number;
   lng?: number;
+  searchQuery?: string;
   onOpenStore: (storeId: string) => void;
 };
 
-type SectionConfig = {
-  key: string;
-  title: string;
-  titleBold: string;
-  actionLabel?: string;
-  items: IDealCard[];
-};
-
-const SCREEN_PAD_X = 16;
-
-function forYouSectionConfig(basedOnPurchases: IDealCard[], favoriteStores: IDealCard[]): SectionConfig[] {
-  const out: SectionConfig[] = [];
-  if (basedOnPurchases.length > 0) {
-    out.push({
-      key: "based",
-      title: "Based on your",
-      titleBold: "purchases",
-      actionLabel: "View All",
-      items: basedOnPurchases,
-    });
-  }
-  if (favoriteStores.length > 0) {
-    out.push({
-      key: "stores",
-      title: "New at your",
-      titleBold: "favorite stores",
-      actionLabel: "View All",
-      items: favoriteStores,
-    });
-  }
-  return out;
+/** Score used to filter the personalized feed by free-text query. */
+function matchesQuery(item: IDealCard, q: string): boolean {
+  if (!q) return true;
+  const needle = q.trim().toLowerCase();
+  if (!needle) return true;
+  return [
+    item.productName,
+    item.brand,
+    item.category,
+    item.storeName,
+    item.dealDescription,
+  ].some((field) => !!field && field.toLowerCase().includes(needle));
 }
 
-export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
+export function ForYouTab({ lat, lng, searchQuery = "", onOpenStore }: ForYouTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [sections, setSections] = useState<SectionConfig[]>([]);
+  const [allDeals, setAllDeals] = useState<IDealCard[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     if (typeof lat !== "number" || typeof lng !== "number") {
-      setSections([]);
+      setAllDeals([]);
       setLoading(false);
       setRefreshing(false);
       return;
@@ -77,10 +67,10 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
       const response = await dealsHubService.getPersonalized({ lat, lng });
       const basedOnPurchases = response.sections?.basedOnPurchases || [];
       const favoriteStores = response.sections?.favoriteStores || [];
-      setSections(forYouSectionConfig(basedOnPurchases, favoriteStores));
+      setAllDeals([...basedOnPurchases, ...favoriteStores]);
     } catch (error) {
       console.warn("[DealsHub] personalized error:", error);
-      setSections([]);
+      setAllDeals([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -96,6 +86,21 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
     setRefreshing(true);
     void load();
   }, [load]);
+
+  const visibleDeals = useMemo(
+    () => allDeals.filter((d) => matchesQuery(d, searchQuery)),
+    [allDeals, searchQuery]
+  );
+
+  const sectionDeals = useMemo(() => {
+    if (visibleDeals.length === 0) return [[], [], []] as IDealCard[][];
+    const chunk = Math.max(1, Math.ceil(visibleDeals.length / 3));
+    return [
+      visibleDeals.slice(0, chunk),
+      visibleDeals.slice(chunk, chunk * 2),
+      visibleDeals.slice(chunk * 2),
+    ];
+  }, [visibleDeals]);
 
   const handleItemPress = useCallback(
     (item: { id: string; storeId?: string }) => {
@@ -113,22 +118,37 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
     });
   }, []);
 
+  const openTopDealsList = useCallback(() => {
+    if (navigation.getParent) {
+      navigation.getParent()?.navigate("top-deals-list");
+    } else {
+      navigation.navigate("top-deals-list");
+    }
+  }, [navigation]);
+
   const styles = useMemo(
     () =>
       StyleSheet.create({
         container: { flex: 1, backgroundColor: "transparent" },
         content: { paddingBottom: u(160), paddingTop: u(4) },
+        sectionBlock: {
+          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
+          marginBottom: u(6),
+        },
+        dealsSection: {
+          marginBottom: u(DEALS_LAYOUT.sectionGap),
+        },
         loadingWrap: {
           flex: 1,
           minHeight: u(360),
           alignItems: "center",
           justifyContent: "center",
-          paddingHorizontal: u(SCREEN_PAD_X),
+          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
         },
         emptyWrap: {
-          paddingHorizontal: u(SCREEN_PAD_X),
-          paddingVertical: u(40),
-          minHeight: u(360),
+          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
+          paddingVertical: u(60),
+          minHeight: u(350),
           alignItems: "center",
           justifyContent: "center",
         },
@@ -151,8 +171,8 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
     );
   }
 
-  // Empty state (no sections at all)
-  if (sections.length === 0) {
+  // No data ever loaded
+  if (allDeals.length === 0) {
     return (
       <ScrollView
         style={styles.container}
@@ -171,14 +191,41 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
           <FyngoEmptyState
             u={u}
             title="Recommendations improve as you shop"
-            description='Scan receipt to unlock personalized picks'
+            description="Scan receipt to unlock personalized picks"
           />
         </View>
       </ScrollView>
     );
   }
 
-  // Normal state — render section(s) with banners in between
+  // Search yielded no matches
+  if (searchQuery && visibleDeals.length === 0) {
+    return (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            colors={["#fe5200"]}
+            tintColor="#fe5200"
+          />
+        }
+      >
+        <View style={styles.emptyWrap}>
+          <FyngoEmptyState
+            u={u}
+            title="No deals yet"
+            query={searchQuery}
+          />
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // Normal state — 3 sections (split for-yous) interleaved with banner carousel
   return (
     <ScrollView
       style={styles.container}
@@ -193,46 +240,97 @@ export function ForYouTab({ lat, lng, onOpenStore }: ForYouTabProps) {
         />
       }
     >
-      {sections.map((section, sectionIndex) => {
-        const productCards = section.items.map((item) =>
-          dealCardToProductCardData(
-            item,
-            favorites.has(`${String(item.storeId)}:${String(item.productId)}`),
-          ),
-        );
-
-        return (
-          <View
-            key={section.key}
-            style={{
-              paddingHorizontal: u(SCREEN_PAD_X),
-              marginBottom: u(DEALS_LAYOUT.sectionGap),
-            }}
-          >
-            <DealsSectionHeader
+      {sectionDeals[0].length > 0 ? (
+        <View style={styles.dealsSection}>
+          <View style={styles.sectionBlock}>
+            <HomeSectionHeader
               sx={sx}
-              u={u}
-              title={section.title}
-              titleBold={section.titleBold}
-              actionLabel={section.actionLabel}
-              onActionPress={() => navigation.navigate("top-deals-list")}
-            />
-            <ProductCardCarousel
-              sx={sx}
-              u={u}
-              items={productCards}
-              paddingLeft={0}
-              paddingRight={0}
-              paddingBottom={0}
-              marginBottom={0}
-              onItemPress={handleItemPress}
-              onToggleFavorite={handleToggleFavorite}
+              title="Top "
+              titleBold="Deals"
+              actionLabel="View All"
+              onActionPress={openTopDealsList}
             />
           </View>
-        );
-      })}
+          <ProductCardCarousel
+            sx={sx}
+            u={u}
+            items={sectionDeals[0].map((item) =>
+              dealCardToProductCardData(
+                item,
+                favorites.has(`${String(item.storeId)}:${String(item.productId)}`),
+              ),
+            )}
+            paddingLeft={DEALS_LAYOUT.contentPadX}
+            paddingRight={DEALS_LAYOUT.contentPadX}
+            paddingBottom={35}
+            marginBottom={DEALS_LAYOUT.sectionGap}
+            onItemPress={handleItemPress}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        </View>
+      ) : null}
 
-      <DealsBannerCarousel u={u} sx={sx} banners={DEALS_BANNERS} padX={SCREEN_PAD_X} />
+      <DealsBannerCarousel u={u} sx={sx} banners={DEALS_BANNERS} padX={DEALS_LAYOUT.contentPadX} />
+
+      {sectionDeals[1].length > 0 ? (
+        <View style={styles.dealsSection}>
+          <View style={styles.sectionBlock}>
+            <HomeSectionHeader
+              sx={sx}
+              title="Top "
+              titleBold="Deals"
+              actionLabel="View All"
+              onActionPress={openTopDealsList}
+            />
+          </View>
+          <ProductCardCarousel
+            sx={sx}
+            u={u}
+            items={sectionDeals[1].map((item) =>
+              dealCardToProductCardData(
+                item,
+                favorites.has(`${String(item.storeId)}:${String(item.productId)}`),
+              ),
+            )}
+            paddingLeft={DEALS_LAYOUT.contentPadX}
+            paddingRight={DEALS_LAYOUT.contentPadX}
+            paddingBottom={35}
+            marginBottom={DEALS_LAYOUT.sectionGap}
+            onItemPress={handleItemPress}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        </View>
+      ) : null}
+
+      {sectionDeals[2].length > 0 ? (
+        <View style={styles.dealsSection}>
+          <View style={styles.sectionBlock}>
+            <HomeSectionHeader
+              sx={sx}
+              title="Top "
+              titleBold="Deals"
+              actionLabel="View All"
+              onActionPress={openTopDealsList}
+            />
+          </View>
+          <ProductCardCarousel
+            sx={sx}
+            u={u}
+            items={sectionDeals[2].map((item) =>
+              dealCardToProductCardData(
+                item,
+                favorites.has(`${String(item.storeId)}:${String(item.productId)}`),
+              ),
+            )}
+            paddingLeft={DEALS_LAYOUT.contentPadX}
+            paddingRight={DEALS_LAYOUT.contentPadX}
+            paddingBottom={35}
+            marginBottom={DEALS_LAYOUT.sectionGap}
+            onItemPress={handleItemPress}
+            onToggleFavorite={handleToggleFavorite}
+          />
+        </View>
+      ) : null}
     </ScrollView>
   );
 }

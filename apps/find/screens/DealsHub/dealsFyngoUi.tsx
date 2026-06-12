@@ -203,6 +203,7 @@ export function DealsBannerCarousel({
 
 /** Section header — matches Fyngo `HomeSectionHeader` exactly. */
 export function DealsSectionHeader({
+  u,
   sx,
   title,
   titleBold,

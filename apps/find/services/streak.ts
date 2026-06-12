@@ -63,6 +63,16 @@ export interface ScanReceiptResponse {
   message: string;
   rejectionReason?: string;
   status?: StreakStatusResponse;
+  /**
+   * Server-extracted receipt data (only present on success). Used by the
+   * client to confirm to the user which receipt was actually read.
+   */
+  extractedData?: {
+    storeName?: string | null;
+    receiptDate?: string | null;
+    itemsCount?: number;
+    totalAmount?: number | null;
+  };
 }
 
 export class StreakService {

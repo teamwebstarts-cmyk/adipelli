@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   gridBasketBtnOn: {
-    backgroundColor: "#BBF7D0",
+    backgroundColor: "#ffe5d9",
   },
   card: {
     flexDirection: "row",
@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: "#fff5ee",
     borderWidth: 1,
-    borderColor: "#BBF7D0",
+    borderColor: "#ffe6d5",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -540,7 +540,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   basketMiniOn: {
-    backgroundColor: "#BBF7D0",
+    backgroundColor: "#ffe5d9",
   },
   right: {
     width: "38%",

@@ -307,6 +307,12 @@ export async function getMockScanResponse(
       streakCompleted: true,
       dayNumber: 7,
       message: 'You completed a 7-day streak!',
+      extractedData: {
+        storeName: 'Brew & Beans',
+        receiptDate: '2026-06-12',
+        itemsCount: 3,
+        totalAmount: 8.5,
+      },
     };
   }
 
@@ -316,6 +322,12 @@ export async function getMockScanResponse(
       streakCompleted: false,
       dayNumber: 4,
       message: 'Receipt counted! 4 scans left to your reward.',
+      extractedData: {
+        storeName: 'Brew & Beans',
+        receiptDate: '2026-06-12',
+        itemsCount: 2,
+        totalAmount: 6.25,
+      },
     };
   }
 

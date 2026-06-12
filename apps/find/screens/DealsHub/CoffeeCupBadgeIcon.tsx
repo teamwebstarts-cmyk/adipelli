@@ -8,7 +8,7 @@ type CoffeeCupBadgeIconProps = {
 
 export function CoffeeCupBadgeIcon({
   size = 34,
-  color = "#166534",
+  color = "#fe5200",
 }: CoffeeCupBadgeIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 48 48" fill="none">

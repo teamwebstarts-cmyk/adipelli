@@ -90,7 +90,7 @@ export function ShopsDealsImageRail({ items, onOpenStore }: ShopsDealsImageRailP
             <Image source={{ uri }} style={styles.image} resizeMode="cover" />
           ) : (
             <View style={styles.placeholder}>
-              <Coffee size={36} color="#166534" strokeWidth={2} />
+              <Coffee size={36} color="#fe5200" strokeWidth={2} />
             </View>
           )}
         </TouchableOpacity>
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   dotsRow: {
     flexDirection: "row",

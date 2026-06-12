@@ -145,7 +145,7 @@ export function DealCard({
               <Image source={{ uri: imageUrl }} style={styles.image} />
             ) : (
               <View style={styles.imageFallback}>
-                <Sparkles size={18} color="#166534" strokeWidth={2.2} />
+                <Sparkles size={18} color="#fe5200" strokeWidth={2.2} />
               </View>
             )}
           </View>
@@ -179,7 +179,7 @@ export function DealCard({
                 </View>
               ) : (
                 <View style={[styles.chip, styles.chipCompact, styles.couponBadge]}>
-                  <Tag size={11} color="#166534" strokeWidth={2.2} />
+                  <Tag size={11} color="#fe5200" strokeWidth={2.2} />
                   <Text style={[styles.chipText, styles.chipTextCompact, styles.couponBadgeText]}>
                     {offerLabel(item)}
                   </Text>
@@ -187,7 +187,7 @@ export function DealCard({
               )}
               {cashback && !storeDealsMode ? (
                 <View style={[styles.chip, styles.chipCompact, styles.cashbackChip]}>
-                  <Sparkles size={11} color="#166534" strokeWidth={2.2} />
+                  <Sparkles size={11} color="#fe5200" strokeWidth={2.2} />
                   <Text style={[styles.chipText, styles.chipTextCompact, styles.cashbackChipText]}>{cashback}</Text>
                 </View>
               ) : null}
@@ -226,7 +226,7 @@ export function DealCard({
                   activeOpacity={0.9}
                   onPress={() => onAddToBasket?.(item)}
                 >
-                  <ShoppingBasket size={15} color={inBasket ? "#166534" : "#FFFFFF"} strokeWidth={2.2} />
+                  <ShoppingBasket size={15} color={inBasket ? "#fe5200" : "#FFFFFF"} strokeWidth={2.2} />
                   <Text
                     style={[
                       styles.basketButtonText,
@@ -269,7 +269,7 @@ export function DealCard({
             <Image source={{ uri: imageUrl }} style={styles.image} />
           ) : (
             <View style={styles.imageFallback}>
-              <Sparkles size={20} color="#166534" strokeWidth={2.2} />
+              <Sparkles size={20} color="#fe5200" strokeWidth={2.2} />
             </View>
           )}
         </View>
@@ -286,7 +286,7 @@ export function DealCard({
             ) : null}
             {cashback ? (
               <View style={[styles.chip, compact && styles.chipCompact, styles.cashbackChip]}>
-                <Sparkles size={12} color="#166534" strokeWidth={2.2} />
+                <Sparkles size={12} color="#fe5200" strokeWidth={2.2} />
                 <Text style={[styles.chipText, compact && styles.chipTextCompact, styles.cashbackChipText]}>
                   {cashback}
                 </Text>
@@ -314,7 +314,7 @@ export function DealCard({
 
       <View style={[styles.storeRow, compact && styles.storeRowCompact, forYouCompact && styles.storeRowForYou]}>
         <View style={styles.storeMetaWrap}>
-          <Store size={14} color="#166534" strokeWidth={2.3} />
+          <Store size={14} color="#fe5200" strokeWidth={2.3} />
           <Text style={styles.storeName} numberOfLines={1}>
             {item.storeName}
           </Text>
@@ -368,7 +368,7 @@ export function DealCard({
       ) : (
         <View style={[styles.priceRow, compact && styles.priceRowCompact]}>
           <View style={[styles.savingsBadge, compact && styles.chipCompact, styles.couponBadge]}>
-            <Tag size={12} color="#166534" strokeWidth={2.2} />
+            <Tag size={12} color="#fe5200" strokeWidth={2.2} />
             <Text style={[styles.savingsBadgeText, compact && styles.chipTextCompact, styles.couponBadgeText]}>
               {offerLabel(item)}
             </Text>
@@ -398,7 +398,7 @@ export function DealCard({
             activeOpacity={0.9}
             onPress={() => onAddToBasket?.(item)}
           >
-            <ShoppingBasket size={16} color={inBasket ? "#166534" : "#FFFFFF"} strokeWidth={2.2} />
+            <ShoppingBasket size={16} color={inBasket ? "#fe5200" : "#FFFFFF"} strokeWidth={2.2} />
             <Text
               style={[
                 styles.basketButtonText,
@@ -426,7 +426,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(20, 83, 45, 0.08)",
     ...Platform.select({
       ios: {
-        shadowColor: "#14532D",
+        shadowColor: "#e04900",
         shadowOffset: { width: 0, height: 6 },
         shadowOpacity: 0.08,
         shadowRadius: 16,
@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   headerContent: {
     flex: 1,
@@ -540,10 +540,10 @@ const styles = StyleSheet.create({
     color: "#BE185D",
   },
   cashbackChip: {
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   cashbackChipText: {
-    color: "#166534",
+    color: "#fe5200",
   },
   chipText: {
     fontSize: 11,
@@ -597,7 +597,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   storeName: {
-    color: "#166534",
+    color: "#fe5200",
     fontWeight: "700",
     fontSize: 13,
     flexShrink: 1,
@@ -644,7 +644,7 @@ const styles = StyleSheet.create({
     textDecorationLine: "line-through",
   },
   dealPrice: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 24,
     fontWeight: "900",
     letterSpacing: -0.4,
@@ -670,10 +670,10 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   couponBadge: {
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   couponBadgeText: {
-    color: "#166534",
+    color: "#fe5200",
   },
   footerRow: {
     marginTop: 16,
@@ -696,7 +696,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   viewButtonText: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 13,
     fontWeight: "800",
   },
@@ -707,7 +707,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#166534",
+    backgroundColor: "#fe5200",
     borderRadius: 14,
     paddingHorizontal: 14,
     paddingVertical: 10,
@@ -718,7 +718,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   basketButtonActive: {
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   basketButtonText: {
     color: "#FFFFFF",
@@ -729,7 +729,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   basketButtonTextActive: {
-    color: "#166534",
+    color: "#fe5200",
   },
   offerCompactContent: {
     flex: 1,
@@ -758,7 +758,7 @@ const styles = StyleSheet.create({
   },
   offerCompactTitle: {
     marginTop: 4,
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 13,
     fontWeight: "800",
   },
@@ -818,7 +818,7 @@ const styles = StyleSheet.create({
     gap: 12,
     ...Platform.select({
       ios: {
-        shadowColor: "#14532D",
+        shadowColor: "#e04900",
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.06,
         shadowRadius: 12,
@@ -859,10 +859,10 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: "#166534",
+    backgroundColor: "#fe5200",
   },
   streakMiniLabel: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 12,
     fontWeight: "700",
   },

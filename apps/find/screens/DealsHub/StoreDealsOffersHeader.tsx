@@ -27,7 +27,7 @@ export function StoreDealsOffersHeader() {
         <Circle cx={102} cy={48} r={18} fill="rgba(255,255,255,0.95)" />
         <Path
           d="M94 48h16M102 40v16"
-          stroke="#14532D"
+          stroke="#e04900"
           strokeWidth={3}
           strokeLinecap="round"
         />
@@ -39,7 +39,7 @@ export function StoreDealsOffersHeader() {
   return (
     <View style={[styles.wrap, { width }]}>
       <LinearGradient
-        colors={["#15803D", "#166534", "#14532D"]}
+        colors={["#fe5200", "#fe5200", "#e04900"]}
         locations={[0, 0.45, 1]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.4, y: 1 }}

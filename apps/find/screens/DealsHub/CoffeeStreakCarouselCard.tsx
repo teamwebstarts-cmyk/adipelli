@@ -49,7 +49,7 @@ export function CoffeeStreakCarouselCard({ item, cardWidth, onPress }: CoffeeStr
         <View style={styles.heroWash} />
         <View style={styles.heroIconLayer} pointerEvents="none">
           <View style={styles.iconBubble}>
-            <CoffeeCupBadgeIcon size={34} color="#166534" />
+            <CoffeeCupBadgeIcon size={34} color="#fe5200" />
           </View>
         </View>
       </View>
@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
   },
   heroFallback: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   androidBlurStandIn: {
     backgroundColor: "rgba(248, 250, 252, 0.62)",

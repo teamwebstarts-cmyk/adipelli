@@ -248,7 +248,7 @@ export function StoreDealCarouselCard({
 
         <View style={styles.bottomRow}>
           <View style={styles.arrowCircle}>
-            <ChevronRight size={18} color="#166534" strokeWidth={2.6} />
+            <ChevronRight size={18} color="#fe5200" strokeWidth={2.6} />
           </View>
           {canAddToBasket && onAddToBasket && !hideBasket ? (
             <TouchableOpacity
@@ -259,7 +259,7 @@ export function StoreDealCarouselCard({
               accessibilityRole="button"
               accessibilityLabel={inBasket ? "In basket" : "Add to basket"}
             >
-              <ShoppingBasket size={16} color={inBasket ? "#166534" : "#FFFFFF"} strokeWidth={2.2} />
+              <ShoppingBasket size={16} color={inBasket ? "#fe5200" : "#FFFFFF"} strokeWidth={2.2} />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -271,7 +271,7 @@ export function StoreDealCarouselCard({
             <Image source={{ uri: imageUrl }} style={styles.heroImg} />
           ) : (
             <View style={styles.imageFallback}>
-              <Sparkles size={28} color="#166534" strokeWidth={2} />
+              <Sparkles size={28} color="#fe5200" strokeWidth={2} />
             </View>
           )}
           {badge && !hideOfferBadge ? (
@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   gridBadgePill: {
     position: "absolute",
@@ -389,7 +389,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   gridHeadline: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 17,
     fontWeight: "800",
     letterSpacing: -0.35,
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   gridDealPrice: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 16,
     fontWeight: "900",
     letterSpacing: -0.5,
@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
     borderColor: "rgba(20, 83, 45, 0.08)",
     ...Platform.select({
       ios: {
-        shadowColor: "#14532D",
+        shadowColor: "#e04900",
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.04,
         shadowRadius: 8,
@@ -493,12 +493,12 @@ const styles = StyleSheet.create({
     height: "100%",
   },
   logoLetter: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 12,
     fontWeight: "800",
   },
   headline: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 22,
     fontWeight: "900",
     letterSpacing: -0.5,
@@ -525,7 +525,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
     borderWidth: 1,
     borderColor: "#BBF7D0",
     alignItems: "center",
@@ -535,7 +535,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "#166534",
+    backgroundColor: "#fe5200",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -567,7 +567,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     minHeight: 140,
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   badgeBase: {
     position: "absolute",

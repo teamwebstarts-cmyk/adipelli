@@ -201,9 +201,9 @@ export function DealsBannerCarousel({
   );
 }
 
-/** Section header matching `HomeSectionHeader` visual rhythm (Fyngo). */
+/** Section header — matches Fyngo `HomeSectionHeader` exactly. */
 export function DealsSectionHeader({
-  u,
+  sx,
   title,
   titleBold,
   actionLabel,
@@ -228,15 +228,18 @@ export function DealsSectionHeader({
     >
       <Text
         style={{
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(18),
-          lineHeight: u(22),
-          color: '#101010',
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: sx * 20,
+          lineHeight: sx * 35,
+          color: '#070606',
+          textTransform: 'capitalize',
         }}
         accessibilityRole="header"
       >
         {title}
-        {titleBold ? <Text style={{ fontFamily: FIGMA_FONT.semibold, fontWeight: '700' }}>{` ${titleBold}`}</Text> : null}
+        {titleBold ? (
+          <Text style={{ fontFamily: FIGMA_FONT.semibold }}>{titleBold}</Text>
+        ) : null}
       </Text>
 
       {actionLabel ? (
@@ -249,8 +252,10 @@ export function DealsSectionHeader({
           <Text
             style={{
               fontFamily: FIGMA_FONT.medium,
-              fontSize: u(13),
+              fontSize: sx * 14,
+              lineHeight: sx * 33,
               color: '#fe5200',
+              textTransform: 'capitalize',
             }}
           >
             {actionLabel}

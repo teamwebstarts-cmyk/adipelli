@@ -46,7 +46,7 @@ export function DealDetailModal({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safe}>
-        <LinearGradient colors={["#064E3B", "#166534", "#22C55E"]} style={styles.header}>
+        <LinearGradient colors={["#fe5200", "#fe5200", "#ff7a33"]} style={styles.header}>
           <Pressable style={styles.closeButton} onPress={onClose}>
             <X size={20} color="#FFFFFF" strokeWidth={2.4} />
           </Pressable>
@@ -56,7 +56,7 @@ export function DealDetailModal({
               <Image source={{ uri: imageUrl }} style={styles.heroImage} />
             ) : (
               <View style={styles.heroFallback}>
-                <Sparkles size={28} color="#166534" strokeWidth={2.4} />
+                <Sparkles size={28} color="#fe5200" strokeWidth={2.4} />
               </View>
             )}
           </View>
@@ -72,7 +72,7 @@ export function DealDetailModal({
             ) : null}
             {item.cashbackRate ? (
               <View style={[styles.chip, styles.cashbackChip]}>
-                <Tag size={12} color="#166534" strokeWidth={2.2} />
+                <Tag size={12} color="#fe5200" strokeWidth={2.2} />
                 <Text style={[styles.chipText, styles.cashbackChipText]}>
                   +{Math.round(item.cashbackRate * 1000) / 10}% {item.cashbackTier} cashback
                 </Text>
@@ -85,7 +85,7 @@ export function DealDetailModal({
 
           <View style={styles.storeBlock}>
             <View style={styles.storeMetaRow}>
-              <Store size={16} color="#166534" strokeWidth={2.2} />
+              <Store size={16} color="#fe5200" strokeWidth={2.2} />
               <Text style={styles.storeName}>{item.storeName}</Text>
             </View>
             {item.storeDistanceText ? (
@@ -162,7 +162,7 @@ export function DealDetailModal({
               activeOpacity={0.92}
               onPress={() => onAddToBasket?.(item)}
             >
-              <ShoppingBasket size={18} color={inBasket ? "#166534" : "#FFFFFF"} strokeWidth={2.2} />
+              <ShoppingBasket size={18} color={inBasket ? "#fe5200" : "#FFFFFF"} strokeWidth={2.2} />
               <Text style={[styles.secondaryButtonText, inBasket && styles.secondaryButtonTextActive]}>
                 {inBasket ? "Added" : "Add to basket"}
               </Text>
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   body: {
     padding: 20,
@@ -249,10 +249,10 @@ const styles = StyleSheet.create({
     color: "#BE185D",
   },
   cashbackChip: {
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   cashbackChipText: {
-    color: "#166534",
+    color: "#fe5200",
   },
   title: {
     fontSize: 28,
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   },
   storeName: {
     fontSize: 16,
-    color: "#166534",
+    color: "#fe5200",
     fontWeight: "800",
   },
   storeDistance: {
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   dealPrice: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 30,
     fontWeight: "900",
     letterSpacing: -0.8,
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
   },
   couponSubtitle: {
     marginTop: 6,
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 24,
     fontWeight: "900",
   },
@@ -341,10 +341,10 @@ const styles = StyleSheet.create({
     marginTop: 16,
     padding: 16,
     borderRadius: 20,
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   reasonLabel: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 12,
     fontWeight: "800",
     textTransform: "uppercase",
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   reasonText: {
-    color: "#14532D",
+    color: "#e04900",
     fontSize: 15,
     fontWeight: "700",
     lineHeight: 21,
@@ -393,7 +393,7 @@ const styles = StyleSheet.create({
   },
   primaryButton: {
     flex: 1,
-    backgroundColor: "#166534",
+    backgroundColor: "#fe5200",
     borderRadius: 16,
     paddingVertical: 15,
     alignItems: "center",
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   secondaryButtonActive: {
-    backgroundColor: "#DCFCE7",
+    backgroundColor: "#fff5ee",
   },
   secondaryButtonText: {
     color: "#FFFFFF",
@@ -423,6 +423,6 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   secondaryButtonTextActive: {
-    color: "#166534",
+    color: "#fe5200",
   },
 });

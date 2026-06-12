@@ -2,16 +2,16 @@
  * Deals Hub — premium surface system (Find green + warm neutrals + retail accent).
  */
 export const DH = {
-  primary: "#166534",
-  primaryDark: "#14532D",
+  primary: "#fe5200",
+  primaryDark: "#e04900",
   primaryDeepest: "#052e1a",
-  primaryLight: "#15803d",
+  primaryLight: "#fe5200",
   accent: "#ea580c",
   accentSoft: "rgba(234, 88, 12, 0.14)",
   surface: "#FAFAF9",
   surface2: "#F5F5F4",
   surfaceCard: "#FFFFFF",
-  surfaceMint: "#F0FDF4",
+  surfaceMint: "#fff5ee",
   border: "#E7E5E4",
   borderHair: "rgba(12, 10, 9, 0.06)",
   borderLight: "rgba(12, 10, 9, 0.08)",

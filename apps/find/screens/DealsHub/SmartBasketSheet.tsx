@@ -631,7 +631,7 @@ export function SmartBasketSheet({
 
           <View style={styles.headBar}>
             <View style={styles.headIconCircle}>
-              <ScanSearch size={22} color="#166534" strokeWidth={2.1} />
+              <ScanSearch size={22} color="#fe5200" strokeWidth={2.1} />
             </View>
             <View style={styles.headTextBlock}>
               <Text style={styles.headTitle} numberOfLines={1}>
@@ -721,7 +721,7 @@ export function SmartBasketSheet({
               <Animated.View style={[styles.suggestBox, suggestionsAnimatedStyle]}>
                 {typeaheadLoading && (
                   <View style={styles.loadingState}>
-                    <ActivityIndicator size="small" color="#166534" />
+                    <ActivityIndicator size="small" color="#fe5200" />
                     <View style={styles.loadingTextWrap}>
                       <Text style={styles.loadingText}>Searching products...</Text>
                       <Text style={styles.loadingSubText} numberOfLines={1}>
@@ -748,19 +748,19 @@ export function SmartBasketSheet({
                             />
                         ) : (
                             <View style={[styles.productImageSmall, {
-                                backgroundColor: '#dcfce7',
+                                backgroundColor: '#fff5ee',
                                 justifyContent: 'center',
                                 alignItems: 'center',
                                 borderWidth: 0
                             }]}>
-                                <Package size={20} color="#166534" />
+                                <Package size={20} color="#fe5200" />
                             </View>
                         )}
                         <View style={styles.dropdownRowContent}>
                             <Text style={styles.dropdownRowTitle}>{item.productName}</Text>
                             <View style={styles.dropdownRowMeta}>
-                                <View style={[styles.metaBadge, { backgroundColor: '#dcfce7' }]}>
-                                    <Text style={[styles.metaText, { color: '#166534' }]}>
+                                <View style={[styles.metaBadge, { backgroundColor: '#fff5ee' }]}>
+                                    <Text style={[styles.metaText, { color: '#fe5200' }]}>
                                         {item.category || 'Product'}
                                     </Text>
                                 </View>
@@ -787,7 +787,7 @@ export function SmartBasketSheet({
             {compareOutcome?.kind === "single" ? (
               <Animated.View style={[styles.singleStoreCard, statusAnimatedStyle]}>
                 <View style={styles.singleStoreIconWrap}>
-                  <MapPin size={20} color="#166534" strokeWidth={2.1} />
+                  <MapPin size={20} color="#fe5200" strokeWidth={2.1} />
                 </View>
                 <View style={styles.singleStoreTextCol}>
                   <Text style={styles.singleStoreProduct} numberOfLines={2}>
@@ -832,7 +832,7 @@ export function SmartBasketSheet({
             {/* ── Compare progress state ───────────────────────────────────── */}
             {compareLoading ? (
               <Animated.View style={[styles.loadingCard, statusAnimatedStyle]}>
-                <ActivityIndicator size="small" color="#166534" />
+                <ActivityIndicator size="small" color="#fe5200" />
                 <View style={styles.loadingTextWrap}>
                   <Text style={styles.loadingCardText}>Comparing nearby prices...</Text>
                   <Text style={styles.loadingSubText} numberOfLines={1}>
@@ -846,7 +846,7 @@ export function SmartBasketSheet({
             {!loading && compareOutcome == null && filteredComparisonItems.length === 0 && comparisonItems.length === 0 && suggestions.length === 0 && searchQuery.trim() === "" ? (
               <View style={styles.emptyCard}>
                 <LinearGradient colors={["#ECFDF5", "#D1FAE5"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.emptyIconRing}>
-                  <Sparkles size={26} color="#166534" strokeWidth={2} />
+                  <Sparkles size={26} color="#fe5200" strokeWidth={2} />
                 </LinearGradient>
                 <Text style={styles.emptyTitle}>Search a product</Text>
                 <Text style={styles.emptyText}>Type a product name above and tap to compare prices across nearby stores.</Text>
@@ -930,7 +930,7 @@ export function SmartBasketSheet({
                   <View style={styles.productStationFooter}>
                     <View style={styles.priceStockSection}>
                       <LinearGradient
-                        colors={["#166534", "#14532D"]}
+                        colors={["#fe5200", "#e04900"]}
                         start={{ x: 0, y: 0.5 }}
                         end={{ x: 1, y: 0.5 }}
                         style={styles.bestPricePill}
@@ -1011,7 +1011,7 @@ const styles = StyleSheet.create({
     width: "100%",
     flexDirection: "column",
     overflow: "hidden",
-    shadowColor: "#064E3B",
+    shadowColor: "#fe5200",
     shadowOffset: { width: 0, height: -6 },
     shadowOpacity: 0.14,
     shadowRadius: 20,
@@ -1116,7 +1116,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   searchInputWrapFocused: {
-    borderColor: "#166534",
+    borderColor: "#fe5200",
     borderWidth: 1.5,
   },
   searchInput: {
@@ -1154,8 +1154,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#ECFDF5",
   },
   popularChipActive: {
-    backgroundColor: "#166534",
-    borderColor: "#166534",
+    backgroundColor: "#fe5200",
+    borderColor: "#fe5200",
   },
   popularChipText: {
     color: "#475569",
@@ -1163,7 +1163,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   popularChipTextAccent: {
-    color: "#166534",
+    color: "#fe5200",
   },
   popularChipTextActive: {
     color: "#FFFFFF",
@@ -1197,7 +1197,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   loadingText: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 13,
     fontWeight: "700",
   },
@@ -1277,7 +1277,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   suggestPrice: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 13,
     fontWeight: "800",
   },
@@ -1300,11 +1300,11 @@ const styles = StyleSheet.create({
     maxWidth: 220,
   },
   pickChipSelected: {
-    backgroundColor: "#166534",
-    borderColor: "#166534",
+    backgroundColor: "#fe5200",
+    borderColor: "#fe5200",
   },
   pickChipText: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 12,
     fontWeight: "700",
   },
@@ -1380,7 +1380,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   loadingCardText: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 14,
     fontWeight: "700",
   },
@@ -1400,8 +1400,8 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   filterChipActive: {
-    backgroundColor: "#166534",
-    borderColor: "#166534",
+    backgroundColor: "#fe5200",
+    borderColor: "#fe5200",
   },
   filterChipText: {
     color: "#475569",
@@ -1527,7 +1527,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 10,
-    backgroundColor: "#166534",
+    backgroundColor: "#fe5200",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -1569,7 +1569,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   offerPriceBest: {
-    color: "#166534",
+    color: "#fe5200",
   },
 
   // ── Single-store availability card ───────────────────────────────────
@@ -1618,11 +1618,11 @@ const styles = StyleSheet.create({
     fontWeight: "500",
   },
   singleStoreName: {
-    color: "#166534",
+    color: "#fe5200",
     fontWeight: "700",
   },
   singleStorePrice: {
-    color: "#166534",
+    color: "#fe5200",
     fontSize: 15,
     fontWeight: "900",
     letterSpacing: -0.3,
@@ -1643,7 +1643,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "#166534",
+    backgroundColor: "#fe5200",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,

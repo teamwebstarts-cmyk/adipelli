@@ -34,6 +34,12 @@ import {
 } from "lucide-react-native";
 
 import { streakService } from "../../services";
+import {
+  getFriendlyScanError,
+  getScanErrorAccent,
+  shouldPrimaryCTARetry,
+  type ScanErrorType,
+} from "./scanReceiptErrors";
 
 const { width: SW, height: SH } = Dimensions.get("window");
 
@@ -60,87 +66,20 @@ type ProcessingPhase =
   | "reading"
   | "finalising";
 
-/* ─── Error resolver ─── */
+/* ─── Error resolver (delegates to shared utility) ─── */
+// Re-exported for any external imports; the implementation lives in
+// `scanReceiptErrors.ts` so it can be unit-tested in isolation.
 function getFriendlyError(
   rejectionReason?: string,
   fallbackMessage?: string
 ): Omit<ScanResultState, "kind"> {
-  switch (rejectionReason) {
-    case "STORE_MISMATCH":
-      return {
-        errorType: "store",
-        title: "Wrong Store",
-        message: fallbackMessage || "This receipt is from a different store.",
-        helperText:
-          "Make sure you're scanning a receipt from the store you selected.",
-      };
-    case "DATE_MISMATCH":
-      return {
-        errorType: "date",
-        title: "Wrong Date",
-        message: fallbackMessage || "This receipt is from a different day.",
-        helperText: "Only today's receipts count toward your streak.",
-      };
-    case "DATE_NOT_FOUND":
-      return {
-        errorType: "date",
-        title: "Date Not Found",
-        message: "We couldn't read the date on this receipt.",
-        helperText:
-          "Ensure the full receipt — including the printed date — is visible.",
-      };
-    case "COFFEE_NOT_FOUND":
-      return {
-        errorType: "coffee",
-        title: "No Coffee Found",
-        message: "We couldn't find a coffee or tea item on this receipt.",
-        helperText: "Make sure your coffee purchase is clearly visible.",
-      };
-    case "ALREADY_SCANNED_TODAY":
-      return {
-        errorType: "duplicate",
-        title: "Already Scanned",
-        message: "You've already scanned a receipt for this store today.",
-        helperText: "Come back tomorrow to continue your streak.",
-      };
-    case "DUPLICATE_RECEIPT":
-      return {
-        errorType: "duplicate",
-        title: "Receipt Already Used",
-        message: "This receipt has already been used for Coffee Streak.",
-        helperText: "Each receipt can only be used once.",
-      };
-    case "STORE_NOT_PARTNER":
-      return {
-        errorType: "store",
-        title: "Not a Partner Store",
-        message: "This store isn't part of the Coffee Streak program.",
-        helperText: "Look for stores with the Coffee Streak badge in the app.",
-      };
-    case "LOW_IMAGE_QUALITY":
-      return {
-        errorType: "image",
-        title: "Image Too Blurry",
-        message: "We couldn't read the receipt clearly.",
-        helperText:
-          "Try in better lighting and hold your phone steady.",
-      };
-    case "AI_FAILED":
-      return {
-        errorType: "image",
-        title: "Receipt Unreadable",
-        message: "We couldn't process this receipt image.",
-        helperText:
-          "Make sure the full receipt is flat, well-lit, and in frame.",
-      };
-    default:
-      return {
-        errorType: "generic",
-        title: "Scan Failed",
-        message: fallbackMessage || "Something went wrong. Please try again.",
-        helperText: "A clearer photo usually does the trick.",
-      };
-  }
+  const e = getFriendlyScanError(rejectionReason, fallbackMessage);
+  return {
+    errorType: e.errorType,
+    title: e.title,
+    message: e.message,
+    helperText: e.helperText,
+  };
 }
 
 function getTimezone() {
@@ -152,17 +91,10 @@ function getTimezone() {
 }
 
 /* ─── Error accent colour map ─── */
-const ERROR_ACCENTS: Record<string, { bg: string; border: string; icon: string; label: string }> = {
-  store: { bg: "#FFF1F2", border: "#FECDD3", icon: "#E11D48", label: "#BE123C" },
-  date: { bg: "#FFFBEB", border: "#FDE68A", icon: "#D97706", label: "#B45309" },
-  coffee: { bg: "#FFF7ED", border: "#FED7AA", icon: "#EA580C", label: "#C2410C" },
-  image: { bg: "#F5F3FF", border: "#DDD6FE", icon: "#7C3AED", label: "#6D28D9" },
-  duplicate: { bg: "#EFF6FF", border: "#BFDBFE", icon: "#2563EB", label: "#1D4ED8" },
-  generic: { bg: "#F8FAFC", border: "#E2E8F0", icon: "#64748B", label: "#475569" },
-};
-
+// Re-exported for any external imports; the implementation lives in
+// `scanReceiptErrors.ts` so it can be unit-tested in isolation.
 function getErrorAccent(type?: string) {
-  return ERROR_ACCENTS[type || "generic"] || ERROR_ACCENTS.generic;
+  return getScanErrorAccent(type as ScanErrorType);
 }
 
 /* ─── Processing steps config (simplified to 3 steps) ─── */
@@ -678,18 +610,13 @@ function SuccessScreen({
 }
 
 /* ─── Error Helper Functions ─── */
+// Delegates the decision to the shared utility. Backed by
+// `shouldPrimaryCTARetry()` so the retry-vs-back rule is testable in one place.
 function getErrorCTALabel(type?: string): { label: string; icon: string } {
-  switch (type) {
-    case "store":
-    case "date":
-    case "duplicate":
-      return { label: "Back to Streak", icon: "back" };
-    case "coffee":
-    case "image":
-    case "generic":
-    default:
-      return { label: "Retake Photo", icon: "camera" };
-  }
+  const shouldRetry = shouldPrimaryCTARetry((type || "generic") as ScanErrorType);
+  return shouldRetry
+    ? { label: "Retake Photo", icon: "camera" }
+    : { label: "Back to Streak", icon: "back" };
 }
 
 /* ─── Error screen (popup overlay) ─── */

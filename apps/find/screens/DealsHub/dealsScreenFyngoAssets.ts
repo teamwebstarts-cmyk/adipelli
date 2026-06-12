@@ -47,9 +47,9 @@ export const DEALS_ICONS = {
 } as const;
 
 export const DEALS_BANNERS = [
-  require('../../../../assets/images/deals/banner-1.png'),
-  require('../../../../assets/images/deals/banner-2.png'),
-  require('../../../../assets/images/deals/banner-3.png'),
+  require('../../../assets/images/deals/banner-1.png'),
+  require('../../../assets/images/deals/banner-2.png'),
+  require('../../../assets/images/deals/banner-3.png'),
 ] as const;
 
 export const DEALS_COPY = {

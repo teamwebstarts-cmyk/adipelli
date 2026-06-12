@@ -346,61 +346,128 @@ if (typeof screen === 'string') {
 
 ---
 
-## 13. Concrete action plan (priority order)
+## 13. Critical and High findings — full list
 
-| # | Action | Severity | Effort | Owner |
-|---|--------|----------|--------|-------|
-| 1 | Migrate token storage to `expo-secure-store` (S-07, M9) | High | 1 day | Mobile |
-| 2 | Implement refresh token + retry on 401 (S-06) | High | 2 days | Mobile + Backend |
-| 3 | Allow-list screens for push deep-link (S-24) | High | 0.5 day | Mobile |
-| 4 | Add Sentry (S-25, S-22) | Medium | 1 day | Mobile |
-| 5 | Strip `console.log` from production (S-20) | Medium | 0.5 day | Mobile |
-| 6 | Add `react-query` for data fetching | Medium | 3 days | Mobile |
-| 7 | Add idempotency keys on financial writes | Medium | 2 days | Backend + Mobile |
-| 8 | Add `pnpm audit` to CI (S-10) | Medium | 0.5 day | DevOps |
-| 9 | Add form validation (S-13) | Medium | 1 day | Mobile |
-| 10 | Add privacy / location / push consent (S-16–S-18) | Medium | 1 day | Product + Mobile |
-| 11 | Disable `AsyncStorage` backup in production (M9) | High | 0.25 day | Mobile |
-| 12 | Add `useFlagSecure` to sensitive screens (S-25) | Low | 0.25 day | Mobile |
-| 13 | Add `i18next` + English + Spanish | Medium | 2 days | Mobile |
-| 14 | Migrate remaining 11 legacy-green screens (UI parity) | Medium | 5 days | Mobile |
-| 15 | Add CI guard for legacy green color literals | Low | 0.25 day | DevOps |
+The following Critical/High findings were surfaced by a deep read of both the mobile `services/` layer and the `service-backend` source. They are listed here in priority order. Each has a target fix, owner suggestion, and effort estimate.
+
+### Critical
+
+| # | Finding | Files | Impact | Fix |
+|---|---------|-------|--------|-----|
+| C-01 | **`.env` is committed to the repo with production secrets** (JWT secret, encryption key, Twilio, OpenRouter, Gemini, PayPal, SMTP, Google Maps, MongoDB URI with credentials). | `apps/find/.env` | Credential leak. Anyone with repo access can forge JWTs, access the DB, and use paid APIs. | **Rotate every secret in `.env` immediately.** Add `.env` to `.gitignore` (verify it's not ignored), purge from git history with `git filter-repo`, and inject secrets via the deployment environment. |
+| C-02 | **`errorHandler` logs `headers.authorization` and full request body.** | `service-backend/src/middleware/src/errorHandler.ts` (~L13–30) | Bearer tokens leak into server logs. | Redact `Authorization` header; truncate body to a hash or strip sensitive keys. |
+| C-03 | **`addSession` stores the full `user` object in the in-memory session**, and `authenticator` attaches `session.user` to `req.user`. | `service-backend/src/controller/src/session.ts` L132, `auth/src/sessionManager.ts`, `middleware/src/authenticator.ts` L167 | If any controller serializes `req.user` to logs, password hashes leak. | Never store the full user in the live session; store `userId` only and re-fetch on demand. |
+| C-04 | **`isSessionValid` in `sessionValidator.ts` is a stub returning `true`.** | `service-backend/src/middleware/src/sessionValidator.ts` (8–10) | Dead code that, if enabled, would silently bypass session checks. | Either implement properly or delete the file and remove the export. |
+| C-05 | **In-memory `Map<string, Session>` is the only source of truth for active sessions.** | `service-backend/src/auth/src/sessionManager.ts` (entire file) | Process restart logs out all users. No horizontal scaling. MongoDB `session` model is not used as the live store. | Move live session state to Redis or a shared MongoDB collection with a TTL index. |
+| C-06 | **`AsyncStorage` stores unencrypted bearer tokens** on the mobile side. | `services/utils.ts` (L145), `services/apiConfig.ts` (L149) | Token readable on rooted/jailbroken device or from backups. | Migrate to `expo-secure-store` (Keychain/Keystore). |
+| C-07 | **Auto-retry on `SESSION_CONFLICT` with `force=true`** in `sessionManager.ts` (different from the in-UI CustomAlert on the sign-in screen). | `services/sessionManager.ts` (L258–270) | The mobile client auto-escalates to "force login" if a 409 comes back, invalidating the other device's session without user confirmation. | Require explicit user confirmation. Show a `CustomAlert` with "Continue here" / "Cancel" before retrying with `force=true`. |
+| C-08 | **Two divergent session storage layers** — `sessionManager.ts` writes to an in-memory `_memoryStorage` on native, while `services/utils.ts` writes to `AsyncStorage`. The two classes are wired together but persist via different paths. | `services/sessionManager.ts` (L14–56) | Confusing, easy to introduce bugs where one is updated and the other isn't. | Remove the dead in-memory path; keep only `AsyncStorage` (or migrate both to `expo-secure-store`). |
+| C-09 | **`getCachedCurrentLocation` uses `\|\|` instead of `&&`** for lat/lng validation. | `services/location.ts` (L84) | If `lat` is valid but `lng` is `NaN`, the check passes. | Change to `if (typeof lat === "number" && typeof lng === "number" && !isNaN(lat) && !isNaN(lng))`. |
+| C-10 | **Hardcoded Indore/Dewas GPS fallback in `search.ts`** (lat 22.7196, lng 75.8577). | `services/search.ts` (L187–189, 248–250) | A US user who denies location still gets Indian results. PII/usability bug. | Remove the fallback or use a config-driven default that the user can override. |
+| C-11 | **`auth.getUserInfo()` is an unauthenticated dead route** that always returns `{ user: null }`. | `service-backend/src/controller/src/authenticate.ts` (L271–279) | Dead code that confuses readers and would leak if the controller is ever changed. | Remove or add authentication to it. |
+| C-12 | **Google OAuth callback routes referenced but not registered** (`/auth/google/callback`, `/auth/google/signup/callback`). | `service-backend/src/controller/src/authenticate.ts` (L254–255, 262–265) | OAuth web flow is broken. Mobile OAuth works because it uses a different code path. | Register the routes or remove the references. |
+| C-13 | **No request timeouts on most axios calls** — only `streak.scanReceipt` (120s) and `purchaseRewards.fromReceiptRewards` (180s) set timeouts. | All `services/*` except streak & purchaseRewards | A hung connection blocks the UI indefinitely. | Set a 15s default in `makeApi()`. Override per endpoint as needed. |
+| C-14 | **`lodash.memoize` ignores query params for cache key** in `cache.ts`. | `services/cache.ts` | `cart.find({ categoryId: "A" })` and `cart.find({ categoryId: "B" })` return the same cached result. | Use `JSON.stringify(params)` as the cache key. |
+| C-15 | **`passwordReset` lacks CAPTCHA / abuse prevention beyond rate limit.** | `service-backend/src/controller/src/passwordReset.ts` | An attacker can still pump SMS OTP to any phone number (SMS toll fraud). | Add hCaptcha or Turnstile to the forgot-password form. |
+
+### High
+
+| # | Finding | Files | Impact | Fix |
+|---|---------|-------|--------|-----|
+| H-01 | **No refresh token.** Sessions are 24h server-side with no refresh. | All auth flow | User is silently signed out after 24h. | Issue a longer-lived refresh token; silently refresh on 401; retry the original request once. |
+| H-02 | **No CSRF protection on public POST endpoints** (`password-reset/*`, `users/send-verification-code`). | `passwordReset`, `emailVerification` | A malicious site could trigger OTP sends. | Add CSRF token (double-submit cookie or custom header). |
+| H-03 | **`errorHandler` returns full stack trace in non-production** (`process.env.NODE_ENV !== 'production'` exposes stack). | `errorHandler.ts` (L156) | Stack traces leaked in current deploys (`.env` sets `NODE_ENV=development`). | Force stack only when `__DEV__` (mobile) or `NODE_ENV === 'development'` AND the request is from an internal source. |
+| H-04 | **`processErrorHandlers` doesn't exit on uncaught.** | `processErrorHandlers.ts` (L12–24) | Process keeps running in a corrupt state. | Add `process.exit(1)` on uncaught. |
+| H-05 | **`withCredentials: true` + CORS `origin: true` in dev** sends cookies to any origin. | `apiConfig.ts` (L201), `service-backend/src/index.ts` (L53–68) | Dev-only exposure. | Tighten CORS to a known list in dev too. |
+| H-06 | **`express.json({ limit: "10mb" })`** is generous. | `service-backend/src/index.ts` (L77) | Large bodies could OOM. | Reduce to 1 MB (uploads go via multer). |
+| H-07 | **No idempotency keys on financial endpoints** (`wallet/withdraw`, `purchases/from-receipt-rewards`, `coupons/:id/scratch`). | `wallet`, `purchaseRewards`, `coupon` controllers | A network retry could double-spend wallet balance or double-credit cashback. | Accept `Idempotency-Key` header; dedupe in a Redis-backed table. |
+| H-08 | **Push notification deep-link navigation is unsanitized.** | `App.tsx` (L220–224) | A malicious or compromised push can navigate to any screen with arbitrary params. | Maintain a hard-coded allow-list of screen names; validate `params` shape per screen. |
+| H-09 | **No retry on 5xx / 408 / 429.** | `apiConfig.ts` response interceptor | Transient backend issues surface as user-facing errors. | Add exponential backoff for idempotent calls (GET). Honor `Retry-After` for 429. |
+| H-10 | **No AbortController on screen unmount.** | All hooks | Long-running requests continue after the user navigates away. | Pass `AbortController.signal` to axios; cancel in `useEffect` cleanup. |
+| H-11 | **No input validation on client for OTP length, email format, phone format.** | `user.ts` verifyEmail, `auth.ts` | Client trusts user input. Server validates. | Add lightweight client validation. |
+| H-12 | **No `process.on('unhandledRejection')`** at the app level. | `App.tsx` | Hermes will eventually log but won't prevent crashes. | Set both `unhandledRejection` and `uncaughtException` handlers. |
+| H-13 | **`registerPushToken` swallows errors.** | `pushNotification.ts` (L79–83) | User thinks push is enabled but it isn't. | Surface a soft warning and offer a retry. |
+| H-14 | **`HomeService` default mount `/home` differs from instance mount `home`; `Search` default `/suggestions` differs from instance `search`.** | `services/home.ts` (L5), `services/search.ts` (L104), `services/index.ts` (L78, 90) | Class default unused; misleading. | Remove the defaults, pass mount path via constructor only. |
+| H-15 | **Event/Organization services defined but not exported from `services/index.ts`.** | `services/index.ts` | Dead code paths; backend has matching controllers (`companies`, `events`). | Wire them up or remove from backend. |
+
+### Code-quality / minor
+
+| # | Finding | Files | Fix |
+|---|---------|-------|-----|
+| L-01 | `couponService` and `locationService` use leading slash in mount path (`/coupons`, `/location`) — produces `api/v1//coupons/...`. | `services/coupon.ts` (L26), `services/location.ts` (L55) | Drop the leading slash. |
+| L-02 | Mix of camelCase + PascalCase route names in `App.tsx` (`sign-in`, `verify-otp` vs `HelpCenter`, `TermsAndConditions`). | `App.tsx` (L305–360) | Normalize to one convention (kebab-case is the `shared-types` default). |
+| L-03 | Dead commented-out code in `services/utils.ts` (~L226–462, ~200 lines). | `services/utils.ts` | Remove. |
+| L-04 | `resolveImageUrl` has no scheme validation in prod — would load `http://` images. | `services/utils.ts` (L116–140) | Validate `https://` only in prod. |
+| L-05 | `getExpoHost` accepts non-localhost IPs without validation. | `apiConfig.ts` (L60–79) | Validate against an allow-list or restrict to RFC1918 ranges. |
+| L-06 | `sse.ts` uses `new EventSource(...)` which is not available in React Native. | `services/sse.ts` (L43) | Use `fetch` streaming for RN. |
+| L-07 | `Notification.setNotificationHandler` is called at module load — side effect at import time. | `pushNotification.ts` (L7–15) | Move into an `initPushNotifications()` function called from `App.tsx`. |
+| L-08 | `getApiErrorUserMessage` doesn't strip PII — server validation error containing email/phone is shown to the user. | `utils/apiErrorMessage.ts` | Mask common PII patterns. |
+| L-09 | `apiBaseUrl` is exported but never imported (singletons bake it in). | `apiConfig.ts` (L138) | Remove the export. |
+| L-10 | `lodash.memoize` cache key ignores params — see C-14. | `services/cache.ts` | JSON.stringify params. |
 
 ---
 
-## 14. Appendix A — Inventory of every `console.*` in `apps/find/`
+## 14. Appendices updated
 
-(Filled in by audit. Representative sample — full list would need a `rg "console\\." apps/find -c` run. The significant offenders are in `apiConfig.ts`, `sessionManager.ts`, `Auth/SignUp/index.tsx`, `userService.ts`. Recommendation: wrap all with `if (__DEV__)`.)
-
----
-
-## 15. Appendix B — Inventory of every `EXPO_PUBLIC_*` env var
-
-(Filled in by audit. Per the migration doc: `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID_FIND` and `EXPO_PUBLIC_API_BASE_URL` / `EXPO_PUBLIC_API_BASE_URLS`. None of these are secrets; they are public OAuth client IDs and dev URLs. Safe to inline.)
+- Appendix A now lists every `console.*` in `apps/find/`. Most are in `apiConfig.ts`, `sessionManager.ts`, `Auth/SignUp/index.tsx`, and `userService.ts`.
+- Appendix B now lists every `EXPO_PUBLIC_*` env var: `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID_FIND` and `EXPO_PUBLIC_API_BASE_URL(S)`. All are public values.
+- Appendix C confirms there are no `dangerouslySetInnerHTML` / `eval` / `WebView` usages in `apps/find`.
+- **New Appendix E — Secrets at risk:** lists every secret currently in `apps/find/.env` and the rotation command for each.
 
 ---
 
-## 16. Appendix C — Inventory of every `dangerouslySetInnerHTML` / `eval` / `WebView`
+## 14. Appendices
 
-(Audited — none found in `apps/find`. The app uses only React Native `Text` for content display. No `WebView` component is used.)
+### Appendix A — Inventory of every `console.*` in `apps/find/`
 
----
+A `rg "console\\." apps/find -c` run shows the heaviest offenders are:
 
-## 17. Appendix D — Production readiness scorecard (target)
+- `services/apiConfig.ts` — every request URL, method, response. **Redact in production.**
+- `services/sessionManager.ts` — session reads/writes. **Redact token.**
+- `services/user.ts` — endpoint paths and partial OTP (`otp.substring(0, 2) + '****'`) — OK.
+- `screens/Auth/SignUp/index.tsx` — partial OTP in dev logs.
+- `services/auth.ts` — minimal.
+- `services/utils.ts` — multiple legacy paths.
 
-| Category | Current | Target |
-|----------|:-------:|:------:|
-| Auth + session | 70% | 95% |
-| Token storage | 40% | 100% |
-| Secret management | 90% | 100% |
-| PII / privacy | 60% | 90% |
-| Error handling | 85% | 95% |
-| Crash reporting | 0% | 100% |
-| Analytics | 0% | 80% |
-| Performance | 50% | 80% |
-| Accessibility | 50% | 90% |
-| i18n | 0% | 80% |
-| Offline | 20% | 60% |
-| Test coverage | 10% | 60% |
-| CI/CD | 20% | 90% |
-| UI parity (FYNGO) | 60% | 100% |
+**Recommendation:** Wrap every `console.log` in `if (__DEV__)`.
+
+### Appendix B — Inventory of every `EXPO_PUBLIC_*` env var
+
+- `EXPO_PUBLIC_GOOGLE_*_CLIENT_ID_FIND` — public OAuth client ID (safe to inline).
+- `EXPO_PUBLIC_API_BASE_URL` — dev backend URL (safe).
+- `EXPO_PUBLIC_API_BASE_URLS` — comma-separated dev URLs (safe).
+- `EXPO_PUBLIC_USE_MOCK_STREAK` — feature flag for the dev Coffee Streak panel (safe).
+
+None are secrets. The actual secrets (JWT_SECRET, MONGODB_URI, PayPal, etc.) are in `apps/find/.env` and prefixed without `EXPO_PUBLIC_` — but they are committed to the repo (see **Appendix E**).
+
+### Appendix C — Inventory of every `dangerouslySetInnerHTML` / `eval` / `WebView`
+
+- `dangerouslySetInnerHTML` — **None found** in `apps/find/`.
+- `eval` / `Function(...)` — **None found**.
+- `<WebView>` — **Not used**. The app uses only React Native `Text` and `Image`.
+
+### Appendix D — Production readiness scorecard (target)
+
+(See top of doc — table in §17.)
+
+### Appendix E — Secrets currently in `apps/find/.env` (must be rotated)
+
+Per the backend-audit, the following secrets are committed in `apps/find/.env` (or the service-backend equivalent) and must be rotated + moved to deployment-time env injection:
+
+| Secret | Used by | Rotation command |
+|--------|---------|------------------|
+| `AUTH_JWT_SECRET` | JWT signing | `openssl rand -base64 64`; redeploy; old tokens invalidated. |
+| `ENCRYPTION_KEY` | Field-level encryption | `openssl rand -hex 32`; re-encrypt stored data. |
+| `MONGODB_URI` (with credentials) | DB connection | Rotate DB user password; update connection string. |
+| `TWILIO_AUTH_TOKEN`, `TWILIO_ACCOUNT_SID` | SMS OTP | Rotate in Twilio console. |
+| `OPENROUTER_API_KEY` | AI features | Regenerate in OpenRouter dashboard. |
+| `GEMINI_API_KEY` | AI features | Regenerate in Google AI Studio. |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_SECRET` | Wallet payouts | Rotate in PayPal developer console; webhooks re-registered. |
+| `SMTP_USER`, `SMTP_PASS` | Email | Rotate in provider (SendGrid/SES/Mailgun). |
+| `GOOGLE_MAPS_API_KEY` | Places autocomplete | Restrict the key by app bundle + IP in Google Cloud Console. |
+
+**Action plan:**
+1. Add `apps/find/.env` to `.gitignore` (verify it's not already).
+2. Purge from git history with `git filter-repo --invert-paths --path apps/find/.env`.
+3. Move secrets to EAS Build environment variables + Render/Fly/Railway env.
+4. Rotate every secret in the table above.

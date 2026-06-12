@@ -101,6 +101,13 @@ const FALLBACKS: Record<string, FriendlyScanError> = {
   },
 };
 
+const GENERIC_ERROR: FriendlyScanError = {
+  errorType: "generic",
+  title: "Scan Failed",
+  message: "Something went wrong. Please try again.",
+  helperText: "A clearer photo usually does the trick.",
+};
+
 /**
  * Get the friendly error for a backend rejection reason. When the
  * `fallbackMessage` is provided it overrides the default message
@@ -111,24 +118,11 @@ export function getFriendlyScanError(
   rejectionReason?: string,
   fallbackMessage?: string
 ): FriendlyScanError {
-  const base = (rejectionReason && FALLBACKS[rejectionReason]) || FALLBACKS.GENERIC;
-  if (!rejectionReason) {
-    // Unknown reason — use generic with server's message if any
-    return {
-      ...FALLBACKS.GENERIC,
-      message: fallbackMessage || FALLBACKS.GENERIC.message,
-    };
+  if (rejectionReason && FALLBACKS[rejectionReason]) {
+    const base = FALLBACKS[rejectionReason];
+    return { ...base, message: fallbackMessage || base.message };
   }
-  if (!base) {
-    return {
-      ...FALLBACKS.GENERIC,
-      message: fallbackMessage || FALLBACKS.GENERIC.message,
-    };
-  }
-  return {
-    ...base,
-    message: fallbackMessage || base.message,
-  };
+  return { ...GENERIC_ERROR, message: fallbackMessage || GENERIC_ERROR.message };
 }
 
 /**

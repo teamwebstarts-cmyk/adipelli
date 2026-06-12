@@ -5,9 +5,9 @@
  *
  * Source of truth for visuals: Figma node 527:1774 (428×926) — orange FYNGO brand.
  */
-import BasketIcon from '../../../assets/icons/deals/basket-icon.svg';
-import ForYouTabIcon from '../../../assets/icons/deals/for-you-icon.svg';
-import StoredDealsTabIcon from '../../../assets/icons/deals/stored-deals-icon.svg';
+import BasketIcon from '../../assets/icons/deals/basket-icon.svg';
+import ForYouTabIcon from '../../assets/icons/deals/for-you-icon.svg';
+import StoredDealsTabIcon from '../../assets/icons/deals/stored-deals-icon.svg';
 
 export const DEALS_LAYOUT = {
   frameWidth: 428,
@@ -47,9 +47,9 @@ export const DEALS_ICONS = {
 } as const;
 
 export const DEALS_BANNERS = [
-  require('../../../assets/images/deals/banner-1.png'),
-  require('../../../assets/images/deals/banner-2.png'),
-  require('../../../assets/images/deals/banner-3.png'),
+  require('../../assets/images/deals/banner-1.png'),
+  require('../../assets/images/deals/banner-2.png'),
+  require('../../assets/images/deals/banner-3.png'),
 ] as const;
 
 export const DEALS_COPY = {

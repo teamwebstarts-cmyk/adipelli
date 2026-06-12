@@ -463,3 +463,12 @@ When picking up a screen to migrate, the expected sequence is:
 | `FYNGO_BACKEND_INTEGRATION.md` | Per-screen API + mapper documentation |
 | `FYNGO_SECURITY_PRODUCTION.md` | Security, auth, production-readiness review |
 | `FYNGO_TESTING_QA.md` | Manual + automated test matrix |
+
+---
+
+## 13. Source audits
+
+This documentation was produced from direct reading of the source tree plus two deep subagent audits:
+
+- **Screen audit** — [read 60+ files across auth, onboarding, tabs, stack, location, rewards, settings, and misc screens; per-screen UI/backend/mock status and FYNGO parity](59c59ee7-fef4-4148-9538-7d0df9ba2914). Surfaced the four corrections integrated into `FYNGO_SCREENS_FRONTEND.md` (Rewards sub-screens are FYNGO; `ScanReceipt` is fully legacy green; `MapLocationScreen` is mixed; `ScanTabPlaceholder` is empty stub).
+- **Backend + security audit** — [read every `services/` file plus `service-backend` controllers, middleware, auth, and `.env`; produced 16 Critical, 15 High, 20 Medium, 15 Low findings](8a4c47fc-dc07-4a7b-b2ac-1c591dbb1b5f). Surfaced the `.env` secret leak, `errorHandler` logging `Authorization` headers, broken Google OAuth callback routes, in-memory session store scaling limit, and 12 other items integrated into `FYNGO_SECURITY_PRODUCTION.md` §13 and `FYNGO_BACKEND_INTEGRATION.md` §7.

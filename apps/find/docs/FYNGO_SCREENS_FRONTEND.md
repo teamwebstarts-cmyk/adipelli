@@ -917,16 +917,17 @@ Each screen entry follows this layout:
 ## 4.13 Scan Receipt (Streak) — `scan-receipt`
 
 - **File:** `apps/find/screens/CoffeeStreak/ScanReceipt.tsx`
-- **Status:** 🟡 Mixed
+- **Status:** ❌ Legacy green (subagent confirmed; hardcoded green accents `#166534`, `#22C55E`, `#F0FDF4`, dark gradient header, lucide icons, custom `StyleSheet.create` for camera UI, processing overlay, success/error popups)
 - **User intent:** Scan a coffee receipt to extend the streak.
 - **Entry points:** `coffee-streak`, deep link from push.
-- **Components used:** `streakService.scanReceipt`.
-
-### State & data
-- `streakService.scanReceipt({ imageBase64, mimeType, ... })`.
+- **Components used:** Local styles, `expo-camera` `CameraView`.
+- **State & data:** `streakService.scanReceipt({ imageBase64, mimeType, ... })` → `ReceiptScanResult`.
+- **Note:** The file uses `require('expo-clipboard')` lazily, which suggests a web-safety workaround. The Rewards-version receipt scan (`rewards-receipt-scan` → `ReceiptScanModal`) is FYNGO; this streak-version is a separate screen and not yet migrated.
 
 ### Improvements
-- FYNGO re-skin of camera overlay.
+- FYNGO re-skin of camera overlay (orange corner brackets, orange progress bar, FYNGO success illustration).
+- Share the camera component with the Rewards receipt-scan flow where possible.
+- Add a "Skip today" CTA that explains the streak will end if the user doesn't scan.
 
 ---
 

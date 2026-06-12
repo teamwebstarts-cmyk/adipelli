@@ -563,7 +563,7 @@ The current gaps are tracked in `BACKEND_GAPS_FYNGO_UI.md`. Summary:
 
 ## 7. Improvement recommendations (sorted by impact)
 
-1. **Migrate token storage to `expo-secure-store`.**
+1. **Migrate token storage to `expo-secure-store`.** (Already documented; reinforced by the backend-audit subagent.)
 2. **Introduce `react-query`** for all data fetching. This removes the per-screen `useEffect` + `setState` boilerplate and gives us caching, retries, and `onEndReached` pagination for free.
 3. **Implement refresh token** flow on the mobile side.
 4. **Use idempotency keys** for financial / destructive mutations.
@@ -576,6 +576,16 @@ The current gaps are tracked in `BACKEND_GAPS_FYNGO_UI.md`. Summary:
 11. **Audit `__DEV__` paths** for production (Coffee Streak Dev Panel route, `lastNetworkErrorLog`, the per-build `[API Request]` log noise).
 12. **Consolidate `TopDealsDetail` route names** (`ProductDetails` + `product-details` + `top-deals-detail`).
 13. **Add a CI guard** that fails the build on legacy green color literals.
+14. **Set a default 15s axios timeout** in `makeApi()`. Override for AI endpoints (`streak.scanReceipt` 120s, `purchaseRewards.fromReceiptRewards` 180s) and any upload.
+15. **Fix `getCachedCurrentLocation` lat/lng validation** (`||` → `&&`, add `!isNaN` checks).
+16. **Remove the hardcoded Indore/Dewas GPS fallback in `search.ts`** (lines ~187–189, 248–250). A US user denying location shouldn't get Indian results.
+17. **Fix `lodash.memoize` cache key in `cache.ts`** — use `JSON.stringify(params)` so different filter params return different cached results.
+18. **Require explicit user confirmation** before auto-retrying `SESSION_CONFLICT` with `force=true` in `sessionManager.ts` (lines ~258–270). Currently the client escalates silently.
+19. **Standardize mount paths** — drop leading slashes in `couponService` and `locationService` to avoid `api/v1//coupons/...`.
+20. **Normalize the dead-code paths** — `Event` and `Organization` services are defined but not exported; the backend has `/companies` and `/events` routes that go unused.
+21. **Move bearer token storage off `AsyncStorage` once `expo-secure-store` is wired** — also set `android:allowBackup="false"` in the production `AndroidManifest.xml`.
+22. **Add correlation IDs** (UUID per request, echoed in a response header) so client and server logs can be matched.
+23. **Push notification allow-list** — only `coffee-streak` is whitelisted today. Add an explicit allow-list in `App.tsx` and reject unknown screens.
 
 ---
 

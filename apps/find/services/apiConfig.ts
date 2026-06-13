@@ -197,7 +197,15 @@ export function makeApi(
 
   const api = axios.create({
     baseURL: baseUrl,
-    headers: { "Content-Type": contentType },
+    headers: {
+      "Content-Type": contentType,
+      // Disable HTTP keep-alive: React Native's HTTP stack (and many middleboxes
+      // on cellular / corporate Wi-Fi) can serve stale or half-closed sockets,
+      // which then look like "Network Error" on the very next request. Sending
+      // `Connection: close` forces a fresh TCP handshake per request, at the
+      // cost of a small latency bump — well worth the reliability.
+      "Connection": "close",
+    },
     withCredentials: true,
     // 8s default — fail fast on unreachable backends instead of hanging.
     // SSE endpoints (apiSse) override this to a much higher value or 0.
@@ -214,12 +222,35 @@ export function makeApi(
       ? requestConfig.__triedBaseUrls
       : [requestConfig.baseURL || baseUrl];
 
+    // Retry the same URL once before switching base URLs. Why: a single
+    // transient ECONNRESET / "Network Error" is usually a dropped keep-alive
+    // socket on the previous request, and the next attempt over a fresh
+    // socket succeeds. We don't want to flip to a (potentially wrong) fallback
+    // IP just because of a one-off packet loss.
+    const retryAttempt: number = Number(requestConfig.__retryAttempt) || 0;
+    if (retryAttempt < 1) {
+      requestConfig.__retryAttempt = retryAttempt + 1;
+      const retryBaseUrl = alreadyTried[alreadyTried.length - 1];
+      console.warn(
+        "[API Retry] Network error on same URL, retrying once",
+        { url: requestConfig.url, attempt: retryAttempt + 1, baseUrl: retryBaseUrl },
+      );
+      // Tiny backoff (250ms) — usually enough for a dropped socket to be
+      // reaped and a fresh handshake to succeed.
+      return new Promise((resolve, reject) => {
+        setTimeout(() => {
+          api.request(requestConfig).then(resolve, reject);
+        }, 250);
+      });
+    }
+
     const nextBaseUrl = fallbackBaseUrls.find((candidate) => !alreadyTried.includes(candidate));
     if (!nextBaseUrl) {
       return null;
     }
 
     requestConfig.__triedBaseUrls = [...alreadyTried, nextBaseUrl];
+    requestConfig.__retryAttempt = 0;
     requestConfig.baseURL = nextBaseUrl;
     api.defaults.baseURL = nextBaseUrl;
 

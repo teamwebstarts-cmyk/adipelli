@@ -266,10 +266,17 @@ export function useDashboardData() {
     fetchingRef.current = true;
     setIsStationLoading(true);
 
+    // Snapshot the coordinates at call time. We intentionally do NOT close
+    // over the live `coordinates` object — that would change this callback's
+    // identity on every render and re-fire the data-loading effect, which
+    // can stampede the backend with parallel `home/feed` calls right when
+    // the user picks a new location.
+    const coordsSnapshot = coordinates;
+
     const fetchFeed = () =>
       homeService.getFeed({
-        ...(coordinates
-          ? { lat: coordinates.lat, lng: coordinates.lng }
+        ...(coordsSnapshot
+          ? { lat: coordsSnapshot.lat, lng: coordsSnapshot.lng }
           : {}),
         radius: 100000,
         storeLimit: 20,
@@ -280,18 +287,35 @@ export function useDashboardData() {
 
     try {
       let feed;
-      try {
-        feed = await fetchFeed();
-      } catch (firstErr: any) {
-        const status = firstErr?.response?.status;
-        const code = firstErr?.response?.data?.code;
-        if (status === 503 || code === 'STARTING_UP' || code === 'DATABASE_UNAVAILABLE') {
-          await new Promise((resolve) => setTimeout(resolve, 2000));
+      let lastErr: any = null;
+      // Up to 3 attempts on `home/feed` (initial + 2 retries). This covers
+      // transient ECONNRESETs that the axios-level same-URL retry may not
+      // catch, without hammering the backend.
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
           feed = await fetchFeed();
-        } else {
-          throw firstErr;
+          lastErr = null;
+          break;
+        } catch (err: any) {
+          lastErr = err;
+          const status = err?.response?.status;
+          const code = err?.response?.data?.code;
+          const isNetworkErr = err?.message === 'Network Error' || err?.code === 'ERR_NETWORK' || !err?.response;
+          if (status === 503 || code === 'STARTING_UP' || code === 'DATABASE_UNAVAILABLE') {
+            // Backend is starting up; wait 2s and try once more.
+            await new Promise((resolve) => setTimeout(resolve, 2000));
+            continue;
+          }
+          if (isNetworkErr && attempt < 2) {
+            // 600ms backoff: 0ms / 600ms / 1200ms. Slightly longer than the
+            // axios-level retry so we don't double-stampede the server.
+            await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+            continue;
+          }
+          throw err;
         }
       }
+      if (lastErr && !feed) throw lastErr;
 
       setCategories(feed.categories || []);
       setCoinAmount(String(feed.rewardsSummary?.points ?? 0));
@@ -320,7 +344,7 @@ export function useDashboardData() {
           .filter((station, index, arr) => arr.findIndex((s) => s.id === station.id) === index),
       );
 
-      if (coordinates) {
+      if (coordsSnapshot) {
         try {
           const currentUser = await session.getUser();
           if (currentUser?._id) {
@@ -333,8 +357,8 @@ export function useDashboardData() {
               }
             }
             const syncRes = await notificationService.syncSmartNearby({
-              lat: coordinates.lat,
-              lng: coordinates.lng,
+              lat: coordsSnapshot.lat,
+              lng: coordsSnapshot.lng,
               radius: 100000,
               limit: 20,
               timezone: tz,
@@ -356,7 +380,11 @@ export function useDashboardData() {
       setIsStationLoading(false);
       fetchingRef.current = false;
     }
-  }, [activeFilter, coordinates, selectedCategoryId]);
+    // We deliberately close over the LATEST `coordinates` via the snapshot
+    // inside the function. The dep array below uses individual fields so the
+    // callback identity stays stable across unrelated re-renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFilter, coordinates?.lat, coordinates?.lng, selectedCategoryId]);
 
   useEffect(() => {
     fetchStationsRef.current = loadHomeFeed;
@@ -373,9 +401,14 @@ export function useDashboardData() {
     const fetchKey = `${coordKey}_${activeFilter}_${selectedCategoryId || 'none'}`;
     if (fetchingRef.current || lastFetchKeyRef.current === fetchKey) return;
 
+    // Reserve the key SYNCHRONOUSLY so that any subsequent effect re-runs
+    // (which fire from state changes caused by location subscribers firing
+    // multiple times) bail out at the de-dup check above. We only release the
+    // reservation if a new key comes in or the fetch fails.
+    lastFetchKeyRef.current = fetchKey;
+
     fetchTimeoutRef.current = setTimeout(async () => {
-      if (fetchingRef.current || lastFetchKeyRef.current === fetchKey) return;
-      lastFetchKeyRef.current = fetchKey;
+      if (fetchingRef.current) return;
       await loadHomeFeed();
     }, 400);
 

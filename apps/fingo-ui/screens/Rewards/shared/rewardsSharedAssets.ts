@@ -128,7 +128,6 @@ export const REWARDS_ICONS = {
 } as const;
 
 export const REWARDS_MOCK = {
-  coinBalance: '2000',
   tierSpendRemaining: '$45',
   tierProgressRatio: 0.52,
   silverUnlockCurrent: 100,

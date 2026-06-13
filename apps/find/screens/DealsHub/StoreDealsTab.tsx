@@ -4,6 +4,15 @@
  * Source of truth for visuals: Fyngo `DealsStoredTabContent` in
  * `apps/fingo-ui/screens/Deals/DealsStoredTabContent.tsx`.
  * Source of truth for behavior: existing /deals-hub/nearby-deals endpoint.
+ *
+ * Pixel-perfect parity with the Fyngo reference:
+ *   - Loading → `StoreDealsTabSkeleton` (same `paddingHorizontal` as real
+ *     content so the swap doesn't shift the layout).
+ *   - Empty state matches the For You tab exactly
+ *     (`FyngoEmptyState` with the same title/copy/illustration).
+ *   - Banner rail uses the `banners` prop from the home feed
+ *     (`IHomeFeedBanner[]`) — NEVER a hardcoded fallback. If no banners are
+ *     passed (or the array is empty), the rail just doesn't render.
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -14,27 +23,37 @@ import {
   Text,
   TouchableOpacity,
   View,
+  type ImageSourcePropType,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
-import { Sparkles } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
+import type { IHomeFeedBanner } from "@adipeli/shared-types/src/home";
 
 import { dealsHubService } from "../../services";
+import { resolveImageUrl } from "../../services/utils";
 import { ProductCardCarousel } from "../../components/product";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
+import { StoreDealsTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { FIGMA_FONT } from "../../theme/fonts";
 
 import { dealCardToProductCardData } from "./dealCardAdapter";
-import { DEALS_BANNERS, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
+import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
+import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 
 type StoreDealsTabProps = {
   lat?: number;
   lng?: number;
   basketItems: IDealCard[];
   searchQuery?: string;
+  /**
+   * Banners from the home feed (`IHomeFeedBanner[]`). When present and
+   * non-empty, the banner rail is shown with the live images. When absent
+   * or empty, the rail is hidden entirely — no placeholder, no default copy.
+   */
+  banners?: readonly IHomeFeedBanner[];
   onAddToBasket: (item: IDealCard) => void;
 };
 
@@ -73,19 +92,6 @@ function partitionBySource(rows: IDealCard[]) {
   return { campaigns, streaks, coupons, products };
 }
 
-function mergeCouponRows(fromDeals: IDealCard[], fromApi: IDealCard[] | undefined): IDealCard[] {
-  const seen = new Set<string>();
-  const out: IDealCard[] = [];
-  for (const c of [...fromDeals, ...(fromApi || [])]) {
-    if (c.source !== "coupon") continue;
-    const k = `${String(c.couponId || c.productId)}:${String(c.storeId)}`;
-    if (seen.has(k)) continue;
-    seen.add(k);
-    out.push(c);
-  }
-  return out;
-}
-
 function matchesQuery(item: IDealCard, q: string): boolean {
   if (!q) return true;
   const needle = q.trim().toLowerCase();
@@ -99,11 +105,22 @@ function matchesQuery(item: IDealCard, q: string): boolean {
   ].some((field) => !!field && field.toLowerCase().includes(needle));
 }
 
+/** Convert home-feed banners into the `ImageSourcePropType[]` the carousel expects. */
+function bannersToImages(
+  banners: readonly IHomeFeedBanner[] | undefined,
+): ImageSourcePropType[] {
+  if (!banners || banners.length === 0) return [];
+  return banners
+    .filter((b) => !!b.imageUrl)
+    .map((b) => ({ uri: resolveImageUrl(b.imageUrl) }));
+}
+
 export function StoreDealsTab({
   lat,
   lng,
   basketItems,
   searchQuery = "",
+  banners,
   onAddToBasket,
 }: StoreDealsTabProps) {
   const navigation = useNavigation<any>();
@@ -227,6 +244,8 @@ export function StoreDealsTab({
     ];
   }, [visibleProducts]);
 
+  const bannerImages = useMemo(() => bannersToImages(banners), [banners]);
+
   const openTopDealsList = useCallback(() => {
     navigation.navigate("top-deals-list");
   }, [navigation]);
@@ -319,28 +338,17 @@ export function StoreDealsTab({
     [u]
   );
 
-  // Loading state
+  // Loading state — same padding/structure as the real screen so the
+  // skeleton → content transition doesn't shift.
   if (loading) {
     return (
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.stateCard}>
-          <View style={styles.stateIcon}>
-            <ActivityIndicator size="large" color="#fe5200" />
-          </View>
-          <Text style={styles.stateTitle}>Loading deals…</Text>
-          <Text style={styles.stateText}>
-            Hang on — we’re fetching offers near you.
-          </Text>
-        </View>
-      </ScrollView>
+      <View style={styles.container}>
+        <StoreDealsTabSkeleton />
+      </View>
     );
   }
 
-  // Search yielded no matches
+  // Search yielded no matches — same empty state as the For You tab.
   if (searchQuery && products.length > 0 && visibleProducts.length === 0) {
     return (
       <ScrollView
@@ -363,7 +371,7 @@ export function StoreDealsTab({
     );
   }
 
-  // No data ever loaded
+  // No data ever loaded — match the For You tab's empty state exactly.
   if (!hasAny) {
     return (
       <ScrollView
@@ -380,19 +388,18 @@ export function StoreDealsTab({
         }
       >
         <View style={styles.stateCard}>
-          <View style={styles.stateIcon}>
-            <Sparkles size={22} color="#fe5200" strokeWidth={2.2} />
-          </View>
-          <Text style={styles.stateTitle}>No deals yet</Text>
-          <Text style={styles.stateText}>
-            Nothing in range right now. Try again later or widen your search area.
-          </Text>
+          <FyngoEmptyState
+            u={u}
+            title={STORE_DEALS_EMPTY_COPY.title}
+            description={STORE_DEALS_EMPTY_COPY.description}
+          />
         </View>
       </ScrollView>
     );
   }
 
-  // Normal state — 3 sections interleaved with banner carousel
+  // Normal state — 3 sections interleaved with banner carousel (only when
+  // the home feed supplied banners).
   return (
     <ScrollView
       style={styles.container}
@@ -462,7 +469,14 @@ export function StoreDealsTab({
         </View>
       ) : null}
 
-      <DealsBannerCarousel u={u} sx={sx} banners={DEALS_BANNERS} padX={DEALS_LAYOUT.contentPadX} />
+      {bannerImages.length > 0 ? (
+        <DealsBannerCarousel
+          u={u}
+          sx={sx}
+          banners={bannerImages}
+          padX={DEALS_LAYOUT.contentPadX}
+        />
+      ) : null}
 
       {sectionDeals[1].length > 0 ? (
         <View style={styles.dealsSection}>

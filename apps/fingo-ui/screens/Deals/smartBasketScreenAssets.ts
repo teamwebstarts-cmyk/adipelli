@@ -32,7 +32,7 @@ export const SMART_BASKET_LAYOUT = {
   backButtonBorder: '#ffe6d5',
   headerActionSize: 35,
   headerActionRadius: 20,
-  coinAmount: '2000',
+  coinAmount: '0',
   coinBadgeWidth: 74.646,
   coinBadgeHeight: 35,
   searchHeight: 60,

@@ -179,7 +179,7 @@ export function CoffeeStreakHeroCard({
         >
           <FyngoScanReceiptBanner
             u={u}
-            onPress={scanDisabled ? undefined : (onScanPress ?? (() => {}))}
+            onPress={scanDisabled ? undefined : (onScanPress ?? (() => { }))}
             width={L.scanButtonWidth}
             height={L.scanButtonHeight}
             borderRadius={L.scanButtonRadius}
@@ -730,12 +730,16 @@ export function CoffeeStreakHistoryCard({
   u,
   items,
   onViewAll,
+  onEmptyCtaPress,
 }: ScaleProps & {
   items: readonly CoffeeStreakHistoryItem[];
   onViewAll?: () => void;
+  onEmptyCtaPress?: () => void;
 }) {
   const L = COFFEE_STREAK_LAYOUT;
   const copy = COFFEE_STREAK_COPY;
+  const isEmpty = items.length === 0;
+  const EmptyIcon = COFFEE_STREAK_ICONS.historyInvalidCircle;
 
   return (
     <View
@@ -779,32 +783,116 @@ export function CoffeeStreakHistoryCard({
         >
           {copy.historyTitle}
         </Text>
-        <Pressable
-          onPress={onViewAll}
-          accessibilityRole="button"
-          accessibilityLabel="View all activity"
-          hitSlop={8}
+        {!isEmpty ? (
+          <Pressable
+            onPress={onViewAll}
+            accessibilityRole="button"
+            accessibilityLabel="View all activity"
+            hitSlop={8}
+          >
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.medium,
+                fontSize: u(L.historyViewAllSize),
+                lineHeight: u(L.historyViewAllLineHeight),
+                color: '#ff7f26',
+                textTransform: 'capitalize',
+                ...androidFont,
+              }}
+            >
+              {copy.historyViewAll}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {isEmpty ? (
+        <View
+          style={{
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: u(20),
+            paddingHorizontal: u(8),
+          }}
         >
+          <View
+            style={{
+              width: u(L.emptyIconSize),
+              height: u(L.emptyIconSize),
+              borderRadius: u(L.emptyIconSize / 2),
+              backgroundColor: 'rgba(254, 82, 0, 0.10)',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: u(12),
+            }}
+          >
+            <EmptyIcon
+              width={u(L.emptyIconSize * 0.55)}
+              height={u(L.emptyIconSize * 0.55)}
+            />
+          </View>
           <Text
             style={{
-              fontFamily: FIGMA_FONT.medium,
-              fontSize: u(L.historyViewAllSize),
-              lineHeight: u(L.historyViewAllLineHeight),
-              color: '#ff7f26',
+              fontFamily: FIGMA_FONT.semibold,
+              fontSize: u(L.emptyTitleSize),
+              lineHeight: u(L.emptyTitleLineHeight),
+              color: '#190800',
+              textAlign: 'center',
               textTransform: 'capitalize',
               ...androidFont,
             }}
           >
-            {copy.historyViewAll}
+            {copy.historyEmptyTitle}
           </Text>
-        </Pressable>
-      </View>
-
-      <View style={{ gap: u(L.historyItemGap), alignItems: 'center' }}>
-        {items.map((item) => (
-          <HistoryActivityRow key={item.id} u={u} item={item} />
-        ))}
-      </View>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(L.emptyBodySize),
+              lineHeight: u(L.emptyBodyLineHeight),
+              color: '#190800',
+              opacity: 0.7,
+              textAlign: 'center',
+              marginTop: u(6),
+              ...androidFont,
+            }}
+          >
+            {copy.historyEmptyBody}
+          </Text>
+          {onEmptyCtaPress ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={copy.historyEmptyCta}
+              onPress={onEmptyCtaPress}
+              style={({ pressed }) => ({
+                marginTop: u(14),
+                paddingHorizontal: u(20),
+                paddingVertical: u(10),
+                borderRadius: u(10),
+                backgroundColor: '#fe5200',
+                opacity: pressed ? 0.85 : 1,
+              })}
+            >
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(14),
+                  color: '#ffffff',
+                  textTransform: 'capitalize',
+                  ...androidFont,
+                }}
+              >
+                {copy.historyEmptyCta}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : (
+        <View style={{ gap: u(L.historyItemGap), alignItems: 'center' }}>
+          {items.map((item) => (
+            <HistoryActivityRow key={item.id} u={u} item={item} />
+          ))}
+        </View>
+      )}
     </View>
   );
 }

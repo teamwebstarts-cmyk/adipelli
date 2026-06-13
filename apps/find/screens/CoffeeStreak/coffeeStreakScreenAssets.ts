@@ -193,6 +193,10 @@ export const COFFEE_STREAK_COPY = {
   historyViewAll: 'View all',
   historyDayCounted: (day: number) => `Day ${day} counted`,
   historyReceiptInvalid: 'Receipt not valid',
+  historyEmptyTitle: 'No activity yet',
+  historyEmptyBody:
+    'Your scanned receipts will show up here once you start your streak. Scan your first receipt to see it appear.',
+  historyEmptyCta: 'Scan a receipt',
   tabs: {
     overview: 'Overview',
     history: 'History',

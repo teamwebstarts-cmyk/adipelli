@@ -1,14 +1,79 @@
+/**
+ * StoreDealsOffersHeader — pixel-perfect hero banner for the Store Deals tab.
+ *
+ * Behavior contract:
+ *   - The banner is driven by **real store data**, not a hardcoded default.
+ *     `store` is the deal/store payload for the active Store Deals tab.
+ *   - If no `store` is supplied (or it has no `bannerImageUrl` AND no
+ *     `homeFeedBanner`), the entire header does NOT render — no placeholder,
+ *     no "no banners" copy, no gray block.
+ *   - When a banner is available, we render:
+ *       • the deal-card/store image (with rounded corners, dim overlay, and
+ *         the white notch row at the bottom for the coupon-strip aesthetic);
+ *       • a thin top-row chip with the store name + category hint;
+ *       • a bottom discount ribbon (if the deal has a percent/dollar off).
+ *
+ * Visual source of truth: the original `StoreDealsOffersHeader` design
+ * (orange hero with white notch strip) — kept verbatim so the rest of the
+ * Store Deals tab still feels familiar; only the data source is replaced.
+ */
 import React, { useMemo } from "react";
-import { Dimensions, StyleSheet, Text, View } from "react-native";
+import { Dimensions, Image, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
+
+import { resolveImageUrl } from "../../services/utils";
+import type { IHomeFeedBanner } from "@adipeli/shared-types/src/home";
+import { useFigmaScale } from "../../hooks/useFigmaScale";
+import { FIGMA_FONT } from "../../theme/fonts";
 
 const COUPON_NOTCH = 7;
 const NOTCH_DIAM = 14;
 
-export function StoreDealsOffersHeader() {
+type StoreBannerLike = {
+  /** Primary image (deal-card hero or store avatar). */
+  bannerImageUrl?: string;
+  /** Fallback image (e.g. partner / chain logo). */
+  logoImageUrl?: string;
+  storeName?: string;
+  categoryHint?: string;
+  /** Display label for the discount (e.g. "25% OFF" or "$3 OFF"). */
+  discountLabel?: string;
+};
+
+type StoreDealsOffersHeaderProps = {
+  /**
+   * The currently selected store. When undefined, the header hides.
+   * `homeFeedBanner` is used as a fallback when the store has no own
+   * `bannerImageUrl` (e.g. "all stores" view).
+   */
+  store?: StoreBannerLike | null;
+  /** Optional home-feed banner to use when `store` doesn't have one. */
+  homeFeedBanner?: IHomeFeedBanner | null;
+};
+
+export function StoreDealsOffersHeader({
+  store,
+  homeFeedBanner,
+}: StoreDealsOffersHeaderProps) {
   const width = Dimensions.get("window").width;
   const notchCount = Math.ceil(width / NOTCH_DIAM) + 2;
+  const { u } = useFigmaScale();
+
+  const resolvedImageUri = useMemo<string | undefined>(() => {
+    if (store?.bannerImageUrl) return resolveImageUrl(store.bannerImageUrl);
+    if (store?.logoImageUrl) return resolveImageUrl(store.logoImageUrl);
+    if (homeFeedBanner?.imageUrl) return resolveImageUrl(homeFeedBanner.imageUrl);
+    return undefined;
+  }, [store?.bannerImageUrl, store?.logoImageUrl, homeFeedBanner?.imageUrl]);
+
+  const storeName = store?.storeName?.trim();
+  const categoryHint = store?.categoryHint?.trim();
+  const discountLabel = store?.discountLabel?.trim();
+
+  // Hide entirely when there's no real banner to show. NEVER show a
+  // hardcoded default / "no banners" / gray placeholder.
+  if (!resolvedImageUri) return null;
 
   const silhouette = useMemo(
     () => (
@@ -38,38 +103,59 @@ export function StoreDealsOffersHeader() {
 
   return (
     <View style={[styles.wrap, { width }]}>
-      <LinearGradient
-        colors={["#fe5200", "#fe5200", "#e04900"]}
-        locations={[0, 0.45, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0.4, y: 1 }}
-        style={styles.gradient}
-      >
-        <View style={styles.dotField} pointerEvents="none">
-          {Array.from({ length: 9 }).map((_, row) =>
-            Array.from({ length: 14 }).map((__, col) => (
-              <View
-                key={`${row}-${col}`}
-                style={[
-                  styles.dot,
-                  {
-                    left: col * 28 + (row % 2) * 14,
-                    top: row * 22,
-                  },
-                ]}
-              />
-            ))
-          )}
-        </View>
+      <View style={styles.imageLayer}>
+        <Image
+          source={{ uri: resolvedImageUri }}
+          style={styles.bannerImage}
+          resizeMode="cover"
+          accessibilityLabel={
+            storeName ? `${storeName} promotional banner` : "Promotional banner"
+          }
+        />
+        <LinearGradient
+          colors={["rgba(0,0,0,0.05)", "rgba(0,0,0,0.45)"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={styles.gradient}
+          pointerEvents="none"
+        />
 
-        <View style={styles.heroRow}>
+        {(storeName || categoryHint) && (
+          <View style={styles.topRow}>
+            {storeName ? (
+              <View style={styles.storeChip}>
+                <Text
+                  style={styles.storeChipText}
+                  numberOfLines={1}
+                >
+                  {storeName}
+                </Text>
+              </View>
+            ) : null}
+            {categoryHint ? (
+              <View style={styles.categoryChip}>
+                <Text style={styles.categoryChipText} numberOfLines={1}>
+                  {categoryHint}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        )}
+
+        {discountLabel ? (
+          <View style={styles.discountRibbon}>
+            <Text style={styles.discountText}>{discountLabel}</Text>
+          </View>
+        ) : null}
+
+        <View style={styles.heroRow} pointerEvents="none">
           <View style={styles.titleBlock}>
             <Text style={styles.great}>Great</Text>
             <Text style={styles.offers}>OFFERS</Text>
           </View>
           {silhouette}
         </View>
-      </LinearGradient>
+      </View>
 
       <View style={[styles.notchRow, { width }]} pointerEvents="none">
         {Array.from({ length: notchCount }).map((_, i) => (
@@ -91,28 +177,79 @@ const styles = StyleSheet.create({
     overflow: "visible",
     marginTop: -10,
   },
-  gradient: {
-    paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 22,
+  imageLayer: {
+    height: 200,
     overflow: "hidden",
+    position: "relative",
   },
-  dotField: {
+  bannerImage: {
     ...StyleSheet.absoluteFillObject,
-    opacity: 0.2,
+    width: "100%",
+    height: "100%",
   },
-  dot: {
+  gradient: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  topRow: {
     position: "absolute",
-    width: 3,
-    height: 3,
-    borderRadius: 2,
-    backgroundColor: "#FFFFFF",
+    top: 12,
+    left: 14,
+    right: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  storeChip: {
+    backgroundColor: "rgba(255,255,255,0.92)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    maxWidth: "60%",
+  },
+  storeChipText: {
+    color: "#101010",
+    fontSize: 12,
+    fontFamily: FIGMA_FONT.semibold,
+  },
+  categoryChip: {
+    backgroundColor: "rgba(254,82,0,0.92)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  categoryChipText: {
+    color: "#ffffff",
+    fontSize: 11,
+    fontFamily: FIGMA_FONT.semibold,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  discountRibbon: {
+    position: "absolute",
+    right: 14,
+    top: 50,
+    backgroundColor: "#fe5200",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.4)",
+  },
+  discountText: {
+    color: "#ffffff",
+    fontSize: 13,
+    fontFamily: FIGMA_FONT.semibold,
+    letterSpacing: 0.4,
   },
   heroRow: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 18,
+    paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "flex-end",
     justifyContent: "space-between",
-    marginTop: 10,
   },
   titleBlock: {
     flex: 1,

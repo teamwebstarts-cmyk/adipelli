@@ -86,13 +86,29 @@ export const SCAN_COPY = {
   permissionTitle: 'Camera Access Needed',
   permissionDescription:
     'Allow camera access to scan product barcodes and find availability at nearby stores',
+  /** Shown when iOS has hard-blocked the camera permission (canAskAgain === false). */
+  permissionBlockedTitle: 'Camera Access Is Off',
+  permissionBlockedDescription:
+    'Camera access is turned off for FINDER. Enable it in Settings to scan barcodes, or enter the UPC manually below.',
   grantPermission: 'Grant permission',
+  openSettings: 'Open Settings',
   enterUpcManually: 'enter upc manually',
   manualTitle: 'Enter UPC / Barcode',
   manualDescription: 'Type the number from the product barcode to search',
   manualPlaceholder: 'e.g. 03600029152',
   cancel: 'cancel',
   search: 'Search',
+  errorNotFoundTitle: 'No product found',
+  errorNotFoundDescription: (upc: string) =>
+    upc
+      ? `We could not find a match for ${upc}. Try scanning again or enter a different UPC.`
+      : 'We could not find a match for this barcode. Try scanning again or enter a different UPC.',
+  errorNetworkTitle: 'Network Error',
+  errorNetworkDescription:
+    'We could not reach the product service. Check your connection and try again.',
+  scanAgain: 'Scan again',
+  tryAgain: 'Try again',
+  enterUpcInstead: 'Enter UPC manually',
 } as const;
 
 /** Demo UPC that resolves to success in the scan flow. */

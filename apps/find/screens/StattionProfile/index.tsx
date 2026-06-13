@@ -69,6 +69,7 @@ import { session } from "../../services/sessionManager";
 import { formatDuration } from "../../utils/formatters";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 import { filterProductsForUser } from "../../services/ageRestriction";
+import { StationProfileScreenSkeleton } from "../../components/skeleton/FyngoScreenSkeletons";
 
 /** Cheap category chip right after All + Limited Deal row (case / underscore insensitive). */
 function orderStoreProductCategoriesAfterDeals(categories: string[]): string[] {
@@ -1874,11 +1875,7 @@ const StationProfile: React.FC = () => {
   };
 
   if (loading) {
-    return (
-      <View style={styles.container}>
-        <MinimalSkeleton />
-      </View>
-    );
+    return <StationProfileScreenSkeleton />;
   }
 
   if (error) {

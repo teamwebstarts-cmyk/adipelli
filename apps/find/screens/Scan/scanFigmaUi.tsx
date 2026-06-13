@@ -226,20 +226,40 @@ function ScanPermissionIconBadge({ u, size }: { u: ScaleFn; size: number }) {
   );
 }
 
+export type ScanPermissionVariant = 'ask' | 'blocked';
+
 export function ScanPermissionSheet({
   u,
   screenWidth,
   bottomInset,
+  variant = 'ask',
   onGrant,
+  onOpenSettings,
+  onEnterUpcManually,
 }: {
   u: ScaleFn;
   screenWidth: number;
   bottomInset: number;
+  variant?: ScanPermissionVariant;
   onGrant: () => void;
+  onOpenSettings?: () => void;
+  onEnterUpcManually?: () => void;
 }) {
   const sheetWidth = u(SCAN_LAYOUT.sheetWidth);
   const iconSize = u(SCAN_LAYOUT.permissionIconSize);
   const sheetLeft = (screenWidth - sheetWidth) / 2;
+
+  const isBlocked = variant === 'blocked';
+  const title = isBlocked ? SCAN_COPY.permissionBlockedTitle : SCAN_COPY.permissionTitle;
+  const description = isBlocked
+    ? SCAN_COPY.permissionBlockedDescription
+    : SCAN_COPY.permissionDescription;
+  const primaryLabel = isBlocked ? SCAN_COPY.openSettings : SCAN_COPY.grantPermission;
+  const onPrimary = isBlocked
+    ? () => {
+        if (onOpenSettings) onOpenSettings();
+      }
+    : onGrant;
 
   return (
     <View
@@ -280,7 +300,7 @@ export function ScanPermissionSheet({
         ]}
       >
         <Text style={[styles.sheetTitle, { fontSize: u(24), lineHeight: u(30), marginBottom: u(12) }]}>
-          {SCAN_COPY.permissionTitle}
+          {title}
         </Text>
         <Text
           style={[
@@ -293,16 +313,44 @@ export function ScanPermissionSheet({
             },
           ]}
         >
-          {SCAN_COPY.permissionDescription}
+          {description}
         </Text>
         <ScanOrangeButton
           u={u}
-          label={SCAN_COPY.grantPermission}
-          onPress={onGrant}
+          label={primaryLabel}
+          onPress={onPrimary}
           width={u(SCAN_LAYOUT.enterUpcButtonWidth)}
           height={u(SCAN_LAYOUT.enterUpcButtonHeight)}
           style={{ alignSelf: 'center' }}
         />
+        {onEnterUpcManually ? (
+          <Pressable
+            onPress={onEnterUpcManually}
+            accessibilityRole="button"
+            accessibilityLabel={SCAN_COPY.enterUpcManually}
+            hitSlop={12}
+            style={({ pressed }) => ({
+              marginTop: u(16),
+              paddingVertical: u(8),
+              paddingHorizontal: u(12),
+              opacity: pressed ? 0.6 : 1,
+            })}
+          >
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.semibold,
+                fontSize: u(14),
+                lineHeight: u(20),
+                color: FIGMA_COLORS.primary,
+                textAlign: 'center',
+                textTransform: 'uppercase',
+                letterSpacing: u(1),
+              }}
+            >
+              {SCAN_COPY.enterUpcManually}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );

@@ -158,7 +158,7 @@ export default function RewardsScreen() {
           <View style={styles.headerTopRow}>
             <SettingsBackButton u={u} onPress={handleBack} />
             <View style={styles.headerRightRow}>
-              <RewardsCoinBadge u={u} amount={REWARDS_MOCK.coinBalance} />
+              <RewardsCoinBadge u={u} amount="0" />
               <RewardsHelpButton u={u} onPress={handleHelp} />
             </View>
           </View>

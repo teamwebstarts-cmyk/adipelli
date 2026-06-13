@@ -247,7 +247,7 @@ export default function WithdrawScreen() {
           <Text style={styles.title}>{WITHDRAW_COPY.title}</Text>
         </View>
 
-        <WithdrawBalanceCard u={u} balanceAmount={loading ? '...' : balanceAmountStr} />
+        <WithdrawBalanceCard u={u} balanceAmount={loading ? '...' : balanceAmountStr} loading={loading} />
 
         <WithdrawFormCard
           u={u}

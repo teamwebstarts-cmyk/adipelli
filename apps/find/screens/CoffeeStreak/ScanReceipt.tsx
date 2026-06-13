@@ -42,6 +42,7 @@ import {
 } from "lucide-react-native";
 
 import { streakService } from "../../services";
+import { FIGMA_FONT } from "@/theme/fonts";
 import {
   getFriendlyScanError,
   getScanErrorAccent,
@@ -285,50 +286,39 @@ function CloseIcon() {
   );
 }
 
-/* ─── Processing step row ─── */
-function ProcessingStepRow({
+/* ─── Processing step pill (horizontal variant for bottom sheet) ─── */
+function ProcessingStepPill({
   label,
-  sublabel,
   status,
-  index,
 }: {
   label: string;
-  sublabel: string;
   status: "pending" | "active" | "done";
-  index: number;
 }) {
-  const slideX = useRef(new Animated.Value(12)).current;
-  const opacity = useRef(new Animated.Value(0)).current;
-  const checkScale = useRef(new Animated.Value(0)).current;
+  /* Subtle background opacity pulse for the active pill so the user
+     sees the loop without us fighting the StyleSheet types. */
+  const pulse = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(slideX, {
-        toValue: 0,
-        duration: 340,
-        delay: index * 60,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: 340,
-        delay: index * 60,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, []);
-
-  useEffect(() => {
-    if (status === "done") {
-      Animated.spring(checkScale, {
-        toValue: 1,
-        friction: 5,
-        tension: 120,
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [status]);
+    if (status !== "active") return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 0.78,
+          duration: 700,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 700,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [status, pulse]);
 
   const isDone = status === "done";
   const isActive = status === "active";
@@ -336,93 +326,74 @@ function ProcessingStepRow({
   return (
     <Animated.View
       style={[
-        stepStyles.row,
-        { opacity, transform: [{ translateX: slideX }] },
-        isActive && stepStyles.rowActive,
+        stepPillStyles.pill,
+        {
+          backgroundColor: isDone
+            ? BRAND.orange
+            : isActive
+              ? "#FFEDD5"
+              : "#FFFFFF",
+          borderColor: isActive || isDone ? BRAND.orange : "#FFE0CC",
+          opacity: isActive ? pulse : 1,
+        },
       ]}
     >
-      <View
+      {isDone ? (
+        <CheckCircle2 size={12} color={BRAND.white} strokeWidth={3} />
+      ) : isActive ? (
+        <Loader2 size={12} color={BRAND.orange} strokeWidth={2.5} />
+      ) : (
+        <View style={stepPillStyles.dot} />
+      )}
+      <Text
         style={[
-          stepStyles.dot,
-          isDone && stepStyles.dotDone,
-          isActive && stepStyles.dotActive,
+          stepPillStyles.label,
+          isDone && stepPillStyles.labelDone,
+          isActive && stepPillStyles.labelActive,
         ]}
+        numberOfLines={1}
       >
-        {isDone ? (
-          <Animated.View style={{ transform: [{ scale: checkScale }] }}>
-            <CheckCircle2 size={14} color={BRAND.white} strokeWidth={2.5} />
-          </Animated.View>
-        ) : isActive ? (
-          <ActivityIndicator size="small" color={BRAND.orange} />
-        ) : null}
-      </View>
-
-      <View style={stepStyles.text}>
-        <Text
-          style={[
-            stepStyles.label,
-            isDone && stepStyles.labelDone,
-            isActive && stepStyles.labelActive,
-          ]}
-        >
-          {label}
-        </Text>
-        {isActive && <Text style={stepStyles.sublabel}>{sublabel}</Text>}
-      </View>
+        {label}
+      </Text>
     </Animated.View>
   );
 }
 
-const stepStyles = StyleSheet.create({
-  row: {
+const stepPillStyles = StyleSheet.create({
+  pill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 11,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 12,
+    gap: 6,
+    paddingHorizontal: 12,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
   },
-  rowActive: { backgroundColor: "rgba(254, 82, 0, 0.06)" },
   dot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: BRAND.surface,
-    borderWidth: 1.5,
-    borderColor: BRAND.surfaceMuted,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "#CBD5E1",
   },
-  dotActive: {
-    backgroundColor: "rgba(254, 82, 0, 0.1)",
-    borderColor: BRAND.orange,
-  },
-  dotDone: {
-    backgroundColor: BRAND.orange,
-    borderColor: BRAND.orange,
-  },
-  text: { flex: 1, gap: 1 },
   label: {
-    color: BRAND.textSubtle,
-    fontSize: 13,
-    fontWeight: "600",
+    color: "#94A3B8",
+    fontFamily: FIGMA_FONT.medium,
+    fontSize: 12,
+    fontWeight: "500",
   },
   labelActive: {
     color: BRAND.orange,
+    fontFamily: FIGMA_FONT.semibold,
     fontWeight: "700",
   },
   labelDone: {
-    color: BRAND.textMuted,
-    fontWeight: "600",
-  },
-  sublabel: {
-    color: "#CBD5E1",
-    fontSize: 11,
-    fontWeight: "500",
+    color: BRAND.white,
+    fontFamily: FIGMA_FONT.semibold,
+    fontWeight: "700",
   },
 });
 
-/* ─── Processing screen (orange-themed, with elapsed + cancel) ─── */
+/* ─── Processing bottom sheet (Fyngo peach gradient) ─── */
 function ProcessingScreen({
   phase,
   onCancel,
@@ -432,94 +403,94 @@ function ProcessingScreen({
   onCancel?: () => void;
   elapsedSeconds?: number;
 }) {
-  const cardY = useRef(new Animated.Value(24)).current;
+  const sheetY = useRef(new Animated.Value(SH)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
-  const orbScale = useRef(new Animated.Value(1)).current;
-  const orbOpacity = useRef(new Animated.Value(0.5)).current;
+  const ringRotate = useRef(new Animated.Value(0)).current;
+  const sheetEnteredRef = useRef(false);
 
   useEffect(() => {
+    sheetEnteredRef.current = true;
     Animated.parallel([
-      Animated.timing(cardY, {
+      Animated.spring(sheetY, {
         toValue: 0,
-        duration: 420,
-        delay: 80,
-        easing: Easing.out(Easing.cubic),
+        friction: 10,
+        tension: 65,
         useNativeDriver: true,
       }),
       Animated.timing(cardOpacity, {
         toValue: 1,
-        duration: 420,
+        duration: 220,
         delay: 80,
         useNativeDriver: true,
       }),
     ]).start();
 
-    const pulse = Animated.loop(
-      Animated.sequence([
-        Animated.parallel([
-          Animated.timing(orbScale, {
-            toValue: 1.35,
-            duration: 1100,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-          Animated.timing(orbOpacity, {
-            toValue: 0.15,
-            duration: 1100,
-            useNativeDriver: true,
-          }),
-        ]),
-        Animated.parallel([
-          Animated.timing(orbScale, {
-            toValue: 1,
-            duration: 1100,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          }),
-          Animated.timing(orbOpacity, {
-            toValue: 0.5,
-            duration: 1100,
-            useNativeDriver: true,
-          }),
-        ]),
-      ]),
+    /* Continuous slow spin on the ring */
+    const spin = Animated.loop(
+      Animated.timing(ringRotate, {
+        toValue: 1,
+        duration: 2200,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      }),
     );
-    pulse.start();
-    return () => pulse.stop();
-  }, []);
+    spin.start();
+    return () => spin.stop();
+  }, [sheetY, cardOpacity, ringRotate]);
 
   const currentIndex = PROCESSING_STEPS.findIndex((s) => s.phase === phase);
+  const currentStep = PROCESSING_STEPS[currentIndex] ?? PROCESSING_STEPS[0];
+  const cancelAvailable = elapsedSeconds >= 4;
+
+  const spinInterpolate = ringRotate.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "360deg"],
+  });
 
   return (
-    <View style={processingStyles.overlay}>
+    <View style={processingStyles.overlay} pointerEvents="box-none">
       <Animated.View
         style={[
-          processingStyles.card,
-          { transform: [{ translateY: cardY }], opacity: cardOpacity },
+          processingStyles.sheet,
+          { transform: [{ translateY: sheetY }] },
         ]}
+        pointerEvents="box-none"
       >
-        {/* Spinner icon */}
-        <View style={processingStyles.iconArea}>
+        {/* Drag handle */}
+        <View style={processingStyles.handleWrap}>
+          <View style={processingStyles.handle} />
+        </View>
+
+        {/* Header row: spinning ring + title + sublabel */}
+        <View style={processingStyles.headerRow}>
           <Animated.View
             style={[
-              processingStyles.orb,
-              { transform: [{ scale: orbScale }], opacity: orbOpacity },
+              processingStyles.iconRing,
+              { transform: [{ rotate: spinInterpolate }] },
             ]}
-          />
-          <View style={processingStyles.iconRing}>
-            <ActivityIndicator size="large" color={BRAND.orange} />
+          >
+            <LinearGradient
+              colors={["#FFE6D5", "#FFEDD5", "#FFE6D5"]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={processingStyles.iconRingInner}
+            >
+              <Loader2 size={22} color={BRAND.orange} strokeWidth={2.4} />
+            </LinearGradient>
+          </Animated.View>
+
+          <View style={processingStyles.headerText}>
+            <Text style={processingStyles.title}>
+              {currentStep.label}…
+            </Text>
+            <Text style={processingStyles.subtitle} numberOfLines={1}>
+              {currentStep.sublabel}
+            </Text>
           </View>
         </View>
 
-        <Text style={processingStyles.title}>Processing…</Text>
-        <Text style={processingStyles.subtitle}>
-          {elapsedSeconds > 0
-            ? `Working for ${elapsedSeconds}s — usually finishes in under 8s`
-            : "This will take a few seconds"}
-        </Text>
-
-        {/* 3-step indicator */}
-        <View style={processingStyles.steps}>
+        {/* Step pills — horizontal progress */}
+        <View style={processingStyles.pillRow}>
           {PROCESSING_STEPS.map((step, i) => {
             const status =
               i < currentIndex
@@ -528,30 +499,52 @@ function ProcessingScreen({
                   ? "active"
                   : "pending";
             return (
-              <ProcessingStepRow
+              <ProcessingStepPill
                 key={step.phase}
                 label={step.label}
-                sublabel={step.sublabel}
                 status={status}
-                index={i}
               />
             );
           })}
         </View>
 
-        {/* Cancel escape hatch — only shown after a few seconds of waiting */}
-        {onCancel && elapsedSeconds >= 4 ? (
-          <TouchableOpacity
-            style={processingStyles.cancelBtn}
-            onPress={onCancel}
-            activeOpacity={0.7}
-            accessibilityRole="button"
-            accessibilityLabel="Cancel scan"
+        {/* Elapsed counter */}
+        <View style={processingStyles.elapsedRow}>
+          <View style={processingStyles.elapsedDot} />
+          <Text style={processingStyles.elapsedText}>
+            {elapsedSeconds > 0
+              ? `Working for ${elapsedSeconds}s — usually finishes in under 8s`
+              : "This will take a few seconds"}
+          </Text>
+        </View>
+
+        {/* Cancel action — appears after a few seconds of waiting */}
+        <Pressable
+          style={({ pressed }) => [
+            processingStyles.cancelBtn,
+            !cancelAvailable && processingStyles.cancelBtnDisabled,
+            pressed && cancelAvailable && processingStyles.cancelBtnPressed,
+          ]}
+          onPress={onCancel}
+          disabled={!cancelAvailable}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel scan"
+          accessibilityState={{ disabled: !cancelAvailable }}
+        >
+          <X
+            size={15}
+            color={cancelAvailable ? BRAND.orange : "#CBD5E1"}
+            strokeWidth={2.4}
+          />
+          <Text
+            style={[
+              processingStyles.cancelText,
+              !cancelAvailable && processingStyles.cancelTextDisabled,
+            ]}
           >
-            <X size={13} color={BRAND.textMuted} strokeWidth={2.2} />
-            <Text style={processingStyles.cancelText}>Cancel scan</Text>
-          </TouchableOpacity>
-        ) : null}
+            {cancelAvailable ? "Cancel scan" : "Please wait…"}
+          </Text>
+        </Pressable>
       </Animated.View>
     </View>
   );
@@ -561,85 +554,122 @@ const processingStyles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 100,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
+    backgroundColor: "rgba(15, 23, 42, 0.42)",
+    justifyContent: "flex-end",
   },
-  card: {
-    width: "100%",
-    maxWidth: 320,
-    backgroundColor: BRAND.white,
-    borderRadius: 24,
-    padding: 28,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.06)",
-    shadowColor: BRAND.black,
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
+  sheet: {
+    backgroundColor: "#FFFBF7",
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    paddingTop: 8,
+    paddingHorizontal: 20,
+    paddingBottom: 28,
+    borderTopWidth: 1,
+    borderColor: "rgba(254, 82, 0, 0.18)",
+    shadowColor: BRAND.orange,
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: -6 },
+    elevation: 14,
   },
-  iconArea: {
-    width: 90,
-    height: 90,
+  handleWrap: {
     alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-    position: "relative",
+    paddingVertical: 8,
   },
-  orb: {
-    position: "absolute",
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: "rgba(254, 82, 0, 0.06)",
+  handle: {
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#FED7AA",
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    marginTop: 6,
+    marginBottom: 16,
   },
   iconRing: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: BRAND.orangeSoft,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "rgba(254, 82, 0, 0.18)",
+  },
+  iconRingInner: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: "center",
     justifyContent: "center",
   },
+  headerText: { flex: 1, gap: 2 },
   title: {
-    color: BRAND.text,
-    fontSize: 18,
-    fontWeight: "800",
-    letterSpacing: -0.3,
-    marginBottom: 4,
+    color: "#0F172A",
+    fontFamily: FIGMA_FONT.semibold,
+    fontSize: 17,
+    fontWeight: "700",
+    letterSpacing: -0.2,
   },
   subtitle: {
-    color: BRAND.textSubtle,
+    color: "#64748B",
+    fontFamily: FIGMA_FONT.regular,
     fontSize: 12,
     fontWeight: "500",
-    textAlign: "center",
-    marginBottom: 20,
   },
-  steps: {
-    width: "100%",
-    gap: 4,
+  pillRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 14,
+  },
+  elapsedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: "rgba(254, 82, 0, 0.06)",
+    marginBottom: 16,
+  },
+  elapsedDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: BRAND.orange,
+  },
+  elapsedText: {
+    color: "#475569",
+    fontFamily: FIGMA_FONT.regular,
+    fontSize: 11,
+    fontWeight: "500",
+    flex: 1,
   },
   cancelBtn: {
-    marginTop: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: "rgba(100,116,139,0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(100,116,139,0.18)",
+    gap: 8,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: BRAND.orange,
+    backgroundColor: "rgba(254, 82, 0, 0.04)",
+  },
+  cancelBtnPressed: { backgroundColor: "rgba(254, 82, 0, 0.10)" },
+  cancelBtnDisabled: {
+    borderColor: "#E2E8F0",
+    backgroundColor: "transparent",
   },
   cancelText: {
-    color: BRAND.textMuted,
-    fontSize: 12,
-    fontWeight: "600",
+    color: BRAND.orange,
+    fontFamily: FIGMA_FONT.semibold,
+    fontSize: 14,
+    fontWeight: "700",
   },
+  cancelTextDisabled: { color: "#CBD5E1" },
 });
 
 /* ─── Success popup (Fyngo peach card + orange gradient icon) ─── */
@@ -753,9 +783,9 @@ function SuccessScreen({
 
         {/* Extracted data chip — confirms to the user what the AI read */}
         {result.extractedData &&
-        (result.extractedData.storeName ||
-          result.extractedData.receiptDate ||
-          result.extractedData.itemsCount) ? (
+          (result.extractedData.storeName ||
+            result.extractedData.receiptDate ||
+            result.extractedData.itemsCount) ? (
           <View style={successStyles.extractedRow}>
             <Sparkles size={12} color={BRAND.orange} strokeWidth={2.2} />
             <Text style={successStyles.extractedText} numberOfLines={1}>
@@ -763,9 +793,8 @@ function SuccessScreen({
                 result.extractedData.storeName,
                 result.extractedData.receiptDate,
                 typeof result.extractedData.itemsCount === "number" &&
-                  `${result.extractedData.itemsCount} item${
-                    result.extractedData.itemsCount === 1 ? "" : "s"
-                  }`,
+                `${result.extractedData.itemsCount} item${result.extractedData.itemsCount === 1 ? "" : "s"
+                }`,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -1322,11 +1351,11 @@ export default function ScanReceiptScreen() {
         const isComplete = response.streakCompleted === true;
         const extracted = response.extractedData as
           | {
-              storeName?: string;
-              receiptDate?: string;
-              itemsCount?: number;
-              totalAmount?: number;
-            }
+            storeName?: string;
+            receiptDate?: string;
+            itemsCount?: number;
+            totalAmount?: number;
+          }
           | undefined;
         setScanResult({
           kind: "success",
@@ -1547,43 +1576,57 @@ export default function ScanReceiptScreen() {
     return (
       <View style={styles.previewContainer}>
         <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-        <ScrollView
-          contentContainerStyle={[
-            styles.previewScroll,
-            { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20 },
+        <View
+          style={[
+            styles.previewHeader,
+            { paddingTop: insets.top + 8 },
           ]}
-          showsVerticalScrollIndicator={false}
         >
-          {/* Preview header */}
-          <View style={styles.previewHeader}>
-            <Text style={styles.previewHeaderTitle}>Preview Scan</Text>
-            <TouchableOpacity
-              onPress={goClose}
-              style={styles.previewCloseBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-            >
-              <X size={22} color={BRAND.text} />
-            </TouchableOpacity>
-          </View>
+          <TouchableOpacity
+            onPress={onRetake}
+            style={styles.previewBackBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Back to camera"
+            hitSlop={8}
+          >
+            <ArrowLeft size={22} color={BRAND.text} strokeWidth={2.4} />
+          </TouchableOpacity>
+          <Text style={styles.previewHeaderTitle}>Preview Scan</Text>
+          <TouchableOpacity
+            onPress={goClose}
+            style={styles.previewCloseBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            hitSlop={8}
+          >
+            <X size={20} color={BRAND.textMuted} strokeWidth={2.2} />
+          </TouchableOpacity>
+        </View>
 
-          {/* Inline error banner if any */}
-          {scanResult?.kind === "error" ? (
-            <View style={styles.previewErrorBanner}>
-              <View style={styles.errorBannerIconWrap}>
-                <AlertTriangle size={20} color={BRAND.orange} strokeWidth={2.2} />
-              </View>
-              <Text style={styles.previewErrorText} numberOfLines={4}>
-                {scanResult.message || scanResult.title}
-              </Text>
+        {/* Inline error banner if any */}
+        {scanResult?.kind === "error" ? (
+          <View style={styles.previewErrorBanner}>
+            <View style={styles.errorBannerIconWrap}>
+              <AlertTriangle size={20} color={BRAND.orange} strokeWidth={2.2} />
             </View>
-          ) : null}
+            <Text style={styles.previewErrorText} numberOfLines={4}>
+              {scanResult.message || scanResult.title}
+            </Text>
+          </View>
+        ) : null}
 
-          {/* Image frame */}
+        {/* Centered image area — fills available space so the image is visually centered */}
+        <View style={styles.previewCenterArea}>
           <View style={styles.previewFrame}>
             <Image source={{ uri: asset.uri }} style={styles.previewImage} resizeMode="contain" />
           </View>
-        </ScrollView>
+          <View style={styles.previewMetaRow}>
+            <View style={styles.previewMetaDot} />
+            <Text style={styles.previewMetaText}>
+              {storeName ? `Looks good, ${storeName}?` : "Looks good?"}
+            </Text>
+          </View>
+        </View>
 
         {/* Action bar — sticky at the bottom */}
         <View style={[styles.previewActions, { paddingBottom: insets.bottom + 16 }]}>
@@ -1858,39 +1901,83 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: BRAND.white,
   },
-  previewScroll: {
-    paddingHorizontal: 16,
-    gap: 16,
-  },
   previewHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingBottom: 4,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
   },
   previewHeaderTitle: {
-    fontSize: 18,
-    fontWeight: "800",
+    flex: 1,
+    textAlign: "center",
+    fontFamily: FIGMA_FONT.semibold,
+    fontSize: 17,
+    fontWeight: "700",
     color: BRAND.text,
+    letterSpacing: -0.2,
   },
-  previewCloseBtn: { padding: 4 },
+  previewBackBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: "#F1F5F9",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewCloseBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewCenterArea: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 16,
+  },
   previewFrame: {
     width: "100%",
-    height: 460,
-    borderRadius: 16,
+    aspectRatio: 3 / 4,
+    maxHeight: 520,
+    borderRadius: 20,
     overflow: "hidden",
-    backgroundColor: BRAND.surface,
+    backgroundColor: "#F8FAFC",
     borderWidth: 1,
-    borderColor: "#CBD5E1",
+    borderColor: "#E2E8F0",
     shadowColor: BRAND.text,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+    alignItems: "center",
+    justifyContent: "center",
   },
   previewImage: {
     width: "100%",
     height: "100%",
+  },
+  previewMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 16,
+  },
+  previewMetaDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: BRAND.orange,
+  },
+  previewMetaText: {
+    fontFamily: FIGMA_FONT.medium,
+    fontSize: 13,
+    color: "#475569",
+    fontWeight: "500",
   },
   previewActions: {
     flexDirection: "row",
@@ -1912,6 +1999,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   ghostLabel: {
+    fontFamily: FIGMA_FONT.semibold,
     fontSize: 15,
     fontWeight: "700",
     color: "#475569",
@@ -1935,6 +2023,7 @@ const styles = StyleSheet.create({
   },
   submitLabel: {
     color: BRAND.white,
+    fontFamily: FIGMA_FONT.semibold,
     fontSize: 15,
     fontWeight: "800",
   },
@@ -1945,6 +2034,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFBEB",
     borderRadius: 14,
     padding: 14,
+    marginHorizontal: 16,
+    marginBottom: 8,
     borderWidth: 1,
     borderColor: "#FDE68A",
   },

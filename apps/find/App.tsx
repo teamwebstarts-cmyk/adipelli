@@ -353,6 +353,12 @@ export default function App() {
             <Stack.Screen name="smart-basket" component={SmartBasketScreen} />
             <Stack.Screen name="smart-basket-cart" component={SmartBasketCartScreen} />
 
+            <Stack.Screen
+              name="smart-basket-nearby"
+              component={require("./screens/DealsHub/SmartBasket/NearbySmartBasketModal").NearbySmartBasketModal}
+              options={{ presentation: "transparentModal", animation: "slide_from_bottom" }}
+            />
+
             <Stack.Screen name="rewards" component={RewardsScreen} />
             <Stack.Screen name="rewards-how-it-works" component={RewardsHowItWorksScreen} />
             <Stack.Screen name="rewards-locked-tier" component={RewardsLockedTierScreen} />

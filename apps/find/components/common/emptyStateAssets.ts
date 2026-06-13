@@ -57,3 +57,43 @@ export const HOME_STORES_EMPTY_COPY = {
   title: 'No Stores Nearby',
   description: 'Try changing your location or check back later for stores in your area.',
 } as const;
+
+/** Store Deals tab — no products in range. */
+export const STORE_DEALS_EMPTY_COPY = {
+  title: 'No deals yet',
+  description: 'Nothing in range right now. Try again later or widen your search area.',
+} as const;
+
+/** CoffeeStreak — store is not a streak partner. */
+export const COFFEE_STREAK_NON_PARTNER_COPY = {
+  title: 'Streaks Not Available',
+  description:
+    'This store is not a streak partner yet. Try a different store or check back soon.',
+} as const;
+
+/** Wallet — no transactions yet. */
+export const WALLET_EMPTY_COPY = {
+  title: 'No Transactions Yet',
+  description: 'Invite friends to start earning rewards and your activity will show up here.',
+} as const;
+
+/** Digital Receipts — saved receipts empty. */
+export const DIGITAL_RECEIPTS_EMPTY_COPY = {
+  title: 'No Receipts Yet',
+  description:
+    'Tap scan receipt above. Scans save here and count towards rewards.',
+} as const;
+
+/** Smart Basket — no products searched. */
+export const SMART_BASKET_EMPTY_COPY = {
+  title: 'Search a product',
+  description:
+    'Type a product name above and tap to compare prices across nearby stores.',
+} as const;
+
+/** Smart Basket — no stores in range. */
+export const SMART_BASKET_NO_STORES_COPY = {
+  title: 'No Stores Nearby',
+  description:
+    'We could not find stores near your location. Try updating your location or search for a product.',
+} as const;

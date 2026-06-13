@@ -84,7 +84,7 @@ export const WALLET_COPY = {
   title: 'My Wallet',
   balanceLabel: 'Available Balance',
   balanceSubtitle: 'Wallet Overview',
-  coinAmount: '5000',
+  coinAmount: '0',
   coinLabel: 'Coins',
   withdrawFunds: 'Withdraw Funds',
   inviteEarn: 'Invite & Earn',

@@ -14,6 +14,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { FIGMA_SHADOWS } from '@/theme/figmaTheme';
+import { FyngoShimmerBone } from '@/components/skeleton/FyngoShimmer';
 
 import {
   WITHDRAW_COPY,
@@ -29,7 +30,11 @@ type ScaleProps = { u: (n: number) => number };
 
 const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : {};
 
-export function WithdrawBalanceCard({ u, balanceAmount }: ScaleProps & { balanceAmount?: string }) {
+export function WithdrawBalanceCard({
+  u,
+  balanceAmount,
+  loading,
+}: ScaleProps & { balanceAmount?: string; loading?: boolean }) {
   const L = WITHDRAW_LAYOUT;
   const copy = WITHDRAW_COPY;
   const displayAmount = balanceAmount !== undefined ? balanceAmount : copy.balanceAmount;
@@ -104,6 +109,21 @@ export function WithdrawBalanceCard({ u, balanceAmount }: ScaleProps & { balance
         resizeMode="contain"
         accessibilityLabel="Fyngo mascot"
       />
+
+      {loading ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: u(30),
+            top: u(68),
+            right: u(96),
+          }}
+          pointerEvents="none"
+          accessibilityLabel="Loading balance"
+        >
+          <FyngoShimmerBone width="60%" height={u(28)} borderRadius={u(6)} />
+        </View>
+      ) : null}
     </View>
   );
 }

@@ -4,10 +4,17 @@
  * Source of truth for visuals: Fyngo `DealsForYouTabContent` in
  * `apps/fingo-ui/screens/Deals/DealsMain/index.tsx`.
  * Source of truth for behavior: existing /deals-hub/personalized endpoint.
+ *
+ * Pixel-perfect parity with the Fyngo reference:
+ *   - Loading → `ForYouTabSkeleton` (no `ActivityIndicator`).
+ *   - Empty states use the shared `FyngoEmptyState` — the Store Deals tab
+ *     now reuses the same component/copy, so the two tabs match exactly.
+ *   - Banner rail uses the `banners` prop from the home feed; if none, the
+ *     rail is hidden (never a hardcoded default).
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
+  ImageSourcePropType,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -15,21 +22,26 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
+import type { IHomeFeedBanner } from "@adipeli/shared-types/src/home";
 
 import { useFigmaScale } from "../../hooks/useFigmaScale";
+import { resolveImageUrl } from "../../services/utils";
 import { ProductCardCarousel } from "../../components/product/ProductCardCarousel";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
+import { ForYouTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { dealsHubService } from "../../services";
 
 import { dealCardToProductCardData } from "./dealCardAdapter";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
-import { DEALS_BANNERS, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
+import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 
 type ForYouTabProps = {
   lat?: number;
   lng?: number;
   searchQuery?: string;
+  /** Home-feed banners. Hidden when absent or empty. */
+  banners?: readonly IHomeFeedBanner[];
   onOpenStore: (storeId: string) => void;
 };
 
@@ -47,7 +59,22 @@ function matchesQuery(item: IDealCard, q: string): boolean {
   ].some((field) => !!field && field.toLowerCase().includes(needle));
 }
 
-export function ForYouTab({ lat, lng, searchQuery = "", onOpenStore }: ForYouTabProps) {
+function bannersToImages(
+  banners: readonly IHomeFeedBanner[] | undefined,
+): ImageSourcePropType[] {
+  if (!banners || banners.length === 0) return [];
+  return banners
+    .filter((b) => !!b.imageUrl)
+    .map((b) => ({ uri: resolveImageUrl(b.imageUrl) }));
+}
+
+export function ForYouTab({
+  lat,
+  lng,
+  searchQuery = "",
+  banners,
+  onOpenStore,
+}: ForYouTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
   const [loading, setLoading] = useState(true);
@@ -101,6 +128,8 @@ export function ForYouTab({ lat, lng, searchQuery = "", onOpenStore }: ForYouTab
       visibleDeals.slice(chunk * 2),
     ];
   }, [visibleDeals]);
+
+  const bannerImages = useMemo(() => bannersToImages(banners), [banners]);
 
   const handleItemPress = useCallback(
     (item: { id: string; storeId?: string }) => {
@@ -156,22 +185,16 @@ export function ForYouTab({ lat, lng, searchQuery = "", onOpenStore }: ForYouTab
     [u]
   );
 
-  // Loading state
+  // Loading state — skeleton, not spinner.
   if (loading) {
     return (
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color="#fe5200" />
-        </View>
-      </ScrollView>
+      <View style={styles.container}>
+        <ForYouTabSkeleton />
+      </View>
     );
   }
 
-  // No data ever loaded
+  // No data ever loaded — same FyngoEmptyState as the Store Deals tab.
   if (allDeals.length === 0) {
     return (
       <ScrollView
@@ -190,15 +213,15 @@ export function ForYouTab({ lat, lng, searchQuery = "", onOpenStore }: ForYouTab
         <View style={styles.emptyWrap}>
           <FyngoEmptyState
             u={u}
-            title="Recommendations improve as you shop"
-            description="Scan receipt to unlock personalized picks"
+            title="No deals yet"
+            description="Nothing in range right now. Try again later or widen your search area."
           />
         </View>
       </ScrollView>
     );
   }
 
-  // Search yielded no matches
+  // Search yielded no matches — same FyngoEmptyState as the Store Deals tab.
   if (searchQuery && visibleDeals.length === 0) {
     return (
       <ScrollView
@@ -225,7 +248,8 @@ export function ForYouTab({ lat, lng, searchQuery = "", onOpenStore }: ForYouTab
     );
   }
 
-  // Normal state — 3 sections (split for-yous) interleaved with banner carousel
+  // Normal state — 3 sections (split for-yous) interleaved with banner
+  // carousel (only when the home feed supplied banners).
   return (
     <ScrollView
       style={styles.container}
@@ -270,7 +294,14 @@ export function ForYouTab({ lat, lng, searchQuery = "", onOpenStore }: ForYouTab
         </View>
       ) : null}
 
-      <DealsBannerCarousel u={u} sx={sx} banners={DEALS_BANNERS} padX={DEALS_LAYOUT.contentPadX} />
+      {bannerImages.length > 0 ? (
+        <DealsBannerCarousel
+          u={u}
+          sx={sx}
+          banners={bannerImages}
+          padX={DEALS_LAYOUT.contentPadX}
+        />
+      ) : null}
 
       {sectionDeals[1].length > 0 ? (
         <View style={styles.dealsSection}>

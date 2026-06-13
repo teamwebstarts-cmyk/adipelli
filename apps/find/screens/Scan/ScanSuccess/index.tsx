@@ -26,7 +26,7 @@ export default function ScanSuccessScreen() {
   const upc = params.upc ?? '';
 
   const handleScanAgain = useCallback(() => {
-    navigation.replace('upc-scanner');
+    navigation.navigate('upc-scanner');
   }, [navigation]);
 
   const handleViewProduct = useCallback(() => {

@@ -21,6 +21,8 @@ import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground, PrimaryCta } from '../Auth/authFigmaUi';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { HOME_STORES_EMPTY_COPY } from '@/components/common/emptyStateAssets';
 
 import { getGreeting, getUserFirstName } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapStationToHomeStoreCard } from './homeDataMappers';
@@ -603,6 +605,20 @@ export default function CustomerHomeScreen() {
           {isStationLoading && storeCards.length === 0 ? (
             <View style={styles.emptyStores}>
               <ActivityIndicator size="small" color="#fe5200" />
+            </View>
+          ) : storeCards.length === 0 ? (
+            <View
+              style={{
+                paddingVertical: u(24),
+                alignItems: 'center',
+              }}
+              accessibilityLabel={HOME_STORES_EMPTY_COPY.title}
+            >
+              <FyngoEmptyState
+                u={u}
+                title={HOME_STORES_EMPTY_COPY.title}
+                description={HOME_STORES_EMPTY_COPY.description}
+              />
             </View>
           ) : (
             storeCards.map((store, index) => (

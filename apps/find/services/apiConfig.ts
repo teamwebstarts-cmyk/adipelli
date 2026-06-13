@@ -70,6 +70,38 @@ function normalizeApiBaseUrl(value: string) {
   return `${trimmed}/api/v1/`;
 }
 
+/**
+ * Per-request timeout overrides. Some backend endpoints are heavy
+ * (multi-collection aggregations, geo distance calculations, signed-URL
+ * fan-out) and routinely exceed 8s on cold-start. The global 20s default
+ * already covers them in most cases, but a few endpoints need even more
+ * headroom. Add them here — they win over the default.
+ *
+ * Key = request URL path (e.g. "/home/feed" or "deals-hub/nearby-deals").
+ * Match is "startsWith" so trailing query params / IDs work too.
+ */
+const REQUEST_TIMEOUT_OVERRIDES: Array<{ match: string; timeoutMs: number }> = [
+  // Home feed: rewards + categories + banners + favorites + nearby stores
+  // + nearby deals — every screen's first impression. On a cold Mongo
+  // connection this easily passes 15s the very first time.
+  { match: "/home/feed", timeoutMs: 30000 },
+  // Deals hub nearby deals: geo-filtered aggregation over deals + stores.
+  { match: "/deals-hub/nearby-deals", timeoutMs: 30000 },
+  // Deals hub smart-basket search: cross-store price comparison.
+  { match: "/deals-hub/smart-basket", timeoutMs: 30000 },
+  { match: "/deals-hub/personalized", timeoutMs: 30000 },
+];
+
+function getRequestTimeout(url: string | undefined): number {
+  if (typeof url !== "string" || !url) return 20000;
+  for (const override of REQUEST_TIMEOUT_OVERRIDES) {
+    if (url.includes(override.match)) {
+      return override.timeoutMs;
+    }
+  }
+  return 20000;
+}
+
 function getExpoHost() {
   const candidates = [
     (Constants.expoConfig as any)?.hostUri,
@@ -220,9 +252,23 @@ export function makeApi(
       "Connection": "close",
     },
     withCredentials: true,
-    // 8s default — fail fast on unreachable backends instead of hanging.
-    // SSE endpoints (apiSse) override this to a much higher value or 0.
-    timeout: 8000,
+    // 20s default — gives heavy endpoints (home/feed, deals-hub/nearby-deals)
+    // headroom on cold start without making the app feel slow. Per-request
+    // overrides in REQUEST_TIMEOUT_OVERRIDES can push this even higher for
+    // specific known-slow endpoints. SSE endpoints (apiSse) override this to
+    // 0 (no timeout) because they are long-lived streams.
+    timeout: 20000,
+  });
+
+  // Apply per-request timeout overrides so specific slow endpoints can
+  // exceed the 20s default. We do this in a request interceptor (not at
+  // call site) so service code stays simple.
+  api.interceptors.request.use((config) => {
+    const resolved = getRequestTimeout(config.url);
+    if (config.timeout !== resolved) {
+      config.timeout = resolved;
+    }
+    return config;
   });
 
   const tryFallbackRequest = (error: AxiosError) => {
@@ -248,12 +294,13 @@ export function makeApi(
         "[API Retry] Network error on same URL, retrying once",
         { url: requestConfig.url, attempt: retryAttempt + 1, baseUrl: retryBaseUrl },
       );
-      // Tiny backoff (250ms) — usually enough for a dropped socket to be
-      // reaped and a fresh handshake to succeed.
+      // 500ms backoff — usually enough for a dropped socket to be
+      // reaped and a fresh handshake to succeed. Pairs with the 20s
+      // request timeout (see getRequestTimeout).
       return new Promise((resolve, reject) => {
         setTimeout(() => {
           api.request(requestConfig).then(resolve, reject);
-        }, 250);
+        }, 500);
       });
     }
 
@@ -357,7 +404,21 @@ export function makeApi(
             console.warn("[API Response] Network Error:", userMessage);
             lastNetworkErrorLog = now;
           }
-          if (now - lastNetworkErrorToastAt > NETWORK_ERROR_TOAST_THROTTLE_MS && networkErrorHandler) {
+          // Only fire the global "check your internet" toast for true
+          // connection errors (no socket, DNS failure, refused). Timeouts
+          // mean the server accepted the connection but couldn't reply in
+          // time — that's a server slowness / cold-start issue, NOT a user
+          // connectivity issue, and showing the toast makes the user
+          // restart their Wi-Fi for no reason. Callers (skeleton screens,
+          // inline error states) can still surface the error to the user.
+          const isTimeout =
+            (error.code || "").toLowerCase() === "etimedout" ||
+            (error.code || "").toLowerCase() === "econnaborted";
+          if (
+            !isTimeout &&
+            now - lastNetworkErrorToastAt > NETWORK_ERROR_TOAST_THROTTLE_MS &&
+            networkErrorHandler
+          ) {
             lastNetworkErrorToastAt = now;
             try {
               networkErrorHandler(userMessage);
@@ -440,7 +501,16 @@ export function makeApi(
           (error as any).isNetworkError = true;
 
           const now = Date.now();
-          if (now - lastNetworkErrorToastAt > NETWORK_ERROR_TOAST_THROTTLE_MS && networkErrorHandler) {
+          // Same as the with-auth path: don't toast on timeout — that's a
+          // server-slowness signal, not a user-connectivity one.
+          const isTimeout =
+            (error.code || "").toLowerCase() === "etimedout" ||
+            (error.code || "").toLowerCase() === "econnaborted";
+          if (
+            !isTimeout &&
+            now - lastNetworkErrorToastAt > NETWORK_ERROR_TOAST_THROTTLE_MS &&
+            networkErrorHandler
+          ) {
             lastNetworkErrorToastAt = now;
             try {
               networkErrorHandler(userMessage);

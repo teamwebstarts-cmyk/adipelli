@@ -32,7 +32,7 @@ export const DEALS_MAIN_LAYOUT = {
   sectionMarginBottom: 12,
   sectionGap: 10,
   dealsRowHeight: 190,
-  coinAmount: '2000',
+  coinAmount: '0',
 } as const;
 
 export const DEALS_ICONS = {

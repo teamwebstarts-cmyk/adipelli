@@ -19,6 +19,9 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { WALLET_EMPTY_COPY } from '@/components/common/emptyStateAssets';
+import { WalletScreenSkeleton } from '@/components/skeleton/FyngoScreenSkeletons';
 
 import {
   walletService,
@@ -50,6 +53,7 @@ export default function WalletScreen() {
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [walletInfo, setWalletInfo] = useState<WalletInfoResponse | null>(null);
   const [transactions, setTransactions] = useState<BackendTransaction[]>([]);
   const [paypalEmailInput, setPaypalEmailInput] = useState('');
@@ -71,6 +75,7 @@ export default function WalletScreen() {
     } finally {
       setLoading(false);
       setRefreshing(false);
+      setHasLoaded(true);
     }
   }, []);
 
@@ -302,6 +307,10 @@ export default function WalletScreen() {
   const limitDaily = walletInfo?.limits?.dailyWithdrawalLimit ?? 50;
   const limitRemaining = walletInfo?.limits?.remainingDailyLimit ?? 50;
 
+  if (loading && !hasLoaded) {
+    return <WalletScreenSkeleton />;
+  }
+
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
@@ -356,7 +365,28 @@ export default function WalletScreen() {
           loading={paypalLoading}
         />
 
-        <WalletRecentTransactionsCard u={u} transactions={mappedTransactions} loading={loading} />
+        {transactions.length === 0 && !loading ? (
+          <View
+            style={{
+              paddingHorizontal: u(layout.contentPadX),
+              paddingVertical: u(40),
+              alignItems: 'center',
+            }}
+            accessibilityLabel={WALLET_EMPTY_COPY.title}
+          >
+            <FyngoEmptyState
+              u={u}
+              title={WALLET_EMPTY_COPY.title}
+              description={WALLET_EMPTY_COPY.description}
+            />
+          </View>
+        ) : (
+          <WalletRecentTransactionsCard
+            u={u}
+            transactions={mappedTransactions}
+            loading={loading}
+          />
+        )}
 
         <Pressable
           onPress={handleViewWithdrawHistory}

@@ -160,7 +160,7 @@ export function HomeScreenSkeleton() {
         >
           <FyngoShimmerBone
             width="100%"
-            height="100%"
+            height={u(HOME_LAYOUT.bannerHeight)}
             borderRadius={u(HOME_LAYOUT.bannerRadius)}
           />
           <View
@@ -363,6 +363,292 @@ export function TopDealsDetailSkeleton() {
           </View>
         ))}
       </View>
+    </View>
+  );
+}
+
+function WalletShimmerCard({
+  u,
+  height,
+  borderRadius = 15,
+  style,
+}: {
+  u: ScaleFn;
+  height: number;
+  borderRadius?: number;
+  style?: { marginBottom?: number; width?: number };
+}) {
+  return (
+    <FyngoShimmerBone
+      width={u(WALLET_SKELETON_LAYOUT.contentWidth)}
+      height={u(height)}
+      borderRadius={u(borderRadius)}
+      style={style as any}
+    />
+  );
+}
+
+const WALLET_SKELETON_LAYOUT = {
+  frameWidth: 428,
+  contentPadX: 21.64,
+  contentWidth: 385,
+  headerGradientHeight: 395.523,
+  titleSize: 24,
+  balanceCardHeight: 131.661,
+  actionCardWidth: 180,
+  actionCardHeight: 93.639,
+  cardRadius: 15,
+  payoutCardHeight: 230,
+  transactionsCardHeight: 280,
+  withdrawLinkHeight: 60,
+  limitsCardHeight: 240,
+  transactionRowHeight: 91.512,
+  transactionIconSize: 37.73,
+} as const;
+
+/** Wallet screen — balance + quick actions + payout + transactions + limits. */
+export function WalletScreenSkeleton() {
+  const { u, screenWidth } = useFigmaScale(WALLET_SKELETON_LAYOUT.frameWidth);
+  const insets = useSafeAreaInsets();
+  const L = WALLET_SKELETON_LAYOUT;
+  const padX = u(L.contentPadX);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
+      <TopToMiddleBg
+        width={screenWidth}
+        height={u(L.headerGradientHeight) + insets.top}
+        preserveAspectRatio="none"
+        style={{ position: 'absolute', top: 0, left: 0 }}
+      />
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: padX,
+          paddingTop: insets.top + u(16),
+          paddingBottom: insets.bottom + u(32),
+        }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Header row: back button + help button */}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(16) }}>
+          <FyngoShimmerBone width={u(35)} height={u(35)} borderRadius={u(20)} />
+          <FyngoShimmerBone width={u(35)} height={u(35)} borderRadius={u(20)} />
+        </View>
+        {/* Title */}
+        <FyngoShimmerBone
+          width={u(160)}
+          height={u(L.titleSize)}
+          borderRadius={u(6)}
+          style={{ marginBottom: u(16) }}
+        />
+
+        {/* Balance card */}
+        <WalletShimmerCard
+          u={u}
+          height={L.balanceCardHeight}
+          style={{ marginBottom: u(16) }}
+        />
+
+        {/* Quick action cards row */}
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: u(16),
+          }}
+        >
+          <FyngoShimmerBone
+            width={u(L.actionCardWidth)}
+            height={u(L.actionCardHeight)}
+            borderRadius={u(L.cardRadius)}
+          />
+          <FyngoShimmerBone
+            width={u(L.actionCardWidth)}
+            height={u(L.actionCardHeight)}
+            borderRadius={u(L.cardRadius)}
+          />
+        </View>
+
+        {/* Payout account card */}
+        <WalletShimmerCard
+          u={u}
+          height={L.payoutCardHeight}
+          style={{ marginBottom: u(16) }}
+        />
+
+        {/* Recent transactions card */}
+        <WalletShimmerCard
+          u={u}
+          height={L.transactionsCardHeight}
+          style={{ marginBottom: u(16) }}
+        />
+
+        {/* Withdraw history link */}
+        <FyngoShimmerBone
+          width={u(L.contentWidth)}
+          height={u(L.withdrawLinkHeight)}
+          borderRadius={u(10)}
+          style={{ marginBottom: u(16) }}
+        />
+
+        {/* Withdrawal limits card */}
+        <WalletShimmerCard
+          u={u}
+          height={L.limitsCardHeight}
+          style={{ marginBottom: u(16) }}
+        />
+      </ScrollView>
+    </View>
+  );
+}
+
+const STATION_PROFILE_SKELETON_LAYOUT = {
+  frameWidth: 428,
+  contentPadX: 22,
+  heroHeight: 240,
+  categoryRowHeight: 40,
+  adsCarouselHeight: 140,
+  productCardHeight: 230,
+  productCardWidth: 180,
+  productsColumns: 2,
+} as const;
+
+/**
+ * Station Profile skeleton — hero + ads carousel + categories row + product
+ * grid placeholder. Mirrors the structure of `StattionProfile/index.tsx` so
+ * the skeleton → content transition is seamless.
+ */
+export function StationProfileScreenSkeleton() {
+  const { u, screenWidth } = useFigmaScale(STATION_PROFILE_SKELETON_LAYOUT.frameWidth);
+  const insets = useSafeAreaInsets();
+  const L = STATION_PROFILE_SKELETON_LAYOUT;
+  const padX = u(L.contentPadX);
+  const innerWidth = screenWidth - padX * 2;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
+      {/* Hero block — green-tinted gradient like the live screen */}
+      <View
+        style={{
+          width: screenWidth,
+          height: u(L.heroHeight),
+          backgroundColor: '#ECFDF5',
+        }}
+      />
+      {/* Floating back/share buttons (gray circles) */}
+      <View
+        style={{
+          position: 'absolute',
+          top: insets.top + u(12),
+          left: 0,
+          right: 0,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          paddingHorizontal: padX,
+        }}
+        pointerEvents="none"
+      >
+        <FyngoShimmerBone width={u(40)} height={u(40)} borderRadius={u(20)} />
+        <FyngoShimmerBone width={u(40)} height={u(40)} borderRadius={u(20)} />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + u(40) }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Info card overlapping hero */}
+        <View
+          style={{
+            marginTop: -u(40),
+            marginHorizontal: padX,
+            borderRadius: u(20),
+            backgroundColor: '#ffffff',
+            padding: u(16),
+            marginBottom: u(16),
+          }}
+        >
+          <FyngoShimmerBone
+            width="70%"
+            height={u(20)}
+            borderRadius={u(4)}
+            style={{ marginBottom: u(10) }}
+          />
+          <FyngoShimmerBone
+            width="45%"
+            height={u(12)}
+            borderRadius={u(4)}
+            style={{ marginBottom: u(14) }}
+          />
+          {/* Pill row */}
+          <View style={{ flexDirection: 'row', gap: u(8), marginBottom: u(12) }}>
+            {[60, 70, 80].map((w, i) => (
+              <FyngoShimmerBone
+                key={`pill-${i}`}
+                width={u(w)}
+                height={u(24)}
+                borderRadius={u(12)}
+              />
+            ))}
+          </View>
+          {/* Address row */}
+          <FyngoShimmerBone
+            width="85%"
+            height={u(12)}
+            borderRadius={u(4)}
+            style={{ marginBottom: u(8) }}
+          />
+          <FyngoShimmerBone width="60%" height={u(12)} borderRadius={u(4)} />
+        </View>
+
+        {/* Ads carousel placeholder */}
+        <View style={{ marginBottom: u(16) }}>
+          <FyngoShimmerBone
+            width={innerWidth}
+            height={u(L.adsCarouselHeight)}
+            borderRadius={u(16)}
+            style={{ alignSelf: 'center' }}
+          />
+        </View>
+
+        {/* Category row */}
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: u(8),
+            paddingHorizontal: padX,
+            marginBottom: u(16),
+          }}
+        >
+          {[70, 90, 80, 100].map((w, i) => (
+            <FyngoShimmerBone
+              key={`cat-${i}`}
+              width={u(w)}
+              height={u(32)}
+              borderRadius={999}
+            />
+          ))}
+        </View>
+
+        {/* Product grid (2 columns) */}
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            paddingHorizontal: padX,
+          }}
+        >
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <View key={`grid-${i}`} style={{ width: u(L.productCardWidth), marginBottom: u(16) }}>
+              <FyngoShimmerBone
+                width="100%"
+                height={u(L.productCardHeight)}
+                borderRadius={u(15)}
+              />
+            </View>
+          ))}
+        </View>
+      </ScrollView>
     </View>
   );
 }

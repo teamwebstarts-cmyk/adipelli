@@ -120,6 +120,17 @@ export const SMART_BASKET_LAYOUT = {
   bestPriceSubtitleSearchGap: 20,
   /** Figma 534 — category chips directly under search (no sub-category row). */
   exclusiveCategoryMarginTop: 16,
+  /** Skeleton-only tuning for Smart Basket screens. */
+  skeleton: {
+    /** Smart Basket product card collapsed height used for placeholders. */
+    cardCollapsedHeight: 186.504,
+    cardExpandedHeight: 286.92,
+    /** Cart row visual height for the line-item placeholder. */
+    cartRowHeight: 116,
+    cartRowRadius: 16,
+    cartRowBorder: '#ffe6d5',
+    cartRowImageSize: 72,
+  },
 } as const;
 
 export const SMART_BASKET_CARD_SHADOW = {

@@ -127,6 +127,27 @@ const NON_PARTNER_PAYLOAD: StreakStatusResponse = {
 
 const ACTIVE_HISTORY: StreakHistoryItem[] = [
   {
+    _id: 'h-active-6',
+    merchantName: 'Brew & Beans',
+    receiptDate: '2026-06-12',
+    receiptTime: '08:02',
+    totalAmount: 295,
+    validationStatus: 'valid',
+    dayNumber: 3,
+    createdAt: '2026-06-12T08:02:00.000Z',
+  },
+  {
+    _id: 'h-active-5',
+    merchantName: 'Brew & Beans',
+    receiptDate: '2026-06-12',
+    receiptTime: '07:45',
+    totalAmount: 0,
+    validationStatus: 'rejected',
+    rejectionReason: 'DUPLICATE_SCAN',
+    dayNumber: 0,
+    createdAt: '2026-06-12T07:45:00.000Z',
+  },
+  {
     _id: 'h-active-1',
     merchantName: 'Brew & Beans',
     receiptDate: '2026-06-11',

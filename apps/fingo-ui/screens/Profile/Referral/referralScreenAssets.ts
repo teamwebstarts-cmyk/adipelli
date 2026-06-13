@@ -88,7 +88,7 @@ export const REFERRAL_ICONS = {
 export const REFERRAL_COPY = {
   title: 'Refer & Earn',
   subtitle: 'Manage your account details',
-  coinAmount: '2000',
+  coinAmount: '0',
   bannerLabel: 'REFERRAL REWARDS',
   bannerTitle: 'Grow Your Circle, ',
   bannerTitleAccent: 'Get Rewarded',

@@ -259,7 +259,7 @@ export default function HomeScreen() {
               </Pressable>
             </View>
             <View style={styles.headerActions}>
-              <HomeCoinBadge sx={sx} amount="2000" />
+              <HomeCoinBadge sx={sx} amount="0" />
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Notifications"

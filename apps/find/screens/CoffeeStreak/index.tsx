@@ -32,6 +32,8 @@ import type {
   StreakStatusResponse,
 } from '../../services/streak';
 import { CoffeeStreakSkeleton } from '@/components/skeleton';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { COFFEE_STREAK_NON_PARTNER_COPY } from '@/components/common/emptyStateAssets';
 
 import {
   COFFEE_STREAK_COPY,
@@ -471,12 +473,15 @@ export default function CoffeeStreakScreen() {
         {renderHeader()}
 
         {isNonPartner ? (
-          <View style={styles.emptyCard}>
-            <View style={styles.emptyIconWrap}>
-              <Text style={{ fontSize: u(28) }}>☕</Text>
-            </View>
-            <Text style={styles.emptyTitle}>{COFFEE_STREAK_COPY.emptyTitle}</Text>
-            <Text style={styles.emptyBody}>{COFFEE_STREAK_COPY.emptyBody}</Text>
+          <View
+            style={styles.emptyCard}
+            accessibilityLabel={COFFEE_STREAK_NON_PARTNER_COPY.title}
+          >
+            <FyngoEmptyState
+              u={u}
+              title={COFFEE_STREAK_NON_PARTNER_COPY.title}
+              description={COFFEE_STREAK_NON_PARTNER_COPY.description}
+            />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={COFFEE_STREAK_COPY.emptyCta}
@@ -526,7 +531,11 @@ export default function CoffeeStreakScreen() {
             ) : null}
 
             {activeTab === 'history' ? (
-              <CoffeeStreakHistoryCard u={u} items={historyItems} />
+              <CoffeeStreakHistoryCard
+                u={u}
+                items={historyItems}
+                onEmptyCtaPress={rewardReady ? undefined : handleScan}
+              />
             ) : null}
 
             {activeTab === 'guide' ? (

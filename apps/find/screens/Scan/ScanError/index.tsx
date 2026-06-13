@@ -10,20 +10,49 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 
 import { ScanOrangeButton } from '../scanFigmaUi';
+import { SCAN_COPY } from '../scanScreenAssets';
+import type { ScanErrorReason } from '../useScanUpcLookup';
 
 type ErrorRouteParams = {
   upc?: string;
+  reason?: ScanErrorReason;
 };
+
+function resolveErrorCopy(reason: ScanErrorReason | undefined, upc: string) {
+  if (reason === 'network') {
+    return {
+      title: SCAN_COPY.errorNetworkTitle,
+      description: SCAN_COPY.errorNetworkDescription,
+      primaryLabel: SCAN_COPY.tryAgain,
+      showManualEntry: true,
+    };
+  }
+  // Default + 'not_found' + 'invalid' all share the not-found flow.
+  return {
+    title: SCAN_COPY.errorNotFoundTitle,
+    description: SCAN_COPY.errorNotFoundDescription(upc),
+    primaryLabel: SCAN_COPY.tryAgain,
+    showManualEntry: true,
+  };
+}
 
 export default function ScanErrorScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
   const { u, screenWidth } = useFigmaScale();
   const insets = useSafeAreaInsets();
-  const upc = (route.params as ErrorRouteParams | undefined)?.upc;
+  const params = (route.params || {}) as ErrorRouteParams;
+  const upc = params.upc ?? '';
+  const reason = params.reason;
+  const copy = resolveErrorCopy(reason, upc);
 
-  const handleScanAgain = useCallback(() => {
-    navigation.replace('upc-scanner');
+  const handleRetry = useCallback(() => {
+    // Pop back to the live scanner. `replace` would unmount ScanMain and
+    // reset the camera permission state; we want the viewfinder + permission
+    // to stay warm so the next scan is instant. The same target also
+    // re-opens the manual-entry sheet in scanning state, so the user can
+    // pivot from a failed scan straight to typing a UPC.
+    navigation.navigate('upc-scanner');
   }, [navigation]);
 
   const styles = useMemo(
@@ -45,6 +74,10 @@ export default function ScanErrorScreen() {
           paddingHorizontal: u(24),
           paddingTop: insets.top + u(16),
         },
+        actions: {
+          alignItems: 'center',
+          gap: u(12),
+        },
       }),
     [insets.top, screenWidth, u],
   );
@@ -59,19 +92,23 @@ export default function ScanErrorScreen() {
         preserveAspectRatio="none"
       />
       <View style={styles.content}>
-        <FyngoScreenHeader u={u} title="Scan Result" onBack={handleScanAgain} titleMarginBottom={16} />
+        <FyngoScreenHeader
+          u={u}
+          title="Scan Result"
+          onBack={handleRetry}
+          titleMarginBottom={16}
+        />
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingBottom: u(60) }}>
-          <FyngoEmptyState
-            u={u}
-            title="No product found"
-            description={
-              upc
-                ? `We could not find a match for ${upc}. Try scanning again or enter a different UPC.`
-                : 'We could not find a match for this barcode. Try scanning again or enter a different UPC.'
-            }
-          />
-          <View style={{ alignItems: 'center', marginTop: u(24) }}>
-            <ScanOrangeButton u={u} label="Scan again" onPress={handleScanAgain} />
+          <FyngoEmptyState u={u} title={copy.title} description={copy.description} />
+          <View style={[styles.actions, { marginTop: u(24) }]}>
+            <ScanOrangeButton u={u} label={copy.primaryLabel} onPress={handleRetry} />
+            {copy.showManualEntry ? (
+              <ScanOrangeButton
+                u={u}
+                label={SCAN_COPY.enterUpcInstead}
+                onPress={handleRetry}
+              />
+            ) : null}
           </View>
         </View>
       </View>

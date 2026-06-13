@@ -169,7 +169,7 @@ export const COFFEE_STREAK_COPY = {
 
 export const COFFEE_STREAK_MOCK = {
   userName: 'Alex',
-  coinBalance: '2000',
+  coinBalance: '0',
   storeName: 'Zenvista Store',
   currentStreak: 3,
   bestStreak: 5,

@@ -20,7 +20,7 @@ import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
 import { pushNotificationService } from "./services/pushNotification";
-import { setNetworkErrorHandler } from "./services/apiConfig";
+import { setNetworkErrorHandler, setNetworkSuccessHandler } from "./services/apiConfig";
 
 // Detail Screens moved to Stack for proper history/back behavior
 import StoreDetailScreen from "./screens/StoreDetail";
@@ -253,7 +253,16 @@ export default function App() {
     setNetworkErrorHandler((message: string) => {
       setNetworkErrorToast({ visible: true, message });
     });
-    return () => setNetworkErrorHandler(null);
+    // Dismiss the toast as soon as any request succeeds — otherwise a stale
+    // "Please check your internet" banner can linger on screen long after the
+    // backend is back up.
+    setNetworkSuccessHandler(() => {
+      setNetworkErrorToast((p) => (p.visible ? { ...p, visible: false } : p));
+    });
+    return () => {
+      setNetworkErrorHandler(null);
+      setNetworkSuccessHandler(null);
+    };
   }, []);
 
   // Redirect to sign-in when session is inactive or expired

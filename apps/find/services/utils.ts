@@ -7,9 +7,18 @@ import {
   apiWithAuth,
   apiWithoutAuth,
   setNetworkErrorHandler,
+  setNetworkSuccessHandler,
 } from "./apiConfig";
 
-export { AUTHINFO_KEY, apiBaseUrl, serverBaseUrl, apiWithAuth, apiWithoutAuth, setNetworkErrorHandler };
+export {
+  AUTHINFO_KEY,
+  apiBaseUrl,
+  serverBaseUrl,
+  apiWithAuth,
+  apiWithoutAuth,
+  setNetworkErrorHandler,
+  setNetworkSuccessHandler,
+};
 
 class Session {
   private get authInfo() {

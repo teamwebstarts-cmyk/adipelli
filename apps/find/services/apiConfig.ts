@@ -13,11 +13,24 @@ let lastNetworkErrorLog = 0;
 const NETWORK_ERROR_TOAST_THROTTLE_MS = 8000; // Max one global toast per 8 seconds
 let lastNetworkErrorToastAt = 0;
 
+/**
+ * Network-status callbacks. The app registers these in `App.tsx` to drive a
+ * global toast. We expose both `onError` (show the toast) and `onSuccess`
+ * (dismiss it) so that the toast clears as soon as the network is healthy
+ * again — otherwise a stale "Please check your internet" banner can linger
+ * on screen long after the backend has come back up.
+ */
 export type NetworkErrorHandler = (message: string) => void;
+export type NetworkSuccessHandler = () => void;
 let networkErrorHandler: NetworkErrorHandler | null = null;
+let networkSuccessHandler: NetworkSuccessHandler | null = null;
 
 export function setNetworkErrorHandler(handler: NetworkErrorHandler | null) {
   networkErrorHandler = handler;
+}
+
+export function setNetworkSuccessHandler(handler: NetworkSuccessHandler | null) {
+  networkSuccessHandler = handler;
 }
 
 function isNetworkError(error: AxiosError): boolean {
@@ -313,6 +326,16 @@ export function makeApi(
     api.interceptors.response.use(
       (response: AxiosResponse) => {
         console.log("[API Response] Success:", response.config.url, response.data);
+        // A successful response means the network is healthy. Dismiss any
+        // stale "Network Error" toast so the user doesn't see a false alarm
+        // hanging on screen.
+        if (networkSuccessHandler) {
+          try {
+            networkSuccessHandler();
+          } catch (e) {
+            console.warn("[API Response] Network success handler failed", e);
+          }
+        }
         return response.data;
       },
       async (error: AxiosError) => {
@@ -395,6 +418,13 @@ export function makeApi(
     api.interceptors.response.use(
       (response: AxiosResponse) => {
         console.log("[API Response] Success (no auth):", response.config.url, response.data);
+        if (networkSuccessHandler) {
+          try {
+            networkSuccessHandler();
+          } catch (e) {
+            console.warn("[API Response] Network success handler failed (no-auth)", e);
+          }
+        }
         return response.data;
       },
       (error: AxiosError) => {

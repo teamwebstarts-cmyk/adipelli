@@ -31,7 +31,6 @@ import { HomeCoinBadge } from "../../screens/Dashboard/figma/homeFigmaUi";
 
 import { DealDetailModal } from "./DealDetailModal";
 import { ForYouTab } from "./ForYouTab";
-import { SmartBasketSheet } from "./SmartBasketSheet";
 import { StoreDealsTab } from "./StoreDealsTab";
 import BasketIcon from "../../assets/icons/deals/basket-icon.svg";
 import { DEALS_COPY, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
@@ -57,7 +56,6 @@ export default function DealsHubScreen() {
   const [storedSearchQuery, setStoredSearchQuery] = useState("");
   const [forYouSearchQuery, setForYouSearchQuery] = useState("");
   const [detailItem, setDetailItem] = useState<IDealCard | null>(null);
-  const [basketVisible, setBasketVisible] = useState(false);
   const [basketItems, setBasketItems] = useState<IDealCard[]>([]);
   const [coords, setCoords] = useState<{ lat?: number; lng?: number }>({
     lat: route.params?.lat,
@@ -125,7 +123,6 @@ export default function DealsHubScreen() {
   const goToStore = useCallback(
     (item: IDealCard) => {
       closeDetail();
-      setBasketVisible(false);
       navigation.navigate("station-profile", { stationId: item.storeId });
     },
     [closeDetail, navigation]
@@ -133,11 +130,14 @@ export default function DealsHubScreen() {
 
   const openForYouStore = useCallback(
     (storeId: string) => {
-      setBasketVisible(false);
       navigation.navigate("station-profile", { stationId: storeId });
     },
     [navigation]
   );
+
+  const openSmartBasket = useCallback(() => {
+    navigation.navigate("smart-basket");
+  }, [navigation]);
 
   const handleBack = useCallback(() => {
     try {
@@ -260,7 +260,7 @@ export default function DealsHubScreen() {
             <View style={styles.headerActions}>
               <HomeCoinBadge sx={sx} amount={String(DEALS_LAYOUT.coinAmount)} />
               <Pressable
-                onPress={() => setBasketVisible(true)}
+                onPress={openSmartBasket}
                 style={[
                   styles.cartButton,
                   {
@@ -360,15 +360,6 @@ export default function DealsHubScreen() {
         onClose={closeDetail}
         onGoToStore={goToStore}
         onAddToBasket={addToBasket}
-      />
-
-      <SmartBasketSheet
-        visible={basketVisible}
-        lat={coords.lat}
-        lng={coords.lng}
-        addedItems={basketItems}
-        onClose={() => setBasketVisible(false)}
-        onOpenStore={(storeId) => navigation.navigate("station-profile", { stationId: storeId })}
       />
     </View>
   );

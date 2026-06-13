@@ -36,6 +36,8 @@ import ScanErrorScreen from "./screens/Scan/ScanError";
 import ProductAvailabilityScreen from "./screens/ProductAvailability";
 import CoffeeStreakScreen from "./screens/CoffeeStreak";
 import ScanReceiptScreen from "./screens/CoffeeStreak/ScanReceipt";
+import SmartBasketScreen from "./screens/DealsHub/SmartBasket/SmartBasketScreen";
+import SmartBasketCartScreen from "./screens/DealsHub/SmartBasket/SmartBasketCartScreen";
 import CoffeeStreakDevPanel from "./screens/CoffeeStreak/CoffeeStreakDevPanel";
 import LocationSelectScreen from "./screens/Location/LocationSelectScreen";
 import MapLocationScreen from "./screens/Location/MapLocationScreen";
@@ -348,6 +350,8 @@ export default function App() {
             <Stack.Screen name="scan-success" component={ScanSuccessScreen} />
             <Stack.Screen name="scan-error" component={ScanErrorScreen} />
             <Stack.Screen name="scan-receipt" component={ScanReceiptScreen} />
+            <Stack.Screen name="smart-basket" component={SmartBasketScreen} />
+            <Stack.Screen name="smart-basket-cart" component={SmartBasketCartScreen} />
 
             <Stack.Screen name="rewards" component={RewardsScreen} />
             <Stack.Screen name="rewards-how-it-works" component={RewardsHowItWorksScreen} />

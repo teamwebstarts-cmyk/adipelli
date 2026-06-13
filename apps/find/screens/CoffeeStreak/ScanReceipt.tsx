@@ -1,10 +1,12 @@
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
   Easing,
   Image,
   Platform,
+  Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
@@ -14,14 +16,18 @@ import {
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
+import { LinearGradient } from "expo-linear-gradient";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Path, Rect, Stop } from "react-native-svg";
 import {
   AlertTriangle,
-  Calendar,
-  Camera,
-  CheckCircle2,
   ArrowLeft,
+  Calendar,
+  CheckCircle2,
   Coffee,
   ImageOff,
+  RotateCcw,
   ScanLine,
   Send,
   Sparkles,
@@ -30,7 +36,9 @@ import {
   XCircle,
   Flame,
   Info,
-  RotateCcw,
+  FileImage,
+  Loader2,
+  Camera,
 } from "lucide-react-native";
 
 import { streakService } from "../../services";
@@ -42,6 +50,22 @@ import {
 } from "./scanReceiptErrors";
 
 const { width: SW, height: SH } = Dimensions.get("window");
+
+/* ─── Brand palette (Fyngo orange) ─── */
+const BRAND = {
+  orange: "#FE5200",
+  orangeAlt: "#FF6B00",
+  orangeSoft: "#FFEDD5",
+  orangeSoftBorder: "#FFE6D5",
+  orangePeach: "#FFF5F0",
+  text: "#0F172A",
+  textMuted: "#64748B",
+  textSubtle: "#94A3B8",
+  surface: "#F1F5F9",
+  surfaceMuted: "#E2E8F0",
+  white: "#FFFFFF",
+  black: "#000000",
+} as const;
 
 /* ─── Types ─── */
 type ScanResultState = {
@@ -66,6 +90,22 @@ type ProcessingPhase =
   | "reading"
   | "finalising";
 
+type Step = "pick" | "preview" | "processing" | "done";
+
+type PickedAsset = {
+  uri: string;
+  base64?: string;
+  mimeType: string;
+};
+
+function getTimezone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return undefined;
+  }
+}
+
 /* ─── Error resolver (delegates to shared utility) ─── */
 // Re-exported for any external imports; the implementation lives in
 // `scanReceiptErrors.ts` so it can be unit-tested in isolation.
@@ -82,80 +122,166 @@ function getFriendlyError(
   };
 }
 
-function getTimezone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch {
-    return undefined;
-  }
-}
-
-/* ─── Error accent colour map ─── */
-// Re-exported for any external imports; the implementation lives in
-// `scanReceiptErrors.ts` so it can be unit-tested in isolation.
 function getErrorAccent(type?: string) {
   return getScanErrorAccent(type as ScanErrorType);
 }
 
-/* ─── Processing steps config (simplified to 3 steps) ─── */
+/* ─── Processing steps config (3 steps, orange-themed) ─── */
 const PROCESSING_STEPS: { phase: ProcessingPhase; label: string; sublabel: string }[] = [
   { phase: "uploading", label: "Uploading receipt", sublabel: "Sending your photo…" },
-  { phase: "reading", label: "Analyzing receipt", sublabel: "Reading text & items…" },
+  { phase: "reading", label: "Reading receipt", sublabel: "Looking for items & date…" },
   { phase: "finalising", label: "Confirming details", sublabel: "Almost done…" },
 ];
 
-/* ─── Corner bracket ─── */
-function CornerBracket({
-  pos,
-}: {
-  pos: "tl" | "tr" | "bl" | "br";
-}) {
-  const opacity = useRef(new Animated.Value(0.6)).current;
-  const glowOpacity = useRef(new Animated.Value(0.4)).current;
+/* ─── Shared status bar pill (Fyngo orange) ─── */
+function StatusBarPill({ active, storeName }: { active: boolean; storeName?: string }) {
+  return (
+    <View
+      style={[
+        statusPillStyles.shell,
+        active ? statusPillStyles.active : statusPillStyles.idle,
+      ]}
+    >
+      <View style={statusPillStyles.dot} />
+      <Text style={statusPillStyles.text} numberOfLines={1}>
+        {active
+          ? "Receipt captured — ready to process"
+          : storeName
+            ? `Align receipt · ${storeName}`
+            : "Align receipt · Store · Date · Total"}
+      </Text>
+    </View>
+  );
+}
 
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(opacity, { toValue: 1, duration: 1000, useNativeDriver: true }),
-        Animated.timing(opacity, { toValue: 0.6, duration: 1000, useNativeDriver: true }),
-      ])
-    ).start();
+const statusPillStyles = StyleSheet.create({
+  shell: {
+    position: "absolute",
+    left: (SW - 234) / 2,
+    bottom: 46,
+    width: 234,
+    height: 40,
+    borderRadius: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    gap: 8,
+    zIndex: 3,
+  },
+  idle: { backgroundColor: "rgba(0,0,0,0.7)" },
+  active: { backgroundColor: "rgba(254, 82, 0, 0.9)" },
+  dot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: BRAND.white,
+  },
+  text: {
+    flex: 1,
+    color: BRAND.white,
+    fontSize: 11,
+    fontWeight: "600",
+  },
+});
 
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(glowOpacity, { toValue: 0.9, duration: 1400, useNativeDriver: false }),
-        Animated.timing(glowOpacity, { toValue: 0.4, duration: 1400, useNativeDriver: false }),
-      ]),
-      { iterations: -1 }
-    ).start();
-  }, []);
-
-  const posStyle = {
-    tl: { top: -2, left: -2, borderTopWidth: 3, borderLeftWidth: 3, borderTopLeftRadius: 20 },
-    tr: { top: -2, right: -2, borderTopWidth: 3, borderRightWidth: 3, borderTopRightRadius: 20 },
-    bl: { bottom: -2, left: -2, borderBottomWidth: 3, borderLeftWidth: 3, borderBottomLeftRadius: 20 },
-    br: { bottom: -2, right: -2, borderBottomWidth: 3, borderRightWidth: 3, borderBottomRightRadius: 20 },
-  }[pos];
+/* ─── Capture button (Fyngo orange ring + inner white) ─── */
+function CaptureButton({ onPress }: { onPress: () => void }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const onIn = () =>
+    Animated.spring(scale, { toValue: 0.92, useNativeDriver: true, friction: 8, tension: 100 }).start();
+  const onOut = () =>
+    Animated.spring(scale, { toValue: 1, useNativeDriver: true, friction: 6, tension: 200 }).start();
 
   return (
-    <>
-      {/* Glow layer */}
-      <Animated.View
-        style={[
-          styles.corner,
-          posStyle as any,
-          { borderColor: "#22C55E", shadowColor: "#22C55E", shadowOpacity: glowOpacity, shadowRadius: 12, opacity: 1 },
-        ]}
+    <Pressable
+      onPressIn={onIn}
+      onPressOut={onOut}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Capture receipt"
+    >
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Svg width={94} height={94} viewBox="0 0 94 94" fill="none">
+          <Circle
+            cx={46.5796}
+            cy={46.5796}
+            r={44.5796}
+            fill={BRAND.black}
+            fillOpacity={0.17}
+            stroke={BRAND.orange}
+            strokeWidth={4}
+          />
+          <Path
+            d="M59.4131 34.1511H54.5572L53.9917 32.4548C53.7192 31.6312 53.1938 30.9145 52.4902 30.4069C51.7866 29.8993 50.9409 29.6266 50.0733 29.6277H43.0869C42.2195 29.627 41.3741 29.8999 40.6708 30.4075C39.9675 30.915 39.4422 31.6315 39.1696 32.4548L38.603 34.1511H33.7471C32.6521 34.1523 31.6024 34.5878 30.8281 35.3621C30.0539 36.1363 29.6184 37.1861 29.6172 38.281V54.9047C29.6196 55.9988 30.0556 57.0474 30.8297 57.8207C31.6038 58.594 32.6529 59.0288 33.7471 59.03H59.4176C60.5118 59.0276 61.5604 58.5916 62.3336 57.8175C63.1069 57.0434 63.5418 55.9943 63.543 54.9001V38.2765C63.5406 37.1823 63.1045 36.1337 62.3336 35.3605C61.5563 34.5872 60.5072 34.1523 59.4131 34.1511ZM61.2812 54.9001C61.2807 55.3954 61.0836 55.8703 60.7334 56.2205C60.3832 56.5707 59.9084 56.7677 59.4131 56.7683H33.7471C33.2518 56.7677 32.777 56.5707 32.4267 56.2205C32.0765 55.8703 31.8795 55.3954 31.8789 54.9001V38.2765C31.8807 37.782 32.0782 37.3083 32.4283 36.9591C32.7784 36.6098 33.2526 36.4134 33.7471 36.4128H39.4183C39.6556 36.4127 39.8868 36.3379 40.0792 36.1991C40.2716 36.0602 40.4154 35.8644 40.4904 35.6393L41.3148 33.1661C41.4386 32.7942 41.6764 32.4706 41.9945 32.2414C42.3126 32.0122 42.6948 31.8891 43.0869 31.8894H50.0733C50.4655 31.889 50.8479 32.0122 51.1661 32.2417C51.4842 32.4711 51.7219 32.795 51.8454 33.1673L52.6698 35.6393C52.7447 35.8644 52.8886 36.0602 53.081 36.1991C53.2734 36.3379 53.5046 36.4127 53.7418 36.4128H59.4131C59.9084 36.4134 60.3832 36.6105 60.7334 36.9607C61.0836 37.3109 61.2807 37.7857 61.2812 38.281V54.9001ZM46.5801 37.5437C44.9026 37.5437 43.2628 38.0411 41.868 38.9731C40.4733 39.905 39.3862 41.2297 38.7442 42.7794C38.1023 44.3292 37.9343 46.0346 38.2616 47.6798C38.5889 49.325 39.3966 50.8363 40.5828 52.0224C41.7689 53.2086 43.2802 54.0164 44.9254 54.3436C46.5707 54.6709 48.276 54.5029 49.8258 53.861C51.3756 53.219 52.7002 52.132 53.6321 50.7372C54.5641 49.3424 55.0615 47.7026 55.0615 46.0251C55.0591 43.7765 54.1648 41.6206 52.5747 40.0305C50.9847 38.4404 48.8288 37.5461 46.5801 37.5437ZM46.5801 52.2449C45.3499 52.2449 44.1474 51.8801 43.1246 51.1967C42.1018 50.5132 41.3046 49.5418 40.8338 48.4053C40.363 47.2688 40.2399 46.0182 40.4799 44.8117C40.7199 43.6052 41.3122 42.497 42.1821 41.6271C43.0519 40.7573 44.1602 40.1649 45.3667 39.9249C46.5732 39.6849 47.8238 39.8081 48.9603 40.2789C50.0968 40.7496 51.0682 41.5468 51.7516 42.5697C52.435 43.5925 52.7998 44.795 52.7998 46.0251C52.798 47.6742 52.1421 49.2551 50.9761 50.4212C49.8101 51.5872 48.2291 52.2431 46.5801 52.2449Z"
+            fill={BRAND.white}
+          />
+          <Path
+            d="M57.8887 40.9363C58.5132 40.9363 59.0195 40.43 59.0195 39.8054C59.0195 39.1809 58.5132 38.6746 57.8887 38.6746C57.2641 38.6746 56.7578 39.1809 56.7578 39.8054C56.7578 40.43 57.2641 40.9363 57.8887 40.9363Z"
+            fill={BRAND.white}
+          />
+        </Svg>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/* ─── Round top-control button (close / flash / help) ─── */
+function RoundTopButton({
+  onPress,
+  accessibilityLabel,
+  backgroundColor = BRAND.white,
+  borderColor = BRAND.white,
+  children,
+}: {
+  onPress: () => void;
+  accessibilityLabel: string;
+  backgroundColor?: string;
+  borderColor?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      style={{
+        width: 35,
+        height: 35,
+        borderRadius: 20,
+        backgroundColor,
+        borderWidth: 1,
+        borderColor,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+/* ─── Flash icon (inline SVG so we don't depend on a missing icon) ─── */
+function FlashIcon({ color = BRAND.black }: { color?: string }) {
+  return (
+    <Svg width={11} height={16} viewBox="0 0 11 16" fill="none">
+      <Path
+        d="M1.6706 15.6236C1.58148 15.6275 1.49273 15.6099 1.4118 15.5724C1.33087 15.5349 1.26011 15.4785 1.20546 15.408C1.15081 15.3375 1.11386 15.2549 1.0977 15.1672C1.08155 15.0795 1.08666 14.9892 1.11261 14.9038L3.14926 8.3698H0.554624C0.45779 8.36978 0.362627 8.34456 0.27849 8.29663C0.194354 8.24869 0.124142 8.17968 0.074756 8.09639C0.0257825 8.01156 0 7.91534 0 7.81739C0 7.71944 0.0257825 7.62322 0.074756 7.5384L3.98066 0.284573C4.02864 0.199201 4.09824 0.12796 4.18248 0.0780075C4.26671 0.0280553 4.36261 0.00115179 4.46053 0H8.36644C8.46327 1.68889e-05 8.55843 0.0252339 8.64257 0.073172C8.72671 0.12111 8.79692 0.190119 8.8463 0.273413C8.89528 0.358238 8.92106 0.45446 8.92106 0.552407C8.92106 0.650354 8.89528 0.746575 8.8463 0.8314L6.52508 5.02188H9.48241C9.58758 5.02218 9.69053 5.05219 9.77938 5.10847C9.86823 5.16474 9.93937 5.24498 9.9846 5.33993C10.0308 5.43598 10.0485 5.54326 10.0357 5.64906C10.0228 5.75487 9.97991 5.85478 9.91206 5.93698L2.10025 15.4227C2.04778 15.4857 1.98209 15.5364 1.90783 15.5711C1.83357 15.6058 1.75257 15.6238 1.6706 15.6236ZM1.48646 7.25383H3.90254C3.98964 7.25447 4.07538 7.2755 4.15289 7.31523C4.23041 7.35495 4.29755 7.41227 4.34893 7.4826C4.40091 7.5519 4.43603 7.63235 4.45153 7.71758C4.46703 7.8028 4.46247 7.89047 4.43821 7.97363L3.03208 12.5324L8.29948 6.13785H5.5765C5.47967 6.13784 5.38451 6.11262 5.30037 6.06468C5.21623 6.01674 5.14602 5.94773 5.09663 5.86444C5.04766 5.77961 5.02188 5.68339 5.02188 5.58545C5.02188 5.4875 5.04766 5.39128 5.09663 5.30645L7.41786 1.11597H4.79532L1.48646 7.25383Z"
+        fill={color}
       />
-      {/* Main bracket */}
-      <Animated.View
-        style={[
-          styles.corner,
-          posStyle as any,
-          { borderColor: "#22C55E", opacity },
-        ]}
+    </Svg>
+  );
+}
+
+/* ─── Close icon (X) inline ─── */
+function CloseIcon() {
+  return (
+    <Svg width={35} height={35} viewBox="0 0 35 35" fill="none">
+      <Rect x={0.5} y={0.5} width={34} height={34} rx={17} fill={BRAND.white} stroke="#FFAF89" />
+      <Path
+        d="M18.8425 17.4996L22.9171 21.5742C23.2878 21.9449 23.2878 22.5455 22.9171 22.9163C22.5463 23.287 21.9457 23.287 21.5749 22.9163L17.5004 18.8417L13.4258 22.9163C13.0551 23.287 12.4545 23.287 12.0837 22.9163C11.713 22.5455 11.713 21.9449 12.0837 21.5742L16.1583 17.4996L12.0837 13.4251C11.713 13.0543 11.713 12.4537 12.0837 12.0829C12.2691 11.8976 12.5119 11.8049 12.7548 11.8049C12.9976 11.8049 13.2405 11.8976 13.4258 12.0829L17.5004 16.1575L21.5749 12.0829C21.7603 11.8976 22.0032 11.8049 22.246 11.8049C22.4888 11.8049 22.7317 11.8976 22.9171 12.0829C23.2878 12.4537 23.2878 13.0543 22.9171 13.4251L18.8425 17.4996Z"
+        fill={BRAND.black}
       />
-    </>
+    </Svg>
   );
 }
 
@@ -210,48 +336,93 @@ function ProcessingStepRow({
   return (
     <Animated.View
       style={[
-        styles.stepRow,
+        stepStyles.row,
         { opacity, transform: [{ translateX: slideX }] },
-        isActive && styles.stepRowActive,
+        isActive && stepStyles.rowActive,
       ]}
     >
-      {/* State indicator */}
       <View
         style={[
-          styles.stepDot,
-          isDone && styles.stepDotDone,
-          isActive && styles.stepDotActive,
+          stepStyles.dot,
+          isDone && stepStyles.dotDone,
+          isActive && stepStyles.dotActive,
         ]}
       >
         {isDone ? (
           <Animated.View style={{ transform: [{ scale: checkScale }] }}>
-            <CheckCircle2 size={14} color="#FFF" strokeWidth={2.5} />
+            <CheckCircle2 size={14} color={BRAND.white} strokeWidth={2.5} />
           </Animated.View>
         ) : isActive ? (
-          <ActivityIndicator size="small" color="#16A34A" />
+          <ActivityIndicator size="small" color={BRAND.orange} />
         ) : null}
       </View>
 
-      {/* Text */}
-      <View style={styles.stepText}>
+      <View style={stepStyles.text}>
         <Text
           style={[
-            styles.stepLabel,
-            isDone && styles.stepLabelDone,
-            isActive && styles.stepLabelActive,
+            stepStyles.label,
+            isDone && stepStyles.labelDone,
+            isActive && stepStyles.labelActive,
           ]}
         >
           {label}
         </Text>
-        {isActive && (
-          <Text style={styles.stepSublabel}>{sublabel}</Text>
-        )}
+        {isActive && <Text style={stepStyles.sublabel}>{sublabel}</Text>}
       </View>
     </Animated.View>
   );
 }
 
-/* ─── Processing screen ─── */
+const stepStyles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+  },
+  rowActive: { backgroundColor: "rgba(254, 82, 0, 0.06)" },
+  dot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: BRAND.surface,
+    borderWidth: 1.5,
+    borderColor: BRAND.surfaceMuted,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dotActive: {
+    backgroundColor: "rgba(254, 82, 0, 0.1)",
+    borderColor: BRAND.orange,
+  },
+  dotDone: {
+    backgroundColor: BRAND.orange,
+    borderColor: BRAND.orange,
+  },
+  text: { flex: 1, gap: 1 },
+  label: {
+    color: BRAND.textSubtle,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  labelActive: {
+    color: BRAND.orange,
+    fontWeight: "700",
+  },
+  labelDone: {
+    color: BRAND.textMuted,
+    fontWeight: "600",
+  },
+  sublabel: {
+    color: "#CBD5E1",
+    fontSize: 11,
+    fontWeight: "500",
+  },
+});
+
+/* ─── Processing screen (orange-themed, with elapsed + cancel) ─── */
 function ProcessingScreen({
   phase,
   onCancel,
@@ -261,18 +432,13 @@ function ProcessingScreen({
   onCancel?: () => void;
   elapsedSeconds?: number;
 }) {
-  const bgOpacity = useRef(new Animated.Value(0)).current;
   const cardY = useRef(new Animated.Value(24)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
-
   const orbScale = useRef(new Animated.Value(1)).current;
   const orbOpacity = useRef(new Animated.Value(0.5)).current;
-  const iconRotate = useRef(new Animated.Value(0)).current;
-  const iconRotateReverse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.parallel([
-      Animated.timing(bgOpacity, { toValue: 1, duration: 260, useNativeDriver: true }),
       Animated.timing(cardY, {
         toValue: 0,
         duration: 420,
@@ -316,100 +482,44 @@ function ProcessingScreen({
             useNativeDriver: true,
           }),
         ]),
-      ])
-    );
-    const spin = Animated.loop(
-      Animated.timing(iconRotate, {
-        toValue: 1,
-        duration: 5000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    );
-    const spinReverse = Animated.loop(
-      Animated.timing(iconRotateReverse, {
-        toValue: 1,
-        duration: 12000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
+      ]),
     );
     pulse.start();
-    spin.start();
-    spinReverse.start();
-    return () => {
-      pulse.stop();
-      spin.stop();
-      spinReverse.stop();
-    };
+    return () => pulse.stop();
   }, []);
 
   const currentIndex = PROCESSING_STEPS.findIndex((s) => s.phase === phase);
 
-  const rotate = iconRotate.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "360deg"],
-  });
-
-  const rotateReverse = iconRotateReverse.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "-360deg"],
-  });
-
   return (
-    <Animated.View style={[styles.processingOverlay, { opacity: bgOpacity }]}>
+    <View style={processingStyles.overlay}>
       <Animated.View
         style={[
-          styles.processingCard,
+          processingStyles.card,
           { transform: [{ translateY: cardY }], opacity: cardOpacity },
         ]}
       >
         {/* Spinner icon */}
-        <View style={styles.processingIconArea}>
+        <View style={processingStyles.iconArea}>
           <Animated.View
             style={[
-              styles.processingOrb,
+              processingStyles.orb,
               { transform: [{ scale: orbScale }], opacity: orbOpacity },
             ]}
           />
-
-          {/* Single rotating ring */}
-          <Animated.View
-            style={[
-              styles.processingIconRing,
-              { transform: [{ rotate }] },
-            ]}
-          >
-            {Array.from({ length: 8 }).map((_, i) => (
-              <View
-                key={`dot-${i}`}
-                style={[
-                  styles.ringDot,
-                  {
-                    transform: [
-                      { rotate: `${i * 45}deg` },
-                      { translateY: -38 },
-                    ],
-                  },
-                ]}
-              />
-            ))}
-          </Animated.View>
-
-          <View style={styles.processingIconCenter}>
-            <ScanLine size={26} color="#16A34A" strokeWidth={2.2} />
+          <View style={processingStyles.iconRing}>
+            <ActivityIndicator size="large" color={BRAND.orange} />
           </View>
         </View>
 
-        <Text style={styles.processingTitle}>Processing…</Text>
-        <Text style={styles.processingSubtitle}>
+        <Text style={processingStyles.title}>Processing…</Text>
+        <Text style={processingStyles.subtitle}>
           {elapsedSeconds > 0
             ? `Working for ${elapsedSeconds}s — usually finishes in under 8s`
             : "This will take a few seconds"}
         </Text>
 
-        {/* Simplified 3-step indicator */}
-        <View style={styles.processingSteps}>
+        {/* 3-step indicator */}
+        <View style={processingStyles.steps}>
           {PROCESSING_STEPS.map((step, i) => {
             const status =
               i < currentIndex
@@ -432,23 +542,107 @@ function ProcessingScreen({
         {/* Cancel escape hatch — only shown after a few seconds of waiting */}
         {onCancel && elapsedSeconds >= 4 ? (
           <TouchableOpacity
-            style={styles.processingCancelBtn}
+            style={processingStyles.cancelBtn}
             onPress={onCancel}
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel="Cancel scan"
           >
-            <X size={13} color="#64748B" strokeWidth={2.2} />
-            <Text style={styles.processingCancelText}>Cancel scan</Text>
+            <X size={13} color={BRAND.textMuted} strokeWidth={2.2} />
+            <Text style={processingStyles.cancelText}>Cancel scan</Text>
           </TouchableOpacity>
         ) : null}
       </Animated.View>
-    </Animated.View>
+    </View>
   );
 }
 
+const processingStyles = StyleSheet.create({
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 100,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  card: {
+    width: "100%",
+    maxWidth: 320,
+    backgroundColor: BRAND.white,
+    borderRadius: 24,
+    padding: 28,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.06)",
+    shadowColor: BRAND.black,
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+  },
+  iconArea: {
+    width: 90,
+    height: 90,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 20,
+    position: "relative",
+  },
+  orb: {
+    position: "absolute",
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    backgroundColor: "rgba(254, 82, 0, 0.06)",
+  },
+  iconRing: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: BRAND.orangeSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  title: {
+    color: BRAND.text,
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+    marginBottom: 4,
+  },
+  subtitle: {
+    color: BRAND.textSubtle,
+    fontSize: 12,
+    fontWeight: "500",
+    textAlign: "center",
+    marginBottom: 20,
+  },
+  steps: {
+    width: "100%",
+    gap: 4,
+  },
+  cancelBtn: {
+    marginTop: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: "rgba(100,116,139,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(100,116,139,0.18)",
+  },
+  cancelText: {
+    color: BRAND.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+});
 
-/* ─── Success screen (popup overlay) ─── */
+/* ─── Success popup (Fyngo peach card + orange gradient icon) ─── */
 function SuccessScreen({
   result,
   storeName,
@@ -460,7 +654,6 @@ function SuccessScreen({
   onViewStreak: () => void;
   onScanAnother: () => void;
 }) {
-  const bgOp = useRef(new Animated.Value(0)).current;
   const cardY = useRef(new Animated.Value(40)).current;
   const cardOp = useRef(new Animated.Value(0)).current;
   const checkScale = useRef(new Animated.Value(0)).current;
@@ -469,14 +662,6 @@ function SuccessScreen({
   const remaining = Math.max(0, 7 - day);
 
   useEffect(() => {
-    // Background fade
-    Animated.timing(bgOp, {
-      toValue: 1,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-
-    // Card slide up
     Animated.parallel([
       Animated.spring(cardY, {
         toValue: 0,
@@ -491,7 +676,6 @@ function SuccessScreen({
       }),
     ]).start();
 
-    // Check icon bounce
     Animated.sequence([
       Animated.delay(300),
       Animated.spring(checkScale, {
@@ -504,75 +688,80 @@ function SuccessScreen({
   }, []);
 
   return (
-    <Animated.View style={[styles.popupOverlay, { opacity: bgOp }]}>
+    <View style={successStyles.overlay}>
       <Animated.View
         style={[
-          styles.popupCard,
-          {
-            transform: [{ translateY: cardY }],
-            opacity: cardOp,
-          },
+          successStyles.card,
+          { transform: [{ translateY: cardY }], opacity: cardOp },
         ]}
       >
-        {/* Check icon */}
+        {/* Success icon ring (gradient) */}
         <Animated.View
           style={[
-            styles.popupSuccessCircle,
+            successStyles.iconRing,
             { transform: [{ scale: checkScale }] },
           ]}
         >
-          <CheckCircle2 size={32} color="#166534" strokeWidth={2} />
+          <LinearGradient
+            colors={[BRAND.orange, BRAND.orangeAlt]}
+            style={successStyles.iconInner}
+          >
+            <CheckCircle2 size={36} color={BRAND.white} strokeWidth={2.4} />
+          </LinearGradient>
         </Animated.View>
 
         {/* Title + message */}
-        <Text style={styles.popupTitle}>Receipt Counted</Text>
-        <Text style={styles.popupMessage}>{result.message}</Text>
+        <Text style={successStyles.title}>{result.title}</Text>
+        <Text style={successStyles.message}>{result.message}</Text>
 
         {/* Streak progress inline */}
-        {result.dayNumber != null && (
-          <View style={styles.popupStreakRow}>
-            <View style={styles.popupStreakHeader}>
-              <Flame size={14} color="#EA580C" strokeWidth={2.2} fill="#F97316" />
-              <Text style={styles.popupStreakTitle}>Day {day} of 7</Text>
+        {result.dayNumber != null ? (
+          <View style={successStyles.streakRow}>
+            <View style={successStyles.streakHeader}>
+              <Flame size={14} color={BRAND.orange} strokeWidth={2.2} fill={BRAND.orange} />
+              <Text style={successStyles.streakTitle}>Day {day} of 7</Text>
             </View>
-            <View style={styles.popupStreakDots}>
+            <View style={successStyles.streakDots}>
               {Array.from({ length: 7 }).map((_, i) => (
                 <View
                   key={i}
                   style={[
-                    styles.popupStreakDot,
-                    { backgroundColor: i < day ? "#F97316" : "rgba(249,115,22,0.15)" },
+                    successStyles.streakDot,
+                    {
+                      backgroundColor:
+                        i < day ? BRAND.orange : "rgba(254, 82, 0, 0.15)",
+                    },
                   ]}
                 />
               ))}
             </View>
-            <Text style={styles.popupStreakFooter}>
+            <Text style={successStyles.streakFooter}>
               {remaining > 0
                 ? `${remaining} more ${remaining === 1 ? "day" : "days"} to go`
                 : "Streak complete! Claim reward"}
             </Text>
           </View>
-        )}
+        ) : null}
 
         {/* Store chip */}
-        {storeName && (
-          <View style={styles.popupStoreChip}>
-            <Coffee size={12} color="#166534" strokeWidth={2} />
-            <Text style={styles.popupStoreChipText}>{storeName}</Text>
+        {storeName ? (
+          <View style={successStyles.storeChip}>
+            <Coffee size={12} color={BRAND.orange} strokeWidth={2} />
+            <Text style={successStyles.storeChipText}>{storeName}</Text>
           </View>
-        )}
+        ) : null}
 
         {/* Extracted data chip — confirms to the user what the AI read */}
         {result.extractedData &&
         (result.extractedData.storeName ||
           result.extractedData.receiptDate ||
           result.extractedData.itemsCount) ? (
-          <View style={styles.popupExtractedRow}>
-            <Sparkles size={12} color="#15803D" strokeWidth={2.2} />
-            <Text style={styles.popupExtractedText} numberOfLines={1}>
+          <View style={successStyles.extractedRow}>
+            <Sparkles size={12} color={BRAND.orange} strokeWidth={2.2} />
+            <Text style={successStyles.extractedText} numberOfLines={1}>
               {[
-                result.extractedData.storeName && result.extractedData.storeName,
-                result.extractedData.receiptDate && result.extractedData.receiptDate,
+                result.extractedData.storeName,
+                result.extractedData.receiptDate,
                 typeof result.extractedData.itemsCount === "number" &&
                   `${result.extractedData.itemsCount} item${
                     result.extractedData.itemsCount === 1 ? "" : "s"
@@ -585,41 +774,194 @@ function SuccessScreen({
         ) : null}
 
         {/* Buttons */}
-        <View style={styles.popupActions}>
-          <TouchableOpacity
-            style={styles.popupPrimaryBtn}
-            onPress={onViewStreak}
-            activeOpacity={0.82}
-          >
-            <Flame size={15} color="#FFF" strokeWidth={2.2} fill="#FFF" />
-            <Text style={styles.popupPrimaryBtnText}>View My Streak</Text>
+        <View style={successStyles.actions}>
+          <TouchableOpacity style={successStyles.primaryBtn} onPress={onViewStreak} activeOpacity={0.9}>
+            <LinearGradient
+              colors={[BRAND.orange, BRAND.orangeAlt]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={successStyles.primaryBtnInner}
+            >
+              <Flame size={15} color={BRAND.white} strokeWidth={2.2} fill={BRAND.white} />
+              <Text style={successStyles.primaryBtnText}>View My Streak</Text>
+            </LinearGradient>
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.popupSecondaryBtn}
-            onPress={onScanAnother}
-            activeOpacity={0.75}
-          >
-            <RotateCcw size={14} color="#64748B" strokeWidth={2.2} />
-            <Text style={styles.popupSecondaryBtnText}>Scan another</Text>
+          <TouchableOpacity style={successStyles.secondaryBtn} onPress={onScanAnother} activeOpacity={0.75}>
+            <RotateCcw size={14} color={BRAND.textMuted} strokeWidth={2.2} />
+            <Text style={successStyles.secondaryBtnText}>Scan another</Text>
           </TouchableOpacity>
         </View>
       </Animated.View>
-    </Animated.View>
+    </View>
   );
 }
 
-/* ─── Error Helper Functions ─── */
-// Delegates the decision to the shared utility. Backed by
-// `shouldPrimaryCTARetry()` so the retry-vs-back rule is testable in one place.
-function getErrorCTALabel(type?: string): { label: string; icon: string } {
-  const shouldRetry = shouldPrimaryCTARetry((type || "generic") as ScanErrorType);
-  return shouldRetry
-    ? { label: "Retake Photo", icon: "camera" }
-    : { label: "Back to Streak", icon: "back" };
-}
+const successStyles = StyleSheet.create({
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 200,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  card: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: BRAND.white,
+    borderRadius: 20,
+    padding: 24,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: BRAND.orangeSoftBorder,
+    shadowColor: BRAND.black,
+    shadowOpacity: 0.15,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 12,
+    gap: 10,
+  },
+  iconRing: {
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  iconInner: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: BRAND.orange,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  title: {
+    color: BRAND.text,
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+    textAlign: "center",
+  },
+  message: {
+    color: BRAND.textMuted,
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: "center",
+    fontWeight: "500",
+    paddingHorizontal: 4,
+  },
+  streakRow: {
+    width: "100%",
+    backgroundColor: "#FFFBEB",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    alignItems: "center",
+    gap: 8,
+  },
+  streakHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  streakTitle: {
+    color: "#92400E",
+    fontSize: 15,
+    fontWeight: "900",
+    letterSpacing: -0.3,
+  },
+  streakDots: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  streakDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  streakFooter: {
+    color: "#B45309",
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  storeChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: BRAND.orangePeach,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: BRAND.orangeSoftBorder,
+  },
+  storeChipText: {
+    color: BRAND.orange,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  extractedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: -4,
+    paddingHorizontal: 4,
+  },
+  extractedText: {
+    color: BRAND.orange,
+    fontSize: 11,
+    fontWeight: "600",
+    opacity: 0.85,
+    flexShrink: 1,
+  },
+  actions: {
+    width: "100%",
+    gap: 8,
+    marginTop: 6,
+  },
+  primaryBtn: {
+    borderRadius: 14,
+    overflow: "hidden",
+    shadowColor: BRAND.orange,
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  primaryBtnInner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 14,
+  },
+  primaryBtnText: {
+    color: BRAND.white,
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  secondaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 11,
+    borderWidth: 1.5,
+    borderColor: BRAND.surfaceMuted,
+    borderRadius: 14,
+  },
+  secondaryBtnText: {
+    color: BRAND.textMuted,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+});
 
-/* ─── Error screen (popup overlay) ─── */
+/* ─── Error popup (mirrors success card, accent ring per error type) ─── */
 function ErrorScreen({
   result,
   onRetry,
@@ -629,7 +971,6 @@ function ErrorScreen({
   onRetry: () => void;
   onBack: () => void;
 }) {
-  const bgOp = useRef(new Animated.Value(0)).current;
   const cardY = useRef(new Animated.Value(40)).current;
   const cardOp = useRef(new Animated.Value(0)).current;
   const shakeX = useRef(new Animated.Value(0)).current;
@@ -637,14 +978,6 @@ function ErrorScreen({
   const accent = getErrorAccent(result.errorType);
 
   useEffect(() => {
-    // Background fade
-    Animated.timing(bgOp, {
-      toValue: 1,
-      duration: 250,
-      useNativeDriver: true,
-    }).start();
-
-    // Card slide up
     Animated.parallel([
       Animated.spring(cardY, {
         toValue: 0,
@@ -659,7 +992,6 @@ function ErrorScreen({
       }),
     ]).start();
 
-    // Subtle shake after entry
     Animated.sequence([
       Animated.delay(350),
       Animated.timing(shakeX, { toValue: -5, duration: 50, useNativeDriver: true }),
@@ -669,7 +1001,6 @@ function ErrorScreen({
     ]).start();
   }, []);
 
-  /* Error type → icon */
   const ErrorIcon = ({
     type,
     size,
@@ -681,231 +1012,123 @@ function ErrorScreen({
   }) => {
     const p = { size, color, strokeWidth: 2 };
     switch (type) {
-      case "store": return <Store     {...p} />;
-      case "date": return <Calendar  {...p} />;
-      case "coffee": return <Coffee    {...p} />;
-      case "image": return <ImageOff  {...p} />;
-      case "duplicate": return <XCircle   {...p} />;
+      case "store": return <Store {...p} />;
+      case "date": return <Calendar {...p} />;
+      case "coffee": return <Coffee {...p} />;
+      case "image": return <ImageOff {...p} />;
+      case "duplicate": return <XCircle {...p} />;
       default: return <AlertTriangle {...p} />;
     }
   };
 
-  const ctaConfig = getErrorCTALabel(result.errorType);
+  const ctaConfig = shouldPrimaryCTARetry((result.errorType || "generic") as ScanErrorType)
+    ? { label: "Retake Photo", icon: "camera" as const }
+    : { label: "Back to Streak", icon: "back" as const };
 
   return (
-    <Animated.View style={[styles.popupOverlay, { opacity: bgOp }]}>
+    <View style={successStyles.overlay}>
       <Animated.View
         style={[
-          styles.popupCard,
+          successStyles.card,
           {
             transform: [{ translateY: cardY }, { translateX: shakeX }],
             opacity: cardOp,
           },
         ]}
       >
-        {/* Icon */}
         <View
           style={[
-            styles.popupIconCircle,
+            errorStyles.iconCircle,
             { backgroundColor: accent.bg, borderColor: accent.border },
           ]}
         >
           <ErrorIcon type={result.errorType} size={28} color={accent.icon} />
         </View>
 
-        {/* Title + message */}
-        <Text style={styles.popupTitle}>{result.title}</Text>
-        <Text style={styles.popupMessage}>{result.message}</Text>
+        <Text style={successStyles.title}>{result.title}</Text>
+        <Text style={successStyles.message}>{result.message}</Text>
 
-        {/* Helper hint */}
-        {result.helperText && (
-          <View style={[styles.popupHint, { backgroundColor: accent.bg, borderColor: accent.border }]}>
-            <Info size={13} color={accent.label} strokeWidth={2.2} />
-            <Text style={[styles.popupHintText, { color: accent.label }]}>{result.helperText}</Text>
-          </View>
-        )}
-
-        {/* Buttons */}
-        <View style={styles.popupActions}>
-          <TouchableOpacity
-            style={styles.popupPrimaryBtn}
-            onPress={ctaConfig.icon === "camera" ? onRetry : onBack}
-            activeOpacity={0.82}
+        {result.helperText ? (
+          <View
+            style={[
+              errorStyles.hint,
+              { backgroundColor: accent.bg, borderColor: accent.border },
+            ]}
           >
-            {ctaConfig.icon === "camera" ? (
-              <RotateCcw size={15} color="#FFF" strokeWidth={2.5} />
-            ) : (
-              <ArrowLeft size={15} color="#FFF" strokeWidth={2.5} />
-            )}
-            <Text style={styles.popupPrimaryBtnText}>{ctaConfig.label}</Text>
+            <Info size={13} color={accent.label} strokeWidth={2.2} />
+            <Text style={[errorStyles.hintText, { color: accent.label }]}>
+              {result.helperText}
+            </Text>
+          </View>
+        ) : null}
+
+        <View style={successStyles.actions}>
+          <TouchableOpacity
+            style={successStyles.primaryBtn}
+            onPress={ctaConfig.icon === "camera" ? onRetry : onBack}
+            activeOpacity={0.9}
+          >
+            <LinearGradient
+              colors={[BRAND.orange, BRAND.orangeAlt]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={successStyles.primaryBtnInner}
+            >
+              {ctaConfig.icon === "camera" ? (
+                <RotateCcw size={15} color={BRAND.white} strokeWidth={2.5} />
+              ) : (
+                <ArrowLeft size={15} color={BRAND.white} strokeWidth={2.5} />
+              )}
+              <Text style={successStyles.primaryBtnText}>{ctaConfig.label}</Text>
+            </LinearGradient>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.popupSecondaryBtn}
+            style={successStyles.secondaryBtn}
             onPress={ctaConfig.icon === "camera" ? onBack : onRetry}
             activeOpacity={0.75}
           >
             {ctaConfig.icon === "camera" ? (
-              <ArrowLeft size={14} color="#64748B" strokeWidth={2.2} />
+              <ArrowLeft size={14} color={BRAND.textMuted} strokeWidth={2.2} />
             ) : (
-              <RotateCcw size={14} color="#64748B" strokeWidth={2.2} />
+              <RotateCcw size={14} color={BRAND.textMuted} strokeWidth={2.2} />
             )}
-            <Text style={styles.popupSecondaryBtnText}>
+            <Text style={successStyles.secondaryBtnText}>
               {ctaConfig.icon === "camera" ? "Back to Streak" : "Retake Photo"}
             </Text>
           </TouchableOpacity>
         </View>
       </Animated.View>
-    </Animated.View>
-  );
-}
-
-/* ─── Quality Indicators Component ─── */
-function QualityIndicators() {
-  const tile0Op = useRef(new Animated.Value(0)).current;
-  const tile0Y = useRef(new Animated.Value(8)).current;
-  const tile1Op = useRef(new Animated.Value(0)).current;
-  const tile1Y = useRef(new Animated.Value(8)).current;
-  const tile2Op = useRef(new Animated.Value(0)).current;
-  const tile2Y = useRef(new Animated.Value(8)).current;
-
-  useEffect(() => {
-    Animated.stagger(80, [
-      Animated.parallel([
-        Animated.timing(tile0Op, { toValue: 1, duration: 300, useNativeDriver: true }),
-        Animated.timing(tile0Y, { toValue: 0, duration: 300, useNativeDriver: true }),
-      ]),
-      Animated.parallel([
-        Animated.timing(tile1Op, { toValue: 1, duration: 300, useNativeDriver: true }),
-        Animated.timing(tile1Y, { toValue: 0, duration: 300, useNativeDriver: true }),
-      ]),
-      Animated.parallel([
-        Animated.timing(tile2Op, { toValue: 1, duration: 300, useNativeDriver: true }),
-        Animated.timing(tile2Y, { toValue: 0, duration: 300, useNativeDriver: true }),
-      ]),
-    ]).start();
-  }, []);
-
-  const TileComponent = ({
-    icon: Icon,
-    label,
-    opValue,
-    yValue
-  }: {
-    icon: React.ComponentType<any>;
-    label: string;
-    opValue: Animated.Value;
-    yValue: Animated.Value;
-  }) => (
-    <Animated.View
-      style={[
-        styles.qualityTile,
-        {
-          opacity: opValue,
-          transform: [{ translateY: yValue }],
-        },
-      ]}
-    >
-      <View style={styles.qualityTileIcon}>
-        <Icon size={16} color="#4ADE80" strokeWidth={2.2} />
-      </View>
-      <Text style={styles.qualityTileLabel}>{label}</Text>
-      <View style={styles.qualityDot} />
-    </Animated.View>
-  );
-
-  return (
-    <View style={styles.qualityIndicators}>
-      <TileComponent icon={Store} label="Store Name" opValue={tile0Op} yValue={tile0Y} />
-      <TileComponent icon={Calendar} label="Today's Date" opValue={tile1Op} yValue={tile1Y} />
-      <TileComponent icon={Coffee} label="Coffee Item" opValue={tile2Op} yValue={tile2Y} />
     </View>
   );
 }
 
-/* ─── Preview screen ─── */
-function PreviewScreen({
-  uri,
-  onRetake,
-  onSubmit,
-  uploading,
-}: {
-  uri: string;
-  onRetake: () => void;
-  onSubmit: () => void;
-  uploading: boolean;
-}) {
-  const entryY = useRef(new Animated.Value(24)).current;
-  const entryOp = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.timing(entryY, {
-        toValue: 0,
-        duration: 380,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
-      }),
-      Animated.timing(entryOp, { toValue: 1, duration: 380, useNativeDriver: true }),
-    ]).start();
-  }, []);
-
-  return (
-    <Animated.View
-      style={[
-        styles.previewScreen,
-        { transform: [{ translateY: entryY }], opacity: entryOp },
-      ]}
-    >
-      {/* Full-bleed Image */}
-      <View style={styles.previewImageWrap}>
-        <Image
-          source={{ uri }}
-          style={styles.previewImage}
-          resizeMode="cover"
-        />
-        <View style={styles.previewImageOverlay} />
-      </View>
-
-      {/* Bottom Sheet Overlay */}
-      <View style={styles.previewBottomSheet}>
-        <View style={styles.dragIndicator} />
-
-        {/* Quality Indicators */}
-        <QualityIndicators />
-
-        {/* Buttons */}
-        <View style={styles.previewActions}>
-          <TouchableOpacity
-            style={styles.retakeBtn}
-            onPress={onRetake}
-            disabled={uploading}
-            activeOpacity={0.75}
-          >
-            <RotateCcw size={16} color="#FFF" strokeWidth={2.3} />
-            <Text style={styles.retakeBtnText}>Retake</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.submitBtn, uploading && styles.btnDisabled]}
-            onPress={onSubmit}
-            disabled={uploading}
-            activeOpacity={0.82}
-          >
-            {uploading ? (
-              <ActivityIndicator size="small" color="#FFF" />
-            ) : (
-              <>
-                <Send size={15} color="#FFF" strokeWidth={2.3} />
-                <Text style={styles.submitBtnText}>Submit</Text>
-              </>
-            )}
-          </TouchableOpacity>
-        </View>
-      </View>
-    </Animated.View>
-  );
-}
+const errorStyles = StyleSheet.create({
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 4,
+  },
+  hint: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    width: "100%",
+  },
+  hintText: {
+    fontSize: 12,
+    fontWeight: "500",
+    lineHeight: 17,
+    flex: 1,
+  },
+});
 
 /* ═══════════════════════════════════════════════
    MAIN SCREEN
@@ -913,20 +1136,32 @@ function PreviewScreen({
 export default function ScanReceiptScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
+  const insets = useSafeAreaInsets();
   const storeId = route?.params?.storeId;
   const storeName = route?.params?.storeName;
 
   const [permission, requestPermission] = useCameraPermissions();
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [step, setStep] = useState<Step>("pick");
+  const [asset, setAsset] = useState<PickedAsset | null>(null);
   const [uploading, setUploading] = useState(false);
   const [cancelled, setCancelled] = useState(false);
   const [phase, setPhase] = useState<ProcessingPhase>("idle");
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [torchOn, setTorchOn] = useState(false);
   const uploadStartedAtRef = useRef<number | null>(null);
   const cancelRequestRef = useRef(false);
 
-  const cameraRef = useRef<any>(null);
+  const cameraRef = useRef<CameraView | null>(null);
+
+  /* Auto-request permission when we enter the pick step */
+  useEffect(() => {
+    if (step !== "pick") return;
+    if (permission?.granted) return;
+    if (permission?.canAskAgain !== false) {
+      void requestPermission();
+    }
+  }, [step, permission, requestPermission]);
 
   /* Simulate phase progression while uploading */
   useEffect(() => {
@@ -960,7 +1195,7 @@ export default function ScanReceiptScreen() {
     const tick = setInterval(() => {
       if (uploadStartedAtRef.current) {
         setElapsedSeconds(
-          Math.floor((Date.now() - uploadStartedAtRef.current) / 1000)
+          Math.floor((Date.now() - uploadStartedAtRef.current) / 1000),
         );
       }
     }, 500);
@@ -974,6 +1209,7 @@ export default function ScanReceiptScreen() {
     setUploading(false);
     setScanResult(null);
     setPhase("idle");
+    setStep("preview");
   }, [cancelled]);
 
   const goBackToStreak = useCallback(() => {
@@ -984,42 +1220,113 @@ export default function ScanReceiptScreen() {
     });
   }, [navigation, storeId, storeName]);
 
-  /* ── Camera state ── */
-  const captureBtnScale = useRef(new Animated.Value(1)).current;
-
-  const handleCapture = async () => {
+  const pickFromCamera = useCallback(async () => {
+    setScanResult(null);
+    if (!permission?.granted) {
+      const result = await requestPermission();
+      if (!result.granted) {
+        setScanResult({
+          kind: "error",
+          ...getFriendlyError(undefined, "Camera access needed. Grant permission in Settings."),
+        });
+        return;
+      }
+    }
     try {
-      setScanResult(null);
-      const result = await cameraRef.current?.takePictureAsync({
-        quality: 0.82,
-        skipProcessing: false,
+      const photo = await cameraRef.current?.takePictureAsync({
+        base64: true,
+        quality: 0.85,
       });
-      if (result?.uri) setPhotoUri(result.uri);
+      if (!photo?.uri) {
+        setScanResult({
+          kind: "error",
+          ...getFriendlyError(undefined, "Could not capture image."),
+        });
+        return;
+      }
+      setAsset({
+        uri: photo.uri,
+        base64: photo.base64,
+        mimeType: "image/jpeg",
+      });
+      setStep("preview");
     } catch (err: any) {
       setScanResult({
         kind: "error",
-        ...getFriendlyError(undefined, "Camera failed. Please try again."),
+        ...getFriendlyError(undefined, err?.message ?? "Camera failed. Please try again."),
       });
     }
-  };
+  }, [permission, requestPermission]);
 
-  const handleSubmit = async () => {
-    if (!photoUri || !storeId) return;
+  const pickFromGallery = useCallback(async () => {
+    setScanResult(null);
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== "granted") {
+        setScanResult({
+          kind: "error",
+          ...getFriendlyError(undefined, "Allow gallery access to scan receipts."),
+        });
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        base64: true,
+        quality: 0.85,
+      });
+      if (res.canceled || !res.assets?.[0]) {
+        return;
+      }
+      const a = res.assets[0];
+      if (!a.uri) {
+        setScanResult({
+          kind: "error",
+          ...getFriendlyError(undefined, "Could not read image data."),
+        });
+        return;
+      }
+      setAsset({
+        uri: a.uri,
+        base64: a.base64 ?? undefined,
+        mimeType: a.mimeType ?? "image/jpeg",
+      });
+      setStep("preview");
+    } catch (err: any) {
+      setScanResult({
+        kind: "error",
+        ...getFriendlyError(undefined, err?.message ?? "Could not open gallery."),
+      });
+    }
+  }, []);
+
+  const processReceipt = useCallback(async () => {
+    if (!asset || !storeId) {
+      setScanResult({
+        kind: "error",
+        ...getFriendlyError(undefined, "Missing image or store id."),
+      });
+      return;
+    }
+    setScanResult(null);
     setUploading(true);
     setCancelled(false);
     cancelRequestRef.current = false;
-    setScanResult(null);
+    setStep("processing");
     try {
       const response = await streakService.scanReceipt(
         storeId,
-        { uri: photoUri, name: `receipt-${Date.now()}.jpg`, type: "image/jpeg" },
-        getTimezone()
+        { uri: asset.uri, name: `receipt-${Date.now()}.jpg`, type: asset.mimeType },
+        getTimezone(),
       );
       if (cancelRequestRef.current) return;
       if (response.success) {
         const isComplete = response.streakCompleted === true;
-        const extracted = (response as any).extractedData as
-          | { storeName?: string; receiptDate?: string; itemsCount?: number; totalAmount?: number }
+        const extracted = response.extractedData as
+          | {
+              storeName?: string;
+              receiptDate?: string;
+              itemsCount?: number;
+              totalAmount?: number;
+            }
           | undefined;
         setScanResult({
           kind: "success",
@@ -1033,9 +1340,11 @@ export default function ScanReceiptScreen() {
           dayNumber: response.dayNumber,
           extractedData: extracted,
         });
+        setStep("done");
       } else {
         const f = getFriendlyError(response.rejectionReason, response.message);
         setScanResult({ kind: "error", ...f });
+        setStep("preview");
       }
     } catch (err: any) {
       if (cancelRequestRef.current) return;
@@ -1054,23 +1363,39 @@ export default function ScanReceiptScreen() {
           helperText:
             "Check your connection and try again. If it keeps failing, try a clearer photo.",
         });
-        return;
+      } else {
+        const f = getFriendlyError(reason, message);
+        setScanResult({ kind: "error", ...f });
       }
-      const f = getFriendlyError(reason, message);
-      setScanResult({ kind: "error", ...f });
+      setStep("preview");
     } finally {
       if (!cancelRequestRef.current) {
         setUploading(false);
       }
     }
-  };
+  }, [asset, storeId]);
+
+  const goClose = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+    else goBackToStreak();
+  }, [navigation, goBackToStreak]);
+
+  const onCapturePress = useCallback(() => {
+    void pickFromCamera();
+  }, [pickFromCamera]);
+
+  const onRetake = useCallback(() => {
+    setAsset(null);
+    setScanResult(null);
+    setStep("pick");
+  }, []);
 
   /* ── Permission loading ── */
   if (permission === null) {
     return (
       <View style={styles.centred}>
-        <StatusBar barStyle="light-content" backgroundColor="#166534" />
-        <ActivityIndicator size="large" color="#166534" />
+        <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+        <ActivityIndicator size="large" color={BRAND.orange} />
         <Text style={styles.loadText}>Checking camera permission…</Text>
       </View>
     );
@@ -1080,178 +1405,271 @@ export default function ScanReceiptScreen() {
   if (!permission.granted) {
     return (
       <View style={styles.permScreen}>
-        <StatusBar barStyle="light-content" backgroundColor="#166534" />
+        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
         <View style={styles.permHeader}>
-          <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()}>
-            <ArrowLeft size={22} color="#FFF" strokeWidth={2.5} />
+          <TouchableOpacity
+            style={styles.permBackBtn}
+            onPress={goClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close scanner"
+          >
+            <ArrowLeft size={22} color={BRAND.text} strokeWidth={2.5} />
           </TouchableOpacity>
           <Text style={styles.permHeaderTitle}>Scan Receipt</Text>
           <View style={{ width: 44 }} />
         </View>
         <View style={styles.permBody}>
           <View style={styles.permIconWrap}>
-            <Camera size={32} color="#166534" strokeWidth={1.8} />
+            <Camera size={32} color={BRAND.orange} strokeWidth={1.8} />
           </View>
           <Text style={styles.permTitle}>Camera access needed</Text>
           <Text style={styles.permText}>
-            To scan your receipt for {storeName || "this store"}, we need camera
-            access.
+            To scan your receipt for {storeName || "this store"}, we need camera access.
           </Text>
-          <TouchableOpacity style={styles.permBtn} onPress={requestPermission} activeOpacity={0.82}>
-            <Text style={styles.permBtnText}>Grant Camera Access</Text>
+          <TouchableOpacity
+            style={styles.permBtn}
+            onPress={() => void requestPermission()}
+            activeOpacity={0.9}
+          >
+            <LinearGradient
+              colors={[BRAND.orange, BRAND.orangeAlt]}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.permBtnInner}
+            >
+              <Text style={styles.permBtnText}>Grant Camera Access</Text>
+            </LinearGradient>
           </TouchableOpacity>
         </View>
       </View>
     );
   }
 
-  /* ── Shared header ── */
-  const Header = () => (
-    <View style={styles.header}>
-      <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-        <ArrowLeft size={22} color="#FFF" strokeWidth={2.5} />
-      </TouchableOpacity>
-      <View style={styles.headerMid}>
-        <Text style={styles.headerTitle}>Scan Receipt</Text>
-        {storeName ? (
-          <Text style={styles.headerSub} numberOfLines={1}>{storeName}</Text>
-        ) : null}
-      </View>
-      <View style={{ width: 44 }} />
-    </View>
-  );
-
-  /* ── Preview / Result state (overlays on preview) ── */
-  if (photoUri) {
+  /* ── PICK — Camera viewfinder ── */
+  if (step === "pick") {
     return (
-      <View style={styles.root}>
+      <View style={styles.cameraRoot}>
         <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-        <Header />
-        <PreviewScreen
-          uri={photoUri}
-          onRetake={() => setPhotoUri(null)}
-          onSubmit={handleSubmit}
-          uploading={uploading}
+        <CameraView
+          ref={cameraRef}
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          enableTorch={torchOn}
         />
-        {uploading && !scanResult && (
-          <ProcessingScreen
-            phase={phase}
-            elapsedSeconds={elapsedSeconds}
-            onCancel={handleCancelScan}
-          />
-        )}
-        {scanResult?.kind === "success" && (
-          <SuccessScreen
-            result={scanResult}
-            storeName={storeName}
-            onViewStreak={goBackToStreak}
-            onScanAnother={() => {
-              setScanResult(null);
-              setPhotoUri(null);
-            }}
-          />
-        )}
-        {scanResult?.kind === "error" && (
-          <ErrorScreen
-            result={scanResult}
-            onRetry={() => {
-              setScanResult(null);
-              setPhotoUri(null);
-            }}
-            onBack={goBackToStreak}
-          />
-        )}
+
+        {/* Subtle edge vignettes so the controls read against the camera */}
+        <View style={styles.overlayTop} />
+        <View style={styles.overlaySideLeft} />
+        <View style={styles.overlaySideRight} />
+
+        {/* Top controls: close, flash, help */}
+        <View
+          style={[
+            styles.topControls,
+            { top: insets.top + 18 },
+          ]}
+        >
+          <Pressable
+            onPress={goClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close scanner"
+          >
+            <CloseIcon />
+          </Pressable>
+
+          <View style={styles.topRightGroup}>
+            <RoundTopButton
+              onPress={() => setTorchOn((prev) => !prev)}
+              accessibilityLabel={torchOn ? "Turn flash off" : "Turn flash on"}
+              backgroundColor={torchOn ? BRAND.orange : BRAND.white}
+              borderColor={torchOn ? BRAND.orange : BRAND.white}
+            >
+              <FlashIcon color={torchOn ? BRAND.white : BRAND.black} />
+            </RoundTopButton>
+            <RoundTopButton
+              onPress={() => {
+                /* Help placeholder — same as ReceiptScanModal */
+              }}
+              accessibilityLabel="Scanner help"
+            >
+              <Info size={16} color={BRAND.black} strokeWidth={2.2} />
+            </RoundTopButton>
+          </View>
+        </View>
+
+        {/* Bottom controls: gallery + capture */}
+        <View
+          style={[
+            styles.bottomControls,
+            { bottom: insets.bottom + 70 },
+          ]}
+        >
+          <TouchableOpacity
+            style={styles.galleryButton}
+            onPress={() => void pickFromGallery()}
+            accessibilityLabel="Choose from gallery"
+          >
+            <FileImage color={BRAND.white} size={22} />
+          </TouchableOpacity>
+
+          <CaptureButton onPress={onCapturePress} />
+        </View>
+
+        {/* Hint pill (uses the same idleness bar as ReceiptScanModal) */}
+        <StatusBarPill active={false} storeName={storeName} />
+
+        {/* Inline permission error banner (orange-tinted) */}
+        {scanResult?.kind === "error" ? (
+          <View
+            style={[
+              styles.errorBanner,
+              {
+                top: insets.top + 70,
+                left: 22,
+                right: 22,
+              },
+            ]}
+          >
+            <View style={styles.errorBannerIconWrap}>
+              <AlertTriangle size={20} color={BRAND.orange} strokeWidth={2.2} />
+            </View>
+            <Text style={styles.errorBannerText} numberOfLines={3}>
+              {scanResult.message || scanResult.title}
+            </Text>
+          </View>
+        ) : null}
       </View>
     );
   }
 
-  const onCapturePressIn = () => {
-    Animated.spring(captureBtnScale, {
-      toValue: 0.92,
-      useNativeDriver: true,
-      friction: 8,
-      tension: 100,
-    }).start();
-  };
-
-  const onCapturePressOut = () => {
-    Animated.spring(captureBtnScale, {
-      toValue: 1,
-      useNativeDriver: true,
-      friction: 6,
-      tension: 200,
-    }).start();
-  };
-
-  return (
-    <View style={styles.cameraRoot}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
-      <CameraView ref={cameraRef} style={StyleSheet.absoluteFill} facing="back" />
-
-      {/* Vignette overlay - 4 directional panels */}
-      <View style={styles.vignetteTop} />
-      <View style={styles.vignetteBottom} />
-      <View style={styles.vignetteLeft} />
-      <View style={styles.vignetteRight} />
-
-      {/* Header */}
-      <View style={styles.cameraHeader}>
-        <TouchableOpacity style={styles.headerBack} onPress={() => navigation.goBack()} activeOpacity={0.7}>
-          <ArrowLeft size={22} color="#FFF" strokeWidth={2.5} />
-        </TouchableOpacity>
-        <View style={styles.headerMid}>
-          <Text style={styles.headerTitle}>Scan Receipt</Text>
-        </View>
-        <View style={{ width: 44 }} />
-      </View>
-
-      {/* Store Pill */}
-      {storeName && (
-        <Animated.View style={[styles.storePill]}>
-          <Coffee size={13} color="#4ADE80" strokeWidth={2.5} />
-          <Text style={styles.storePillText} numberOfLines={1}>{storeName}</Text>
-        </Animated.View>
-      )}
-
-      {/* Hint */}
-      <View style={styles.cameraHint}>
-        <ScanLine size={14} color="rgba(255,255,255,0.75)" strokeWidth={2} />
-        <Text style={styles.cameraHintText}>
-          Align receipt within the frame
-        </Text>
-      </View>
-
-      {/* Scan frame */}
-      <View style={styles.frameWrap} pointerEvents="none">
-        <View style={styles.frame}>
-          <CornerBracket pos="tl" />
-          <CornerBracket pos="tr" />
-          <CornerBracket pos="bl" />
-          <CornerBracket pos="br" />
-        </View>
-      </View>
-
-      {/* Capture bar */}
-      <View style={styles.captureBar}>
-        <TouchableOpacity
-          style={styles.captureBtnContainer}
-          onPressIn={onCapturePressIn}
-          onPressOut={onCapturePressOut}
-          onPress={handleCapture}
-          activeOpacity={0.85}
+  /* ── PREVIEW — Captured image + retake / submit ── */
+  if (step === "preview" && asset) {
+    return (
+      <View style={styles.previewContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <ScrollView
+          contentContainerStyle={[
+            styles.previewScroll,
+            { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 20 },
+          ]}
+          showsVerticalScrollIndicator={false}
         >
-          <Animated.View
-            style={[
-              styles.captureBtn,
-              { transform: [{ scale: captureBtnScale }] },
-            ]}
-          >
-            <View style={styles.captureBtnInner} />
-          </Animated.View>
-        </TouchableOpacity>
+          {/* Preview header */}
+          <View style={styles.previewHeader}>
+            <Text style={styles.previewHeaderTitle}>Preview Scan</Text>
+            <TouchableOpacity
+              onPress={goClose}
+              style={styles.previewCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
+              <X size={22} color={BRAND.text} />
+            </TouchableOpacity>
+          </View>
 
-        <Text style={styles.captureLabel}>Tap to capture</Text>
+          {/* Inline error banner if any */}
+          {scanResult?.kind === "error" ? (
+            <View style={styles.previewErrorBanner}>
+              <View style={styles.errorBannerIconWrap}>
+                <AlertTriangle size={20} color={BRAND.orange} strokeWidth={2.2} />
+              </View>
+              <Text style={styles.previewErrorText} numberOfLines={4}>
+                {scanResult.message || scanResult.title}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* Image frame */}
+          <View style={styles.previewFrame}>
+            <Image source={{ uri: asset.uri }} style={styles.previewImage} resizeMode="contain" />
+          </View>
+        </ScrollView>
+
+        {/* Action bar — sticky at the bottom */}
+        <View style={[styles.previewActions, { paddingBottom: insets.bottom + 16 }]}>
+          <TouchableOpacity
+            style={styles.ghostBtn}
+            onPress={onRetake}
+            disabled={uploading}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.ghostLabel}>Retake</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.submitBtnWrap}
+            onPress={() => void processReceipt()}
+            disabled={uploading}
+            activeOpacity={0.9}
+          >
+            <LinearGradient
+              colors={[BRAND.orange, BRAND.orangeAlt]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.submitBtn}
+            >
+              {uploading ? (
+                <ActivityIndicator size="small" color={BRAND.white} />
+              ) : (
+                <>
+                  <Send size={15} color={BRAND.white} strokeWidth={2.3} />
+                  <Text style={styles.submitLabel}>Submit Receipt</Text>
+                </>
+              )}
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
       </View>
+    );
+  }
+
+  /* ── PROCESSING — full-screen with 3-step indicator + cancel ── */
+  if (step === "processing") {
+    return (
+      <View style={styles.processingContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <ProcessingScreen
+          phase={phase}
+          elapsedSeconds={elapsedSeconds}
+          onCancel={handleCancelScan}
+        />
+      </View>
+    );
+  }
+
+  /* ── DONE — success popup with peach card + orange gradient ── */
+  if (step === "done" && scanResult?.kind === "success") {
+    return (
+      <View style={styles.doneContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <SuccessScreen
+          result={scanResult}
+          storeName={storeName}
+          onViewStreak={goBackToStreak}
+          onScanAnother={onRetake}
+        />
+      </View>
+    );
+  }
+
+  /* ── ERROR popup (used when returning from processing via error path) ── */
+  if (scanResult?.kind === "error") {
+    return (
+      <View style={styles.errorContainer}>
+        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+        <ErrorScreen
+          result={scanResult}
+          onRetry={onRetake}
+          onBack={goBackToStreak}
+        />
+      </View>
+    );
+  }
+
+  /* Fallback — should not normally be reached */
+  return (
+    <View style={styles.centred}>
+      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <ActivityIndicator size="large" color={BRAND.orange} />
     </View>
   );
 }
@@ -1259,104 +1677,43 @@ export default function ScanReceiptScreen() {
 /* ═══════════════════════════════════════════════
    STYLES
 ═══════════════════════════════════════════════ */
-const FRAME_W = SW - 40;
-const FRAME_H = FRAME_W * 1.38;
-
 const styles = StyleSheet.create({
   /* ── Shared ── */
-  root: {
-    flex: 1,
-    backgroundColor: "#F8FAFC",
-  },
   centred: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: BRAND.white,
   },
   loadText: {
     marginTop: 14,
-    color: "#64748B",
+    color: BRAND.textMuted,
     fontSize: 14,
     fontWeight: "600",
   },
 
-  /* ── Header ── */
-  header: {
-    backgroundColor: "#166534",
+  /* ── Permission ── */
+  permScreen: { flex: 1, backgroundColor: BRAND.white },
+  permHeader: {
     flexDirection: "row",
     alignItems: "center",
     paddingTop: Platform.OS === "ios" ? 52 : 36,
     paddingBottom: 14,
     paddingHorizontal: 16,
     gap: 10,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
   },
-  cameraHeader: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    paddingTop: Platform.OS === "ios" ? 52 : 36,
-    paddingBottom: 14,
-    paddingHorizontal: 16,
-    gap: 10,
-    zIndex: 10,
-    backgroundColor: "rgba(22, 101, 52, 0.94)",
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
-  },
-  headerBack: {
+  permBackBtn: {
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.25)",
+    backgroundColor: BRAND.surface,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-  },
-  headerMid: { flex: 1 },
-  headerTitle: {
-    color: "#FFF",
-    fontSize: 22,
-    fontWeight: "800",
-    letterSpacing: -0.5,
-    textAlign: "center",
-  },
-  headerSub: {
-    color: "rgba(255,255,255,0.88)",
-    fontSize: 13,
-    fontWeight: "600",
-    marginTop: 4,
-    textAlign: "center",
-  },
-
-  /* ── Permission ── */
-  permScreen: { flex: 1, backgroundColor: "#F8FAFC" },
-  permHeader: {
-    backgroundColor: "#166534",
-    flexDirection: "row",
-    alignItems: "center",
-    paddingTop: Platform.OS === "ios" ? 52 : 36,
-    paddingBottom: 14,
-    paddingHorizontal: 16,
-    gap: 10,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
   },
   permHeaderTitle: {
     flex: 1,
     textAlign: "center",
-    color: "#FFF",
+    color: BRAND.text,
     fontSize: 22,
     fontWeight: "800",
     letterSpacing: -0.5,
@@ -1372,22 +1729,22 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 22,
-    backgroundColor: "#F0FDF4",
+    backgroundColor: BRAND.orangeSoft,
     borderWidth: 1.5,
-    borderColor: "#BBF7D0",
+    borderColor: BRAND.orangeSoftBorder,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 4,
   },
   permTitle: {
-    color: "#0F172A",
+    color: BRAND.text,
     fontSize: 20,
     fontWeight: "800",
     textAlign: "center",
     letterSpacing: -0.3,
   },
   permText: {
-    color: "#64748B",
+    color: BRAND.textMuted,
     fontSize: 14,
     lineHeight: 21,
     textAlign: "center",
@@ -1395,662 +1752,212 @@ const styles = StyleSheet.create({
   },
   permBtn: {
     marginTop: 8,
-    backgroundColor: "#166534",
     borderRadius: 14,
-    paddingHorizontal: 28,
-    paddingVertical: 14,
-    shadowColor: "#166534",
+    overflow: "hidden",
+    shadowColor: BRAND.orange,
     shadowOpacity: 0.25,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 4,
   },
+  permBtnInner: {
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+  },
   permBtnText: {
-    color: "#FFF",
+    color: BRAND.white,
     fontSize: 15,
     fontWeight: "800",
   },
 
-  /* ── Camera ── */
-  cameraRoot: { flex: 1, backgroundColor: "#000" },
-  vignette: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "transparent",
-    // Simulated vignette via dark edges
-    borderWidth: 0,
-  },
-  cameraHint: {
+  /* ── Camera (pick) ── */
+  cameraRoot: { flex: 1, backgroundColor: BRAND.black },
+  overlayTop: {
     position: "absolute",
-    top: Platform.OS === "ios" ? 118 : 100,
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 130,
     backgroundColor: "rgba(0,0,0,0.48)",
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    zIndex: 5,
+    zIndex: 2,
   },
-  cameraHintText: {
-    color: "rgba(255,255,255,0.8)",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-  frameWrap: {
+  overlaySideLeft: {
     position: "absolute",
-    top: 0,
+    top: 130,
+    left: 0,
+    width: 14,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.32)",
+    zIndex: 2,
+  },
+  overlaySideRight: {
+    position: "absolute",
+    top: 130,
+    right: 0,
+    width: 15,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.32)",
+    zIndex: 2,
+  },
+  topControls: {
+    position: "absolute",
+    left: 22,
+    right: 22,
+    zIndex: 3,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  topRightGroup: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  bottomControls: {
+    position: "absolute",
     left: 0,
     right: 0,
-    bottom: 0,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 4,
-  },
-  frame: {
-    width: FRAME_W,
-    height: FRAME_H,
-    borderRadius: 20,
-    overflow: "hidden",
-    position: "relative",
-  },
-  vignetteTop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 160,
-    backgroundColor: "rgba(15,46,26,0.62)",
+    gap: 40,
     zIndex: 3,
-    pointerEvents: "none",
   },
-  vignetteBottom: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 220,
-    backgroundColor: "rgba(0,0,0,0.70)",
-    zIndex: 3,
-    pointerEvents: "none",
-  },
-  vignetteLeft: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
+  galleryButton: {
     width: 50,
-    backgroundColor: "rgba(0,0,0,0.38)",
-    zIndex: 3,
-    pointerEvents: "none",
-  },
-  vignetteRight: {
-    position: "absolute",
-    right: 0,
-    top: 0,
-    bottom: 0,
-    width: 50,
-    backgroundColor: "rgba(0,0,0,0.38)",
-    zIndex: 3,
-    pointerEvents: "none",
-  },
-  corner: {
-    position: "absolute",
-    width: 36,
-    height: 36,
-  },
-  captureBar: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingBottom: Platform.OS === "ios" ? 42 : 28,
-    paddingTop: 18,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "rgba(255,255,255,0.2)",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.4)",
     alignItems: "center",
+    justifyContent: "center",
+  },
+  errorBanner: {
+    position: "absolute",
+    flexDirection: "row",
+    alignItems: "flex-start",
     gap: 12,
-    backgroundColor: "rgba(0,0,0,0.72)",
-    zIndex: 10,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-  },
-  captureBarTips: {
-    flexDirection: "row",
-    gap: 16,
-  },
-  captureTip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  captureTipText: {
-    color: "rgba(255,255,255,0.7)",
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  captureBtnContainer: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  captureBtn: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 3.5,
-    borderColor: "rgba(255,255,255,0.88)",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#FFF",
-    shadowOpacity: 0.25,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 0,
-  },
-  captureBtnInner: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: "#FFF",
-    shadowColor: "#FFF",
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 3,
-  },
-  captureLabel: {
-    color: "#FCD34D",
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.2,
-  },
-  storePill: {
-    position: "absolute",
-    top: 68,
-    left: "50%",
-    marginLeft: -75,
-    backgroundColor: "rgba(15,46,26,0.85)",
-    borderRadius: 999,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+    backgroundColor: "#FFFBEB",
+    borderRadius: 14,
+    padding: 14,
+    zIndex: 4,
     borderWidth: 1,
-    borderColor: "rgba(34,197,94,0.35)",
-    zIndex: 15,
+    borderColor: "#FDE68A",
   },
-  storePillText: {
-    color: "#FFF",
+  errorBannerIconWrap: { marginTop: 1 },
+  errorBannerText: {
+    flex: 1,
+    color: "#92400E",
     fontSize: 13,
-    fontWeight: "700",
-  },
-  capturePulsePulse: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 3.5,
-    borderColor: "rgba(255,255,255,0.88)",
-    position: "absolute",
+    lineHeight: 19,
+    fontWeight: "600",
   },
 
   /* ── Preview ── */
-  previewScreen: {
+  previewContainer: {
     flex: 1,
-    backgroundColor: "#000",
+    backgroundColor: BRAND.white,
   },
-  previewImageWrap: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "#000",
-  },
-  previewImage: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  previewImageOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: "transparent",
-  },
-  previewBottomSheet: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: "rgba(15,22,34,0.88)",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+  previewScroll: {
     paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: Platform.OS === "ios" ? 32 : 20,
     gap: 16,
   },
-  dragIndicator: {
-    alignSelf: "center",
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "rgba(255,255,255,0.2)",
-    marginBottom: 4,
-  },
-  qualityIndicators: {
+  previewHeader: {
     flexDirection: "row",
-    gap: 10,
-    marginBottom: 8,
-  },
-  qualityTile: {
-    flex: 1,
-    backgroundColor: "rgba(255,255,255,0.08)",
-    borderRadius: 14,
-    padding: 12,
     alignItems: "center",
-    gap: 6,
+    justifyContent: "space-between",
+    paddingBottom: 4,
+  },
+  previewHeaderTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: BRAND.text,
+  },
+  previewCloseBtn: { padding: 4 },
+  previewFrame: {
+    width: "100%",
+    height: 460,
+    borderRadius: 16,
+    overflow: "hidden",
+    backgroundColor: BRAND.surface,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
+    borderColor: "#CBD5E1",
+    shadowColor: BRAND.text,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  qualityTileIcon: {
-    width: 24,
-    height: 24,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  qualityTileLabel: {
-    color: "#E2E8F0",
-    fontSize: 11,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  qualityDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#4ADE80",
+  previewImage: {
+    width: "100%",
+    height: "100%",
   },
   previewActions: {
     flexDirection: "row",
-    gap: 10,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    gap: 12,
+    backgroundColor: BRAND.white,
+    borderTopWidth: 1,
+    borderTopColor: BRAND.surfaceMuted,
   },
-  retakeBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 7,
+  ghostBtn: {
     flex: 1,
-    borderRadius: 14,
-    paddingVertical: 14,
-    backgroundColor: "rgba(255,255,255,0.12)",
+    height: 54,
+    borderRadius: 13,
+    backgroundColor: BRAND.white,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.18)",
-  },
-  retakeBtnText: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  submitBtn: {
-    flex: 2,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    borderRadius: 14,
-    paddingVertical: 16,
-    backgroundColor: "#16A34A",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.2)",
-    shadowColor: "#16A34A",
-    shadowOpacity: 0.28,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 5,
-  },
-  submitBtnText: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  btnDisabled: { opacity: 0.65 },
-
-  /* ── Processing overlay ── */
-  processingOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 100,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 28,
-  },
-  processingCard: {
-    width: "100%",
-    maxWidth: 320,
-    backgroundColor: "rgba(255,255,255,0.95)",
-    borderRadius: 24,
-    padding: 28,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.06)",
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
-  },
-  processingIconArea: {
-    width: 90,
-    height: 90,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 20,
-    position: "relative",
-  },
-  processingOrb: {
-    position: "absolute",
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: "rgba(22,163,74,0.06)",
-  },
-  processingIconRing: {
-    position: "absolute",
-    width: 90,
-    height: 90,
+    borderColor: "#CBD5E1",
     alignItems: "center",
     justifyContent: "center",
   },
-  processingIconRingOuter: {
-    position: "absolute",
-    width: 90,
-    height: 90,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  ringDot: {
-    position: "absolute",
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: "rgba(22,163,74,0.45)",
-  },
-  ringDotOuter: {
-    position: "absolute",
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: "rgba(22,163,74,0.2)",
-  },
-  processingIconCenter: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: "rgba(22,163,74,0.08)",
-    borderWidth: 1.5,
-    borderColor: "rgba(22,163,74,0.2)",
-    alignItems: "center",
-    justifyContent: "center",
-    zIndex: 10,
-  },
-  processingTitle: {
-    color: "#0F172A",
-    fontSize: 18,
-    fontWeight: "800",
-    letterSpacing: -0.3,
-    marginBottom: 4,
-  },
-  processingSubtitle: {
-    color: "#94A3B8",
-    fontSize: 12,
-    fontWeight: "500",
-    textAlign: "center",
-    marginBottom: 20,
-  },
-  processingSteps: {
-    width: "100%",
-    gap: 4,
-  },
-  stepRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 11,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-  },
-  stepRowActive: {
-    backgroundColor: "rgba(22,163,74,0.06)",
-  },
-  stepDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "#F1F5F9",
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  stepDotActive: {
-    backgroundColor: "rgba(22,163,74,0.1)",
-    borderColor: "#16A34A",
-  },
-  stepDotDone: {
-    backgroundColor: "#16A34A",
-    borderColor: "#16A34A",
-  },
-  stepText: { flex: 1, gap: 1 },
-  stepLabel: {
-    color: "#94A3B8",
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  stepLabelActive: {
-    color: "#16A34A",
+  ghostLabel: {
+    fontSize: 15,
     fontWeight: "700",
+    color: "#475569",
   },
-  stepLabelDone: {
-    color: "#64748B",
-    fontWeight: "600",
-  },
-  stepSublabel: {
-    color: "#CBD5E1",
-    fontSize: 11,
-    fontWeight: "500",
-  },
-  processingCancelBtn: {
-    marginTop: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    backgroundColor: "rgba(100,116,139,0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(100,116,139,0.18)",
-  },
-  processingCancelText: {
-    color: "#64748B",
-    fontSize: 12,
-    fontWeight: "600",
-  },
-
-  /* ── Popup overlay (shared by error & success) ── */
-  popupOverlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 200,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  popupCard: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: "rgba(255,255,255,0.97)",
-    borderRadius: 24,
-    padding: 24,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.06)",
-    shadowColor: "#000",
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 12,
-    gap: 10,
-  },
-  popupIconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
-  popupSuccessCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 2,
-    borderColor: "#86EFAC",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
-  popupTitle: {
-    color: "#0F172A",
-    fontSize: 20,
-    fontWeight: "900",
-    letterSpacing: -0.3,
-    textAlign: "center",
-  },
-  popupMessage: {
-    color: "#64748B",
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: "center",
-    fontWeight: "500",
-    paddingHorizontal: 4,
-  },
-  popupHint: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    width: "100%",
-  },
-  popupHintText: {
-    fontSize: 12,
-    fontWeight: "500",
-    lineHeight: 17,
-    flex: 1,
-  },
-  popupActions: {
-    width: "100%",
-    gap: 8,
-    marginTop: 6,
-  },
-  popupPrimaryBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: "#16A34A",
-    borderRadius: 14,
-    paddingVertical: 14,
-    shadowColor: "#16A34A",
-    shadowOpacity: 0.2,
+  submitBtnWrap: {
+    flex: 1.5,
+    borderRadius: 13,
+    overflow: "hidden",
+    shadowColor: BRAND.orange,
+    shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  popupPrimaryBtnText: {
-    color: "#FFF",
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  popupSecondaryBtn: {
+  submitBtn: {
+    height: 54,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
-    paddingVertical: 11,
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    borderRadius: 14,
+    gap: 8,
   },
-  popupSecondaryBtnText: {
-    color: "#64748B",
-    fontSize: 13,
-    fontWeight: "600",
+  submitLabel: {
+    color: BRAND.white,
+    fontSize: 15,
+    fontWeight: "800",
   },
-
-  /* Popup streak progress (success) */
-  popupStreakRow: {
-    width: "100%",
+  previewErrorBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
     backgroundColor: "#FFFBEB",
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
     borderColor: "#FDE68A",
-    alignItems: "center",
-    gap: 8,
   },
-  popupStreakHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  popupStreakTitle: {
+  previewErrorText: {
+    flex: 1,
     color: "#92400E",
-    fontSize: 15,
-    fontWeight: "900",
-    letterSpacing: -0.3,
-  },
-  popupStreakDots: {
-    flexDirection: "row",
-    gap: 6,
-  },
-  popupStreakDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  popupStreakFooter: {
-    color: "#B45309",
-    fontSize: 11,
+    fontSize: 13,
+    lineHeight: 19,
     fontWeight: "600",
   },
-  popupStoreChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: "#F0FDF4",
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderColor: "#BBF7D0",
-  },
-  popupStoreChipText: {
-    color: "#166534",
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  popupExtractedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginTop: -4,
-    paddingHorizontal: 4,
-  },
-  popupExtractedText: {
-    color: "#15803D",
-    fontSize: 11,
-    fontWeight: "600",
-    opacity: 0.85,
-    flexShrink: 1,
-  },
+
+  /* ── Processing + done + error containers ── */
+  processingContainer: { flex: 1, backgroundColor: BRAND.white },
+  doneContainer: { flex: 1, backgroundColor: BRAND.white },
+  errorContainer: { flex: 1, backgroundColor: BRAND.white },
 });

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Platform,
   Pressable,
@@ -32,6 +31,7 @@ import type {
   StreakHistoryItem,
   StreakStatusResponse,
 } from '../../services/streak';
+import { CoffeeStreakSkeleton } from '@/components/skeleton';
 
 import {
   COFFEE_STREAK_COPY,
@@ -218,20 +218,6 @@ export default function CoffeeStreakScreen() {
           ...androidFont,
         },
         scrollContent: { paddingBottom: insets.bottom + u(32) },
-        loadingWrap: {
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingTop: insets.top + u(40),
-        },
-        loadingLabel: {
-          fontFamily: FIGMA_FONT.regular,
-          fontSize: u(14),
-          lineHeight: u(20),
-          color: '#000000',
-          opacity: 0.6,
-          marginTop: u(12),
-        },
         errorWrap: {
           width: u(layout.contentWidth),
           alignSelf: 'center',
@@ -399,27 +385,7 @@ export default function CoffeeStreakScreen() {
   );
 
   if (loading && !status) {
-    return (
-      <View style={styles.root}>
-        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-        <View
-          style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}
-        >
-          <TopToMiddleBg
-            width={screenWidth}
-            height={u(layout.headerGradientHeight) + insets.top}
-            preserveAspectRatio="none"
-            style={styles.headerGradient}
-          />
-          <AuthCardBackground screenW={screenWidth} sx={sx} />
-        </View>
-        {renderHeader()}
-        <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color="#fe5200" />
-          <Text style={styles.loadingLabel}>Loading your streak…</Text>
-        </View>
-      </View>
-    );
+    return <CoffeeStreakSkeleton />;
   }
 
   if (error && !status) {

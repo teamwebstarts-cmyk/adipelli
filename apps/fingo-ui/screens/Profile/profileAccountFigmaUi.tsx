@@ -796,7 +796,102 @@ export type ProfileAccountSheetMode =
   | 'changeEmail'
   | 'changePassword'
   | 'verifyOtp'
+  | 'logout'
+  | 'deleteAccount'
   | null;
+
+function ConfirmActionSheetPanel({
+  u,
+  screenWidth,
+  bottomInset,
+  title,
+  subtitle,
+  primaryLabel,
+  Icon,
+  iconWidth,
+  iconHeight,
+  primaryBg,
+  onCancel,
+  onPrimary,
+}: ScaleProps & {
+  screenWidth: number;
+  bottomInset: number;
+  title: string;
+  subtitle: string;
+  primaryLabel: string;
+  Icon: React.ComponentType<{ width?: number; height?: number }>;
+  iconWidth: number;
+  iconHeight: number;
+  primaryBg: string;
+  onCancel: () => void;
+  onPrimary: () => void;
+}) {
+  const L = PROFILE_ACCOUNT_SHEET_LAYOUT;
+  const copy = PROFILE_ACCOUNT_SHEET_COPY;
+  const sheetWidth = u(L.sheetWidth);
+
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        left: (screenWidth - sheetWidth) / 2,
+        bottom: bottomInset + u(L.sheetBottom),
+        width: sheetWidth,
+      }}
+    >
+      <View
+        style={{
+          backgroundColor: '#ffffff',
+          borderRadius: u(L.sheetRadius),
+          minHeight: u(L.confirmSheetHeight),
+          paddingBottom: u(8),
+        }}
+      >
+        <SheetHandle u={u} />
+
+        <View style={{ marginTop: u(20), alignItems: 'center' }}>
+          <HeroIconBadge u={u} Icon={Icon} iconWidth={iconWidth} iconHeight={iconHeight} />
+        </View>
+
+        <Text
+          style={{
+            marginTop: u(18),
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(L.accountTitleSize),
+            lineHeight: u(33),
+            color: '#070606',
+            textAlign: 'center',
+            textTransform: 'capitalize',
+          }}
+        >
+          {title}
+        </Text>
+
+        <Text
+          style={{
+            marginTop: u(8),
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(L.accountSubtitleSize),
+            lineHeight: u(20),
+            color: '#2a2929',
+            textAlign: 'center',
+            paddingHorizontal: u(24),
+          }}
+        >
+          {subtitle}
+        </Text>
+
+        <SheetDualButtons
+          u={u}
+          primaryLabel={primaryLabel}
+          onCancel={onCancel}
+          onPrimary={onPrimary}
+        />
+        <View style={{ height: u(8) }} />
+      </View>
+    </View>
+  );
+}
 
 export function ProfileAccountSheets({
   u,
@@ -808,6 +903,8 @@ export function ProfileAccountSheets({
   onOpenChangeEmail,
   onOpenChangePassword,
   onOpenVerifyOtp,
+  onConfirmLogout,
+  onConfirmDeleteAccount,
 }: ScaleProps & {
   screenWidth: number;
   bottomInset: number;
@@ -816,6 +913,8 @@ export function ProfileAccountSheets({
   onOpenChangeEmail: () => void;
   onOpenChangePassword: () => void;
   onOpenVerifyOtp: () => void;
+  onConfirmLogout: () => void;
+  onConfirmDeleteAccount: () => void;
 }) {
   const visible = mode !== null;
 
@@ -830,6 +929,10 @@ export function ProfileAccountSheets({
   const handleUpdate = () => {
     onClose();
   };
+
+  const copy = PROFILE_ACCOUNT_SHEET_COPY;
+  const EmailIcon = PROFILE_ACCOUNT_SHEET_ICONS.email;
+  const LockIcon = PROFILE_ACCOUNT_SHEET_ICONS.lock;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -875,6 +978,46 @@ export function ProfileAccountSheets({
               onClose={onClose}
               onBackToEmail={onOpenChangeEmail}
               onVerify={handleVerify}
+            />
+          ) : null}
+          {mode === 'logout' ? (
+            <ConfirmActionSheetPanel
+              u={u}
+              sx={sx}
+              screenWidth={screenWidth}
+              bottomInset={bottomInset}
+              title={copy.logoutTitle}
+              subtitle={copy.logoutSubtitle}
+              primaryLabel={copy.logoutPrimary}
+              Icon={EmailIcon}
+              iconWidth={25.5}
+              iconHeight={27.3}
+              primaryBg="#fe5200"
+              onCancel={onClose}
+              onPrimary={() => {
+                onClose();
+                onConfirmLogout();
+              }}
+            />
+          ) : null}
+          {mode === 'deleteAccount' ? (
+            <ConfirmActionSheetPanel
+              u={u}
+              sx={sx}
+              screenWidth={screenWidth}
+              bottomInset={bottomInset}
+              title={copy.deleteAccountTitle}
+              subtitle={copy.deleteAccountSubtitle}
+              primaryLabel={copy.deleteAccountPrimary}
+              Icon={LockIcon}
+              iconWidth={26}
+              iconHeight={28}
+              primaryBg="#f30f13"
+              onCancel={onClose}
+              onPrimary={() => {
+                onClose();
+                onConfirmDeleteAccount();
+              }}
             />
           ) : null}
         </Pressable>

@@ -9,7 +9,7 @@ const CARD_SEEDS: Omit<StoreDealCardData, 'id'>[] = [
     discountBadge: '25% OFF',
     price: '$12.99',
     originalPrice: '$21.99',
-    points: '5000',
+    points: '0',
     favorited: false,
   },
   {
@@ -28,7 +28,7 @@ const CARD_SEEDS: Omit<StoreDealCardData, 'id'>[] = [
     discountBadge: '15% OFF',
     price: '$9.99',
     originalPrice: '$11.99',
-    points: '1200',
+    points: '0',
     favorited: false,
   },
   {
@@ -47,7 +47,7 @@ const CARD_SEEDS: Omit<StoreDealCardData, 'id'>[] = [
     discountBadge: '25% OFF',
     price: '$11.99',
     originalPrice: '$15.99',
-    points: '4200',
+    points: '0',
     favorited: true,
   },
   {

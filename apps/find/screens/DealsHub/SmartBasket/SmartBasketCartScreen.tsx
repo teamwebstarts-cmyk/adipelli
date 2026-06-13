@@ -1,109 +1,201 @@
 /**
- * Smart Basket — Cart (Screen 2, Find app).
+ * Smart Basket — Screen 2 (Find app): "Best Price, Every Product".
  *
- * Source of truth for visuals: Fyngo cart-row + totals block (Figma 850).
- * Source of truth for behavior: the comparison/price data from
- * `SmartBasketScreen` is passed in as route params so the checkout totals
- * always reflect the items the user actually accepted.
+ * Source of truth for visuals: Fyngo `SmartBasketBestPrice` in
+ * `apps/fingo-ui/screens/Deals/SmartBasketBestPrice/index.tsx` (Figma 850:3037).
+ *
+ * Header layout (back arrow + coin + help `?` icon), the search field, the
+ * sub-category pill row, the category chip row, the cross-store price-compare
+ * product card, and the "Compare nearby stores" bottom-sheet modal all come
+ * from `./smartBasketFigmaUi.tsx`.
+ *
+ * The route-param contract with Screen 1 is preserved: Screen 1 passes
+ * `{ items: Array<Omit<CartLine, 'quantity'>> }`. We defensively derive
+ * `lowestPrice` / `lowestPriceStore` from each line's `price` and `storeName`,
+ * with `otherStores` initially empty. On mount we *attempt* to enrich each
+ * line by calling `dealsHubService.searchSmartBasket` (which returns real
+ * cross-store offers from the Find backend), but the screen renders the cart
+ * with the featured price immediately and only swaps in the expansion list
+ * if the call succeeds.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  FlatList,
-  Image,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
-  type ListRenderItem,
 } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Minus, Plus, Trash2, ShoppingBag, Tag } from 'lucide-react-native';
-
+import TopToMiddleBg from '../../../assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import BackArrowIcon from '../../../assets/icons/auth/sign-in/icon-back-arrow.svg';
 import { useFigmaScale } from '../../../hooks/useFigmaScale';
 import { FIGMA_COLORS } from '../../../theme/figmaTheme';
 import { FIGMA_FONT } from '../../../theme/fonts';
-import { FyngoEmptyState } from '../../../components/common/FyngoEmptyState';
-import { resolveImageUrl } from '../../../services/utils';
+import { dealsHubService } from '../../../services';
 
 import {
-  SMART_BASKET_CARD_SHADOW,
+  SMART_BASKET_CATEGORIES,
   SMART_BASKET_COPY,
+  SMART_BASKET_IMAGES,
   SMART_BASKET_LAYOUT,
+  SMART_BASKET_SUB_CATEGORIES,
   type CartLine,
-  formatMoney,
+  type SmartBasketCategory,
+  type SmartBasketProduct,
+  type SmartBasketStorePrice,
+  type SmartBasketSubCategory,
 } from './smartBasketAssets';
+import {
+  SmartBasketCategoryRow,
+  SmartBasketCompareModal,
+  SmartBasketHeaderActions,
+  SmartBasketProductCard,
+  SmartBasketSearchField,
+  SmartBasketSubCategoryRow,
+} from './smartBasketFigmaUi';
 
 type CartRouteParams = {
   items: Array<Omit<CartLine, 'quantity'>>;
 };
 
-type Row = CartLine;
-
 type Props = {
   onOpenStore?: (storeId: string) => void;
 };
 
-const REWARDS_RATE = 0.05; // 5% of subtotal as cashback
-const DELIVERY_FEE = 0;
+const FALLBACK_IMAGE = SMART_BASKET_IMAGES.productCake;
 
-export default function SmartBasketCartScreen({ onOpenStore }: Props) {
+export default function SmartBasketCartScreen({ onOpenStore: _onOpenStore }: Props) {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<Record<string, CartRouteParams>, string>>();
   const insets = useSafeAreaInsets();
   const { sx, u, screenWidth } = useFigmaScale(SMART_BASKET_LAYOUT.frameWidth);
-  const L = SMART_BASKET_LAYOUT;
+  const layout = SMART_BASKET_LAYOUT;
 
-  const initialItems: Row[] = useMemo(() => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [subCategory, setSubCategory] = useState<SmartBasketSubCategory>('Candles');
+  const [category, setCategory] = useState<SmartBasketCategory>('Bakery');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [compareVisible, setCompareVisible] = useState(false);
+
+  // Initial cart items: defensively derive fyngo `SmartBasketProduct` shape.
+  const initialProducts = useMemo<SmartBasketProduct[]>(() => {
     const raw = (route.params as CartRouteParams | undefined)?.items ?? [];
-    return raw.map((item) => ({ ...item, quantity: 1 }));
+    return raw.map((line, index) => {
+      const id = line.comparisonKey || `${line.productId || 'line'}-${index}`;
+      const formatted = formatPriceForCard(line.price);
+      return {
+        id,
+        title: line.productName,
+        description: line.category ?? 'Hand-picked product from the smart basket',
+        storeName: line.storeName,
+        image: FALLBACK_IMAGE,
+        discountBadge: '25% OFF',
+        price: formatted,
+        lowestPrice: formatted,
+        lowestPriceStore: line.storeName,
+        inCart: true,
+        favorited: false,
+        otherStores: [],
+        subCategory: 'Bread',
+        category: (line.category as SmartBasketCategory) ?? 'Bakery',
+      };
+    });
   }, [route.params]);
 
-  const [items, setItems] = useState<Row[]>(initialItems);
+  const [products, setProducts] = useState<SmartBasketProduct[]>(initialProducts);
 
-  const subtotal = useMemo(
-    () => items.reduce((sum, item) => sum + item.price * item.quantity, 0),
-    [items],
-  );
-  const rewards = useMemo(() => subtotal * REWARDS_RATE, [subtotal]);
-  const total = useMemo(() => subtotal + DELIVERY_FEE - rewards, [subtotal, rewards]);
+  // Background enrichment: try to attach real cross-store prices from the
+  // existing `dealsHubService.searchSmartBasket` call. Failures are silent.
+  useEffect(() => {
+    if (initialProducts.length === 0) return;
+    let cancelled = false;
 
-  const updateQty = useCallback((comparisonKey: string, delta: number) => {
-    setItems((prev) =>
-      prev
-        .map((row) =>
-          row.comparisonKey === comparisonKey
-            ? { ...row, quantity: Math.max(1, row.quantity + delta) }
-            : row,
-        ),
-    );
-  }, []);
+    (async () => {
+      try {
+        const enriched = await Promise.all(
+          initialProducts.map(async (item) => {
+            try {
+              const response = await dealsHubService.searchSmartBasket({
+                lat: 0,
+                lng: 0,
+                productIds: [item.id],
+                maxComparisons: 6,
+              });
+              if (cancelled) return item;
+              const offer = (response.comparisonItems || []).find(
+                (entry: any) =>
+                  String(entry.productId) === item.id ||
+                  String(entry.comparisonKey) === item.id,
+              );
+              if (!offer) return item;
+              const offers = (offer.offers || []) as Array<{
+                storeName: string;
+                effectivePrice: number;
+              }>;
+              if (offers.length <= 1) return item;
+              const sorted = [...offers].sort(
+                (a, b) => a.effectivePrice - b.effectivePrice,
+              );
+              const [best, ...rest] = sorted;
+              const otherStores: SmartBasketStorePrice[] = rest.map((o) => ({
+                storeName: o.storeName,
+                price: formatPriceForCard(o.effectivePrice),
+              }));
+              return {
+                ...item,
+                lowestPrice: formatPriceForCard(best.effectivePrice),
+                lowestPriceStore: best.storeName,
+                otherStores,
+              };
+            } catch {
+              return item;
+            }
+          }),
+        );
+        if (!cancelled) setProducts(enriched);
+      } catch {
+        /* no-op: keep featured price only */
+      }
+    })();
 
-  const removeItem = useCallback((comparisonKey: string) => {
-    setItems((prev) => prev.filter((row) => row.comparisonKey !== comparisonKey));
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [initialProducts]);
 
-  const handleBack = useCallback(() => {
-    if (navigation.canGoBack()) navigation.goBack();
-  }, [navigation]);
-
-  const handleCheckout = useCallback(() => {
-    if (items.length === 0) return;
-    // Placeholder CTA — wire to the existing checkout route when one exists.
-    console.log('[DealsHub] smart basket checkout', { count: items.length, total });
-  }, [items.length, total]);
+  const visibleProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return products.filter((item) => {
+      const matchesQuery =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.storeName.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q);
+      const matchesCategory = category === 'All' || item.category === category;
+      return matchesQuery && matchesCategory;
+    });
+  }, [category, products, searchQuery]);
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
-        topToMiddleBg: { position: 'absolute', top: 0, left: 0 },
+        root: {
+          flex: 1,
+          backgroundColor: FIGMA_COLORS.screenBg,
+        },
+        topToMiddleBg: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+        },
+        scrollContent: {
+          paddingBottom: insets.bottom + u(24),
+        },
         headerBlock: {
-          paddingHorizontal: u(L.contentPadX),
+          paddingHorizontal: u(layout.contentPadX),
           paddingTop: insets.top + u(16),
         },
         topRow: {
@@ -117,252 +209,145 @@ export default function SmartBasketCartScreen({ onOpenStore }: Props) {
           alignItems: 'center',
           justifyContent: 'center',
           borderWidth: 1,
-          borderColor: L.backButtonBorder,
+          borderColor: layout.backButtonBorder,
         },
         title: {
           fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(L.titleSize),
-          lineHeight: u(L.titleLineHeight),
-          color: L.titleColor,
+          fontSize: u(layout.titleSize),
+          lineHeight: u(layout.titleLineHeight),
+          color: layout.titleColor,
           textTransform: 'capitalize',
         },
         subtitle: {
           fontFamily: FIGMA_FONT.regular,
-          fontSize: u(L.subtitleSize),
-          lineHeight: u(L.subtitleLineHeight),
-          color: L.subtitleColor,
-          opacity: L.subtitleOpacity,
-          marginTop: u(4),
-          marginBottom: u(16),
-        },
-        listContent: {
-          paddingHorizontal: u(L.contentPadX),
-          paddingBottom: insets.bottom + u(180),
-        },
-        row: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: '#FFFFFF',
-          borderRadius: u(16),
-          borderWidth: 1,
-          borderColor: '#ffe6d5',
-          padding: u(12),
-          marginBottom: u(12),
-          shadowColor: '#221B3F',
-          shadowOffset: { width: 0, height: 10 } as const,
-          shadowOpacity: 0.05,
-          shadowRadius: 18,
-          elevation: 3,
-        },
-        rowImage: {
-          width: u(72),
-          height: u(72),
-          borderRadius: u(12),
-          overflow: 'hidden',
-          backgroundColor: '#F8FAFC',
-          borderWidth: 1,
-          borderColor: '#E2E8F0',
-        },
-        rowInfo: { flex: 1, minWidth: 0, marginLeft: u(12) },
-        rowCategory: {
-          fontFamily: FIGMA_FONT.medium,
-          fontSize: u(11),
-          color: '#94A3B8',
-          textTransform: 'uppercase',
-          letterSpacing: 0.4,
-        },
-        rowName: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(15),
-          color: '#070606',
-          marginTop: u(2),
-        },
-        rowStore: {
-          fontFamily: FIGMA_FONT.regular,
-          fontSize: u(12),
-          color: '#64748B',
-          marginTop: u(2),
-        },
-        rowPrice: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(15),
-          color: '#fe5200',
+          fontSize: u(layout.subtitleSize),
+          lineHeight: u(layout.subtitleLineHeight),
+          color: layout.subtitleColor,
+          opacity: layout.subtitleOpacity,
           marginTop: u(4),
         },
-        qtyControls: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: u(10),
-          marginTop: u(8),
+        searchBlock: {
+          marginTop: u(layout.bestPriceSubtitleSearchGap),
         },
-        qtyBtn: {
-          width: u(28),
-          height: u(28),
-          borderRadius: u(14),
-          backgroundColor: '#fff5ee',
+        filtersBlock: {
+          marginTop: u(layout.subCategoryMarginTop),
+        },
+        categoryBlock: {
+          marginTop: u(layout.categoryMarginTop),
+        },
+        listBlock: {
+          paddingHorizontal: u(layout.contentPadX),
+          marginTop: u(layout.listMarginTop),
+        },
+        emptyState: {
+          minHeight: u(220),
           alignItems: 'center',
           justifyContent: 'center',
+          paddingHorizontal: u(24),
         },
-        qtyValue: {
+        emptyTitle: {
           fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(15),
-          color: '#0F172A',
-          minWidth: u(20),
+          fontSize: u(16),
+          color: layout.titleColor,
           textAlign: 'center',
         },
-        removeBtn: {
-          width: u(36),
-          height: u(36),
-          borderRadius: u(12),
-          backgroundColor: '#FEF2F2',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginLeft: u(8),
-        },
-        emptyWrap: {
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: u(L.contentPadX),
-          paddingTop: u(80),
-        },
-        summaryCard: {
-          backgroundColor: L.cartSummaryBg,
-          borderTopLeftRadius: u(L.cartSummaryRadius),
-          borderTopRightRadius: u(L.cartSummaryRadius),
-          borderWidth: 1,
-          borderColor: L.cartSummaryBorder,
-          paddingHorizontal: u(L.contentPadX),
-          paddingTop: u(16),
-          paddingBottom: insets.bottom + u(16),
-        },
-        summaryRow: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          marginBottom: u(8),
-        },
-        summaryLabel: {
+        emptyBody: {
+          marginTop: u(6),
           fontFamily: FIGMA_FONT.regular,
-          fontSize: u(14),
-          color: '#475569',
-        },
-        summaryValue: {
-          fontFamily: FIGMA_FONT.medium,
-          fontSize: u(14),
-          color: '#0F172A',
-        },
-        summaryDivider: {
-          height: StyleSheet.hairlineWidth,
-          backgroundColor: '#E2E8F0',
-          marginVertical: u(8),
-        },
-        totalLabel: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(L.cartSummaryTotalLabel),
-          color: '#0F172A',
-          textTransform: 'uppercase',
-          letterSpacing: 0.4,
-        },
-        totalValue: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(L.cartSummaryTotalValue),
-          color: '#0F172A',
-        },
-        rewardsPill: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: u(4),
-          backgroundColor: '#fff5ee',
-          paddingHorizontal: u(8),
-          paddingVertical: u(2),
-          borderRadius: 999,
-        },
-        rewardsPillText: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(11),
-          color: '#fe5200',
-        },
-        checkoutCta: {
-          height: u(L.cartCtaHeight),
-          backgroundColor: L.cartCtaBg,
-          borderRadius: u(L.cartCtaRadius),
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginTop: u(12),
-        },
-        checkoutCtaText: {
-          color: '#ffffff',
-          fontSize: u(16),
-          fontFamily: FIGMA_FONT.semibold,
-          letterSpacing: 0.4,
+          fontSize: u(13),
+          color: layout.subtitleColor,
+          opacity: 0.7,
+          textAlign: 'center',
+          lineHeight: u(20),
         },
       }),
-    [insets.bottom, insets.top, sx, u],
+    [insets.bottom, insets.top, layout, u],
   );
 
-  const renderItem: ListRenderItem<Row> = useCallback(
-    ({ item }) => (
-      <View style={styles.row}>
-        <View style={styles.rowImage}>
-          {item.productImage ? (
-            <Image
-              source={{ uri: resolveImageUrl(item.productImage) }}
-              style={{ width: '100%', height: '100%' }}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-              <ShoppingBag size={26} color="#fe5200" strokeWidth={1.8} />
-            </View>
-          )}
-        </View>
-        <View style={styles.rowInfo}>
-          {item.category ? <Text style={styles.rowCategory}>{item.category}</Text> : null}
-          <Text style={styles.rowName} numberOfLines={2}>
-            {item.productName}
-          </Text>
-          <Text style={styles.rowStore} numberOfLines={1}>
-            At {item.storeName}
-          </Text>
-          <Text style={styles.rowPrice}>{formatMoney(item.price * item.quantity)}</Text>
-          <View style={styles.qtyControls}>
-            <TouchableOpacity
-              onPress={() => updateQty(item.comparisonKey, -1)}
-              style={styles.qtyBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Decrease quantity"
-            >
-              <Minus size={14} color="#fe5200" strokeWidth={2.4} />
-            </TouchableOpacity>
-            <Text style={styles.qtyValue}>{item.quantity}</Text>
-            <TouchableOpacity
-              onPress={() => updateQty(item.comparisonKey, 1)}
-              style={styles.qtyBtn}
-              accessibilityRole="button"
-              accessibilityLabel="Increase quantity"
-            >
-              <Plus size={14} color="#fe5200" strokeWidth={2.4} />
-            </TouchableOpacity>
-          </View>
-        </View>
-        <TouchableOpacity
-          onPress={() => removeItem(item.comparisonKey)}
-          style={styles.removeBtn}
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${item.productName} from cart`}
-        >
-          <Trash2 size={16} color="#DC2626" strokeWidth={2.2} />
-        </TouchableOpacity>
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) navigation.goBack();
+  }, [navigation]);
+
+  const openCompareModal = useCallback(() => {
+    setCompareVisible(true);
+  }, []);
+
+  const closeCompareModal = useCallback(() => {
+    setCompareVisible(false);
+  }, []);
+
+  const toggleFavorite = useCallback((id: string) => {
+    setProducts((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, favorited: !item.favorited } : item,
+      ),
+    );
+  }, []);
+
+  const toggleExpand = useCallback((id: string) => {
+    setExpandedId((prev) => (prev === id ? null : id));
+  }, []);
+
+  const openProductDetail = useCallback(
+    (dealId: string) => {
+      const parent = navigation.getParent?.();
+      if (parent) {
+        try {
+          parent.navigate('HomeTab', {
+            screen: 'TopDealsDetail',
+            params: { dealId },
+          });
+          return;
+        } catch {
+          /* fall through */
+        }
+      }
+      try {
+        navigation.navigate('TopDealsDetail', { dealId });
+      } catch {
+        /* no-op */
+      }
+    },
+    [navigation],
+  );
+
+  const openScanner = useCallback(() => {
+    const parent = navigation.getParent?.();
+    try {
+      parent?.navigate?.('ScanTab');
+    } catch {
+      try {
+        navigation.navigate('scan');
+      } catch {
+        /* no-op */
+      }
+    }
+  }, [navigation]);
+
+  return (
+    <View style={styles.root}>
+      <StatusBar
+        barStyle="dark-content"
+        backgroundColor="transparent"
+        translucent
+      />
+
+      <View
+        style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}
+      >
+        <TopToMiddleBg
+          width={screenWidth}
+          height={u(layout.headerGradientHeight)}
+          preserveAspectRatio="none"
+          style={styles.topToMiddleBg}
+        />
       </View>
-    ),
-    [removeItem, styles, updateQty],
-  );
 
-  if (items.length === 0) {
-    return (
-      <View style={styles.root}>
-        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.headerBlock}>
           <View style={styles.topRow}>
             <Pressable
@@ -371,107 +356,104 @@ export default function SmartBasketCartScreen({ onOpenStore }: Props) {
               accessibilityLabel="Go back"
               style={[
                 styles.backButton,
-                { width: u(L.backButtonSize), height: u(L.backButtonSize), borderRadius: u(L.backButtonRadius) },
+                {
+                  width: u(layout.backButtonSize),
+                  height: u(layout.backButtonSize),
+                  borderRadius: u(layout.backButtonRadius),
+                },
               ]}
             >
               <BackArrowIcon width={u(8)} height={u(13)} />
             </Pressable>
+
+            <SmartBasketHeaderActions
+              u={u}
+              sx={sx}
+              onHelpPress={openCompareModal}
+            />
           </View>
-          <Text style={styles.title}>{SMART_BASKET_COPY.cartTitle}</Text>
-          <Text style={styles.subtitle}>{SMART_BASKET_COPY.cartSubtitle}</Text>
-        </View>
-        <View style={styles.emptyWrap}>
-          <FyngoEmptyState
-            u={u}
-            title={SMART_BASKET_COPY.cartEmptyTitle}
-            description={SMART_BASKET_COPY.cartEmptyBody}
-          />
-        </View>
-      </View>
-    );
-  }
 
-  return (
-    <View style={styles.root}>
-      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
-        {React.createElement(
-          // eslint-disable-next-line @typescript-eslint/no-var-requires
-          require('../../../assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg').default,
-          {
-            width: screenWidth,
-            height: u(L.headerGradientHeight),
-            preserveAspectRatio: 'none',
-            style: styles.topToMiddleBg,
-          },
-        )}
-      </View>
+          <Text style={styles.title}>{SMART_BASKET_COPY.title}</Text>
+          <Text style={styles.subtitle}>
+            {SMART_BASKET_COPY.subtitleBestPrice}
+          </Text>
 
-      <View style={styles.headerBlock}>
-        <View style={styles.topRow}>
-          <Pressable
-            onPress={handleBack}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            style={[
-              styles.backButton,
-              { width: u(L.backButtonSize), height: u(L.backButtonSize), borderRadius: u(L.backButtonRadius) },
-            ]}
-          >
-            <BackArrowIcon width={u(8)} height={u(13)} />
-          </Pressable>
+          <View style={styles.searchBlock}>
+            <SmartBasketSearchField
+              u={u}
+              sx={sx}
+              width={layout.contentWidth}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onScannerPress={openScanner}
+            />
+          </View>
+
+          <View style={styles.filtersBlock}>
+            <SmartBasketSubCategoryRow
+              u={u}
+              sx={sx}
+              items={SMART_BASKET_SUB_CATEGORIES}
+              active={subCategory}
+              onChange={setSubCategory}
+            />
+          </View>
+
+          <View style={styles.categoryBlock}>
+            <SmartBasketCategoryRow
+              u={u}
+              sx={sx}
+              items={SMART_BASKET_CATEGORIES}
+              active={category}
+              onChange={setCategory}
+            />
+          </View>
         </View>
-        <Text style={styles.title}>{SMART_BASKET_COPY.cartTitle}</Text>
-        <Text style={styles.subtitle}>
-          {items.length} {SMART_BASKET_COPY.cartItemCountLabel}
-        </Text>
-      </View>
 
-      <FlatList
-        data={items}
-        keyExtractor={(item) => item.comparisonKey}
-        renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
+        <View style={styles.listBlock}>
+          {visibleProducts.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>No Products Found</Text>
+              <Text style={styles.emptyBody}>
+                {searchQuery
+                  ? `No products matching "${searchQuery}"`
+                  : 'Your cart is empty.'}
+              </Text>
+            </View>
+          ) : (
+            visibleProducts.map((item) => (
+              <SmartBasketProductCard
+                key={item.id}
+                u={u}
+                sx={sx}
+                item={item}
+                expanded={expandedId === item.id}
+                onToggleExpand={() => toggleExpand(item.id)}
+                onToggleFavorite={() => toggleFavorite(item.id)}
+                onPress={() => openProductDetail(item.id)}
+              />
+            ))
+          )}
+        </View>
+      </ScrollView>
+
+      <SmartBasketCompareModal
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={compareVisible}
+        onClose={closeCompareModal}
       />
-
-      <View style={styles.summaryCard}>
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Subtotal</Text>
-          <Text style={styles.summaryValue}>{formatMoney(subtotal)}</Text>
-        </View>
-        <View style={styles.summaryRow}>
-          <Text style={styles.summaryLabel}>Delivery</Text>
-          <Text style={styles.summaryValue}>{formatMoney(DELIVERY_FEE)}</Text>
-        </View>
-        <View style={styles.summaryRow}>
-          <View style={styles.rewardsPill}>
-            <Tag size={11} color="#fe5200" strokeWidth={2.2} />
-            <Text style={styles.rewardsPillText}>Rewards</Text>
-          </View>
-          <Text style={styles.summaryValue}>-{formatMoney(rewards)}</Text>
-        </View>
-        <View style={styles.summaryDivider} />
-        <View style={styles.summaryRow}>
-          <Text style={styles.totalLabel}>Total</Text>
-          <Text style={styles.totalValue}>{formatMoney(total)}</Text>
-        </View>
-        <Pressable
-          onPress={handleCheckout}
-          accessibilityRole="button"
-          accessibilityLabel={SMART_BASKET_COPY.cartCtaLabel}
-          style={({ pressed }) => [styles.checkoutCta, L.cartCtaShadow, { opacity: pressed ? 0.9 : 1 }]}
-        >
-          <LinearGradient
-            colors={['#fe5200', '#e04900']}
-            start={{ x: 0, y: 0.5 }}
-            end={{ x: 1, y: 0.5 }}
-            style={StyleSheet.absoluteFill}
-          />
-          <Text style={styles.checkoutCtaText}>{SMART_BASKET_COPY.cartCtaLabel}</Text>
-        </Pressable>
-      </View>
     </View>
   );
+}
+
+/** Convert a numeric price to the fyngo-style "$12.99" string. */
+function formatPriceForCard(price?: number | string | null): string {
+  if (price == null) return '$0.00';
+  const value =
+    typeof price === 'number' ? price : parseFloat(String(price).replace(/[^0-9.]/g, ''));
+  if (!Number.isFinite(value)) return '$0.00';
+  return `$${value.toFixed(2)}`;
 }

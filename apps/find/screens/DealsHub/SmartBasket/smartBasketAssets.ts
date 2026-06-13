@@ -4,8 +4,29 @@
  * Source of truth for visuals: Fyngo `smartBasketScreenAssets.ts` (Figma 534/850).
  * Source of truth for behavior: existing /deals-hub/smart-basket endpoints —
  * preserved from the previous SmartBasketSheet implementation.
+ *
+ * The fyngo-ui uses `SmartBasketProduct` with `image: ImageSourcePropType`,
+ * `discountBadge`, `price`, `originalPrice`, `lowestPrice`, `lowestPriceStore`,
+ * `otherStores`, `subCategory`, `category`. We re-export that exact shape so
+ * the new screens can be drop-in compatible, while also re-declaring the
+ * Find-app `ComparisonItem` and `CartLine` types that the rest of the app
+ * (useSmartBasket hook, DealsHub navigation) still depends on.
  */
+import type { ImageSourcePropType } from 'react-native';
+
 import BackArrowIcon from '../../../assets/icons/auth/sign-in/icon-back-arrow.svg';
+import ExpandDownIcon from '../../../assets/icons/smart-basket/icon-expand-down.svg';
+import ExpandUpIcon from '../../../assets/icons/smart-basket/icon-expand-up.svg';
+import HeartFilledIcon from '../../../assets/icons/smart-basket/icon-heart-filled.svg';
+import HeartOutlineIcon from '../../../assets/icons/smart-basket/icon-heart-outline.svg';
+import HelpIcon from '../../../assets/icons/smart-basket/icon-help.svg';
+import SearchIcon from '../../../assets/icons/smart-basket/icon-search.svg';
+import BasketModalIcon from '../../../assets/icons/smart-basket/icon-basket-modal.svg';
+import CompareDiscoveryIcon from '../../../assets/icons/smart-basket/icon-compare-discovery.svg';
+import CompareEmptyIcon from '../../../assets/icons/smart-basket/icon-compare-empty.svg';
+import CardCartAddIcon from '../../../assets/icons/smart-basket/icon-card-cart-add.svg';
+import CartBadgeIcon from '../../../assets/icons/smart-basket/icon-cart-badge.svg';
+import CartCountBadgeIcon from '../../../assets/icons/smart-basket/icon-cart-count-badge.svg';
 
 export const SMART_BASKET_LAYOUT = {
   frameWidth: 428,
@@ -54,18 +75,23 @@ export const SMART_BASKET_LAYOUT = {
   categoryMarginTop: 18,
   listMarginTop: 18,
   cardWidth: 385,
-  cardCollapsedHeight: 187,
-  cardExpandedHeight: 287,
+  cardCollapsedHeight: 186.504,
+  cardExpandedHeight: 286.92,
   cardRadius: 15,
   cardBorder: '#ffe6d5',
   cardBg: '#fefefe',
   cardGap: 12,
   cardImageWidth: 110,
-  cardImageHeight: 90,
+  cardImageHeight: 90.198,
   cardImageRadius: 10,
   cardImageLeft: 12,
-  cardImageTop: 12,
-  cardContentGap: 12,
+  cardImageTop: 11.68,
+  badgeWidth: 59.196,
+  badgeHeight: 20,
+  badgeRadius: 3,
+  badgeBg: 'rgba(254,82,0,0.83)',
+  badgeBorder: 'rgba(254,82,0,0.13)',
+  badgeTextSize: 10,
   storeNameSize: 12,
   storeNameColor: '#141414',
   titleTextSize: 16,
@@ -73,8 +99,11 @@ export const SMART_BASKET_LAYOUT = {
   descTextSize: 12,
   descTextColor: '#070606',
   descLineHeight: 20,
+  descSingleLineHeight: 15.275,
   heartWidth: 18,
   heartHeight: 15,
+  /** Back-compat alias for the old Find-app name (used by DealsHubSkeleton). */
+  cardContentGap: 12,
   dividerColor: '#eeeeee',
   lowestLabelSize: 12,
   lowestLabelColor: '#808080',
@@ -86,7 +115,28 @@ export const SMART_BASKET_LAYOUT = {
   compareStoreSize: 14,
   compareStoreLineHeight: 20,
   comparePriceSize: 16,
-  /** Cart / summary footer */
+  /** Figma 534:2363 — exclusive deal compact card */
+  exclusiveCardHeight: 115.526,
+  exclusiveCardImageHeight: 90.198,
+  exclusivePriceStrikeSize: 12,
+  exclusivePriceStrikeColor: '#808080',
+  exclusiveCartIconWidth: 18,
+  exclusiveCartIconHeight: 21,
+  exclusiveHeartTop: 0,
+  exclusiveCartBottom: 2,
+  /** Figma 534:2499 — description box; line-height matches visible row. */
+  descDisplayLineHeight: 15,
+  exclusiveContentGap: 12,
+  /** Right inset so text clears overlay heart/cart icons. */
+  exclusiveContentPadRight: 26,
+  exclusiveTextGap: 4,
+  /** Figma Ellipse 2377 — 12×12, frame top 62.13 / left 394.5 on 428px */
+  headerCartBadgeSize: 12,
+  headerCartBadgeTop: -0.87,
+  headerCartBadgeRight: 0,
+  headerCartBadgeTextSize: 8,
+  cartBadgeCount: '2',
+  /** Cart / summary footer (retained for skeleton compatibility) */
   cartSummaryHeight: 84,
   cartSummaryRadius: 24,
   cartSummaryBg: '#ffffff',
@@ -122,10 +172,8 @@ export const SMART_BASKET_LAYOUT = {
   exclusiveCategoryMarginTop: 16,
   /** Skeleton-only tuning for Smart Basket screens. */
   skeleton: {
-    /** Smart Basket product card collapsed height used for placeholders. */
     cardCollapsedHeight: 186.504,
     cardExpandedHeight: 286.92,
-    /** Cart row visual height for the line-item placeholder. */
     cartRowHeight: 116,
     cartRowRadius: 16,
     cartRowBorder: '#ffe6d5',
@@ -141,8 +189,28 @@ export const SMART_BASKET_CARD_SHADOW = {
   elevation: 6,
 } as const;
 
+export const SMART_BASKET_IMAGES = {
+  coin: require('../../../assets/images/smart-basket/coin.png'),
+  productCake: require('../../../assets/images/smart-basket/product-cake.png'),
+  productCroissant: require('../../../assets/images/smart-basket/product-croissant.png'),
+  productDonut: require('../../../assets/images/smart-basket/product-donut.png'),
+  productEnergy: require('../../../assets/images/smart-basket/product-energy.png'),
+} as const;
+
 export const SMART_BASKET_ICONS = {
   back: BackArrowIcon,
+  search: SearchIcon,
+  help: HelpIcon,
+  heartFilled: HeartFilledIcon,
+  heartOutline: HeartOutlineIcon,
+  expandDown: ExpandDownIcon,
+  expandUp: ExpandUpIcon,
+  basketModal: BasketModalIcon,
+  compareDiscovery: CompareDiscoveryIcon,
+  compareEmpty: CompareEmptyIcon,
+  cardCartAdd: CardCartAddIcon,
+  cartBadge: CartBadgeIcon,
+  cartCountBadge: CartCountBadgeIcon,
 } as const;
 
 export const SMART_BASKET_COPY = {
@@ -152,6 +220,10 @@ export const SMART_BASKET_COPY = {
   searchPlaceholder: 'search stores,products...',
   lowestPriceLabel: 'Lowest Price',
   atStorePrefix: 'At ',
+  compareNearby: 'Compare Nearby',
+  compareEmptyTitle: 'Nothing to Compare yet',
+  compareEmptyBody:
+    'No Matching products across stores right now. Try again later.',
   cartTitle: 'Your Cart',
   cartSubtitle: 'Review items before checkout',
   cartEmptyTitle: 'Your cart is empty',
@@ -186,6 +258,178 @@ export const SMART_BASKET_CATEGORIES = [
   'Bakery',
 ] as const;
 export type SmartBasketCategory = (typeof SMART_BASKET_CATEGORIES)[number];
+
+/* -------------------------------------------------------------------------- */
+/*  Fyngo UI types — visual contract for SmartBasketProductCard (Screen 1 + 2) */
+/* -------------------------------------------------------------------------- */
+
+export type SmartBasketStorePrice = {
+  storeName: string;
+  price: string;
+};
+
+export type SmartBasketProduct = {
+  id: string;
+  title: string;
+  description: string;
+  storeName: string;
+  image: ImageSourcePropType;
+  discountBadge?: string;
+  price: string;
+  originalPrice?: string;
+  lowestPrice: string;
+  lowestPriceStore: string;
+  inCart?: boolean;
+  otherStores?: SmartBasketStorePrice[];
+  subCategory: SmartBasketSubCategory;
+  category: SmartBasketCategory;
+  favorited?: boolean;
+};
+
+export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
+  {
+    id: 'sb-1',
+    title: 'Chocolate Truffle Cake',
+    description: 'Rich chocolate cake with truffle frosting',
+    storeName: 'Zenvista Store',
+    image: SMART_BASKET_IMAGES.productCake,
+    discountBadge: '25% OFF',
+    price: '$12.99',
+    originalPrice: '$21.99',
+    lowestPrice: '$12.99',
+    inCart: true,
+    favorited: false,
+    lowestPriceStore: 'Fresh Green Market',
+    subCategory: 'Candles',
+    category: 'Bakery',
+  },
+  {
+    id: 'sb-2',
+    title: 'Fresh Croissant Combo',
+    description: 'Rich chocolate cake with truffle frosting',
+    storeName: 'Zenvista Store',
+    image: SMART_BASKET_IMAGES.productCroissant,
+    discountBadge: '25% OFF',
+    price: '$12.99',
+    originalPrice: '$21.99',
+    lowestPrice: '$12.99',
+    favorited: false,
+    lowestPriceStore: 'Fresh Green Market',
+    otherStores: [
+      { storeName: 'Union Square Store', price: '$12.99' },
+      { storeName: 'Heritage Lane', price: '$10.30' },
+      { storeName: 'Urban Crown', price: '$10.00' },
+    ],
+    subCategory: 'Bread',
+    category: 'Bakery',
+  },
+  {
+    id: 'sb-3',
+    title: 'Donut Box',
+    description: 'Assorted glazed donuts - 12 pack',
+    storeName: 'Zenvista Store',
+    image: SMART_BASKET_IMAGES.productDonut,
+    discountBadge: '25% OFF',
+    price: '$12.99',
+    originalPrice: '$21.99',
+    lowestPrice: '$12.99',
+    favorited: false,
+    lowestPriceStore: 'Fresh Green Market',
+    subCategory: 'Coffee',
+    category: 'Bakery',
+  },
+  {
+    id: 'sb-4',
+    title: 'Energy Drink Combo',
+    description: '4-pack energy drinks - boost your day',
+    storeName: 'Zenvista Store',
+    image: SMART_BASKET_IMAGES.productEnergy,
+    discountBadge: '25% OFF',
+    price: '$12.99',
+    originalPrice: '$21.99',
+    lowestPrice: '$12.99',
+    favorited: false,
+    lowestPriceStore: 'Fresh Green Market',
+    subCategory: 'Soda',
+    category: 'Limited Deal',
+  },
+];
+
+/* -------------------------------------------------------------------------- */
+/*  Fyngo UI helpers                                                          */
+/* -------------------------------------------------------------------------- */
+
+/** Figma 534 — text column width; icons overlay on the right (up to ~247px). */
+export function getExclusiveCardTextWidth(
+  layout: typeof SMART_BASKET_LAYOUT = SMART_BASKET_LAYOUT,
+): number {
+  return (
+    layout.cardWidth -
+    layout.cardImageLeft * 2 -
+    layout.cardImageWidth -
+    layout.exclusiveContentGap
+  );
+}
+
+/** Figma 858 — text column width inside best-price card header. */
+export function getBestPriceCardTextWidth(
+  layout: typeof SMART_BASKET_LAYOUT = SMART_BASKET_LAYOUT,
+): number {
+  return getExclusiveCardTextWidth(layout);
+}
+
+export function parseSmartBasketPrice(price: string): number {
+  return parseFloat(price.replace(/[^0-9.]/g, '')) || 0;
+}
+
+/** Merge lowest-price store + alternates, dedupe, sort cheapest first. */
+export function getProductStorePrices(
+  item: SmartBasketProduct,
+): SmartBasketStorePrice[] {
+  const entries: SmartBasketStorePrice[] = [
+    { storeName: item.lowestPriceStore, price: item.lowestPrice },
+    ...(item.otherStores ?? []),
+  ];
+
+  const byStore = new Map<string, string>();
+  for (const entry of entries) {
+    const existing = byStore.get(entry.storeName);
+    if (
+      !existing ||
+      parseSmartBasketPrice(entry.price) < parseSmartBasketPrice(existing)
+    ) {
+      byStore.set(entry.storeName, entry.price);
+    }
+  }
+
+  return Array.from(byStore.entries())
+    .map(([storeName, price]) => ({ storeName, price }))
+    .sort(
+      (a, b) => parseSmartBasketPrice(a.price) - parseSmartBasketPrice(b.price),
+    );
+}
+
+export function filterSmartBasketProducts(
+  products: SmartBasketProduct[],
+  query: string,
+  category: SmartBasketCategory,
+): SmartBasketProduct[] {
+  const q = query.trim().toLowerCase();
+  return products.filter((item) => {
+    const matchesQuery =
+      !q ||
+      item.title.toLowerCase().includes(q) ||
+      item.storeName.toLowerCase().includes(q) ||
+      item.description.toLowerCase().includes(q);
+    const matchesCategory =
+      category === 'All' || item.category === category;
+    return matchesQuery && matchesCategory;
+  });
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Find-app-specific types (kept for useSmartBasket + DealsHub navigation)   */
+/* -------------------------------------------------------------------------- */
 
 /**
  * The price-comparison shape returned by `/deals-hub/smart-basket/search`.

@@ -1571,8 +1571,22 @@ export default function ScanReceiptScreen() {
     );
   }
 
-  /* ── PREVIEW — Captured image + retake / submit ── */
-  if (step === "preview" && asset) {
+  /* ── PREVIEW / PROCESSING / DONE / ERROR — captured image + sticky
+       action bar with a modal that floats over the receipt (dimmed
+       backdrop) instead of replacing the screen. The modal slot is
+       one of: processing sheet, success popup, or error popup. ── */
+  if (asset && (step === "preview" || step === "processing" || step === "done")) {
+    const isModalOpen =
+      step === "processing" ||
+      step === "done" ||
+      scanResult?.kind === "error";
+    const modalKind: "processing" | "success" | "error" | null = isModalOpen
+      ? step === "processing"
+        ? "processing"
+        : step === "done"
+          ? "success"
+          : "error"
+      : null;
     return (
       <View style={styles.previewContainer}>
         <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
@@ -1580,6 +1594,7 @@ export default function ScanReceiptScreen() {
           style={[
             styles.previewHeader,
             { paddingTop: insets.top + 8 },
+            isModalOpen && styles.previewHeaderDimmed,
           ]}
         >
           <TouchableOpacity
@@ -1588,6 +1603,7 @@ export default function ScanReceiptScreen() {
             accessibilityRole="button"
             accessibilityLabel="Back to camera"
             hitSlop={8}
+            disabled={isModalOpen}
           >
             <ArrowLeft size={22} color={BRAND.text} strokeWidth={2.4} />
           </TouchableOpacity>
@@ -1598,115 +1614,98 @@ export default function ScanReceiptScreen() {
             accessibilityRole="button"
             accessibilityLabel="Close"
             hitSlop={8}
+            disabled={isModalOpen}
           >
             <X size={20} color={BRAND.textMuted} strokeWidth={2.2} />
           </TouchableOpacity>
         </View>
 
-        {/* Inline error banner if any */}
-        {scanResult?.kind === "error" ? (
-          <View style={styles.previewErrorBanner}>
-            <View style={styles.errorBannerIconWrap}>
-              <AlertTriangle size={20} color={BRAND.orange} strokeWidth={2.2} />
+        {/* Centered image area — fills available space so the image is visually centered */}
+        <View style={styles.previewCenterArea}>
+          <View style={[styles.previewFrame, isModalOpen && styles.previewFrameDimmed]}>
+            <Image source={{ uri: asset.uri }} style={styles.previewImage} resizeMode="contain" />
+          </View>
+          {!isModalOpen ? (
+            <View style={styles.previewMetaRow}>
+              <View style={styles.previewMetaDot} />
+              <Text style={styles.previewMetaText}>
+                {storeName ? `Looks good, ${storeName}?` : "Looks good?"}
+              </Text>
             </View>
-            <Text style={styles.previewErrorText} numberOfLines={4}>
-              {scanResult.message || scanResult.title}
-            </Text>
+          ) : null}
+        </View>
+
+        {/* Action bar — only when no modal is open */}
+        {!isModalOpen ? (
+          <View style={[styles.previewActions, { paddingBottom: insets.bottom + 16 }]}>
+            <TouchableOpacity
+              style={styles.ghostBtn}
+              onPress={onRetake}
+              disabled={uploading}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.ghostLabel}>Retake</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.submitBtnWrap}
+              onPress={() => void processReceipt()}
+              disabled={uploading}
+              activeOpacity={0.9}
+            >
+              <LinearGradient
+                colors={[BRAND.orange, BRAND.orangeAlt]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.submitBtn}
+              >
+                {uploading ? (
+                  <ActivityIndicator size="small" color={BRAND.white} />
+                ) : (
+                  <>
+                    <Send size={15} color={BRAND.white} strokeWidth={2.3} />
+                    <Text style={styles.submitLabel}>Submit Receipt</Text>
+                  </>
+                )}
+              </LinearGradient>
+            </TouchableOpacity>
           </View>
         ) : null}
 
-        {/* Centered image area — fills available space so the image is visually centered */}
-        <View style={styles.previewCenterArea}>
-          <View style={styles.previewFrame}>
-            <Image source={{ uri: asset.uri }} style={styles.previewImage} resizeMode="contain" />
+        {/* Floating modal layer — processing sheet, success popup, or
+           error popup. The modal brings its own dimming background
+           (see processingStyles.overlay / successStyles.overlay) so
+           the captured receipt looks dimmed behind it. */}
+        {modalKind ? (
+          <View style={styles.previewModalLayer} pointerEvents="box-none">
+            {modalKind === "processing" ? (
+              <ProcessingScreen
+                phase={phase}
+                elapsedSeconds={elapsedSeconds}
+                onCancel={handleCancelScan}
+              />
+            ) : modalKind === "success" ? (
+              <SuccessScreen
+                result={scanResult!}
+                storeName={storeName}
+                onViewStreak={goBackToStreak}
+                onScanAnother={onRetake}
+              />
+            ) : (
+              <ErrorScreen
+                result={scanResult!}
+                onRetry={onRetake}
+                onBack={goBackToStreak}
+              />
+            )}
           </View>
-          <View style={styles.previewMetaRow}>
-            <View style={styles.previewMetaDot} />
-            <Text style={styles.previewMetaText}>
-              {storeName ? `Looks good, ${storeName}?` : "Looks good?"}
-            </Text>
-          </View>
-        </View>
-
-        {/* Action bar — sticky at the bottom */}
-        <View style={[styles.previewActions, { paddingBottom: insets.bottom + 16 }]}>
-          <TouchableOpacity
-            style={styles.ghostBtn}
-            onPress={onRetake}
-            disabled={uploading}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.ghostLabel}>Retake</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.submitBtnWrap}
-            onPress={() => void processReceipt()}
-            disabled={uploading}
-            activeOpacity={0.9}
-          >
-            <LinearGradient
-              colors={[BRAND.orange, BRAND.orangeAlt]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.submitBtn}
-            >
-              {uploading ? (
-                <ActivityIndicator size="small" color={BRAND.white} />
-              ) : (
-                <>
-                  <Send size={15} color={BRAND.white} strokeWidth={2.3} />
-                  <Text style={styles.submitLabel}>Submit Receipt</Text>
-                </>
-              )}
-            </LinearGradient>
-          </TouchableOpacity>
-        </View>
+        ) : null}
       </View>
     );
   }
 
-  /* ── PROCESSING — full-screen with 3-step indicator + cancel ── */
-  if (step === "processing") {
-    return (
-      <View style={styles.processingContainer}>
-        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-        <ProcessingScreen
-          phase={phase}
-          elapsedSeconds={elapsedSeconds}
-          onCancel={handleCancelScan}
-        />
-      </View>
-    );
-  }
-
-  /* ── DONE — success popup with peach card + orange gradient ── */
-  if (step === "done" && scanResult?.kind === "success") {
-    return (
-      <View style={styles.doneContainer}>
-        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-        <SuccessScreen
-          result={scanResult}
-          storeName={storeName}
-          onViewStreak={goBackToStreak}
-          onScanAnother={onRetake}
-        />
-      </View>
-    );
-  }
-
-  /* ── ERROR popup (used when returning from processing via error path) ── */
-  if (scanResult?.kind === "error") {
-    return (
-      <View style={styles.errorContainer}>
-        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-        <ErrorScreen
-          result={scanResult}
-          onRetry={onRetake}
-          onBack={goBackToStreak}
-        />
-      </View>
-    );
-  }
+  /* ── PROCESSING / DONE / ERROR — handled inside the Preview branch
+       so the modal floats over the captured receipt (dimmed backdrop).
+       No standalone route here. ── */
 
   /* Fallback — should not normally be reached */
   return (
@@ -1717,9 +1716,9 @@ export default function ScanReceiptScreen() {
   );
 }
 
-/* ═══════════════════════════════════════════════
+/* ═══════════════════════════════════════════════════════════════
    STYLES
-═══════════════════════════════════════════════ */
+═══════════════════════════════════════════════════════════════ */
 const styles = StyleSheet.create({
   /* ── Shared ── */
   centred: {
@@ -2045,6 +2044,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     fontWeight: "600",
+  },
+
+  /* ── Modal layer that floats over the preview when
+     processing/done. The dim/blur effect is provided by the
+     modal's own overlay (processingStyles.overlay / successStyles.overlay)
+     so the captured receipt looks dimmed behind it. ── */
+  previewModalLayer: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 100,
+    elevation: 100,
+  },
+  previewHeaderDimmed: {
+    opacity: 0.55,
+  },
+  previewFrameDimmed: {
+    opacity: 0.55,
   },
 
   /* ── Processing + done + error containers ── */

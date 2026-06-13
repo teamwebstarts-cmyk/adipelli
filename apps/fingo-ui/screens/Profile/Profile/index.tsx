@@ -55,17 +55,11 @@ export default function ProfileScreen() {
   const handleMenuPress = useCallback(
     (item: SettingsMenuItem) => {
       if (item.id === 'logout') {
-        const root = navigation.getParent()?.getParent();
-        root?.dispatch(
-          CommonActions.reset({
-            index: 0,
-            routes: [{ name: 'Auth' }],
-          }),
-        );
+        setAccountSheet('logout');
         return;
       }
       if (item.id === 'delete') {
-        Alert.alert('Delete Account', 'This action is not available in the preview build.');
+        setAccountSheet('deleteAccount');
         return;
       }
       if (item.route) {
@@ -74,6 +68,23 @@ export default function ProfileScreen() {
     },
     [navigation],
   );
+
+  const handleConfirmLogout = useCallback(() => {
+    const root = navigation.getParent()?.getParent();
+    root?.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: 'Auth' }],
+      }),
+    );
+  }, [navigation]);
+
+  const handleConfirmDeleteAccount = useCallback(() => {
+    Alert.alert(
+      'Delete Account',
+      'This action is not available in the preview build.',
+    );
+  }, []);
 
   const handleQuickActionPress = useCallback(
     (actionId: (typeof SETTINGS_QUICK_ACTIONS)[number]['id']) => {
@@ -228,6 +239,8 @@ export default function ProfileScreen() {
         onOpenChangeEmail={() => setAccountSheet('changeEmail')}
         onOpenChangePassword={() => setAccountSheet('changePassword')}
         onOpenVerifyOtp={() => setAccountSheet('verifyOtp')}
+        onConfirmLogout={handleConfirmLogout}
+        onConfirmDeleteAccount={handleConfirmDeleteAccount}
       />
     </View>
   );

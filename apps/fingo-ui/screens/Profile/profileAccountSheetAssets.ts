@@ -54,6 +54,10 @@ export const PROFILE_ACCOUNT_SHEET_LAYOUT = {
   cancelBorder: 'rgba(8,59,48,0.17)',
   primaryRadius: 13,
   primaryBg: '#fe5200',
+  /** Logout / delete-account sheets — 312.462 height matches the account menu. */
+  confirmSheetHeight: 312.462,
+  confirmSheetPadX: 21,
+  confirmIconSize: 24,
 } as const;
 
 export const PROFILE_ACCOUNT_SHEET_ICONS = {
@@ -87,6 +91,13 @@ export const PROFILE_ACCOUNT_SHEET_COPY = {
   passwordPlaceholder: 'enter password',
   update: 'Update',
   cancel: 'Cancel',
+  /** Logout / delete-account confirmation sheets (same scheme, separate mode). */
+  logoutTitle: 'Log out?',
+  logoutSubtitle: 'You’ll need to sign in again to view your coins, receipts and rewards.',
+  logoutPrimary: 'Log Out',
+  deleteAccountTitle: 'Delete account?',
+  deleteAccountSubtitle: 'This permanently removes your profile, coins, receipts and saved data. This action cannot be undone.',
+  deleteAccountPrimary: 'Delete',
 } as const;
 
 export const PROFILE_ACCOUNT_DEFAULT_EMAIL = 'Designer.linkstores@gmail.com';

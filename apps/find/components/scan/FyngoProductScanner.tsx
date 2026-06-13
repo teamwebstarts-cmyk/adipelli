@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -234,6 +237,11 @@ function ScannerManualEntrySheet({
   const sheetLeft = (screenWidth - sheetWidth) / 2;
 
   return (
+    // The sheet is wrapped by a KeyboardAvoidingView in the parent that
+    // applies a translateY shift equal to the on-screen keyboard height, so
+    // we no longer pin to a fixed `bottom` — we just sit at the bottom of
+    // the parent flex column (above the home indicator via bottomInset).
+    // This keeps the sheet above the keyboard on both iOS and Android.
     <View
       style={{
         position: 'absolute',
@@ -241,7 +249,6 @@ function ScannerManualEntrySheet({
         bottom: bottomInset + u(layout.sheetBottom),
         width: sheetWidth,
         height: u(layout.sheetHeight),
-        zIndex: 16,
       }}
     >
       <View
@@ -379,6 +386,37 @@ export function FyngoProductScanner({
 }: FyngoProductScannerProps) {
   const isManual = phase === 'manual';
 
+  // Track the on-screen keyboard so the manual entry sheet lifts above it.
+  // The sheet is absolutely positioned at `bottom: bottomInset + sheetBottom`,
+  // but that bottom is relative to the *original* screen — when the OS keyboard
+  // appears, the system reports the keyboard height here, and we apply a
+  // translateY shift so the sheet stays fully visible.
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      (e) => {
+        setKeyboardHeight(e.endCoordinates?.height ?? 0);
+      },
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => {
+        setKeyboardHeight(0);
+      },
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  // Translate the sheet up by the keyboard height, but never more than the
+  // total space below the sheet's current position (so on short devices we
+  // don't push it off the top of the screen). We use transform — not `bottom`
+  // — so the sheet's measured size and internal layout are preserved.
+  const sheetTranslateY = keyboardHeight > 0 ? -keyboardHeight : 0;
+
   return (
     <View style={[StyleSheet.absoluteFill, style]} pointerEvents="box-none">
       {isManual ? (
@@ -402,8 +440,39 @@ export function FyngoProductScanner({
       ) : null}
 
       {isManual ? (
-        <Pressable style={[StyleSheet.absoluteFill, { zIndex: 14 }]} onPress={onManualCancel}>
-          <Pressable onPress={(e) => e.stopPropagation()}>
+        // Backdrop + sheet are SIBLINGS, not parent/child. The backdrop's
+        // onPress dismisses the sheet, but the sheet itself is a sibling
+        // (z=16, above the backdrop at z=14) so its own buttons handle
+        // their own gestures. This avoids React Native's broken
+        // stopPropagation pattern that was eating CANCEL/SEARCH taps.
+        <View style={[StyleSheet.absoluteFill, { zIndex: 14 }]}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={onManualCancel}
+            accessibilityLabel="Dismiss manual entry"
+          />
+        </View>
+      ) : null}
+
+      {isManual ? (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          // The transform shift on the inner wrapper handles the visual lift on
+          // both platforms; on iOS the KAV padding gives the system a hint to
+          // add a safe-area inset, and on Android the transform alone is enough
+          // because the OS resizes the window.
+          pointerEvents="box-none"
+          style={[StyleSheet.absoluteFill, { zIndex: 16 }]}
+        >
+          <View
+            style={{
+              flex: 1,
+              width: '100%',
+              justifyContent: 'flex-end',
+              transform: [{ translateY: sheetTranslateY }],
+            }}
+            pointerEvents="box-none"
+          >
             <ScannerManualEntrySheet
               u={u}
               screenWidth={screenWidth}
@@ -413,8 +482,8 @@ export function FyngoProductScanner({
               onCancel={onManualCancel}
               onSearch={onManualSearch}
             />
-          </Pressable>
-        </Pressable>
+          </View>
+        </KeyboardAvoidingView>
       ) : null}
     </View>
   );

@@ -471,3 +471,108 @@ export function formatMoney(value?: number | null): string {
   if (value == null || !Number.isFinite(Number(value))) return '$0.00';
   return `$${Number(value).toFixed(2)}`;
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Live-data helpers                                                          */
+/* -------------------------------------------------------------------------- */
+
+import { resolveImageUrl as resolveImageUrlHelper } from '../../../services/utils';
+
+/**
+ * Convert a list of `ComparisonItem` (from the backend) into the
+ * `SmartBasketProduct` shape consumed by the figma UI cards.
+ *
+ * Filters out any comparison item that does NOT have a usable price
+ * (per the user requirement: only show products that have a price).
+ */
+export function comparisonItemsToProducts(
+  items: ComparisonItem[],
+  options?: { max?: number; fallbackImage?: ImageSourcePropType },
+): SmartBasketProduct[] {
+  if (!Array.isArray(items)) return [];
+  const max = options?.max ?? items.length;
+  const fallbackImage = options?.fallbackImage ?? SMART_BASKET_IMAGES.productCake;
+  const out: SmartBasketProduct[] = [];
+  for (const item of items) {
+    const mapped = comparisonItemToProduct(item, fallbackImage);
+    if (mapped) out.push(mapped);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Live-data adapter (ComparisonItem → SmartBasketProduct)                   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Map a backend `ComparisonItem` (from `/deals-hub/smart-basket/search`) to the
+ * fyngo `SmartBasketProduct` shape that the existing UI cards consume.
+ *
+ * Behavior:
+ *  - Drops the comparison key if the best offer has no usable price, so the
+ *    card is never rendered with `$0.00`.
+ *  - Sorts the other offers ascending (cheapest first) and shows the top
+ *    three as alternates.
+ *  - Maps a textual `category` to the closest static `SmartBasketCategory`.
+ */
+export function comparisonItemToProduct(
+  item: ComparisonItem,
+  fallbackImage: ImageSourcePropType = SMART_BASKET_IMAGES.productCake,
+): SmartBasketProduct | null {
+  if (!item || !item.comparisonKey) return null;
+  const best = item.bestOffer;
+  if (!best || !Number.isFinite(best.effectivePrice) || best.effectivePrice <= 0) {
+    return null;
+  }
+  const offerList = (item.offers || []).filter(
+    (o) => o && Number.isFinite(o.effectivePrice) && o.effectivePrice > 0,
+  );
+  const bestStoreName = best.storeName || best.storeId || 'Nearby store';
+  const priceStr = formatMoney(best.effectivePrice);
+  // Highest reference price among the other offers → used as strike-through.
+  const originalPriceStr = offerList.length
+    ? formatMoney(
+        offerList.reduce((acc, o) => Math.max(acc, o.effectivePrice), 0),
+      )
+    : undefined;
+  const otherStores: SmartBasketStorePrice[] = offerList
+    .filter((o) => String(o.storeId) !== String(best.storeId))
+    .sort((a, b) => a.effectivePrice - b.effectivePrice)
+    .slice(0, 3)
+    .map((o) => ({ storeName: o.storeName || o.storeId, price: formatMoney(o.effectivePrice) }));
+
+  return {
+    id: item.comparisonKey,
+    title: item.productName || 'Untitled product',
+    description: item.brand ? `Brand: ${item.brand}` : item.category || 'Best price comparison',
+    storeName: bestStoreName,
+    image: (() => {
+      const resolved = resolveImageUrlHelper(item.productImage);
+      return resolved ? { uri: resolved } : fallbackImage;
+    })(),
+    discountBadge: undefined,
+    price: priceStr,
+    originalPrice: originalPriceStr,
+    lowestPrice: priceStr,
+    lowestPriceStore: bestStoreName,
+    otherStores,
+    subCategory: 'Coffee',
+    category: mapCategory(item.category),
+  };
+}
+
+function mapCategory(input?: string | null): SmartBasketCategory {
+  if (!input) return 'All';
+  const normalized = input.toString().toLowerCase();
+  if (normalized.includes('bakery') || normalized.includes('bread') || normalized.includes('cake')) {
+    return 'Bakery';
+  }
+  if (normalized.includes('cigar') || normalized.includes('tobacco')) {
+    return 'Cigar';
+  }
+  if (normalized.includes('limited') || normalized.includes('deal')) {
+    return 'Limited Deal';
+  }
+  return 'All';
+}

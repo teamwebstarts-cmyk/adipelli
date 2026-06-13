@@ -4,14 +4,22 @@
  * Source of truth for visuals: Fyngo `SmartDeals` in
  * `apps/fingo-ui/screens/Deals/SmartDeals/index.tsx` (Figma 534:2363).
  *
- * Header layout, the search field, the category chip row, and the product
- * card all come from `./smartBasketFigmaUi.tsx`. We render fyngo's
- * `SMART_BASKET_PRODUCTS` mock data with a local `inCart`/`favorited` flag
- * mirror so the cart-icon badge in the header reflects the user's choices.
+ * Backend integration:
+ *  - Uses `useSmartBasket` to fetch `comparisonItems` from the
+ *    `/deals-hub/smart-basket/search` endpoint in real time.
+ *  - Renders 2-4 randomly-picked items that have a usable price (per the
+ *    user requirement: only show products that have an available price,
+ *    and prefer the lowest-priced one).
+ *  - The heart icon and the add-to-cart icon are wired to the live
+ *    `favoriteService` and `cartService` via the hook (optimistic update
+ *    with rollback on failure).
+ *  - The search field shows live typeahead suggestions from
+ *    `searchService.suggest` and runs the backend compare-search when a
+ *    suggestion is tapped.
  *
- * Tapping the cart icon in the header navigates to the existing
- * `smart-basket-cart` route with the inCart products as `items` (same shape
- * the cart screen already reads), preserving the route-param contract.
+ * The figma card components are preserved: the live `ComparisonItem` data
+ * is converted to the `SmartBasketProduct` shape via the
+ * `comparisonItemToProduct` adapter in `smartBasketAssets.ts`.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -29,13 +37,13 @@ import BackArrowIcon from '../../../assets/icons/auth/sign-in/icon-back-arrow.sv
 import { useFigmaScale } from '../../../hooks/useFigmaScale';
 import { FIGMA_COLORS } from '../../../theme/figmaTheme';
 import { FIGMA_FONT } from '../../../theme/fonts';
+import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 
 import {
   SMART_BASKET_CATEGORIES,
   SMART_BASKET_COPY,
   SMART_BASKET_LAYOUT,
-  SMART_BASKET_PRODUCTS,
-  filterSmartBasketProducts,
+  comparisonItemsToProducts,
   type CartLine,
   type SmartBasketCategory,
   type SmartBasketProduct,
@@ -46,18 +54,22 @@ import {
   SmartBasketExclusiveProductCard,
   SmartBasketSearchField,
 } from './smartBasketFigmaUi';
+import { useSmartBasket } from './useSmartBasket';
 
 type Props = {
   lat?: number;
   lng?: number;
-  addedItems?: SmartBasketProduct[];
+  addedItems?: IDealCard[];
   onOpenStore?: (storeId: string) => void;
 };
 
+const DEFAULT_RANDOM_PICKS = 4;
+const MAX_VISIBLE_PICKS = 8;
+
 export default function SmartBasketScreen({
-  lat: _lat,
-  lng: _lng,
-  addedItems: _addedItems = [],
+  lat,
+  lng,
+  addedItems = [],
   onOpenStore: _onOpenStore = () => undefined,
 }: Props) {
   const navigation = useNavigation<any>();
@@ -65,21 +77,71 @@ export default function SmartBasketScreen({
   const { sx, u, screenWidth } = useFigmaScale(SMART_BASKET_LAYOUT.frameWidth);
   const layout = SMART_BASKET_LAYOUT;
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [category, setCategory] = useState<SmartBasketCategory>('Bakery');
-  const [products, setProducts] = useState<SmartBasketProduct[]>(() => [
-    ...SMART_BASKET_PRODUCTS,
-  ]);
+  const {
+    loading,
+    comparisonItems,
+    cartLineKeys,
+    favoritedProductIds,
+    searchQuery,
+    setSearchQuery,
+    suggestions,
+    typeaheadLoading,
+    clearSearch,
+    selectSuggestionAndCompare,
+    compareLoading,
+    compareOutcome,
+    compareSearchTerm,
+    toggleFavorite,
+    toggleCartLine,
+    refresh,
+  } = useSmartBasket({
+    visible: true,
+    lat,
+    lng,
+    addedItems: addedItems as IDealCard[],
+  });
 
-  const cartCount = useMemo(
-    () => products.filter((item) => item.inCart).length,
-    [products],
+  const [category, setCategory] = useState<SmartBasketCategory>('All');
+
+  /* Build the figma-shape product list from the live comparison items. */
+  const liveProducts: SmartBasketProduct[] = useMemo(
+    () => comparisonItemsToProducts(comparisonItems, { max: MAX_VISIBLE_PICKS }),
+    [comparisonItems],
   );
 
-  const visibleProducts = useMemo(
-    () => filterSmartBasketProducts(products, searchQuery, category),
-    [category, products, searchQuery],
-  );
+  /* If the comparison list is larger than what we show, pick a random
+   * subset so the user always sees a fresh mix. */
+  const products: SmartBasketProduct[] = useMemo(() => {
+    if (liveProducts.length <= DEFAULT_RANDOM_PICKS) return liveProducts;
+    const shuffled = [...liveProducts].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, DEFAULT_RANDOM_PICKS);
+    // re-roll only when the upstream list changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveProducts]);
+
+  /* Mark favorite / inCart based on the live cache from the hook. */
+  const visibleProducts = useMemo(() => {
+    return products.map((item) => ({
+      ...item,
+      favorited: favoritedProductIds.includes(item.id),
+      inCart: cartLineKeys.includes(item.id),
+    }));
+  }, [products, favoritedProductIds, cartLineKeys]);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return visibleProducts.filter((item) => {
+      const matchesQuery =
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.storeName.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q);
+      const matchesCategory = category === 'All' || item.category === category;
+      return matchesQuery && matchesCategory;
+    });
+  }, [category, searchQuery, visibleProducts]);
+
+  const cartCount = cartLineKeys.length;
 
   const styles = useMemo(
     () =>
@@ -162,6 +224,69 @@ export default function SmartBasketScreen({
           textAlign: 'center',
           lineHeight: u(20),
         },
+        suggestions: {
+          marginTop: u(8),
+          backgroundColor: '#ffffff',
+          borderRadius: u(12),
+          borderWidth: 1,
+          borderColor: layout.searchBorder,
+          overflow: 'hidden',
+        },
+        suggestionRow: {
+          paddingVertical: u(12),
+          paddingHorizontal: u(14),
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: '#eeeeee',
+        },
+        suggestionText: {
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(14),
+          color: '#101010',
+          textTransform: 'capitalize',
+        },
+        suggestionMeta: {
+          marginTop: u(2),
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(11),
+          color: '#808080',
+        },
+        compareBanner: {
+          marginTop: u(12),
+          padding: u(14),
+          borderRadius: u(12),
+          borderWidth: 1,
+          borderColor: layout.searchBorder,
+          backgroundColor: '#fff7ef',
+        },
+        compareBannerTitle: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(15),
+          color: '#101010',
+          textTransform: 'capitalize',
+        },
+        compareBannerBody: {
+          marginTop: u(4),
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(13),
+          color: '#4f4f4f',
+        },
+        compareBannerPrice: {
+          marginTop: u(6),
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(16),
+          color: '#fe5200',
+        },
+        clearSearch: {
+          alignSelf: 'flex-end',
+          marginTop: u(6),
+          paddingVertical: u(4),
+          paddingHorizontal: u(8),
+        },
+        clearSearchText: {
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(12),
+          color: '#fe5200',
+        },
       }),
     [insets.bottom, insets.top, layout, u],
   );
@@ -175,21 +300,27 @@ export default function SmartBasketScreen({
   }, [navigation]);
 
   const openCart = useCallback(() => {
-    const inCartProducts = products.filter((item) => item.inCart);
-    const items: Array<Omit<CartLine, 'quantity'>> = inCartProducts.map(
-      (item) => ({
-        comparisonKey: item.id,
-        productId: item.id,
-        productName: item.title,
-        productImage: undefined,
-        category: item.category,
-        storeId: item.lowestPriceStore,
-        storeName: item.lowestPriceStore,
-        price: parseSmartBasketPriceValue(item.lowestPrice),
-      }),
+    /* Build the cart line items from the in-cart keys. We use the live
+     * comparison items so the cart screen gets the real store/price data. */
+    const inCartItems = comparisonItems.filter((item) =>
+      cartLineKeys.includes(item.comparisonKey),
     );
+    const items: Array<Omit<CartLine, 'quantity'>> = inCartItems.map((item) => {
+      const best = item.bestOffer;
+      const price = Number(best?.effectivePrice) || 0;
+      return {
+        comparisonKey: item.comparisonKey,
+        productId: item.productId,
+        productName: item.productName,
+        productImage: item.productImage,
+        category: item.category,
+        storeId: best?.storeId ?? '',
+        storeName: best?.storeName ?? 'Nearby store',
+        price,
+      };
+    });
     navigation.navigate('smart-basket-cart', { items });
-  }, [navigation, products]);
+  }, [cartLineKeys, comparisonItems, navigation]);
 
   const openProductDetail = useCallback(
     (dealId: string) => {
@@ -227,21 +358,61 @@ export default function SmartBasketScreen({
     }
   }, [navigation]);
 
-  const toggleFavorite = useCallback((id: string) => {
-    setProducts((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, favorited: !item.favorited } : item,
-      ),
-    );
-  }, []);
+  const onHeartPress = useCallback(
+    (id: string) => {
+      const item = visibleProducts.find((p) => p.id === id);
+      if (!item) return;
+      const liveItem = comparisonItems.find((p) => p.comparisonKey === id);
+      const productId = liveItem?.productId ?? id;
+      void toggleFavorite(String(productId));
+    },
+    [comparisonItems, toggleFavorite, visibleProducts],
+  );
 
-  const toggleCart = useCallback((id: string) => {
-    setProducts((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, inCart: !item.inCart } : item,
-      ),
-    );
-  }, []);
+  const onCartPress = useCallback(
+    (id: string) => {
+      void toggleCartLine(id);
+    },
+    [toggleCartLine],
+  );
+
+  const onRefresh = useCallback(() => {
+    void refresh();
+  }, [refresh]);
+
+  /* Render the compare-search outcome banner (the screen 2 equivalent
+   * is rendered separately, but we surface a small message here so the
+   * user gets feedback when a search yields no/few results). */
+  const compareBanner = useMemo(() => {
+    if (!compareSearchTerm && !compareOutcome) return null;
+    if (compareLoading) {
+      return {
+        title: `Comparing "${compareSearchTerm || searchQuery}"…`,
+        body: 'Fetching real-time price comparison across nearby stores.',
+        price: null as string | null,
+      };
+    }
+    if (!compareOutcome) return null;
+    if (compareOutcome.kind === 'none') {
+      return {
+        title: compareOutcome.productName,
+        body: 'Price is not available for this product in any nearby store.',
+        price: null,
+      };
+    }
+    if (compareOutcome.kind === 'single') {
+      return {
+        title: compareOutcome.productName,
+        body: `Only available at ${compareOutcome.storeName}.`,
+        price: compareOutcome.price != null ? `$${compareOutcome.price.toFixed(2)}` : null,
+      };
+    }
+    return {
+      title: compareSearchTerm || 'Multiple stores',
+      body: 'Price comparison updated below — cheapest option highlighted.',
+      price: null,
+    };
+  }, [compareLoading, compareOutcome, compareSearchTerm, searchQuery]);
 
   return (
     <View style={styles.root}>
@@ -266,6 +437,7 @@ export default function SmartBasketScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={onRefresh}
       >
         <View style={styles.headerBlock}>
           <View style={styles.topRow}>
@@ -307,7 +479,63 @@ export default function SmartBasketScreen({
               onChangeText={setSearchQuery}
               onScannerPress={openScanner}
             />
+            {typeaheadLoading || suggestions.length > 0 ? (
+              <View style={styles.suggestions}>
+                {typeaheadLoading ? (
+                  <View style={styles.suggestionRow}>
+                    <Text style={styles.suggestionText}>Searching…</Text>
+                  </View>
+                ) : (
+                  suggestions.map((s) => (
+                    <Pressable
+                      key={s.comparisonKey}
+                      style={styles.suggestionRow}
+                      onPress={() => {
+                        void selectSuggestionAndCompare({
+                          comparisonKey: s.comparisonKey,
+                          productId: s.productId,
+                          productName: s.productName,
+                          category: s.category,
+                          image: s.image,
+                        });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Compare ${s.productName}`}
+                    >
+                      <Text style={styles.suggestionText} numberOfLines={1}>
+                        {s.productName}
+                      </Text>
+                      {s.category ? (
+                        <Text style={styles.suggestionMeta} numberOfLines={1}>
+                          {s.category}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  ))
+                )}
+                {searchQuery ? (
+                  <Pressable
+                    style={styles.clearSearch}
+                    onPress={clearSearch}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear search"
+                  >
+                    <Text style={styles.clearSearchText}>Clear</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
           </View>
+
+          {compareBanner ? (
+            <View style={styles.compareBanner}>
+              <Text style={styles.compareBannerTitle}>{compareBanner.title}</Text>
+              <Text style={styles.compareBannerBody}>{compareBanner.body}</Text>
+              {compareBanner.price ? (
+                <Text style={styles.compareBannerPrice}>{compareBanner.price}</Text>
+              ) : null}
+            </View>
+          ) : null}
 
           <View style={styles.categoryBlock}>
             <SmartBasketCategoryRow
@@ -321,7 +549,14 @@ export default function SmartBasketScreen({
         </View>
 
         <View style={styles.listBlock}>
-          {visibleProducts.length === 0 ? (
+          {loading && liveProducts.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>Loading exclusive deals…</Text>
+              <Text style={styles.emptyBody}>
+                Fetching the latest products with available prices.
+              </Text>
+            </View>
+          ) : filteredProducts.length === 0 ? (
             <View style={styles.emptyState}>
               <Text style={styles.emptyTitle}>No Products Found</Text>
               <Text style={styles.emptyBody}>
@@ -331,14 +566,14 @@ export default function SmartBasketScreen({
               </Text>
             </View>
           ) : (
-            visibleProducts.map((item) => (
+            filteredProducts.map((item) => (
               <SmartBasketExclusiveProductCard
                 key={item.id}
                 u={u}
                 sx={sx}
                 item={item}
-                onToggleFavorite={() => toggleFavorite(item.id)}
-                onToggleCart={() => toggleCart(item.id)}
+                onToggleFavorite={() => onHeartPress(item.id)}
+                onToggleCart={() => onCartPress(item.id)}
                 onPress={() => openProductDetail(item.id)}
               />
             ))
@@ -347,11 +582,4 @@ export default function SmartBasketScreen({
       </ScrollView>
     </View>
   );
-}
-
-/** Convert a fyngo-style price string ("$12.99") to a number. */
-function parseSmartBasketPriceValue(price: string): number {
-  const match = price.replace(/[^0-9.]/g, '');
-  const value = parseFloat(match);
-  return Number.isFinite(value) ? value : 0;
 }

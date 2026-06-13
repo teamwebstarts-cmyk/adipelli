@@ -199,6 +199,9 @@ export function makeApi(
     baseURL: baseUrl,
     headers: { "Content-Type": contentType },
     withCredentials: true,
+    // 8s default — fail fast on unreachable backends instead of hanging.
+    // SSE endpoints (apiSse) override this to a much higher value or 0.
+    timeout: 8000,
   });
 
   const tryFallbackRequest = (error: AxiosError) => {

@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
+  Animated,
   Keyboard,
-  KeyboardAvoidingView,
   Platform,
   Pressable,
   StyleSheet,
@@ -387,35 +387,40 @@ export function FyngoProductScanner({
   const isManual = phase === 'manual';
 
   // Track the on-screen keyboard so the manual entry sheet lifts above it.
-  // The sheet is absolutely positioned at `bottom: bottomInset + sheetBottom`,
-  // but that bottom is relative to the *original* screen — when the OS keyboard
-  // appears, the system reports the keyboard height here, and we apply a
-  // translateY shift so the sheet stays fully visible.
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  // Platform behavior differs:
+  //   - iOS: the window does NOT resize. The keyboard appears over the app,
+  //     and the sheet at `bottom: bottomInset + 10` would be covered. We
+  //     translate the sheet up by the keyboard height.
+  //   - Android (with `softwareKeyboardLayoutMode: "resize"`): the window
+  //     DOES resize, so the sheet's `bottom` is naturally above the
+  //     keyboard. We must NOT translate or the sheet shoots off-screen.
+  // We use Animated.Value + useNativeDriver so the lift happens on the UI
+  // thread (no jank) and matches the iOS keyboard animation.
+  const translateY = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      (e) => {
-        setKeyboardHeight(e.endCoordinates?.height ?? 0);
-      },
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => {
-        setKeyboardHeight(0);
-      },
-    );
+    if (Platform.OS !== 'ios') {
+      // On Android the OS already handles layout. No transform needed.
+      translateY.setValue(0);
+      return;
+    }
+    const animateTo = (height: number) => {
+      Animated.timing(translateY, {
+        toValue: -height,
+        duration: 250,
+        useNativeDriver: true,
+      }).start();
+    };
+    const showSub = Keyboard.addListener('keyboardWillShow', (e) => {
+      animateTo(e.endCoordinates?.height ?? 0);
+    });
+    const hideSub = Keyboard.addListener('keyboardWillHide', () => {
+      animateTo(0);
+    });
     return () => {
       showSub.remove();
       hideSub.remove();
     };
-  }, []);
-
-  // Translate the sheet up by the keyboard height, but never more than the
-  // total space below the sheet's current position (so on short devices we
-  // don't push it off the top of the screen). We use transform — not `bottom`
-  // — so the sheet's measured size and internal layout are preserved.
-  const sheetTranslateY = keyboardHeight > 0 ? -keyboardHeight : 0;
+  }, [translateY]);
 
   return (
     <View style={[StyleSheet.absoluteFill, style]} pointerEvents="box-none">
@@ -455,35 +460,29 @@ export function FyngoProductScanner({
       ) : null}
 
       {isManual ? (
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          // The transform shift on the inner wrapper handles the visual lift on
-          // both platforms; on iOS the KAV padding gives the system a hint to
-          // add a safe-area inset, and on Android the transform alone is enough
-          // because the OS resizes the window.
+        // The sheet is wrapped in an Animated.View. On iOS we translate the
+        // sheet up by the keyboard height to keep it visible above the
+        // keyboard (iOS doesn't resize the window). On Android the OS
+        // already handles layout via `softwareKeyboardLayoutMode: "resize"`,
+        // so translateY stays at 0. The animation runs on the UI thread
+        // via useNativeDriver for a smooth, jank-free lift.
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            { zIndex: 16, transform: [{ translateY }] },
+          ]}
           pointerEvents="box-none"
-          style={[StyleSheet.absoluteFill, { zIndex: 16 }]}
         >
-          <View
-            style={{
-              flex: 1,
-              width: '100%',
-              justifyContent: 'flex-end',
-              transform: [{ translateY: sheetTranslateY }],
-            }}
-            pointerEvents="box-none"
-          >
-            <ScannerManualEntrySheet
-              u={u}
-              screenWidth={screenWidth}
-              bottomInset={bottomInset}
-              value={manualUpc}
-              onChangeText={onManualUpcChange}
-              onCancel={onManualCancel}
-              onSearch={onManualSearch}
-            />
-          </View>
-        </KeyboardAvoidingView>
+          <ScannerManualEntrySheet
+            u={u}
+            screenWidth={screenWidth}
+            bottomInset={bottomInset}
+            value={manualUpc}
+            onChangeText={onManualUpcChange}
+            onCancel={onManualCancel}
+            onSearch={onManualSearch}
+          />
+        </Animated.View>
       ) : null}
     </View>
   );

@@ -5,7 +5,7 @@
  * Source of truth for behavior: existing /deals-hub/smart-basket endpoints —
  * preserved from the previous SmartBasketSheet implementation.
  */
-import BackArrowIcon from '../../assets/icons/auth/sign-in/icon-back-arrow.svg';
+import BackArrowIcon from '../../../assets/icons/auth/sign-in/icon-back-arrow.svg';
 
 export const SMART_BASKET_LAYOUT = {
   frameWidth: 428,

@@ -33,7 +33,9 @@ class TaskCustomerService {
     return (await apiWithAuth.get(`${this.mountPath}/wallet`)) as RewardsWallet;
   }
 
-  /** All non-expired tasks (not filtered by rewards tier). */
+  /** All admin-defined tasks for this customer (includes past-expiry
+   *  ones — the UI renders an "Expired" pill for those). The endpoint
+   *  is `GET /tasks/customer-available` and requires customer auth. */
   async listAllAvailable(): Promise<TaskWithProgress[]> {
     const data = await apiWithAuth.get(`${this.mountPath}/customer-available`);
     return Array.isArray(data) ? (data as TaskWithProgress[]) : [];

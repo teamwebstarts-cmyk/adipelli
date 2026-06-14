@@ -17,12 +17,12 @@
  * external link (none of that is wired today — banners are display-only).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { FlashSaleBanner } from "../screens/StoreDetail/storeDetailMappers";
+import type { FlashSaleBanner } from "../StoreDetail/storeDetailMappers";
 import {
   useStoreSpecialDealsBanner,
   type NearbyStoreCoordinate,
-} from "../hooks/useStoreSpecialDealsBanner";
-import { favoriteService } from "../services";
+} from "../../hooks/useStoreSpecialDealsBanner";
+import { favoriteService } from "../../services";
 
 /** Shape of one row returned by `GET /favorites`. */
 type RawFavoriteStation = {

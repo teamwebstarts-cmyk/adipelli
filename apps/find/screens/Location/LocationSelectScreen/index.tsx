@@ -256,10 +256,21 @@ export default function LocationSelectScreen() {
 
   const refreshCurrentLocationLabel = useCallback(async () => {
     try {
-      const { status } = await Location.getForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        setCurrentLocationText('Tap to enable GPS and use your location');
-        return;
+      const cur = await Location.getForegroundPermissionsAsync();
+      if (cur.status !== 'granted') {
+        // Per-screen on-demand fallback: if the user landed here
+        // without granting location upfront (or denied it), ask
+        // the system once when they first view this screen.
+        if (cur.canAskAgain) {
+          const req = await Location.requestForegroundPermissionsAsync();
+          if (req.status !== 'granted') {
+            setCurrentLocationText('Tap to enable GPS and use your location');
+            return;
+          }
+        } else {
+          setCurrentLocationText('Tap to enable GPS and use your location');
+          return;
+        }
       }
 
       let loc = await Location.getLastKnownPositionAsync({});

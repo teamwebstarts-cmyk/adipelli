@@ -221,7 +221,10 @@ export default function InterestSelectionScreen() {
             });
 
             await session.hasActiveSession(true);
-            navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
+            // New users: send them through the permissions intro
+            // before landing on home. If they've already completed
+            // it once, the screen auto-skips to AppTabs.
+            navigation.reset({ index: 0, routes: [{ name: 'permissions-intro' }] });
         } catch (err) {
             console.error("Failed to update interests", err);
             Alert.alert(

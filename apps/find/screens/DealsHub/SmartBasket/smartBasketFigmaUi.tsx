@@ -1172,6 +1172,7 @@ const styles = StyleSheet.create({
   coinBadge: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.8)',
     borderWidth: 1,
     borderColor: '#ffffff',

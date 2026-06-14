@@ -19,23 +19,14 @@
  *    `useSmartBasket.toggleCartLine` for add; the cart screen
  *    intentionally does not re-add on mount to avoid double-add).
  *
- * UI states (matched to `ForYouTab.tsx` / `StoreDealsTab.tsx`):
+ * UI states (empty / loading states are rendered *inside* the main screen
+ * layout — never as separate screens — so the user keeps the header,
+ * search bar, sub-category row, and category row visible the whole time):
  *  - `loading && cartProducts.length === 0` → `SmartBasketCartSkeleton`
  *  - `!loading && cartProducts.length === 0` → `FyngoEmptyState`
- *  - else → list of cross-store price-compare cards
- *
- * Dev/QA:
- *  - Tap the orange "Use mock data" pill in the header to flip the
- *    toggle on/off from the UI (writes
- *    `globalThis.__FYNGO_SMART_BASKET_MOCK__`).
- *  - When the toggle is ON, the live backend is bypassed and
- *    `SMART_BASKET_MOCK_COMPARISON_ITEMS` is used instead. The cart is
- *    also pre-seeded with the first two mock products so the screen is
- *    testable without going through Screen 1.
- *
- * The cart screen still accepts the legacy `route.params.items` for
- * backwards compatibility with the existing navigation, but treats it
- * as a *seed*: the live data is the source of truth.
+ *                                          rendered in the middle of the
+ *                                          list area.
+ *  - else → list of cross-store price-compare cards.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -62,11 +53,8 @@ import {
   SMART_BASKET_COPY,
   SMART_BASKET_IMAGES,
   SMART_BASKET_LAYOUT,
-  SMART_BASKET_MOCK_COMPARISON_ITEMS,
   SMART_BASKET_SUB_CATEGORIES,
   comparisonItemsToProducts,
-  setSmartBasketMock,
-  shouldUseSmartBasketMock,
   type CartLine,
   type ComparisonItem,
   type SmartBasketCategory,
@@ -85,20 +73,17 @@ import { useSmartBasket } from './useSmartBasket';
 
 type CartRouteParams = {
   items: Array<Omit<CartLine, 'quantity'>>;
-  mockData?: boolean;
 };
 
 type Props = {
   lat?: number;
   lng?: number;
   onOpenStore?: (storeId: string) => void;
-  /** QA / dev hook: when `true`, the screen uses mock data instead of the API. */
-  mockData?: boolean;
 };
 
 const FALLBACK_IMAGE = SMART_BASKET_IMAGES.productCake;
 
-export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenStore, mockData }: Props) {
+export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenStore }: Props) {
   const navigation = useNavigation<any>();
   const route = useRoute<RouteProp<Record<string, CartRouteParams>, string>>();
   const insets = useSafeAreaInsets();
@@ -109,31 +94,6 @@ export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenSt
     const raw = (route.params as CartRouteParams | undefined)?.items ?? [];
     return raw.map((line) => line.comparisonKey).filter(Boolean);
   }, [route.params]);
-
-  /* Bumped every time the user toggles the mock pill, so the screen
-   * re-reads `shouldUseSmartBasketMock()` and switches sources. */
-  const [mockTick, setMockTick] = useState<number>(0);
-
-  /* Mock toggle: route param wins, then the prop, then the global flag. */
-  const useMock = useMemo<boolean>(() => {
-    const fromRoute = (route.params as CartRouteParams | undefined)?.mockData;
-    if (typeof fromRoute === 'boolean') {
-      setSmartBasketMock(fromRoute);
-      return fromRoute;
-    }
-    if (typeof mockData === 'boolean') {
-      setSmartBasketMock(mockData);
-      return mockData;
-    }
-    return shouldUseSmartBasketMock();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mockData, route.params, mockTick]);
-
-  const toggleMockFromUi = useCallback(() => {
-    const next = !shouldUseSmartBasketMock();
-    setSmartBasketMock(next);
-    setMockTick((t) => t + 1);
-  }, []);
 
   const {
     loading,
@@ -160,26 +120,16 @@ export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenSt
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [compareVisible, setCompareVisible] = useState(false);
 
-  /* In mock mode, short-circuit the live list with the mock data and
-   * pre-populate the cart with the first two mock products so the user
-   * can immediately see the price comparison. */
-  const comparisonItems: ComparisonItem[] = useMemo(
-    () => (useMock ? SMART_BASKET_MOCK_COMPARISON_ITEMS : liveComparisonItems),
-    [liveComparisonItems, useMock],
-  );
+  const comparisonItems: ComparisonItem[] = liveComparisonItems;
 
   /* Show only the products the user has put in their cart. When the
    * hook is still hydrating (no cartLineKeys yet) we use the seeded
    * keys from the navigation params so the user sees the items they
-   * just added immediately. In mock mode, seed with the first 2 mock
-   * products so the screen is testable without going through Screen 1. */
+   * just added immediately. */
   const cartKeys = useMemo(() => {
     if (cartLineKeys.length > 0) return cartLineKeys;
-    if (useMock && seededKeys.length === 0) {
-      return SMART_BASKET_MOCK_COMPARISON_ITEMS.slice(0, 2).map((i) => i.comparisonKey);
-    }
     return seededKeys;
-  }, [cartLineKeys, seededKeys, useMock]);
+  }, [cartLineKeys, seededKeys]);
 
   const cartComparisonItems = useMemo<ComparisonItem[]>(
     () => comparisonItems.filter((item) => cartKeys.includes(item.comparisonKey)),
@@ -234,8 +184,8 @@ export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenSt
           top: 0,
           left: 0,
         },
-        content: { paddingBottom: insets.bottom + u(160), paddingTop: u(4) },
         scrollContent: {
+          flexGrow: 1,
           paddingBottom: insets.bottom + u(24),
         },
         headerBlock: {
@@ -311,16 +261,22 @@ export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenSt
           marginTop: u(layout.categoryMarginTop),
         },
         listBlock: {
+          flex: 1,
           paddingHorizontal: u(layout.contentPadX),
           marginTop: u(layout.listMarginTop),
         },
-        /* For-You-style empty wrap: vertical padding, centred, min-height. */
-        emptyWrap: {
-          paddingHorizontal: u(layout.contentPadX),
-          paddingVertical: u(60),
-          minHeight: u(350),
+        /* Empty state lives *inside* the main scroll, not as a separate
+         * screen — so the user keeps the header, search bar, sub-category
+         * row, and category row visible while the empty state shows in
+         * the list area. */
+        emptyBlock: {
+          flex: 1,
+          minHeight: u(360),
           alignItems: 'center',
           justifyContent: 'center',
+          paddingHorizontal: u(24),
+          paddingTop: u(40),
+          paddingBottom: u(40),
         },
         cta: {
           marginTop: u(16),
@@ -335,31 +291,6 @@ export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenSt
           fontSize: u(16),
           color: '#ffffff',
         },
-        /* Tappable mock-data toggle pill. */
-        mockPill: {
-          alignSelf: 'center',
-          marginTop: u(20),
-          paddingVertical: u(8),
-          paddingHorizontal: u(14),
-          borderRadius: u(999),
-          borderWidth: 1,
-        },
-        mockPillOn: {
-          backgroundColor: '#fe5200',
-          borderColor: '#fe5200',
-        },
-        mockPillOff: {
-          backgroundColor: '#fff3e6',
-          borderColor: '#ffd4b3',
-        },
-        mockPillText: {
-          fontFamily: FIGMA_FONT.medium,
-          fontSize: u(11),
-          textTransform: 'uppercase',
-          letterSpacing: 0.5,
-        },
-        mockPillTextOn: { color: '#ffffff' },
-        mockPillTextOff: { color: '#b85200' },
       }),
     [insets.bottom, insets.top, layout, u],
   );
@@ -446,90 +377,10 @@ export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenSt
     }
   }, [navigation]);
 
-  /* ---------- Render the skeleton (first load only) ---------- */
+  /* ---------- Render the skeleton (first load only) ----------
+   * The skeleton is its own full-screen loading state — by design. */
   if (showSkeleton) {
     return <SmartBasketCartSkeleton />;
-  }
-
-  /* ---------- Render the empty state (For-You-tab style) ---------- */
-  if (isEmpty) {
-    return (
-      <View style={styles.root}>
-        <StatusBar
-          barStyle="dark-content"
-          backgroundColor="transparent"
-          translucent
-        />
-        <ScrollView
-          style={styles.root}
-          contentContainerStyle={styles.content}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.headerBlock}>
-            <View style={styles.topRow}>
-              <Pressable
-                onPress={handleBack}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                style={[
-                  styles.backButton,
-                  {
-                    width: u(layout.backButtonSize),
-                    height: u(layout.backButtonSize),
-                    borderRadius: u(layout.backButtonRadius),
-                  },
-                ]}
-              >
-                <BackArrowIcon width={u(8)} height={u(13)} />
-              </Pressable>
-
-              <SmartBasketHeaderActions
-                u={u}
-                sx={sx}
-                onHelpPress={openCompareModal}
-              />
-            </View>
-
-            <Text style={styles.title}>{SMART_BASKET_COPY.title}</Text>
-            <Text style={styles.subtitle}>
-              {SMART_BASKET_COPY.subtitleBestPrice}
-            </Text>
-          </View>
-
-          <View style={styles.emptyWrap}>
-            <FyngoEmptyState
-              u={u}
-              title={SMART_BASKET_COPY.cartEmptyTitle}
-              description={SMART_BASKET_EMPTY_COPY.description}
-            />
-            {/* Dev / QA pill — tap to flip mock data on/off from the UI. */}
-            <Pressable
-              onPress={toggleMockFromUi}
-              accessibilityRole="switch"
-              accessibilityLabel={
-                useMock
-                  ? 'Mock data is on, tap to turn off'
-                  : 'Mock data is off, tap to turn on'
-              }
-              style={[
-                styles.mockPill,
-                useMock ? styles.mockPillOn : styles.mockPillOff,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.mockPillText,
-                  useMock ? styles.mockPillTextOn : styles.mockPillTextOff,
-                ]}
-              >
-                {useMock ? 'Mock data — ON (tap to use live)' : 'Use mock data'}
-              </Text>
-            </Pressable>
-          </View>
-        </ScrollView>
-      </View>
-    );
   }
 
   return (
@@ -585,31 +436,6 @@ export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenSt
           <Text style={styles.subtitle}>
             {SMART_BASKET_COPY.subtitleBestPrice}
           </Text>
-
-          {/* Dev / QA pill — tap to flip mock data on/off from the UI. */}
-          <Pressable
-            onPress={toggleMockFromUi}
-            accessibilityRole="switch"
-            accessibilityLabel={
-              useMock
-                ? 'Mock data is on, tap to turn off'
-                : 'Mock data is off, tap to turn on'
-            }
-            style={[
-              styles.mockPill,
-              { alignSelf: 'flex-start' },
-              useMock ? styles.mockPillOn : styles.mockPillOff,
-            ]}
-          >
-            <Text
-              style={[
-                styles.mockPillText,
-                useMock ? styles.mockPillTextOn : styles.mockPillTextOff,
-              ]}
-            >
-              {useMock ? 'Mock data — ON (tap to use live)' : 'Use mock data'}
-            </Text>
-          </Pressable>
 
           <View style={styles.searchBlock}>
             <SmartBasketSearchField
@@ -685,18 +511,31 @@ export default function SmartBasketCartScreen({ lat, lng, onOpenStore: _onOpenSt
         </View>
 
         <View style={styles.listBlock}>
-          {visibleProducts.map((item) => (
-            <SmartBasketProductCard
-              key={item.id}
-              u={u}
-              sx={sx}
-              item={item}
-              expanded={expandedId === item.id}
-              onToggleExpand={() => toggleExpand(item.id)}
-              onToggleFavorite={() => onHeartPress(item.id)}
-              onPress={() => openProductDetail(item.id)}
-            />
-          ))}
+          {isEmpty ? (
+            /* Empty state is part of the main screen — header + search +
+             * sub-category + category rows above stay visible, and the
+             * mascot block shows in the middle of the list area. */
+            <View style={styles.emptyBlock}>
+              <FyngoEmptyState
+                u={u}
+                title={SMART_BASKET_COPY.cartEmptyTitle}
+                description={SMART_BASKET_EMPTY_COPY.description}
+              />
+            </View>
+          ) : (
+            visibleProducts.map((item) => (
+              <SmartBasketProductCard
+                key={item.id}
+                u={u}
+                sx={sx}
+                item={item}
+                expanded={expandedId === item.id}
+                onToggleExpand={() => toggleExpand(item.id)}
+                onToggleFavorite={() => onHeartPress(item.id)}
+                onPress={() => openProductDetail(item.id)}
+              />
+            ))
+          )}
         </View>
 
         {visibleProducts.length > 0 ? (

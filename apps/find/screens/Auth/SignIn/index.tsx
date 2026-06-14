@@ -88,9 +88,15 @@ const SignIn = () => {
   const navigateAfterLogin = useCallback(
     (user: { onboardingCompleted?: boolean }) => {
       if (user.onboardingCompleted) {
+        // Returning user: route through the permissions intro. If the
+        // user has already completed it once, the screen auto-skips
+        // straight to AppTabs. Otherwise they get the one-time
+        // permission walkthrough before landing on home.
         navigation.reset({
           index: 0,
-          routes: [{ name: 'AppTabs', params: { screen: 'home' } }],
+          routes: [
+            { name: 'permissions-intro' },
+          ],
         });
       } else {
         navigation.reset({

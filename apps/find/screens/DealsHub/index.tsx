@@ -99,6 +99,13 @@ export default function DealsHubScreen() {
 
   const basketKeys = useMemo(() => new Set(basketItems.map((item) => itemKey(item))), [basketItems]);
 
+  /**
+   * Store-special-deal banners + the user's favorited store IDs.
+   * The same banners that appear on the Home screen carousel are reused
+   * here, with the For You variant filtered to the user's favorites.
+   */
+  const { banners, forYouBanners } = useDealsHubBanners({ coords });
+
   const addToBasket = useCallback((item: IDealCard) => {
     setBasketItems((prev) => {
       const key = itemKey(item);
@@ -341,13 +348,16 @@ export default function DealsHubScreen() {
               lng={coords.lng}
               basketItems={basketItems}
               searchQuery={storedSearchQuery}
+              banners={banners}
               onAddToBasket={addToBasket}
+              onOpenStore={openForYouStore}
             />
           ) : (
             <ForYouTab
               lat={coords.lat}
               lng={coords.lng}
               searchQuery={forYouSearchQuery}
+              banners={forYouBanners}
               onOpenStore={openForYouStore}
             />
           )}

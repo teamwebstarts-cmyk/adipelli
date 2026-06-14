@@ -31,6 +31,7 @@ export type RootStackParamList = {
   "password-changed-success": undefined;
   "AgeVerification": undefined;
   "InterestSelection": undefined;
+  "permissions-intro": undefined;
   AppTabs: {
     screen?: keyof AppTabParamList;
     params?: object;

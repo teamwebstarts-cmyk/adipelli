@@ -324,6 +324,11 @@ export default function App() {
             {/* Onboarding Flow */}
             <Stack.Screen name="AgeVerification" component={require("./screens/Onboarding/AgeVerification").default} />
             <Stack.Screen name="InterestSelection" component={require("./screens/Onboarding/InterestSelection").default} />
+            <Stack.Screen
+              name="permissions-intro"
+              component={require("./screens/Onboarding/PermissionsIntroScreen").default}
+              options={{ gestureEnabled: false }}
+            />
 
             {/* Main Tab Navigator */}
             <Stack.Screen name="AppTabs" component={AppTabs} />

@@ -552,10 +552,15 @@ function ProcessingScreen({
 }
 
 const processingStyles = StyleSheet.create({
+  /* The ProcessingScreen sheet itself sits on top of the modal
+     layer's BlurView + dark tint (see previewModalBackdrop). We only
+     need a tiny extra dim over the sheet's own background so the
+     sheet edges read clearly; the heavy blur+dim already happens at
+     the parent modal layer. */
   overlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 100,
-    backgroundColor: "rgba(15, 23, 42, 0.42)",
+    backgroundColor: "rgba(15, 23, 42, 0.05)",
     justifyContent: "flex-end",
   },
   sheet: {
@@ -828,10 +833,14 @@ function SuccessScreen({
 }
 
 const successStyles = StyleSheet.create({
+  /* The success/error popup sits on top of the modal layer's
+     BlurView + dark tint (see previewModalBackdrop). We only need a
+     tiny extra dim so the card reads clearly; the heavy blur+dim
+     already happens at the parent modal layer. */
   overlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 200,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(0,0,0,0.05)",
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
@@ -2098,8 +2107,26 @@ const styles = StyleSheet.create({
     zIndex: 100,
     elevation: 100,
   },
+  /* Backdrop inside the modal layer — real BlurView + dark tint that
+     sits BEHIND the sheet so the captured receipt looks "blurred
+     behind glass" while the modal sheet animates up from the bottom. */
+  previewModalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  previewModalBackdropTint: {
+    backgroundColor: "rgba(0,0,0,0.55)",
+  },
+  /* Lift the preview header above the modal so the back button stays
+     visible and tappable even while the modal is open (per Issue 2).
+     We use a zIndex higher than the modal's own overlay (which is at
+     zIndex 200 in successStyles/errorStyles) so the back button
+     always sits on top. */
+  previewHeaderElevated: {
+    zIndex: 300,
+    elevation: 300,
+  },
   previewHeaderDimmed: {
-    opacity: 0.55,
+    opacity: 0.85,
   },
   previewFrameDimmed: {
     opacity: 0.55,

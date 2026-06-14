@@ -23,11 +23,6 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground, PrimaryCta } from '../Auth/authFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { HOME_STORES_EMPTY_COPY } from '@/components/common/emptyStateAssets';
-import {
-  LocationPermissionSheet,
-} from '@/components/location/LocationPermissionSheet';
-import { useLocationPermission } from '@/components/location/useLocationPermission';
-import { RecentLocationsRow } from '@/components/location/RecentLocationsRow';
 
 import { getGreeting, getUserFirstName } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapStationToHomeStoreCard } from './homeDataMappers';

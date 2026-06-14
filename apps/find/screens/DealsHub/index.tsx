@@ -35,6 +35,7 @@ import { StoreDealsTab } from "./StoreDealsTab";
 import BasketIcon from "../../assets/icons/deals/basket-icon.svg";
 import { DEALS_COPY, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsSectionHeader, DealsTabSwitcher } from "./dealsFyngoUi";
+import { useDealsHubBanners } from "./useDealsHubBanners";
 
 type DealsHubTab = "store" | "forYou";
 

@@ -61,7 +61,7 @@ function matchesQuery(item: IDealCard, q: string): boolean {
 }
 
 function bannersToImages(
-  banners: readonly IHomeFeedBanner[] | undefined,
+  banners: readonly FlashSaleBanner[] | undefined,
 ): ImageSourcePropType[] {
   if (!banners || banners.length === 0) return [];
   return banners

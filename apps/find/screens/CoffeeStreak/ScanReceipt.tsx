@@ -1699,11 +1699,27 @@ export default function ScanReceiptScreen() {
         ) : null}
 
         {/* Floating modal layer — processing sheet, success popup, or
-           error popup. The modal brings its own dimming background
-           (see processingStyles.overlay / successStyles.overlay) so
-           the captured receipt looks dimmed behind it. */}
+           error popup. The modal brings its own bottom sheet, but we
+           also render a blur+dim backdrop inside this layer so the
+           captured receipt truly looks "blurred behind glass" while
+           the sheet slides up from the bottom. The top bar stays
+           visible above the backdrop (see previewHeaderElevated). */}
         {modalKind ? (
           <View style={styles.previewModalLayer} pointerEvents="box-none">
+            <View style={styles.previewModalBackdrop} pointerEvents="none">
+              <BlurView
+                intensity={28}
+                tint="dark"
+                style={StyleSheet.absoluteFill}
+              />
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.previewModalBackdropTint,
+                ]}
+                pointerEvents="none"
+              />
+            </View>
             {modalKind === "processing" ? (
               <ProcessingScreen
                 phase={phase}

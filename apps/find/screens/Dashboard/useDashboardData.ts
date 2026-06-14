@@ -121,6 +121,11 @@ export function useDashboardData() {
   const [locationHydrated, setLocationHydrated] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
+  /* Recent locations row: fetched once after the location hydrates so we
+     can show a quick-switch carousel. Sorted by timestamp desc. */
+  const [recentLocations, setRecentLocations] = useState<import('@/services/location').Address[]>([]);
+  const [loadingRecents, setLoadingRecents] = useState(false);
+
   /**
    * Build a `storeId -> {lat,lng}` map from the raw feed stores. Used to filter
    * store-special-deal banners down to the user's nearby radius. Recomputed only
@@ -240,20 +245,41 @@ export function useDashboardData() {
           syncLocationState();
           setLocationHydrated(true);
         }
-        return;
+      } else {
+        // Ensure session is ready so recent-locations API can run for returning users.
+        await session.getUser().catch(() => null);
+
+        const addr = await hydrateUserLocation({ requestPermission: false });
+
+        if (!cancelled) {
+          if (addr) {
+            syncLocationState();
+            DeviceEventEmitter.emit('location_updated');
+          }
+          setLocationHydrated(true);
+        }
       }
 
-      // Ensure session is ready so recent-locations API can run for returning users.
-      await session.getUser().catch(() => null);
-
-      const addr = await hydrateUserLocation({ requestPermission: false });
-
+      /* Load the recents carousel. We do this regardless of whether the
+         hydration above produced a location, so the user always has
+         quick access to their saved addresses. */
       if (!cancelled) {
-        if (addr) {
-          syncLocationState();
-          DeviceEventEmitter.emit('location_updated');
+        setLoadingRecents(true);
+        try {
+          const list = await locationService.getRecentLocations();
+          if (!cancelled) {
+            const sorted = [...(list || [])].sort((a, b) => {
+              const ta = a.timestamp ? new Date(a.timestamp).getTime() : 0;
+              const tb = b.timestamp ? new Date(b.timestamp).getTime() : 0;
+              return tb - ta;
+            });
+            setRecentLocations(sorted);
+          }
+        } catch {
+          /* swallow */
+        } finally {
+          if (!cancelled) setLoadingRecents(false);
         }
-        setLocationHydrated(true);
       }
     })();
 
@@ -447,6 +473,17 @@ export function useDashboardData() {
     lastFetchKeyRef.current = null;
   }, []);
 
+  /**
+   * Switch the active location to a saved recent address. The location
+   * service fans the change out to every subscriber, so the home feed
+   * will re-fetch automatically.
+   */
+  const pickLocation = useCallback((addr: import('@/services/location').Address) => {
+    locationService.setCurrentLocation(addr);
+    syncLocationState();
+    DeviceEventEmitter.emit('location_updated');
+  }, [syncLocationState]);
+
   return {
     user,
     locationName,
@@ -479,5 +516,8 @@ export function useDashboardData() {
     toggleDealFavorite,
     mapCategoryToHomeChip,
     mapStationToHomeStoreCard,
+    recentLocations,
+    loadingRecents,
+    pickLocation,
   };
 }

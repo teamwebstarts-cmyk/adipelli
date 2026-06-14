@@ -599,8 +599,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
               status: 'pending',
               productSnapshot: {
                 name: item.productName,
-                price:
-                  item.offers?.[0]?.effectivePrice ?? item.offers?.[0]?.price ?? undefined,
+                price: item.offers?.[0]?.effectivePrice ?? undefined,
               },
               addedAt: new Date().toISOString(),
             },

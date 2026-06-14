@@ -23,6 +23,11 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground, PrimaryCta } from '../Auth/authFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { HOME_STORES_EMPTY_COPY } from '@/components/common/emptyStateAssets';
+import {
+  LocationPermissionSheet,
+} from '@/components/location/LocationPermissionSheet';
+import { useLocationPermission } from '@/components/location/useLocationPermission';
+import { RecentLocationsRow } from '@/components/location/RecentLocationsRow';
 
 import { getGreeting, getUserFirstName } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapStationToHomeStoreCard } from './homeDataMappers';
@@ -69,11 +74,36 @@ export default function CustomerHomeScreen() {
     refreshing,
     onRefresh,
     toggleDealFavorite,
+    recentLocations,
+    loadingRecents,
+    pickLocation,
   } = useDashboardData();
 
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
-  const [showLocationPrompt, setShowLocationPrompt] = useState(false);
   const bannerScrollRef = React.useRef<ScrollView>(null);
+
+  /**
+   * Industry-standard GPS permission funnel.
+   * - Returning users (hasRecents) skip the funnel entirely; their last
+   *   location is already auto-hydrated by useDashboardData.
+   * - New users get a soft-ask sheet after a short delay, escalating to
+   *   "rational" copy after a soft-deny, and to a permanent "Open Settings"
+   *   card once the OS reports `canAskAgain === false`.
+   */
+  const perm = useLocationPermission();
+
+  /* First-time users: show the soft-ask after a short beat, so the home
+     content is visible first and the prompt feels like a follow-up, not
+     a blocker. Returning users are skipped because perm.hasRecents flips
+     to true as soon as useDashboardData hydrates a stored location. */
+  useEffect(() => {
+    if (!locationHydrated) return;
+    if (!needsLocation) return;
+    if (perm.hasRecents) return;
+
+    const firstShow = setTimeout(() => perm.show(), 8000);
+    return () => clearTimeout(firstShow);
+  }, [locationHydrated, needsLocation, perm]);
 
   const padX = u(HOME_LAYOUT.contentPadX);
   const contentWidth = u(HOME_LAYOUT.contentWidth);
@@ -354,21 +384,6 @@ export default function CustomerHomeScreen() {
     return raw;
   }, [locationName]);
 
-  useEffect(() => {
-    if (!needsLocation) {
-      setShowLocationPrompt(false);
-      return;
-    }
-
-    const firstPrompt = setTimeout(() => setShowLocationPrompt(true), 8000);
-    const interval = setInterval(() => setShowLocationPrompt(true), 2 * 60 * 1000);
-
-    return () => {
-      clearTimeout(firstPrompt);
-      clearInterval(interval);
-    };
-  }, [needsLocation]);
-
   const showInitialSkeleton =
     !locationHydrated ||
     (isStationLoading &&
@@ -465,6 +480,25 @@ export default function CustomerHomeScreen() {
               <FyngoSearchBar u={u} marginBottom={16} onPress={openSearch} />
             </View>
           </View>
+
+          <RecentLocationsRow
+            recents={recentLocations}
+            currentLocation={
+              coordinates
+                ? {
+                    id: 'current',
+                    type: 'Other' as const,
+                    label: locationName,
+                    address: locationName,
+                    lat: coordinates.lat,
+                    lng: coordinates.lng,
+                  }
+                : null
+            }
+            loading={loadingRecents}
+            onPick={pickLocation}
+            onSeeAll={openLocation}
+          />
 
           <View pointerEvents="none" style={styles.headerFox}>
             <Image
@@ -640,73 +674,18 @@ export default function CustomerHomeScreen() {
         </View>
       </ScrollView>
 
-      <Modal
-        visible={showLocationPrompt}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowLocationPrompt(false)}
-      >
-        <Pressable
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(0,0,0,0.45)',
-            justifyContent: 'center',
-            paddingHorizontal: u(24),
-          }}
-          onPress={() => setShowLocationPrompt(false)}
-        >
-          <Pressable
-            onPress={(e) => e.stopPropagation()}
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: u(20),
-              padding: u(24),
-              borderWidth: 1,
-              borderColor: '#ffe6d5',
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: FIGMA_FONT.semibold,
-                fontSize: u(20),
-                color: '#101010',
-                marginBottom: u(8),
-              }}
-            >
-              Set your location
-            </Text>
-            <Text
-              style={{
-                fontFamily: FIGMA_FONT.medium,
-                fontSize: u(14),
-                color: '#8a8a8a',
-                lineHeight: u(20),
-                marginBottom: u(20),
-              }}
-            >
-              Choose your area to see nearby stores and personalized deals around you.
-            </Text>
-            <PrimaryCta
-              sx={sx}
-              label="Choose location"
-              marginTop={0}
-              onPress={() => {
-                setShowLocationPrompt(false);
-                openLocation();
-              }}
-            />
-            <Pressable
-              onPress={() => setShowLocationPrompt(false)}
-              accessibilityRole="button"
-              style={{ alignItems: 'center', marginTop: u(12), paddingVertical: u(8) }}
-            >
-              <Text style={{ fontFamily: FIGMA_FONT.medium, fontSize: u(14), color: '#8a8a8a' }}>
-                Not now
-              </Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <LocationPermissionSheet
+        visible={perm.visible}
+        variant={perm.variant}
+        onContinue={perm.request}
+        onNotNow={perm.hide}
+        onOpenSettings={perm.openSettings}
+        onChangeManually={() => {
+          perm.hide();
+          openLocation();
+        }}
+        busy={perm.busy}
+      />
     </View>
   );
 }

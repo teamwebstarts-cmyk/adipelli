@@ -34,7 +34,8 @@ export const DEALS_LAYOUT = {
   sectionMarginBottom: 12,
   sectionGap: 10,
   dealsRowHeight: 190,
-  coinAmount: '2000',
+  /** Coin project is currently undefined; force the displayed value to 0. */
+  coinAmount: '0',
   /** Top tab: "Stored Deals". Bottom tab: "For You". */
   tabStored: 'Store Deals',
   tabForYou: 'For You',

@@ -89,6 +89,7 @@ export const streakService = new StreakService(streakMountPath);
 export const dealsHubService = new DealsHubService(dealsHubMountPath);
 export const homeService = new HomeService(homeMountPath);
 export const passwordResetService = new PasswordReset(passwordResetMountPath);
+export const cartService = new Cart("cart");
 
 // Referral & Wallet services
 const referralMountPath = "referral";

@@ -45,7 +45,9 @@ export const SMART_BASKET_LAYOUT = {
   backButtonBorder: '#ffe6d5',
   headerActionSize: 35,
   headerActionRadius: 20,
-  coinAmount: '2000',
+  /** Coin project is currently undefined; force the displayed value to 0
+   *  across every screen and component that uses this token. */
+  coinAmount: '0',
   coinBadgeWidth: 74.646,
   coinBadgeHeight: 35,
   searchHeight: 60,
@@ -533,8 +535,8 @@ export function comparisonItemToProduct(
   // Highest reference price among the other offers → used as strike-through.
   const originalPriceStr = offerList.length
     ? formatMoney(
-        offerList.reduce((acc, o) => Math.max(acc, o.effectivePrice), 0),
-      )
+      offerList.reduce((acc, o) => Math.max(acc, o.effectivePrice), 0),
+    )
     : undefined;
   const otherStores: SmartBasketStorePrice[] = offerList
     .filter((o) => String(o.storeId) !== String(best.storeId))
@@ -575,4 +577,125 @@ function mapCategory(input?: string | null): SmartBasketCategory {
     return 'Limited Deal';
   }
   return 'All';
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Mock data + dev toggle — for testing the smart basket UI without backend   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Mock `ComparisonItem` rows. Used when the developer has enabled the mock
+ * toggle (see `useSmartBasketMockToggle` and `__DEV__` checks below) so the
+ * screens can be exercised without a live backend.
+ */
+export const SMART_BASKET_MOCK_COMPARISON_ITEMS: ComparisonItem[] = [
+  {
+    comparisonKey: 'mock-1',
+    productId: 'prod-cake-001',
+    productName: 'Chocolate Truffle Cake',
+    brand: 'Sweet Avenue',
+    category: 'Bakery',
+    productImage: undefined,
+    bestOffer: {
+      storeId: 'store-1',
+      storeName: 'Verde Market',
+      effectivePrice: 12.99,
+    },
+    offers: [
+      { storeId: 'store-1', storeName: 'Verde Market', effectivePrice: 12.99 },
+      { storeId: 'store-2', storeName: 'Heritage Lane', effectivePrice: 14.5 },
+      { storeId: 'store-3', storeName: 'Urban Crown', effectivePrice: 15.0 },
+    ],
+  },
+  {
+    comparisonKey: 'mock-2',
+    productId: 'prod-croissant-001',
+    productName: 'Fresh Croissant Combo',
+    brand: 'Daily Bake',
+    category: 'Bakery',
+    productImage: undefined,
+    bestOffer: {
+      storeId: 'store-2',
+      storeName: 'Heritage Lane',
+      effectivePrice: 9.5,
+    },
+    offers: [
+      { storeId: 'store-2', storeName: 'Heritage Lane', effectivePrice: 9.5 },
+      { storeId: 'store-1', storeName: 'Verde Market', effectivePrice: 10.0 },
+      { storeId: 'store-3', storeName: 'Urban Crown', effectivePrice: 11.5 },
+    ],
+  },
+  {
+    comparisonKey: 'mock-3',
+    productId: 'prod-donut-001',
+    productName: 'Glazed Donut Box (12 pk)',
+    brand: 'Sweet Avenue',
+    category: 'Bakery',
+    productImage: undefined,
+    bestOffer: {
+      storeId: 'store-3',
+      storeName: 'Urban Crown',
+      effectivePrice: 7.25,
+    },
+    offers: [
+      { storeId: 'store-3', storeName: 'Urban Crown', effectivePrice: 7.25 },
+      { storeId: 'store-1', storeName: 'Verde Market', effectivePrice: 8.0 },
+    ],
+  },
+  {
+    comparisonKey: 'mock-4',
+    productId: 'prod-energy-001',
+    productName: 'Energy Drink 4-pack',
+    brand: 'BoostX',
+    category: 'Limited Deal',
+    productImage: undefined,
+    bestOffer: {
+      storeId: 'store-1',
+      storeName: 'Verde Market',
+      effectivePrice: 5.49,
+    },
+    offers: [
+      { storeId: 'store-1', storeName: 'Verde Market', effectivePrice: 5.49 },
+      { storeId: 'store-2', storeName: 'Heritage Lane', effectivePrice: 6.0 },
+      { storeId: 'store-3', storeName: 'Urban Crown', effectivePrice: 6.5 },
+    ],
+  },
+];
+
+/**
+ * Reads a runtime/compile-time flag to decide whether to use the mock data
+ * path instead of the live backend. Three sources, in order of precedence:
+ *   1. `globalThis.__FYNGO_SMART_BASKET_MOCK__` (set in tests / dev tools)
+ *   2. `process.env.FYNGO_SMART_BASKET_MOCK` (set in CI / shell)
+ *   3. Defaults to `false` (live backend).
+ */
+export function shouldUseSmartBasketMock(): boolean {
+  try {
+    const g: any = typeof globalThis !== 'undefined' ? (globalThis as any) : undefined;
+    if (g && g.__FYNGO_SMART_BASKET_MOCK__ === true) return true;
+  } catch {
+    /* noop */
+  }
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const env = (typeof process !== 'undefined' ? (process as any)?.env : undefined) || {};
+    if (env?.FYNGO_SMART_BASKET_MOCK === '1' || env?.FYNGO_SMART_BASKET_MOCK === 'true') {
+      return true;
+    }
+  } catch {
+    /* noop */
+  }
+  return false;
+}
+
+/**
+ * Lets a developer flip the mock toggle at runtime (handy for QA). Sets a
+ * global flag that the rest of the screens read on every render.
+ */
+export function setSmartBasketMock(enabled: boolean): void {
+  try {
+    (globalThis as any).__FYNGO_SMART_BASKET_MOCK__ = enabled;
+  } catch {
+    /* noop */
+  }
 }

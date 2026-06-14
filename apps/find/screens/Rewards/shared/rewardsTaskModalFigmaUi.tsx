@@ -195,7 +195,11 @@ export function RewardsTaskModalContent({
         </View>
       </View>
 
-      {!task.done && onScanPress ? (
+      {task.expired ? (
+        <Text style={[styles.expiredBanner, { fontSize: u(14), marginHorizontal: u(22), marginVertical: u(20) }]}>
+          This offer has expired and is no longer claimable.
+        </Text>
+      ) : !task.done && onScanPress ? (
         <Pressable
           onPress={onScanPress}
           accessibilityRole="button"
@@ -361,6 +365,11 @@ const styles = StyleSheet.create({
   doneBanner: {
     fontFamily: FIGMA_FONT.medium,
     color: '#15803d',
+    textAlign: 'center',
+  },
+  expiredBanner: {
+    fontFamily: FIGMA_FONT.medium,
+    color: '#64748B',
     textAlign: 'center',
   },
 });

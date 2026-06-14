@@ -9,8 +9,9 @@
  *   - Loading → `ForYouTabSkeleton` (no `ActivityIndicator`).
  *   - Empty states use the shared `FyngoEmptyState` — the Store Deals tab
  *     now reuses the same component/copy, so the two tabs match exactly.
- *   - Banner rail uses the `banners` prop from the home feed; if none, the
- *     rail is hidden (never a hardcoded default).
+ *   - Banner rail uses the `banners` prop (FlashSaleBanner[] from
+ *     `useDealsHubBanners`); if none, the rail is hidden (never a
+ *     hardcoded default).
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -22,7 +23,7 @@ import {
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
-import type { IHomeFeedBanner } from "@adipeli/shared-types/src/home";
+import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappers";
 
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { resolveImageUrl } from "../../services/utils";
@@ -40,8 +41,8 @@ type ForYouTabProps = {
   lat?: number;
   lng?: number;
   searchQuery?: string;
-  /** Home-feed banners. Hidden when absent or empty. */
-  banners?: readonly IHomeFeedBanner[];
+  /** Store-special-deal banners, filtered to the user's favorite stores. */
+  banners?: readonly FlashSaleBanner[];
   onOpenStore: (storeId: string) => void;
 };
 

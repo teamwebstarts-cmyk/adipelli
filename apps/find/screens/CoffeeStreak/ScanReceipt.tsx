@@ -18,6 +18,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
+import { BlurView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Path, Rect, Stop } from "react-native-svg";
 import {
@@ -1419,6 +1420,27 @@ export default function ScanReceiptScreen() {
     setStep("pick");
   }, []);
 
+  /**
+   * Back arrow in the preview top bar. Always enabled (even while the
+   * processing/done/error modal is open) so the user can dismiss the
+   * modal and return to the camera step.
+   *  - While uploading: cancel the in-flight scan via cancelRequestRef.
+   *  - When done/error: simply drop the result and return to preview.
+   *  - Otherwise: behave like onRetake (go back to camera).
+   */
+  const handlePreviewBack = useCallback(() => {
+    if (uploading) {
+      handleCancelScan();
+      return;
+    }
+    if (step === "done" || scanResult?.kind === "error") {
+      setScanResult(null);
+      setStep("preview");
+      return;
+    }
+    onRetake();
+  }, [uploading, step, scanResult, handleCancelScan, onRetake]);
+
   /* ── Permission loading ── */
   if (permission === null) {
     return (
@@ -1594,16 +1616,21 @@ export default function ScanReceiptScreen() {
           style={[
             styles.previewHeader,
             { paddingTop: insets.top + 8 },
+            /* Keep the header above the modal so the back button stays
+               visible and tappable even when the processing/done/error
+               sheet is open. The header gets a subtle dim (not full
+               opacity drop) so the user can still read "Preview Scan"
+               and tap back to dismiss the modal. */
+            styles.previewHeaderElevated,
             isModalOpen && styles.previewHeaderDimmed,
           ]}
         >
           <TouchableOpacity
-            onPress={onRetake}
+            onPress={handlePreviewBack}
             style={styles.previewBackBtn}
             accessibilityRole="button"
             accessibilityLabel="Back to camera"
             hitSlop={8}
-            disabled={isModalOpen}
           >
             <ArrowLeft size={22} color={BRAND.text} strokeWidth={2.4} />
           </TouchableOpacity>
@@ -1614,9 +1641,9 @@ export default function ScanReceiptScreen() {
             accessibilityRole="button"
             accessibilityLabel="Close"
             hitSlop={8}
-            disabled={isModalOpen}
+            disabled={uploading}
           >
-            <X size={20} color={BRAND.textMuted} strokeWidth={2.2} />
+            <X size={20} color={uploading ? BRAND.textSubtle : BRAND.textMuted} strokeWidth={2.2} />
           </TouchableOpacity>
         </View>
 

@@ -116,9 +116,9 @@ function matchesQuery(item: IDealCard, q: string): boolean {
   ].some((field) => !!field && field.toLowerCase().includes(needle));
 }
 
-/** Convert home-feed banners into the `ImageSourcePropType[]` the carousel expects. */
+/** Convert FlashSaleBanner rows into the `ImageSourcePropType[]` the carousel expects. */
 function bannersToImages(
-  banners: readonly IHomeFeedBanner[] | undefined,
+  banners: readonly FlashSaleBanner[] | undefined,
 ): ImageSourcePropType[] {
   if (!banners || banners.length === 0) return [];
   return banners
@@ -133,6 +133,7 @@ export function StoreDealsTab({
   searchQuery = "",
   banners,
   onAddToBasket,
+  onOpenStore,
 }: StoreDealsTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
@@ -257,6 +258,57 @@ export function StoreDealsTab({
 
   const bannerImages = useMemo(() => bannersToImages(banners), [banners]);
 
+  /**
+   * Coffee Streak carousel data:
+   *   - Filter to deal rows with `source: "streak"` (active coffee streak).
+   *   - Dedupe by `storeId` so each store gets exactly one card even if it
+   *     has multiple streak offers.
+   *   - Sort by distance ascending so the closest streak shop shows first.
+   */
+  const streakDeals = useMemo(() => {
+    if (deals.length === 0) return [];
+    const rows = deals.filter((d) => d.source === "streak");
+    if (rows.length === 0) return [];
+    const byStore = new Map<string, IDealCard>();
+    for (const row of rows) {
+      const key = String(row.storeId);
+      const existing = byStore.get(key);
+      if (!existing) {
+        byStore.set(key, row);
+        continue;
+      }
+      // Keep the row with the smaller distance text if both have it,
+      // otherwise prefer the first seen.
+      const existingDist = parseFloat(
+        String(existing.storeDistanceText ?? "").replace(/[^\d.]/g, ""),
+      );
+      const nextDist = parseFloat(
+        String(row.storeDistanceText ?? "").replace(/[^\d.]/g, ""),
+      );
+      if (Number.isFinite(nextDist) && (!Number.isFinite(existingDist) || nextDist < existingDist)) {
+        byStore.set(key, row);
+      }
+    }
+    return Array.from(byStore.values());
+  }, [deals]);
+
+  /**
+   * Builds the streak carousel press handler. Falls back to navigating
+   * the user directly to the station profile when the parent didn't
+   * pass a custom `onOpenStore`.
+   */
+  const handleStreakCardPress = useCallback(
+    (item: IDealCard) => {
+      const storeId = String(item.storeId);
+      if (onOpenStore) {
+        onOpenStore(storeId);
+        return;
+      }
+      navigation.navigate("station-profile", { stationId: storeId });
+    },
+    [navigation, onOpenStore],
+  );
+
   const openTopDealsList = useCallback(() => {
     navigation.navigate("top-deals-list");
   }, [navigation]);
@@ -345,6 +397,33 @@ export function StoreDealsTab({
           justifyContent: "center",
           marginBottom: u(12),
         },
+        streakHeader: {
+          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
+          marginTop: u(4),
+          marginBottom: u(6),
+        },
+        streakHeaderTitle: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(18),
+          lineHeight: u(22),
+          color: "#101010",
+        },
+        streakHeaderSubtitle: {
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(13),
+          lineHeight: u(18),
+          color: "#101010",
+          opacity: 0.6,
+          marginTop: u(2),
+        },
+        streakCardWrap: {
+          // Each streak card sits in its own padding cell so the snap
+          // interval stays consistent regardless of card width.
+          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
+        },
+        streakCardInner: {
+          marginRight: u(12),
+        },
       }),
     [u]
   );
@@ -425,6 +504,33 @@ export function StoreDealsTab({
         />
       }
     >
+      {streakDeals.length > 0 ? (
+        <View style={{ marginBottom: u(16) }}>
+          <View style={styles.streakHeader}>
+            <Text style={styles.streakHeaderTitle}>Coffee Streak Deals</Text>
+            <Text style={styles.streakHeaderSubtitle}>
+              Buy coffee, build your streak
+            </Text>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.streakCardWrap}
+            accessibilityLabel="Coffee streak deals carousel"
+          >
+            {streakDeals.map((item, index) => (
+              <View key={`streak-${String(item.storeId)}-${index}`} style={styles.streakCardInner}>
+                <CoffeeStreakCarouselCard
+                  item={item}
+                  cardWidth={u(220)}
+                  onPress={handleStreakCardPress}
+                />
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
       <View style={styles.filterRowWrap}>
         <ScrollView
           horizontal

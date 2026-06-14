@@ -35,17 +35,16 @@ import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappe
 
 import { dealsHubService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
-import { ProductCardCarousel } from "../../components/product";
+import { StoreDealCardCarousel, dealItemKey } from "./StoreDealCardCarousel";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { StoreDealsTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { FIGMA_FONT } from "../../theme/fonts";
 
-import { dealCardToProductCardData } from "./dealCardAdapter";
 import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
-import { CoffeeStreakCarouselCard } from "./CoffeeStreakCarouselCard";
+import { CoffeeStreakBannerCarousel } from "./CoffeeStreakBannerCarousel";
 import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 
 type StoreDealsTabProps = {
@@ -259,6 +258,15 @@ export function StoreDealsTab({
   const bannerImages = useMemo(() => bannersToImages(banners), [banners]);
 
   /**
+   * Set of deal keys already in the user's basket, used by the carousel
+   * cards to render the "in basket" state on the basket button.
+   */
+  const basketKeys = useMemo(
+    () => new Set(basketItems.map((item) => dealItemKey(item))),
+    [basketItems],
+  );
+
+  /**
    * Coffee Streak carousel data:
    *   - Filter to deal rows with `source: "streak"` (active coffee streak).
    *   - Dedupe by `storeId` so each store gets exactly one card even if it
@@ -313,15 +321,8 @@ export function StoreDealsTab({
     navigation.navigate("top-deals-list");
   }, [navigation]);
 
-  const handleToggleFavorite = useCallback((id: string) => {
-    // Optimistic toggle only; the Favorites service is the source of truth
-    // and is wired by the product card route. This prevents unhandled errors
-    // when the user taps the heart on a deal card.
-    console.log("[DealsHub] toggle favorite:", id);
-  }, []);
-
   const handleItemPress = useCallback(
-    (item: { id: string; storeId?: string }) => {
+    (item: IDealCard) => {
       if (item.storeId) {
         navigation.navigate("station-profile", { stationId: item.storeId });
       }
@@ -396,33 +397,6 @@ export function StoreDealsTab({
           alignItems: "center",
           justifyContent: "center",
           marginBottom: u(12),
-        },
-        streakHeader: {
-          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
-          marginTop: u(4),
-          marginBottom: u(6),
-        },
-        streakHeaderTitle: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(18),
-          lineHeight: u(22),
-          color: "#101010",
-        },
-        streakHeaderSubtitle: {
-          fontFamily: FIGMA_FONT.regular,
-          fontSize: u(13),
-          lineHeight: u(18),
-          color: "#101010",
-          opacity: 0.6,
-          marginTop: u(2),
-        },
-        streakCardWrap: {
-          // Each streak card sits in its own padding cell so the snap
-          // interval stays consistent regardless of card width.
-          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
-        },
-        streakCardInner: {
-          marginRight: u(12),
         },
       }),
     [u]
@@ -506,28 +480,13 @@ export function StoreDealsTab({
     >
       {streakDeals.length > 0 ? (
         <View style={{ marginBottom: u(16) }}>
-          <View style={styles.streakHeader}>
-            <Text style={styles.streakHeaderTitle}>Coffee Streak Deals</Text>
-            <Text style={styles.streakHeaderSubtitle}>
-              Buy coffee, build your streak
-            </Text>
-          </View>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.streakCardWrap}
-            accessibilityLabel="Coffee streak deals carousel"
-          >
-            {streakDeals.map((item, index) => (
-              <View key={`streak-${String(item.storeId)}-${index}`} style={styles.streakCardInner}>
-                <CoffeeStreakCarouselCard
-                  item={item}
-                  cardWidth={u(220)}
-                  onPress={handleStreakCardPress}
-                />
-              </View>
-            ))}
-          </ScrollView>
+          <CoffeeStreakBannerCarousel
+            u={u}
+            items={streakDeals}
+            padX={DEALS_LAYOUT.contentPadX}
+            onPressItem={handleStreakCardPress}
+            onPressGetStarted={handleStreakCardPress}
+          />
         </View>
       ) : null}
 
@@ -572,16 +531,17 @@ export function StoreDealsTab({
               onActionPress={openTopDealsList}
             />
           </View>
-          <ProductCardCarousel
+          <StoreDealCardCarousel
             sx={sx}
             u={u}
-            items={sectionDeals[0].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            items={sectionDeals[0]}
             paddingLeft={DEALS_LAYOUT.contentPadX}
             paddingRight={DEALS_LAYOUT.contentPadX}
             paddingBottom={35}
             marginBottom={DEALS_LAYOUT.sectionGap}
             onItemPress={handleItemPress}
-            onToggleFavorite={handleToggleFavorite}
+            onAddToBasket={onAddToBasket}
+            basketItems={basketKeys}
           />
         </View>
       ) : null}
@@ -606,16 +566,17 @@ export function StoreDealsTab({
               onActionPress={openTopDealsList}
             />
           </View>
-          <ProductCardCarousel
+          <StoreDealCardCarousel
             sx={sx}
             u={u}
-            items={sectionDeals[1].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            items={sectionDeals[1]}
             paddingLeft={DEALS_LAYOUT.contentPadX}
             paddingRight={DEALS_LAYOUT.contentPadX}
             paddingBottom={35}
             marginBottom={DEALS_LAYOUT.sectionGap}
             onItemPress={handleItemPress}
-            onToggleFavorite={handleToggleFavorite}
+            onAddToBasket={onAddToBasket}
+            basketItems={basketKeys}
           />
         </View>
       ) : null}
@@ -631,16 +592,17 @@ export function StoreDealsTab({
               onActionPress={openTopDealsList}
             />
           </View>
-          <ProductCardCarousel
+          <StoreDealCardCarousel
             sx={sx}
             u={u}
-            items={sectionDeals[2].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            items={sectionDeals[2]}
             paddingLeft={DEALS_LAYOUT.contentPadX}
             paddingRight={DEALS_LAYOUT.contentPadX}
             paddingBottom={35}
             marginBottom={DEALS_LAYOUT.sectionGap}
             onItemPress={handleItemPress}
-            onToggleFavorite={handleToggleFavorite}
+            onAddToBasket={onAddToBasket}
+            basketItems={basketKeys}
           />
         </View>
       ) : null}

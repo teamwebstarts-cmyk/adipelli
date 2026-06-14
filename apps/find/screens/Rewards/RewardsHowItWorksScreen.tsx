@@ -75,13 +75,17 @@ const GOLD_BULLETS = [
 function InfoCard({
   u,
   section,
+  iconSize,
   children,
 }: {
   u: (n: number) => number;
   section: InfoSection;
+  /** Optional override for the header icon size. Defaults to 28. */
+  iconSize?: number;
   children?: React.ReactNode;
 }) {
   const Icon = section.icon;
+  const iconPx = iconSize ?? 28;
   return (
     <View style={[infoStyles.infoCard, { borderRadius: u(10), marginBottom: u(14) }]}>
       <LinearGradient
@@ -99,7 +103,7 @@ function InfoCard({
         ]}
       >
         <View style={[infoStyles.infoIconTile, { width: u(45), height: u(45), borderRadius: u(10) }]}>
-          <Icon width={u(28)} height={u(28)} />
+          <Icon width={u(iconPx)} height={u(iconPx)} />
         </View>
         <View style={{ flex: 1, marginLeft: u(10), minWidth: 0 }}>
           <Text style={[infoStyles.infoCardTitle, { fontSize: u(16), lineHeight: u(22) }]}>
@@ -238,9 +242,9 @@ export default function RewardsHowItWorksScreen() {
             </View>
           </LinearGradient>
 
-          <InfoCard u={u} section={INFO_SECTIONS[0]} />
+          <InfoCard u={u} section={INFO_SECTIONS[0]} iconSize={56} />
 
-          <InfoCard u={u} section={INFO_SECTIONS[1]}>
+          <InfoCard u={u} section={INFO_SECTIONS[1]} iconSize={56}>
             <Text style={[infoStyles.sectionLabel, { fontSize: u(14), letterSpacing: u(0.7), color: '#3f3f3f', marginBottom: u(8) }]}>
               Silver
             </Text>

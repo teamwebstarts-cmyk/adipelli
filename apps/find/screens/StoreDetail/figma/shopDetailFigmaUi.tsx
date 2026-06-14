@@ -24,7 +24,19 @@ import {
   type ShopDetailStore,
 } from './shopDetailScreenAssets';
 
+// Reusable store icon (12x10 viewBox) for the banner's "store name" row.
+import StoreBadgeIcon from '../../../assets/icons/trending-product/store-icon.svg';
+
 type ScaleProps = { u: (n: number) => number };
+
+/**
+ * Optional inline row that displays the store name + icon between the
+ * "REWARDS PROGRAM" eyebrow and the "Coffee Streak" title.
+ *
+ * Rendered only when `storeName` is truthy. Stores that participate in
+ * the streak program get a personalized banner in the Store Deals tab.
+ */
+const STORE_NAME_ROW_HEIGHT = 18;
 
 export function ShopDetailHeroHeader({
   u,
@@ -401,9 +413,16 @@ export function ShopDetailActionRow({
 export function ShopDetailRewardsBanner({
   u,
   onGetStarted,
-}: ScaleProps & { onGetStarted?: () => void }) {
+  storeName,
+}: ScaleProps & { onGetStarted?: () => void; storeName?: string }) {
   const L = SHOP_DETAIL_LAYOUT;
   const Beans = SHOP_DETAIL_ICONS.rewardsBeans;
+  // When a store name is supplied we shift the "Coffee Streak" title down
+  // by the row height so the new store name row fits cleanly between the
+  // eyebrow and the title.
+  const titleTopOffset = storeName ? STORE_NAME_ROW_HEIGHT : 0;
+  const showStoreName = !!storeName && storeName.trim().length > 0;
+  const trimmedStoreName = showStoreName ? storeName.trim() : '';
 
   return (
     <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(L.rewardsMarginTop) }}>
@@ -446,7 +465,10 @@ export function ShopDetailRewardsBanner({
             colors={['#ffebe2', '#ff8246']}
             start={{ x: 0.1, y: 0.5 }}
             end={{ x: 1, y: 0.5 }}
-            style={[StyleSheet.absoluteFillObject, { borderRadius: u(L.rewardsRadius) }]}
+            style={[
+              StyleSheet.absoluteFillObject,
+              { borderRadius: u(L.rewardsRadius) },
+            ]}
           />
 
           <View
@@ -502,13 +524,46 @@ export function ShopDetailRewardsBanner({
           >
             REWARDS PROGRAM
           </Text>
+          {showStoreName ? (
+            <View
+              style={{
+                position: 'absolute',
+                left: u(L.rewardsTextLeft),
+                top: u(L.rewardsEyebrowTop + L.rewardsEyebrowLineHeight + 1),
+                width: u(L.rewardsTitleWidth),
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+              accessibilityLabel={`Store ${trimmedStoreName}`}
+            >
+              <StoreBadgeIcon
+                width={u(14)}
+                height={u(12)}
+                accessibilityLabel=""
+              />
+              <Text
+                numberOfLines={1}
+                ellipsizeMode="tail"
+                style={{
+                  marginLeft: u(6),
+                  color: '#63270b',
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(13),
+                  lineHeight: u(15),
+                  flexShrink: 1,
+                }}
+              >
+                {trimmedStoreName}
+              </Text>
+            </View>
+          ) : null}
           <Text
             style={[
               styles.rewardsTitle,
               {
                 position: 'absolute',
                 left: u(L.rewardsTextLeft),
-                top: u(L.rewardsTitleTop),
+                top: u(L.rewardsTitleTop + titleTopOffset),
                 width: u(L.rewardsTitleWidth),
                 fontSize: u(20),
                 lineHeight: u(23),
@@ -523,7 +578,7 @@ export function ShopDetailRewardsBanner({
               {
                 position: 'absolute',
                 left: u(L.rewardsTextLeft),
-                top: u(L.rewardsBodyTop),
+                top: u(L.rewardsBodyTop + titleTopOffset),
                 width: u(L.rewardsBodyWidth),
                 fontSize: u(12),
                 lineHeight: u(15),
@@ -539,7 +594,7 @@ export function ShopDetailRewardsBanner({
             style={{
               position: 'absolute',
               left: u(L.rewardsTextLeft),
-              top: u(L.rewardsCtaTop),
+              top: u(L.rewardsCtaTop + titleTopOffset),
               width: u(L.rewardsCtaWidth),
             }}
           >

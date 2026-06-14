@@ -31,6 +31,14 @@ export const DEALS_LAYOUT = {
   bannerWidth: 315,
   bannerRadius: 18,
   bannerGap: 12.52,
+  /**
+   * Coffee Streak banner carousel — uses the same 385 width as the
+   * `ShopDetailRewardsBanner` from the Store Detail screen, with a
+   * 12px gap between banners. 385 is the content width inside the
+   * screen padding (428 frame − 21.5 × 2 = 385).
+   */
+  coffeeStreakBannerWidth: 385,
+  coffeeStreakBannerGap: 12,
   sectionMarginBottom: 12,
   sectionGap: 10,
   dealsRowHeight: 190,

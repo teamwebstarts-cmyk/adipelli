@@ -41,11 +41,9 @@ function shortTitleFrom(name: string): string {
   return name.replace(/\s+\d+\s*(oz|z|ml|g|lb)\b/i, '').trim() || name;
 }
 
-function formatPoints(value?: number | string | null): string {
-  if (value == null) return '0';
-  const n = typeof value === 'string' ? Number(value) : value;
-  if (!Number.isFinite(n) || n <= 0) return '0';
-  return String(Math.round(n));
+function formatPoints(_value?: number | string | null): string {
+  // TODO: replace with real coin value once backend coin logic is implemented
+  return '0';
 }
 
 function computeSavingsPercent(original?: number | null, deal?: number | null): number | null {
@@ -84,19 +82,12 @@ function resolveSpendBadge(
   return '';
 }
 
-function resolveRewardPoints(input: {
+function resolveRewardPoints(_input: {
   routePoints?: number | string | null;
   dealPoints?: number | null;
   dealPrice?: number | null;
 }): number {
-  const clamp = (n: number) => Math.min(Math.max(Math.round(n), 0), 5000);
-
-  if (input.routePoints != null) {
-    const n = Number(input.routePoints);
-    if (Number.isFinite(n) && n > 0) return clamp(n);
-  }
-  if (input.dealPoints != null && input.dealPoints > 0) return clamp(input.dealPoints);
-  if (input.dealPrice != null && input.dealPrice > 0) return clamp(input.dealPrice * 10);
+  // TODO: replace with real coin value once backend coin logic is implemented
   return 0;
 }
 

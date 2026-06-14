@@ -23,6 +23,7 @@ import {
   useStoreSpecialDealsBanner,
   type NearbyStoreCoordinate,
 } from '../../hooks/useStoreSpecialDealsBanner';
+import { fetchWithCache, invalidateQuery, queryKeys, queryTTL } from '../../hooks/query';
 
 import { computeOpenNow } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapDealToProductCard, mapStationToHomeStoreCard, resolveStoreImageUri } from './homeDataMappers';
@@ -274,16 +275,24 @@ export function useDashboardData() {
     const coordsSnapshot = coordinates;
 
     const fetchFeed = () =>
-      homeService.getFeed({
-        ...(coordsSnapshot
-          ? { lat: coordsSnapshot.lat, lng: coordsSnapshot.lng }
-          : {}),
-        radius: 100000,
-        storeLimit: 20,
-        dealLimit: 6,
-        storeFilter: activeFilter !== 'all' ? activeFilter : undefined,
-        categoryId: selectedCategoryId || undefined,
-      });
+      fetchWithCache(
+        queryKeys.homeFeed({
+          lat: coordsSnapshot?.lat,
+          lng: coordsSnapshot?.lng,
+        }),
+        () =>
+          homeService.getFeed({
+            ...(coordsSnapshot
+              ? { lat: coordsSnapshot.lat, lng: coordsSnapshot.lng }
+              : {}),
+            radius: 100000,
+            storeLimit: 20,
+            dealLimit: 6,
+            storeFilter: activeFilter !== 'all' ? activeFilter : undefined,
+            categoryId: selectedCategoryId || undefined,
+          }),
+        { staleTime: queryTTL.short, force: lastFetchKeyRef.current === null },
+      );
 
     try {
       let feed;
@@ -318,7 +327,8 @@ export function useDashboardData() {
       if (lastErr && !feed) throw lastErr;
 
       setCategories(feed.categories || []);
-      setCoinAmount(String(feed.rewardsSummary?.points ?? 0));
+      // TODO: replace with real coin value once backend coin logic is implemented
+      setCoinAmount('0');
       setUnreadNotificationCount(feed.rewardsSummary?.unreadNotifications ?? 0);
       setStoreFilters(feed.storeFilters?.length ? feed.storeFilters : [{ key: 'all', label: 'All' }]);
 
@@ -427,6 +437,16 @@ export function useDashboardData() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     lastFetchKeyRef.current = null;
+    // Invalidate the home-feed cache so the next fetch is fresh.
+    // We invalidate the *current* coordinates' key; if coordinates have
+    // changed since the last fetch, that key is the one that matters.
+    const current = locationService.getCurrentLocation();
+    invalidateQuery(
+      queryKeys.homeFeed({
+        lat: current?.lat,
+        lng: current?.lng,
+      }),
+    );
     await Promise.all([loadHomeFeed(), refreshStoreSpecialBanners()]);
     setRefreshing(false);
   }, [loadHomeFeed, refreshStoreSpecialBanners]);

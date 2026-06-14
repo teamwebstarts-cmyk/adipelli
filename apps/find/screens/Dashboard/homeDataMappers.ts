@@ -166,15 +166,9 @@ function clampDisplayPoints(value: number): number {
   return Math.min(Math.round(value), MAX_DISPLAY_POINTS);
 }
 
-function resolveProductPoints(deal: IDealCard, index: number): string {
-  if (deal.rewardPoints != null && deal.rewardPoints > 0) {
-    return String(clampDisplayPoints(deal.rewardPoints));
-  }
-  if (deal.dealPrice != null && deal.dealPrice > 0) {
-    return String(clampDisplayPoints(deal.dealPrice * 10));
-  }
-  const defaults = ['5000', '200', '500', '1200', '800', '350'];
-  return defaults[index % defaults.length];
+function resolveProductPoints(_deal: IDealCard, _index: number): string {
+  // TODO: replace with real coin value once backend coin logic is implemented
+  return '0';
 }
 
 export function mapDealToProductCard(deal: IDealCard, index: number): ProductCardData | null {

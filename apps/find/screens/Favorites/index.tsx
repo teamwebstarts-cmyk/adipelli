@@ -134,7 +134,9 @@ function mapFavoriteProductToCardData(product: any, index: number): any {
       originalPrice != null && dealPrice != null && originalPrice > dealPrice
         ? formatMoney(originalPrice)
         : undefined,
-    points: rewardPoints != null && rewardPoints > 0 ? String(Math.round(rewardPoints)) : undefined,
+    points:
+      // TODO: replace with real coin value once backend coin logic is implemented
+      rewardPoints != null && rewardPoints > 0 ? '0' : undefined,
     favorited: true,
     storeId: String(product.storeId ?? ''),
   };

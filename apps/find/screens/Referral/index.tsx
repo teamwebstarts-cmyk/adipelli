@@ -128,10 +128,8 @@ export default function ReferralScreen() {
   // ── Derived values ────────────────────────────────────────────────────────
 
   const referralCode = stats?.referralCode ?? '';
-  const totalEarned = stats?.totalEarned ?? 0;
-  const coinAmount = totalEarned > 0
-    ? `$${totalEarned % 1 === 0 ? totalEarned : totalEarned.toFixed(2)}`
-    : REFERRAL_COPY.coinAmountFallback;
+  // TODO: replace with real coin value once backend coin logic is implemented
+  const coinAmount = '0';
 
   // ── Styles ────────────────────────────────────────────────────────────────
 

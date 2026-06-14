@@ -39,7 +39,7 @@ import {
   HomeSectionHeader,
   HomeStoreCard,
 } from './figma/homeFigmaUi';
-import { HomeScreenSkeleton } from '@/components/skeleton';
+import { HomeScreenSkeleton, DelayedSkeleton } from '@/components/skeleton';
 import { useDashboardData } from './useDashboardData';
 
 export default function CustomerHomeScreen() {
@@ -391,7 +391,9 @@ export default function CustomerHomeScreen() {
     return (
       <View style={{ flex: 1 }}>
         <StatusBar barStyle="light-content" />
-        <HomeScreenSkeleton />
+        <DelayedSkeleton isLoading delay={300}>
+          <HomeScreenSkeleton />
+        </DelayedSkeleton>
       </View>
     );
   }

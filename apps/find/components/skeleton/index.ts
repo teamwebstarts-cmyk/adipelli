@@ -1,4 +1,6 @@
 export { FyngoShimmerBone } from './FyngoShimmer';
+export { DelayedSkeleton } from './DelayedSkeleton';
+export type { DelayedSkeletonProps } from './DelayedSkeleton';
 export {
   HomeScreenSkeleton,
   SearchScreenSkeleton,

@@ -255,11 +255,8 @@ export function ReferralHistoryItemCard({
 
   const nameDisplay = record.referredUserName || 'New User';
   const timeDisplay = formatTimeAgo(record.createdAt);
-  const amountDisplay = record.rewardCredited
-    ? `+$${typeof record.rewardAmount === 'number' && record.rewardAmount % 1 === 0
-        ? record.rewardAmount
-        : Number(record.rewardAmount ?? 0).toFixed(2)}`
-    : undefined;
+  // TODO: replace with real coin value once backend coin logic is implemented
+  const amountDisplay = record.rewardCredited ? `+$0.00` : undefined;
 
   return (
     <View

@@ -66,9 +66,9 @@ function offerSupportText(item: IDealCard): string {
   );
 }
 
-function cashbackLabel(item: IDealCard): string | null {
-  if (!item.cashbackRate || !item.cashbackTier) return null;
-  return `+${Math.round(item.cashbackRate * 1000) / 10}% ${item.cashbackTier} cashback`;
+function cashbackLabel(_item: IDealCard): string | null {
+  // TODO: replace with real cashback value once backend coin logic is implemented
+  return null;
 }
 
 export function DealCard({

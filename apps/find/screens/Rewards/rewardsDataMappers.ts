@@ -16,13 +16,8 @@ export function formatCash(n: number): string {
 }
 
 export function formatCoinBalance(wallet: RewardsWallet | null): string {
-  if (!wallet) return '0';
-  const total =
-    wallet.totalCashback ?? wallet.bronze + wallet.silver + wallet.gold;
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(total);
+  // TODO: replace with real coin value once backend coin logic is implemented
+  return '0';
 }
 
 export type TierJourneyView = {

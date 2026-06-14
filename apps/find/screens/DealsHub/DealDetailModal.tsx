@@ -74,7 +74,8 @@ export function DealDetailModal({
               <View style={[styles.chip, styles.cashbackChip]}>
                 <Tag size={12} color="#fe5200" strokeWidth={2.2} />
                 <Text style={[styles.chipText, styles.cashbackChipText]}>
-                  +{Math.round(item.cashbackRate * 1000) / 10}% {item.cashbackTier} cashback
+                  {/* TODO: replace with real cashback value once backend coin logic is implemented */}
+                  +0% {item.cashbackTier} cashback
                 </Text>
               </View>
             ) : null}

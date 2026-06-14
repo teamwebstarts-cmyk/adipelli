@@ -12,10 +12,9 @@ import { resolveImageUrl } from '../../services/utils';
 
 const PLACEHOLDER_IMAGE: ImageSourcePropType = require('../../assets/images/mascot-fox.png');
 
-function formatPoints(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(value) || value <= 0) return '0';
-  if (value >= 1000) return `${Math.round(value / 100) / 10}k`;
-  return String(Math.round(value));
+function formatPoints(_value: number | null | undefined): string {
+  // TODO: replace with real coin value once backend coin logic is implemented
+  return '0';
 }
 
 function formatBadge(item: IDealCard): string | undefined {

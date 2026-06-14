@@ -144,6 +144,9 @@ export function StoreDealProductCard({
     {
       width: cWidth,
       height: cHeight,
+      // Match the spacing used by the shared `ProductCard` so the
+      // Store Deals rows line up visually with the rest of the app.
+      marginRight: u(L.carouselGap, sx),
       position: 'relative',
       overflow: 'visible',
     },
@@ -295,80 +298,96 @@ export function StoreDealProductCard({
               ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
             },
           ]}
-          numberOfLines={2}
+          numberOfLines={1}
           ellipsizeMode="clip"
         >
           {title}
         </Text>
 
-        {/* Price row — hidden when the product has no price. */}
+        {/* Price row — hidden when the product has no price. Wrapped in a
+            bordered container that uses the same border color as the card
+            itself (`L.borderColor`) so the price/coin pill visually
+            matches the rest of the card chrome. */}
         {hasPrice ? (
-          <View style={[styles.priceRow, { marginTop: u(6, sx) }]}>
-            <View style={styles.priceLeft}>
-              <Text
-                style={[
-                  styles.priceOffer,
-                  {
-                    fontSize: u(L.priceOfferSize, sx),
-                    lineHeight: u(L.priceOfferLineHeight, sx),
-                  },
-                ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                numberOfLines={1}
-              >
-                {offerText}
-              </Text>
-              {originalText ? (
+          <View
+            style={[
+              styles.pricePill,
+              {
+                marginTop: u(6, sx),
+                borderColor: L.borderColor,
+                borderRadius: u(8, sx),
+                paddingHorizontal: u(8, sx),
+                paddingVertical: u(4, sx),
+              },
+            ]}
+          >
+            <View style={styles.priceRow}>
+              <View style={styles.priceLeft}>
                 <Text
                   style={[
-                    styles.priceOriginal,
+                    styles.priceOffer,
                     {
-                      fontSize: u(L.priceOriginalSize, sx),
-                      lineHeight: u(L.priceOriginalLineHeight, sx),
-                      marginLeft: u(6, sx),
+                      fontSize: u(L.priceOfferSize, sx),
+                      lineHeight: u(L.priceOfferLineHeight, sx),
                     },
                   ]}
                   {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                   numberOfLines={1}
                 >
-                  {originalText}
+                  {offerText}
                 </Text>
-              ) : null}
-            </View>
-            <View
-              style={[
-                styles.priceDivider,
-                {
-                  height: u(L.priceDividerHeight, sx),
-                  backgroundColor: L.priceDividerColor,
-                },
-              ]}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-            />
-            <View style={styles.coinPill}>
-              <Image
-                source={REWARDS_IMAGES.goldCoin}
-                style={{
-                  width: u(L.coinSize, sx),
-                  height: u(L.coinSize, sx),
-                }}
-                resizeMode="contain"
-                accessibilityLabel="Reward points coin"
-              />
-              <Text
+                {originalText ? (
+                  <Text
+                    style={[
+                      styles.priceOriginal,
+                      {
+                        fontSize: u(L.priceOriginalSize, sx),
+                        lineHeight: u(L.priceOriginalLineHeight, sx),
+                        marginLeft: u(6, sx),
+                      },
+                    ]}
+                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                    numberOfLines={1}
+                  >
+                    {originalText}
+                  </Text>
+                ) : null}
+              </View>
+              <View
                 style={[
-                  styles.points,
+                  styles.priceDivider,
                   {
-                    fontSize: u(L.pointsSize, sx),
-                    marginLeft: u(4, sx),
+                    height: u(L.priceDividerHeight, sx),
+                    backgroundColor: L.priceDividerColor,
                   },
                 ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                numberOfLines={1}
-              >
-                {points}
-              </Text>
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              />
+              <View style={styles.coinPill}>
+                <Image
+                  source={REWARDS_IMAGES.goldCoin}
+                  style={{
+                    width: u(L.coinSize, sx),
+                    height: u(L.coinSize, sx),
+                  }}
+                  resizeMode="contain"
+                  accessibilityLabel="Reward points coin"
+                />
+                <Text
+                  style={[
+                    styles.points,
+                    {
+                      fontSize: u(L.pointsSize, sx),
+                      marginLeft: u(4, sx),
+                    },
+                  ]}
+                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                  numberOfLines={1}
+                >
+                  {points}
+                </Text>
+              </View>
             </View>
           </View>
         ) : null}
@@ -449,6 +468,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  pricePill: {
+    // Wraps the price + coin in a bordered container that uses the
+    // card's own border color for a unified look.
+    borderWidth: STORE_DEAL_PRODUCT_CARD_LAYOUT.borderWidth,
+    backgroundColor: 'transparent',
   },
   priceLeft: {
     flexDirection: 'row',

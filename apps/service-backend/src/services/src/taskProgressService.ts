@@ -92,10 +92,33 @@ export async function evaluateCustomerTasks(models: Models, userId: string, opts
   const TaskProgress = models.taskProgress;
   const User = models.user;
 
-  const tasks = await Task.find({ expiresAt: { $gte: now } }).lean();
+  // Evaluate progress for every task the admin has defined (including
+  // already-expired ones) so the customer can see what was offered.
+  // Expired tasks are reported with status "expired" so the UI can render
+  // them with an "Expired" pill while still preventing further credit.
+  const tasks = await Task.find({}).lean();
   const out: Array<{ taskId: string; progress: any }> = [];
 
   for (const task of tasks as any[]) {
+    const expiresAt = task.expiresAt ? new Date(task.expiresAt) : null;
+    const isExpired = expiresAt ? expiresAt.getTime() < now.getTime() : false;
+
+    if (isExpired) {
+      out.push({
+        taskId: String(task._id),
+        progress: {
+          status: "expired",
+          progressValue: 0,
+          progressTarget: 0,
+          progressPercent: 0,
+          metric: null,
+          windowKey: "n/a",
+          rewardedCashback: 0,
+        },
+      });
+      continue;
+    }
+
     const rule = inferRule(task as ITask<any>);
     if (!rule) {
       out.push({

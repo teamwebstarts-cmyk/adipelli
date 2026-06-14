@@ -309,10 +309,11 @@ const listCustomerAvailable = async (req: Request) => {
   requireCustomer(user);
 
   const Task = (req as any).models.task;
-  const now = new Date();
-  const list = await Task.find({
-    expiresAt: { $gte: now },
-  }).sort({ expiresAt: 1 });
+  // Return ALL admin-defined tasks to the customer (do not silently drop
+  // past-expiry ones — customers must be able to see what was offered).
+  // The frontend renders an "Expired" pill for tasks whose expiresAt is in
+  // the past, so admins and customers stay in sync on what is available.
+  const list = await Task.find({}).sort({ expiresAt: 1 });
 
   const signed = await Promise.all(list.map((t: any) => signTask(t)));
   const progressRows = await evaluateCustomerTasks((req as any).models, String(user._id));

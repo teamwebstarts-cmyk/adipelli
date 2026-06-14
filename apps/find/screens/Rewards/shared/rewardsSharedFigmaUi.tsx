@@ -425,6 +425,8 @@ export type RewardsTaskRowData = {
   current: number;
   goal: number;
   done: boolean;
+  /** True when the task's expiresAt is in the past — UI renders an "Expired" pill. */
+  expired?: boolean;
 };
 
 export function RewardsOffersTasksCard({
@@ -591,25 +593,47 @@ export function RewardsOffersTasksCard({
                     {task.amountLabel}
                   </Text>
                 </View>
-                <View
-                  style={[
-                    styles.activePill,
-                    task.done && { backgroundColor: '#e8f5e9' },
-                    {
-                      height: u(30),
-                      borderRadius: u(7),
-                      paddingHorizontal: u(10),
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: u(4),
-                    },
-                  ]}
-                >
-                  <ClockIcon width={u(12)} height={u(12)} />
-                  <Text style={[styles.activePillText, { fontSize: u(12) }]}>
-                    {task.done ? 'Done' : 'Active'}
-                  </Text>
-                </View>
+                {task.expired ? (
+                  <View
+                    style={[
+                      styles.expiredPill,
+                      {
+                        height: u(30),
+                        borderRadius: u(7),
+                        paddingHorizontal: u(10),
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: u(4),
+                      },
+                    ]}
+                    accessibilityLabel="Task expired"
+                  >
+                    <ClockIcon width={u(12)} height={u(12)} />
+                    <Text style={[styles.expiredPillText, { fontSize: u(12) }]}>
+                      Expired
+                    </Text>
+                  </View>
+                ) : (
+                  <View
+                    style={[
+                      styles.activePill,
+                      task.done && { backgroundColor: '#e8f5e9' },
+                      {
+                        height: u(30),
+                        borderRadius: u(7),
+                        paddingHorizontal: u(10),
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: u(4),
+                      },
+                    ]}
+                  >
+                    <ClockIcon width={u(12)} height={u(12)} />
+                    <Text style={[styles.activePillText, { fontSize: u(12) }]}>
+                      {task.done ? 'Done' : 'Active'}
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
 
@@ -999,6 +1023,16 @@ const styles = StyleSheet.create({
   activePillText: {
     fontFamily: FIGMA_FONT.medium,
     color: '#04c129',
+    textTransform: 'uppercase',
+  },
+  expiredPill: {
+    backgroundColor: 'rgba(148, 163, 184, 0.12)',
+    borderWidth: 0.5,
+    borderColor: '#CBD5E1',
+  },
+  expiredPillText: {
+    fontFamily: FIGMA_FONT.medium,
+    color: '#64748B',
     textTransform: 'uppercase',
   },
   progressRingText: {

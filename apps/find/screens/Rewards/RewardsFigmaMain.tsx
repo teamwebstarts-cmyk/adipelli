@@ -59,6 +59,9 @@ function mapTasksToRows(tasks: TaskWithProgress[]): RewardsTaskRowData[] {
   return tasks.map((task) => {
     const done = isCustomerTaskFullyDone(task);
     const { current, goal } = taskProgressValues(task);
+    const expired =
+      task.progress?.status === 'expired' ||
+      (task.expiresAt ? new Date(task.expiresAt).getTime() < Date.now() : false);
     return {
       id: String(task._id),
       heading: task.heading,
@@ -67,6 +70,7 @@ function mapTasksToRows(tasks: TaskWithProgress[]): RewardsTaskRowData[] {
       current,
       goal,
       done,
+      expired,
     };
   });
 }

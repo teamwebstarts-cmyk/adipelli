@@ -264,31 +264,32 @@ export default function CustomerHomeScreen() {
         },
         bannerContainer: {
           width: contentWidth,
-          height: u(HOME_LAYOUT.bannerHeight),
-          borderRadius: u(HOME_LAYOUT.bannerRadius),
-          overflow: 'hidden',
           alignSelf: 'center',
           position: 'relative',
           marginBottom: u(24),
+        },
+        bannerImageLayer: {
+          width: contentWidth,
+          height: u(HOME_LAYOUT.bannerHeight),
+          borderRadius: u(HOME_LAYOUT.bannerRadius),
+          overflow: 'hidden',
+          position: 'relative',
+        },
+        bannerDotsLayer: {
+          // Reserved height for the dot indicator. Dots are absolutely
+          // positioned *inside this layer*, never overlapping the banner
+          // image or the section below.
+          width: contentWidth,
+          height: u(20),
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginTop: u(6),
         },
         sectionBlock: {
           paddingHorizontal: padX,
         },
         horizontalList: {
           paddingLeft: padX,
-        },
-        whiteCurve: {
-          position: 'absolute',
-          bottom: 0,
-          alignSelf: 'center',
-          width: u(141),
-          height: u(14.96),
-          backgroundColor: '#ffffff',
-          borderTopLeftRadius: u(15),
-          borderTopRightRadius: u(15),
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1,
         },
         notifBadge: {
           position: 'absolute',
@@ -511,43 +512,45 @@ export default function CustomerHomeScreen() {
         </View>
 
         <View style={styles.bannerContainer}>
-          <ScrollView
-            ref={bannerScrollRef}
-            horizontal
-            pagingEnabled
-            showsHorizontalScrollIndicator={false}
-            onMomentumScrollEnd={handleBannerScroll}
-            style={{ width: '100%', height: '100%' }}
-          >
-            {banners.map((banner, index) => (
-              <Pressable
-                key={banner.id}
-                onPress={() => {
-                  if (banner.link) {
-                    Linking.openURL(banner.link).catch(() => { });
-                    return;
+          <View style={styles.bannerImageLayer}>
+            <ScrollView
+              ref={bannerScrollRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={handleBannerScroll}
+              style={{ width: '100%', height: '100%' }}
+            >
+              {banners.map((banner, index) => (
+                <Pressable
+                  key={banner.id}
+                  onPress={() => {
+                    if (banner.link) {
+                      Linking.openURL(banner.link).catch(() => { });
+                      return;
+                    }
+                    if (banner.storeId) {
+                      navigation.navigate('station-profile', { stationId: banner.storeId });
+                    }
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    banner.origin === 'store'
+                      ? `Special deal from nearby store (banner ${index + 1})`
+                      : `Promotional banner ${index + 1}`
                   }
-                  if (banner.storeId) {
-                    navigation.navigate('station-profile', { stationId: banner.storeId });
-                  }
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  banner.origin === 'store'
-                    ? `Special deal from nearby store (banner ${index + 1})`
-                    : `Promotional banner ${index + 1}`
-                }
-                style={{ width: contentWidth, height: '100%' }}
-              >
-                <Image
-                  source={banner.source}
                   style={{ width: contentWidth, height: '100%' }}
-                  resizeMode="cover"
-                />
-              </Pressable>
-            ))}
-          </ScrollView>
-          <View style={styles.whiteCurve}>
+                >
+                  <Image
+                    source={banner.source}
+                    style={{ width: contentWidth, height: '100%' }}
+                    resizeMode="cover"
+                  />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+          <View style={styles.bannerDotsLayer}>
             <HomeBannerDots sx={sx} activeIndex={activeBannerIndex} count={banners.length} />
           </View>
         </View>

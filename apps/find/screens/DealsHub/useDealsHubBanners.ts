@@ -23,6 +23,7 @@ import {
   type NearbyStoreCoordinate,
 } from "../../hooks/useStoreSpecialDealsBanner";
 import { favoriteService } from "../../services";
+import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
 
 /** Shape of one row returned by `GET /favorites`. */
 type RawFavoriteStation = {
@@ -72,7 +73,11 @@ export function useDealsHubBanners({
   const loadFavorites = useCallback(async () => {
     setFavoritesLoading(true);
     try {
-      const rows = (await favoriteService.list()) as unknown[];
+      const rows = (await fetchWithCache(
+        queryKeys.favoriteStores(),
+        () => favoriteService.list(),
+        { staleTime: queryTTL.medium },
+      )) as unknown[];
       const next = new Set<string>();
       for (const row of rows) {
         const id = extractFavoriteStoreId(row);

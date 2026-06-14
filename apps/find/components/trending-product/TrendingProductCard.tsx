@@ -371,7 +371,7 @@ export function TrendingProductCard({
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  {formattedPoints}
+                  0{/* TODO: replace with real coin value once backend coin logic is implemented */}
                 </Text>
               </View>
             ) : null}

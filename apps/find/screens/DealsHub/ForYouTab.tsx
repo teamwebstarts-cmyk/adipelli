@@ -27,9 +27,11 @@ import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappe
 
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { resolveImageUrl } from "../../services/utils";
+import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
 import { ProductCardCarousel } from "../../components/product/ProductCardCarousel";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { ForYouTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
+import { DelayedSkeleton } from "../../components/skeleton";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { dealsHubService } from "../../services";
 
@@ -92,7 +94,11 @@ export function ForYouTab({
     }
 
     try {
-      const response = await dealsHubService.getPersonalized({ lat, lng });
+      const response = await fetchWithCache(
+        queryKeys.personalizedDeals({ lat, lng, category: undefined }),
+        () => dealsHubService.getPersonalized({ lat, lng }),
+        { staleTime: queryTTL.long },
+      );
       const basedOnPurchases = response.sections?.basedOnPurchases || [];
       const favoriteStores = response.sections?.favoriteStores || [];
       setAllDeals([...basedOnPurchases, ...favoriteStores]);
@@ -190,7 +196,9 @@ export function ForYouTab({
   if (loading) {
     return (
       <View style={styles.container}>
-        <ForYouTabSkeleton />
+        <DelayedSkeleton isLoading delay={300}>
+          <ForYouTabSkeleton />
+        </DelayedSkeleton>
       </View>
     );
   }

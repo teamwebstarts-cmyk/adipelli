@@ -20,6 +20,7 @@ import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
 import { referralService, type ReferralRecord } from '@/services';
 
 import { REFERRAL_HISTORY_COPY, REFERRAL_HISTORY_LAYOUT } from './referralHistoryScreenAssets';
@@ -55,9 +56,13 @@ export default function ReferralHistoryScreen() {
 
   const fetchReferrals = useCallback(async (pageNum: number, replace = false) => {
     try {
-      const res = await referralService.getMyReferrals(pageNum, PAGE_LIMIT);
-      const incoming = res.referrals ?? [];
-      const realTotal = res.total ?? 0;
+      const res = await fetchWithCache(
+        queryKeys.myReferrals(pageNum, PAGE_LIMIT),
+        () => referralService.getMyReferrals(pageNum, PAGE_LIMIT),
+        { staleTime: queryTTL.short },
+      );
+      const incoming = (res as { referrals?: ReferralRecord[] })?.referrals ?? [];
+      const realTotal = (res as { total?: number })?.total ?? 0;
 
       setTotal(realTotal);
       setReferrals((prev) => (replace ? incoming : [...prev, ...incoming]));

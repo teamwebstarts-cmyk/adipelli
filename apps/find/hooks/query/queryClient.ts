@@ -92,11 +92,12 @@ class QueryClientImpl {
   async runQuery<T>(
     key: QueryKey,
     fetcher: () => Promise<T> | T,
-    opts: { staleTime?: number; keepaliveData?: boolean } = {},
+    opts: { staleTime?: number; gcTime?: number; keepaliveData?: boolean } = {},
   ): Promise<T> {
     const k = stableStringify(key);
     const existing = this.cache.get(k) as CacheEntry<T> | undefined;
     const staleTime = opts.staleTime ?? DEFAULT_STALE_TIME;
+    const gcTime = opts.gcTime ?? DEFAULT_GC_TIME;
 
     if (existing?.inflight) {
       // Coalesce — return the in-flight promise.
@@ -114,7 +115,7 @@ class QueryClientImpl {
         error: undefined,
         fetchedAt: now,
         staleAt: now + staleTime,
-        gcAt: now + Math.max(staleTime, DEFAULT_GC_TIME),
+        gcAt: now + Math.max(staleTime, gcTime),
         inflight: undefined,
       };
       this.cache.set(k, next as CacheEntry<unknown>);
@@ -131,7 +132,11 @@ class QueryClientImpl {
     this.notify(k);
 
     try {
-      return await starting.inflight;
+      const inflight = starting.inflight;
+      if (!inflight) {
+        throw new Error("runQuery: no inflight promise after starting");
+      }
+      return await inflight;
     } catch (err) {
       const now = Date.now();
       const prev = (this.cache.get(k) as CacheEntry<T> | undefined) ?? defaultEntry<T>();

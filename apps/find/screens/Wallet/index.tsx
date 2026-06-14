@@ -23,6 +23,7 @@ import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { WALLET_EMPTY_COPY } from '@/components/common/emptyStateAssets';
 import { WalletScreenSkeleton } from '@/components/skeleton/FyngoScreenSkeletons';
 
+import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 import {
   walletService,
   type WalletInfoResponse,
@@ -63,11 +64,19 @@ export default function WalletScreen() {
   const fetchData = useCallback(async () => {
     try {
       const [info, txRes] = await Promise.all([
-        walletService.getBalance(),
-        walletService.getTransactions(1, 5),
+        fetchWithCache(
+          queryKeys.walletBalance(),
+          () => walletService.getBalance(),
+          { staleTime: queryTTL.nearRealtime },
+        ),
+        fetchWithCache(
+          queryKeys.walletTransactions(1, 5),
+          () => walletService.getTransactions(1, 5),
+          { staleTime: queryTTL.nearRealtime },
+        ),
       ]);
-      setWalletInfo(info);
-      setTransactions(txRes.transactions ?? []);
+      setWalletInfo(info as WalletInfoResponse);
+      setTransactions(((txRes as { transactions?: BackendTransaction[] })?.transactions) ?? []);
     } catch (err: any) {
       if (__DEV__) {
         console.error('[Wallet] Failed to fetch data:', err);

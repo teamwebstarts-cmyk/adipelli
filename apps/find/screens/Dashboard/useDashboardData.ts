@@ -325,6 +325,7 @@ export function useDashboardData() {
         }
       }
       if (lastErr && !feed) throw lastErr;
+      if (!feed) throw new Error("home feed unavailable");
 
       setCategories(feed.categories || []);
       // TODO: replace with real coin value once backend coin logic is implemented

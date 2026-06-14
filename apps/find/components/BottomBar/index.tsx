@@ -18,6 +18,7 @@ import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useFocusEffect } from '@react-navigation/native';
 import { styles } from "./styles";
 import { session } from '../../services/sessionManager';
+import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 
 const { width } = Dimensions.get('window');
 
@@ -70,7 +71,11 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
         return;
       }
       const { notificationService } = await import('../../services');
-      const { count } = await notificationService.getUnreadCount(user._id, 'inapp');
+      const { count } = await fetchWithCache(
+        queryKeys.unreadCount(user._id, 'inapp'),
+        () => notificationService.getUnreadCount(user._id, 'inapp'),
+        { staleTime: queryTTL.nearRealtime },
+      );
       setUnreadNotificationCount(count ?? 0);
     } catch (_) {
       setUnreadNotificationCount(0);

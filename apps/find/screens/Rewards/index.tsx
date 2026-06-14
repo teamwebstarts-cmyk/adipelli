@@ -7,7 +7,12 @@ import { UserRole } from '@adipeli/shared-types/src/user';
 import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import { RewardsScreenSkeleton } from '@/components/skeleton/RewardsScreenSkeleton';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
-import { session, taskCustomerService, type RewardsWallet } from '../../services';
+import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
+import {
+  session,
+  taskCustomerService,
+  type RewardsWallet,
+} from '../../services';
 import type { TaskWithProgress } from '../../services/task';
 import { REWARDS_SHARED_LAYOUT, type RewardTier } from './shared/rewardsSharedAssets';
 import { RewardsFigmaMain } from './RewardsFigmaMain';
@@ -87,11 +92,19 @@ const RewardsScreen = () => {
     }
     setAccessMessage(null);
     const [w, list] = await Promise.all([
-      taskCustomerService.getWallet(),
-      taskCustomerService.listAllAvailable(),
+      fetchWithCache(
+        queryKeys.tasksWallet(),
+        () => taskCustomerService.getWallet(),
+        { staleTime: queryTTL.short },
+      ),
+      fetchWithCache(
+        queryKeys.availableTasks(),
+        () => taskCustomerService.listAllAvailable(),
+        { staleTime: queryTTL.short },
+      ),
     ]);
-    setWallet(w);
-    setTasks(list);
+    setWallet(w as RewardsWallet);
+    setTasks(list as TaskWithProgress[]);
   }, []);
 
   /** Always show the member's current tier (highest unlocked); receipt scans use this tier. */

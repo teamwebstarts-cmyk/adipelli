@@ -11,6 +11,7 @@ import {
   session,
   storeService,
 } from '../../services';
+import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 import { filterProductsForUser, filterStationsForUser } from '../../services/ageRestriction';
 import type { ProductSuggestion, StationSuggestion } from '../../services/search';
 
@@ -45,7 +46,11 @@ export function useSearchScreenData(initialQuery = '') {
 
   useEffect(() => {
     let mounted = true;
-    session.getUser().then((u) => {
+    fetchWithCache(
+      queryKeys.userSession(),
+      () => session.getUser(),
+      { staleTime: queryTTL.halfHour },
+    ).then((u) => {
       if (mounted) setUser(u);
     });
     return () => {
@@ -106,8 +111,16 @@ export function useSearchScreenData(initialQuery = '') {
     setPopularLoading(true);
     try {
       const [stores, prods] = await Promise.all([
-        storeService.getNearestStores({ lat, lng, radius: 15000, limit: 10 }),
-        productService.getPopularNearby({ lat, lng, limit: 10 }),
+        fetchWithCache(
+          queryKeys.nearestStores({ lat, lng }),
+          () => storeService.getNearestStores({ lat, lng, radius: 15000, limit: 10 }),
+          { staleTime: queryTTL.short },
+        ),
+        fetchWithCache(
+          queryKeys.popularProducts({ lat, lng }),
+          () => productService.getPopularNearby({ lat, lng, limit: 10 }),
+          { staleTime: queryTTL.short },
+        ),
       ]);
       const normalized = (stores || []).map((s) => {
         const station = s as unknown as StationSuggestion;

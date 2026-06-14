@@ -21,6 +21,7 @@ import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { session } from '@/services/sessionManager';
 import { notificationService } from '@/services';
 import { resolveImageUrl } from '@/services/utils';
+import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
 import type { INotification } from '@adipeli/shared-types/src/notification';
 
 import {
@@ -132,7 +133,11 @@ export default function NotificationsScreen() {
         return;
       }
 
-      const list = await notificationService.find({ userId: user._id, channel: 'inapp' });
+      const list = (await fetchWithCache(
+        queryKeys.notifications({ userId: user._id, channel: 'inapp' }),
+        () => notificationService.find({ userId: user._id, channel: 'inapp' }),
+        { staleTime: queryTTL.short },
+      )) as INotification[];
 
       const mapped: NotificationItem[] = (list || [])
         .map(apiNotificationToItem)

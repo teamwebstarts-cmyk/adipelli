@@ -17,6 +17,7 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 import { walletService } from '../../services';
 import {
   WITHDRAW_COPY,
@@ -52,7 +53,11 @@ export default function WithdrawScreen() {
 
   const fetchBalance = useCallback(async () => {
     try {
-      const info = await walletService.getBalance();
+      const info = await fetchWithCache(
+        queryKeys.walletBalance(),
+        () => walletService.getBalance(),
+        { staleTime: queryTTL.nearRealtime },
+      );
       setWalletInfo(info);
     } catch (err) {
       if (__DEV__) {

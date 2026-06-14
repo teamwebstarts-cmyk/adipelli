@@ -21,6 +21,7 @@ import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  wi
 import { SettingsBackButton } from '../Profile/settingsFigmaUi';
 import StandaloneBottomBar from '../../components/StandaloneBottomBar';
 
+import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 import { favoriteService, locationService, session } from '../../services';
 import { filterStationsForUser } from '../../services/ageRestriction';
 import { resolveImageUrl } from '../../services/utils';
@@ -284,8 +285,14 @@ export default function FavoritesScreen() {
   const loadFavoriteStores = async (isRefresh = false) => {
     if (!isRefresh) setLoadingStores(true);
     try {
-      const data = await favoriteService.list(location?.lat, location?.lng);
-      const apiStores = data || [];
+      const lat = location?.lat;
+      const lng = location?.lng;
+      const data = await fetchWithCache(
+        queryKeys.favoriteStores(),
+        () => favoriteService.list(lat, lng),
+        { staleTime: queryTTL.nearRealtime },
+      );
+      const apiStores = (data as any[]) || [];
       setFavoriteStores(apiStores);
     } catch (error) {
       console.error('Failed to load favorite stores', error);
@@ -300,8 +307,12 @@ export default function FavoritesScreen() {
   const loadFavoriteProducts = async (isRefresh = false) => {
     if (!isRefresh) setLoadingProducts(true);
     try {
-      const data = await favoriteService.listProducts();
-      const apiProducts = data || [];
+      const data = await fetchWithCache(
+        queryKeys.favoriteProducts(),
+        () => favoriteService.listProducts(),
+        { staleTime: queryTTL.nearRealtime },
+      );
+      const apiProducts = (data as any[]) || [];
       setFavoriteProducts(apiProducts);
     } catch (error) {
       console.error('Failed to load favorite products', error);

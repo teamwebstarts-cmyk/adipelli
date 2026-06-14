@@ -22,6 +22,7 @@ import {
 } from "lucide-react-native";
 import { styles } from "./styles";
 import { searchService, locationService } from "../../services";
+import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
 import { Header } from "../../components/Header";
 import { resolveImageUrl } from "../../services/utils";
 
@@ -117,11 +118,19 @@ export default function ProductAvailabilityScreen() {
 
         setLoading(true);
         try {
-            const res = await searchService.getByProductId(productId, {
-                lat: location.lat,
-                lng: location.lng,
-                radius: 50000, // 50km radius
-            });
+            const res = await fetchWithCache(
+                queryKeys.productAvailability(productId, {
+                    lat: location.lat,
+                    lng: location.lng,
+                }),
+                () =>
+                    searchService.getByProductId(productId, {
+                        lat: location.lat,
+                        lng: location.lng,
+                        radius: 50000, // 50km radius
+                    }),
+                { staleTime: queryTTL.short },
+            );
             if (res) {
                 if (res.product?.name) setProductName(res.product.name);
                 setAvailability(res.availability || []);

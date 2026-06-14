@@ -87,6 +87,9 @@ export const queryKeys = {
   // --- Digital Receipts ---
   digitalReceipts: () => ["purchases", "digital-receipts"] as const,
 
+  // --- User / Session ---
+  userSession: () => ["session", "user"] as const,
+
   // --- Favorites ---
   favoriteProducts: () => ["favorites", "products"] as const,
   favoriteAll: () => ["favorites"] as const,

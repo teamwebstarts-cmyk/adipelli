@@ -21,6 +21,7 @@ import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
 import {
   walletService,
   type WithdrawalRecord,
@@ -79,7 +80,11 @@ export default function WithdrawHistoryScreen() {
   const fetchWithdrawals = useCallback(
     async (pageNum: number, replace = false) => {
       try {
-        const res = await walletService.getWithdrawalHistory(pageNum, PAGE_LIMIT);
+        const res = await fetchWithCache(
+          queryKeys.withdrawalHistory(pageNum, PAGE_LIMIT),
+          () => walletService.getWithdrawalHistory(pageNum, PAGE_LIMIT),
+          { staleTime: queryTTL.nearRealtime },
+        );
         const incoming = res.withdrawals ?? [];
         const realTotal = res.total ?? 0;
 

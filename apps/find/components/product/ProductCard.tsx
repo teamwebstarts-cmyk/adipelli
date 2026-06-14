@@ -33,7 +33,7 @@ export type ProductCardProps = ProductCardData & {
 export function ProductCard({
   sx,
   title,
-  points,
+  points: _points,
   badge,
   image,
   favorited = false,
@@ -170,7 +170,7 @@ export function ProductCard({
               ]}
               {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
             >
-              {points}
+              0{/* TODO: replace with real coin value once backend coin logic is implemented */}
             </Text>
           </View>
           <Pressable

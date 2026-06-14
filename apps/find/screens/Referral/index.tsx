@@ -21,6 +21,7 @@ import { FIGMA_FONT } from '@/theme/fonts';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
 import { referralService, type ReferralRecord, type ReferralStats } from '@/services';
 
 import { REFERRAL_COPY, REFERRAL_LAYOUT } from './referralScreenAssets';
@@ -56,11 +57,19 @@ export default function ReferralScreen() {
   const fetchData = useCallback(async () => {
     try {
       const [statsRes, referralsRes] = await Promise.all([
-        referralService.getStats(),
-        referralService.getMyReferrals(1, 10),
+        fetchWithCache(
+          queryKeys.referralStats(),
+          () => referralService.getStats(),
+          { staleTime: queryTTL.short },
+        ),
+        fetchWithCache(
+          queryKeys.myReferrals(1, 10),
+          () => referralService.getMyReferrals(1, 10),
+          { staleTime: queryTTL.short },
+        ),
       ]);
-      setStats(statsRes);
-      const realList = referralsRes.referrals ?? [];
+      setStats(statsRes as ReferralStats);
+      const realList = (referralsRes as { referrals?: ReferralRecord[] })?.referrals ?? [];
       setReferrals(realList);
     } catch (err) {
       console.warn('[Referral] Fetch error:', err);

@@ -10,6 +10,17 @@ export { useQuery, usePrefetch } from "./useQuery";
 export { useMutation, queryClient } from "./useMutation";
 export { fetchWithCache, invalidateQuery, invalidateQueryPrefix } from "./fetchWithCache";
 export { queryKeys, queryTTL, queryGC } from "./queryKeys";
+export {
+  useToggleFavoriteStore,
+  useToggleFavoriteProduct,
+  useAddToCart,
+  useRemoveFromCart,
+  useModifyCartLine,
+  type AddToCartVars,
+  type AddToCartResult,
+  type RemoveFromCartVars,
+  type ModifyCartLineVars,
+} from "./mutations";
 export type {
   QueryKey,
   QueryStatus,

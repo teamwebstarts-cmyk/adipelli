@@ -35,10 +35,12 @@ import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappe
 
 import { dealsHubService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
+import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
 import { ProductCardCarousel } from "../../components/product";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { StoreDealsTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
+import { DelayedSkeleton } from "../../components/skeleton";
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { FIGMA_FONT } from "../../theme/fonts";
 
@@ -181,12 +183,21 @@ export function StoreDealsTab({
       }
 
       try {
-        const response = await dealsHubService.getNearbyDeals({
-          lat,
-          lng,
-          category: selectedCategory !== "All" ? selectedCategory : undefined,
-          sortBy: "savings",
-        });
+        const response = await fetchWithCache(
+          queryKeys.nearbyDeals({
+            lat,
+            lng,
+            category: selectedCategory !== "All" ? selectedCategory : undefined,
+          }),
+          () =>
+            dealsHubService.getNearbyDeals({
+              lat,
+              lng,
+              category: selectedCategory !== "All" ? selectedCategory : undefined,
+              sortBy: "savings",
+            }),
+          { staleTime: queryTTL.long },
+        );
         const nextDeals = response.deals || [];
         const nextCoupons = response.coupons || [];
         const nextFallbackCoupons = response.fallbackCoupons || [];
@@ -406,7 +417,9 @@ export function StoreDealsTab({
   if (loading) {
     return (
       <View style={styles.container}>
-        <StoreDealsTabSkeleton />
+        <DelayedSkeleton isLoading delay={300}>
+          <StoreDealsTabSkeleton />
+        </DelayedSkeleton>
       </View>
     );
   }

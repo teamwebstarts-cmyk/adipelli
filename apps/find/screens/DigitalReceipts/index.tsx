@@ -10,6 +10,7 @@ import {
 } from '../../services/purchaseRewards';
 import { taskCustomerService, type RewardsWallet } from '../../services/task';
 import { session } from '../../services/sessionManager';
+import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 import type { SavedReceiptItem } from '@/screens/Rewards/shared/rewardsSharedAssets';
 import { DigitalReceiptsFigma } from './DigitalReceiptsFigma';
 import Toast, { ToastType } from '../../components/Toast';
@@ -76,11 +77,15 @@ const DigitalReceiptsScreen = () => {
     }
     setAccessMessage(null);
     const [data, w] = await Promise.all([
-      purchaseRewardsService.listDigitalReceipts(),
+      fetchWithCache(
+        queryKeys.digitalReceipts(),
+        () => purchaseRewardsService.listDigitalReceipts(),
+        { staleTime: queryTTL.short },
+      ),
       taskCustomerService.getWallet(),
     ]);
     setWallet(w);
-    setReceipts(data.receipts);
+    setReceipts((data as { receipts: DigitalReceiptListItem[] }).receipts);
   }, []);
 
   const refresh = useCallback(async () => {

@@ -15,6 +15,12 @@ import {
   storeProductConfigService,
   storeService,
 } from '../../services';
+import {
+  fetchWithCache,
+  invalidateQuery,
+  queryKeys,
+  queryTTL,
+} from '../../hooks/query';
 import { filterProductsForUser } from '../../services/ageRestriction';
 
 import type { OpeningHoursDay } from './storeDetailHours';
@@ -149,10 +155,11 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
 
     try {
       const { lat, lng } = await resolveUserCoordinates(passedLat, passedLng);
-      const resp = (await storeService.get(stationId, lat, lng)) as unknown as Record<
-        string,
-        unknown
-      > | null;
+      const resp = (await fetchWithCache(
+        queryKeys.store(stationId),
+        () => storeService.get(stationId, lat, lng),
+        { staleTime: queryTTL.short },
+      )) as unknown as Record<string, unknown> | null;
 
       if (!mountedRef.current) return;
 
@@ -188,18 +195,22 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
 
       setLoading(false);
 
-      inventoryService
-        .getByStore(stationId)
+      fetchWithCache(
+        queryKeys.storeInventory(stationId),
+        () => inventoryService.getByStore(stationId),
+        { staleTime: queryTTL.short },
+      )
         .then(async (inv) => {
           if (!mountedRef.current) return;
           const baseItems = mapInventoryResponseToItems(inv);
           const ids = baseItems.map((item) => String(item.id));
           let byCfg: Record<string, Record<string, unknown>> = {};
           try {
-            byCfg = (await storeProductConfigService.getBatch(String(stationId), ids)) as unknown as Record<
-              string,
-              Record<string, unknown>
-            >;
+            byCfg = (await fetchWithCache(
+              queryKeys.storeProductConfigs(stationId),
+              () => storeProductConfigService.getBatch(String(stationId), ids) as unknown as Promise<Record<string, Record<string, unknown>>>,
+              { staleTime: queryTTL.short },
+            )) as Record<string, Record<string, unknown>>;
           } catch {
             byCfg = {};
           }
@@ -212,8 +223,11 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
           if (mountedRef.current) setLoadingProducts(false);
         });
 
-      reviewService
-        .getByStore(stationId, { page: 1, limit: 50 })
+      fetchWithCache(
+        queryKeys.storeReviews(stationId),
+        () => reviewService.getByStore(stationId, { page: 1, limit: 50 }),
+        { staleTime: queryTTL.nearRealtime },
+      )
         .then((reviewResponse) => {
           if (!mountedRef.current) return;
           setReviewsSummary({
@@ -228,8 +242,11 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
           }
         });
 
-      favoriteService
-        .check(stationId)
+      fetchWithCache(
+        queryKeys.storeFavorite(stationId),
+        () => favoriteService.check(stationId),
+        { staleTime: queryTTL.nearRealtime },
+      )
         .then((favCheck) => {
           if (mountedRef.current) setIsFavorite(favCheck.isFavorite);
         })
@@ -237,8 +254,11 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
           /* keep default false */
         });
 
-      adCampaignService
-        .getActive({ audience: 'customers', storeId: stationId })
+      fetchWithCache(
+        queryKeys.storeBanners(stationId),
+        () => adCampaignService.getActive({ audience: 'customers', storeId: stationId }),
+        { staleTime: queryTTL.medium },
+      )
         .then((campaigns) => {
           if (mountedRef.current) {
             setFlashSaleBanners(mapAdCampaignsToFlashSaleBanners(campaigns));
@@ -265,8 +285,16 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     if (!stationId) return;
     try {
       const [stats, reviewResponse] = await Promise.all([
-        reviewService.getStats(stationId),
-        reviewService.getByStore(stationId, { page: 1, limit: 50 }),
+        fetchWithCache(
+          queryKeys.storeReviewStats(stationId),
+          () => reviewService.getStats(stationId),
+          { staleTime: queryTTL.nearRealtime },
+        ),
+        fetchWithCache(
+          queryKeys.storeReviews(stationId),
+          () => reviewService.getByStore(stationId, { page: 1, limit: 50 }),
+          { staleTime: queryTTL.nearRealtime },
+        ),
       ]);
       if (!mountedRef.current) return;
 
@@ -298,6 +326,10 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
       STORE_REVIEW_UPDATED_EVENT,
       (payload: StoreReviewUpdatedPayload) => {
         if (payload.storeId === stationId) {
+          // Drop any cached review / review-stats for this store so the next
+          // read picks up the freshest values from the server.
+          invalidateQuery(queryKeys.storeReviews(stationId));
+          invalidateQuery(queryKeys.storeReviewStats(stationId));
           refreshReviewsSummary();
         }
       },

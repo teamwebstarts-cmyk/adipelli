@@ -211,7 +211,12 @@ export default function DealsHubScreen() {
           marginBottom: u(16),
         },
         tabContent: {
-          paddingHorizontal: u(padX),
+          // Children (banner carousel, section headers, deal card rows)
+          // manage their own horizontal padding so they line up with the
+          // search bar and tab switcher above. Adding padding here too
+          // would double-pad the banner carousel and push the filter
+          // pills and section headers 21.5px to the right of the search
+          // bar.
         },
         tabBodyWrap: {
           flex: 1,

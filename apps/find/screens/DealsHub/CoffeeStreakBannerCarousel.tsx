@@ -106,6 +106,10 @@ export function CoffeeStreakBannerCarousel({
             <ShopDetailRewardsBanner
               u={u}
               storeName={item.storeName}
+              // The carousel already provides the screen's `contentPadX`,
+              // so the banner's internal padding must be disabled to keep
+              // each slide at exactly `slideWidth`.
+              contentPadX={0}
               onGetStarted={
                 onPressGetStarted
                   ? () => onPressGetStarted(item)
@@ -127,7 +131,10 @@ export function CoffeeStreakBannerCarousel({
         horizontal
         showsHorizontalScrollIndicator={false}
         decelerationRate="fast"
+        // Snap each banner into view one at a time, with the `slideGap`
+        // between adjacent cards matching the `contentPadX` rhythm.
         snapToInterval={snapInterval}
+        snapToAlignment="start"
         onMomentumScrollEnd={handleMomentumScrollEnd}
         contentContainerStyle={{
           paddingHorizontal: u(padX),

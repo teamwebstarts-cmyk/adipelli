@@ -24,19 +24,7 @@ import {
   type ShopDetailStore,
 } from './shopDetailScreenAssets';
 
-// Reusable store icon (12x10 viewBox) for the banner's "store name" row.
-import StoreBadgeIcon from '../../../assets/icons/trending-product/store-icon.svg';
-
 type ScaleProps = { u: (n: number) => number };
-
-/**
- * Optional inline row that displays the store name + icon between the
- * "REWARDS PROGRAM" eyebrow and the "Coffee Streak" title.
- *
- * Rendered only when `storeName` is truthy. Stores that participate in
- * the streak program get a personalized banner in the Store Deals tab.
- */
-const STORE_NAME_ROW_HEIGHT = 18;
 
 export function ShopDetailHeroHeader({
   u,
@@ -413,51 +401,23 @@ export function ShopDetailActionRow({
 export function ShopDetailRewardsBanner({
   u,
   onGetStarted,
-  storeName,
-  contentPadX,
 }: ScaleProps & {
   onGetStarted?: () => void;
-  storeName?: string;
-  /**
-   * Override the outer horizontal padding. Defaults to
-   * `SHOP_DETAIL_LAYOUT.contentPadX` so the banner lines up with the
-   * rest of the Store Detail screen. Pass `0` when rendering inside a
-   * carousel that already provides its own padding.
-   */
-  contentPadX?: number;
 }) {
   const L = SHOP_DETAIL_LAYOUT;
   const Beans = SHOP_DETAIL_ICONS.rewardsBeans;
-  const outerPadX = contentPadX ?? L.contentPadX;
-  // When a store name is supplied we grow the banner vertically and shift
-  // the "Coffee Streak" title down by the row height so the new store name
-  // row fits cleanly between the eyebrow and the title, without clipping
-  // the "Get Started" button.
-  const showStoreName = !!storeName && storeName.trim().length > 0;
-  const trimmedStoreName = showStoreName ? storeName.trim() : '';
-  const titleTopOffset = showStoreName ? STORE_NAME_ROW_HEIGHT : 0;
-  // Add extra breathing room when the store name row is present so the
-  // Get Started pill is never clipped at the bottom rounded corner.
-  const bannerHeightBonus = showStoreName ? STORE_NAME_ROW_HEIGHT + 6 : 0;
-  const bannerHeight = L.rewardsHeight + bannerHeightBonus;
-  const bannerInnerHeight = L.rewardsInnerHeight + bannerHeightBonus;
-  // Symmetric top/bottom gap around the "Get Started" pill. Matches the
-  // eyebrow's `rewardsEyebrowTop` so the visual rhythm is identical at
-  // the top and bottom of the card.
-  const sideGap = L.rewardsEyebrowTop;
-  const getStartedPillHeight = 24;
 
   return (
     <View
       style={{
-        paddingHorizontal: u(outerPadX),
-        marginTop: u(outerPadX === 0 ? 0 : L.rewardsMarginTop),
+        paddingHorizontal: u(L.contentPadX),
+        marginTop: u(L.rewardsMarginTop),
       }}
     >
       <View
         style={{
           width: u(L.rewardsWidth),
-          height: u(bannerHeight),
+          height: u(L.rewardsHeight),
           position: 'relative',
           overflow: 'visible',
         }}
@@ -481,7 +441,7 @@ export function ShopDetailRewardsBanner({
             styles.rewardsOuter,
             {
               width: u(L.rewardsWidth),
-              height: u(bannerHeight),
+              height: u(L.rewardsHeight),
               borderRadius: u(L.rewardsRadius),
               borderWidth: 1,
               borderColor: L.rewardsBorderColor,
@@ -506,7 +466,7 @@ export function ShopDetailRewardsBanner({
                 left: u(L.rewardsInnerLeft),
                 top: u(L.rewardsInnerTop),
                 width: u(L.rewardsInnerWidth),
-                height: u(bannerInnerHeight),
+                height: u(L.rewardsInnerHeight),
                 borderRadius: u(L.rewardsInnerRadius),
                 borderColor: L.rewardsInnerBorderColor,
               },
@@ -517,18 +477,8 @@ export function ShopDetailRewardsBanner({
             source={SHOP_DETAIL_IMAGES.rewardsCoffee}
             style={{
               position: 'absolute',
-              // When no store name is shown we preserve the original
-              // Figma positions. When the store name row is present
-              // we center the image inside its left column (the column
-              // ends where the text starts at `rewardsTextLeft`) and
-              // also keep it visually centered against the taller
-              // card.
-              left: showStoreName
-                ? u((L.rewardsTextLeft - L.rewardsCoffeeWidth) / 2)
-                : u(L.rewardsCoffeeLeft),
-              top: showStoreName
-                ? u((bannerHeight - L.rewardsCoffeeHeight) / 2)
-                : u(L.rewardsCoffeeTop),
+              left: u(L.rewardsCoffeeLeft),
+              top: u(L.rewardsCoffeeTop),
               width: u(L.rewardsCoffeeWidth),
               height: u(L.rewardsCoffeeHeight),
             }}
@@ -540,9 +490,7 @@ export function ShopDetailRewardsBanner({
             style={{
               position: 'absolute',
               left: u(L.rewardsBeansLeft),
-              top: showStoreName
-                ? u(bannerHeight - 24 - L.rewardsBeansHeight)
-                : u(L.rewardsBeansTop),
+              top: u(L.rewardsBeansTop),
             }}
             pointerEvents="none"
           >
@@ -564,46 +512,13 @@ export function ShopDetailRewardsBanner({
           >
             REWARDS PROGRAM
           </Text>
-          {showStoreName ? (
-            <View
-              style={{
-                position: 'absolute',
-                left: u(L.rewardsTextLeft),
-                top: u(L.rewardsEyebrowTop + L.rewardsEyebrowLineHeight + 1),
-                width: u(L.rewardsTitleWidth),
-                flexDirection: 'row',
-                alignItems: 'center',
-              }}
-              accessibilityLabel={`Store ${trimmedStoreName}`}
-            >
-              <StoreBadgeIcon
-                width={u(13)}
-                height={u(11)}
-                accessibilityLabel=""
-              />
-              <Text
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={{
-                  marginLeft: u(6),
-                  color: '#63270b',
-                  fontFamily: FIGMA_FONT.semibold,
-                  fontSize: u(12),
-                  lineHeight: u(14),
-                  flexShrink: 1,
-                }}
-              >
-                {trimmedStoreName}
-              </Text>
-            </View>
-          ) : null}
           <Text
             style={[
               styles.rewardsTitle,
               {
                 position: 'absolute',
                 left: u(L.rewardsTextLeft),
-                top: u(L.rewardsTitleTop + titleTopOffset),
+                top: u(L.rewardsTitleTop),
                 width: u(L.rewardsTitleWidth),
                 fontSize: u(20),
                 lineHeight: u(23),
@@ -618,7 +533,7 @@ export function ShopDetailRewardsBanner({
               {
                 position: 'absolute',
                 left: u(L.rewardsTextLeft),
-                top: u(L.rewardsBodyTop + titleTopOffset),
+                top: u(L.rewardsBodyTop),
                 width: u(L.rewardsBodyWidth),
                 fontSize: u(12),
                 lineHeight: u(15),
@@ -627,38 +542,23 @@ export function ShopDetailRewardsBanner({
           >
             Buy 7 days in a row-unlock a free coffee
           </Text>
-          <Pressable
+          <Text
             onPress={onGetStarted}
-            accessibilityRole="button"
-            accessibilityLabel="View Stores"
-            style={{
-              position: 'absolute',
-              left: u(L.rewardsTextLeft),
-              top: u(bannerHeight - sideGap - getStartedPillHeight),
-              height: u(getStartedPillHeight),
-              paddingHorizontal: u(14),
-              borderRadius: u(getStartedPillHeight / 2),
-              backgroundColor: '#ffffff',
-              alignItems: 'center',
-              justifyContent: 'center',
-              shadowColor: '#FE5200',
-              shadowOffset: { width: 0, height: 3 },
-              shadowOpacity: 0.12,
-              shadowRadius: 6,
-              elevation: 2,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: FIGMA_FONT.semibold,
+            accessibilityRole="link"
+            accessibilityLabel="Get Started"
+            style={[
+              styles.rewardsLink,
+              {
+                position: 'absolute',
+                left: u(L.rewardsTextLeft),
+                top: u(L.rewardsCtaTop),
                 fontSize: u(12),
                 lineHeight: u(14),
-                color: '#fe5200',
-              }}
-            >
-              View Stores
-            </Text>
-          </Pressable>
+              },
+            ]}
+          >
+            Get Started
+          </Text>
         </View>
       </View>
     </View>

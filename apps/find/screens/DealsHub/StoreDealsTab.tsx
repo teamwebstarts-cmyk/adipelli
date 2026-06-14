@@ -36,7 +36,7 @@ import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappe
 import { dealsHubService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
 import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
-import { ProductCardCarousel } from "../../components/product";
+import { StoreDealProductCardCarousel } from "../../components/product/StoreDealProductCardCarousel";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { StoreDealsTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
@@ -44,7 +44,7 @@ import { DelayedSkeleton } from "../../components/skeleton";
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { FIGMA_FONT } from "../../theme/fonts";
 
-import { dealCardToProductCardData } from "./dealCardAdapter";
+import { dealCardToStoreDealProductCardData } from "./dealCardAdapter";
 import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
 import { CoffeeStreakBannerCarousel } from "./CoffeeStreakBannerCarousel";
@@ -543,10 +543,9 @@ export function StoreDealsTab({
               onActionPress={openTopDealsList}
             />
           </View>
-          <ProductCardCarousel
+          <StoreDealProductCardCarousel
             sx={sx}
-            u={u}
-            items={sectionDeals[0].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            items={sectionDeals[0].map((item) => dealCardToStoreDealProductCardData(item, !!item.isFavorited))}
             paddingLeft={DEALS_LAYOUT.contentPadX}
             paddingRight={DEALS_LAYOUT.contentPadX}
             paddingBottom={35}
@@ -577,10 +576,9 @@ export function StoreDealsTab({
               onActionPress={openTopDealsList}
             />
           </View>
-          <ProductCardCarousel
+          <StoreDealProductCardCarousel
             sx={sx}
-            u={u}
-            items={sectionDeals[1].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            items={sectionDeals[1].map((item) => dealCardToStoreDealProductCardData(item, !!item.isFavorited))}
             paddingLeft={DEALS_LAYOUT.contentPadX}
             paddingRight={DEALS_LAYOUT.contentPadX}
             paddingBottom={35}
@@ -602,10 +600,9 @@ export function StoreDealsTab({
               onActionPress={openTopDealsList}
             />
           </View>
-          <ProductCardCarousel
+          <StoreDealProductCardCarousel
             sx={sx}
-            u={u}
-            items={sectionDeals[2].map((item) => dealCardToProductCardData(item, !!item.isFavorited))}
+            items={sectionDeals[2].map((item) => dealCardToStoreDealProductCardData(item, !!item.isFavorited))}
             paddingLeft={DEALS_LAYOUT.contentPadX}
             paddingRight={DEALS_LAYOUT.contentPadX}
             paddingBottom={35}

@@ -8,6 +8,7 @@
 import type { ImageSourcePropType } from 'react-native';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 import type { ProductCardData } from '../../components/product/productCardAssets';
+import type { StoreDealProductCardData } from '../../components/product/StoreDealProductCard';
 import { resolveImageUrl } from '../../services/utils';
 
 const PLACEHOLDER_IMAGE: ImageSourcePropType = require('../../assets/images/mascot-fox.png');
@@ -51,5 +52,32 @@ export function dealCardToProductCardData(
     favorited: isFavorited,
     storeId: String(item.storeId),
     dealPrice: item.dealPrice,
+  };
+}
+
+/**
+ * Maps an `IDealCard` row into the Store-Deals-only `StoreDealProductCardData`
+ * shape. Used **only** by the Store Deals tab — its card variant shows the
+ * store name + icon in the row below the image (instead of the generic coin)
+ * and a price row at the bottom that hides when the product has no price.
+ */
+export function dealCardToStoreDealProductCardData(
+  item: IDealCard,
+  isFavorited: boolean,
+  imageFallback: ImageSourcePropType = PLACEHOLDER_IMAGE
+): StoreDealProductCardData {
+  return {
+    id: `${String(item.storeId)}:${String(item.productId)}`,
+    title: item.productName,
+    badge: formatBadge(item),
+    image: resolveImage(item) || imageFallback,
+    favorited: isFavorited,
+    storeName: item.storeName,
+    storeId: String(item.storeId),
+    // `originalPrice` is sometimes `null` from the API — pass it through
+    // as-is so the card can decide whether to show the price row.
+    originalPrice: item.originalPrice,
+    dealPrice: item.dealPrice,
+    points: formatPoints(item.rewardPoints),
   };
 }

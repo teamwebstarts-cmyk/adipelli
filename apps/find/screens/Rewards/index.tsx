@@ -161,6 +161,9 @@ const RewardsScreen = () => {
   const selectedTaskModal = useMemo((): RewardsTaskModalData | null => {
     if (!selectedTask) return null;
     const done = isCustomerTaskFullyDone(selectedTask);
+    const expired =
+      selectedTask.progress?.status === 'expired' ||
+      (selectedTask.expiresAt ? new Date(selectedTask.expiresAt).getTime() < Date.now() : false);
     return {
       heading: selectedTask.heading,
       subHeading: selectedTask.subHeading || selectedTask.description,
@@ -170,9 +173,12 @@ const RewardsScreen = () => {
           ? taskProgressText(selectedTask)
           : done
             ? 'Done'
-            : '—',
+            : expired
+              ? 'Expired'
+              : '—',
       progressPercent: done ? 100 : taskProgressPercent(selectedTask),
       done,
+      expired,
     };
   }, [selectedTask]);
 

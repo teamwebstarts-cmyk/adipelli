@@ -26,6 +26,8 @@ export type RewardsTaskModalData = {
   progressText: string;
   progressPercent: number;
   done: boolean;
+  /** True when the task's expiresAt is in the past. */
+  expired?: boolean;
 };
 
 export function RewardsTaskModalContent({

@@ -10,24 +10,28 @@
  *     content so the swap doesn't shift the layout).
  *   - Empty state matches the For You tab exactly
  *     (`FyngoEmptyState` with the same title/copy/illustration).
- *   - Banner rail uses the `banners` prop from the home feed
- *     (`IHomeFeedBanner[]`) — NEVER a hardcoded fallback. If no banners are
- *     passed (or the array is empty), the rail just doesn't render.
+ *   - Banner rail uses the `banners` prop (FlashSaleBanner[] from
+ *     `useDealsHubBanners`) — NEVER a hardcoded fallback. If no banners
+ *     are passed (or the array is empty), the rail just doesn't render.
+ *   - Coffee Streak carousel renders a card per store that has an
+ *     active streak program (deal cards with `source: "streak"`), one
+ *     card per unique `storeId`, tap → that store's detail page.
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  ImageSourcePropType,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
-  type ImageSourcePropType,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
-import type { IHomeFeedBanner } from "@adipeli/shared-types/src/home";
+import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappers";
 
 import { dealsHubService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
@@ -41,6 +45,7 @@ import { FIGMA_FONT } from "../../theme/fonts";
 import { dealCardToProductCardData } from "./dealCardAdapter";
 import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
+import { CoffeeStreakCarouselCard } from "./CoffeeStreakCarouselCard";
 import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 
 type StoreDealsTabProps = {
@@ -49,12 +54,18 @@ type StoreDealsTabProps = {
   basketItems: IDealCard[];
   searchQuery?: string;
   /**
-   * Banners from the home feed (`IHomeFeedBanner[]`). When present and
-   * non-empty, the banner rail is shown with the live images. When absent
-   * or empty, the rail is hidden entirely — no placeholder, no default copy.
+   * Banners from `useDealsHubBanners` (`FlashSaleBanner[]`). When present
+   * and non-empty, the banner rail is shown with the live images. When
+   * absent or empty, the rail is hidden entirely — no placeholder.
    */
-  banners?: readonly IHomeFeedBanner[];
+  banners?: readonly FlashSaleBanner[];
   onAddToBasket: (item: IDealCard) => void;
+  /**
+   * Called when the user taps a Coffee Streak card. The parent decides
+   * where to navigate (typically `station-profile` with the streak's
+   * `storeId`).
+   */
+  onOpenStore?: (storeId: string) => void;
 };
 
 const DEALS_CACHE_TTL_MS = 12 * 60 * 60 * 1000;

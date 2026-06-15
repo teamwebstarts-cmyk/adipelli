@@ -14,6 +14,10 @@ This repository contains the Adipelli product workspace: a shared backend, multi
 
 Note: `apps/mobile-customer` and `apps/mobile-owner` currently contain only `expo-env.d.ts` files in this workspace snapshot. They do not have standalone `package.json` files yet, so they are not runnable packages at the moment.
 
+## Promotional Products (Promo Products)
+
+Admins can mark any product as a "Promotional Product" with a coin reward, a maximum number of claims, a per-claim spend threshold, and a list of conditions. Promos appear on the Finder app's Home "Top Deals" carousel and on the dedicated TopDealsList page. When a user scans a receipt that contains the product (UPC or fuzzy name match), the system silently credits coins to `User.promoCoins` and shows a toast. The product detail screen is gated to promo products only. Admin pages live under "PROMOTION MANAGEMENT" in the sidebar. See `docs/PROMO_PRODUCTS_PLAN.md` for the full design and `docs/PROMO_PRODUCTS_RUNBOOK.md` for the manual E2E steps.
+
 ## Prerequisites
 
 - Node.js and pnpm 10.x, matching the workspace package manager version.

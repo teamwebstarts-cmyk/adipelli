@@ -259,7 +259,8 @@ export async function processReceiptScan(
   storeId: string,
   aiResult: AIReceiptResult,
   imageUrl?: string,
-  userTimezone?: string
+  userTimezone?: string,
+  onPromoEarnings?: (earnings: { coinsCredited: number; claimsCompleted: number; promoProductIds: string[]; perPromo: any[] }) => void
 ) {
   const today = getTodayInTimezone(userTimezone);
   const normalizedStoreId = toObjectId(storeId);
@@ -543,6 +544,47 @@ export async function processReceiptScan(
   }
 
   clearUserPurchaseProfile(String(userId));
+
+  // ----------------------------------------------------------------
+  // Promotional Products hook — evaluates the receipt against every
+  // active promo and credits `User.promoCoins` when a claim completes.
+  // Wrapped in try/catch so a failure of the promo engine NEVER breaks
+  // the existing streak flow.
+  // ----------------------------------------------------------------
+  try {
+    const { evaluatePromosForReceipt } = await import("./promoMatchService");
+    const purchaseId =
+      normalizedTxnId ||
+      `scan-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const earnings = await evaluatePromosForReceipt(
+      { models },
+      {
+        userId,
+        storeId,
+        purchaseId,
+        totalSpend: Number(aiResult.totalAmount) || 0,
+        items: Array.isArray(aiResult.items)
+          ? aiResult.items.map((it: any) => ({
+              rawName: it?.name,
+              normalizedName: it?.name,
+              productId: it?.productId,
+              quantity: Number(it?.quantity) || 1,
+              price: Number(it?.price) || 0,
+            }))
+          : [],
+      },
+    );
+    if (onPromoEarnings) {
+      try {
+        onPromoEarnings(earnings);
+      } catch (cbErr) {
+        logger.warn("[StreakService] onPromoEarnings callback failed (ignored)", cbErr);
+      }
+    }
+  } catch (promoErr) {
+    // Never break the scan because the promo engine failed.
+    logger.warn("[StreakService] promoMatchService failed (ignored)", promoErr);
+  }
 
   // Check for referral completion (first scan ever)
   if (newStreak === 1) {

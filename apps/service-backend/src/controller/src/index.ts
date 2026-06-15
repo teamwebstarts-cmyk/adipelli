@@ -37,6 +37,7 @@ import { router as dealsHubRouter } from "./dealsHub";
 import { router as homeRouter } from "./home";
 
 import { router as searchRouter } from "./search"
+import { router as promoProductRouter } from "./promoProduct";
 
 const router = express.Router({ mergeParams: true });
 
@@ -136,6 +137,9 @@ router.use("/deals-hub", dealsHubRouter);
 
 // FYNGO home / dashboard aggregated feed
 router.use("/home", homeRouter);
+
+// Promotional Products (admin CRUD + public reads)
+router.use("/promo-products", promoProductRouter);
 
 // Protected review management routes
 router.use("/reviews", reviewRouter);

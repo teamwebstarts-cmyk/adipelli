@@ -3,10 +3,16 @@ import { DeviceEventEmitter } from 'react-native';
 
 import type { ProductCardData } from '@/components/product';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
+import type { IPromoDealCard } from '@adipeli/shared-types/src/dealsHubPromo';
 
-import { favoriteService, homeService, locationService } from '../../services';
+import {
+  favoriteService,
+  homeService,
+  locationService,
+  promoProductService,
+} from '../../services';
 import { hydrateUserLocation } from '../../services/locationHydration';
-import { mapDealToProductCard } from '../Dashboard/homeDataMappers';
+import { mapDealToProductCard, mapPromoDealToProductCard } from '../Dashboard/homeDataMappers';
 
 function filterDeals(deals: ProductCardData[], query: string): ProductCardData[] {
   const q = query.trim().toLowerCase();
@@ -32,22 +38,45 @@ export function useTopDealsListData() {
       if (!loc) {
         loc = await hydrateUserLocation();
       }
-      if (!loc) {
-        setDeals([]);
+
+      // Locked decision: TopDealsList renders ONLY promo products.
+      // If we don't have a GPS fix we still try — the backend can return
+      // promos sorted by coin reward. The promo service handles the no-coords
+      // case by skipping the geo filter.
+      let promos: IPromoDealCard[] = [];
+      try {
+        promos = loc
+          ? await promoProductService.getTopDeals({
+              lat: loc.lat,
+              lng: loc.lng,
+              limit: 24,
+            })
+          : await promoProductService.getTopDeals({ limit: 24 });
+      } catch (e) {
+        // Never break the page because of a promo-engine failure.
+        // eslint-disable-next-line no-console
+        console.warn('[TopDealsList] promo top deals failed', e);
+        promos = [];
+      }
+
+      if (promos.length === 0 && loc) {
+        // Fall back to the legacy home/feed top deals so the page is not
+        // empty while admins are still creating promo products.
+        const feed = await homeService.getFeed({
+          lat: loc.lat,
+          lng: loc.lng,
+          dealLimit: 24,
+          storeLimit: 0,
+        });
+        const mapped = (feed.topDeals || [])
+          .map((deal: IDealCard, index: number) => mapDealToProductCard(deal, index))
+          .filter((deal): deal is ProductCardData => deal != null);
+        setDeals(mapped);
         return;
       }
 
-      const feed = await homeService.getFeed({
-        lat: loc.lat,
-        lng: loc.lng,
-        dealLimit: 24,
-        storeLimit: 0,
-      });
-
-      const mapped = (feed.topDeals || [])
-        .map((deal: IDealCard, index: number) => mapDealToProductCard(deal, index))
-        .filter((deal): deal is ProductCardData => deal != null);
-      setDeals(mapped);
+      const mappedPromos = promos.map((promo, index) => mapPromoDealToProductCard(promo, index));
+      setDeals(mappedPromos);
     } catch {
       setDeals([]);
     } finally {

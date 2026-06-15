@@ -44,6 +44,7 @@ import {
 
 import { streakService } from "../../services";
 import { FIGMA_FONT } from "@/theme/fonts";
+import Toast from "@/components/Toast";
 import {
   getFriendlyScanError,
   getScanErrorAccent,
@@ -1188,6 +1189,14 @@ export default function ScanReceiptScreen() {
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [torchOn, setTorchOn] = useState(false);
+  // Phase 6: promo-earning toast. Set by processReceipt() when the
+  // backend's `promoEarnings` payload indicates at least one claim
+  // completed. The toast is rendered at the bottom of the screen.
+  const [promoToast, setPromoToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: "success" | "error" | "warning" | "info";
+  }>({ visible: false, message: "", type: "success" });
   const uploadStartedAtRef = useRef<number | null>(null);
   const cancelRequestRef = useRef(false);
 
@@ -1359,6 +1368,30 @@ export default function ScanReceiptScreen() {
       if (cancelRequestRef.current) return;
       if (response.success) {
         const isComplete = response.streakCompleted === true;
+        // Phase 6: when the backend reports promo earnings on the scan
+        // response, surface a toast. The backend only attaches the field
+        // when at least one claim completed (so the happy path stays
+        // quiet for non-promo receipts).
+        const promoEarnings = (response as any)?.promoEarnings as
+          | {
+              coinsCredited: number;
+              claimsCompleted: number;
+              perPromo: Array<{ productName: string; coinReward: number }>;
+            }
+          | undefined;
+        if (promoEarnings && promoEarnings.coinsCredited > 0) {
+          const first = promoEarnings.perPromo?.[0];
+          const productName = first?.productName ?? "your promo";
+          const extra =
+            promoEarnings.claimsCompleted > 1
+              ? ` (+${promoEarnings.claimsCompleted - 1} more)`
+              : "";
+          setPromoToast({
+            visible: true,
+            message: `+${promoEarnings.coinsCredited} coins earned for ${productName}${extra}`,
+            type: "success",
+          });
+        }
         const extracted = response.extractedData as
           | {
             storeName?: string;
@@ -1598,6 +1631,12 @@ export default function ScanReceiptScreen() {
             </Text>
           </View>
         ) : null}
+        <Toast
+          visible={promoToast.visible}
+          message={promoToast.message}
+          type={promoToast.type}
+          onHide={() => setPromoToast((p) => ({ ...p, visible: false }))}
+        />
       </View>
     );
   }
@@ -1751,6 +1790,12 @@ export default function ScanReceiptScreen() {
             )}
           </View>
         ) : null}
+        <Toast
+          visible={promoToast.visible}
+          message={promoToast.message}
+          type={promoToast.type}
+          onHide={() => setPromoToast((p) => ({ ...p, visible: false }))}
+        />
       </View>
     );
   }

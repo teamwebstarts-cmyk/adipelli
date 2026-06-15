@@ -92,6 +92,8 @@ export interface IUser<_Id = string> {
   };
   /** IANA timezone string from user's device */
   timezone?: string;
+  /** Cumulative coin balance earned via Promotional Products only. Surfaced additively on the home coin badge. */
+  promoCoins?: number;
 }
 
 export interface IRecentLocation {

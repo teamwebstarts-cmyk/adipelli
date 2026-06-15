@@ -33,10 +33,11 @@ export type ProductCardProps = ProductCardData & {
 export function ProductCard({
   sx,
   title,
-  points: _points,
+  points,
   badge,
   image,
   favorited = false,
+  isPromo = false,
   variant = 'carousel',
   onPress,
   onToggleFavorite,
@@ -150,6 +151,29 @@ export function ProductCard({
               </Text>
             </View>
           ) : null}
+          {isPromo ? (
+            <View
+              style={[
+                styles.promoPill,
+                {
+                  top: u(L.badgeOffset, sx),
+                  left: u(L.badgeOffset, sx),
+                  paddingHorizontal: u(6, sx),
+                  height: u(20, sx),
+                  borderRadius: u(10, sx),
+                },
+              ]}
+              accessibilityLabel="Promotional product"
+            >
+              <Text
+                style={[styles.promoPillText, { fontSize: u(9, sx) }]}
+                numberOfLines={1}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              >
+                PROMO
+              </Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
@@ -170,7 +194,7 @@ export function ProductCard({
               ]}
               {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
             >
-              0{/* TODO: replace with real coin value once backend coin logic is implemented */}
+              {points || '0'}
             </Text>
           </View>
           <Pressable
@@ -254,6 +278,17 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     textAlign: 'center',
     letterSpacing: 0.2,
+  },
+  promoPill: {
+    position: 'absolute',
+    backgroundColor: '#0f172a',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  promoPillText: {
+    fontFamily: FIGMA_FONT.semibold,
+    color: '#ffffff',
+    letterSpacing: 0.5,
   },
   pointsRow: {
     flexDirection: 'row',

@@ -9,6 +9,7 @@ export { issueService } from "./issue";
 export { categoryService } from "./category";
 export { dashboardService } from "./dashboard";
 export { userService } from "./user";
+export { promoProductService } from "./promoProduct";
 
 import { Auth } from "./auth";
 

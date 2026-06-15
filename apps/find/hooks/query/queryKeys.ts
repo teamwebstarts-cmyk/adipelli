@@ -97,6 +97,7 @@ export const queryKeys = {
   // --- Streak / Coffee ---
   streakStatus: () => ["streak", "status"] as const,
   streakPartnerStores: () => ["streak", "partner-stores"] as const,
+  coffeeStreakEnrollments: () => ["coffee-streak", "enrollments"] as const,
 
   // --- Cart ---
   cart: () => ["cart"] as const,
@@ -105,6 +106,14 @@ export const queryKeys = {
   // --- Coupons ---
   availableCoupons: () => ["coupons", "available"] as const,
   myCoupons: () => ["coupons", "mine"] as const,
+
+  // --- Promotional Products (Top Deals v2) ---
+  promoTopDeals: (params: { lat: number; lng: number; radius?: number; limit?: number }) =>
+    ["promo-products", "top-deals", params] as const,
+  promoProduct: (id: string) => ["promo-products", id] as const,
+  promoProductByProductId: (productId: string) =>
+    ["promo-products", "by-product", productId] as const,
+  promoProgress: (promoId: string) => ["promo-products", promoId, "progress", "me"] as const,
 } as const;
 
 // ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 import type { CouponType } from "./coupon";
 import type { TaskLevel } from "./task";
 
-export type DealSource = "deal" | "coupon" | "streak" | "campaign";
+export type DealSource = "deal" | "coupon" | "streak" | "campaign" | "promo";
 
 export interface IDealCard<_Id = string> {
   productId: _Id | string;
@@ -27,6 +27,12 @@ export interface IDealCard<_Id = string> {
   cashbackTier?: TaskLevel;
   personalizedReason?: string;
   source?: DealSource;
+  /** Discriminator for the new promos. "deal" is the default for legacy cards. */
+  kind?: "deal" | "coupon" | "streak" | "campaign" | "promo";
+  /** True for promo product cards. False / undefined for everything else. */
+  isPromo?: boolean;
+  /** PromoProduct ObjectId (string) when isPromo === true. */
+  promoProductId?: string;
   couponId?: _Id;
   couponName?: string;
   couponType?: CouponType;

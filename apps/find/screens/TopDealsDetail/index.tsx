@@ -4,6 +4,8 @@ import {
 
   Image,
 
+  Pressable,
+
   ScrollView,
 
   StatusBar,
@@ -52,12 +54,15 @@ import {
 
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 
-import { favoriteService, productService, searchService, storeProductConfigService } from '../../services';
+import { favoriteService, productService, searchService, storeProductConfigService, promoProductService } from '../../services';
 import type { IProduct } from '@adipeli/shared-types/src/product';
+import type { IPromoProduct } from '@adipeli/shared-types/src/promoProduct';
 
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+
+import { FyngoEmptyState } from '@/components/common';
 
 
 
@@ -139,6 +144,18 @@ export default function TopDealsDetailScreen() {
 
   const [favorited, setFavorited] = useState(!!params.favorited);
 
+  /**
+   * Locked decision Q2: Hunt every product-detail open and gate it with
+   * `promoProductService.getByProductId` + `FyngoEmptyState`. We track three
+   * states so the gate result is explicit and re-runnable.
+   *   - `gate === "pending"` — initial / re-fetching
+   *   - `gate === "active"` — an active promo exists, render the rich detail
+   *   - `gate === "none"`   — no active promo for this product, render empty
+   *                           state with the FYNGO mascot instead.
+   */
+  const [gate, setGate] = useState<"pending" | "active" | "none">("pending");
+  const [activePromo, setActivePromo] = useState<IPromoProduct | null>(null);
+
   const [deal, setDeal] = useState<ProductDetailData>(() =>
 
     mapDealRouteToProductDetail({ route: params, deal: params }),
@@ -155,6 +172,7 @@ export default function TopDealsDetailScreen() {
 
       if (!params.productId) {
 
+        setGate("none");
         setLoading(false);
 
         return;
@@ -162,6 +180,30 @@ export default function TopDealsDetailScreen() {
       }
 
       setLoading(true);
+      setGate("pending");
+
+      // Q2 gate: if no active promo exists for this product, render the
+      // FyngoEmptyState and skip all the rich-detail work below.
+      try {
+        const promo = await promoProductService.getByProductId(params.productId);
+        if (!mounted) return;
+        if (!promo) {
+          setActivePromo(null);
+          setGate("none");
+          setLoading(false);
+          return;
+        }
+        setActivePromo(promo);
+        setGate("active");
+      } catch (e) {
+        // Never break the screen because of a promo-engine failure.
+        // Fall through to legacy behavior so the user still sees the deal
+        // detail they were promised from the navigation route.
+        // eslint-disable-next-line no-console
+        console.warn('[TopDealsDetail] promo gate failed', e);
+        setActivePromo(null);
+        setGate("active");
+      }
 
       try {
 
@@ -203,7 +245,26 @@ export default function TopDealsDetailScreen() {
 
         ]);
 
+        // Fetch the user's cached progress for this promo in parallel so the
+        // mapper can populate the spend-progress bar. Best-effort: a 404 or
+        // network failure is silently ignored and the bar starts at 0.
+        const progressPromise = activePromo
+          ? promoProductService.getMyProgress(String(activePromo._id)).catch(() => null)
+          : Promise.resolve(null);
 
+
+
+        if (!mounted) return;
+
+        const promoProgress = await progressPromise.then((p) =>
+          p
+            ? {
+                currentSpend: Number(p.currentSpend ?? 0),
+                spendThreshold: Number(p.spendThreshold ?? 0),
+                totalProgressPercent: Number(p.totalProgressPercent ?? 0),
+              }
+            : null,
+        );
 
         if (!mounted) return;
 
@@ -237,6 +298,10 @@ export default function TopDealsDetailScreen() {
             savingsPercent: params.savingsPercent,
 
           },
+
+          // Q2 gate result feeds into the mapper so the detail is promo-aware.
+          promo: activePromo,
+          promoProgress,
 
           route: {
 
@@ -414,6 +479,30 @@ export default function TopDealsDetailScreen() {
 
         scrollContent: { backgroundColor: '#ffffff' },
 
+        emptyWrap: {
+          backgroundColor: FIGMA_COLORS.screenBg,
+          paddingTop: insets.top,
+          paddingHorizontal: u(layout.contentPadX),
+          paddingBottom: insets.bottom + u(40),
+        },
+        emptyBackRow: {
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingTop: u(16),
+        },
+        emptyBackButton: {
+          backgroundColor: '#ffffff',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: 1,
+          borderColor: '#ffe6d5',
+        },
+        emptyBackArrow: {
+          fontSize: u(24),
+          lineHeight: u(24),
+          color: '#0f172a',
+        },
+
       }),
 
     [insets.bottom, layout, screenWidth, u],
@@ -439,6 +528,54 @@ export default function TopDealsDetailScreen() {
         <StatusBar barStyle="light-content" />
 
         <TopDealsDetailSkeleton />
+
+      </View>
+
+    );
+
+  }
+
+  // Q2 gate: when no active promo exists for this product, render the
+  // FyngoEmptyState (mascot + heading + helper text) instead of the
+  // rich detail. This is the "app-wide" promise: every product-detail
+  // open runs the same gate.
+  if (gate === "none") {
+
+    return (
+
+      <View style={[styles.root, styles.emptyWrap]}>
+
+        <StatusBar barStyle="dark-content" />
+
+        <View style={styles.emptyBackRow}>
+
+          <Pressable
+
+            onPress={handleBack}
+
+            accessibilityRole="button"
+
+            accessibilityLabel="Go back"
+
+            style={[styles.emptyBackButton, { width: u(35), height: u(35), borderRadius: u(10) }]}
+
+          >
+
+            <Text style={styles.emptyBackArrow}>{"\u2039"}</Text>
+
+          </Pressable>
+
+        </View>
+
+        <FyngoEmptyState
+
+          u={u}
+
+          title="No active promo"
+
+          description={`"${params.productName || "This product"}" isn't part of an active FYNGO promo right now. Browse Top Deals to see what's on offer.`}
+
+        />
 
       </View>
 

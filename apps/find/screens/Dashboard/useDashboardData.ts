@@ -26,7 +26,7 @@ import {
 import { fetchWithCache, invalidateQuery, queryKeys, queryTTL } from '../../hooks/query';
 
 import { computeOpenNow } from './dashboardHelpers';
-import { mapCategoryToHomeChip, mapDealToProductCard, mapStationToHomeStoreCard, resolveStoreImageUri } from './homeDataMappers';
+import { mapCategoryToHomeChip, mapDealToProductCard, mapPromoDealToProductCard, mapStationToHomeStoreCard, resolveStoreImageUri } from './homeDataMappers';
 import {
   STORE_REVIEW_UPDATED_EVENT,
   type StoreReviewUpdatedPayload,
@@ -344,7 +344,15 @@ export function useDashboardData() {
 
       setTopDeals(
         (feed.topDeals || [])
-          .map((deal, index) => mapDealToProductCard(deal, index))
+          .map((deal, index) => {
+            // Promotional products flow through the backend as IPromoDealCard
+            // and carry `kind === "promo"` / `isPromo === true`. We discriminate
+            // on those flags so the same Top Deals carousel renders both.
+            const isPromo = (deal as any)?.isPromo === true || (deal as any)?.kind === "promo";
+            return isPromo
+              ? mapPromoDealToProductCard(deal as any, index)
+              : mapDealToProductCard(deal as any, index);
+          })
           .filter((deal): deal is ProductCardData => deal != null)
           .filter((deal, index, arr) => arr.findIndex((d) => d.id === deal.id) === index),
       );

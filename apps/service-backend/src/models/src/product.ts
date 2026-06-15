@@ -45,6 +45,7 @@ const ProductSchema: Schema<_Product> = new Schema<_Product>(
     seo: { type: SeoSchema },
     isCoreCatalog: { type: Boolean, default: false },
     isVerified: { type: Boolean, default: false, index: true }, // Admin verification flag
+    isPromotional: { type: Boolean, default: false, index: true }, // Promotional Product flag (set by PromoProduct post-save hook)
     tag: { type: String, enum: ["new", "old"], default: "old", index: true }, // Product tag - "new" for admin-added products, "old" for others
     meta: { type: MetaSchema },
   },

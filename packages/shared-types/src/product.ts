@@ -52,6 +52,8 @@ export interface IProduct<_Id = string> {
   /** Present on POST /product response when the row is stored in the pending queue (owner/manager submit). */
   pendingApproval?: boolean;
   tag?: "new" | "old"; // Product tag - "new" for admin-added products, "old" for others, default "old"
+  /** True when at least one active PromoProduct references this product. Maintained by PromoProduct post-save hook and admin service. */
+  isPromotional?: boolean;
   meta?: {
     createdAt?: Date;
     updatedAt?: Date;

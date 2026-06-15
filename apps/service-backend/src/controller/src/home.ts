@@ -22,6 +22,7 @@ import {
   filterStoresByHomeFilter,
   resolveRewardsTier,
 } from "./helper/homeEnrichment";
+import { promoProductService } from "../../services/src/promoProductService";
 
 const router = express.Router();
 
@@ -60,14 +61,22 @@ async function loadRewardsSummary(req: Request) {
     await applyMonthlyTierBalanceTransfers(req, String(user._id));
     const User = (req as any).models.user;
     const Purchase = (req as any).models.purchase;
-    const u = await User.findById(user._id).select("rewardsCashbackByTier").lean();
+    const u = await User.findById(user._id)
+      .select("rewardsCashbackByTier promoCoins")
+      .lean();
     const r = (u as any)?.rewardsCashbackByTier || {};
     const bronze = Number(r.bronze) || 0;
     const silver = Number(r.silver) || 0;
     const gold = Number(r.gold) || 0;
     const totalCashback = Math.round((bronze + silver + gold) * 100) / 100;
-    const points = computeDisplayPoints(bronze, silver, gold, totalCashback);
+    const basePoints = computeDisplayPoints(bronze, silver, gold, totalCashback);
+    const promoCoins = Number((u as any)?.promoCoins) || 0;
+    // Locked decision: tier is derived from cashback only. Promo coins never
+    // change bronze/silver/gold tier.
     const tier = resolveRewardsTier(bronze, silver, gold);
+    // Locked decision: visible coin badge is additive. promoCoins ride on
+    // top of the cashback-derived base points.
+    const displayPoints = basePoints + promoCoins;
 
     if (Notification) {
       unreadNotifications = await Notification.countDocuments({
@@ -78,10 +87,12 @@ async function loadRewardsSummary(req: Request) {
     }
 
     return {
-      points,
-      coins: points,
+      points: displayPoints,
+      coins: displayPoints,
       tier,
       totalCashback,
+      cashbackTotal: totalCashback,
+      promoCoins,
       unreadNotifications,
       monthKey: utcMonthKey(new Date()),
       monthSpend: await sumCustomerRewardsMonthSpend(Purchase, String(user._id), utcMonthKey(new Date())),
@@ -201,6 +212,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
 
   let stores: any[] = [];
   let topDeals: ReturnType<typeof enrichDealCardForHome>[] = [];
+  let promoTopDeals: any[] = [];
 
   const parsedStoreLimit = Number(storeLimit);
   const shouldFetchStores = Number.isFinite(parsedStoreLimit) && parsedStoreLimit > 0;
@@ -248,12 +260,35 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
     const enrichedDeals = dealsResponse.deals.map((deal) =>
       enrichDealCardForHome(deal, favoriteProductIds)
     );
-    topDeals = enrichedDeals.filter((deal) => dealHasOfferBadge(deal)).slice(0, dealCap);
+
+    // Promotional Products: fetch top promos geo-filtered by the same
+    // (lat, lng, radius). When at least one active promo exists, the Finder
+    // Home Top Deals carousel renders ONLY the promo cards (locked decision).
+    try {
+      promoTopDeals = await promoProductService.listTopDeals(req, {
+        lat,
+        lng,
+        radius: Number(radius) || 100000,
+        limit: dealCap,
+      });
+    } catch (e) {
+      // Never break the home feed because of a promo-engine failure.
+      // eslint-disable-next-line no-console
+      console.error("[home] promoProductService.listTopDeals failed", e);
+      promoTopDeals = [];
+    }
+
+    if (promoTopDeals.length > 0) {
+      topDeals = promoTopDeals as any;
+    } else {
+      topDeals = enrichedDeals.filter((deal) => dealHasOfferBadge(deal)).slice(0, dealCap);
+    }
   } else {
     if (shouldFetchStores) {
       stores = await pickRandomStoresForHome(req, Math.min(Math.max(1, Math.round(parsedStoreLimit)), 4));
     }
     topDeals = [];
+    promoTopDeals = [];
   }
 
   return {
@@ -263,10 +298,15 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
       tier: rewardsSummary.tier,
       totalCashback: rewardsSummary.totalCashback,
       unreadNotifications: rewardsSummary.unreadNotifications,
+      promoCoins: rewardsSummary.promoCoins,
+      cashbackTotal: rewardsSummary.cashbackTotal,
+      monthKey: rewardsSummary.monthKey,
+      monthSpend: rewardsSummary.monthSpend,
     },
     categories,
     banners,
     topDeals,
+    promoTopDeals,
     stores,
     storeFilters: buildStoreFilters(stores),
   };

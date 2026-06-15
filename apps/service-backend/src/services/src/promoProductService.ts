@@ -1,0 +1,306 @@
+import { Connection, Types } from "mongoose";
+import type { Request } from "express";
+import {
+  IPromoProduct,
+  IPromoCondition,
+  IPromoProductClaim,
+  PROMO_STATUSES,
+  type PromoStatus,
+} from "@adipeli/shared-types/src/promoProduct";
+import type { IPromoDealCard } from "@adipeli/shared-types/src/dealsHubPromo";
+
+type PromoModel = {
+  findById(id: any): any;
+  findOne(filter: any): any;
+  find(filter: any): any;
+};
+
+type ClaimModel = {
+  findOne(filter: any): any;
+  find(filter: any): any;
+};
+
+type ProductModel = {
+  findById(id: any): any;
+  find(filter: any): any;
+};
+
+type StoreModel = {
+  find(filter: any): any;
+  findById(id: any): any;
+};
+
+type InventoryModel = {
+  find(filter: any): any;
+};
+
+type StoreProductConfigModel = {
+  findOne(filter: any): any;
+  find(filter: any): any;
+};
+
+function readModels(req: Request) {
+  const models = (req as any).models;
+  if (!models) throw new Error("Models not attached to request — db not ready");
+  return {
+    promoProduct: models.promoProduct as PromoModel,
+    product: models.product as ProductModel,
+    store: models.store as StoreModel,
+    inventory: models.inventory as InventoryModel,
+    storeProductConfig: models.storeProductConfig as StoreProductConfigModel,
+    promoProductClaim: models.promoProductClaim as ClaimModel,
+  };
+}
+
+/** Convert miles to a human-friendly "X mi" string. */
+function formatMiles(meters: number | null | undefined): string | undefined {
+  if (meters == null || !Number.isFinite(meters)) return undefined;
+  const miles = meters / 1609.344;
+  if (miles < 0.1) return `${Math.round(meters)} m`;
+  return `${miles.toFixed(1)} mi`;
+}
+
+function toObjectId(v: string | Types.ObjectId | undefined): Types.ObjectId | undefined {
+  if (!v) return undefined;
+  if (v instanceof Types.ObjectId) return v;
+  if (Types.ObjectId.isValid(String(v))) return new Types.ObjectId(String(v));
+  return undefined;
+}
+
+export interface TopDealsParams {
+  lat?: number;
+  lng?: number;
+  radius?: number;
+  limit?: number;
+}
+
+/**
+ * Geofilter active promos by nearest store and enrich with the user's
+ * per-promo claim progress. Used by both the Finder home and the
+ * Finder TopDealsList page.
+ *
+ * Note: we do not require coordinates. If `lat`/`lng` are missing we
+ * return active promos sorted by `coinReward * maxClaims` desc — still
+ * useful when the app doesn't have GPS.
+ */
+export async function listTopDeals(req: Request, params: TopDealsParams = {}): Promise<IPromoDealCard[]> {
+  const { promoProduct, product, store, inventory, storeProductConfig, promoProductClaim } = readModels(req);
+  const user = (req as any).user;
+  const userId = user?._id ? String(user._id) : undefined;
+  const limit = Math.min(Math.max(Number(params.limit) || 12, 1), 50);
+
+  const promos = await promoProduct.find({ status: "active" }).lean();
+  if (!promos.length) return [];
+
+  // Pull linked products in one shot.
+  const productIds = promos.map((p: any) => p.productId);
+  const products: any[] = await product.find({ _id: { $in: productIds } }).lean();
+  const productById = new Map<string, any>(products.map((p: any) => [String(p._id), p]));
+
+  // Pull user claims in one shot.
+  const userClaimsMap = new Map<string, any>();
+  if (userId) {
+    const claims = await promoProductClaim
+      .find({ userId: new Types.ObjectId(userId), promoProductId: { $in: productIds } })
+      .lean();
+    for (const c of claims) userClaimsMap.set(String(c.promoProductId), c);
+  }
+
+  // Optional geo filter: find stores near (lat, lng) and only keep promos
+  // whose product is in inventory at one of those stores. We deliberately
+  // use a coarse radius (default 100 km) to avoid empty results.
+  let nearestStoreIds: Set<string> | null = null;
+  let storeById: Map<string, any> = new Map();
+  if (typeof params.lat === "number" && typeof params.lng === "number") {
+    const radius = Number(params.radius) || 100_000;
+    const stores: any[] = await store
+      .find({
+        "location.geo": {
+          $near: {
+            $geometry: { type: "Point", coordinates: [params.lng, params.lat] },
+            $maxDistance: radius,
+          },
+        },
+      })
+      .limit(200)
+      .lean();
+    storeById = new Map<string, any>(stores.map((s: any) => [String(s._id), s]));
+    nearestStoreIds = new Set<string>(stores.map((s: any) => String(s._id)));
+  }
+
+  const cards: IPromoDealCard[] = [];
+  for (const promo of promos as any[]) {
+    const prod: any = productById.get(String(promo.productId));
+    if (!prod) continue;
+    // Pick a "best" store. For v1, use the first store that has the product
+    // in inventory and is in the geo radius (if any). This is intentionally
+    // cheap; the existing top-deals pipeline does the heavy lifting.
+    let chosenStore: any = null;
+    if (nearestStoreIds) {
+      const inv: any[] = await inventory
+        .find({ productId: promo.productId, storeId: { $in: [...nearestStoreIds] } })
+        .limit(1)
+        .lean();
+      if (inv[0]) {
+        chosenStore = storeById.get(String((inv[0] as any).storeId)) ?? null;
+      }
+    }
+    // If no geo-restricted store, pick the first store that has the product.
+    if (!chosenStore) {
+      const inv: any[] = await inventory.find({ productId: promo.productId }).limit(1).lean();
+      if (inv[0]) {
+        const st: any = await store.findById((inv[0] as any).storeId).lean();
+        chosenStore = st ?? null;
+      }
+    }
+
+    let originalPrice: number | null = null;
+    let dealPrice: number | null = null;
+    if (chosenStore) {
+      const spc: any = await storeProductConfig
+        .findOne({ productId: promo.productId, storeId: chosenStore._id })
+        .lean();
+      if (spc) {
+        if (typeof spc.price === "number") originalPrice = spc.price;
+        if (typeof spc.dealPrice === "number") dealPrice = spc.dealPrice;
+      }
+    }
+    if (originalPrice == null && typeof prod.price === "number") originalPrice = prod.price;
+
+    const claim = userClaimsMap.get(String(promo._id));
+    const userClaimsUsed = Number(claim?.claimsUsed ?? 0);
+    const currentSpend = Number(claim?.currentSpend ?? 0);
+    const remainingClaims = Math.max(0, Number(promo.maxClaims) - userClaimsUsed);
+    const totalProgressPercent =
+      promo.spendThreshold > 0
+        ? Math.min(100, Math.round((currentSpend / Number(promo.spendThreshold)) * 100))
+        : 0;
+
+    const card: IPromoDealCard = {
+      kind: "promo",
+      isPromo: true,
+      promoProductId: String(promo._id),
+      productId: String(promo.productId),
+      productName: prod.name,
+      productImage: promo.heroImage ?? (Array.isArray(prod.images) && prod.images[0]) ?? prod.image,
+      brand: prod.brand,
+      category: prod.category,
+      storeId: chosenStore ? String(chosenStore._id) : "",
+      storeName: chosenStore?.name ?? "",
+      storeImage: chosenStore?.image ?? chosenStore?.storeImage,
+      storeAddress: chosenStore?.address?.street ?? chosenStore?.address?.full,
+      storeDistanceMeters: chosenStore?._distanceMeters,
+      storeDistanceText: formatMiles(chosenStore?._distanceMeters),
+      originalPrice,
+      dealPrice,
+      savingsPercent: originalPrice && dealPrice && originalPrice > 0
+        ? Math.max(0, Math.round(((originalPrice - dealPrice) / originalPrice) * 100))
+        : null,
+      savingsAmount: originalPrice && dealPrice ? Math.max(0, originalPrice - dealPrice) : null,
+      dealDescription: promo.description ?? `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent.`,
+      productDescription: prod.description,
+      personalizedReason: `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent`,
+      source: "promo",
+      badgeLabel: `Spend $${promo.spendThreshold}`,
+      rewardPoints: Math.max(0, Number(promo.coinReward) * Math.max(0, Number(promo.maxClaims) - userClaimsUsed)),
+      minSpend: Number(promo.spendThreshold),
+      coinReward: Number(promo.coinReward),
+      maxClaims: Number(promo.maxClaims),
+      spendThreshold: Number(promo.spendThreshold),
+      remainingClaims,
+      userClaimsUsed,
+      userSpendCurrentClaim: currentSpend,
+      totalProgressPercent,
+      conditions: (promo.conditions ?? []) as IPromoCondition[],
+      endsAt: promo.endsAt ? new Date(promo.endsAt).toISOString() : undefined,
+      aliasMap: Array.isArray(promo.aliasMap) ? promo.aliasMap : [],
+    };
+    cards.push(card);
+  }
+
+  // Sort by remaining claims desc, then by totalProgressPercent desc.
+  cards.sort((a, b) => {
+    if (b.remainingClaims !== a.remainingClaims) return b.remainingClaims - a.remainingClaims;
+    return b.totalProgressPercent - a.totalProgressPercent;
+  });
+
+  return cards.slice(0, limit);
+}
+
+export async function getPromoById(req: Request, id: string) {
+  const { promoProduct, product, promoProductClaim } = readModels(req);
+  if (!Types.ObjectId.isValid(id)) return null;
+  const promo = await promoProduct.findById(id).lean();
+  if (!promo) return null;
+  const prod = await product.findById((promo as any).productId).lean();
+  const user = (req as any).user;
+  let claim: any = null;
+  if (user?._id) {
+    claim = await promoProductClaim
+      .findOne({ userId: new Types.ObjectId(String(user._id)), promoProductId: promo._id })
+      .lean();
+  }
+  return {
+    promo,
+    product: prod,
+    claim,
+    userClaimsUsed: Number(claim?.claimsUsed ?? 0),
+    userSpendCurrentClaim: Number(claim?.currentSpend ?? 0),
+  };
+}
+
+export async function getPromoByProductId(req: Request, productId: string) {
+  const { promoProduct } = readModels(req);
+  if (!Types.ObjectId.isValid(productId)) return null;
+  const promo = await promoProduct
+    .findOne({ productId: new Types.ObjectId(productId), status: "active" })
+    .lean();
+  return promo ?? null;
+}
+
+export async function getMyProgress(req: Request, promoId: string) {
+  const { promoProductClaim, promoProduct } = readModels(req);
+  const user = (req as any).user;
+  if (!user?._id) return null;
+  if (!Types.ObjectId.isValid(promoId)) return null;
+  const promo = await promoProduct.findById(promoId).lean();
+  if (!promo) return null;
+  const claim = await promoProductClaim
+    .findOne({ userId: new Types.ObjectId(String(user._id)), promoProductId: promo._id })
+    .lean();
+  const conditions = (promo as any).conditions ?? [];
+  const conditionProgress = conditions.map((c: any, idx: number) => {
+    const target = Number(c.target) || 0;
+    const value = idx === 0 ? Number(claim?.currentSpend ?? 0) : 0;
+    return {
+      conditionIndex: idx,
+      kind: c.kind,
+      window: c.window,
+      target,
+      value,
+      percent: target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0,
+      description: c.description,
+    };
+  });
+  return {
+    promoProductId: String(promo._id),
+    claimsUsed: Number(claim?.claimsUsed ?? 0),
+    maxClaims: Number(promo.maxClaims),
+    currentSpend: Number(claim?.currentSpend ?? 0),
+    spendThreshold: Number(promo.spendThreshold),
+    totalProgressPercent:
+      Number(promo.spendThreshold) > 0
+        ? Math.min(100, Math.round((Number(claim?.currentSpend ?? 0) / Number(promo.spendThreshold)) * 100))
+        : 0,
+    cooldownUnlocksAt: claim?.cooldownUnlocksAt,
+    conditions: conditionProgress,
+  };
+}
+
+export const promoProductService = {
+  listTopDeals,
+  getPromoById,
+  getPromoByProductId,
+  getMyProgress,
+  toObjectId,
+};

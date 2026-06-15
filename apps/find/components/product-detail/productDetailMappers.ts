@@ -1,6 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 import type { IProduct } from '@adipeli/shared-types/src/product';
+import type { IPromoProduct } from '@adipeli/shared-types/src/promoProduct';
 import type { IStoreProductConfig } from '@adipeli/shared-types/src/storeProductConfig';
 
 import { resolveProductImageUri } from '@/screens/Dashboard/homeDataMappers';
@@ -110,6 +111,21 @@ export function mapDealRouteToProductDetail(input: {
   product?: IProduct | null;
   storeConfig?: IStoreProductConfig | null;
   deal?: Partial<IDealCard> | null;
+  /**
+   * Active promo for this product, when the Q2 gate found one. We never
+   * require it — the mapper falls back to the legacy `deal` / `route`
+   * values when no promo is present, so the rest of the existing pipeline
+   * keeps working for non-promo products.
+   */
+  promo?: IPromoProduct | null;
+  /**
+   * Cached user progress for the active promo. Drives the progress bar.
+   */
+  promoProgress?: {
+    currentSpend: number;
+    spendThreshold: number;
+    totalProgressPercent: number;
+  } | null;
   route?: {
     productId?: string;
     storeId?: string;
@@ -129,6 +145,8 @@ export function mapDealRouteToProductDetail(input: {
   const storeConfig = input.storeConfig;
   const deal = input.deal;
   const route = input.route ?? {};
+  const promo = input.promo ?? null;
+  const promoProgress = input.promoProgress ?? null;
 
   const productId = String(
     route.productId ?? product?._id ?? product?.productId ?? '',
@@ -220,8 +238,56 @@ export function mapDealRouteToProductDetail(input: {
     'Scan your receipt in FYNGO after purchase to earn rewards.',
   ]);
 
-  const progressTarget = minSpend != null && minSpend > 0 ? minSpend : 100;
-  const progressCurrent = 0;
+  // -------------------- Promotional Products enrichment --------------------
+  // When a promo is attached we override the customer-facing fields so the
+  // screen reads "PROMO — spend $X, earn Y coins" instead of the legacy
+  // "deal price" framing. The legacy fields are still used as a safety net
+  // when a particular promo field is missing.
+  let promoTitle: string | null = null;
+  let promoBadge: string | null = null;
+  let promoPoints: string | null = null;
+  let promoProgressCurrent = 0;
+  let promoProgressTarget = 0;
+  let promoValidUntil: string | null = null;
+  let promoLimit: string | null = null;
+  let promoConditions: string[] | null = null;
+  let promoIncludes: string[] | null = null;
+  let promoExcludes: string[] | null = null;
+  let promoHeroImage: ImageSourcePropType | undefined;
+  if (promo) {
+    promoTitle = promo.title?.trim() || title;
+    const threshold = Number(promo.spendThreshold) || 0;
+    const coinReward = Number(promo.coinReward) || 0;
+    promoBadge = threshold > 0 ? `Spend $${threshold.toFixed(0)}` : '';
+    // Display points = coinReward × maxClaims (cap for sanity).
+    const totalEarnable = Math.max(0, coinReward * Math.max(0, Number(promo.maxClaims) || 0));
+    promoPoints = String(Math.min(totalEarnable, 5_000));
+    promoProgressCurrent = Number(promoProgress?.currentSpend ?? 0);
+    promoProgressTarget = threshold > 0 ? threshold : Math.max(promoProgress?.spendThreshold ?? 0, 100);
+    if (promo.endsAt) {
+      const d = new Date(promo.endsAt);
+      if (!Number.isNaN(d.getTime())) {
+        promoValidUntil = d.toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+      }
+    }
+    if (!promoValidUntil) promoValidUntil = "While promo is active";
+    const remainingClaims = Math.max(0, Number(promo.maxClaims) - 0);
+    promoLimit = `Up to ${Math.max(1, Number(promo.maxClaims) || 1)} claim${Number(promo.maxClaims) === 1 ? "" : "s"}${remainingClaims > 0 ? ` (${remainingClaims} remaining for you)` : ""}`;
+    promoConditions = [
+      ...(promo.conditions ?? []).map((c) => c?.description).filter((d): d is string => !!d),
+      ...(threshold > 0 ? [`Minimum spend $${threshold.toFixed(2)} per claim.`] : []),
+      ...(coinReward > 0 ? [`Earn ${coinReward} coins per qualifying claim.`] : []),
+    ];
+    promoIncludes = (promo.includes ?? []).filter((s): s is string => !!s);
+    promoExcludes = (promo.excludes ?? []).filter((s): s is string => !!s);
+    if (promo.heroImage) promoHeroImage = toRemoteImage(promo.heroImage);
+  }
+
+  const progressTarget =
+    promoProgressTarget > 0
+      ? promoProgressTarget
+      : (minSpend != null && minSpend > 0 ? minSpend : 100);
+  const progressCurrent = promoProgressCurrent;
 
   const limit =
     deal?.couponName?.trim()
@@ -232,23 +298,23 @@ export function mapDealRouteToProductDetail(input: {
 
   return {
     id: productId,
-    title,
-    shortTitle,
+    title: promoTitle ?? title,
+    shortTitle: shortTitleFrom(promoTitle ?? title),
     category: formatCategory(route.category || deal?.category || product?.category),
-    points: formatPoints(pointsNum),
-    discountBadge,
-    spendBadge,
+    points: promoPoints ?? formatPoints(pointsNum),
+    discountBadge: discountBadge,
+    spendBadge: promoBadge ?? spendBadge,
     image: heroImage,
-    heroImage,
+    heroImage: promoHeroImage ?? heroImage,
     favorited: route.favorited ?? deal?.isFavorited ?? false,
     progressCurrent,
     progressTarget,
-    validUntil: 'While supplies last at this store',
-    limit,
+    validUntil: promoValidUntil ?? 'While supplies last at this store',
+    limit: promoLimit ?? limit,
     challengeRedemptions: 5,
     challengeCompleted: 2,
-    includes,
-    excludes: [],
-    conditions,
+    includes: (promoIncludes && promoIncludes.length > 0 ? promoIncludes : includes),
+    excludes: (promoExcludes && promoExcludes.length > 0 ? promoExcludes : []),
+    conditions: (promoConditions && promoConditions.length > 0 ? promoConditions : conditions),
   };
 }

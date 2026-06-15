@@ -444,13 +444,19 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
     const imageDataUrl = fileBufferToDataUrl(file.buffer, file.mimetype);
     const aiResult = await analyzeReceipt(imageDataUrl, todayForAI);
 
+    let promoEarnings: any = null;
     const result = await processReceiptScan(
       models,
       user._id.toString(),
       storeId,
       aiResult,
       undefined,
-      userTimezone
+      userTimezone,
+      // Phase 6 callback: when the promo engine credits new coins it
+      // surfaces the per-promo summary so the Finder can show a toast.
+      (earnings: any) => {
+        promoEarnings = earnings;
+      }
     );
     if (result?.success) {
       await evaluateCustomerTasks(models, user._id.toString());
@@ -480,6 +486,19 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
       ...result,
       status: statusPayload,
       ...(extractedData ? { extractedData } : {}),
+      // Phase 6: surface promo earnings so the Finder can show a
+      // "+N coins" toast. We only attach the field when at least one
+      // promo touched the receipt so the happy path stays quiet.
+      ...(promoEarnings && (promoEarnings.claimsCompleted > 0 || promoEarnings.coinsCredited > 0)
+        ? {
+            promoEarnings: {
+              coinsCredited: promoEarnings.coinsCredited,
+              claimsCompleted: promoEarnings.claimsCompleted,
+              promoProductIds: promoEarnings.promoProductIds,
+              perPromo: promoEarnings.perPromo,
+            },
+          }
+        : {}),
     });
   } catch (error) {
     return sendError(res, error);

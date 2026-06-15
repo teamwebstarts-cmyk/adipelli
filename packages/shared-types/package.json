@@ -121,9 +121,21 @@
       "types": "./dist/dealsHub.d.ts",
       "default": "./dist/dealsHub.js"
     },
+    "./src/dealsHubPromo": {
+      "types": "./dist/dealsHubPromo.d.ts",
+      "default": "./dist/dealsHubPromo.js"
+    },
+    "./src/promoProduct": {
+      "types": "./dist/promoProduct.d.ts",
+      "default": "./dist/promoProduct.js"
+    },
     "./src/home": {
       "types": "./dist/home.d.ts",
       "default": "./dist/home.js"
+    },
+    "./src/coffeeStreakEnrollment": {
+      "types": "./dist/coffeeStreakEnrollment.d.ts",
+      "default": "./dist/coffeeStreakEnrollment.js"
     }
   },
   "scripts": {

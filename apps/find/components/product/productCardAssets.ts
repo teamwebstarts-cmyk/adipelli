@@ -60,4 +60,12 @@ export type ProductCardData = {
   dealPrice?: number | null;
   originalPrice?: number | null;
   dealDescription?: string;
+  /**
+   * Promotional Product flag. When true the card renders a small "PROMO" pill
+   * alongside the discount badge. The Finder Home Top Deals carousel only
+   * shows cards where this is true (the backend pre-filters via home.ts).
+   */
+  isPromo?: boolean;
+  /** ObjectId of the PromoProduct — used by the product detail gate. */
+  promoProductId?: string;
 };

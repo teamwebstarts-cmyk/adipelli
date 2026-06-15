@@ -42,6 +42,8 @@ import { purchaseRewardsService } from "./purchaseRewards";
 import { DealsHubService } from "./dealsHub";
 import { HomeService } from "./home";
 import { PasswordReset } from "./passwordReset";
+import { CoffeeStreakEnrollmentsService } from "./coffeeStreakEnrollments";
+import { PromoProductService } from "./promoProduct";
 
 export * from "./utils";
 export { session } from "./sessionManager";
@@ -68,6 +70,7 @@ const storeProductConfigMountPath = "store-product-configs";
 const dealsHubMountPath = "deals-hub";
 const homeMountPath = "home";
 const passwordResetMountPath = "password-reset";
+const coffeeStreakEnrollmentsMountPath = "coffee-streak-enrollments";
 
 // Export APIs centrally
 
@@ -89,6 +92,10 @@ export const streakService = new StreakService(streakMountPath);
 export const dealsHubService = new DealsHubService(dealsHubMountPath);
 export const homeService = new HomeService(homeMountPath);
 export const passwordResetService = new PasswordReset(passwordResetMountPath);
+export const coffeeStreakEnrollmentsService = new CoffeeStreakEnrollmentsService(
+  coffeeStreakEnrollmentsMountPath
+);
+export const promoProductService = new PromoProductService("promo-products");
 export const cartService = new Cart("cart");
 
 // Referral & Wallet services

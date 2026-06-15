@@ -1,6 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 import type { ICategory } from '@adipeli/shared-types/src/category';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
+import type { IPromoDealCard } from '@adipeli/shared-types/src/dealsHubPromo';
 
 import type { ProductCardData } from '@/components/product';
 import type { StationSuggestion } from '../../services/search';
@@ -166,8 +167,20 @@ function clampDisplayPoints(value: number): number {
   return Math.min(Math.round(value), MAX_DISPLAY_POINTS);
 }
 
-function resolveProductPoints(_deal: IDealCard, _index: number): string {
-  // TODO: replace with real coin value once backend coin logic is implemented
+function resolveProductPoints(deal: IDealCard | IPromoDealCard, _index: number): string {
+  // Promotional Products: total coins still earnable = coinReward × remainingClaims.
+  // Non-promo cards have no coin display yet (will be wired by the rewards
+  // tier system in a later phase).
+  if ((deal as IPromoDealCard).isPromo) {
+    const p = deal as IPromoDealCard;
+    const remaining = Math.max(0, p.maxClaims - p.userClaimsUsed);
+    const total = p.coinReward * remaining;
+    if (!Number.isFinite(total) || total <= 0) return '0';
+    return String(Math.min(total, MAX_DISPLAY_POINTS));
+  }
+  if (typeof deal.rewardPoints === 'number' && Number.isFinite(deal.rewardPoints) && deal.rewardPoints > 0) {
+    return String(clampDisplayPoints(deal.rewardPoints));
+  }
   return '0';
 }
 
@@ -190,6 +203,39 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
     dealPrice: deal.dealPrice ?? undefined,
     originalPrice: deal.originalPrice ?? undefined,
     dealDescription: deal.dealDescription,
+    isPromo: false,
+  };
+}
+
+/**
+ * Map a promo deal card (returned by `/promo-products/top-deals`) to the
+ * product card data shape consumed by `ProductCard`. Sets `isPromo: true`
+ * so the card renders the small PROMO pill, and uses
+ * `coinReward * (maxClaims - userClaimsUsed)` for the coin display.
+ */
+export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number): ProductCardData {
+  const image = toRemoteImageSource(
+    resolveProductImageUri({
+      productImage: promo.productImage ?? null,
+    })
+  );
+  const badge = promo.badgeLabel || `Spend $${promo.spendThreshold}`;
+  const remaining = Math.max(0, promo.maxClaims - promo.userClaimsUsed);
+  const points = Math.min(MAX_DISPLAY_POINTS, Math.max(0, promo.coinReward * remaining));
+  return {
+    id: String(promo.promoProductId ?? promo.productId ?? index),
+    title: toTitleCase(promo.productName || 'Promo'),
+    category: promo.category ? formatCategoryLabel(promo.category) : undefined,
+    points: String(points || 0),
+    badge,
+    image,
+    favorited: !!promo.isFavorited,
+    storeId: String(promo.storeId ?? ''),
+    dealPrice: promo.dealPrice ?? undefined,
+    originalPrice: promo.originalPrice ?? undefined,
+    dealDescription: promo.dealDescription,
+    isPromo: true,
+    promoProductId: String(promo.promoProductId ?? ''),
   };
 }
 

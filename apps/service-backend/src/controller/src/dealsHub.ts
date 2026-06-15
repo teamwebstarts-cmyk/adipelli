@@ -389,6 +389,10 @@ async function getCashbackContext(req: Request): Promise<CashbackContext> {
   return { cashbackRate: 0.008, cashbackTier: "bronze" };
 }
 
+// NOTE: Promotional Products (Top Deals v2) intentionally do NOT flow
+// through resolveNearbyDeals. The Home feed (controller/src/home.ts) is
+// the only consumer of the promo top-deals path. The Deals tab (Store
+// Deals / For You) is unaffected by this change.
 async function resolveNearbyDeals(
   req: Request,
   args: NearbyDealsArgs

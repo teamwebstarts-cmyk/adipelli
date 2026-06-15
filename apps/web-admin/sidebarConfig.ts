@@ -53,6 +53,10 @@ export const sidebarConfig: SidebarItem[] = [
     { title: 'Create Task', to: '/task/create', icon: ClipboardList },
     { title: 'Task List', to: '/task/list', icon: List },
 
+    { title: 'PROMOTION MANAGEMENT', isHeader: true },
+    { title: 'Create Promo', to: '/promo-product/create', icon: PlusCircle },
+    { title: 'Promo List', to: '/promo-product/list', icon: List },
+
     { title: 'USER MANAGEMENT', isHeader: true },
     { title: 'User Management', to: '/user/management', icon: Users },
 

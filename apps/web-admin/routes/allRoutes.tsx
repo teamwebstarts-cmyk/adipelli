@@ -31,6 +31,11 @@ const CreateCoupon = lazy(() => import('../screens/coupon/CreateCoupon.tsx'));
 const CreateTask = lazy(() => import('../screens/task/CreateTask.tsx'));
 const TaskList = lazy(() => import('../screens/task/TaskList.tsx'));
 
+const PromoProductList = lazy(() => import('../screens/promoProduct/PromoProductList.tsx'));
+const CreatePromoProduct = lazy(() => import('../screens/promoProduct/CreatePromoProduct.tsx'));
+const EditPromoProduct = lazy(() => import('../screens/promoProduct/EditPromoProduct.tsx'));
+const PromoProductProgress = lazy(() => import('../screens/promoProduct/PromoProductProgress.tsx'));
+
 const UserManagement = lazy(() => import('../screens/userManagement/UserManagement.tsx'));
 const SpendingInsights = lazy(() => import('../screens/Insights/SpendingInsights.tsx'));
 
@@ -71,6 +76,12 @@ export const privateRoutes: IRoute[] = [
     // Tasks (admin)
     { path: 'task/list', element: <TaskList /> },
     { path: 'task/create', element: <CreateTask /> },
+
+    // Promotional Products (admin)
+    { path: 'promo-product/list', element: <PromoProductList /> },
+    { path: 'promo-product/create', element: <CreatePromoProduct /> },
+    { path: 'promo-product/edit/:id', element: <EditPromoProduct /> },
+    { path: 'promo-product/:id/progress', element: <PromoProductProgress /> },
 
     // User Management
     { path: 'user/management', element: <UserManagement /> },

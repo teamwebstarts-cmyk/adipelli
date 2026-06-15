@@ -32,6 +32,9 @@ import { taskProgress } from "./taskProgress";
 import { referral } from "./referral";
 import { wallet, walletTransaction, withdrawal } from "./wallet";
 import { smartBasket } from "./smartBasket";
+import { promoProduct } from "./promoProduct";
+import { promoProductProgress } from "./promoProductProgress";
+import { promoProductClaim } from "./promoProductClaim";
 
 export class Models {
   readonly organization;
@@ -69,6 +72,9 @@ export class Models {
   readonly walletTransaction;
   readonly withdrawal;
   readonly smartBasket;
+  readonly promoProduct;
+  readonly promoProductProgress;
+  readonly promoProductClaim;
 
   constructor(readonly connection: Connection) {
     this.organization = organization(this.connection);
@@ -106,6 +112,9 @@ export class Models {
     this.walletTransaction = walletTransaction(this.connection);
     this.withdrawal = withdrawal(this.connection);
     this.smartBasket = smartBasket(this.connection);
+    this.promoProduct = promoProduct(this.connection);
+    this.promoProductProgress = promoProductProgress(this.connection);
+    this.promoProductClaim = promoProductClaim(this.connection);
   }
 }
 

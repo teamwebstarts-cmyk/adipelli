@@ -6,7 +6,6 @@
 // while a few extra fields (coin math, progress, conditions) ride along.
 
 import type { IDealCard } from "./dealsHub";
-import type { IPromoCondition } from "./promoProduct";
 
 export type IPromoDealCard<_Id = string> = IDealCard<_Id> & {
   kind: "promo";
@@ -21,7 +20,13 @@ export type IPromoDealCard<_Id = string> = IDealCard<_Id> & {
   userSpendCurrentClaim: number;
   /** 0..100 toward the user's next claim. */
   totalProgressPercent: number;
-  conditions: IPromoCondition[];
+  /**
+   * Legacy field. The match engine no longer needs structured
+   * conditions — notes are free-text on the admin form. Kept on the
+   * wire shape for back-compat with the home/feed consumer.
+   * @deprecated
+   */
+  conditions: any[];
   endsAt?: string;
   aliasMap: string[];
 };

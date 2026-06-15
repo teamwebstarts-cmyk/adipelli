@@ -36,6 +36,7 @@ import ScanErrorScreen from "./screens/Scan/ScanError";
 import ProductAvailabilityScreen from "./screens/ProductAvailability";
 import CoffeeStreakScreen from "./screens/CoffeeStreak";
 import ScanReceiptScreen from "./screens/CoffeeStreak/ScanReceipt";
+import CoffeeStreakEnrollmentsScreen from "./screens/CoffeeStreakEnrollments";
 import SmartBasketScreen from "./screens/DealsHub/SmartBasket/SmartBasketScreen";
 import SmartBasketCartScreen from "./screens/DealsHub/SmartBasket/SmartBasketCartScreen";
 import CoffeeStreakDevPanel from "./screens/CoffeeStreak/CoffeeStreakDevPanel";
@@ -339,6 +340,10 @@ export default function App() {
             <Stack.Screen name="ratings-reviews" component={RatingsReviewsScreen} />
             <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} />
             <Stack.Screen name="coffee-streak-dev" component={CoffeeStreakDevPanel} />
+            <Stack.Screen
+              name="CoffeeStreak"
+              component={CoffeeStreakEnrollmentsScreen}
+            />
             <Stack.Screen name="ProductDetails" component={TopDealsDetailScreen} />
             <Stack.Screen name="product-details" component={TopDealsDetailScreen} />
             <Stack.Screen name="favorites" component={FavoritesScreen} />

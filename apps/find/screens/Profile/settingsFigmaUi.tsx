@@ -29,6 +29,7 @@ const MENU_ICON_MAP = {
   rate: SETTINGS_ICONS.rateUs,
   delete: SETTINGS_ICONS.deleteAccount,
   logout: SETTINGS_ICONS.logOut,
+  coffeeStreak: SETTINGS_ICONS.coffeeStreakFlame,
 } as const satisfies Record<string, React.ComponentType<{ width?: number; height?: number }>>;
 
 

@@ -1,0 +1,190 @@
+.container {
+    position: relative;
+    width: 100%;
+    font-family: var(--font-sans);
+}
+
+.label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+.trigger {
+    background: #fff;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    transition: all 0.2s ease;
+    user-select: none;
+    min-height: 25px;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    font-size: 13px;
+}
+
+.trigger:hover {
+    border-color: #CBD5E1;
+}
+
+.trigger.open {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.value {
+    font-size: 14px;
+    color: #111827;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.placeholder {
+    color: #9ca3af;
+}
+
+.icons {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #9ca3af;
+}
+
+.clear {
+    cursor: pointer;
+    padding: 2px;
+    border-radius: 4px;
+}
+
+.clear:hover {
+    background: #f3f4f6;
+    color: #ef4444;
+}
+
+.chevron {
+    transition: transform 0.2s;
+}
+
+.open .chevron {
+    transform: rotate(180deg);
+}
+
+.dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    margin-top: 4px;
+    background: #fff;
+    border: none;
+    border-radius: 8px;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    z-index: 50;
+    overflow: hidden;
+    animation: slideDown 0.15s ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.searchContainer {
+    padding: 8px;
+    border-bottom: 1px solid #f3f4f6;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.searchIcon {
+    color: #9ca3af;
+    flex: 0 0 auto;
+}
+
+.spin {
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.searchInput {
+    width: 100%;
+    border: none;
+    outline: none;
+    font-size: 13px;
+    color: #111827;
+}
+
+.searchInput::placeholder {
+    color: #9ca3af;
+}
+
+.optionsList {
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.option {
+    padding: 6px 10px;
+    font-size: 13px;
+    color: #374151;
+    cursor: pointer;
+    transition: background 0.1s;
+    border-radius: 4px;
+}
+
+.option:hover,
+.option.highlighted {
+    background: #f9fafb;
+}
+
+.option.selected {
+    background: #eff6ff;
+    color: var(--primary);
+    font-weight: 500;
+}
+
+.noOptions {
+    padding: 12px;
+    text-align: center;
+    font-size: 13px;
+    color: #9ca3af;
+}
+
+.loadMoreHint {
+    padding: 8px 10px;
+    text-align: center;
+    font-size: 12px;
+    color: #9ca3af;
+    font-style: italic;
+}
+
+.error {
+    font-size: 12px;
+    color: #ef4444;
+    margin-top: 4px;
+}
+
+.hint {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 4px;
+    line-height: 1.4;
+}

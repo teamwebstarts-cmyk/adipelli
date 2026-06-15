@@ -4,7 +4,7 @@ import type {
   PromoStatus,
 } from "@adipeli/shared-types/src/promoProduct";
 
-export type UserRowStatus = "active" | "maxed_out" | "cooldown" | "not_started";
+export type UserRowStatus = "active" | "maxed_out" | "not_started";
 
 export type ProgressTrendPoint = {
     date: string;
@@ -19,7 +19,6 @@ export type ProgressKPIs = {
     totalSpendRecorded: number;
     averageClaimsPerUser: number;
     averageSpendPerUser: number;
-    cooldownActiveUsers: number;
 };
 
 export type AdminProgress = {
@@ -29,7 +28,6 @@ export type AdminProgress = {
     coinReward: number;
     maxClaims: number;
     spendThreshold: number;
-    currency: string;
     startsAt?: string;
     endsAt?: string;
     kpis: ProgressKPIs;

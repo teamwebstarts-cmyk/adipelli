@@ -1,0 +1,133 @@
+.wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #374151;
+    margin-bottom: 6px;
+}
+
+.inputRow {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.inputRow input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    color: #111827;
+    transition: border-color 0.2s;
+    background: #ffffff;
+    box-sizing: border-box;
+}
+
+.inputRow input:focus {
+    outline: none;
+    border-color: #4f46e5;
+    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+}
+
+.list {
+    list-style: decimal;
+    list-style-position: inside;
+    padding: 12px 14px 12px 32px;
+    margin: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #ffffff;
+    max-height: 240px;
+    overflow-y: auto;
+    color: #1f2937;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.list::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.list::-webkit-scrollbar-thumb {
+    background-color: rgba(79, 70, 229, 0.25);
+    border-radius: 999px;
+}
+
+.list::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(79, 70, 229, 0.45);
+}
+
+.listItem {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    min-width: 0;
+}
+
+.listItemText {
+    flex: 1;
+    min-width: 0;
+    word-break: break-word;
+    color: #1f2937;
+}
+
+.listItemRemove {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    background: #f3f4f6;
+    color: #9ca3af;
+    cursor: pointer;
+    border: none;
+    padding: 0;
+    transition: color 0.2s, background 0.2s;
+}
+
+.listItemRemove:hover {
+    color: #ef4444;
+    background: #fee2e2;
+}
+
+.empty {
+    color: #94a3b8;
+    font-style: italic;
+    font-size: 12px;
+    padding: 8px 12px;
+    background: #f9fafb;
+    border-radius: 6px;
+    border: 1px dashed #e5e7eb;
+    margin: 0;
+    list-style: none;
+}
+
+.hint {
+    margin-top: 2px;
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.4;
+}
+
+.errorText {
+    color: #dc2626;
+    font-size: 12px;
+    margin: 0;
+    line-height: 1.4;
+}

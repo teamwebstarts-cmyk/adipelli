@@ -12,6 +12,7 @@ export {
 export { ProfileScreenSkeleton } from './ProfileScreenSkeleton';
 export { RewardsScreenSkeleton } from './RewardsScreenSkeleton';
 export { CoffeeStreakSkeleton } from './CoffeeStreakSkeleton';
+export { CoffeeStreakEnrollmentsSkeleton } from './CoffeeStreakEnrollmentsSkeleton';
 export {
   StoreDealsTabSkeleton,
   ForYouTabSkeleton,

@@ -2,11 +2,20 @@ import { Connection, Model, Schema, Types } from "mongoose";
 import {
   IPromoProductProgress,
   PROMO_PROGRESS_STATUSES,
-  PROMO_COOLDOWNS,
 } from "@adipeli/shared-types/src/promoProduct";
 
 type _Doc = IPromoProductProgress<Types.ObjectId>;
 
+/**
+ * v2 simplification: the per-condition / per-window breakdown has been
+ * collapsed into a single "amount spent on the latest qualifying receipt"
+ * row. The unique key is now `(userId, promoProductId, purchaseId)` —
+ * the receipt id naturally dedupes re-scans.
+ *
+ * The `window` / `windowKey` fields are kept on the type for back-compat
+ * with any existing documents in MongoDB; the field is no longer used by
+ * the match engine. New rows are written with `window: "lifetime"`.
+ */
 const PromoProductProgressSchema = new Schema<_Doc>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
@@ -17,12 +26,11 @@ const PromoProductProgressSchema = new Schema<_Doc>(
       required: true,
       index: true,
     },
-    conditionIndex: { type: Number, required: true },
-    window: {
-      type: String,
-      enum: PROMO_COOLDOWNS.filter((c) => c !== "none"),
-      required: true,
-    },
+    /** v2: always 0 — kept for back-compat. */
+    conditionIndex: { type: Number, default: 0 },
+    /** v2: always "lifetime" — kept for back-compat with v1 docs. */
+    window: { type: String, default: "lifetime" },
+    /** v2: per-receipt id, e.g. "lifetime:<purchaseId>". */
     windowKey: { type: String, required: true },
     progressValue: { type: Number, default: 0 },
     progressTarget: { type: Number, default: 0 },

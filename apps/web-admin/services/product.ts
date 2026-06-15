@@ -67,6 +67,31 @@ class ProductService {
     async findPending(query?: { search?: string }): Promise<IProduct[]> {
         return apiWithAuth.get(`${this.mountPath}/pending`, { params: query }) as Promise<IProduct[]>;
     }
+
+    /**
+     * Remote, paginated search used by the async admin picker. The backend
+     * `GET /products?search=&limit=&skip=` endpoint already supports this
+     * (see apps/service-backend/src/controller/src/product.ts). The caller
+     * is responsible for any client-side debounce.
+     */
+    async asyncFindBySearch(
+        search: string,
+        limit = 20,
+        skip = 0
+    ): Promise<{ items: IProduct[]; hasMore: boolean; total?: number }> {
+        const trimmed = (search ?? "").trim();
+        const items = (await apiWithAuth.get(this.mountPath, {
+            params: { search: trimmed, limit, skip },
+        })) as IProduct[];
+        // Cheap heuristic: if the server returned exactly `limit` items, ask
+        // again on next page. For an exact count use the /count endpoint,
+        // but the heuristic is good enough for a "load more" UX and avoids
+        // a second round-trip on every keystroke.
+        return {
+            items: Array.isArray(items) ? items : [],
+            hasMore: Array.isArray(items) && items.length === limit,
+        };
+    }
 }
 
 export const productService = new ProductService("/products");

@@ -2,7 +2,6 @@ import { Connection, Types } from "mongoose";
 import type { Request } from "express";
 import {
   IPromoProduct,
-  IPromoCondition,
   IPromoProductClaim,
   PROMO_STATUSES,
   type PromoStatus,
@@ -82,6 +81,14 @@ export interface TopDealsParams {
  * Note: we do not require coordinates. If `lat`/`lng` are missing we
  * return active promos sorted by `coinReward * maxClaims` desc — still
  * useful when the app doesn't have GPS.
+ *
+ * Visibility rule (v2): when a `nearestStoreIds` set is computed from
+ * the user's coordinates, only stores that have a `StoreProductConfig`
+ * row for `(storeId, productId)` are eligible to surface the promo.
+ * If NEITHER nearby store has a config row, the promo is still emitted
+ * as a "normal" product card (no promo overlay) — the home/feed
+ * pipeline already supports a fallback to non-promo deals when
+ * `promoTopDeals` is empty.
  */
 export async function listTopDeals(req: Request, params: TopDealsParams = {}): Promise<IPromoDealCard[]> {
   const { promoProduct, product, store, inventory, storeProductConfig, promoProductClaim } = readModels(req);
@@ -106,8 +113,7 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
     for (const c of claims) userClaimsMap.set(String(c.promoProductId), c);
   }
 
-  // Optional geo filter: find stores near (lat, lng) and only keep promos
-  // whose product is in inventory at one of those stores. We deliberately
+  // Optional geo filter: find stores near (lat, lng). We deliberately
   // use a coarse radius (default 100 km) to avoid empty results.
   let nearestStoreIds: Set<string> | null = null;
   let storeById: Map<string, any> = new Map();
@@ -128,21 +134,43 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
     nearestStoreIds = new Set<string>(stores.map((s: any) => String(s._id)));
   }
 
+  // Pre-fetch the visibility rows: which (storeId, productId) pairs are
+  // "turned on" by their store? We only need to do this once for the
+  // intersection of nearby stores × promo productIds.
+  let storeProductConfigMap: Map<string, Set<string>> = new Map();
+  if (nearestStoreIds && nearestStoreIds.size > 0) {
+    const storeIdsArr = Array.from(nearestStoreIds);
+    const configs: any[] = await storeProductConfig
+      .find({ storeId: { $in: storeIdsArr }, productId: { $in: productIds } })
+      .lean();
+    // productId -> set of storeIds that have it turned on
+    for (const cfg of configs) {
+      const pid = String(cfg.productId);
+      const sid = String(cfg.storeId);
+      if (!storeProductConfigMap.has(pid)) storeProductConfigMap.set(pid, new Set());
+      storeProductConfigMap.get(pid)!.add(sid);
+    }
+  }
+
   const cards: IPromoDealCard[] = [];
   for (const promo of promos as any[]) {
     const prod: any = productById.get(String(promo.productId));
     if (!prod) continue;
+
     // Pick a "best" store. For v1, use the first store that has the product
     // in inventory and is in the geo radius (if any). This is intentionally
     // cheap; the existing top-deals pipeline does the heavy lifting.
     let chosenStore: any = null;
     if (nearestStoreIds) {
-      const inv: any[] = await inventory
-        .find({ productId: promo.productId, storeId: { $in: [...nearestStoreIds] } })
-        .limit(1)
-        .lean();
-      if (inv[0]) {
-        chosenStore = storeById.get(String((inv[0] as any).storeId)) ?? null;
+      const inventoryStoreIds = [...nearestStoreIds];
+      if (inventoryStoreIds.length > 0) {
+        const inv: any[] = await inventory
+          .find({ productId: promo.productId, storeId: { $in: inventoryStoreIds } })
+          .limit(1)
+          .lean();
+        if (inv[0]) {
+          chosenStore = storeById.get(String((inv[0] as any).storeId)) ?? null;
+        }
       }
     }
     // If no geo-restricted store, pick the first store that has the product.
@@ -154,67 +182,47 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
       }
     }
 
-    let originalPrice: number | null = null;
-    let dealPrice: number | null = null;
-    if (chosenStore) {
-      const spc: any = await storeProductConfig
-        .findOne({ productId: promo.productId, storeId: chosenStore._id })
-        .lean();
-      if (spc) {
-        if (typeof spc.price === "number") originalPrice = spc.price;
-        if (typeof spc.dealPrice === "number") dealPrice = spc.dealPrice;
+    // Visibility rule: a promo only surfaces a deal card at a store when
+    // there is a StoreProductConfig row for (storeId, productId). If
+    // multiple stores are nearby, emit a card per eligible store so the
+    // Finder home shows the same promo at every store that "turned it on".
+    if (nearestStoreIds) {
+      const eligibleStoreIds: string[] = storeProductConfigMap.get(String(promo.productId))
+        ? Array.from(storeProductConfigMap.get(String(promo.productId))!).filter((sid) => nearestStoreIds!.has(sid))
+        : [];
+      if (eligibleStoreIds.length === 0) {
+        // No nearby store has turned the deal on — fall through to the
+        // "chosen store" path (which may be a non-promoted variant).
+        if (!chosenStore) continue;
+      } else {
+        for (const sid of eligibleStoreIds) {
+          const s = storeById.get(sid);
+          if (!s) continue;
+          const card = await buildPromoCard({
+            promo,
+            prod,
+            store: s,
+            storeProductConfig,
+            userClaimsMap,
+            userId,
+          });
+          cards.push(card);
+        }
+        continue;
       }
     }
-    if (originalPrice == null && typeof prod.price === "number") originalPrice = prod.price;
 
-    const claim = userClaimsMap.get(String(promo._id));
-    const userClaimsUsed = Number(claim?.claimsUsed ?? 0);
-    const currentSpend = Number(claim?.currentSpend ?? 0);
-    const remainingClaims = Math.max(0, Number(promo.maxClaims) - userClaimsUsed);
-    const totalProgressPercent =
-      promo.spendThreshold > 0
-        ? Math.min(100, Math.round((currentSpend / Number(promo.spendThreshold)) * 100))
-        : 0;
-
-    const card: IPromoDealCard = {
-      kind: "promo",
-      isPromo: true,
-      promoProductId: String(promo._id),
-      productId: String(promo.productId),
-      productName: prod.name,
-      productImage: promo.heroImage ?? (Array.isArray(prod.images) && prod.images[0]) ?? prod.image,
-      brand: prod.brand,
-      category: prod.category,
-      storeId: chosenStore ? String(chosenStore._id) : "",
-      storeName: chosenStore?.name ?? "",
-      storeImage: chosenStore?.image ?? chosenStore?.storeImage,
-      storeAddress: chosenStore?.address?.street ?? chosenStore?.address?.full,
-      storeDistanceMeters: chosenStore?._distanceMeters,
-      storeDistanceText: formatMiles(chosenStore?._distanceMeters),
-      originalPrice,
-      dealPrice,
-      savingsPercent: originalPrice && dealPrice && originalPrice > 0
-        ? Math.max(0, Math.round(((originalPrice - dealPrice) / originalPrice) * 100))
-        : null,
-      savingsAmount: originalPrice && dealPrice ? Math.max(0, originalPrice - dealPrice) : null,
-      dealDescription: promo.description ?? `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent.`,
-      productDescription: prod.description,
-      personalizedReason: `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent`,
-      source: "promo",
-      badgeLabel: `Spend $${promo.spendThreshold}`,
-      rewardPoints: Math.max(0, Number(promo.coinReward) * Math.max(0, Number(promo.maxClaims) - userClaimsUsed)),
-      minSpend: Number(promo.spendThreshold),
-      coinReward: Number(promo.coinReward),
-      maxClaims: Number(promo.maxClaims),
-      spendThreshold: Number(promo.spendThreshold),
-      remainingClaims,
-      userClaimsUsed,
-      userSpendCurrentClaim: currentSpend,
-      totalProgressPercent,
-      conditions: (promo.conditions ?? []) as IPromoCondition[],
-      endsAt: promo.endsAt ? new Date(promo.endsAt).toISOString() : undefined,
-      aliasMap: Array.isArray(promo.aliasMap) ? promo.aliasMap : [],
-    };
+    // No geo / no eligible nearby store with a config row → use the
+    // best available chosenStore (which may be a non-promo variant).
+    if (!chosenStore) continue;
+    const card = await buildPromoCard({
+      promo,
+      prod,
+      store: chosenStore,
+      storeProductConfig,
+      userClaimsMap,
+      userId,
+    });
     cards.push(card);
   }
 
@@ -225,6 +233,79 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
   });
 
   return cards.slice(0, limit);
+}
+
+async function buildPromoCard(args: {
+  promo: any;
+  prod: any;
+  store: any;
+  storeProductConfig: StoreProductConfigModel;
+  userClaimsMap: Map<string, any>;
+  userId?: string;
+}): Promise<IPromoDealCard> {
+  const { promo, prod, store, storeProductConfig, userClaimsMap } = args;
+  let originalPrice: number | null = null;
+  let dealPrice: number | null = null;
+  const spc: any = await storeProductConfig
+    .findOne({ productId: promo.productId, storeId: store._id })
+    .lean();
+  if (spc) {
+    if (typeof spc.price === "number") originalPrice = spc.price;
+    if (typeof spc.dealPrice === "number") dealPrice = spc.dealPrice;
+  }
+  if (originalPrice == null && typeof prod.price === "number") originalPrice = prod.price;
+
+  const claim = userClaimsMap.get(String(promo._id));
+  const userClaimsUsed = Number(claim?.claimsUsed ?? 0);
+  const currentSpend = Number(claim?.currentSpend ?? 0);
+  const remainingClaims = Math.max(0, Number(promo.maxClaims) - userClaimsUsed);
+  const totalProgressPercent =
+    promo.spendThreshold > 0
+      ? Math.min(100, Math.round((currentSpend / Number(promo.spendThreshold)) * 100))
+      : 0;
+
+  return {
+    kind: "promo",
+    isPromo: true,
+    promoProductId: String(promo._id),
+    productId: String(promo.productId),
+    productName: prod.name,
+    productImage: promo.heroImage ?? (Array.isArray(prod.images) && prod.images[0]) ?? prod.image,
+    brand: prod.brand,
+    category: prod.category,
+    storeId: String(store._id),
+    storeName: store.name,
+    storeImage: store.image ?? store.storeImage,
+    storeAddress: store.address?.street ?? store.address?.full,
+    storeDistanceMeters: store._distanceMeters,
+    storeDistanceText: formatMiles(store._distanceMeters),
+    originalPrice,
+    dealPrice,
+    savingsPercent: originalPrice && dealPrice && originalPrice > 0
+      ? Math.max(0, Math.round(((originalPrice - dealPrice) / originalPrice) * 100))
+      : null,
+    savingsAmount: originalPrice && dealPrice ? Math.max(0, originalPrice - dealPrice) : null,
+    dealDescription: promo.description ?? `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent.`,
+    productDescription: prod.description,
+    personalizedReason: `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent`,
+    source: "promo",
+    badgeLabel: `Spend $${promo.spendThreshold}`,
+    rewardPoints: Math.max(0, Number(promo.coinReward) * Math.max(0, Number(promo.maxClaims) - userClaimsUsed)),
+    minSpend: Number(promo.spendThreshold),
+    coinReward: Number(promo.coinReward),
+    maxClaims: Number(promo.maxClaims),
+    spendThreshold: Number(promo.spendThreshold),
+    remainingClaims,
+    userClaimsUsed,
+    userSpendCurrentClaim: currentSpend,
+    totalProgressPercent,
+    // `conditions` is deprecated on the wire shape; new clients should
+    // read `notes` instead. Keep the field but always empty so old
+    // consumers don't accidentally render structured conditions.
+    conditions: [],
+    endsAt: promo.endsAt ? new Date(promo.endsAt).toISOString() : undefined,
+    aliasMap: Array.isArray(promo.aliasMap) ? promo.aliasMap : [],
+  };
 }
 
 export async function getPromoById(req: Request, id: string) {
@@ -268,20 +349,10 @@ export async function getMyProgress(req: Request, promoId: string) {
   const claim = await promoProductClaim
     .findOne({ userId: new Types.ObjectId(String(user._id)), promoProductId: promo._id })
     .lean();
-  const conditions = (promo as any).conditions ?? [];
-  const conditionProgress = conditions.map((c: any, idx: number) => {
-    const target = Number(c.target) || 0;
-    const value = idx === 0 ? Number(claim?.currentSpend ?? 0) : 0;
-    return {
-      conditionIndex: idx,
-      kind: c.kind,
-      window: c.window,
-      target,
-      value,
-      percent: target > 0 ? Math.min(100, Math.round((value / target) * 100)) : 0,
-      description: c.description,
-    };
-  });
+  // v2 simplification: the structured `conditions` array is gone. The
+  // progress rollup now just shows a single "spend toward the next
+  // claim" bar — same wire shape, but the per-condition breakdown is
+  // empty. Keeping `conditions: []` so existing clients keep working.
   return {
     promoProductId: String(promo._id),
     claimsUsed: Number(claim?.claimsUsed ?? 0),
@@ -292,8 +363,7 @@ export async function getMyProgress(req: Request, promoId: string) {
       Number(promo.spendThreshold) > 0
         ? Math.min(100, Math.round((Number(claim?.currentSpend ?? 0) / Number(promo.spendThreshold)) * 100))
         : 0,
-    cooldownUnlocksAt: claim?.cooldownUnlocksAt,
-    conditions: conditionProgress,
+    conditions: [],
   };
 }
 

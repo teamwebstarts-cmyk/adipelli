@@ -81,7 +81,6 @@ const PromoProductList: React.FC = () => {
     { header: 'Coins', cell: (row) => <span>{row.coinReward}</span> },
     { header: 'Max claims', cell: (row) => <span>{row.maxClaims}</span> },
     { header: 'Spend $', cell: (row) => <span>{row.spendThreshold}</span> },
-    { header: 'Window', cell: (row) => <span>{row.cooldownWindow}</span> },
     {
       header: 'Active period',
       cell: (row) => (
@@ -199,8 +198,6 @@ const PromoProductList: React.FC = () => {
             <div><strong>Coins / claim</strong> — {detail.coinReward}</div>
             <div><strong>Max claims</strong> — {detail.maxClaims}</div>
             <div><strong>Spend threshold</strong> — ${detail.spendThreshold}</div>
-            <div><strong>Cooldown</strong> — {detail.cooldownWindow}</div>
-            <div><strong>Conditions</strong> — {detail.conditions?.length ?? 0}</div>
             <div>
               <strong>Active period</strong> — {formatDate(detail.startsAt)} → {formatDate(detail.endsAt)}
             </div>

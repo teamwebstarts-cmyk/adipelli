@@ -17,7 +17,6 @@ const PromoProductClaimSchema = new Schema<_Doc>(
     currentSpend: { type: Number, default: 0 },
     lastEarnedAt: { type: Date },
     lastClaimedAt: { type: Date },
-    cooldownUnlocksAt: { type: Date },
     coinBalanceAfterLastClaim: { type: Number, default: 0 },
   },
   { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } }

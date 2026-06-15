@@ -25,7 +25,6 @@ const STATUS_OPTIONS: { value: UserRowStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All statuses' },
   { value: 'active', label: 'Active' },
   { value: 'maxed_out', label: 'Maxed out' },
-  { value: 'cooldown', label: 'In cooldown' },
   { value: 'not_started', label: 'Not started' },
 ];
 
@@ -38,14 +37,12 @@ const SORT_OPTIONS: { value: SortField; label: string }[] = [
 const STATUS_BADGE_VARIANT: Record<UserRowStatus, 'success' | 'warning' | 'danger' | 'info' | 'neutral'> = {
   active: 'success',
   maxed_out: 'warning',
-  cooldown: 'info',
   not_started: 'neutral',
 };
 
 const STATUS_BADGE_LABEL: Record<UserRowStatus, string> = {
   active: 'Active',
   maxed_out: 'Maxed out',
-  cooldown: 'Cooldown',
   not_started: 'Not started',
 };
 
@@ -397,8 +394,7 @@ const PromoProductProgress: React.FC = () => {
         <span className={styles.metaText}>
           Coin reward: <strong>{formatNumber(progress.coinReward)}</strong> · Max claims:{' '}
           <strong>{formatNumber(progress.maxClaims)}</strong> · Spend threshold:{' '}
-          <strong>{formatUsd(progress.spendThreshold)}</strong> · Currency:{' '}
-          <strong>{progress.currency}</strong>
+          <strong>{formatUsd(progress.spendThreshold)}</strong>
         </span>
         <span className={styles.metaText}>
           Active: {formatDate(progress.startsAt)} → {formatDate(progress.endsAt)}
@@ -428,7 +424,6 @@ const PromoProductProgress: React.FC = () => {
           icon={<TrendingUp size={20} />}
           value={progress.kpis.averageClaimsPerUser.toFixed(2)}
           label="Avg claims / user"
-          hint={`${progress.kpis.cooldownActiveUsers} user${progress.kpis.cooldownActiveUsers === 1 ? '' : 's'} currently in cooldown`}
         />
         <KPI
           icon={<BarChart3 size={20} />}

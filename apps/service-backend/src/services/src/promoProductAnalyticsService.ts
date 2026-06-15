@@ -26,7 +26,7 @@ function readAnalyticsModels(req: Request) {
   };
 }
 
-export type UserStatus = "active" | "maxed_out" | "cooldown" | "not_started";
+export type UserStatus = "active" | "maxed_out" | "not_started";
 
 export type ProgressTrendPoint = {
   date: string;
@@ -41,7 +41,6 @@ export type ProgressKPIs = {
   totalSpendRecorded: number;
   averageClaimsPerUser: number;
   averageSpendPerUser: number;
-  cooldownActiveUsers: number;
 };
 
 export type AdminProgressResponse = {
@@ -51,7 +50,6 @@ export type AdminProgressResponse = {
   coinReward: number;
   maxClaims: number;
   spendThreshold: number;
-  currency: string;
   startsAt?: string;
   endsAt?: string;
   kpis: ProgressKPIs;
@@ -108,15 +106,10 @@ function toIso(v: any): string | undefined {
 function pickUserStatus(args: {
   claimsUsed: number;
   maxClaims: number;
-  cooldownUnlocksAt?: Date | string;
   hasAnyRow: boolean;
   now?: Date;
 }): UserStatus {
   if (args.claimsUsed >= args.maxClaims && args.maxClaims > 0) return "maxed_out";
-  const now = args.now ?? new Date();
-  if (args.cooldownUnlocksAt && new Date(args.cooldownUnlocksAt).getTime() > now.getTime()) {
-    return "cooldown";
-  }
   if (!args.hasAnyRow) return "not_started";
   return "active";
 }
@@ -163,10 +156,6 @@ export async function getAdminProgress(
     0
   );
   const now = new Date();
-  const cooldownActiveUsers = claims.filter((c) => {
-    if (!c.cooldownUnlocksAt) return false;
-    return new Date(c.cooldownUnlocksAt).getTime() > now.getTime();
-  }).length;
   const averageClaimsPerUser =
     totalClaims > 0
       ? claims.reduce((s, c) => s + Math.max(0, Number(c.claimsUsed ?? 0)), 0) / totalClaims
@@ -201,7 +190,6 @@ export async function getAdminProgress(
     coinReward: Number(promo.coinReward ?? 0),
     maxClaims: Number(promo.maxClaims ?? 0),
     spendThreshold: Number(promo.spendThreshold ?? 0),
-    currency: promo.currency ?? "USD",
     startsAt: toIso(promo.startsAt),
     endsAt: toIso(promo.endsAt),
     kpis: {
@@ -210,7 +198,6 @@ export async function getAdminProgress(
       totalSpendRecorded: Math.round(approxTotalSpendProducingClaims * 100) / 100,
       averageClaimsPerUser: Math.round(averageClaimsPerUser * 100) / 100,
       averageSpendPerUser: Math.round(averageSpendPerUser * 100) / 100,
-      cooldownActiveUsers,
     },
     trend,
   };
@@ -264,7 +251,6 @@ export async function getAdminUserProgress(
     const rowStatus = pickUserStatus({
       claimsUsed: used,
       maxClaims: Number(promo.maxClaims ?? 0),
-      cooldownUnlocksAt: c.cooldownUnlocksAt,
       hasAnyRow: true,
       now,
     });

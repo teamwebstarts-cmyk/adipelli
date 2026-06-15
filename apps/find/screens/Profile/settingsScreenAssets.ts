@@ -9,6 +9,7 @@ import IconInviteEarn from '../../assets/icons/settingicons/Group 1171277935.svg
 import ChevronProfile from '../../assets/icons/settingicons/Path 3391.svg';
 import ChevronRow from '../../assets/icons/settingicons/Group.svg';
 import IconVerified from '../../assets/icons/settingicons/Vector-1.svg';
+import IconCoffeeStreakFlame from '../../assets/icons/coffee-streak/icon-flame.svg';
 
 export const SETTINGS_IMAGES = {
   profileAvatar: require('../../assets/images/settings/profile-avatar.png'),
@@ -26,6 +27,7 @@ export const SETTINGS_ICONS = {
   chevronProfile: ChevronProfile,
   chevronRow: ChevronRow,
   verified: IconVerified,
+  coffeeStreakFlame: IconCoffeeStreakFlame,
 } as const;
 
 /** Figma 559:2504 — Settings (my profile). */
@@ -119,6 +121,7 @@ export const SETTINGS_MENU_ICON_SIZES = {
   rate: { width: 51, height: 51 },
   delete: { width: 51, height: 51 },
   logout: { width: 51, height: 51 },
+  coffeeStreak: { width: 40, height: 54 },
 } as const;
 
 export const SETTINGS_USER = {
@@ -137,6 +140,7 @@ export type SettingsMenuItem = {
 
 export const SETTINGS_GENERAL_ITEMS: readonly SettingsMenuItem[] = [
   { id: 'terms', title: 'Terms and Conditions', subtitle: 'Tap for details', stackRoute: 'TermsAndConditions' },
+  { id: 'coffeeStreak', title: 'Coffee Streak', subtitle: 'Track your streak programs', stackRoute: 'CoffeeStreak' },
   { id: 'privacy', title: 'Privacy Policy', subtitle: 'Tap for details', stackRoute: 'PrivacyPolicy' },
   { id: 'helpCenter', title: 'Help Center', subtitle: 'Tap for details', stackRoute: 'HelpCenter' },
   { id: 'contactSupport', title: 'Contact Support', subtitle: 'Tap for details', stackRoute: 'ContactSupport' },

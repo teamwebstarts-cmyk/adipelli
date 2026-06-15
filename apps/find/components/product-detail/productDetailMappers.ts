@@ -273,8 +273,16 @@ export function mapDealRouteToProductDetail(input: {
     if (!promoValidUntil) promoValidUntil = "While promo is active";
     const remainingClaims = Math.max(0, Number(promo.maxClaims) - 0);
     promoLimit = `Up to ${Math.max(1, Number(promo.maxClaims) || 1)} claim${Number(promo.maxClaims) === 1 ? "" : "s"}${remainingClaims > 0 ? ` (${remainingClaims} remaining for you)` : ""}`;
+    // v2: structured `conditions` are gone. We pull bullet points from
+    // `notes` (one bullet per non-empty line). Lines that already start
+    // with a bullet character or a numbered prefix are left as-is.
+    const notesBullets = (promo.notes ?? "")
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => s.replace(/^([-•*]|\d+[.)])\s+/, ""));
     promoConditions = [
-      ...(promo.conditions ?? []).map((c) => c?.description).filter((d): d is string => !!d),
+      ...notesBullets,
       ...(threshold > 0 ? [`Minimum spend $${threshold.toFixed(2)} per claim.`] : []),
       ...(coinReward > 0 ? [`Earn ${coinReward} coins per qualifying claim.`] : []),
     ];

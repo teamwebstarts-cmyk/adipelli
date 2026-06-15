@@ -1,11 +1,9 @@
-import { Connection, Types } from "mongoose";
+import { Types } from "mongoose";
 import type { Request } from "express";
 import {
   IPromoProduct,
   PromoStatus,
   PROMO_STATUSES,
-  PROMO_COOLDOWNS,
-  PROMO_CONDITION_KINDS,
 } from "@adipeli/shared-types/src/promoProduct";
 
 type PromoDoc = IPromoProduct<Types.ObjectId>;
@@ -52,23 +50,7 @@ function readAdminModels(req: Request) {
   };
 }
 
-function validateConditionShape(condition: any, index: number) {
-  if (!condition || typeof condition !== "object") {
-    throw new AdminPromoValidationError(`conditions[${index}] must be an object`);
-  }
-  if (!PROMO_CONDITION_KINDS.includes(condition.kind)) {
-    throw new AdminPromoValidationError(`conditions[${index}].kind is invalid`);
-  }
-  if (typeof condition.target !== "number" || condition.target < 0) {
-    throw new AdminPromoValidationError(`conditions[${index}].target must be a number ≥ 0`);
-  }
-  if (!PROMO_COOLDOWNS.filter((c) => c !== "none").includes(condition.window)) {
-    throw new AdminPromoValidationError(`conditions[${index}].window is invalid`);
-  }
-  if (!condition.description || typeof condition.description !== "string" || !condition.description.trim()) {
-    throw new AdminPromoValidationError(`conditions[${index}].description is required`);
-  }
-}
+const NOTES_MAX = 2000;
 
 function validatePayload(payload: any) {
   if (!payload || typeof payload !== "object") {
@@ -89,27 +71,65 @@ function validatePayload(payload: any) {
   if (typeof payload.spendThreshold !== "number" || payload.spendThreshold < 0) {
     throw new AdminPromoValidationError("spendThreshold must be a number ≥ 0");
   }
-  if (payload.cooldownWindow && !PROMO_COOLDOWNS.includes(payload.cooldownWindow)) {
-    throw new AdminPromoValidationError("cooldownWindow is invalid");
-  }
   if (payload.status && !PROMO_STATUSES.includes(payload.status)) {
     throw new AdminPromoValidationError("status is invalid");
   }
-  if (!Array.isArray(payload.conditions) || payload.conditions.length < 1) {
-    throw new AdminPromoValidationError("At least one condition is required");
+
+  // notes (free-text) is optional but bounded.
+  if (payload.notes !== undefined) {
+    if (typeof payload.notes !== "string") {
+      throw new AdminPromoValidationError("notes must be a string");
+    }
+    if (payload.notes.length > NOTES_MAX) {
+      throw new AdminPromoValidationError(`notes must be ${NOTES_MAX} characters or fewer`);
+    }
   }
-  payload.conditions.forEach(validateConditionShape);
+
+  // includes / excludes / aliasMap must be string arrays if present.
+  for (const field of ["includes", "excludes", "aliasMap"]) {
+    if (payload[field] !== undefined) {
+      if (!Array.isArray(payload[field])) {
+        throw new AdminPromoValidationError(`${field} must be an array of strings`);
+      }
+      for (let i = 0; i < payload[field].length; i++) {
+        if (typeof payload[field][i] !== "string") {
+          throw new AdminPromoValidationError(`${field}[${i}] must be a string`);
+        }
+      }
+    }
+  }
+
+  // images is optional. If present, must be a string array.
+  if (payload.images !== undefined) {
+    if (!Array.isArray(payload.images)) {
+      throw new AdminPromoValidationError("images must be an array of strings");
+    }
+    for (let i = 0; i < payload.images.length; i++) {
+      if (typeof payload.images[i] !== "string") {
+        throw new AdminPromoValidationError(`images[${i}] must be a string`);
+      }
+    }
+  }
 }
 
 /**
  * Re-evaluate Product.isPromotional based on the count of active promos for it.
  * Called from create / update / end paths and from the model post-save hook.
+ *
+ * Takes the models directly (not a Connection) so we can call it from both
+ * the request handler (where we have `req.models`) and the model's
+ * post-save hook (where we have the saved Mongoose model). The previous
+ * version tried to read `req.connection` / `req.models.connection`, which
+ * is a Node http Socket / a plain class instance — neither is a Mongoose
+ * Connection, so `connection.model(...)` threw at runtime.
  */
-async function recomputeProductFlag(connection: Connection, productId: Types.ObjectId) {
-  const promoProduct = connection.model("PromoProduct");
-  const Product = connection.model("Product");
-  const active = await promoProduct.countDocuments({ productId, status: "active" });
-  await Product.updateOne({ _id: productId }, { $set: { isPromotional: active > 0 } });
+async function recomputeProductFlag(
+  promoModel: { countDocuments(filter: any): Promise<number> },
+  productModel: { updateOne(filter: any, update: any): any },
+  productId: Types.ObjectId
+) {
+  const active = await promoModel.countDocuments({ productId, status: "active" });
+  await productModel.updateOne({ _id: productId }, { $set: { isPromotional: active > 0 } });
 }
 
 export const promoAdminService = {
@@ -176,8 +196,8 @@ export const promoAdminService = {
       status: payload.status ?? "active",
     });
     if (doc.status === "active") {
-      const conn = ((req as any).connection ?? (req as any).models?.connection) as Connection | undefined;
-      if (conn) await recomputeProductFlag(conn, productId);
+      const { promoProduct: promoModel, product: productModel } = readAdminModels(req);
+      await recomputeProductFlag(promoModel, productModel, productId);
     }
     return typeof doc.toObject === "function" ? doc.toObject() : doc;
   },
@@ -188,19 +208,21 @@ export const promoAdminService = {
     if (!Types.ObjectId.isValid(id)) {
       throw new AdminPromoNotFoundError();
     }
+    // We never persist client-only flags on the Mongoose model. `images`
+    // and `notes` are already the canonical fields, so we can pass them
+    // through as-is. `heroImage` is a derived/fallback for back-compat.
+    const $set: Record<string, unknown> = { ...payload };
     const doc: any = await promoProduct.findByIdAndUpdate(
       id,
-      { $set: payload },
+      { $set },
       { new: true }
     );
     if (!doc) throw new AdminPromoNotFoundError();
-    const conn = ((req as any).connection ?? (req as any).models?.connection) as Connection | undefined;
-    if (conn) {
-      const productId = doc.productId instanceof Types.ObjectId
-        ? doc.productId
-        : new Types.ObjectId(String(doc.productId));
-      await recomputeProductFlag(conn, productId);
-    }
+    const { promoProduct: promoModel, product: productModel } = readAdminModels(req);
+    const productId = doc.productId instanceof Types.ObjectId
+      ? doc.productId
+      : new Types.ObjectId(String(doc.productId));
+    await recomputeProductFlag(promoModel, productModel, productId);
     return typeof doc.toObject === "function" ? doc.toObject() : doc;
   },
 
@@ -215,13 +237,11 @@ export const promoAdminService = {
       { new: true }
     );
     if (!doc) throw new AdminPromoNotFoundError();
-    const conn = ((req as any).connection ?? (req as any).models?.connection) as Connection | undefined;
-    if (conn) {
-      const productId = doc.productId instanceof Types.ObjectId
-        ? doc.productId
-        : new Types.ObjectId(String(doc.productId));
-      await recomputeProductFlag(conn, productId);
-    }
+    const { promoProduct: promoModel, product: productModel } = readAdminModels(req);
+    const productId = doc.productId instanceof Types.ObjectId
+      ? doc.productId
+      : new Types.ObjectId(String(doc.productId));
+    await recomputeProductFlag(promoModel, productModel, productId);
     return typeof doc.toObject === "function" ? doc.toObject() : doc;
   },
 };

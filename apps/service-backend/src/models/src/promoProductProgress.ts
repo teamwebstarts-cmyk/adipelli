@@ -44,6 +44,14 @@ const PromoProductProgressSchema = new Schema<_Doc>(
     completedAt: { type: Date },
     /** Source purchase id, used to dedupe the receipt-scan hook. */
     purchaseId: { type: String, index: true },
+    /**
+     * Timestamp at which this row's spend was last applied to the
+     * current claim cycle. Set by the match engine; used to make
+     * replays idempotent at the claim-credit layer.
+     */
+    appliedToClaimAt: { type: Date },
+    /** 1-based claim number that consumed this row's spend. */
+    claimNumber: { type: Number },
   },
   { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } }
 );

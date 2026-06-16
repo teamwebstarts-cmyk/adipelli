@@ -18,7 +18,7 @@ import {
 
 } from 'react-native';
 
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -162,10 +162,11 @@ export default function TopDealsDetailScreen() {
 
   );
 
-
-
-  useEffect(() => {
-
+  // The fetch logic is wrapped in a callback so `useFocusEffect` can
+  // re-run it whenever the screen regains focus — this is how the
+  // progress bar refreshes after a receipt scan without us having to
+  // wire a deep-link callback.
+  const loadAll = useCallback(async () => {
     let mounted = true;
 
     (async () => {
@@ -184,8 +185,9 @@ export default function TopDealsDetailScreen() {
 
       // Q2 gate: if no active promo exists for this product, render the
       // FyngoEmptyState and skip all the rich-detail work below.
+      let promo: IPromoProduct | null = null;
       try {
-        const promo = await promoProductService.getByProductId(params.productId);
+        promo = await promoProductService.getByProductId(params.productId);
         if (!mounted) return;
         if (!promo) {
           setActivePromo(null);
@@ -248,8 +250,8 @@ export default function TopDealsDetailScreen() {
         // Fetch the user's cached progress for this promo in parallel so the
         // mapper can populate the spend-progress bar. Best-effort: a 404 or
         // network failure is silently ignored and the bar starts at 0.
-        const progressPromise = activePromo
-          ? promoProductService.getMyProgress(String(activePromo._id)).catch(() => null)
+        const progressPromise = promo
+          ? promoProductService.getMyProgress(String(promo._id)).catch(() => null)
           : Promise.resolve(null);
 
 
@@ -262,6 +264,11 @@ export default function TopDealsDetailScreen() {
                 currentSpend: Number(p.currentSpend ?? 0),
                 spendThreshold: Number(p.spendThreshold ?? 0),
                 totalProgressPercent: Number(p.totalProgressPercent ?? 0),
+                claimsUsed: Number(p.claimsUsed ?? 0),
+                maxClaims: Number(p.maxClaims ?? 0),
+                coinReward: Number(p.coinReward ?? 0),
+                totalEarned: Number(p.totalEarned ?? 0),
+                isComplete: Boolean(p.isComplete),
               }
             : null,
         );
@@ -300,7 +307,7 @@ export default function TopDealsDetailScreen() {
           },
 
           // Q2 gate result feeds into the mapper so the detail is promo-aware.
-          promo: activePromo,
+          promo: promo,
           promoProgress,
 
           route: {
@@ -344,13 +351,9 @@ export default function TopDealsDetailScreen() {
     })();
 
     return () => {
-
       mounted = false;
-
     };
-
   }, [
-
     params.productId,
     params.storeId,
     params.productName,
@@ -371,7 +374,19 @@ export default function TopDealsDetailScreen() {
 
   ]);
 
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
 
+  // Re-fetch the progress (and the rest of the screen) every time the
+  // screen regains focus. This is the cheapest way to reflect a
+  // freshly-scanned receipt without plumbing callbacks through the
+  // navigation tree.
+  useFocusEffect(
+    useCallback(() => {
+      void loadAll();
+    }, [loadAll]),
+  );
 
   const layout = PRODUCT_DETAIL_LAYOUT;
 

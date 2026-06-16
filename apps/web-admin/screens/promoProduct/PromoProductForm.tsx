@@ -22,6 +22,7 @@ import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { Select } from '../../components/common/Select';
+import { BulletListEditor } from '../../components/common/BulletListEditor/BulletListEditor';
 import {
   AsyncSearchableSelect,
   type AsyncSelectOption,
@@ -43,8 +44,12 @@ type FormState = {
   status: PromoStatus;
   startsAt: string;
   endsAt: string;
-  /** Free-text notes — rendered on the product detail as a bullet list. */
-  notes: string;
+  /**
+   * Free-text conditions shown on the product detail. One numbered
+   * bullet per array entry. Combined with `includes` / `excludes` in
+   * the form's "Rules" section card.
+   */
+  notes: string[];
   /** Optional fuzzy-match synonyms. */
   aliasMap: string;
   /** Substrings that must appear on the receipt. */
@@ -64,7 +69,7 @@ const blankForm = (): FormState => ({
   status: 'active',
   startsAt: '',
   endsAt: '',
-  notes: '',
+  notes: [],
   aliasMap: '',
   includes: [],
   excludes: [],
@@ -87,7 +92,7 @@ const productToForm = (p: IPromoProduct): FormState => ({
   status: p.status,
   startsAt: p.startsAt ? new Date(p.startsAt).toISOString().slice(0, 10) : '',
   endsAt: p.endsAt ? new Date(p.endsAt).toISOString().slice(0, 10) : '',
-  notes: (p as any).notes ?? '',
+  notes: Array.isArray((p as any).notes) ? [...(p as any).notes] : [],
   aliasMap: (p.aliasMap ?? []).join(', '),
   includes: Array.isArray(p.includes) ? [...p.includes] : [],
   excludes: Array.isArray(p.excludes) ? [...p.excludes] : [],
@@ -132,10 +137,6 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useState<React.RefObject<HTMLInputElement | null>>(() => React.createRef())[0];
 
-  // ---- Include/Exclude editors ----
-  const [includeDraft, setIncludeDraft] = useState('');
-  const [excludeDraft, setExcludeDraft] = useState('');
-
   useEffect(() => {
     if (mode !== 'edit' || !id) return;
     let cancelled = false;
@@ -145,7 +146,7 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
         if (!cancelled) {
           const next = productToForm(row);
           setForm(next);
-          if (next.aliasMap || next.includes.length > 0 || next.excludes.length > 0) {
+          if (next.aliasMap) {
             setShowAdvanced(true);
           }
         }
@@ -208,16 +209,6 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
     }
   };
 
-  // ---- Include / Exclude handlers ----
-  const addChip = (kind: 'includes' | 'excludes', value: string) => {
-    const v = value.trim();
-    if (!v) return;
-    setForm((f) => (f[kind].includes(v) ? f : { ...f, [kind]: [...f[kind], v] }));
-  };
-  const removeChip = (kind: 'includes' | 'excludes', value: string) => {
-    setForm((f) => ({ ...f, [kind]: f[kind].filter((x) => x !== value) }));
-  };
-
   const handleSave = async () => {
     const errs: Record<string, string> = {};
     if (!form.productId) errs.productId = 'Product is required';
@@ -228,7 +219,8 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
     if (!Number.isFinite(max) || max < 1) errs.maxClaims = 'Max claims must be a number ≥ 1';
     const spend = Number(form.spendThreshold);
     if (!Number.isFinite(spend) || spend < 0) errs.spendThreshold = 'Spend must be ≥ 0';
-    if (form.notes.length > 2000) errs.notes = 'Notes must be 2000 characters or fewer';
+    const notesLen = form.notes.reduce((acc, s) => acc + s.length, 0);
+    if (notesLen > 2000) errs.notes = 'Notes total length must be 2000 characters or fewer';
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -543,30 +535,35 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
               </div>
             </SectionCard>
 
-            {/* 5. Notes / Conditions */}
+            {/* 5. Rules (conditions + include + exclude, all bullet-list editors) */}
             <SectionCard
               number={5}
-              title="Notes / conditions"
-              description="Free-text rules shown on the product detail. One bullet per non-empty line."
+              title="Rules"
+              description="Three sub-blocks: free-text conditions, and the substring rules that gate the receipt. All three use the same numbered bullet editor."
             >
-              <div className={styles.row}>
-                <div className={styles.col}>
-                  <textarea
-                    className={styles.textarea}
-                    rows={4}
-                    value={form.notes}
-                    onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                    placeholder={'e.g.\n- Limit 1 per customer per day\n- Must be 21+ to redeem\n- Excludes gift cards'}
-                  />
-                  {errors.notes ? (
-                    <p className={styles.errorText}>{errors.notes}</p>
-                  ) : (
-                    <p className={styles.hint}>
-                      Each non-empty line becomes a bullet. Lines that already start with a bullet
-                      marker (-, •, *, or a numbered prefix) are rendered as-is.
-                    </p>
-                  )}
-                </div>
+              <div className={styles.rulesStack}>
+                <BulletListEditor
+                  label="Conditions"
+                  placeholder="e.g. Limit 1 per customer per day"
+                  value={form.notes}
+                  onChange={(next) => setForm((f) => ({ ...f, notes: next }))}
+                  error={errors.notes}
+                  hint="Free-text rules shown on the product detail. Type a line and press Enter to add it."
+                />
+                <BulletListEditor
+                  label="Include rules"
+                  placeholder="e.g. tall"
+                  value={form.includes}
+                  onChange={(next) => setForm((f) => ({ ...f, includes: next }))}
+                  hint="Substrings that must appear on the receipt for the promo to count."
+                />
+                <BulletListEditor
+                  label="Exclude rules"
+                  placeholder="e.g. decaf"
+                  value={form.excludes}
+                  onChange={(next) => setForm((f) => ({ ...f, excludes: next }))}
+                  hint="Substrings that disqualify a receipt from earning the promo."
+                />
               </div>
             </SectionCard>
 
@@ -648,106 +645,6 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
                     <p className={styles.hint}>
                       Admin-curated name synonyms used for fuzzy receipt matching.
                     </p>
-                  </div>
-                </div>
-              ) : null}
-
-              {showAdvanced ? (
-                <div className={styles.row}>
-                  <div className={styles.col}>
-                    <label className={styles.fieldLabel}>Include rules (must appear on receipt)</label>
-                    <div className={styles.chipInputRow}>
-                      <input
-                        type="text"
-                        value={includeDraft}
-                        onChange={(e) => setIncludeDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addChip('includes', includeDraft);
-                            setIncludeDraft('');
-                          }
-                        }}
-                        placeholder="e.g. tall"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        icon={<Plus size={14} />}
-                        onClick={() => {
-                          addChip('includes', includeDraft);
-                          setIncludeDraft('');
-                        }}
-                        disabled={!includeDraft.trim()}
-                      >
-                        Add
-                      </Button>
-                    </div>
-                    <div className={styles.chipsContainer}>
-                      {form.includes.length === 0 ? (
-                        <p className={styles.hint}>No include rules yet.</p>
-                      ) : (
-                        form.includes.map((v) => (
-                          <div key={`in-${v}`} className={styles.chip}>
-                            <span>{v}</span>
-                            <X
-                              size={14}
-                              className={styles.chipRemove}
-                              onClick={() => removeChip('includes', v)}
-                            />
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-
-                  <div className={styles.col}>
-                    <label className={styles.fieldLabel}>Exclude rules (disqualify receipt)</label>
-                    <div className={styles.chipInputRow}>
-                      <input
-                        type="text"
-                        value={excludeDraft}
-                        onChange={(e) => setExcludeDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            addChip('excludes', excludeDraft);
-                            setExcludeDraft('');
-                          }
-                        }}
-                        placeholder="e.g. decaf"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        icon={<Plus size={14} />}
-                        onClick={() => {
-                          addChip('excludes', excludeDraft);
-                          setExcludeDraft('');
-                        }}
-                        disabled={!excludeDraft.trim()}
-                      >
-                        Add
-                      </Button>
-                    </div>
-                    <div className={styles.chipsContainer}>
-                      {form.excludes.length === 0 ? (
-                        <p className={styles.hint}>No exclude rules yet.</p>
-                      ) : (
-                        form.excludes.map((v) => (
-                          <div key={`ex-${v}`} className={styles.chip}>
-                            <span>{v}</span>
-                            <X
-                              size={14}
-                              className={styles.chipRemove}
-                              onClick={() => removeChip('excludes', v)}
-                            />
-                          </div>
-                        ))
-                      )}
-                    </div>
                   </div>
                 </div>
               ) : null}

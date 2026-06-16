@@ -50,7 +50,8 @@ function readAdminModels(req: Request) {
   };
 }
 
-const NOTES_MAX = 2000;
+const NOTES_ITEM_MAX = 500;
+const NOTES_TOTAL_MAX = 2000;
 
 function validatePayload(payload: any) {
   if (!payload || typeof payload !== "object") {
@@ -75,13 +76,29 @@ function validatePayload(payload: any) {
     throw new AdminPromoValidationError("status is invalid");
   }
 
-  // notes (free-text) is optional but bounded.
-  if (payload.notes !== undefined) {
-    if (typeof payload.notes !== "string") {
-      throw new AdminPromoValidationError("notes must be a string");
+  // notes is an array of free-text condition strings. Each item ≤ 500
+  // characters, total length ≤ 2000.
+  if (payload.notes !== undefined && payload.notes !== null) {
+    if (!Array.isArray(payload.notes)) {
+      throw new AdminPromoValidationError("notes must be an array of strings");
     }
-    if (payload.notes.length > NOTES_MAX) {
-      throw new AdminPromoValidationError(`notes must be ${NOTES_MAX} characters or fewer`);
+    let total = 0;
+    for (let i = 0; i < payload.notes.length; i++) {
+      const item = payload.notes[i];
+      if (typeof item !== "string") {
+        throw new AdminPromoValidationError(`notes[${i}] must be a string`);
+      }
+      if (item.length > NOTES_ITEM_MAX) {
+        throw new AdminPromoValidationError(
+          `notes[${i}] must be ${NOTES_ITEM_MAX} characters or fewer`
+        );
+      }
+      total += item.length;
+    }
+    if (total > NOTES_TOTAL_MAX) {
+      throw new AdminPromoValidationError(
+        `notes total length must be ${NOTES_TOTAL_MAX} characters or fewer`
+      );
     }
   }
 

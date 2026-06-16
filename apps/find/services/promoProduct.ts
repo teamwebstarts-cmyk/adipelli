@@ -48,8 +48,11 @@ export class PromoProductService {
     maxClaims: number;
     currentSpend: number;
     spendThreshold: number;
+    coinReward: number;
+    totalEarned: number;
+    cyclesRemaining: number;
+    isComplete: boolean;
     totalProgressPercent: number;
-    cooldownUnlocksAt?: string;
     conditions: Array<{
       conditionIndex: number;
       kind: string;
@@ -60,7 +63,7 @@ export class PromoProductService {
       description: string;
     }>;
   }> {
-    return apiWithAuth.get(`${this.mountPath}/${encodeURIComponent(promoId)}/progress/me`);
+    return apiWithAuth.get(`${this.mountPath}/${encodeURIComponent(promoId)}/progress`);
   }
 }
 

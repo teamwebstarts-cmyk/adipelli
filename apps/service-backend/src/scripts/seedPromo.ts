@@ -130,15 +130,9 @@ const seed = async (): Promise<void> => {
         coinReward: s.coinReward,
         maxClaims: s.maxClaims,
         spendThreshold: s.spendThreshold,
-        currency: "USD",
-        cooldownWindow: "lifetime",
-        conditions: [
-          {
-            kind: "spend_amount_total",
-            target: s.spendThreshold,
-            window: "lifetime",
-            description: `Spend $${s.spendThreshold} on ${s.productName}.`,
-          },
+        notes: [
+          `Spend $${s.spendThreshold} on ${s.productName} to claim ${s.coinReward} coins.`,
+          `Up to ${s.maxClaims} claims per user over the lifetime of the promo.`,
         ],
         includes: s.includes,
         excludes: [],

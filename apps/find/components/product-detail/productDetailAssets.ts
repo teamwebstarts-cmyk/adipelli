@@ -122,8 +122,24 @@ export type ProductDetailData = {
   progressTarget: number;
   validUntil: string;
   limit: string;
+  /**
+   * @deprecated v3 — kept for legacy callers. Use `challengeClaimsUsed` and
+   * `challengeMaxClaims` instead. The challenge card now reads from the
+   * per-promo claim record.
+   */
   challengeRedemptions: number;
+  /** @deprecated v3 — use `challengeClaimsUsed`. */
   challengeCompleted: number;
+  /** Claims used in the current promo. */
+  challengeClaimsUsed: number;
+  /** Total max claims the promo allows. */
+  challengeMaxClaims: number;
+  /** True when `challengeClaimsUsed >= challengeMaxClaims`. */
+  challengeIsComplete: boolean;
+  /** Lifetime coins earned from this promo. */
+  challengeTotalEarned: number;
+  /** Per-claim coin reward. */
+  challengeCoinReward: number;
   includes: readonly string[];
   excludes: readonly string[];
   conditions: readonly string[];
@@ -146,6 +162,11 @@ export const DEFAULT_PRODUCT_DETAIL: ProductDetailData = {
   limit: 'One per customer per week',
   challengeRedemptions: 5,
   challengeCompleted: 2,
+  challengeClaimsUsed: 2,
+  challengeMaxClaims: 5,
+  challengeIsComplete: false,
+  challengeTotalEarned: 200,
+  challengeCoinReward: 100,
   includes: [
     'Fresh Press Farms Olive Oil',
     'Fresh Press Farms Peanut Oil',

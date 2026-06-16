@@ -441,30 +441,11 @@
     gap: 6px;
 }
 
-/* ---- Chip list editors (Include / Exclude) ---- */
-.chipInputRow {
+/* ---- Rules section: stacked bullet-list editors (Conditions / Include / Exclude) ---- */
+.rulesStack {
     display: flex;
-    gap: 8px;
-    margin-bottom: 8px;
-}
-
-.chipInputRow input {
-    flex: 1;
-    padding: 8px 12px;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    font-size: 13px;
-    font-family: inherit;
-    color: #111827;
-    transition: border-color 0.2s;
-    background: #ffffff;
-    box-sizing: border-box;
-}
-
-.chipInputRow input:focus {
-    outline: none;
-    border-color: #4f46e5;
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    flex-direction: column;
+    gap: 24px;
 }
 
 /* ---- Sticky action footer ---- */

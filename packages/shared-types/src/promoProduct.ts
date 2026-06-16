@@ -29,10 +29,10 @@ export type IPromoProduct<TId = string> = {
   maxClaims: number;
   spendThreshold: number;
   /**
-   * Free-text notes shown on the product detail. The Finder app renders
-   * one bullet per non-empty line. Optional.
+   * Free-text conditions shown on the product detail. The Finder app
+   * renders one numbered bullet per array entry. Optional.
    */
-  notes?: string;
+  notes?: string[];
   includes: string[];
   excludes: string[];
   /** Admin-curated name synonyms for fuzzy receipt matching. */
@@ -65,6 +65,14 @@ export type IPromoProductProgress<TId = string> = {
    * receipt-scan hook can be re-run without double-crediting.
    */
   purchaseId?: string;
+  /**
+   * Amount of `claim.currentSpend` this receipt contributed on the
+   * last application. Used by the replay path to re-derive the in-
+   * progress cycle's spend without double-crediting a claim.
+   * Optional; missing on legacy rows.
+   */
+  appliedToClaimAt?: Date | string;
+  claimNumber?: number;
   createdAt?: Date | string;
   updatedAt?: Date | string;
 };

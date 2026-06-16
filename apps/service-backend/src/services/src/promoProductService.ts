@@ -349,19 +349,27 @@ export async function getMyProgress(req: Request, promoId: string) {
   const claim = await promoProductClaim
     .findOne({ userId: new Types.ObjectId(String(user._id)), promoProductId: promo._id })
     .lean();
-  // v2 simplification: the structured `conditions` array is gone. The
-  // progress rollup now just shows a single "spend toward the next
-  // claim" bar — same wire shape, but the per-condition breakdown is
-  // empty. Keeping `conditions: []` so existing clients keep working.
+  const claimsUsed = Number(claim?.claimsUsed ?? 0);
+  const maxClaims = Number(promo.maxClaims);
+  const spendThreshold = Number(promo.spendThreshold);
+  const coinReward = Number(promo.coinReward);
+  const currentSpend = Number(claim?.currentSpend ?? 0);
+  const isComplete = claimsUsed >= maxClaims;
+  const totalEarned = claimsUsed * coinReward;
+  const cyclesRemaining = Math.max(0, maxClaims - claimsUsed);
   return {
     promoProductId: String(promo._id),
-    claimsUsed: Number(claim?.claimsUsed ?? 0),
-    maxClaims: Number(promo.maxClaims),
-    currentSpend: Number(claim?.currentSpend ?? 0),
-    spendThreshold: Number(promo.spendThreshold),
+    claimsUsed,
+    maxClaims,
+    currentSpend,
+    spendThreshold,
+    coinReward,
+    totalEarned,
+    cyclesRemaining,
+    isComplete,
     totalProgressPercent:
-      Number(promo.spendThreshold) > 0
-        ? Math.min(100, Math.round((Number(claim?.currentSpend ?? 0) / Number(promo.spendThreshold)) * 100))
+      spendThreshold > 0
+        ? Math.min(100, Math.round((currentSpend / spendThreshold) * 100))
         : 0,
     conditions: [],
   };

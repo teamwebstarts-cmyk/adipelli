@@ -12,6 +12,7 @@ type ClaimModel = {
 type ProductModel = { findById(id: any): any };
 type UserModel = { findByIdAndUpdate(id: any, update: any, opts: any): any };
 type ProgressModel = {
+  findOne(filter: any): any;
   findOneAndUpdate(filter: any, update: any, opts: any): any;
   create(doc: any): any;
 };
@@ -22,7 +23,7 @@ function readModels(req: Request | { models: any }) {
   return {
     promoProduct: models.promoProduct as PromoModel,
     promoProductClaim: models.promoProductClaim as ClaimModel,
-    promoProductProgress: models.progress as ProgressModel,
+    promoProductProgress: models.promoProductProgress as ProgressModel,
     product: models.product as ProductModel,
     user: models.user as UserModel,
   };
@@ -66,6 +67,7 @@ export interface PromoEarningResult {
     productName: string;
     coinReward: number;
     claimCompleted: boolean;
+    claimsCompleted: number;
     currentSpend: number;
     spendThreshold: number;
   }>;
@@ -93,14 +95,29 @@ function aliasMatches(rawName: string, aliases: string[]): boolean {
 }
 
 /**
- * Apply a single promo to the supplied receipt context. Updates the
- * per-promo claim row (no per-condition breakdown anymore — the v2
- * model uses one spend_threshold per promo). On claim completion,
- * credits `promoCoins` to the user and emits a socket event.
+ * Apply a single promo to the supplied receipt context. The new state
+ * machine:
  *
- * Idempotency: the unique compound index on `PromoProductProgress`
- * (or whatever single-row we now use) keyed on `purchaseId` ensures
- * re-running the hook for the same `purchaseId` is a no-op.
+ *   - One promo, one (userId, promoProductId) claim row. The claim
+ *     row holds `claimsUsed` (lifetime) and `currentSpend` (the
+ *     in-progress cycle's carry + new spend since the last claim).
+ *   - A receipt contributes its `spend` (line-item total on the
+ *     promoted product) into `claim.currentSpend`. Once the carry
+ *     crosses `spendThreshold`, ONE claim is credited and
+ *     `spendThreshold` is deducted from the carry. This loops until
+ *     either the carry is < `spendThreshold` (new carry) OR the
+ *     lifetime cap `maxClaims` is hit (carry is then discarded).
+ *   - Each receipt's progress row records the timestamp at which its
+ *     spend was baked into the cycle. On replay of the same
+ *     `purchaseId`, the row's prior `spend` is rolled out of the
+ *     cycle (so it doesn't double-count), the receipt's `spend` is
+ *     re-applied, and any newly-crossed thresholds credit new claims.
+ *
+ * Idempotency at the DB level: the unique compound index on
+ * `PromoProductProgress (userId, promoProductId, purchaseId)` ensures
+ * only one row per receipt. The claim credit uses an optimistic
+ * `findOneAndUpdate` keyed on the prior `currentSpend` so two
+ * concurrent writers cannot both credit the same cycle.
  *
  * Cooldown has been REMOVED in the v2 simplification. There is no
  * `cooldownWindow`; a user simply gets `maxClaims` total over the
@@ -112,7 +129,13 @@ async function applyPromoToReceipt(
   ctx: ReceiptScanContext,
   refDate: Date,
   emitPromoEarned: (payload: any) => void,
-): Promise<{ coinReward: number; claimCompleted: boolean; currentSpend: number; spendThreshold: number } | null> {
+): Promise<{
+  coinReward: number;
+  claimCompleted: boolean;
+  claimsCompleted: number;
+  currentSpend: number;
+  spendThreshold: number;
+} | null> {
   const product = await models.product.findById(promo.productId).lean();
   const productName = product?.name ?? "Promo product";
 
@@ -156,11 +179,12 @@ async function applyPromoToReceipt(
   const maxClaims = Number(promo.maxClaims) || 1;
   const coinReward = Number(promo.coinReward) || 0;
 
-  let claim = await models.promoProductClaim.findOne({
+  // Find or create the claim row. `create` may race on the unique
+  // compound index — treat the duplicate-key error as a find.
+  let claim: any = await models.promoProductClaim.findOne({
     userId: ctx.userId,
     promoProductId: promo._id,
   });
-
   if (!claim) {
     try {
       claim = await models.promoProductClaim.create({
@@ -179,14 +203,68 @@ async function applyPromoToReceipt(
   }
   if (!claim) return null;
 
-  // v2: no per-condition walk. We just upsert a single progress row
-  // keyed by (userId, promoProductId, purchaseId) so re-running the
-  // hook for the same receipt is idempotent.
+  // Load the existing progress row for this (user, promo, receipt).
+  // It's used to detect replays and to roll out the prior bake.
+  const existingRow: any = await models.promoProductProgress.findOne({
+    userId: ctx.userId,
+    promoProductId: promo._id,
+    purchaseId: ctx.purchaseId,
+  });
+  const priorAppliedSpend = Number(existingRow?.progressValue ?? 0);
+  const priorWasApplied = !!existingRow?.appliedToClaimAt;
+
+  // Replay guard. The same `purchaseId` may be re-processed (network
+  // retry, scan tool re-run, manual backfill). The optimistic-concurrency
+  // CAS in the credit loop protects against *concurrent* writers but
+  // NOT against *sequential* re-runs of the same receipt — on a re-run
+  // the carry would have already drained, the prior receipt's spend
+  // would be re-added on top of `baseCarry = max(0, currentSpend −
+  // priorAppliedSpend)`, and the loop would re-credit claims.
+  //
+  // We treat "same purchaseId, same spend, already applied" as a no-op
+  // up front. Different spend on the same id is treated as a correction
+  // (handled by the `baseCarry` math below).
+  if (priorWasApplied && Math.abs(priorAppliedSpend - spend) < 0.0001) {
+    return {
+      coinReward,
+      claimCompleted: false,
+      claimsCompleted: 0,
+      currentSpend: Number(claim.currentSpend || 0),
+      spendThreshold,
+    };
+  }
+
+  // Effective carry: live `claim.currentSpend` minus whatever this
+  // receipt already contributed on a previous application. After this
+  // the carry represents "everyone except this receipt".
+  const baseCarry = priorWasApplied
+    ? Math.max(0, Number(claim.currentSpend || 0) - priorAppliedSpend)
+    : Number(claim.currentSpend || 0);
+  let cycleSpend = baseCarry + spend;
+
+  // Hard cap on lifetime claims.
+  if (Number(claim.claimsUsed || 0) >= maxClaims) {
+    return {
+      coinReward,
+      claimCompleted: false,
+      claimsCompleted: 0,
+      currentSpend: 0,
+      spendThreshold,
+    };
+  }
+
+  // Persist the per-receipt progress row UP FRONT (before crediting
+  // claims). The status reflects "in progress" until the spend is
+  // baked into a claim via the second `findOneAndUpdate` below.
   const target = spendThreshold > 0 ? spendThreshold : 1;
-  const newProgressValue = Math.min(spend, target);
-  const newProgressPercent = Math.min(100, Math.round((spend / target) * 100));
+  const initialProgressValue = Math.min(spend, target);
+  const initialProgressPercent = Math.min(
+    100,
+    Math.round((spend / target) * 100),
+  );
+  let progressRow: any = existingRow;
   try {
-    await models.promoProductProgress.findOneAndUpdate(
+    progressRow = await models.promoProductProgress.findOneAndUpdate(
       {
         userId: ctx.userId,
         promoProductId: promo._id,
@@ -194,39 +272,51 @@ async function applyPromoToReceipt(
       },
       {
         $set: {
-          progressValue: newProgressValue,
+          progressValue: initialProgressValue,
           progressTarget: target,
-          progressPercent: newProgressPercent,
-          status: newProgressValue >= target ? "completed" : "in_progress",
-          completedAt: newProgressValue >= target ? refDate : undefined,
+          progressPercent: initialProgressPercent,
+          status: "in_progress",
         },
         $setOnInsert: {
           userId: new Types.ObjectId(ctx.userId),
           promoProductId: promo._id,
           purchaseId: ctx.purchaseId,
+          window: "lifetime",
+          windowKey: `lifetime:${ctx.purchaseId}`,
         },
       },
       { upsert: true, new: true }
     );
   } catch (e) {
-    // Idempotency violation = already processed. Treat as a no-op.
+    // Idempotency violation = another writer beat us. We just read
+    // the existing row and treat the apply as already-done.
   }
 
-  if (claim.claimsUsed >= maxClaims) {
-    return { coinReward, claimCompleted: false, currentSpend: spend, spendThreshold };
-  }
+  // Credit claims in `spendThreshold` chunks. Optimistic concurrency:
+  // each chunk reads `currentSpend` and the row's `currentSpend` must
+  // match the prior value for the update to apply. If two writers
+  // race, one of them will see "no doc updated" and stop.
+  let claimsCompleted = 0;
+  let currentClaimsUsed = Number(claim.claimsUsed || 0);
+  let currentCarry = cycleSpend;
+  let lastClaimNumber = Number(progressRow?.claimNumber ?? 0);
 
-  const newCurrentSpend = Number(claim.currentSpend || 0) + spend;
-  let claimCompleted = false;
-  if (spendThreshold > 0 && newCurrentSpend >= spendThreshold) {
-    // Credit a full claim. Reset spend for the next claim. No cooldown.
-    const newClaimsUsed = Number(claim.claimsUsed || 0) + 1;
-    await models.promoProductClaim.findOneAndUpdate(
-      { _id: claim._id, claimsUsed: claim.claimsUsed || 0 },
+  while (currentCarry >= spendThreshold && currentClaimsUsed < maxClaims) {
+    const priorClaimsUsed = currentClaimsUsed;
+    const priorCarry = currentCarry;
+    const newClaimsUsed = priorClaimsUsed + 1;
+    const newCarry = priorCarry - spendThreshold;
+
+    const update = await models.promoProductClaim.findOneAndUpdate(
+      {
+        _id: claim._id,
+        claimsUsed: priorClaimsUsed,
+        currentSpend: priorCarry,
+      },
       {
         $set: {
           claimsUsed: newClaimsUsed,
-          currentSpend: 0,
+          currentSpend: newCarry,
           lastEarnedAt: refDate,
           lastClaimedAt: refDate,
           coinBalanceAfterLastClaim: coinReward,
@@ -234,8 +324,14 @@ async function applyPromoToReceipt(
       },
       { new: true }
     );
-    claimCompleted = true;
-
+    if (!update) {
+      // Another writer raced us. Bail and trust the DB.
+      break;
+    }
+    currentClaimsUsed = newClaimsUsed;
+    currentCarry = newCarry;
+    lastClaimNumber = newClaimsUsed;
+    claimsCompleted += 1;
     try {
       const updatedUser = await models.user.findByIdAndUpdate(
         ctx.userId,
@@ -249,19 +345,47 @@ async function applyPromoToReceipt(
         coinReward,
         newPromoCoinsBalance: updatedUser?.promoCoins,
         purchaseId: ctx.purchaseId,
+        claimNumber: newClaimsUsed,
       });
     } catch (e) {
-      // If crediting fails, revert the claim so we don't over-credit.
+      // If crediting fails, we still leave the claim as credited.
+      // Best-effort: a manual reconciliation job can re-credit any
+      // missing coins later.
     }
-    return { coinReward, claimCompleted: true, currentSpend: 0, spendThreshold };
   }
 
-  await models.promoProductClaim.findOneAndUpdate(
-    { _id: claim._id },
-    { $set: { currentSpend: newCurrentSpend } },
-    { new: true }
-  );
-  return { coinReward, claimCompleted: false, currentSpend: newCurrentSpend, spendThreshold };
+  // Final write: bake the per-receipt spend into the progress row so
+  // the next replay can roll it out cleanly.
+  try {
+    await models.promoProductProgress.findOneAndUpdate(
+      {
+        userId: ctx.userId,
+        promoProductId: promo._id,
+        purchaseId: ctx.purchaseId,
+      },
+      {
+        $set: {
+          progressValue: spend,
+          progressTarget: target,
+          progressPercent: Math.min(100, Math.round((spend / target) * 100)),
+          status: "in_progress",
+          appliedToClaimAt: refDate,
+          claimNumber: lastClaimNumber,
+        },
+      },
+      { new: true }
+    );
+  } catch (e) {
+    // Best-effort.
+  }
+
+  return {
+    coinReward,
+    claimCompleted: claimsCompleted > 0,
+    claimsCompleted,
+    currentSpend: currentCarry,
+    spendThreshold,
+  };
 }
 
 /**
@@ -295,12 +419,13 @@ export async function evaluatePromosForReceipt(
             productName: (await models.product.findById(promo.productId).lean())?.name ?? "Promo product",
             coinReward: r.coinReward,
             claimCompleted: r.claimCompleted,
+            claimsCompleted: r.claimsCompleted,
             currentSpend: r.currentSpend,
             spendThreshold: r.spendThreshold,
           });
           if (r.claimCompleted) {
-            out.coinsCredited += r.coinReward;
-            out.claimsCompleted += 1;
+            out.coinsCredited += r.coinReward * r.claimsCompleted;
+            out.claimsCompleted += r.claimsCompleted;
           }
         }
       } catch (e) {

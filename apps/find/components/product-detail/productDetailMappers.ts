@@ -119,12 +119,18 @@ export function mapDealRouteToProductDetail(input: {
    */
   promo?: IPromoProduct | null;
   /**
-   * Cached user progress for the active promo. Drives the progress bar.
+   * Cached user progress for the active promo. Drives the progress bar
+   * and the "Reduction challenge" coin chips.
    */
   promoProgress?: {
     currentSpend: number;
     spendThreshold: number;
     totalProgressPercent: number;
+    claimsUsed?: number;
+    maxClaims?: number;
+    coinReward?: number;
+    totalEarned?: number;
+    isComplete?: boolean;
   } | null;
   route?: {
     productId?: string;
@@ -273,14 +279,13 @@ export function mapDealRouteToProductDetail(input: {
     if (!promoValidUntil) promoValidUntil = "While promo is active";
     const remainingClaims = Math.max(0, Number(promo.maxClaims) - 0);
     promoLimit = `Up to ${Math.max(1, Number(promo.maxClaims) || 1)} claim${Number(promo.maxClaims) === 1 ? "" : "s"}${remainingClaims > 0 ? ` (${remainingClaims} remaining for you)` : ""}`;
-    // v2: structured `conditions` are gone. We pull bullet points from
-    // `notes` (one bullet per non-empty line). Lines that already start
-    // with a bullet character or a numbered prefix are left as-is.
-    const notesBullets = (promo.notes ?? "")
-      .split(/\r?\n/)
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => s.replace(/^([-•*]|\d+[.)])\s+/, ""));
+    // v2 (post refactor): `notes` is an array of free-text conditions.
+    // We still auto-append the threshold / coin-rate lines so the
+    // customer always sees the reward math, then pass the array
+    // through verbatim — no newline splitting.
+    const notesBullets: string[] = Array.isArray(promo.notes)
+      ? (promo.notes as string[]).filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+      : [];
     promoConditions = [
       ...notesBullets,
       ...(threshold > 0 ? [`Minimum spend $${threshold.toFixed(2)} per claim.`] : []),
@@ -304,6 +309,14 @@ export function mapDealRouteToProductDetail(input: {
         ? 'One per customer while offer lasts'
         : 'Standard store availability applies';
 
+  const challengeClaimsUsed = Number(promoProgress?.claimsUsed ?? 0);
+  const challengeMaxClaims = promo
+    ? Math.max(1, Number(promo.maxClaims) || 1)
+    : 5;
+  const challengeCoinReward = promo ? Math.max(0, Number(promo.coinReward) || 0) : 100;
+  const challengeIsComplete = challengeClaimsUsed >= challengeMaxClaims;
+  const challengeTotalEarned = challengeClaimsUsed * challengeCoinReward;
+
   return {
     id: productId,
     title: promoTitle ?? title,
@@ -319,8 +332,14 @@ export function mapDealRouteToProductDetail(input: {
     progressTarget,
     validUntil: promoValidUntil ?? 'While supplies last at this store',
     limit: promoLimit ?? limit,
-    challengeRedemptions: 5,
-    challengeCompleted: 2,
+    // v2 challenge fields — driven by the per-promo claim row.
+    challengeRedemptions: challengeMaxClaims,
+    challengeCompleted: challengeClaimsUsed,
+    challengeClaimsUsed,
+    challengeMaxClaims,
+    challengeIsComplete,
+    challengeTotalEarned,
+    challengeCoinReward,
     includes: (promoIncludes && promoIncludes.length > 0 ? promoIncludes : includes),
     excludes: (promoExcludes && promoExcludes.length > 0 ? promoExcludes : []),
     conditions: (promoConditions && promoConditions.length > 0 ? promoConditions : conditions),

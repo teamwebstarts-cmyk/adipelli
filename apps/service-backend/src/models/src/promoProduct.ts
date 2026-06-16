@@ -26,7 +26,7 @@ const PromoProductSchema = new Schema<_PromoProduct>(
     coinReward: { type: Number, required: true, min: 1 },
     maxClaims: { type: Number, required: true, min: 1, default: 5 },
     spendThreshold: { type: Number, required: true, min: 0 },
-    notes: { type: String, default: "" },
+    notes: { type: [String], default: [] },
     includes: { type: [String], default: [] },
     excludes: { type: [String], default: [] },
     aliasMap: { type: [String], default: [] },

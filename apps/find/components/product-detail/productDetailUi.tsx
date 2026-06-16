@@ -193,12 +193,13 @@ export function ProductDetailPointsProgress({
   showProgressBar = true,
 }: ScaleProps & { deal: ProductDetailData; showProgressBar?: boolean }) {
   const L = PRODUCT_DETAIL_LAYOUT;
-  const remaining = Math.max(deal.progressTarget - deal.progressCurrent, 0);
-  const fillRatio = Math.min(
-    deal.progressTarget > 0 ? deal.progressCurrent / deal.progressTarget : 0,
-    1,
-  );
   const hasPoints = Number(deal.points) > 0;
+  const target = Math.max(deal.progressTarget, 0);
+  const current = Math.max(deal.progressCurrent, 0);
+  const remaining = Math.max(target - current, 0);
+  const fillRatio = Math.min(target > 0 ? current / target : 0, 1);
+  const showCompletionMessage =
+    showProgressBar && deal.challengeIsComplete && target > 0;
 
   if (!hasPoints && !showProgressBar) return null;
 
@@ -227,7 +228,21 @@ export function ProductDetailPointsProgress({
         </View>
       ) : null}
 
-      {showProgressBar && deal.progressTarget > 0 ? (
+      {showCompletionMessage ? (
+        <Text
+          accessibilityLabel="All claims earned"
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(L.progressLabelSize),
+            color: '#0f172a',
+            marginBottom: u(6),
+          }}
+        >
+          All claims earned
+        </Text>
+      ) : null}
+
+      {showProgressBar && target > 0 && !showCompletionMessage ? (
         <>
           <View
             style={{
@@ -243,7 +258,7 @@ export function ProductDetailPointsProgress({
                 color: L.progressLabelColor,
               }}
             >
-              ${deal.progressCurrent.toFixed(2)}
+              ${current.toFixed(2)}
             </Text>
             <Text
               style={{
@@ -344,9 +359,15 @@ export function ProductDetailChallengeCard({
   const L = PRODUCT_DETAIL_LAYOUT;
   const ActiveRing = PRODUCT_DETAIL_ICONS.challengeStepActiveRing;
   const InactiveRing = PRODUCT_DETAIL_ICONS.challengeStepInactiveRing;
-  const steps = deal.challengeRedemptions;
-  const completed = deal.challengeCompleted;
+  // v2: read from the per-promo claim row, not the deprecated
+  // `challengeRedemptions` / `challengeCompleted` placeholders.
+  const steps = Math.max(0, deal.challengeMaxClaims || 0);
+  const completed = Math.max(0, Math.min(deal.challengeClaimsUsed, steps));
   const progressRatio = steps > 1 ? (completed - 1) / (steps - 1) : 0;
+  const subtitle =
+    steps > 0
+      ? `you can redeem for ${steps} time${steps === 1 ? '' : 's'}`
+      : 'Complete the challenge to earn coins';
 
   return (
     <View style={{ marginBottom: u(28), alignItems: 'center' }}>
@@ -395,7 +416,7 @@ export function ProductDetailChallengeCard({
               marginBottom: u(20),
             }}
           >
-            you can redeem for {steps} times
+            {subtitle}
           </Text>
 
           <View style={{ height: u(L.challengeStepSize), width: '100%', justifyContent: 'center' }}>
@@ -421,7 +442,7 @@ export function ProductDetailChallengeCard({
               />
             </View>
 
-            {/* Coins Row on top */}
+            {/* Coins Row on top — active for completed claims. */}
             <View
               style={{
                 flexDirection: 'row',

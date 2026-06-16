@@ -83,6 +83,27 @@ export const PRODUCT_DETAIL_LAYOUT = {
   sectionCheckMarginTop: 8.55,
   sectionDividerColor: '#eeeeee',
   challengeGradient: ['#341cc2', '#fe5200'] as const,
+  /**
+   * Thumbnail preview strip rendered at the bottom of the hero
+   * carousel. Each tile is a small rounded rectangle showing a scaled
+   * preview of the corresponding hero image. The active tile (matching
+   * `activeIndex`) is highlighted with a brand-orange border and full
+   * opacity; the inactive tiles are dimmed to indicate they're not in
+   * focus. Tap-to-jump is enabled on every tile.
+   */
+  thumbSize: 56,
+  thumbGap: 8,
+  thumbRadius: 8,
+  thumbBorderWidth: 2,
+  thumbInactiveOpacity: 0.55,
+  thumbStripBottom: 16,
+  thumbStripSidePad: 16,
+  /**
+   * Auto-advance interval for the hero carousel, in milliseconds. The
+   * timer pauses while the user is touching the carousel and resumes a
+   * full interval after they release.
+   */
+  carouselAutoplayMs: 3500,
 } as const;
 
 export const PRODUCT_DETAIL_IMAGES = {
@@ -163,24 +184,32 @@ export const DEFAULT_PRODUCT_DETAIL: ProductDetailData = {
   title: 'Greek yogurt honey flavor 32oz',
   shortTitle: 'Greek yogurt honey flavor',
   category: 'Dispenser',
-  points: '5000',
+  // Mocked defaults are now safe: the `points` value is `'0'` so the
+  // `ProductDetailPointsProgress` block stays hidden until a real
+  // promo record is loaded (`deal.points` is overwritten by the
+  // route mapper with the actual coin reward × remaining claims).
+  points: '0',
   discountBadge: '25% OFF',
   spendBadge: 'Spend $5',
   image: undefined,
   heroImage: undefined,
   heroImages: [],
   favorited: false,
-  progressCurrent: 500,
-  progressTarget: 5000,
+  progressCurrent: 0,
+  progressTarget: 0,
   validUntil: 'June 15, 2026',
   limit: 'One per customer per week',
-  challengeRedemptions: 5,
-  challengeCompleted: 2,
-  challengeClaimsUsed: 2,
-  challengeMaxClaims: 5,
+  // Defaults are zeros so the challenge card (gated on
+  // `gate === "active"` in `TopDealsDetail`) never renders for the
+  // mock default. Real values are populated by `mapDealRouteToProductDetail`
+  // from the per-promo claim record.
+  challengeRedemptions: 0,
+  challengeCompleted: 0,
+  challengeClaimsUsed: 0,
+  challengeMaxClaims: 0,
   challengeIsComplete: false,
-  challengeTotalEarned: 200,
-  challengeCoinReward: 100,
+  challengeTotalEarned: 0,
+  challengeCoinReward: 0,
   includes: [
     'Fresh Press Farms Olive Oil',
     'Fresh Press Farms Peanut Oil',

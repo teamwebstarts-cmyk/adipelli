@@ -342,6 +342,13 @@ export function useDashboardData() {
         })),
       );
 
+      // Top Deals carousel on the home screen is now strictly a
+      // promotional-products surface. We render ONLY rows that the
+      // backend stamped as `kind === "promo"` / `isPromo: true`; any
+      // non-promo rows in the feed are dropped here so the carousel
+      // does not show deal cards without their coin UI. The Top Deals
+      // list screen has its own data path (`useTopDealsListData` →
+      // `promoProductService.getTopDeals`) and is unaffected.
       setTopDeals(
         (feed.topDeals || [])
           .map((deal, index) => {
@@ -354,7 +361,11 @@ export function useDashboardData() {
               : mapDealToProductCard(deal as any, index);
           })
           .filter((deal): deal is ProductCardData => deal != null)
-          .filter((deal, index, arr) => arr.findIndex((d) => d.id === deal.id) === index),
+          .filter((deal, index, arr) => arr.findIndex((d) => d.id === deal.id) === index)
+          // Strictly promotional: drop any non-promo row that the
+          // upstream mapper may have produced (e.g. if the backend
+          // mis-stamps a row).
+          .filter((deal) => !!deal.promoProductId),
       );
       setFeedStores(feed.stores || []);
       setStations(

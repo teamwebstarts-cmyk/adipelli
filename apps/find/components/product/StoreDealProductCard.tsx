@@ -102,8 +102,20 @@ export type StoreDealProductCardData = {
   originalPrice?: number | null;
   /** Discounted (deal) price. When omitted/null the price row is hidden. */
   dealPrice?: number | null;
-  /** Reward coin value shown on the right of the price row. */
+  /**
+   * Reward coin value shown on the right of the price row. Only
+   * rendered when the row is also a promotional product
+   * (`promoProductId` is set). For non-promo rows the coin icon and
+   * this value are both hidden — the value is never leaked to a
+   * non-promo card.
+   */
   points?: string;
+  /**
+   * ObjectId of the PromoProduct — single source of truth for "is this
+   * row a promo". When set, the coin icon and `points` are rendered
+   * inside the price pill; when undefined, the coin UI is omitted.
+   */
+  promoProductId?: string;
 };
 
 export type StoreDealProductCardProps = StoreDealProductCardData & {
@@ -130,6 +142,7 @@ export function StoreDealProductCard({
   originalPrice,
   dealPrice,
   points = '0',
+  promoProductId,
   onPress,
   onToggleFavorite,
   style,
@@ -179,6 +192,9 @@ export function StoreDealProductCard({
     (offerText !== undefined || originalText !== undefined) &&
     // Only show the row when at least the offer price is present.
     offerText !== undefined;
+  // Coin UI is only rendered for promotional products — the
+  // `promoProductId` is the canonical signal.
+  const showCoinPill = !!promoProductId;
 
   const card = (
     <View style={containerStyle}>
@@ -353,41 +369,45 @@ export function StoreDealProductCard({
                   </Text>
                 ) : null}
               </View>
-              <View
-                style={[
-                  styles.priceDivider,
-                  {
-                    height: u(L.priceDividerHeight, sx),
-                    backgroundColor: L.priceDividerColor,
-                  },
-                ]}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              />
-              <View style={styles.coinPill}>
-                <Image
-                  source={REWARDS_IMAGES.goldCoin}
-                  style={{
-                    width: u(L.coinSize, sx),
-                    height: u(L.coinSize, sx),
-                  }}
-                  resizeMode="contain"
-                  accessibilityLabel="Reward points coin"
-                />
-                <Text
-                  style={[
-                    styles.points,
-                    {
-                      fontSize: u(L.pointsSize, sx),
-                      marginLeft: u(4, sx),
-                    },
-                  ]}
-                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                  numberOfLines={1}
-                >
-                  {points}
-                </Text>
-              </View>
+              {showCoinPill ? (
+                <>
+                  <View
+                    style={[
+                      styles.priceDivider,
+                      {
+                        height: u(L.priceDividerHeight, sx),
+                        backgroundColor: L.priceDividerColor,
+                      },
+                    ]}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  />
+                  <View style={styles.coinPill}>
+                    <Image
+                      source={REWARDS_IMAGES.goldCoin}
+                      style={{
+                        width: u(L.coinSize, sx),
+                        height: u(L.coinSize, sx),
+                      }}
+                      resizeMode="contain"
+                      accessibilityLabel="Reward points coin"
+                    />
+                    <Text
+                      style={[
+                        styles.points,
+                        {
+                          fontSize: u(L.pointsSize, sx),
+                          marginLeft: u(4, sx),
+                        },
+                      ]}
+                      {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                      numberOfLines={1}
+                    >
+                      {points}
+                    </Text>
+                  </View>
+                </>
+              ) : null}
             </View>
           </View>
         ) : null}

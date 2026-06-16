@@ -67,7 +67,13 @@ function offerSupportText(item: IDealCard): string {
 }
 
 function cashbackLabel(_item: IDealCard): string | null {
-  // TODO: replace with real cashback value once backend coin logic is implemented
+  // TODO: replace with real cashback value once backend coin logic is implemented.
+  // **The coin UI here is reserved for promotional products only.** When
+  // implementing, route the value through `promoProductService.getByProductId`
+  // (or a future batch eligibility hook) and only return a non-null label
+  // when the product is part of an active promo. The downstream JSX is
+  // already gated on `cashback && !storeDealsMode`; the value source is
+  // the only missing piece.
   return null;
 }
 

@@ -89,7 +89,9 @@ export const FAVOURITE_PRODUCTS: readonly TrendingProductCardData[] = [
     discountBadge: '25% OFF',
     price: '$12.99',
     originalPrice: '$21.99',
-    points: '500',
+    // Mocked points removed — favorites can only show coins for items
+    // that are part of an active promo. This entry is not a promo in
+    // the seed data, so the coin UI stays hidden.
     favorited: true,
   },
   {

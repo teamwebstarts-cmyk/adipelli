@@ -121,7 +121,6 @@ function mapFavoriteProductToCardData(product: any, index: number): any {
   const originalPrice = product.originalPrice ?? product.price;
   const savingsPercent = product.savingsPercent;
   const storeName = product.storeName || 'Nearby store';
-  const rewardPoints = product.rewardPoints;
 
   return {
     id: String(product.productId ?? product._id ?? index),
@@ -135,9 +134,12 @@ function mapFavoriteProductToCardData(product: any, index: number): any {
       originalPrice != null && dealPrice != null && originalPrice > dealPrice
         ? formatMoney(originalPrice)
         : undefined,
-    points:
-      // TODO: replace with real coin value once backend coin logic is implemented
-      rewardPoints != null && rewardPoints > 0 ? '0' : undefined,
+    // The favorites feed is currently non-promo data, so the coin UI
+    // is not rendered for any row. We intentionally do NOT set
+    // `points` here — `TrendingProductCard` hides its coin row when
+    // `promoProductId` is undefined, so leaving the field out keeps
+    // the row out of the layout. The legacy `rewardPoints` value is
+    // not surfaced.
     favorited: true,
     storeId: String(product.storeId ?? ''),
   };

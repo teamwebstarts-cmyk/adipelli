@@ -89,4 +89,11 @@ export type TrendingProductCardData = {
   points?: string;
   favorited?: boolean;
   storeId?: string;
+  /**
+   * Set when this row is a promotional product. The card uses this as
+   * the single source of truth for "is the coin UI shown". When it is
+   * undefined the coin icon and the (currently mocked) points number
+   * are not rendered at all.
+   */
+  promoProductId?: string;
 };

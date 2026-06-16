@@ -84,7 +84,11 @@ export const WALLET_COPY = {
   title: 'My Wallet',
   balanceLabel: 'Available Balance',
   balanceSubtitle: 'Wallet Overview',
-  coinAmount: '5000',
+  // Mocked balance removed — the real user coin balance will be
+  // wired in by the rewards tier system in a later phase. Until
+  // then the wallet surface shows `0` (consistent with the rest of
+  // the app's per-user balance surfaces).
+  coinAmount: '0',
   coinLabel: 'Coins',
   withdrawFunds: 'Withdraw Funds',
   inviteEarn: 'Invite & Earn',

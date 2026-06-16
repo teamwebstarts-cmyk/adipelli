@@ -122,6 +122,7 @@ export function TrendingProductCard({
   favorited = false,
   onToggleFavorite,
   onPress,
+  promoProductId,
 }: Props) {
   const L = TRENDING_PRODUCT_CARD_LAYOUT;
   const StoreIcon = TRENDING_PRODUCT_CARD_ICONS.store;
@@ -134,7 +135,17 @@ export function TrendingProductCard({
 
   const formattedPrice = React.useMemo(() => formatPriceValue(price), [price]);
   const formattedOriginalPrice = React.useMemo(() => formatPriceValue(originalPrice), [originalPrice]);
-  const formattedPoints = React.useMemo(() => formatPointsValue(points), [points]);
+  // Coin UI is only shown for active promos. `promoProductId` is the
+  // canonical signal: it is set on rows that were built from a promo
+  // feed and is undefined for everything else (favorites, search,
+  // store-detail product lists, etc.).
+  const showCoinRow = !!promoProductId;
+  // While `showCoinRow` is false, ignore the (potentially mock) points
+  // value so the coin image and "0" placeholder never render.
+  const formattedPoints = React.useMemo(
+    () => (showCoinRow ? formatPointsValue(points) : undefined),
+    [points, showCoinRow],
+  );
 
   return (
     <Pressable

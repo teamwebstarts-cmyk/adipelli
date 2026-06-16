@@ -92,7 +92,15 @@ export type ProductCardData = {
   id: string;
   title: string;
   category?: string;
-  points: string;
+  /**
+   * Coin / points value shown on the card. **Only set for promotional
+   * products** (i.e. when `promoProductId` is also set) — the consumer
+   * components (`ProductCard`, `TrendingProductCard`,
+   * `StoreDealProductCard`) hide the coin UI when `promoProductId` is
+   * undefined, so leaving this field off a non-promo card is the
+   * correct way to opt out.
+   */
+  points?: string;
   badge?: string;
   image?: ImageSourcePropType;
   favorited: boolean;

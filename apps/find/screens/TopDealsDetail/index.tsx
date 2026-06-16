@@ -182,7 +182,12 @@ export default function TopDealsDetailScreen() {
       setGate("pending");
 
       // Q2 gate: if no active promo exists for this product, render the
-      // FyngoEmptyState and skip all the rich-detail work below.
+      // FyngoEmptyState and skip all the rich-detail work below. The
+      // `gate === "active"` state is also the single source of truth
+      // for whether the coin UI (points, challenge card) is rendered —
+      // so a server-side promo failure that leaves us without an
+      // `IPromoProduct` must keep the gate at "none" / "pending" and
+      // not silently fall through to "active".
       let promo: IPromoProduct | null = null;
       try {
         promo = await promoProductService.getByProductId(params.productId);
@@ -196,13 +201,15 @@ export default function TopDealsDetailScreen() {
         setActivePromo(promo);
         setGate("active");
       } catch (e) {
-        // Never break the screen because of a promo-engine failure.
-        // Fall through to legacy behavior so the user still sees the deal
-        // detail they were promised from the navigation route.
+        // Never show coin UI for a route we can't verify has an active
+        // promo. Log for ops and bail to the empty state.
         // eslint-disable-next-line no-console
         console.warn('[TopDealsDetail] promo gate failed', e);
+        if (!mounted) return;
         setActivePromo(null);
-        setGate("active");
+        setGate("none");
+        setLoading(false);
+        return;
       }
 
       try {
@@ -526,9 +533,14 @@ export default function TopDealsDetailScreen() {
 
   const showBadgesRow =
     !!deal.discountBadge || !!deal.spendBadge || params.productId != null;
-  const showPointsBlock = Number(deal.points) > 0;
-  const showSpendProgress = true;
-  const showChallenge = true;
+  // Coin UI on the detail screen is reserved for active promos. The
+  // `gate` state tracks whether the route's underlying product has a
+  // matching active promo record; when not, the screen renders the
+  // empty state below instead of any coin-shaped UI.
+  const isPromoActive = gate === 'active';
+  const showPointsBlock = isPromoActive && Number(deal.points) > 0;
+  const showSpendProgress = isPromoActive;
+  const showChallenge = isPromoActive;
 
 
 
@@ -664,7 +676,21 @@ export default function TopDealsDetailScreen() {
 
           {deal.category ? <Text style={styles.category}>{deal.category}</Text> : null}
 
-          <Text style={styles.title}>{deal.shortTitle || deal.title}</Text>
+          {/*
+            v3: the title is now `<product name> · <category>`, which can
+            be quite long for products with verbose names ("Organic fair
+            trade single origin Colombian dark roast ground coffee 32oz
+            · Beverages"). Cap it to two lines with no `…` ellipsis — the
+            user asked for a clean two-line display, with anything beyond
+            that just clipped at the right edge.
+          */}
+          <Text
+            style={styles.title}
+            numberOfLines={2}
+            ellipsizeMode="clip"
+          >
+            {deal.shortTitle || deal.title}
+          </Text>
 
 
 

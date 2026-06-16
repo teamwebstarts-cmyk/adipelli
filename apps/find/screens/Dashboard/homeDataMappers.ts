@@ -163,26 +163,22 @@ function resolveDealBadge(deal: IDealCard): string | undefined {
 
 const MAX_DISPLAY_POINTS = 5_000;
 
-function clampDisplayPoints(value: number): number {
-  if (!Number.isFinite(value) || value <= 0) return 0;
-  return Math.min(Math.round(value), MAX_DISPLAY_POINTS);
-}
-
 function resolveProductPoints(deal: IDealCard | IPromoDealCard, _index: number): string {
   // Promotional Products: total coins still earnable = coinReward × remainingClaims.
-  // Non-promo cards have no coin display yet (will be wired by the rewards
-  // tier system in a later phase).
+  // Non-promo cards never show a coin value. We return an empty string
+  // so downstream card components can hide the row entirely instead of
+  // rendering a "0" placeholder.
   if ((deal as IPromoDealCard).isPromo) {
     const p = deal as IPromoDealCard;
     const remaining = Math.max(0, p.maxClaims - p.userClaimsUsed);
     const total = p.coinReward * remaining;
-    if (!Number.isFinite(total) || total <= 0) return '0';
+    if (!Number.isFinite(total) || total <= 0) return '';
     return String(Math.min(total, MAX_DISPLAY_POINTS));
   }
-  if (typeof deal.rewardPoints === 'number' && Number.isFinite(deal.rewardPoints) && deal.rewardPoints > 0) {
-    return String(clampDisplayPoints(deal.rewardPoints));
-  }
-  return '0';
+  // Non-promo products do not get a points number. The legacy
+  // `rewardPoints` field is intentionally ignored: the coin UI on a
+  // card is reserved for promos only.
+  return '';
 }
 
 export function mapDealToProductCard(deal: IDealCard, index: number): ProductCardData | null {

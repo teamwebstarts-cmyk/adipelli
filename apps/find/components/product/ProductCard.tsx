@@ -41,7 +41,14 @@ export function ProductCard({
   onPress,
   onToggleFavorite,
   style,
+  promoProductId,
 }: ProductCardProps) {
+  // Coin UI is ONLY shown for promotional products. The `promoProductId`
+  // is the canonical signal: it is set on every `ProductCardData` that
+  // was built from `mapPromoDealToProductCard` (Top Deals / promotional
+  // feed) and is undefined for everything else. Non-promo cards get
+  // neither the coin image nor the points number.
+  const showPointsRow = !!promoProductId;
   const L = PRODUCT_CARD_LAYOUT;
   const isGrid = variant === 'grid';
   const cardWidth = isGrid ? L.gridWidth : L.carouselWidth;
@@ -157,29 +164,30 @@ export function ProductCard({
               differentiated only by that badge text. */}
         </View>
 
-        <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
-          <View style={styles.pointsLeft}>
-            <Image
-              source={REWARDS_IMAGES.goldCoin}
-              style={{ width: u(L.coinSize, sx), height: u(L.coinSize, sx) }}
-              resizeMode="contain"
-              accessibilityLabel="Reward points coin"
-            />
-            <Text
-              style={[
-                styles.points,
-                {
-                  fontSize: u(L.pointsSize, sx),
-                  marginLeft: u(4, sx),
-                },
-              ]}
-              {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-            >
-              {points || '0'}
-            </Text>
-          </View>
-          <Pressable
-            onPress={onToggleFavorite}
+        {showPointsRow ? (
+          <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
+            <View style={styles.pointsLeft}>
+              <Image
+                source={REWARDS_IMAGES.goldCoin}
+                style={{ width: u(L.coinSize, sx), height: u(L.coinSize, sx) }}
+                resizeMode="contain"
+                accessibilityLabel="Reward points coin"
+              />
+              <Text
+                style={[
+                  styles.points,
+                  {
+                    fontSize: u(L.pointsSize, sx),
+                    marginLeft: u(4, sx),
+                  },
+                ]}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              >
+                {points || '0'}
+              </Text>
+            </View>
+            <Pressable
+              onPress={onToggleFavorite}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
@@ -191,6 +199,7 @@ export function ProductCard({
             )}
           </Pressable>
         </View>
+        ) : null}
 
         <Text
           style={[

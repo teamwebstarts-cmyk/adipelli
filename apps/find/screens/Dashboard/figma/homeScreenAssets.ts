@@ -146,7 +146,6 @@ export const HOME_DEALS: readonly ProductCardData[] = [
   {
     id: '1',
     title: 'Wheat bread split top 200Z',
-    points: '200',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealBread,
     favorited: true,
@@ -154,7 +153,6 @@ export const HOME_DEALS: readonly ProductCardData[] = [
   {
     id: '2',
     title: 'Red Velvet Cake flavor Top 300z',
-    points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealCake,
     favorited: false,
@@ -162,7 +160,6 @@ export const HOME_DEALS: readonly ProductCardData[] = [
   {
     id: '3',
     title: 'Greek yogurt honey flavor 32oz',
-    points: '5000',
     badge: 'Spend $5',
     image: HOME_ASSETS.dealYogurt,
     favorited: false,

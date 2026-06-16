@@ -55,9 +55,10 @@ export function mapProductSuggestionToTrending(
     discountBadge: resolveDiscountBadge(extras?.savingsPercent),
     price,
     originalPrice: originalPrice && originalPrice !== price ? originalPrice : undefined,
-    points:
-      // TODO: replace with real coin value once backend coin logic is implemented
-      extras?.points != null && extras.points > 0 ? '0' : undefined,
+    // Search results are non-promo data — the coin UI is not rendered
+    // for any row. We intentionally do NOT set `points` here so the
+    // downstream `TrendingProductCard` hides its coin row (the gate
+    // is `!!promoProductId`).
     favorited: extras?.favorited,
     storeId: extras?.storeId,
   };
@@ -72,7 +73,6 @@ export function mapPopularProductToTrending(product: IProduct & Record<string, u
   const originalPrice = (product as { originalPrice?: number }).originalPrice ?? product.price;
   const savingsPercent = (product as { savingsPercent?: number }).savingsPercent;
   const storeName = (product as { storeName?: string }).storeName || 'Nearby store';
-  const rewardPoints = (product as { rewardPoints?: number }).rewardPoints;
 
   return {
     id: String(product._id ?? product.productId ?? index),
@@ -86,9 +86,10 @@ export function mapPopularProductToTrending(product: IProduct & Record<string, u
       originalPrice != null && dealPrice != null && originalPrice > dealPrice
         ? formatMoney(originalPrice)
         : undefined,
-    points:
-      // TODO: replace with real coin value once backend coin logic is implemented
-      rewardPoints != null && rewardPoints > 0 ? '0' : undefined,
+    // Search results are non-promo data — the coin UI is not rendered
+    // for any row. We intentionally do NOT set `points` here so the
+    // downstream `TrendingProductCard` hides its coin row (the gate
+    // is `!!promoProductId`).
     favorited: !!(product as { isFavorited?: boolean }).isFavorited,
     storeId: String((product as { storeId?: string }).storeId ?? ''),
   };

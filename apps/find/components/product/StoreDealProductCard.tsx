@@ -74,11 +74,14 @@ export const STORE_DEAL_PRODUCT_CARD_LAYOUT = {
   priceOriginalSize: 11,
   priceOriginalColor: '#9ca3af',
   priceOriginalLineHeight: 14,
+  // 1px line drawn above the price row, spanning the card content
+  // width. The card has no other visible chrome between the title
+  // and the price, so this top border acts as the section divider.
+  priceTopBorderColor: '#ffe6d5',
+  priceTopBorderWidth: 1,
   coinSize: 14,
   pointsSize: 12,
   pointsColor: '#1f2937',
-  priceDividerColor: '#e5e7eb',
-  priceDividerHeight: 24,
   // Title row.
   titleSize: PRODUCT_CARD_LAYOUT.titleSize,
   titleLineHeight: PRODUCT_CARD_LAYOUT.titleLineHeight,
@@ -320,20 +323,25 @@ export function StoreDealProductCard({
           {title}
         </Text>
 
-        {/* Price row — hidden when the product has no price. Wrapped in a
-            bordered container that uses the same border color as the card
-            itself (`L.borderColor`) so the price/coin pill visually
-            matches the rest of the card chrome. */}
+        {/* Price row — hidden when the product has no price. The row
+            sits at the bottom of the card, separated from the title
+            by a single 1px top border that spans the full card
+            content width (the "section divider" the user requested
+            when removing the previous bordered "pill" chrome). The
+            offer price is the primary number; if it is too long it
+            ellipsizes and never overlaps the secondary original
+            (strikethrough) price, which is also single-line and
+            ellipsized. */}
         {hasPrice ? (
           <View
             style={[
-              styles.pricePill,
+              styles.priceRowContainer,
               {
                 marginTop: u(6, sx),
-                borderColor: L.borderColor,
-                borderRadius: u(8, sx),
-                paddingHorizontal: u(8, sx),
-                paddingVertical: u(4, sx),
+                borderTopColor: L.priceTopBorderColor,
+                borderTopWidth: L.priceTopBorderWidth,
+                paddingTop: u(6, sx),
+                paddingHorizontal: 0,
               },
             ]}
           >
@@ -349,6 +357,7 @@ export function StoreDealProductCard({
                   ]}
                   {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                   numberOfLines={1}
+                  ellipsizeMode="tail"
                 >
                   {offerText}
                 </Text>
@@ -364,49 +373,37 @@ export function StoreDealProductCard({
                     ]}
                     {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                     numberOfLines={1}
+                    ellipsizeMode="tail"
                   >
                     {originalText}
                   </Text>
                 ) : null}
               </View>
               {showCoinPill ? (
-                <>
-                  <View
+                <View style={styles.coinPill}>
+                  <Image
+                    source={REWARDS_IMAGES.goldCoin}
+                    style={{
+                      width: u(L.coinSize, sx),
+                      height: u(L.coinSize, sx),
+                    }}
+                    resizeMode="contain"
+                    accessibilityLabel="Reward points coin"
+                  />
+                  <Text
                     style={[
-                      styles.priceDivider,
+                      styles.points,
                       {
-                        height: u(L.priceDividerHeight, sx),
-                        backgroundColor: L.priceDividerColor,
+                        fontSize: u(L.pointsSize, sx),
+                        marginLeft: u(4, sx),
                       },
                     ]}
-                    accessibilityElementsHidden
-                    importantForAccessibility="no"
-                  />
-                  <View style={styles.coinPill}>
-                    <Image
-                      source={REWARDS_IMAGES.goldCoin}
-                      style={{
-                        width: u(L.coinSize, sx),
-                        height: u(L.coinSize, sx),
-                      }}
-                      resizeMode="contain"
-                      accessibilityLabel="Reward points coin"
-                    />
-                    <Text
-                      style={[
-                        styles.points,
-                        {
-                          fontSize: u(L.pointsSize, sx),
-                          marginLeft: u(4, sx),
-                        },
-                      ]}
-                      {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                      numberOfLines={1}
-                    >
-                      {points}
-                    </Text>
-                  </View>
-                </>
+                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                    numberOfLines={1}
+                  >
+                    {points}
+                  </Text>
+                </View>
               ) : null}
             </View>
           </View>
@@ -489,33 +486,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  pricePill: {
-    // Wraps the price + coin in a bordered container that uses the
-    // card's own border color for a unified look.
-    borderWidth: STORE_DEAL_PRODUCT_CARD_LAYOUT.borderWidth,
+  priceRowContainer: {
+    // Wraps the price + coin row. Replaces the previous bordered
+    // "pill" — the only chrome now is a single 1px top border that
+    // spans the card content width (set inline so it scales with `sx`).
     backgroundColor: 'transparent',
   },
   priceLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    // `minWidth: 0` is required for the inner `Text` to actually
+    // shrink and ellipsize inside a flex row. Without it the
+    // intrinsic text width wins and the strikethrough price can be
+    // pushed off the right edge, overlapping the coin pill.
     flexShrink: 1,
+    minWidth: 0,
+    flex: 1,
   },
   priceOffer: {
     fontFamily: FIGMA_FONT.semibold,
     color: STORE_DEAL_PRODUCT_CARD_LAYOUT.priceOfferColor,
+    flexShrink: 1,
   },
   priceOriginal: {
     fontFamily: FIGMA_FONT.regular,
     color: STORE_DEAL_PRODUCT_CARD_LAYOUT.priceOriginalColor,
     textDecorationLine: 'line-through',
-  },
-  priceDivider: {
-    width: 1,
-    marginHorizontal: 8,
+    // The original (strikethrough) is the secondary price — never
+    // grows, always ellipsizes if its width would otherwise push
+    // the row past the right edge of the card.
+    flexShrink: 0,
   },
   coinPill: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginLeft: 6,
   },
   points: {
     fontFamily: FIGMA_FONT.medium,

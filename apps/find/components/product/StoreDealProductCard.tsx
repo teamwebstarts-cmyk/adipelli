@@ -488,21 +488,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   priceRowContainer: {
-    // Wraps the price + coin row. Replaces the previous bordered
-    // "pill" — the only chrome now is a single 1px top border that
-    // spans the card content width (set inline so it scales with `sx`).
+    // Wraps the price + coin row. No more bordered "pill" chrome —
+    // the only chrome is a single 1px top divider line (see
+    // `priceDividerLine`) that spans the card width edge-to-edge.
     backgroundColor: 'transparent',
   },
-  priceLeft: {
+  priceDividerLine: {
+    // 1px line drawn above the price row. Reaches the card's
+    // left/right edges via a negative `marginHorizontal` set
+    // inline (= `-L.padding`); since the card outline uses the
+    // same colour, the line visually merges with the card's
+    // left/right borders and reads as a single continuous divider.
+    width: '100%',
+  },
+  priceGroup: {
+    // Holds the offer + original (strikethrough) prices. Takes the
+    // full width of the row minus the coin pill, and centers its
+    // content (the two prices) horizontally inside that space.
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     // `minWidth: 0` is required for the inner `Text` to actually
     // shrink and ellipsize inside a flex row. Without it the
     // intrinsic text width wins and the strikethrough price can be
     // pushed off the right edge, overlapping the coin pill.
-    flexShrink: 1,
     minWidth: 0,
-    flex: 1,
   },
   priceOffer: {
     fontFamily: FIGMA_FONT.semibold,

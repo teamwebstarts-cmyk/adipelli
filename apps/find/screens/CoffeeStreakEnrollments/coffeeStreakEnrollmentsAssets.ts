@@ -21,7 +21,7 @@ export const COFFEE_STREAK_ENROLLMENTS_LAYOUT = {
   /** Soft peach / cream gradient at the top — same height as DealsHub. */
   headerGradientHeight: 280,
   /** Gap from the header block bottom to the first card. */
-  headerGapBelow: 20,
+  headerGapBelow: 24,
   /** Gap from the title block to the cards. */
   titleBlockMarginBottom: 20,
 
@@ -31,6 +31,8 @@ export const COFFEE_STREAK_ENROLLMENTS_LAYOUT = {
   subtitleSize: 14,
   subtitleLineHeight: 20,
   subtitleColor: '#5b5b5b',
+  /** Gap below the subtitle before the first card. */
+  subtitleMarginBottom: 18,
 
   backButtonSize: 35,
   backButtonRadius: 10,
@@ -69,8 +71,8 @@ export const COFFEE_STREAK_ENROLLMENTS_LAYOUT = {
   progressCircleSize: 75,
   progressCircleBg: '#63270B',
   progressArcColor: '#FE5200',
-  progressArcBg: 'rgba(255, 255, 255, 0.18)',
+  progressArcBg: '#ffffff',
   progressTextColor: '#ffffff',
   progressTextSize: 16,
-  progressArcStrokeWidth: 4,
+  progressArcStrokeWidth: 3,
 } as const;

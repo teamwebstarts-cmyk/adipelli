@@ -8,16 +8,15 @@
  * `DealsHub/StoreDealsTab`).
  *
  * States:
- *   - Loading (no cached data) → `CoffeeStreakEnrollmentsSkeleton`
+ *   - Loading (first load, no cached data) → `CoffeeStreakEnrollmentsSkeleton`
  *   - Populated → list of `CoffeeStreakEnrollmentCard`
- *   - Empty (0 enrollments) → `FyngoEmptyState` in the list area
- *   - Error (network failure with no cache) → inline `FyngoEmptyState`
- *     with an error title
+ *   - Empty (0 enrollments) → `FyngoEmptyState` with the fox mascot
+ *   - Error (network failure) → inline `FyngoEmptyState` with retry CTA
  *
  * Caching: `fetchWithCache` with a 12-hour TTL on key
- * `['coffee-streak', 'enrollments']`. The service transparently falls
- * back to bundled mock data when the network fails or when the
- * `?mock=1` query flag is set.
+ * `['coffee-streak', 'enrollments']`. There is no longer a bundled
+ * mock fallback — the screen reflects whatever the API returns so the
+ * empty state is visible to first-time users.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -32,12 +31,12 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { CoffeeStreakEnrollmentsSkeleton } from '@/components/skeleton';
 import { DelayedSkeleton } from '@/components/skeleton';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
+import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { fetchWithCache, queryKeys } from '@/hooks/query';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -71,9 +70,8 @@ export default function CoffeeStreakEnrollmentsScreen() {
         setEnrollments(Array.isArray(next) ? next : []);
         setError(null);
       } catch (err) {
-        // Service already returns the mock on failure, so this branch
-        // is for unexpected runtime errors. Render an inline empty
-        // state rather than crashing the screen.
+        // Service now throws on failure (no mock fallback). Surface the
+        // error inline so the empty / error state can render.
         console.warn('[CoffeeStreakEnrollments] load failed:', err);
         setEnrollments([]);
         setError(err instanceof Error ? err.message : 'Failed to load');
@@ -137,16 +135,7 @@ export default function CoffeeStreakEnrollmentsScreen() {
           alignItems: 'center',
           justifyContent: 'space-between',
           marginBottom: u(L.headerGapBelow),
-        },
-        backButton: {
-          backgroundColor: '#ffffff',
-          alignItems: 'center',
-          justifyContent: 'center',
-          borderWidth: 1,
-          borderColor: L.backBorderColor,
-          width: u(L.backButtonSize),
-          height: u(L.backButtonSize),
-          borderRadius: u(L.backButtonRadius),
+          zIndex: 5,
         },
         title: {
           fontFamily: FIGMA_FONT.semibold,
@@ -160,9 +149,11 @@ export default function CoffeeStreakEnrollmentsScreen() {
           lineHeight: u(L.subtitleLineHeight),
           color: L.subtitleColor,
           marginTop: u(4),
+          marginBottom: u(L.subtitleMarginBottom),
         },
         cards: {
           paddingTop: u(8),
+          alignItems: 'center',
         },
         stateBlock: {
           alignItems: 'center',
@@ -196,8 +187,11 @@ export default function CoffeeStreakEnrollmentsScreen() {
       />
 
       {/* Soft peach / cream gradient at the top — same chrome as
-         `DealsHub/index.tsx` so the visual language is consistent. */}
+         `DealsHub/index.tsx` so the visual language is consistent.
+         `pointerEvents="none"` ensures the background never swallows
+         touches on the back button / scroll content above it. */}
       <View
+        pointerEvents="none"
         style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}
       >
         <TopToMiddleBg
@@ -222,14 +216,7 @@ export default function CoffeeStreakEnrollmentsScreen() {
       >
         <View style={styles.headerBlock}>
           <View style={styles.topRow}>
-            <Pressable
-              onPress={handleBack}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              style={styles.backButton}
-            >
-              <BackArrowIcon width={u(8)} height={u(13)} />
-            </Pressable>
+            <SettingsBackButton u={u} onPress={handleBack} />
             <HomeCoinBadge sx={sx} amount={L.coinAmount} />
           </View>
 

@@ -53,32 +53,42 @@ export type AdminUsersResponse = {
 };
 
 class PromoProductService {
+    /**
+     * The backend mounts the admin sub-router at `/promo-products` (no
+     * `/admin` prefix). The web-admin service used to call `/promo-products/admin/...`
+     * which 404'd. Path mapping below is the single source of truth.
+     */
     private readonly mountPath = "/promo-products";
 
     async list(query: Record<string, string> = {}): Promise<IPromoProduct[]> {
         const q = new URLSearchParams(query).toString();
-        const url = q ? `${this.mountPath}/admin?${q}` : `${this.mountPath}/admin`;
+        const url = q ? `${this.mountPath}?${q}` : this.mountPath;
         return apiWithAuth.get(url);
     }
 
     async getById(id: string): Promise<IPromoProduct> {
-        return apiWithAuth.get(`${this.mountPath}/admin/${id}`);
+        return apiWithAuth.get(`${this.mountPath}/${id}/admin`);
     }
 
     async create(data: Partial<IPromoProduct>): Promise<IPromoProduct> {
-        return apiWithAuth.post(`${this.mountPath}/admin`, data);
+        return apiWithAuth.post(this.mountPath, data);
     }
 
     async update(id: string, data: Partial<IPromoProduct>): Promise<IPromoProduct> {
-        return apiWithAuth.put(`${this.mountPath}/admin/${id}`, data);
+        return apiWithAuth.put(`${this.mountPath}/${id}`, data);
     }
 
+    /**
+     * The backend uses POST /:id/end to soft-end a promo (it transitions
+     * status to "ended" rather than hard-deleting). The previous DELETE
+     * /admin/:id call 404'd; map to the correct verb.
+     */
     async end(id: string): Promise<IPromoProduct> {
-        return apiWithAuth.delete(`${this.mountPath}/admin/${id}`);
+        return apiWithAuth.post(`${this.mountPath}/${id}/end`);
     }
 
     async getAdminProgress(id: string): Promise<AdminProgress> {
-        return apiWithAuth.get(`${this.mountPath}/admin/${id}/progress`);
+        return apiWithAuth.get(`${this.mountPath}/${id}/admin/progress`);
     }
 
     async getAdminUserProgress(
@@ -99,8 +109,8 @@ class PromoProductService {
         if (params.dir) search.dir = params.dir;
         const q = new URLSearchParams(search).toString();
         const url = q
-            ? `${this.mountPath}/admin/${id}/progress/users?${q}`
-            : `${this.mountPath}/admin/${id}/progress/users`;
+            ? `${this.mountPath}/${id}/admin/progress/users?${q}`
+            : `${this.mountPath}/${id}/admin/progress/users`;
         return apiWithAuth.get(url);
     }
 }

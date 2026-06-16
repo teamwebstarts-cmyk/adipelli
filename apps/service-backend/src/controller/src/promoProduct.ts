@@ -5,6 +5,7 @@ import {
   AdminPromoNotFoundError,
 } from "../../services/src/promoProductAdminService";
 import { promoProductService } from "../../services/src/promoProductService";
+import { promoProductAnalyticsService } from "../../services/src/promoProductAnalyticsService";
 
 const router = express.Router({ mergeParams: true });
 
@@ -18,6 +19,10 @@ function handleError(next: NextFunction, e: unknown) {
 function paramString(v: string | string[] | undefined): string | undefined {
   if (Array.isArray(v)) return v[0];
   return v;
+}
+
+function sendError(res: Response, status: number, message: string) {
+  return res.status(status).json({ error: message });
 }
 
 /* -------- Public -------- */
@@ -48,6 +53,106 @@ router.get("/by-product/:productId", async (req: Request, res: Response, next: N
   }
 });
 
+/* -------- Admin --------
+ *
+ * Route ordering matters: Express matches in registration order, so
+ * any specific pattern (`/:id/admin`, `/:id/admin/progress`, etc.) MUST
+ * be registered before the catch-all `/:id` matcher. Otherwise a request
+ * to `/<id>/admin` would be captured by `/:id` first with the literal
+ * string `"<id>/admin"` and fail ObjectId validation.
+ */
+
+/* Admin list / create. */
+router.get("/", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const list = await promoAdminService.list(req, req.query as Record<string, string | undefined>);
+    return res.json(list);
+  } catch (e) {
+    return handleError(next, e);
+  }
+});
+
+router.post("/", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const doc = await promoAdminService.create(req, req.body);
+    return res.status(201).json(doc);
+  } catch (e) {
+    if (e instanceof AdminPromoValidationError) {
+      return sendError(res, 400, e.message);
+    }
+    return next(e);
+  }
+});
+
+/* Admin per-promo routes. Order: more specific (longer) patterns first. */
+router.get("/:id/admin/progress/users", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = paramString(req.params.id) ?? "";
+    const q = req.query as Record<string, string | undefined>;
+    const result = await promoProductAnalyticsService.getAdminUserProgress(req, id, {
+      page: q.page ? Number(q.page) : undefined,
+      pageSize: q.pageSize ? Number(q.pageSize) : undefined,
+      status: (q.status as any) ?? undefined,
+      sort: (q.sort as any) ?? undefined,
+      sortDir: (q.dir as any) ?? undefined,
+    });
+    return res.json(result);
+  } catch (e: any) {
+    if (e?.status === 404) return sendError(res, 404, e.message);
+    if (e?.message === "Invalid promo id") return sendError(res, 400, e.message);
+    return next(e);
+  }
+});
+
+router.get("/:id/admin/progress", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = paramString(req.params.id) ?? "";
+    const result = await promoProductAnalyticsService.getAdminProgress(req, id);
+    return res.json(result);
+  } catch (e: any) {
+    if (e?.status === 404) return sendError(res, 404, e.message);
+    if (e?.message === "Invalid promo id") return sendError(res, 400, e.message);
+    return next(e);
+  }
+});
+
+router.get("/:id/admin", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = paramString(req.params.id) ?? "";
+    const doc = await promoAdminService.getById(req, id);
+    return res.json(doc);
+  } catch (e) {
+    if (e instanceof AdminPromoNotFoundError) return sendError(res, 404, e.message);
+    return next(e);
+  }
+});
+
+router.put("/:id", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = paramString(req.params.id) ?? "";
+    const doc = await promoAdminService.update(req, id, req.body);
+    return res.json(doc);
+  } catch (e) {
+    if (e instanceof AdminPromoValidationError) return sendError(res, 400, e.message);
+    if (e instanceof AdminPromoNotFoundError) return sendError(res, 404, e.message);
+    return next(e);
+  }
+});
+
+router.post("/:id/end", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = paramString(req.params.id) ?? "";
+    const doc = await promoAdminService.end(req, id);
+    return res.json(doc);
+  } catch (e) {
+    if (e instanceof AdminPromoNotFoundError) return sendError(res, 404, e.message);
+    return next(e);
+  }
+});
+
+/* Public catch-all: lookup a promo by id. MUST come last so the more
+ * specific patterns above (`/:id/admin`, `/:id/admin/progress`,
+ * `/:id/admin/progress/users`, `/:id/end`) win. */
 router.get("/:id", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = paramString(req.params.id) ?? "";
@@ -67,68 +172,6 @@ router.get("/:id/progress", async (req: Request, res: Response, next: NextFuncti
     return res.json(result);
   } catch (e) {
     return handleError(next, e);
-  }
-});
-
-/* -------- Admin -------- */
-
-router.get("/", async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const list = await promoAdminService.list(req, req.query as Record<string, string | undefined>);
-    return res.json(list);
-  } catch (e) {
-    return handleError(next, e);
-  }
-});
-
-router.get("/:id/admin", async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = paramString(req.params.id) ?? "";
-    const doc = await promoAdminService.getById(req, id);
-    return res.json(doc);
-  } catch (e) {
-    return handleError(next, e);
-  }
-});
-
-router.post("/", async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const doc = await promoAdminService.create(req, req.body);
-    return res.status(201).json(doc);
-  } catch (e) {
-    if (e instanceof AdminPromoValidationError) {
-      return res.status(400).json({ error: e.message });
-    }
-    return next(e);
-  }
-});
-
-router.put("/:id", async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = paramString(req.params.id) ?? "";
-    const doc = await promoAdminService.update(req, id, req.body);
-    return res.json(doc);
-  } catch (e) {
-    if (e instanceof AdminPromoValidationError) {
-      return res.status(400).json({ error: e.message });
-    }
-    if (e instanceof AdminPromoNotFoundError) {
-      return res.status(404).json({ error: e.message });
-    }
-    return next(e);
-  }
-});
-
-router.post("/:id/end", async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = paramString(req.params.id) ?? "";
-    const doc = await promoAdminService.end(req, id);
-    return res.json(doc);
-  } catch (e) {
-    if (e instanceof AdminPromoNotFoundError) {
-      return res.status(404).json({ error: e.message });
-    }
-    return next(e);
   }
 });
 

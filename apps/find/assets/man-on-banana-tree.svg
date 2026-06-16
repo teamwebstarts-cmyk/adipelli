@@ -1,0 +1,223 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="Illustration of a man on a banana tree">
+  <defs>
+    <linearGradient id="skyGradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFE0B2"/>
+      <stop offset="55%" stop-color="#FFB74D"/>
+      <stop offset="100%" stop-color="#FF8A3D"/>
+    </linearGradient>
+    <linearGradient id="trunkGradient" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#6D4C2C"/>
+      <stop offset="50%" stop-color="#8B5A2B"/>
+      <stop offset="100%" stop-color="#5D3A1F"/>
+    </linearGradient>
+    <linearGradient id="leafGradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4CAF50"/>
+      <stop offset="100%" stop-color="#2E7D32"/>
+    </linearGradient>
+    <linearGradient id="bananaGradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFEB3B"/>
+      <stop offset="100%" stop-color="#FBC02D"/>
+    </linearGradient>
+    <linearGradient id="shirtGradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF6B35"/>
+      <stop offset="100%" stop-color="#E64A19"/>
+    </linearGradient>
+    <linearGradient id="pantsGradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5D4037"/>
+      <stop offset="100%" stop-color="#3E2723"/>
+    </linearGradient>
+    <radialGradient id="sunGradient" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0%" stop-color="#FFF59D"/>
+      <stop offset="100%" stop-color="#FFB300" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Sky background -->
+  <rect width="600" height="800" fill="url(#skyGradient)"/>
+
+  <!-- Sun glow -->
+  <circle cx="450" cy="220" r="180" fill="url(#sunGradient)"/>
+  <circle cx="450" cy="220" r="55" fill="#FFF59D" opacity="0.9"/>
+
+  <!-- Distant hills -->
+  <path d="M 0 600 Q 150 540 300 580 T 600 560 L 600 800 L 0 800 Z" fill="#7CB342" opacity="0.5"/>
+  <path d="M 0 660 Q 200 600 400 640 T 600 620 L 600 800 L 0 800 Z" fill="#558B2F" opacity="0.7"/>
+
+  <!-- Ground -->
+  <ellipse cx="300" cy="780" rx="500" ry="40" fill="#3E2723" opacity="0.4"/>
+
+  <!-- BANANA TREE -->
+  <g id="bananaTree">
+    <!-- Trunk -->
+    <path d="M 380 780 Q 370 600 390 450 Q 405 320 420 200 Q 425 150 430 120
+             L 460 120 Q 465 150 460 200 Q 450 320 440 450 Q 425 600 430 780 Z"
+          fill="url(#trunkGradient)"/>
+    <!-- Trunk segments -->
+    <g stroke="#3E2723" stroke-width="2" fill="none" opacity="0.6">
+      <path d="M 385 720 Q 420 715 440 722"/>
+      <path d="M 388 660 Q 422 655 442 662"/>
+      <path d="M 390 600 Q 425 595 444 602"/>
+      <path d="M 393 540 Q 428 535 446 542"/>
+      <path d="M 396 480 Q 430 475 448 482"/>
+      <path d="M 400 420 Q 432 415 450 422"/>
+      <path d="M 404 360 Q 435 355 452 362"/>
+      <path d="M 408 300 Q 438 295 454 302"/>
+      <path d="M 412 240 Q 440 235 456 242"/>
+      <path d="M 415 180 Q 442 175 458 182"/>
+    </g>
+
+    <!-- Leaves cluster -->
+    <g transform="translate(445 130)">
+      <!-- Leaf 1 - left far -->
+      <path d="M 0 0 Q -80 -30 -160 -10 Q -120 10 -50 15 Q -20 18 0 0 Z"
+            fill="url(#leafGradient)"/>
+      <path d="M 0 0 Q -80 -30 -160 -10" stroke="#1B5E20" stroke-width="1.5" fill="none"/>
+
+      <!-- Leaf 2 - left mid -->
+      <path d="M 0 5 Q -90 30 -150 80 Q -100 60 -40 40 Q -15 30 0 5 Z"
+            fill="url(#leafGradient)"/>
+      <path d="M 0 5 Q -90 30 -150 80" stroke="#1B5E20" stroke-width="1.5" fill="none"/>
+
+      <!-- Leaf 3 - right far -->
+      <path d="M 0 -5 Q 90 -35 170 -15 Q 130 5 60 10 Q 25 13 0 -5 Z"
+            fill="url(#leafGradient)"/>
+      <path d="M 0 -5 Q 90 -35 170 -15" stroke="#1B5E20" stroke-width="1.5" fill="none"/>
+
+      <!-- Leaf 4 - right mid -->
+      <path d="M 0 0 Q 95 30 155 75 Q 110 55 45 38 Q 18 28 0 0 Z"
+            fill="url(#leafGradient)"/>
+      <path d="M 0 0 Q 95 30 155 75" stroke="#1B5E20" stroke-width="1.5" fill="none"/>
+
+      <!-- Leaf 5 - top -->
+      <path d="M 0 -10 Q -10 -90 -5 -150 Q 15 -100 20 -50 Q 22 -20 0 -10 Z"
+            fill="url(#leafGradient)"/>
+      <path d="M 0 -10 Q -10 -90 -5 -150" stroke="#1B5E20" stroke-width="1.5" fill="none"/>
+
+      <!-- Leaf 6 - top right -->
+      <path d="M 5 -10 Q 30 -85 55 -140 Q 45 -85 35 -45 Q 25 -20 5 -10 Z"
+            fill="url(#leafGradient)"/>
+      <path d="M 5 -10 Q 30 -85 55 -140" stroke="#1B5E20" stroke-width="1.5" fill="none"/>
+    </g>
+
+    <!-- Banana bunch 1 (right side) -->
+    <g transform="translate(470 180)">
+      <path d="M 0 0 Q 5 10 8 22" stroke="#5D4037" stroke-width="4" fill="none"/>
+      <ellipse cx="0" cy="30" rx="7" ry="22" fill="url(#bananaGradient)" transform="rotate(-20 0 30)"/>
+      <ellipse cx="15" cy="42" rx="7" ry="24" fill="url(#bananaGradient)" transform="rotate(10 15 42)"/>
+      <ellipse cx="-15" cy="44" rx="7" ry="23" fill="url(#bananaGradient)" transform="rotate(-40 -15 44)"/>
+      <ellipse cx="22" cy="60" rx="7" ry="22" fill="url(#bananaGradient)" transform="rotate(30 22 60)"/>
+      <ellipse cx="-5" cy="65" rx="7" ry="24" fill="url(#bananaGradient)" transform="rotate(-5 -5 65)"/>
+      <ellipse cx="10" cy="78" rx="7" ry="22" fill="url(#bananaGradient)" transform="rotate(15 10 78)"/>
+    </g>
+
+    <!-- Banana bunch 2 (left side, lower) -->
+    <g transform="translate(380 280)">
+      <path d="M 0 0 Q -5 10 -10 22" stroke="#5D4037" stroke-width="4" fill="none"/>
+      <ellipse cx="0" cy="28" rx="6" ry="20" fill="url(#bananaGradient)" transform="rotate(25 0 28)"/>
+      <ellipse cx="-15" cy="40" rx="6" ry="22" fill="url(#bananaGradient)" transform="rotate(45 -15 40)"/>
+      <ellipse cx="12" cy="44" rx="6" ry="21" fill="url(#bananaGradient)" transform="rotate(-5 12 44)"/>
+      <ellipse cx="-5" cy="60" rx="6" ry="20" fill="url(#bananaGradient)" transform="rotate(35 -5 60)"/>
+    </g>
+
+    <!-- Banana flower (purple-red bud) -->
+    <g transform="translate(420 175)">
+      <ellipse cx="0" cy="0" rx="12" ry="20" fill="#8E24AA"/>
+      <ellipse cx="0" cy="-2" rx="8" ry="14" fill="#AB47BC"/>
+      <ellipse cx="0" cy="-4" rx="4" ry="8" fill="#CE93D8"/>
+    </g>
+  </g>
+
+  <!-- THE MAN ON THE TREE -->
+  <g id="man" transform="translate(345 320)">
+    <!-- Back leg (wrapped around trunk) -->
+    <path d="M 20 80 Q 35 110 50 150 Q 55 165 50 175 Q 40 178 32 170 Q 18 140 8 105 Z"
+          fill="url(#pantsGradient)"/>
+    <ellipse cx="40" cy="178" rx="14" ry="8" fill="#2E1A14"/>
+
+    <!-- Front leg (bent) -->
+    <path d="M 0 75 Q -15 100 -25 135 Q -28 150 -20 158 Q -8 160 0 150 Q 5 125 15 100 Z"
+          fill="url(#pantsGradient)"/>
+    <ellipse cx="-22" cy="160" rx="14" ry="8" fill="#2E1A14"/>
+
+    <!-- Torso (shirt) -->
+    <path d="M -5 -20 Q -25 -10 -28 25 Q -28 60 -15 80 L 30 80 Q 40 55 38 25 Q 35 -10 15 -20 Z"
+          fill="url(#shirtGradient)"/>
+    <!-- Shirt collar -->
+    <path d="M -2 -20 L 8 -8 L 18 -20 Z" fill="#BF360C"/>
+    <!-- Shirt buttons -->
+    <circle cx="8" cy="5" r="2" fill="#BF360C"/>
+    <circle cx="8" cy="25" r="2" fill="#BF360C"/>
+    <circle cx="8" cy="45" r="2" fill="#BF360C"/>
+
+    <!-- Back arm (reaching up to hold branch) -->
+    <path d="M 30 0 Q 55 -15 75 -45 Q 80 -55 72 -62 Q 60 -58 45 -45 Q 28 -25 20 -5 Z"
+          fill="url(#shirtGradient)"/>
+    <!-- Back hand -->
+    <circle cx="75" cy="-52" r="9" fill="#D7A07A"/>
+
+    <!-- Front arm (holding banana) -->
+    <path d="M -15 5 Q -35 15 -45 40 Q -48 50 -40 55 Q -28 50 -18 38 Q -8 22 -5 10 Z"
+          fill="url(#shirtGradient)"/>
+    <!-- Front hand -->
+    <circle cx="-43" cy="48" r="9" fill="#D7A07A"/>
+    <!-- Banana in hand -->
+    <ellipse cx="-50" cy="55" rx="6" ry="18" fill="url(#bananaGradient)" transform="rotate(-30 -50 55)"/>
+
+    <!-- Neck -->
+    <rect x="0" y="-30" width="16" height="14" fill="#D7A07A"/>
+
+    <!-- Head -->
+    <ellipse cx="8" cy="-50" rx="22" ry="26" fill="#D7A07A"/>
+
+    <!-- Hair -->
+    <path d="M -14 -55 Q -10 -78 8 -78 Q 28 -78 30 -55 Q 30 -65 22 -70 Q 8 -75 -6 -70 Q -14 -65 -14 -55 Z"
+          fill="#3E2723"/>
+    <!-- Hair tuft -->
+    <path d="M -8 -76 Q 0 -85 10 -76" stroke="#3E2723" stroke-width="3" fill="none"/>
+
+    <!-- Ears -->
+    <ellipse cx="-13" cy="-50" rx="4" ry="6" fill="#C08766"/>
+    <ellipse cx="29" cy="-50" rx="4" ry="6" fill="#C08766"/>
+
+    <!-- Face -->
+    <!-- Eyes -->
+    <ellipse cx="2" cy="-50" rx="2.5" ry="3.5" fill="#1A1A1A"/>
+    <ellipse cx="16" cy="-50" rx="2.5" ry="3.5" fill="#1A1A1A"/>
+    <!-- Eye highlights -->
+    <circle cx="3" cy="-51" r="0.8" fill="#FFFFFF"/>
+    <circle cx="17" cy="-51" r="0.8" fill="#FFFFFF"/>
+    <!-- Eyebrows -->
+    <path d="M -3 -57 Q 2 -60 7 -57" stroke="#1A1A1A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <path d="M 11 -57 Q 16 -60 21 -57" stroke="#1A1A1A" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+    <!-- Nose -->
+    <path d="M 9 -45 Q 7 -40 11 -38" stroke="#A06A45" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    <!-- Mouth (smile) -->
+    <path d="M 2 -32 Q 9 -27 16 -32" stroke="#5D2E1F" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- Cheek blush -->
+    <circle cx="-4" cy="-40" r="3" fill="#E89090" opacity="0.5"/>
+    <circle cx="20" cy="-40" r="3" fill="#E89090" opacity="0.5"/>
+  </g>
+
+  <!-- Foreground grass tufts -->
+  <g fill="#33691E">
+    <path d="M 50 770 Q 55 750 60 770 Q 65 755 70 770 Z"/>
+    <path d="M 150 775 Q 155 758 160 775 Q 165 760 170 775 Z"/>
+    <path d="M 250 772 Q 255 755 260 772 Q 265 760 270 772 Z"/>
+    <path d="M 530 770 Q 535 752 540 770 Q 545 758 550 770 Z"/>
+    <path d="M 100 778 Q 105 765 110 778 Q 115 768 120 778 Z"/>
+  </g>
+
+  <!-- Birds in distance -->
+  <g stroke="#3E2723" stroke-width="2" fill="none" stroke-linecap="round">
+    <path d="M 80 180 Q 88 175 96 180 Q 104 175 112 180"/>
+    <path d="M 130 220 Q 136 216 142 220 Q 148 216 154 220"/>
+    <path d="M 200 160 Q 206 156 212 160 Q 218 156 224 160"/>
+  </g>
+
+  <!-- Soft cloud -->
+  <g fill="#FFFFFF" opacity="0.6">
+    <ellipse cx="120" cy="120" rx="40" ry="12"/>
+    <ellipse cx="150" cy="115" rx="30" ry="10"/>
+    <ellipse cx="90" cy="125" rx="25" ry="9"/>
+  </g>
+</svg>

@@ -18,7 +18,6 @@ import {
   Plus,
   Receipt,
   Save,
-  ShieldCheck,
   Sparkles,
   Upload,
   Wallet,
@@ -128,8 +127,8 @@ type SectionProps = {
   action?: React.ReactNode;
   /**
    * Extra class names appended to the section root. Used to opt into
-   * a 2-column-wide layout (`styles.spanTwo`) for cards like Validity
-   * and Advanced that benefit from the full main-column width.
+   * a 2-column-wide layout (`styles.spanTwo`) for cards like Rules and
+   * Advanced that benefit from the full main-column width.
    */
   className?: string;
 };
@@ -524,13 +523,6 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
     Number.isFinite(spendN) && spendN >= 0;
   const totalCoins = rewardValid ? coinN * claimsN : 0;
   const totalRulesCount = form.notes.length + form.includes.length + form.excludes.length;
-  // Date window: both ends present, start ≤ end, both parseable.
-  const validityValid =
-    !!form.startsAt &&
-    !!form.endsAt &&
-    !Number.isNaN(new Date(form.startsAt).getTime()) &&
-    !Number.isNaN(new Date(form.endsAt).getTime()) &&
-    new Date(form.startsAt).getTime() <= new Date(form.endsAt).getTime();
 
   const productName =
     linkedProductDetails?.name ||
@@ -822,111 +814,10 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
                 )}
               </div>
             </div>
-            <div className={styles.rewardsHint}>
-              <Check size={12} />
-              <span>
-                Each claim requires a single receipt that meets the spend threshold on the
-                linked product. Coins credit instantly on a successful scan.
-              </span>
-            </div>
           </Section>
 
-          {/* 3b. Validation — readiness checks for the promo */}
+          {/* 4. Validity — sits next to Rewards in the same grid row */}
           <Section
-            icon={<ShieldCheck size={16} />}
-            title="Validation"
-            description="Pre-flight checks before this promo goes live."
-          >
-            <ul className={styles.validationList}>
-              <li
-                className={`${styles.validationItem} ${
-                  productName ? styles.validationItemOk : styles.validationItemWarn
-                }`}
-              >
-                <span className={styles.validationItemIcon}>
-                  {productName ? <Check size={12} /> : <AlertCircle size={12} />}
-                </span>
-                <span className={styles.validationItemBody}>
-                  <span className={styles.validationItemTitle}>Linked product</span>
-                  <span className={styles.validationItemSub}>
-                    {productName || 'Pick a product to attach this promo to.'}
-                  </span>
-                </span>
-              </li>
-              <li
-                className={`${styles.validationItem} ${
-                  rewardValid ? styles.validationItemOk : styles.validationItemWarn
-                }`}
-              >
-                <span className={styles.validationItemIcon}>
-                  {rewardValid ? <Check size={12} /> : <AlertCircle size={12} />}
-                </span>
-                <span className={styles.validationItemBody}>
-                  <span className={styles.validationItemTitle}>Reward math</span>
-                  <span className={styles.validationItemSub}>
-                    {rewardValid
-                      ? `${coinN} coins · ${claimsN} claim${claimsN === 1 ? '' : 's'} · $${spendN} threshold`
-                      : 'Coins, max claims, and spend threshold must all be positive numbers.'}
-                  </span>
-                </span>
-              </li>
-              <li
-                className={`${styles.validationItem} ${
-                  form.images.length > 0 ? styles.validationItemOk : styles.validationItemWarn
-                }`}
-              >
-                <span className={styles.validationItemIcon}>
-                  {form.images.length > 0 ? <Check size={12} /> : <AlertCircle size={12} />}
-                </span>
-                <span className={styles.validationItemBody}>
-                  <span className={styles.validationItemTitle}>Promo image</span>
-                  <span className={styles.validationItemSub}>
-                    {form.images.length > 0
-                      ? `${form.images.length} image${form.images.length === 1 ? '' : 's'} ready · first is the deal-card hero.`
-                      : 'Add at least one image — the first is used as the deal-card hero.'}
-                  </span>
-                </span>
-              </li>
-              <li
-                className={`${styles.validationItem} ${
-                  validityValid ? styles.validationItemOk : styles.validationItemWarn
-                }`}
-              >
-                <span className={styles.validationItemIcon}>
-                  {validityValid ? <Check size={12} /> : <AlertCircle size={12} />}
-                </span>
-                <span className={styles.validationItemBody}>
-                  <span className={styles.validationItemTitle}>Active window</span>
-                  <span className={styles.validationItemSub}>
-                    {validityValid
-                      ? `Live ${formatDate(form.startsAt)} → ${formatDate(form.endsAt)}`
-                      : 'Set a start date and an end date for the promo.'}
-                  </span>
-                </span>
-              </li>
-              <li
-                className={`${styles.validationItem} ${
-                  totalRulesCount > 0 ? styles.validationItemOk : styles.validationItemNeutral
-                }`}
-              >
-                <span className={styles.validationItemIcon}>
-                  {totalRulesCount > 0 ? <Check size={12} /> : <ListChecks size={12} />}
-                </span>
-                <span className={styles.validationItemBody}>
-                  <span className={styles.validationItemTitle}>Rules</span>
-                  <span className={styles.validationItemSub}>
-                    {totalRulesCount > 0
-                      ? `${totalRulesCount} rule${totalRulesCount === 1 ? '' : 's'} configured (${form.notes.length} conditions · ${form.includes.length} include · ${form.excludes.length} exclude).`
-                      : 'Optional. Add include / exclude substrings for stricter receipt matching.'}
-                  </span>
-                </span>
-              </li>
-            </ul>
-          </Section>
-
-          {/* 4. Validity — full-width row */}
-          <Section
-            className={styles.spanTwo}
             icon={<Calendar size={16} />}
             title="Validity"
             description="Set when this promo is active and its status."
@@ -1041,7 +932,7 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
             )}
           </Section>
 
-          {/* 6. Advanced (collapsed) — full-width row at the bottom of the 2-col grid */}
+          {/* 6. Advanced (collapsed) — full-width row below Rules */}
           <Section
             className={styles.spanTwo}
             icon={<Receipt size={16} />}
@@ -1168,9 +1059,8 @@ const StatusScreen: React.FC<{ mode: Mode }> = ({ mode }) => {
                 <div className={styles.summaryRowBody}>
                   <p className={styles.summaryRowLabel}>Status</p>
                   <span
-                    className={`${styles.summaryStatus} ${
-                      promoStatusActive ? '' : styles.summaryStatusInactive
-                    }`}
+                    className={`${styles.summaryStatus} ${promoStatusActive ? '' : styles.summaryStatusInactive
+                      }`}
                   >
                     <span className={styles.summaryStatusDot} />
                     {form.status.charAt(0).toUpperCase() + form.status.slice(1)}

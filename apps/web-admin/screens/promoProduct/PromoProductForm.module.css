@@ -101,15 +101,15 @@
     align-items: start;
 }
 
-.workspace > .pageHeader {
+.workspace>.pageHeader {
     grid-area: header;
 }
 
-.workspace > .mainColumn {
+.workspace>.mainColumn {
     grid-area: main;
 }
 
-.workspace > .summaryColumn {
+.workspace>.summaryColumn {
     grid-area: summary;
 }
 
@@ -606,13 +606,14 @@
 
 /* ---- Rules tabs (Conditions / Include / Exclude) ---- */
 .tabsBar {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     background: #f3f4f6;
     border-radius: 10px;
     padding: 4px;
     gap: 2px;
     margin-bottom: 16px;
+    width: 100%;
 }
 
 .tab {
@@ -627,8 +628,11 @@
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     font-family: inherit;
+    flex: 1 1 0;
+    min-width: 0;
     transition: background 0.15s, color 0.15s, box-shadow 0.15s;
 }
 

@@ -17,8 +17,17 @@ type PromoModelLike = {
   findByIdAndDelete(id: any): any;
 };
 
+// Mongoose `.find(...).select(...).lean()` chain — typed loosely so the
+// service compiles under `ts-node` strict checks without depending on
+// the full Mongoose Model<T> generic surface. We never mutate the
+// result here; we only read fields off it.
+type ProductFindQuery = {
+  select(_fields: string): ProductFindQuery;
+  lean(): Promise<any[]>;
+};
 type ProductModelLike = {
   findById(id: any): any;
+  find(filter: any): ProductFindQuery;
   updateOne(filter: any, update: any): any;
   countDocuments(filter: any): Promise<number>;
 };
@@ -165,7 +174,7 @@ export const promoAdminService = {
     }
     const limit = Math.min(parseInt(String(query.limit ?? "50"), 10) || 50, 200);
     const skip = Math.max(parseInt(String(query.skip ?? "0"), 10) || 0, 0);
-    const rows = await promoProduct
+    const rows: any[] = await promoProduct
       .find(filter)
       .sort({ updatedAt: -1 })
       .skip(skip)
@@ -176,7 +185,7 @@ export const promoAdminService = {
     // each promo with its linked product so the table can show
     // `productName` / `productCategory` instead of the old title. We
     // also support a free-text `q` filter by product name / UPC.
-    const productIds = Array.from(
+    const productIds: string[] = Array.from(
       new Set(rows.map((r: any) => String(r.productId)).filter(Boolean))
     );
     const productMap = new Map<string, any>();
@@ -191,7 +200,7 @@ export const promoAdminService = {
     }
     const q = (query.q ?? "").toString().trim();
     const qLower = q.toLowerCase();
-    const enriched = rows
+    const enriched: any[] = rows
       .map((r: any) => {
         const prod = productMap.get(String(r.productId));
         return {
@@ -203,7 +212,7 @@ export const promoAdminService = {
             (Array.isArray(prod?.images) && prod.images[0]) || prod?.image || null,
         };
       })
-      .filter((row) => {
+      .filter((row: any) => {
         if (!qLower) return true;
         const haystack = [
           row.productName,

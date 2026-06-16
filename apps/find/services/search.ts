@@ -140,7 +140,19 @@ export class Search {
    */
   async getByProductId(
     productId: string,
-    params?: { lat?: number; lng?: number; radius?: number }
+    params?: {
+      lat?: number;
+      lng?: number;
+      radius?: number;
+      /**
+       * When true, do NOT auto-fetch the user's GPS coordinates. The Finder
+       * app passes this on the product-detail screen so navigating into a
+       * detail never triggers the Android "Improve location accuracy" or
+       * foreground-permission system dialog. Other callers (search, scan)
+       * keep the auto-fetch behavior.
+       */
+      skipLocation?: boolean;
+    },
   ): Promise<InventoryByProductResponse> {
     if (!productId || !productId.toString().trim()) {
       return { product: null, availability: [] };
@@ -149,11 +161,19 @@ export class Search {
     let lat = params?.lat;
     let lng = params?.lng;
     const radius = params?.radius ?? 50000;
+    const skipLocation = params?.skipLocation === true;
 
     // AUTO-FETCH LOCATION IF MISSING
-    if (lat === undefined || lng === undefined) {
+    if (!skipLocation && (lat === undefined || lng === undefined)) {
       try {
-        // Check permissions (fast check)
+        // Check permissions (fast check). We deliberately do NOT call
+        // `requestForegroundPermissionsAsync` here — that would surface
+        // the Android system dialog ("improve location accuracy" / "allow
+        // only while using the app") the moment a user taps a deal card.
+        // The product detail screen opts in to `skipLocation: true` and
+        // gets back a coordinate-less result; other callers (search,
+        // scan) get the cached location if already granted, otherwise
+        // the Indore/Dewas fallback below.
         const { status } = await Location.getForegroundPermissionsAsync();
         if (status === 'granted') {
           // Get last known location (faster than current position)
@@ -164,14 +184,6 @@ export class Search {
           }
 
           if (loc) {
-            lat = loc.coords.latitude;
-            lng = loc.coords.longitude;
-          }
-        } else {
-          // Request permission if not granted yet
-          const req = await Location.requestForegroundPermissionsAsync();
-          if (req.status === 'granted') {
-            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
             lat = loc.coords.latitude;
             lng = loc.coords.longitude;
           }

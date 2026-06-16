@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
 
-  Image,
-
   Pressable,
 
   ScrollView,
@@ -39,7 +37,7 @@ import {
   ProductDetailBadges,
 
   ProductDetailChallengeCard,
-
+  ProductDetailHeroCarousel,
   ProductDetailHeroHeader,
 
   ProductDetailPointsProgress,
@@ -212,7 +210,7 @@ export default function TopDealsDetailScreen() {
         const productPromise = Promise.all([
           productService.resolveByIdOrProductId(params.productId),
           searchService
-            .getByProductId(params.productId)
+            .getByProductId(params.productId, { skipLocation: true })
             .then((res) => mapSearchProductToEntity(res?.product))
             .catch(() => null),
         ]).then(([fromProducts, fromSearch]) => fromProducts ?? fromSearch);
@@ -622,55 +620,13 @@ export default function TopDealsDetailScreen() {
 
         <View>
 
-          {deal.heroImage ? (
-
-            <Image source={deal.heroImage} style={styles.hero} resizeMode="cover" />
-
-          ) : (
-
-            <View
-
-              style={[
-
-                styles.hero,
-
-                {
-
-                  backgroundColor: '#FFF1E7',
-
-                  alignItems: 'center',
-
-                  justifyContent: 'center',
-
-                },
-
-              ]}
-
-            >
-
-              <Text
-
-                style={{
-
-                  fontFamily: FIGMA_FONT.semibold,
-
-                  fontSize: u(72),
-
-                  color: '#FE5200',
-
-                  textTransform: 'uppercase',
-
-                }}
-
-              >
-
-                {deal.shortTitle ? deal.shortTitle.trim().charAt(0) : ''}
-
-              </Text>
-
-            </View>
-
-          )}
+          <ProductDetailHeroCarousel
+            u={u}
+            width={screenWidth}
+            height={PRODUCT_DETAIL_LAYOUT.heroHeight}
+            images={deal.heroImages}
+            fallbackLetter={deal.shortTitle ? deal.shortTitle.trim().charAt(0) : ''}
+          />
 
           <LinearGradient
 

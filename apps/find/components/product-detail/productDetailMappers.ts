@@ -260,6 +260,14 @@ export function mapDealRouteToProductDetail(input: {
   let promoIncludes: string[] | null = null;
   let promoExcludes: string[] | null = null;
   let promoHeroImage: ImageSourcePropType | undefined;
+  /**
+   * Ordered list of hero images for the carousel. Built from the promo's
+   * `images` array (new in v2 — admins can upload multiple per product).
+   * We fall back to a one-element list with the legacy `heroImage` when
+   * `images` is empty, and an empty list when no image data exists at all
+   * so the detail screen can render its colored placeholder.
+   */
+  let promoHeroImages: ImageSourcePropType[] = [];
   if (promo) {
     promoTitle = promo.title?.trim() || title;
     const threshold = Number(promo.spendThreshold) || 0;
@@ -294,6 +302,19 @@ export function mapDealRouteToProductDetail(input: {
     promoIncludes = (promo.includes ?? []).filter((s): s is string => !!s);
     promoExcludes = (promo.excludes ?? []).filter((s): s is string => !!s);
     if (promo.heroImage) promoHeroImage = toRemoteImage(promo.heroImage);
+    // Build the carousel list from `promo.images` (v2), falling back to
+    // the legacy `heroImage` field. Empty/falsy URLs are filtered so
+    // blank rows don't break pagination.
+    const imageList: string[] = Array.isArray(promo.images)
+      ? (promo.images as string[]).filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+      : [];
+    if (imageList.length > 0) {
+      promoHeroImages = imageList
+        .map((u) => toRemoteImage(u))
+        .filter((img): img is ImageSourcePropType => img !== undefined);
+    } else if (promoHeroImage) {
+      promoHeroImages = [promoHeroImage];
+    }
   }
 
   const progressTarget =
@@ -327,6 +348,9 @@ export function mapDealRouteToProductDetail(input: {
     spendBadge: promoBadge ?? spendBadge,
     image: heroImage,
     heroImage: promoHeroImage ?? heroImage,
+    heroImages: promoHeroImages.length > 0
+      ? promoHeroImages
+      : (promoHeroImage ? [promoHeroImage] : (heroImage ? [heroImage] : [])),
     favorited: route.favorited ?? deal?.isFavorited ?? false,
     progressCurrent,
     progressTarget,

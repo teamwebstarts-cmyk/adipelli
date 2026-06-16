@@ -8,6 +8,7 @@
 export {
   ProductDetailBadges,
   ProductDetailChallengeCard,
+  ProductDetailHeroCarousel,
   ProductDetailHeroHeader,
   ProductDetailPointsProgress,
   ProductDetailRedemptionInfo,

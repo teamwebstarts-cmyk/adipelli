@@ -116,7 +116,20 @@ export type ProductDetailData = {
   discountBadge: string;
   spendBadge: string;
   image: ImageSourcePropType | undefined;
+  /**
+   * Single hero image. Kept for back-compat with callers that only know
+   * about one image; new code should read `heroImages` which always
+   * contains at least one entry.
+   */
   heroImage: ImageSourcePropType | undefined;
+  /**
+   * Ordered list of hero images. When the underlying promo has 2+ images
+   * the detail screen renders a swipeable carousel; when it has exactly
+   * one (or none) the single-image hero is shown as before. The hero
+   * container is always the same fixed aspect ratio so the screen does
+   * not reflow between slides.
+   */
+  heroImages: readonly ImageSourcePropType[];
   favorited: boolean;
   progressCurrent: number;
   progressTarget: number;
@@ -155,6 +168,7 @@ export const DEFAULT_PRODUCT_DETAIL: ProductDetailData = {
   spendBadge: 'Spend $5',
   image: undefined,
   heroImage: undefined,
+  heroImages: [],
   favorited: false,
   progressCurrent: 500,
   progressTarget: 5000,

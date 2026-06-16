@@ -1,11 +1,15 @@
-import React from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Dimensions,
+  FlatList,
   Image,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
+  type ImageSourcePropType,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
@@ -369,6 +373,63 @@ export function ProductDetailChallengeCard({
       ? `you can redeem for ${steps} time${steps === 1 ? '' : 's'}`
       : 'Complete the challenge to earn coins';
 
+  // Coins row is allowed to extend past the card's inner width when the
+  // promo has too many claims (e.g. 20+). We never let a coin overflow
+  // the banner itself:
+  //   cardWidth 385 − outer padding 6*2 − inner border 1*2 − inner pad 16*2
+  //   = 341. With each step 39.326 + 34 gap, ~4 fit comfortably; the rest
+  //   scroll horizontally (no overlap with surrounding text).
+  const innerContentWidth =
+    L.challengeCardWidth - 2 * 6 - 2 * 1 - 2 * 16; // ≈ 341
+  const stepStride = L.challengeStepSize + L.challengeStepGap;
+  const visibleCount = Math.max(1, Math.floor(innerContentWidth / stepStride));
+  const isOverflowing = steps > visibleCount;
+
+  // Keep the most recently-completed coin in view inside the
+  // overflowed variant so users can see their progress.
+  const coinsScrollRef = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (!isOverflowing || completed <= 0) return;
+    const target = Math.max(0, completed - 1);
+    coinsScrollRef.current?.scrollTo({
+      x: Math.max(0, target * stepStride - stepStride),
+      animated: true,
+    });
+  }, [completed, isOverflowing, stepStride]);
+
+  // For the scrollable variant, the static track is too short to show
+  // real progress (the row extends past it), so we leave it empty and
+  // rely on the active/silver ring state to convey progress as the user
+  // scrolls. The non-overflowing variant keeps the orange fill.
+  const barFillPercent = isOverflowing ? 0 : progressRatio * 100;
+
+  const renderStep = (index: number) => {
+    const active = index < completed;
+    const Ring = active ? ActiveRing : InactiveRing;
+    return (
+      <View
+        key={`step-${index}`}
+        style={{
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: u(L.challengeStepSize),
+          height: u(L.challengeStepSize),
+        }}
+      >
+        <Ring
+          width={u(L.challengeStepSize)}
+          height={u(L.challengeStepSize)}
+          style={StyleSheet.absoluteFillObject}
+        />
+        <Image
+          source={active ? PRODUCT_DETAIL_IMAGES.goldCoin : PRODUCT_DETAIL_IMAGES.silverCoin}
+          style={{ width: u(L.challengeCoinSize), height: u(L.challengeCoinSize) }}
+          resizeMode="cover"
+        />
+      </View>
+    );
+  };
+
   return (
     <View style={{ marginBottom: u(28), alignItems: 'center' }}>
       <LinearGradient
@@ -420,7 +481,10 @@ export function ProductDetailChallengeCard({
           </Text>
 
           <View style={{ height: u(L.challengeStepSize), width: '100%', justifyContent: 'center' }}>
-            {/* Progress Bar Track in Background */}
+            {/* Progress Bar Track in Background. The track is clipped to
+                the card's inner width, so even when the coin row
+                scrolls past the right edge the bar never visually
+                overflows the banner. */}
             <View
               style={{
                 position: 'absolute',
@@ -434,7 +498,7 @@ export function ProductDetailChallengeCard({
             >
               <View
                 style={{
-                  width: `${completed > 0 ? progressRatio * 100 : 0}%`,
+                  width: `${barFillPercent}%`,
                   height: '100%',
                   backgroundColor: FIGMA_COLORS.primary,
                   borderRadius: 100,
@@ -442,42 +506,57 @@ export function ProductDetailChallengeCard({
               />
             </View>
 
-            {/* Coins Row on top — active for completed claims. */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                width: '100%',
-              }}
-            >
-              {Array.from({ length: steps }).map((_, index) => {
-                const active = index < completed;
-                const Ring = active ? ActiveRing : InactiveRing;
-                return (
+            {isOverflowing ? (
+              /* Scrollable variant: when the promo has more claims
+                 than can fit in the card width, we render the row in
+                 a horizontal ScrollView. ScrollView's default
+                 clipping ensures coins that pass the right edge are
+                 physically hidden — they never overlap the
+                 surrounding text or banner. */
+              <ScrollView
+                ref={coinsScrollRef}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={{ width: '100%' }}
+                contentContainerStyle={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  // Anchor the first coin under the left end of the
+                  // static bar and the last under the right end, so
+                  // the rings line up with the bar's start/stop.
+                  paddingLeft: u(L.challengeStepSize / 2),
+                  paddingRight: u(L.challengeStepSize / 2),
+                }}
+                accessibilityLabel={`Redemption challenge progress, ${completed} of ${steps} claims earned. Scroll horizontally to see all claims.`}
+              >
+                {Array.from({ length: steps }).map((_, index) => (
                   <View
                     key={`step-${index}`}
                     style={{
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: u(L.challengeStepSize),
-                      height: u(L.challengeStepSize),
+                      marginRight:
+                        index === steps - 1 ? 0 : u(L.challengeStepGap),
                     }}
                   >
-                    <Ring
-                      width={u(L.challengeStepSize)}
-                      height={u(L.challengeStepSize)}
-                      style={StyleSheet.absoluteFillObject}
-                    />
-                    <Image
-                      source={active ? PRODUCT_DETAIL_IMAGES.goldCoin : PRODUCT_DETAIL_IMAGES.silverCoin}
-                      style={{ width: u(L.challengeCoinSize), height: u(L.challengeCoinSize) }}
-                      resizeMode="cover"
-                    />
+                    {renderStep(index)}
                   </View>
-                );
-              })}
-            </View>
+                ))}
+              </ScrollView>
+            ) : (
+              /* Static layout: ≤ visibleCount steps, evenly spaced.
+                 The first coin is anchored at the bar's left end and
+                 the last at its right end, matching the Figma
+                 design. */
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  width: '100%',
+                }}
+              >
+                {Array.from({ length: steps }).map((_, index) => renderStep(index))}
+              </View>
+            )}
           </View>
         </View>
       </LinearGradient>
@@ -568,6 +647,146 @@ export function ProductDetailSection({
           marginRight: -u(L.contentPadX),
         }}
       />
+    </View>
+  );
+}
+
+/**
+ * Swipeable multi-image hero. The container is always the same fixed
+ * aspect ratio (Figma `heroHeight` × `screenWidth`) so the screen does
+ * not reflow between slides — every image is rendered with
+ * `resizeMode="cover"` into that same box, and the carousel itself sits
+ * in a `FlatList` with `pagingEnabled` so swipes snap to a slide.
+ *
+ * When `images.length <= 1` the carousel collapses to a single
+ * `Image` with the same aspect ratio and no pager dots, so the
+ * "promo with one image" case looks identical to the previous
+ * single-image hero.
+ */
+export function ProductDetailHeroCarousel({
+  u,
+  images,
+  fallbackLetter,
+  height,
+  width,
+}: ScaleProps & {
+  images: readonly ImageSourcePropType[];
+  /** Letter shown in the colored placeholder when `images` is empty. */
+  fallbackLetter: string;
+  height: number;
+  width: number;
+}) {
+  const listRef = useRef<FlatList<ImageSourcePropType>>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const list = images.length > 0 ? images : [];
+  const showDots = list.length > 1;
+
+  useEffect(() => {
+    // If the upstream list shrinks (e.g. data refresh), reset the active
+    // index so the pager dot doesn't get stuck out of range.
+    if (activeIndex >= list.length) {
+      setActiveIndex(0);
+      listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    }
+  }, [activeIndex, list.length]);
+
+  if (list.length === 0) {
+    return (
+      <View
+        style={{
+          width,
+          height: u(height),
+          backgroundColor: '#FFF1E7',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+        accessibilityLabel="Product image unavailable"
+      >
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(72),
+            color: '#FE5200',
+            textTransform: 'uppercase',
+          }}
+        >
+          {fallbackLetter}
+        </Text>
+      </View>
+    );
+  }
+
+  if (list.length === 1) {
+    return (
+      <Image
+        source={list[0]}
+        style={{ width, height: u(height) }}
+        resizeMode="cover"
+        accessibilityLabel="Product hero image"
+      />
+    );
+  }
+
+  return (
+    <View style={{ width, height: u(height), position: 'relative' }}>
+      <FlatList
+        ref={listRef}
+        data={list}
+        keyExtractor={(_item, index) => `hero-${index}`}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={width}
+        decelerationRate="fast"
+        onMomentumScrollEnd={(e) => {
+          const idx = Math.round(e.nativeEvent.contentOffset.x / width);
+          setActiveIndex(Math.min(Math.max(idx, 0), list.length - 1));
+        }}
+        getItemLayout={(_data, index) => ({ length: width, offset: width * index, index })}
+        initialNumToRender={1}
+        windowSize={3}
+        removeClippedSubviews
+        renderItem={({ index }) => (
+          <Image
+            source={list[index]}
+            style={{ width, height: u(height) }}
+            resizeMode="cover"
+            accessibilityLabel={`Product image ${index + 1} of ${list.length}`}
+          />
+        )}
+      />
+      {showDots ? (
+        <View
+          style={{
+            position: 'absolute',
+            bottom: u(16),
+            left: 0,
+            right: 0,
+            flexDirection: 'row',
+            justifyContent: 'center',
+            alignItems: 'center',
+            gap: u(6),
+          }}
+          pointerEvents="none"
+        >
+          {list.map((_img, i) => (
+            <View
+              key={`dot-${i}`}
+              style={{
+                width: i === activeIndex ? u(20) : u(6),
+                height: u(6),
+                borderRadius: u(3),
+                backgroundColor: i === activeIndex ? '#FE5200' : 'rgba(255,255,255,0.85)',
+                shadowColor: '#000',
+                shadowOpacity: 0.15,
+                shadowRadius: 2,
+                shadowOffset: { width: 0, height: 1 },
+                elevation: 2,
+              }}
+            />
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

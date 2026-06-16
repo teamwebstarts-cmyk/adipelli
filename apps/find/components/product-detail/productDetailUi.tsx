@@ -373,26 +373,31 @@ export function ProductDetailChallengeCard({
       ? `you can redeem for ${steps} time${steps === 1 ? '' : 's'}`
       : 'Complete the challenge to earn coins';
 
-  // Coins row is allowed to extend past the card's inner width when the
-  // promo has too many claims (e.g. 20+). We never let a coin overflow
-  // the banner itself:
-  //   cardWidth 385 − outer padding 6*2 − inner border 1*2 − inner pad 16*2
-  //   = 341. With each step 39.326 + 34 gap, ~4 fit comfortably; the rest
-  //   scroll horizontally (no overlap with surrounding text).
-  const innerContentWidth =
-    L.challengeCardWidth - 2 * 6 - 2 * 1 - 2 * 16; // ≈ 341
+  // The Redemption Challenge card always shows the first 5 coins
+  // directly on the banner — those fit inside the card's inner width
+  // even at the Figma design width (5 × 39.326 + 4 × 34 = 332.6 < 341).
+  // When a promo has more than 5 claims, the extras are rendered in a
+  // horizontal ScrollView so users can swipe through to see them.
+  // We never let a coin overflow the banner itself: the ScrollView's
+  // default clipping ensures coins past the right edge are physically
+  // hidden.
+  const VISIBLE_CHALLENGE_COINS = 5;
+  const isOverflowing = steps > VISIBLE_CHALLENGE_COINS;
   const stepStride = L.challengeStepSize + L.challengeStepGap;
-  const visibleCount = Math.max(1, Math.floor(innerContentWidth / stepStride));
-  const isOverflowing = steps > visibleCount;
 
   // Keep the most recently-completed coin in view inside the
-  // overflowed variant so users can see their progress.
+  // overflowed variant so users can see their progress. We never
+  // scroll *before* the 5th coin — the first 5 are always anchored
+  // on the banner, in their original Figma positions.
   const coinsScrollRef = useRef<ScrollView>(null);
   useEffect(() => {
-    if (!isOverflowing || completed <= 0) return;
-    const target = Math.max(0, completed - 1);
+    if (!isOverflowing || completed <= VISIBLE_CHALLENGE_COINS) return;
+    // Auto-scroll so the most recently completed coin (and the four
+    // preceding coins) are visible. We start the scroll only after
+    // the user has earned at least one of the overflow claims.
+    const overflowClaim = completed - VISIBLE_CHALLENGE_COINS; // 1-based
     coinsScrollRef.current?.scrollTo({
-      x: Math.max(0, target * stepStride - stepStride),
+      x: Math.max(0, (overflowClaim - 1) * stepStride),
       animated: true,
     });
   }, [completed, isOverflowing, stepStride]);
@@ -507,12 +512,15 @@ export function ProductDetailChallengeCard({
             </View>
 
             {isOverflowing ? (
-              /* Scrollable variant: when the promo has more claims
-                 than can fit in the card width, we render the row in
-                 a horizontal ScrollView. ScrollView's default
-                 clipping ensures coins that pass the right edge are
-                 physically hidden — they never overlap the
-                 surrounding text or banner. */
+              /* Scrollable variant: when the promo has more than 5
+                 claims we render the row in a horizontal ScrollView.
+                 The first 5 coins remain anchored at the left of the
+                 card (matching their Figma positions), and the
+                 remaining coins extend past the right edge — physically
+                 clipped by the ScrollView so they never overlap the
+                 surrounding text or banner. As the user earns
+                 additional claims, the row auto-scrolls to keep the
+                 most recently-completed coin in view. */
               <ScrollView
                 ref={coinsScrollRef}
                 horizontal
@@ -542,7 +550,7 @@ export function ProductDetailChallengeCard({
                 ))}
               </ScrollView>
             ) : (
-              /* Static layout: ≤ visibleCount steps, evenly spaced.
+              /* Static layout: ≤ 5 steps, evenly spaced.
                  The first coin is anchored at the bar's left end and
                  the last at its right end, matching the Figma
                  design. */

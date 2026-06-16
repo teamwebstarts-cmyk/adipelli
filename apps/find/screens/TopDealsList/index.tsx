@@ -52,8 +52,12 @@ export default function TopDealsListScreen() {
 
   const openDetail = useCallback(
     (item: ProductCardData) => {
+      // The detail screen calls `promoProductService.getByProductId(productId)`,
+      // which takes the underlying Product ObjectId — not the PromoProduct's
+      // own id (that's stored in `item.promoProductId`). The card now carries
+      // both, and the router consumes the one the backend actually wants.
       navigation.navigate('top-deals-detail', {
-        productId: item.id,
+        productId: item.productId || item.id,
         storeId: item.storeId,
         productName: item.title,
         category: item.category,

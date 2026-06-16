@@ -4,6 +4,7 @@ import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 import type { IPromoDealCard } from '@adipeli/shared-types/src/dealsHubPromo';
 
 import type { ProductCardData } from '@/components/product';
+import { formatSpendBadge } from '@/components/product/productCardAssets';
 import type { StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
 import { isGasStationStation } from './dashboardHelpers';
@@ -203,15 +204,18 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
     dealPrice: deal.dealPrice ?? undefined,
     originalPrice: deal.originalPrice ?? undefined,
     dealDescription: deal.dealDescription,
-    isPromo: false,
   };
 }
 
 /**
  * Map a promo deal card (returned by `/promo-products/top-deals`) to the
- * product card data shape consumed by `ProductCard`. Sets `isPromo: true`
- * so the card renders the small PROMO pill, and uses
- * `coinReward * (maxClaims - userClaimsUsed)` for the coin display.
+ * product card data shape consumed by `ProductCard`. The orange "Spend $X"
+ * badge (with abbreviated K/M suffix for big values) is the single promo
+ * affordance — the previous dark "PROMO" pill was removed.
+ *
+ * `id` keeps the PromoProduct's own id (legacy / favorite toggle key)
+ * while the new `productId` field carries the underlying Product ObjectId
+ * that the detail screen passes to `promoProductService.getByProductId`.
  */
 export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number): ProductCardData {
   const image = toRemoteImageSource(
@@ -219,7 +223,14 @@ export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number):
       productImage: promo.productImage ?? null,
     })
   );
-  const badge = promo.badgeLabel || `Spend $${promo.spendThreshold}`;
+  // Use the backend-supplied `badgeLabel` if present, otherwise build a
+  // compact "Spend $X" label from the threshold. Big values get the
+  // abbreviated K/M suffix so they fit in the 72px pill.
+  const explicitLabel = promo.badgeLabel?.trim();
+  const badge =
+    explicitLabel && explicitLabel.length > 0
+      ? explicitLabel
+      : formatSpendBadge(promo.spendThreshold);
   const remaining = Math.max(0, promo.maxClaims - promo.userClaimsUsed);
   const points = Math.min(MAX_DISPLAY_POINTS, Math.max(0, promo.coinReward * remaining));
   return {
@@ -234,7 +245,7 @@ export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number):
     dealPrice: promo.dealPrice ?? undefined,
     originalPrice: promo.originalPrice ?? undefined,
     dealDescription: promo.dealDescription,
-    isPromo: true,
+    productId: String(promo.productId ?? ''),
     promoProductId: String(promo.promoProductId ?? ''),
   };
 }

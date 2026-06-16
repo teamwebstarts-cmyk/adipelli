@@ -37,7 +37,6 @@ export function ProductCard({
   badge,
   image,
   favorited = false,
-  isPromo = false,
   variant = 'carousel',
   onPress,
   onToggleFavorite,
@@ -133,9 +132,10 @@ export function ProductCard({
                 {
                   top: u(L.badgeOffset, sx),
                   right: u(L.badgeOffset, sx),
-                  width: u(L.badgeWidth, sx),
+                  minWidth: u(L.badgeWidth, sx),
                   height: u(L.badgeHeight, sx),
                   borderRadius: u(L.badgeRadius, sx),
+                  paddingHorizontal: u(8, sx),
                 },
               ]}
             >
@@ -151,29 +151,10 @@ export function ProductCard({
               </Text>
             </View>
           ) : null}
-          {isPromo ? (
-            <View
-              style={[
-                styles.promoPill,
-                {
-                  top: u(L.badgeOffset, sx),
-                  left: u(L.badgeOffset, sx),
-                  paddingHorizontal: u(6, sx),
-                  height: u(20, sx),
-                  borderRadius: u(10, sx),
-                },
-              ]}
-              accessibilityLabel="Promotional product"
-            >
-              <Text
-                style={[styles.promoPillText, { fontSize: u(9, sx) }]}
-                numberOfLines={1}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                PROMO
-              </Text>
-            </View>
-          ) : null}
+          {/* The previous "PROMO" pill on the top-left was removed — the
+              orange "Spend $X" badge on the top-right is the single promo
+              affordance now. Promotional vs non-promotional cards are
+              differentiated only by that badge text. */}
         </View>
 
         <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
@@ -278,17 +259,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     textAlign: 'center',
     letterSpacing: 0.2,
-  },
-  promoPill: {
-    position: 'absolute',
-    backgroundColor: '#0f172a',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  promoPillText: {
-    fontFamily: FIGMA_FONT.semibold,
-    color: '#ffffff',
-    letterSpacing: 0.5,
   },
   pointsRow: {
     flexDirection: 'row',

@@ -17,7 +17,7 @@ export const PRODUCT_CARD_LAYOUT = {
   imageRadius: 10,
   carouselImageHeight: 96,
   gridImageHeight: 100,
-  badgeWidth: 64.31,
+  badgeWidth: 72,
   badgeHeight: 22,
   badgeRadius: 100,
   badgeBg: '#ff5b0d',
@@ -47,6 +47,46 @@ export const PRODUCT_CARD_SHADOW = {
   elevation: 4,
 } as const;
 
+/**
+ * Compact the dollar amount shown on the orange "Spend" pill so big numbers
+ * don't overflow the 72px-wide badge. Examples:
+ *   formatSpendValue(5)     -> "5"
+ *   formatSpendValue(50)    -> "50"
+ *   formatSpendValue(2500)  -> "2.5K"
+ *   formatSpendValue(50000) -> "50K"
+ *   formatSpendValue(1500000) -> "1.5M"
+ * Non-finite / negative / zero values fall back to the raw numeric string.
+ */
+export function formatSpendValue(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value) || value <= 0) return '0';
+  const abs = Math.abs(value);
+  if (abs < 1_000) return String(Math.round(value));
+  if (abs < 1_000_000) {
+    const k = value / 1_000;
+    const rounded = Math.round(k * 10) / 10;
+    return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}K`;
+  }
+  if (abs < 1_000_000_000) {
+    const m = value / 1_000_000;
+    const rounded = Math.round(m * 10) / 10;
+    return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}M`;
+  }
+  const b = value / 1_000_000_000;
+  const rounded = Math.round(b * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}B`;
+}
+
+/**
+ * Build a `Spend $X` badge label. Returns the empty string when the
+ * threshold is missing or non-positive, so callers can decide whether
+ * to render the pill.
+ */
+export function formatSpendBadge(threshold: number | null | undefined): string {
+  const v = Number(threshold);
+  if (!Number.isFinite(v) || v <= 0) return '';
+  return `Spend $${formatSpendValue(v)}`;
+}
+
 /** Shared product/deal row data — use on every screen that renders ProductCard. */
 export type ProductCardData = {
   id: string;
@@ -61,11 +101,21 @@ export type ProductCardData = {
   originalPrice?: number | null;
   dealDescription?: string;
   /**
-   * Promotional Product flag. When true the card renders a small "PROMO" pill
-   * alongside the discount badge. The Finder Home Top Deals carousel only
-   * shows cards where this is true (the backend pre-filters via home.ts).
+   * The ObjectId of the underlying Product. Required when this card is
+   * opened from a screen that calls `promoProductService.getByProductId`
+   * — that endpoint takes a *product* id, not the PromoProduct's own id.
+   * Falls back to `id` for non-promo cards where the two are the same.
    */
-  isPromo?: boolean;
-  /** ObjectId of the PromoProduct — used by the product detail gate. */
+  productId?: string;
+  /**
+   * ObjectId of the PromoProduct — used by the product detail gate.
+   * Marked as the special "this is a promo card" signal for any caller
+   * that still wants to branch on promo vs non-promo. The product card
+   * itself no longer renders a "PROMO" pill — that label was removed in
+   * favor of the existing orange "Spend $X" badge.
+   */
   promoProductId?: string;
+  /** @deprecated kept only so old callers compile. The "PROMO" pill is no
+   * longer rendered on the card. Use `promoProductId` to detect a promo. */
+  isPromo?: boolean;
 };

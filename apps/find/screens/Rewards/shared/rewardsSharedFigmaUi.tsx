@@ -280,8 +280,15 @@ export function RewardsTierJourneyCard({
             <Text
               style={[
                 styles.tierLabel,
-                { fontSize: u(L.tierLabelSize), lineHeight: u(L.tierLabelLineHeight) },
+                {
+                  fontSize: u(L.tierLabelSize),
+                  lineHeight: u(L.tierLabelLineHeight),
+                  flexShrink: 0,
+                },
               ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
             >
               Bronze
             </Text>
@@ -295,6 +302,7 @@ export function RewardsTierJourneyCard({
                 styles.tierLabel,
                 { fontSize: u(L.tierLabelSize), lineHeight: u(L.tierLabelLineHeight), textAlign: 'center' },
               ]}
+              numberOfLines={1}
             >
               Silver
             </Text>
@@ -308,6 +316,7 @@ export function RewardsTierJourneyCard({
                 styles.tierLabelGold,
                 { fontSize: u(L.tierLabelSize), lineHeight: u(L.tierLabelLineHeight) },
               ]}
+              numberOfLines={1}
             >
               Gold
             </Text>

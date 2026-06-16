@@ -660,14 +660,32 @@ export function ProductDetailSection({
 }
 
 /**
- * Swipeable multi-image hero. The container is always the same fixed
- * aspect ratio (Figma `heroHeight` × `screenWidth`) so the screen does
- * not reflow between slides — every image is rendered with
- * `resizeMode="cover"` into that same box, and the carousel itself sits
- * in a `FlatList` with `pagingEnabled` so swipes snap to a slide.
+ * Swipeable + auto-advancing multi-image hero.
+ *
+ * The container is always the same fixed aspect ratio (Figma
+ * `heroHeight` × `screenWidth`) so the screen does not reflow between
+ * slides — every image is rendered with `resizeMode="cover"` into that
+ * same box, and the carousel itself sits in a `FlatList` with
+ * `pagingEnabled` so swipes snap to a slide.
+ *
+ * Auto-advance:
+ *   - When the list has 2+ images we advance the slide every
+ *     `L.carouselAutoplayMs` ms.
+ *   - The timer pauses while the user is touching the carousel and
+ *     resumes a full interval after release, so a swipe doesn't get
+ *     hijacked mid-motion.
+ *   - The timer also pauses when the screen is unmounted.
+ *
+ * Pager:
+ *   - When the list has 2+ images we render a strip of small
+ *     thumbnail previews at the bottom of the hero. Each tile shows a
+ *     scaled preview of the corresponding image. The active tile is
+ *     highlighted with a brand-orange border and full opacity; the
+ *     rest are dimmed. Tapping a thumb jumps the carousel to that
+ *     image. Tiles are sized from `L.thumbSize` / `L.thumbGap`.
  *
  * When `images.length <= 1` the carousel collapses to a single
- * `Image` with the same aspect ratio and no pager dots, so the
+ * `Image` with the same aspect ratio and no pager, so the
  * "promo with one image" case looks identical to the previous
  * single-image hero.
  */
@@ -684,19 +702,50 @@ export function ProductDetailHeroCarousel({
   height: number;
   width: number;
 }) {
+  const L = PRODUCT_DETAIL_LAYOUT;
   const listRef = useRef<FlatList<ImageSourcePropType>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const list = images.length > 0 ? images : [];
-  const showDots = list.length > 1;
+  /**
+   * True while the user's finger is on the carousel. We use this to
+   * pause auto-advance so a swipe isn't interrupted mid-motion. The
+   * `onScrollBeginDrag` / `onScrollEndDrag` handlers on the FlatList
+   * set/clear this flag.
+   */
+  const [isUserScrolling, setIsUserScrolling] = useState(false);
+  const list = images.length > 0 ? [...images] : [];
+  const showPager = list.length > 1;
+  const autoplayMs = L.carouselAutoplayMs;
 
   useEffect(() => {
     // If the upstream list shrinks (e.g. data refresh), reset the active
-    // index so the pager dot doesn't get stuck out of range.
+    // index so the pager thumbnail doesn't get stuck out of range.
     if (activeIndex >= list.length) {
       setActiveIndex(0);
       listRef.current?.scrollToOffset({ offset: 0, animated: false });
     }
   }, [activeIndex, list.length]);
+
+  // Auto-advance. The interval lives for the lifetime of the
+  // `list.length` + `isUserScrolling` + `autoplayMs` tuple. While the
+  // user is dragging we skip the tick; once they release we wait a
+  // full interval before the next advance so they have time to look
+  // at the slide they just landed on.
+  useEffect(() => {
+    if (!showPager) return;
+    if (isUserScrolling) return;
+    const id = setInterval(() => {
+      setActiveIndex((prev) => {
+        if (list.length <= 1) return prev;
+        const next = (prev + 1) % list.length;
+        listRef.current?.scrollToOffset({
+          offset: next * width,
+          animated: true,
+        });
+        return next;
+      });
+    }, autoplayMs);
+    return () => clearInterval(id);
+  }, [showPager, isUserScrolling, autoplayMs, list.length, width]);
 
   if (list.length === 0) {
     return (
@@ -746,6 +795,8 @@ export function ProductDetailHeroCarousel({
         showsHorizontalScrollIndicator={false}
         snapToInterval={width}
         decelerationRate="fast"
+        onScrollBeginDrag={() => setIsUserScrolling(true)}
+        onScrollEndDrag={() => setIsUserScrolling(false)}
         onMomentumScrollEnd={(e) => {
           const idx = Math.round(e.nativeEvent.contentOffset.x / width);
           setActiveIndex(Math.min(Math.max(idx, 0), list.length - 1));
@@ -763,36 +814,64 @@ export function ProductDetailHeroCarousel({
           />
         )}
       />
-      {showDots ? (
+      {showPager ? (
+        /*
+         * Thumbnail preview strip. Each tile is a small rounded
+         * rectangle showing a scaled preview of the corresponding
+         * hero image. The active tile is highlighted with a
+         * brand-orange border and full opacity; the rest are dimmed.
+         * Tapping a thumb jumps the carousel to that image and resets
+         * the auto-advance cycle.
+         */
         <View
           style={{
             position: 'absolute',
-            bottom: u(16),
-            left: 0,
-            right: 0,
+            bottom: u(L.thumbStripBottom),
+            left: u(L.thumbStripSidePad),
+            right: u(L.thumbStripSidePad),
             flexDirection: 'row',
             justifyContent: 'center',
             alignItems: 'center',
-            gap: u(6),
+            gap: u(L.thumbGap),
           }}
-          pointerEvents="none"
+          accessibilityLabel={`Image ${activeIndex + 1} of ${list.length}`}
+          pointerEvents="box-none"
         >
-          {list.map((_img, i) => (
-            <View
-              key={`dot-${i}`}
-              style={{
-                width: i === activeIndex ? u(20) : u(6),
-                height: u(6),
-                borderRadius: u(3),
-                backgroundColor: i === activeIndex ? '#FE5200' : 'rgba(255,255,255,0.85)',
-                shadowColor: '#000',
-                shadowOpacity: 0.15,
-                shadowRadius: 2,
-                shadowOffset: { width: 0, height: 1 },
-                elevation: 2,
-              }}
-            />
-          ))}
+          {list.map((img, i) => {
+            const isActive = i === activeIndex;
+            return (
+              <Pressable
+                key={`thumb-${i}`}
+                onPress={() => {
+                  setActiveIndex(i);
+                  listRef.current?.scrollToOffset({
+                    offset: i * width,
+                    animated: true,
+                  });
+                }}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={`Show image ${i + 1} of ${list.length}`}
+                accessibilityState={{ selected: isActive }}
+                style={{
+                  width: u(L.thumbSize),
+                  height: u(L.thumbSize),
+                  borderRadius: u(L.thumbRadius),
+                  borderWidth: u(L.thumbBorderWidth),
+                  borderColor: isActive ? FIGMA_COLORS.primary : 'transparent',
+                  overflow: 'hidden',
+                  opacity: isActive ? 1 : L.thumbInactiveOpacity,
+                  backgroundColor: '#FFF1E7',
+                }}
+              >
+                <Image
+                  source={img}
+                  style={{ width: '100%', height: '100%' }}
+                  resizeMode="cover"
+                />
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
     </View>

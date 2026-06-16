@@ -285,7 +285,7 @@ async function buildPromoCard(args: {
       ? Math.max(0, Math.round(((originalPrice - dealPrice) / originalPrice) * 100))
       : null,
     savingsAmount: originalPrice && dealPrice ? Math.max(0, originalPrice - dealPrice) : null,
-    dealDescription: promo.description ?? `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent.`,
+    dealDescription: `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent.`,
     productDescription: prod.description,
     personalizedReason: `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent`,
     source: "promo",

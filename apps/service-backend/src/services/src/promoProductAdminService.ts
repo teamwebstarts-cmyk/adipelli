@@ -60,9 +60,11 @@ function validatePayload(payload: any) {
   if (!payload.productId || !Types.ObjectId.isValid(String(payload.productId))) {
     throw new AdminPromoValidationError("productId is required and must be an ObjectId");
   }
-  if (!payload.title || typeof payload.title !== "string" || !payload.title.trim()) {
-    throw new AdminPromoValidationError("title is required");
-  }
+  // v3: title and description are no longer collected from the admin
+  // form. The customer-facing title is derived from the linked product
+  // (name + category) and the description block has been removed.
+  // We accept (and drop) any legacy title/description in the payload
+  // for back-compat with older admin clients.
   if (typeof payload.coinReward !== "number" || payload.coinReward < 1) {
     throw new AdminPromoValidationError("coinReward must be a number ≥ 1");
   }
@@ -153,17 +155,13 @@ export const promoAdminService = {
   recomputeProductFlag,
 
   async list(req: Request, query: Record<string, string | undefined> = {}) {
-    const { promoProduct } = readAdminModels(req);
+    const { promoProduct, product } = readAdminModels(req);
     const filter: Record<string, unknown> = {};
     if (query.status && PROMO_STATUSES.includes(query.status as PromoStatus)) {
       filter.status = query.status;
     }
     if (query.productId && Types.ObjectId.isValid(String(query.productId))) {
       filter.productId = new Types.ObjectId(String(query.productId));
-    }
-    if (query.q) {
-      const re = new RegExp(String(query.q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-      filter.title = re;
     }
     const limit = Math.min(parseInt(String(query.limit ?? "50"), 10) || 50, 200);
     const skip = Math.max(parseInt(String(query.skip ?? "0"), 10) || 0, 0);
@@ -173,7 +171,52 @@ export const promoAdminService = {
       .skip(skip)
       .limit(limit)
       .lean();
-    return rows;
+
+    // v3: title/description are gone. The admin list table now joins
+    // each promo with its linked product so the table can show
+    // `productName` / `productCategory` instead of the old title. We
+    // also support a free-text `q` filter by product name / UPC.
+    const productIds = Array.from(
+      new Set(rows.map((r: any) => String(r.productId)).filter(Boolean))
+    );
+    const productMap = new Map<string, any>();
+    if (productIds.length > 0) {
+      const products = await product
+        .find({ _id: { $in: productIds.map((id) => new Types.ObjectId(id)) } })
+        .select("name category upc images")
+        .lean();
+      for (const p of products as any[]) {
+        productMap.set(String(p._id), p);
+      }
+    }
+    const q = (query.q ?? "").toString().trim();
+    const qLower = q.toLowerCase();
+    const enriched = rows
+      .map((r: any) => {
+        const prod = productMap.get(String(r.productId));
+        return {
+          ...r,
+          productName: prod?.name ?? "",
+          productCategory: prod?.category ?? "",
+          productUPC: prod?.upc ?? "",
+          productImage:
+            (Array.isArray(prod?.images) && prod.images[0]) || prod?.image || null,
+        };
+      })
+      .filter((row) => {
+        if (!qLower) return true;
+        const haystack = [
+          row.productName,
+          row.productCategory,
+          row.productUPC,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(qLower);
+      });
+
+    return enriched;
   },
 
   async getById(req: Request, id: string) {
@@ -206,8 +249,10 @@ export const promoAdminService = {
 
     const user = (req as any).user;
     const createdBy = user?._id ? new Types.ObjectId(String(user._id)) : productId;
+    // v3: drop legacy title/description if a stale client still sends them.
+    const { title: _t, description: _d, ...cleanPayload } = payload;
     const doc: any = await promoProduct.create({
-      ...payload,
+      ...cleanPayload,
       productId,
       createdBy,
       status: payload.status ?? "active",
@@ -228,7 +273,9 @@ export const promoAdminService = {
     // We never persist client-only flags on the Mongoose model. `images`
     // and `notes` are already the canonical fields, so we can pass them
     // through as-is. `heroImage` is a derived/fallback for back-compat.
-    const $set: Record<string, unknown> = { ...payload };
+    // v3: strip legacy title/description if a stale client still sends them.
+    const { title: _t, description: _d, ...cleanPayload } = payload;
+    const $set: Record<string, unknown> = { ...cleanPayload };
     const doc: any = await promoProduct.findByIdAndUpdate(
       id,
       { $set },

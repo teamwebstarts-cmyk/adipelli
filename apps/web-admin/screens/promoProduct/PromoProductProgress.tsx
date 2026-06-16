@@ -375,7 +375,8 @@ const PromoProductProgress: React.FC = () => {
   return (
     <div className={styles.page}>
       <SectionHeader
-        title={progress.title}
+        title="Promo Progress"
+        subtitle={progress.title}
         breadcrumb="Promo management / Progress"
       >
         <button

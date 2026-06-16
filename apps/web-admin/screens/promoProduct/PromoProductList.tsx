@@ -51,7 +51,17 @@ const PromoProductList: React.FC = () => {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return rows;
     return rows.filter((r) => {
-      const hay = [r.title, r.description, String(r.productId)]
+      const enriched = r as IPromoProduct & {
+        productName?: string;
+        productCategory?: string;
+        productUPC?: string;
+      };
+      const hay = [
+        enriched.productName,
+        enriched.productCategory,
+        enriched.productUPC,
+        String(r.productId),
+      ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
@@ -76,7 +86,52 @@ const PromoProductList: React.FC = () => {
   };
 
   const columns: Column<IPromoProduct>[] = [
-    { header: 'Title', cell: (row) => <span style={{ fontWeight: 600 }}>{row.title}</span> },
+    {
+      header: 'Product',
+      cell: (row) => {
+        const enriched = row as IPromoProduct & {
+          productName?: string;
+          productCategory?: string;
+          productImage?: string | null;
+        };
+        const name = enriched.productName || 'Untitled product';
+        const category = enriched.productCategory
+          ? String(enriched.productCategory).replace(/_/g, ' ')
+          : '';
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {enriched.productImage ? (
+              <img
+                src={enriched.productImage}
+                alt={name}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 6,
+                  objectFit: 'cover',
+                  background: '#f3f4f6',
+                }}
+              />
+            ) : (
+              <div
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 6,
+                  background: '#f3f4f6',
+                }}
+              />
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontWeight: 600 }}>{name}</span>
+              {category ? (
+                <span style={{ fontSize: 12, color: '#6b7280' }}>{category}</span>
+              ) : null}
+            </div>
+          </div>
+        );
+      },
+    },
     { header: 'Status', cell: (row) => <span>{row.status}</span> },
     { header: 'Coins', cell: (row) => <span>{row.coinReward}</span> },
     { header: 'Max claims', cell: (row) => <span>{row.maxClaims}</span> },
@@ -173,7 +228,7 @@ const PromoProductList: React.FC = () => {
 
           <div style={{ maxWidth: 360 }}>
             <Input
-              placeholder="Search title, description, product…"
+              placeholder="Search by product name, category, or UPC…"
               icon={<Search size={16} />}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -192,7 +247,16 @@ const PromoProductList: React.FC = () => {
       </Card>
 
       {detail && (
-        <Modal isOpen onClose={() => setDetail(null)} title={detail.title} size="md">
+        <Modal
+          isOpen
+          onClose={() => setDetail(null)}
+          title={
+            (detail as IPromoProduct & { productName?: string }).productName
+              ? `${(detail as IPromoProduct & { productName?: string }).productName} promo`
+              : 'Promo product'
+          }
+          size="md"
+        >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 14, color: '#374151' }}>
             <div><strong>Status</strong> — {detail.status}</div>
             <div><strong>Coins / claim</strong> — {detail.coinReward}</div>

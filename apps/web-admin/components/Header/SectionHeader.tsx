@@ -3,14 +3,18 @@ import styles from './SectionHeader.module.css';
 
 interface SectionHeaderProps {
     title: string;
+    subtitle?: string;
     breadcrumb?: string;
     children?: React.ReactNode;
 }
 
-const SectionHeader: React.FC<SectionHeaderProps> = ({ title, breadcrumb, children }) => {
+const SectionHeader: React.FC<SectionHeaderProps> = ({ title, subtitle, breadcrumb, children }) => {
     return (
         <div className={styles.wrapper}>
-            <div className={styles.title}>{title}</div>
+            <div className={styles.titleBlock}>
+                <div className={styles.title}>{title}</div>
+                {subtitle ? <div className={styles.subtitle}>{subtitle}</div> : null}
+            </div>
 
             <div className={styles.rightContent}>
                 {children}

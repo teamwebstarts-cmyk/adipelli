@@ -32,6 +32,15 @@ export interface AsyncSearchableSelectProps {
     debounceMs?: number;
     /** Hint text shown under the field. */
     hint?: string;
+    /**
+     * The currently selected option, resolved by the parent. Used to
+     * render the trigger label on initial mount (e.g. edit screens)
+     * before the user has opened the dropdown and the fetcher has
+     * returned a page that contains the value. Without this, the trigger
+     * falls back to showing the raw `value` string, which for an ID
+     * looks like a blank / broken field.
+     */
+    selectedOption?: AsyncSelectOption;
 }
 
 /**
@@ -57,6 +66,7 @@ export const AsyncSearchableSelect: React.FC<AsyncSearchableSelectProps> = ({
     pageSize = 20,
     debounceMs = 250,
     hint,
+    selectedOption: selectedOptionProp,
 }) => {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
@@ -112,6 +122,18 @@ export const AsyncSearchableSelect: React.FC<AsyncSearchableSelectProps> = ({
             });
     }, [isOpen, debouncedTerm]);
 
+    // When the parent passes a pre-resolved `selectedOption` (edit screens)
+    // and the current page doesn't already contain it, seed the items list
+    // with it so opening the dropdown keeps the selection visible and the
+    // user can see what they're editing.
+    useEffect(() => {
+        if (!value || !selectedOptionProp) return;
+        if (selectedOptionProp.value !== value) return;
+        setItems((prev) =>
+            prev.some((o) => o.value === value) ? prev : [selectedOptionProp, ...prev]
+        );
+    }, [value, selectedOptionProp]);
+
     // Click outside closes the dropdown.
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
@@ -126,9 +148,17 @@ export const AsyncSearchableSelect: React.FC<AsyncSearchableSelectProps> = ({
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const selectedOption = items.find((opt) => opt.value === value) ||
-        // The selected option might not be in the current page; if so, the
-        // trigger just shows the raw value as a fallback.
+    // Prefer the parent-resolved option (set on edit screens before the
+    // dropdown is opened). Fall back to the current page's match, and as a
+    // last resort show the raw value as a label so the trigger is never
+    // blank. Without this precedence, edit screens render a meaningless
+    // ObjectId where the product name should be, making the form look
+    // "empty" even though `value` is correctly populated.
+    const selectedOption =
+        (value && selectedOptionProp && selectedOptionProp.value === value
+            ? selectedOptionProp
+            : undefined) ||
+        items.find((opt) => opt.value === value) ||
         (value ? { value, label: value } : undefined);
 
     const loadMore = () => {

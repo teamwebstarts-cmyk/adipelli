@@ -325,28 +325,29 @@ export function StoreDealProductCard({
 
         {/* Price row — hidden when the product has no price. The row
             sits at the bottom of the card, separated from the title
-            by a single 1px top border that spans the full card
-            content width (the "section divider" the user requested
-            when removing the previous bordered "pill" chrome). The
-            offer price is the primary number; if it is too long it
-            ellipsizes and never overlaps the secondary original
-            (strikethrough) price, which is also single-line and
-            ellipsized. */}
+            by a single 1px top divider that spans the full card
+            width edge-to-edge (drawn via a negative horizontal
+            margin so it reaches past the card's 10px content padding
+            and visually connects to the card outline, which is the
+            same colour). The price group (offer + original
+            strikethrough) is horizontally centered in the row; the
+            coin pill (when present) sits to the right. Long price
+            values ellipsize cleanly so the offer and the
+            strikethrough never overlap. */}
         {hasPrice ? (
-          <View
-            style={[
-              styles.priceRowContainer,
-              {
-                marginTop: u(6, sx),
-                borderTopColor: L.priceTopBorderColor,
-                borderTopWidth: L.priceTopBorderWidth,
-                paddingTop: u(6, sx),
-                paddingHorizontal: 0,
-              },
-            ]}
-          >
-            <View style={styles.priceRow}>
-              <View style={styles.priceLeft}>
+          <View style={[styles.priceRowContainer, { marginTop: u(6, sx) }]}>
+            <View
+              style={[
+                styles.priceDividerLine,
+                {
+                  height: u(L.priceTopBorderWidth, sx),
+                  backgroundColor: L.priceTopBorderColor,
+                  marginHorizontal: -u(L.padding, sx),
+                },
+              ]}
+            />
+            <View style={[styles.priceRow, { paddingTop: u(6, sx) }]}>
+              <View style={styles.priceGroup}>
                 <Text
                   style={[
                     styles.priceOffer,

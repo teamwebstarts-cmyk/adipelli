@@ -9,6 +9,14 @@ type _PromoProduct = IPromoProduct<Types.ObjectId>;
 // reward math, validity window, the `notes` free-text block, and the
 // `images` array (already in v1).
 
+// v3: `title` and `description` were removed entirely. The customer-
+// facing title on the product detail is derived from
+// `<product name> · <category>` and there is no description block.
+// Existing documents may still have these fields; Mongoose ignores
+// extra fields by default (strict: true drops them on save, strict:
+// false keeps them) — we set strict: "throw" elsewhere, so legacy
+// fields simply get dropped on the next save.
+
 const PromoProductSchema = new Schema<_PromoProduct>(
   {
     _id: { type: Schema.Types.ObjectId, auto: true },
@@ -19,8 +27,6 @@ const PromoProductSchema = new Schema<_PromoProduct>(
       index: true,
       unique: true,
     },
-    title: { type: String, required: true, trim: true },
-    description: { type: String, default: "" },
     heroImage: { type: String },
     images: { type: [String], default: [] },
     coinReward: { type: Number, required: true, min: 1 },
@@ -35,7 +41,7 @@ const PromoProductSchema = new Schema<_PromoProduct>(
     endsAt: { type: Date, index: true },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
   },
-  { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } }
+  { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" }, strict: false }
 );
 
 PromoProductSchema.index({ status: 1, startsAt: -1, endsAt: -1 });

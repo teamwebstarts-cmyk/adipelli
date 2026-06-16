@@ -16,6 +16,10 @@ type UserModelLike = {
   countDocuments(filter: any): Promise<number>;
 };
 
+type ProductModelLike = {
+  findById(id: any): any;
+};
+
 function readAnalyticsModels(req: Request) {
   const models = (req as any).models;
   if (!models) throw new Error("Models not attached to request — db not ready");
@@ -23,6 +27,7 @@ function readAnalyticsModels(req: Request) {
     promoProduct: models.promoProduct as PromoModelLike,
     promoProductClaim: models.promoProductClaim as ClaimModelLike,
     user: models.user as UserModelLike,
+    product: models.product as ProductModelLike,
   };
 }
 
@@ -118,7 +123,7 @@ export async function getAdminProgress(
   req: Request,
   promoId: string
 ): Promise<AdminProgressResponse> {
-  const { promoProduct, promoProductClaim, user } = readAnalyticsModels(req);
+  const { promoProduct, promoProductClaim, user, product } = readAnalyticsModels(req);
   if (!Types.ObjectId.isValid(promoId)) {
     throw new Error("Invalid promo id");
   }
@@ -128,6 +133,18 @@ export async function getAdminProgress(
     e.status = 404;
     throw e;
   }
+
+  // v3: the promo no longer carries a `title` field. Derive a display
+  // title from the linked product (`<name> · <category>`), or fall back
+  // to the product name, or the productId string as a last resort.
+  const linkedProduct = product && promo.productId
+    ? await product.findById(promo.productId).select("name category").lean()
+    : null;
+  const productName = (linkedProduct as any)?.name ?? "";
+  const productCategory = (linkedProduct as any)?.category ?? "";
+  const derivedTitle = productCategory
+    ? `${productName} · ${String(productCategory).replace(/_/g, " ")}`
+    : productName || String(promo.productId ?? "");
 
   const filter: any = { promoProductId: toOid(promoId) };
   const claims: any[] = await promoProductClaim.find(filter).lean();
@@ -185,7 +202,7 @@ export async function getAdminProgress(
 
   return {
     promoProductId: String(promo._id),
-    title: promo.title,
+    title: derivedTitle,
     status: promo.status as PromoStatus,
     coinReward: Number(promo.coinReward ?? 0),
     maxClaims: Number(promo.maxClaims ?? 0),

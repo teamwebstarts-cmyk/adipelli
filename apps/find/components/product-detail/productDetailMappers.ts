@@ -25,17 +25,33 @@ function formatCategory(value?: string | null): string {
     .trim();
 }
 
+/**
+ * The detail-screen header is always `<product name> · <category>`.
+ *
+ * Both halves are derived from the linked product, never from the promo
+ * (the promo's `title` / `description` fields were removed in v3). Falls
+ * back to the route-supplied `productName` and finally a generic "Product"
+ * placeholder when nothing is available.
+ */
 function buildProductTitle(
   product?: IProduct | null,
   deal?: Partial<IDealCard> | null,
   routeName?: string | null,
 ): string {
   const routeTitle = routeName?.trim();
-  if (routeTitle) return routeTitle;
-  if (deal?.productName?.trim()) return deal.productName.trim();
-  const parts = [product?.brand, product?.name, product?.sizeOrVariant].filter(Boolean);
-  if (parts.length > 0) return parts.join(' ');
-  return product?.name?.trim() || 'Product';
+  const baseName =
+    routeTitle ||
+    deal?.productName?.trim() ||
+    [product?.brand, product?.name, product?.sizeOrVariant]
+      .filter(Boolean)
+      .join(' ') ||
+    product?.name?.trim() ||
+    'Product';
+
+  const category = formatCategory(
+    (product as any)?.category ?? (deal as any)?.category
+  );
+  return category ? `${baseName} · ${category}` : baseName;
 }
 
 function shortTitleFrom(name: string): string {
@@ -208,25 +224,17 @@ export function mapDealRouteToProductDetail(input: {
   });
   const heroImage = toRemoteImage(heroUri);
 
-  const dealDescription =
-    route.dealDescription ??
-    storeConfig?.dealDescription ??
-    deal?.dealDescription ??
-    deal?.productDescription ??
-    '';
-
-  const productDescription =
-    route.productDescription ??
-    storeConfig?.productDescription ??
-    product?.description ??
-    '';
+  // v3: `dealDescription` / `productDescription` were used to render a
+  // "description" block on the detail screen. The product detail screen
+  // no longer shows that block — the header is the product name + category
+  // and the body lists the promo's conditions, includes, and excludes.
+  // We keep the `route.dealDescription` / `route.productDescription` typings
+  // for back-compat with callers that still pass them, but ignore them here.
 
   const includes = uniqueStrings([
     product?.brand ? `Brand: ${product.brand}` : null,
     product?.sizeOrVariant ? `Size: ${product.sizeOrVariant}` : null,
     product?.ingredients ? `Ingredients: ${product.ingredients}` : null,
-    productDescription ? productDescription : null,
-    dealDescription && dealDescription !== productDescription ? dealDescription : null,
     originalPrice != null && dealPrice != null && dealPrice < originalPrice
       ? `Regular price $${Number(originalPrice).toFixed(2)}, deal price $${Number(dealPrice).toFixed(2)}`
       : dealPrice != null
@@ -237,8 +245,6 @@ export function mapDealRouteToProductDetail(input: {
   ]);
 
   const conditions = uniqueStrings([
-    dealDescription || null,
-    productDescription && productDescription !== dealDescription ? productDescription : null,
     minSpend != null && minSpend > 0 ? `Minimum spend $${minSpend.toFixed(2)} required.` : null,
     dealPrice != null && dealPrice > 0 ? 'Limited-time store offer. While supplies last.' : null,
     'Scan your receipt in FYNGO after purchase to earn rewards.',
@@ -249,7 +255,10 @@ export function mapDealRouteToProductDetail(input: {
   // screen reads "PROMO — spend $X, earn Y coins" instead of the legacy
   // "deal price" framing. The legacy fields are still used as a safety net
   // when a particular promo field is missing.
-  let promoTitle: string | null = null;
+  //
+  // v3: `title` is NOT overridden by the promo. The header is always
+  // `<product name> · <category>`, sourced from the linked product. The
+  // promo no longer carries its own title or description.
   let promoBadge: string | null = null;
   let promoPoints: string | null = null;
   let promoProgressCurrent = 0;
@@ -269,7 +278,6 @@ export function mapDealRouteToProductDetail(input: {
    */
   let promoHeroImages: ImageSourcePropType[] = [];
   if (promo) {
-    promoTitle = promo.title?.trim() || title;
     const threshold = Number(promo.spendThreshold) || 0;
     const coinReward = Number(promo.coinReward) || 0;
     promoBadge = threshold > 0 ? `Spend $${threshold.toFixed(0)}` : '';
@@ -330,18 +338,25 @@ export function mapDealRouteToProductDetail(input: {
         ? 'One per customer while offer lasts'
         : 'Standard store availability applies';
 
+  // The challenge card is only shown for active promos. When `promo`
+  // is null we set `challengeMaxClaims` and `challengeCoinReward` to
+  // zeros so any consumer that still inspects them (e.g. legacy call
+  // sites) sees a clean "not applicable" value rather than a fake 5 /
+  // 100 fallback. The component (`ProductDetailChallengeCard`) is
+  // also guarded by the route gate, so it will not render in the
+  // non-promo case anyway.
   const challengeClaimsUsed = Number(promoProgress?.claimsUsed ?? 0);
-  const challengeMaxClaims = promo
-    ? Math.max(1, Number(promo.maxClaims) || 1)
-    : 5;
-  const challengeCoinReward = promo ? Math.max(0, Number(promo.coinReward) || 0) : 100;
-  const challengeIsComplete = challengeClaimsUsed >= challengeMaxClaims;
-  const challengeTotalEarned = challengeClaimsUsed * challengeCoinReward;
+  const challengeMaxClaims = promo ? Math.max(1, Number(promo.maxClaims) || 1) : 0;
+  const challengeCoinReward = promo ? Math.max(0, Number(promo.coinReward) || 0) : 0;
+  const challengeIsComplete = promo ? challengeClaimsUsed >= challengeMaxClaims : false;
+  const challengeTotalEarned = promo ? challengeClaimsUsed * challengeCoinReward : 0;
 
   return {
     id: productId,
-    title: promoTitle ?? title,
-    shortTitle: shortTitleFrom(promoTitle ?? title),
+    // v3: title is always `<product name> · <category>`. No longer
+    // overridden by the promo.
+    title,
+    shortTitle: shortTitleFrom(title),
     category: formatCategory(route.category || deal?.category || product?.category),
     points: promoPoints ?? formatPoints(pointsNum),
     discountBadge: discountBadge,

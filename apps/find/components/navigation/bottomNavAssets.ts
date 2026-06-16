@@ -4,13 +4,12 @@ import HomeIcon from '../../assets/icons/bottom-nav/Group-3.svg';
 import DealsIcon from '../../assets/icons/bottom-nav/Group-2.svg';
 import PlayIcon from '../../assets/icons/bottom-nav/play-controller.svg';
 import ProfileIcon from '../../assets/icons/bottom-nav/Group.svg';
-import MiddleScanIcon from '../../assets/icons/bottom-nav/middle-scan.svg';
 
 export type AppTabParamList = {
   home: undefined;
   deals: undefined;
   scan: undefined;
-  rewards: undefined;
+  play: undefined;
   profile: undefined;
 };
 
@@ -71,13 +70,13 @@ export const BOTTOM_NAV_TABS: BottomNavTabConfig[] = [
   },
   {
     routeName: 'scan',
-    label: 'Scan',
-    icon: MiddleScanIcon,
+    label: 'Play',
+    icon: PlayIcon,
     iconSize: { width: BOTTOM_NAV_LAYOUT.scanButtonWidth, height: BOTTOM_NAV_LAYOUT.scanButtonHeight },
     isCenterAction: true,
   },
   {
-    routeName: 'rewards',
+    routeName: 'play',
     label: 'Play',
     icon: PlayIcon,
     iconSize: BOTTOM_NAV_LAYOUT.iconPlay,
@@ -91,5 +90,5 @@ export const BOTTOM_NAV_TABS: BottomNavTabConfig[] = [
 ];
 
 export const BOTTOM_NAV_SCAN = {
-  icon: MiddleScanIcon,
+  icon: PlayIcon,
 } as const;

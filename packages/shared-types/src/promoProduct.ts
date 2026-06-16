@@ -11,6 +11,13 @@
 //     free-text source of truth shown to the user. The `includes` and
 //     `excludes` arrays are still kept because they are surface-level
 //     (admin-curated bullet chips), not part of the matching engine.
+//
+// v3 simplification:
+//   - `title` has been REMOVED entirely (no longer optional either).
+//     The customer-facing title on the product detail screen is derived
+//     from `<product name> · <category>`.
+//   - `description` has been REMOVED entirely. The detail screen no
+//     longer shows a description block for promos.
 
 export const PROMO_STATUSES = ["draft", "active", "paused", "ended"] as const;
 export type PromoStatus = (typeof PROMO_STATUSES)[number];
@@ -21,8 +28,6 @@ export type PromoProgressStatus = (typeof PROMO_PROGRESS_STATUSES)[number];
 export type IPromoProduct<TId = string> = {
   _id: TId;
   productId: TId;
-  title: string;
-  description?: string;
   heroImage?: string;
   images: string[];
   coinReward: number;

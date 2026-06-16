@@ -92,8 +92,9 @@ function ScanCenterButton({
 }
 
 /**
- * FYNGO bottom navigation — wired to Find tab routes (home, deals, scan, rewards, profile).
- * Center scan opens the root-stack `upc-scanner` screen.
+ * FYNGO bottom navigation — wired to Find tab routes (home, deals, scan, play, profile).
+ * The center "Play" button opens the Reward & Offers (rewards) screen.
+ * The 4th "Play" tab opens the in-app Play (upcoming soon) screen.
  */
 export default function FyngoBottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
@@ -102,7 +103,7 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
   const sideTabs = useMemo(
     () => ({
       left: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'home' || t.routeName === 'deals'),
-      right: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'rewards' || t.routeName === 'profile'),
+      right: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'play' || t.routeName === 'profile'),
       center: BOTTOM_NAV_TABS.find((t) => t.isCenterAction)!,
     }),
     [],
@@ -137,10 +138,13 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
 
   const routeIndex = (name: string) => state.routes.findIndex((r) => r.name === name);
 
-  const openScanner = () => {
+  const openRewards = () => {
+    // Center Play button → Reward & Offers screen (in the root stack).
     const parent = navigation.getParent();
     if (parent) {
-      parent.navigate('upc-scanner' as never);
+      parent.navigate('rewards' as never);
+    } else {
+      navigation.navigate('rewards' as never);
     }
   };
 
@@ -190,7 +194,7 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
           </View>
         </View>
 
-        <ScanCenterButton u={u} onPress={openScanner} />
+        <ScanCenterButton u={u} onPress={openRewards} />
       </View>
     </View>
   );

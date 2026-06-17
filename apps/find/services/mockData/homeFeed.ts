@@ -32,8 +32,13 @@ export function buildHomeFeed(opts: { lat?: number; lng?: number; storeLimit?: n
     stores = stores.filter((s) => s.categories?.some((c) => c.includes(opts.categoryId as string)) || s.category === opts.categoryId);
   }
 
-  const topDeals = MOCK_DEALS.slice(0, dealLimit);
-  const promoTopDeals = MOCK_PROMO_DEALS_HELPER.slice(0, 6);
+  // Top deals for the home rail. We merge regular + promo deals so the
+  // rail shows a mix of classic deals ("20% off latte") and earn-coin
+  // promos ("Spend $10, get 100 coins") for visual variety.
+  const regularDeals = MOCK_DEALS.slice(0, Math.max(dealLimit, 30));
+  const promoDeals = MOCK_PROMO_DEALS_HELPER.slice(0, Math.max(dealLimit * 2, 12));
+  const topDeals = regularDeals.slice(0, dealLimit);
+  const promoTopDeals = promoDeals;
 
   return {
     rewardsSummary: {

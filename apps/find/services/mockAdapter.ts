@@ -422,18 +422,110 @@ handle("GET", "/location/autocomplete", (c) => {
     { placeId: "p6", description: "2 Marina Blvd, San Francisco, CA" },
     { placeId: "p7", description: "199 Fremont St, San Francisco, CA" },
     { placeId: "p8", description: "865 Market St, San Francisco, CA" },
+    { placeId: "p9", description: "1 Dr Carlton B Goodlett Pl, San Francisco, CA" },
+    { placeId: "p10", description: "101 California St, San Francisco, CA" },
+    { placeId: "p11", description: "345 Spear St, San Francisco, CA" },
+    { placeId: "p12", description: "888 Brannan St, San Francisco, CA" },
+    { placeId: "p13", description: "1255 Battery St, San Francisco, CA" },
+    { placeId: "p14", description: "1700 Owens St, San Francisco, CA" },
+    { placeId: "p15", description: "3251 20th St, San Francisco, CA" },
+    { placeId: "p16", description: "2 New Montgomery St, San Francisco, CA" },
+    { placeId: "p17", description: "525 Market St, San Francisco, CA" },
+    { placeId: "p18", description: "600 Montgomery St, San Francisco, CA" },
+    { placeId: "p19", description: "388 Market St, San Francisco, CA" },
+    { placeId: "p20", description: "1 Embarcadero Ctr, San Francisco, CA" },
   ];
   if (!q) return suggestions;
   return suggestions.filter((s) => s.description.toLowerCase().includes(q));
 });
 handle("GET", "/location/place-details", (c) => {
   const placeId = safeQuery(c).placeId ?? "p1";
-  return { formattedAddress: "100 Market St, San Francisco, CA", lat: 37.7749, lng: -122.4194, placeId };
+  const ALL = [
+    { formattedAddress: "100 Market St, San Francisco, CA", lat: 37.7944, lng: -122.3949 },
+    { formattedAddress: "350 Mission St, San Francisco, CA", lat: 37.7905, lng: -122.3961 },
+    { formattedAddress: "1 Ferry Building, San Francisco, CA", lat: 37.7955, lng: -122.3937 },
+    { formattedAddress: "1455 Market St, San Francisco, CA", lat: 37.7762, lng: -122.4172 },
+    { formattedAddress: "900 North Point St, San Francisco, CA", lat: 37.8059, lng: -122.4204 },
+    { formattedAddress: "2 Marina Blvd, San Francisco, CA", lat: 37.8061, lng: -122.4331 },
+    { formattedAddress: "199 Fremont St, San Francisco, CA", lat: 37.7896, lng: -122.3923 },
+    { formattedAddress: "865 Market St, San Francisco, CA", lat: 37.7842, lng: -122.4076 },
+  ];
+  // Pick deterministically by the last digit of the placeId (p1 -> idx 0, etc.)
+  const idx = Math.max(0, Math.min(ALL.length - 1, parseInt(String(placeId).replace(/\D/g, ""), 10) - 1));
+  const pick = ALL[idx] || ALL[0];
+  return { ...pick, placeId };
 });
-handle("GET", "/location/directions", () => ({
-  points: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
-  distance: "0.5 mi",
-  duration: "3 min",
+handle("GET", "/location/directions", (c) => {
+  // Return a richer directions payload with multiple route alternatives
+  // so the NavigationScreen and ViewOnMapScreen can show distance + ETA
+  // for each travel mode. Polylines are short OSRM-encoded sample paths.
+  const origin = safeQuery(c).origin ?? "37.7749,-122.4194";
+  const destination = safeQuery(c).destination ?? "37.7849,-122.4094";
+  const baseDistance = 1.2; // miles
+  return {
+    points: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+    distance: `${baseDistance.toFixed(1)} mi`,
+    duration: "5 min",
+    origin,
+    destination,
+    routes: [
+      {
+        mode: "car",
+        points: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+        distance: "1.2 mi",
+        duration: "5 min",
+      },
+      {
+        mode: "bike",
+        points: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+        distance: "1.4 mi",
+        duration: "9 min",
+      },
+      {
+        mode: "walk",
+        points: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+        distance: "1.2 mi",
+        duration: "26 min",
+      },
+      {
+        mode: "transit",
+        points: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+        distance: "1.3 mi",
+        duration: "7 min",
+      },
+    ],
+  };
+});
+handle("GET", "/location/reverse-geocode", () => ({
+  formattedAddress: "350 Mission St, San Francisco, CA",
+  city: "San Francisco",
+  state: "CA",
+  country: "USA",
+  postalCode: "94105",
+  lat: 37.7905,
+  lng: -122.3961,
+}));
+handle("GET", "/location/recent", () => MOCK_STORES.slice(0, 6).map((s, i) => {
+  const coords = s.location?.geo?.coordinates ?? [0, 0];
+  return {
+    id: s._id,
+    name: s.name,
+    address: s.location?.address,
+    lat: coords[1],
+    lng: coords[0],
+    lastUsed: new Date(Date.now() - i * 3600_000).toISOString(),
+  };
+}));
+handle("GET", "/location/saved", () => MOCK_STORES.slice(0, 8).map((s) => {
+  const coords = s.location?.geo?.coordinates ?? [0, 0];
+  return {
+    id: s._id,
+    name: s.name,
+    address: s.location?.address,
+    lat: coords[1],
+    lng: coords[0],
+    label: ["Home", "Work", "Gym", "Parents", "Other"][Math.floor(Math.random() * 5)],
+  };
 }));
 
 // ===== FAVORITES =====

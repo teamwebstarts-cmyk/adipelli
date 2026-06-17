@@ -195,9 +195,17 @@ export function StoreDealProductCard({
     (offerText !== undefined || originalText !== undefined) &&
     // Only show the row when at least the offer price is present.
     offerText !== undefined;
-  // Coin UI is only rendered for promotional products — the
-  // `promoProductId` is the canonical signal.
-  const showCoinPill = !!promoProductId;
+  // Coin UI is only rendered for promotional products **with an
+  // available coin balance**. The `promoProductId` is the canonical
+  // "is this a promo" signal, and a positive numeric `points`
+  // value is the "are there coins available" signal. If either is
+  // missing — including the legacy `0` placeholder emitted by some
+  // mappers — the coin pill and the vertical divider between the
+  // price and the coin are both hidden so the row reads as a plain
+  // price row (offer + original strikethrough, no orphan icon).
+  const pointsValue = Number(points);
+  const hasAvailableCoins = Number.isFinite(pointsValue) && pointsValue > 0;
+  const showCoinPill = !!promoProductId && hasAvailableCoins;
 
   const card = (
     <View style={containerStyle}>

@@ -43,12 +43,16 @@ export function ProductCard({
   style,
   promoProductId,
 }: ProductCardProps) {
-  // Coin UI is ONLY shown for promotional products. The `promoProductId`
-  // is the canonical signal: it is set on every `ProductCardData` that
-  // was built from `mapPromoDealToProductCard` (Top Deals / promotional
-  // feed) and is undefined for everything else. Non-promo cards get
-  // neither the coin image nor the points number.
-  const showPointsRow = !!promoProductId;
+  // Coin UI is ONLY shown for promotional products **with an
+  // available coin balance**. The `promoProductId` is the canonical
+  // "is this a promo" signal, and a positive numeric `points`
+  // value is the "are there coins available" signal. If either is
+  // missing — including the legacy `0` placeholder emitted by some
+  // mappers — the entire coin row is hidden so we never render a
+  // stray coin icon next to a "0".
+  const pointsValue = Number(points);
+  const hasAvailableCoins = Number.isFinite(pointsValue) && pointsValue > 0;
+  const showPointsRow = !!promoProductId && hasAvailableCoins;
   const L = PRODUCT_CARD_LAYOUT;
   const isGrid = variant === 'grid';
   const cardWidth = isGrid ? L.gridWidth : L.carouselWidth;
@@ -183,7 +187,10 @@ export function ProductCard({
                 ]}
                 {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
               >
-                {points || '0'}
+                {/* The row is only mounted when `points` is a positive
+                    number (see `showPointsRow`), so we can render the
+                    raw value without a `'0'` fallback. */}
+                {points}
               </Text>
             </View>
             <Pressable

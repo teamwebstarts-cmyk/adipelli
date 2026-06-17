@@ -6,7 +6,7 @@
 
 import { MOCK_PRODUCTS } from "./products";
 import { MOCK_STORES, withDistance } from "./stores";
-import { daysFromNow, newId, randInt } from "./helpers";
+import { daysAgo, daysFromNow, newId, randInt } from "./helpers";
 
 export interface MockPromoProduct {
   _id: string;
@@ -98,5 +98,12 @@ export const MOCK_PROMO_PRODUCTS: MockPromoProduct[] = MOCK_PRODUCTS.map((p, i) 
     rewardPoints: coinReward,
     isFavorited: i % 3 === 0,
     minSpend: spendThreshold,
+    // `isActivePromo` (used by the Top Deals Detail gate) returns
+    // `false` when `status !== 'active'`, so without this explicit
+    // field the empty-state ("No active promo") is always rendered.
+    // Add `status: "active"` for the vast majority of products and a
+    // few well-known non-promo SKUs so the screen still has variety.
+    status: i % 17 === 0 ? "paused" : "active",
+    startsAt: daysAgo(7),
   };
 });

@@ -156,12 +156,20 @@ export const MOCK_DEALS: MockDeal[] = DEAL_TEMPLATES.map((tpl, idx) => {
   };
 });
 
-// Add a few explicitly "promo" deals so the Top Deals carousel can
-// show its mix of promo + non-promo rows.
-const EXTRA_PROMO_DEALS: MockDeal[] = MOCK_PRODUCTS.slice(0, 6).map((p, i) => {
+// Add explicitly "promo" deals so the Top Deals carousel can show its
+// mix of promo + non-promo rows. We mirror the real backend's
+// `IPromoDealCard` shape here (isPromo + promoProductId + Spend
+// thresholds + coin rewards) so the dashboard's `!!deal.promoProductId`
+// filter keeps these rows on the home rail.
+const PROMO_SPEND_THRESHOLDS = [5, 10, 15, 20, 25];
+const PROMO_COIN_REWARDS = [50, 75, 100, 150, 200, 250];
+
+const EXTRA_PROMO_DEALS: MockDeal[] = MOCK_PRODUCTS.map((p, i) => {
   const store = MOCK_STORES[i % MOCK_STORES.length];
   const original = p.discount?.originalPrice ?? p.price;
   const promoId = newId("promo_");
+  const spendThreshold = PROMO_SPEND_THRESHOLDS[i % PROMO_SPEND_THRESHOLDS.length];
+  const coinReward = PROMO_COIN_REWARDS[i % PROMO_COIN_REWARDS.length];
   return {
     productId: p._id,
     productName: p.name,
@@ -172,25 +180,25 @@ const EXTRA_PROMO_DEALS: MockDeal[] = MOCK_PRODUCTS.slice(0, 6).map((p, i) => {
     storeName: store.name,
     storeImage: store.photos?.[0],
     storeAddress: store.location.address,
-    storeDistanceText: "0.6 mi",
-    storeDistanceMeters: 950,
+    storeDistanceText: `${(0.3 + (i % 7) * 0.2).toFixed(1)} mi`,
+    storeDistanceMeters: 480 + (i % 10) * 220,
     originalPrice: original,
     dealPrice: +(original * 0.85).toFixed(2),
     savingsPercent: 15,
     savingsAmount: +(original * 0.15).toFixed(2),
-    dealDescription: `Earn 50 coins on every $5 spent on ${p.name}.`,
+    dealDescription: `Earn ${coinReward} coins on every $${spendThreshold} spent on ${p.name}.`,
     isStreakPartner: store.isStreakPartner,
     source: "promo",
     kind: "promo",
     isPromo: true,
     promoProductId: promoId,
-    badgeLabel: "Spend $5",
-    rewardPoints: 50,
-    minSpend: 5,
-    validUntil: daysFromNow(30),
+    badgeLabel: `Spend $${spendThreshold}`,
+    rewardPoints: coinReward,
+    minSpend: spendThreshold,
+    validUntil: daysFromNow(30 + (i % 14)),
     savings: +(original * 0.15).toFixed(2),
-    distanceText: "0.6 mi",
-    distanceMeters: 950,
+    distanceText: `${(0.3 + (i % 7) * 0.2).toFixed(1)} mi`,
+    distanceMeters: 480 + (i % 10) * 220,
   };
 });
 

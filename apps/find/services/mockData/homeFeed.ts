@@ -88,16 +88,24 @@ export function buildHomeFeed(opts: { lat?: number; lng?: number; storeLimit?: n
     stores = stores.filter((s) => matchesStoreCategory(s, filterKey));
   }
 
-  // Top deals for the home rail. We merge regular + promo deals so the
-  // rail shows a mix of classic deals ("20% off latte") and earn-coin
-  // promos ("Spend $10, get 100 coins") for visual variety. Both lists
-  // honour the active category so the rail visibly changes when a chip
-  // is tapped.
-  const regularDealsAll = MOCK_DEALS.slice(0, Math.max(dealLimit, 30)).filter((d) => matchesDealCategory(d, filterKey));
-  const promoDealsAll = MOCK_PROMO_DEALS_HELPER.slice(0, Math.max(dealLimit * 2, 12)).filter((d) => matchesDealCategory(d, filterKey));
-  const regularDeals = regularDealsAll.length > 0 ? regularDealsAll : MOCK_DEALS.slice(0, dealLimit);
-  const promoDeals = promoDealsAll.length > 0 ? promoDealsAll : MOCK_PROMO_DEALS_HELPER.slice(0, Math.max(dealLimit * 2, 12));
-  const topDeals = regularDeals.slice(0, dealLimit);
+  // Top deals for the home rail.
+  //
+  // The dashboard hook (`useDashboardData.setTopDeals`) filters the
+  // returned `topDeals` to only rows that have a `promoProductId` set,
+  // so the rail MUST contain `isPromo: true` items — those are the
+  // orange "Spend $5" / coin-UI cards. We lead the list with promos and
+  // then pad with non-promo deals (filtered by category) so the carousel
+  // shows a healthy mix.
+  const promoDealsAll = MOCK_PROMO_DEALS_HELPER.filter((d) => matchesDealCategory(d, filterKey));
+  const nonPromoDealsAll = MOCK_DEALS.filter((d) => matchesDealCategory(d, filterKey) && !d.isPromo);
+  // Fall back to the unfiltered promo pool if the category filter kills
+  // everything (so a niche filter never empties the rail).
+  const promoDeals = promoDealsAll.length > 0 ? promoDealsAll : MOCK_PROMO_DEALS_HELPER.slice(0, dealLimit);
+  const nonPromoDeals = nonPromoDealsAll.length > 0 ? nonPromoDealsAll : MOCK_DEALS.slice(0, dealLimit);
+  const topDeals = [
+    ...promoDeals.slice(0, dealLimit),
+    ...nonPromoDeals.slice(0, Math.max(0, dealLimit - promoDeals.length)),
+  ];
   const promoTopDeals = promoDeals;
 
   return {

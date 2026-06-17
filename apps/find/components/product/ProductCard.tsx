@@ -59,13 +59,24 @@ export function ProductCard({
   const imageHeight = isGrid ? L.gridImageHeight : L.carouselImageHeight;
 
   const cWidth = u(cardWidth, sx);
-  const cHeight = u(L.height, sx);
   const cRadius = u(L.radius, sx);
 
+  // The card sizes to its content rather than using a fixed
+  // height. Previously `height: cHeight` pinned the card to a
+  // single 190px box, which left a large empty band below the
+  // product name (the gap was ~25px when the coin row is visible
+  // and ~48px when it was hidden). With `minHeight` removed and
+  // no fixed `height`, the card grows to fit its actual contents,
+  // and the inner `padding` (L.padding) now provides equal top
+  // and bottom breathing room — the gap above the image and the
+  // gap below the title are both `L.padding` (10px), matching the
+  // user's spec: "show only the gap which is the gap is above
+  // the image". For grids, the column wrapper uses
+  // `alignItems: 'flex-start'` so each card in a row sizes
+  // independently and top-aligns with its neighbours.
   const containerStyle: StyleProp<ViewStyle> = [
     {
       width: cWidth,
-      height: cHeight,
       marginRight: isGrid ? 0 : u(L.carouselGap, sx),
       position: 'relative',
       overflow: 'visible',

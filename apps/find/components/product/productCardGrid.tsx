@@ -42,6 +42,15 @@ export function productCardGridColumnStyle(
 ): StyleProp<ViewStyle> {
   return {
     justifyContent: 'space-between',
+    // `alignItems: 'flex-start'` so cards in the same row size to
+    // their own content and top-align. With the new content-driven
+    // `ProductCard` height (no fixed `height`), cards may vary in
+    // height depending on whether the coin row is rendered; the
+    // default `stretch` would pull short cards up to the height of
+    // the tallest neighbour and reintroduce the empty gap below the
+    // title we just removed. `flex-start` keeps each card's own
+    // internal padding balanced.
+    alignItems: 'flex-start',
     marginBottom: u(rowGap),
   };
 }

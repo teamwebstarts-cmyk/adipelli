@@ -4,11 +4,19 @@ import type { ImageSourcePropType } from 'react-native';
  * FYNGO product card design tokens — Figma node 507:2374.
  * Single source of truth for border, shadow, sizing, and typography.
  * Do not duplicate these values in screen-level styles.
+ *
+ * Note: `height` is intentionally omitted from this token set.
+ * `ProductCard` sizes itself to its content so the inner
+ * `padding` controls the gap above the image and below the title
+ * (both equal `L.padding`). A fixed height previously left an
+ * empty band under the product name. The skeleton / placeholder
+ * shimmers use `SKELETON_HEIGHT` instead so the loading state
+ * still reserves a sensible vertical footprint without affecting
+ * the live card.
  */
 export const PRODUCT_CARD_LAYOUT = {
   carouselWidth: 180,
   gridWidth: 185,
-  height: 190,
   radius: 15,
   padding: 10,
   background: '#fefefe',
@@ -34,6 +42,15 @@ export const PRODUCT_CARD_LAYOUT = {
   gridColumnGap: 14.38,
   gridRowGap: 14.78,
 } as const;
+
+/**
+ * Reserved vertical footprint for the product card's loading
+ * skeleton. Matches the previous 190px design height so the
+ * shimmers line up with the eventual live cards and the list
+ * doesn't jump as the data arrives. Only used by skeleton
+ * components; live `ProductCard` instances size to their content.
+ */
+export const PRODUCT_CARD_SKELETON_HEIGHT = 190;
 
 /**
  * Figma: 0px 25px 40px -10px rgba(34, 24, 63, 0.06)

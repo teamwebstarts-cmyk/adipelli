@@ -2,7 +2,7 @@ import React from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PRODUCT_CARD_LAYOUT } from '@/components/product/productCardAssets';
+import { PRODUCT_CARD_LAYOUT, PRODUCT_CARD_SKELETON_HEIGHT } from '@/components/product/productCardAssets';
 import { SHOP_PRODUCT_CARD_LAYOUT } from '@/components/product/shopProductCardAssets';
 import { PRODUCT_DETAIL_LAYOUT } from '@/components/product-detail/productDetailAssets';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
@@ -203,7 +203,7 @@ export function HomeScreenSkeleton() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: u(12), marginBottom: u(24) }}>
           {[1, 2, 3].map((i) => (
             <View key={i} style={{ width: u(PRODUCT_CARD_LAYOUT.carouselWidth) }}>
-              <FyngoShimmerBone width="100%" height={u(PRODUCT_CARD_LAYOUT.height)} borderRadius={u(15)} />
+              <FyngoShimmerBone width="100%" height={u(PRODUCT_CARD_SKELETON_HEIGHT)} borderRadius={u(15)} />
             </View>
           ))}
         </ScrollView>

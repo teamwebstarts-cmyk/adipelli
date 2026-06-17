@@ -129,16 +129,24 @@ function pathOnly(url: string): string {
   // Strip protocol+host, drop query string, normalize leading slash.
   // axios has already done the heavy lifting; we just want the path
   // portion so pattern matching is consistent.
+  //
+  // Service code sometimes builds URLs without a leading slash (e.g.
+  // `users/${id}`) which axios happily forwards to the adapter as
+  // `users/abc` rather than `/users/abc`. We normalize that here so
+  // every handler can be written with a leading slash and still match.
   const noQuery = url.split("?")[0];
+  let path: string;
   if (noQuery.startsWith("http")) {
     try {
-      const u = new URL(noQuery);
-      return u.pathname;
+      path = new URL(noQuery).pathname;
     } catch {
-      return noQuery;
+      path = noQuery;
     }
+  } else {
+    path = noQuery;
   }
-  return noQuery;
+  if (!path.startsWith("/")) path = "/" + path;
+  return path;
 }
 
 function warnOnce(message: string): void {

@@ -381,6 +381,19 @@ export function StoreDealProductCard({
                 ) : null}
               </View>
               {showCoinPill ? (
+                <View
+                  style={[
+                    styles.priceRowDivider,
+                    {
+                      backgroundColor: L.priceTopBorderColor,
+                      marginHorizontal: u(8, sx),
+                    },
+                  ]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                />
+              ) : null}
+              {showCoinPill ? (
                 <View style={styles.coinPill}>
                   <Image
                     source={REWARDS_IMAGES.goldCoin}
@@ -490,7 +503,9 @@ const styles = StyleSheet.create({
   priceRowContainer: {
     // Wraps the price + coin row. No more bordered "pill" chrome —
     // the only chrome is a single 1px top divider line (see
-    // `priceDividerLine`) that spans the card width edge-to-edge.
+    // `priceDividerLine`) that spans the card width edge-to-edge,
+    // and a 1px vertical divider between the centered price group
+    // and the coin pill (see `priceRowDivider`).
     backgroundColor: 'transparent',
   },
   priceDividerLine: {
@@ -500,6 +515,17 @@ const styles = StyleSheet.create({
     // same colour, the line visually merges with the card's
     // left/right borders and reads as a single continuous divider.
     width: '100%',
+  },
+  priceRowDivider: {
+    // 1px vertical line that sits between the centered price group
+    // and the coin pill. Uses the same colour as the top divider
+    // and the card outline so the chrome reads as one continuous
+    // grid (horizontal top edge + vertical mid-line). `alignSelf:
+    // 'stretch'` makes the line fill the full height of the row so
+    // it visually connects the two halves (top to bottom of the
+    // price block).
+    width: 1,
+    alignSelf: 'stretch',
   },
   priceGroup: {
     // Holds the offer + original (strikethrough) prices. Takes the

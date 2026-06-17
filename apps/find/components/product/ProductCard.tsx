@@ -218,7 +218,13 @@ export function ProductCard({
               ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
             },
           ]}
-          numberOfLines={2}
+          // Single-line product name with hard-clip overflow. The
+          // user's spec is "if it's too big we just hide it — and
+          // don't show the ellipsis", so we use `numberOfLines={1}`
+          // with `ellipsizeMode="clip"` to truncate mid-character
+          // (no "…" appended) instead of letting the title wrap
+          // onto a second line.
+          numberOfLines={1}
           ellipsizeMode="clip"
         >
           {title}

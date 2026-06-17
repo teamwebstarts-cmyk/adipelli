@@ -67,6 +67,7 @@ import { FyngoEmptyState } from '@/components/common';
 type RouteParams = {
   productId?: string;
   id?: string;
+  dealId?: string;
   storeId?: string;
   stationId?: string;
   productName?: string;
@@ -114,7 +115,11 @@ export default function TopDealsDetailScreen() {
   const params = useMemo(
     () => ({
       ...rawParams,
-      productId: rawParams.productId || rawParams.id,
+      // Top deals cards navigate with `{dealId}`, smart basket / promo
+      // cards use `{productId}` or `{id}`. Normalize all three to
+      // `productId` so the gate check below can fetch the matching
+      // promo record.
+      productId: (rawParams.productId || rawParams.id || rawParams.dealId) as string | undefined,
       storeId: rawParams.storeId || rawParams.stationId,
       productName: rawParams.productName || rawParams.title,
       dealDescription:

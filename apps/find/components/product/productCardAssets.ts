@@ -4,19 +4,34 @@ import type { ImageSourcePropType } from 'react-native';
  * FYNGO product card design tokens — Figma node 507:2374.
  * Single source of truth for border, shadow, sizing, and typography.
  * Do not duplicate these values in screen-level styles.
- *
- * Note: `height` is intentionally omitted from this token set.
- * `ProductCard` sizes itself to its content so the inner
- * `padding` controls the gap above the image and below the title
- * (both equal `L.padding`). A fixed height previously left an
- * empty band under the product name. The skeleton / placeholder
- * shimmers use `SKELETON_HEIGHT` instead so the loading state
- * still reserves a sensible vertical footprint without affecting
- * the live card.
  */
 export const PRODUCT_CARD_LAYOUT = {
   carouselWidth: 180,
   gridWidth: 185,
+  // The previous fixed height (190) left a wide empty band under the
+  // product name on every card. The card uses `position: 'absolute'`
+  // with the inner content stacked from the top, so any unused height
+  // becomes a bottom gap. We've tightened the heights so the bottom
+  // padding now matches the top padding (10px) — the spec is "the gap
+  // below the name should match the gap above the image".
+  //
+  //   10 (top pad)
+  // + imageHeight (96 carousel / 100 grid)
+  // + 6  (marginTop on the points row, when shown)
+  // + ~15 (coin row, when shown)
+  // + 4  (marginTop on the title)
+  // + 18 (title lineHeight)
+  // + 10 (bottom pad)
+  // ─────
+  // = 163 (grid w/ coin) / 159 (carousel w/ coin)
+  //
+  // We size the card exactly to the content so the bottom gap matches
+  // the top padding (10px). The coin row is always mounted for promo
+  // cards (see `mapPromoDealToProductCard` — it now always produces a
+  // positive `points` value for promos), so layout shifts are not a
+  // concern in the Top Deals carousel.
+  height: 163,
+  carouselHeight: 159,
   radius: 15,
   padding: 10,
   background: '#fefefe',
@@ -42,15 +57,6 @@ export const PRODUCT_CARD_LAYOUT = {
   gridColumnGap: 14.38,
   gridRowGap: 14.78,
 } as const;
-
-/**
- * Reserved vertical footprint for the product card's loading
- * skeleton. Matches the previous 190px design height so the
- * shimmers line up with the eventual live cards and the list
- * doesn't jump as the data arrives. Only used by skeleton
- * components; live `ProductCard` instances size to their content.
- */
-export const PRODUCT_CARD_SKELETON_HEIGHT = 190;
 
 /**
  * Figma: 0px 25px 40px -10px rgba(34, 24, 63, 0.06)

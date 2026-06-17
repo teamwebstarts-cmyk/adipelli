@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { REWARDS_IMAGES } from '@/screens/Rewards/shared/rewardsSharedAssets';
+import CoinIcon from '@/assets/icons/home scree/coin.svg';
 import HeartIcon from '@/assets/icons/home scree/Group.svg';
 import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -41,42 +41,20 @@ export function ProductCard({
   onPress,
   onToggleFavorite,
   style,
-  promoProductId,
 }: ProductCardProps) {
-  // Coin UI is ONLY shown for promotional products **with an
-  // available coin balance**. The `promoProductId` is the canonical
-  // "is this a promo" signal, and a positive numeric `points`
-  // value is the "are there coins available" signal. If either is
-  // missing — including the legacy `0` placeholder emitted by some
-  // mappers — the entire coin row is hidden so we never render a
-  // stray coin icon next to a "0".
-  const pointsValue = Number(points);
-  const hasAvailableCoins = Number.isFinite(pointsValue) && pointsValue > 0;
-  const showPointsRow = !!promoProductId && hasAvailableCoins;
   const L = PRODUCT_CARD_LAYOUT;
   const isGrid = variant === 'grid';
   const cardWidth = isGrid ? L.gridWidth : L.carouselWidth;
   const imageHeight = isGrid ? L.gridImageHeight : L.carouselImageHeight;
 
   const cWidth = u(cardWidth, sx);
+  const cHeight = u(L.height, sx);
   const cRadius = u(L.radius, sx);
 
-  // The card sizes to its content rather than using a fixed
-  // height. Previously `height: cHeight` pinned the card to a
-  // single 190px box, which left a large empty band below the
-  // product name (the gap was ~25px when the coin row is visible
-  // and ~48px when it was hidden). With `minHeight` removed and
-  // no fixed `height`, the card grows to fit its actual contents,
-  // and the inner `padding` (L.padding) now provides equal top
-  // and bottom breathing room — the gap above the image and the
-  // gap below the title are both `L.padding` (10px), matching the
-  // user's spec: "show only the gap which is the gap is above
-  // the image". For grids, the column wrapper uses
-  // `alignItems: 'flex-start'` so each card in a row sizes
-  // independently and top-aligns with its neighbours.
   const containerStyle: StyleProp<ViewStyle> = [
     {
       width: cWidth,
+      height: cHeight,
       marginRight: isGrid ? 0 : u(L.carouselGap, sx),
       position: 'relative',
       overflow: 'visible',
@@ -164,7 +142,7 @@ export function ProductCard({
               <Text
                 style={[
                   styles.badgeText,
-                  { fontSize: u(L.badgeTextSize, sx) },
+                  { fontSize: u(L.badgeTextSize, sx), lineHeight: u(L.badgeHeight, sx) },
                 ]}
                 {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                 numberOfLines={1}
@@ -173,39 +151,27 @@ export function ProductCard({
               </Text>
             </View>
           ) : null}
-          {/* The previous "PROMO" pill on the top-left was removed — the
-              orange "Spend $X" badge on the top-right is the single promo
-              affordance now. Promotional vs non-promotional cards are
-              differentiated only by that badge text. */}
         </View>
 
-        {showPointsRow ? (
-          <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
-            <View style={styles.pointsLeft}>
-              <Image
-                source={REWARDS_IMAGES.goldCoin}
-                style={{ width: u(L.coinSize, sx), height: u(L.coinSize, sx) }}
-                resizeMode="contain"
-                accessibilityLabel="Reward points coin"
-              />
-              <Text
-                style={[
-                  styles.points,
-                  {
-                    fontSize: u(L.pointsSize, sx),
-                    marginLeft: u(4, sx),
-                  },
-                ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                {/* The row is only mounted when `points` is a positive
-                    number (see `showPointsRow`), so we can render the
-                    raw value without a `'0'` fallback. */}
-                {points}
-              </Text>
-            </View>
-            <Pressable
-              onPress={onToggleFavorite}
+        <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
+          <View style={styles.pointsLeft}>
+            <CoinIcon width={u(L.coinSize, sx)} height={u(L.coinSize, sx)} />
+            <Text
+              style={[
+                styles.points,
+                {
+                  fontSize: u(L.pointsSize, sx),
+                  lineHeight: u(L.pointsLineHeight, sx),
+                  marginLeft: u(4, sx),
+                },
+              ]}
+              {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+            >
+              {points}
+            </Text>
+          </View>
+          <Pressable
+            onPress={onToggleFavorite}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
@@ -217,7 +183,6 @@ export function ProductCard({
             )}
           </Pressable>
         </View>
-        ) : null}
 
         <Text
           style={[
@@ -226,17 +191,8 @@ export function ProductCard({
               fontSize: u(L.titleSize, sx),
               lineHeight: u(L.titleLineHeight, sx),
               marginTop: u(4, sx),
-              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
             },
           ]}
-          // Single-line product name with hard-clip overflow. The
-          // user's spec is "if it's too big we just hide it — and
-          // don't show the ellipsis", so we use `numberOfLines={1}`
-          // with `ellipsizeMode="clip"` to truncate mid-character
-          // (no "…" appended) instead of letting the title wrap
-          // onto a second line.
-          numberOfLines={1}
-          ellipsizeMode="clip"
         >
           {title}
         </Text>
@@ -287,11 +243,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    fontFamily: FIGMA_FONT.semibold,
+    fontFamily: FIGMA_FONT.medium,
     color: '#ffffff',
-    textTransform: 'uppercase',
+    textTransform: 'capitalize',
     textAlign: 'center',
-    letterSpacing: 0.2,
   },
   pointsRow: {
     flexDirection: 'row',
@@ -311,5 +266,6 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: FIGMA_FONT.medium,
     color: PRODUCT_CARD_LAYOUT.titleColor,
+    textTransform: 'capitalize',
   },
 });

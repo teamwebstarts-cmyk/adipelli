@@ -227,8 +227,47 @@ export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number):
     explicitLabel && explicitLabel.length > 0
       ? explicitLabel
       : formatSpendBadge(promo.spendThreshold);
-  const remaining = Math.max(0, promo.maxClaims - promo.userClaimsUsed);
-  const points = Math.min(MAX_DISPLAY_POINTS, Math.max(0, promo.coinReward * remaining));
+  // Coin math: prefer the **total potential** (`coinReward * maxClaims`)
+  // over `coinReward * remaining` so the home top-deals carousel always
+  // shows a coin value for every promo card — even when the user has
+  // used all of their claims on that product. Without this fallback the
+  // home carousel silently drops the coin row whenever the user's
+  // `userClaimsUsed` equals `maxClaims`, which looks broken on the home
+  // screen (the badge says "Spend $X" but the coin icon is missing).
+  //
+  // Order of preference:
+  //   1. `coinReward * maxClaims`  (total potential; always positive
+  //      when the promo has any coin reward)
+  //   2. `coinReward * remaining`  (what the user can still earn; falls
+  //      through when `maxClaims` is missing/undefined on the wire)
+  //   3. `coinReward` alone        (final fallback if neither claim
+  //      count is present)
+  //   4. `rewardPoints` from the legacy `IDealCard` shape
+  //
+  // We clamp the displayed value at `MAX_DISPLAY_POINTS` to keep the
+  // pill from wrapping onto a second line.
+  const coinReward = Number(promo.coinReward);
+  const maxClaims = Number(promo.maxClaims);
+  const userClaimsUsed = Number(promo.userClaimsUsed);
+  const totalPotential = Number.isFinite(coinReward) && Number.isFinite(maxClaims)
+    ? coinReward * Math.max(0, maxClaims)
+    : Number.NaN;
+  const remaining =
+    Number.isFinite(coinReward) && Number.isFinite(maxClaims) && Number.isFinite(userClaimsUsed)
+      ? coinReward * Math.max(0, maxClaims - userClaimsUsed)
+      : Number.NaN;
+  const legacyPoints = Number((promo as any).rewardPoints);
+  const pointsRaw =
+    Number.isFinite(totalPotential) && totalPotential > 0
+      ? totalPotential
+      : Number.isFinite(remaining) && remaining > 0
+      ? remaining
+      : Number.isFinite(coinReward) && coinReward > 0
+      ? coinReward
+      : Number.isFinite(legacyPoints) && legacyPoints > 0
+      ? legacyPoints
+      : 0;
+  const points = Math.min(MAX_DISPLAY_POINTS, Math.max(0, pointsRaw));
   return {
     id: String(promo.promoProductId ?? promo.productId ?? index),
     title: toTitleCase(promo.productName || 'Promo'),

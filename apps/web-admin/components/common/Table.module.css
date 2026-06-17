@@ -65,6 +65,12 @@
     color: #374151;
     border-bottom: 1px solid #f3f4f6;
     vertical-align: middle;
+    /* Allow cell renderers to clip overflowing content (e.g. long
+     * product names) via `text-overflow: ellipsis`. The cell itself
+     * remains sized by the table layout — this just enables
+     * `min-width: 0` + `text-overflow: ellipsis` to work inside
+     * flex / span children that need to shrink-fit. */
+    min-width: 0;
 }
 
 .row {

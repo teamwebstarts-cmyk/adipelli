@@ -74,7 +74,11 @@ const PromoProductList: React.FC = () => {
     try {
       await promoProductService.end(id);
       toast.success('Promo ended');
-      fetchRows();
+      // Remove the row from local state immediately so the user sees
+      // the delete take effect (the `end` endpoint only soft-deletes
+      // by setting `status: "ended"`, so re-fetching alone would still
+      // surface the row in the "All" tab).
+      setRows((prev) => prev.filter((r) => String(r._id) !== id));
       setDetail((d) => (d && String(d._id) === id ? null : d));
     } catch (err: unknown) {
       const msg =
@@ -88,6 +92,7 @@ const PromoProductList: React.FC = () => {
   const columns: Column<IPromoProduct>[] = [
     {
       header: 'Product',
+      width: '36%',
       cell: (row) => {
         const enriched = row as IPromoProduct & {
           productName?: string;
@@ -99,7 +104,15 @@ const PromoProductList: React.FC = () => {
           ? String(enriched.productCategory).replace(/_/g, ' ')
           : '';
         return (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              minWidth: 0,
+              maxWidth: '100%',
+            }}
+          >
             {enriched.productImage ? (
               <img
                 src={enriched.productImage}
@@ -110,6 +123,7 @@ const PromoProductList: React.FC = () => {
                   borderRadius: 6,
                   objectFit: 'cover',
                   background: '#f3f4f6',
+                  flexShrink: 0,
                 }}
               />
             ) : (
@@ -119,13 +133,46 @@ const PromoProductList: React.FC = () => {
                   height: 32,
                   borderRadius: 6,
                   background: '#f3f4f6',
+                  flexShrink: 0,
                 }}
               />
             )}
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontWeight: 600 }}>{name}</span>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                minWidth: 0,
+                flex: 1,
+              }}
+            >
+              <span
+                title={name}
+                style={{
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '100%',
+                  display: 'block',
+                }}
+              >
+                {name}
+              </span>
               {category ? (
-                <span style={{ fontSize: 12, color: '#6b7280' }}>{category}</span>
+                <span
+                  title={category}
+                  style={{
+                    fontSize: 12,
+                    color: '#6b7280',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    maxWidth: '100%',
+                    display: 'block',
+                  }}
+                >
+                  {category}
+                </span>
               ) : null}
             </div>
           </div>

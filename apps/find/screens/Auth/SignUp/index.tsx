@@ -296,12 +296,12 @@ const SignUp = () => {
       await AsyncStorage.setItem(hasLoggedInKey, 'true');
 
       if (user.onboardingCompleted) {
-        // Returning user: route through the permissions intro. The
-        // screen auto-skips to AppTabs if the user has already
-        // completed it.
+        // Returning user: skip the custom permissions intro. Go
+        // straight to AppTabs. Permissions are requested on demand by
+        // the individual screens that need them — never pre-emptively.
         navigation.reset({
           index: 0,
-          routes: [{ name: 'permissions-intro' }],
+          routes: [{ name: 'AppTabs' }],
         });
       } else {
         navigation.reset({

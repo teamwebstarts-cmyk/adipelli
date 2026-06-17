@@ -221,10 +221,15 @@ export default function InterestSelectionScreen() {
             });
 
             await session.hasActiveSession(true);
-            // New users: send them through the permissions intro
-            // before landing on home. If they've already completed
-            // it once, the screen auto-skips to AppTabs.
-            navigation.reset({ index: 0, routes: [{ name: 'permissions-intro' }] });
+            // New users land directly on AppTabs. We removed the
+            // custom "Let Fyngo access your device" pre-prompt screen
+            // entirely — location, camera, and photo-library
+            // permissions are now requested on demand by the screens
+            // that need them, using the default OS dialog. Asking
+            // before the user has even reached the home screen felt
+            // intrusive and was triggering the Android "device will
+            // need user location accuracy" prompt on unrelated routes.
+            navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
         } catch (err) {
             console.error("Failed to update interests", err);
             Alert.alert(

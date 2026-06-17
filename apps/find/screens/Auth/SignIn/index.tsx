@@ -88,15 +88,15 @@ const SignIn = () => {
   const navigateAfterLogin = useCallback(
     (user: { onboardingCompleted?: boolean }) => {
       if (user.onboardingCompleted) {
-        // Returning user: route through the permissions intro. If the
-        // user has already completed it once, the screen auto-skips
-        // straight to AppTabs. Otherwise they get the one-time
-        // permission walkthrough before landing on home.
+        // Returning user: skip the onboarding permissions intro (the
+        // custom "Let Fyngo access your device" screen has been
+        // removed). We go straight to AppTabs. Location, camera, and
+        // photo-library permissions are requested on demand by the
+        // individual screens that need them, using the default OS
+        // dialog — never pre-emptively, never on a schedule.
         navigation.reset({
           index: 0,
-          routes: [
-            { name: 'permissions-intro' },
-          ],
+          routes: [{ name: 'AppTabs' }],
         });
       } else {
         navigation.reset({

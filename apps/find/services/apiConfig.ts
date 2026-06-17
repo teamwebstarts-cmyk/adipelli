@@ -6,6 +6,7 @@ import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { getApiErrorUserMessage } from "../utils/apiErrorMessage";
+import { isMockModeEnabled } from "./mockMode";
 
 export const AUTHINFO_KEY = "authInfo";
 
@@ -259,6 +260,22 @@ export function makeApi(
     // 0 (no timeout) because they are long-lived streams.
     timeout: 20000,
   });
+
+  // Install the mock adapter (if mock mode is on). The adapter takes
+  // over ALL outbound HTTP requests and returns synthetic responses
+  // for every endpoint the Find app calls. It runs BEFORE any of the
+  // request/response interceptors below — the interceptors only run
+  // when the adapter actually delegates to the network.
+  if (isMockModeEnabled()) {
+    try {
+      // Lazy import to avoid a cycle: apiConfig -> mockAdapter -> mockData
+      const { mockAxiosAdapter } = require("./mockAdapter");
+      api.defaults.adapter = mockAxiosAdapter;
+      console.log("[makeApi] Mock adapter installed — all API calls will return mock data");
+    } catch (e) {
+      console.warn("[makeApi] Failed to install mock adapter", e);
+    }
+  }
 
   // Apply per-request timeout overrides so specific slow endpoints can
   // exceed the 20s default. We do this in a request interceptor (not at

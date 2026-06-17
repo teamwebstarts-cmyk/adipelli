@@ -21,6 +21,7 @@ import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
 import { pushNotificationService } from "./services/pushNotification";
 import { setNetworkErrorHandler, setNetworkSuccessHandler } from "./services/apiConfig";
+import { bootstrapMockAuth } from "./services/mockAuthBootstrap";
 
 // Detail Screens moved to Stack for proper history/back behavior
 import StoreDetailScreen from "./screens/StoreDetail";
@@ -88,6 +89,13 @@ export default function App() {
       RNStatusBar.setTranslucent(true);
       RNStatusBar.setBackgroundColor('transparent');
     }
+  }, []);
+
+  // Mock auth bootstrap — when MOCK_CONFIG.enabled is true, write a
+  // fake authInfo to AsyncStorage on first launch so the app appears
+  // logged in. No-op when mock mode is off.
+  useEffect(() => {
+    void bootstrapMockAuth();
   }, []);
 
   // Global error handlers to prevent app crashes

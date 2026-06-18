@@ -82,38 +82,40 @@ function GridPriceBlock({ item }: { item: IDealCard }) {
     return null;
   }
 
-  if (hasStrike) {
-    return (
-      <View style={styles.gridPriceRow}>
-        <Text
-          style={styles.gridDealPrice}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.72}
-        >
-          {formatMoney(dealPrice)}
-        </Text>
-        <Text
-          style={styles.gridWasPrice}
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.72}
-        >
-          {formatMoney(originalPrice)}
-        </Text>
-      </View>
-    );
-  }
   return (
-    <View style={styles.gridPriceRow}>
-      <Text
-        style={[styles.gridDealPrice, styles.gridHeadlineNeutral]}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.72}
-      >
-        {formatMoney(currentPrice)}
-      </Text>
+    <View style={styles.gridPriceSection}>
+      <View style={styles.gridPriceDivider} />
+      <View style={styles.gridPriceRow}>
+        {hasStrike ? (
+          <>
+            <Text
+              style={styles.gridDealPrice}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+            >
+              {formatMoney(dealPrice)}
+            </Text>
+            <Text
+              style={styles.gridWasPrice}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+            >
+              {formatMoney(originalPrice)}
+            </Text>
+          </>
+        ) : (
+          <Text
+            style={[styles.gridDealPrice, styles.gridHeadlineNeutral]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.72}
+          >
+            {formatMoney(currentPrice)}
+          </Text>
+        )}
+      </View>
     </View>
   );
 }
@@ -398,9 +400,21 @@ const styles = StyleSheet.create({
   gridHeadlineNeutral: {
     color: "#111827",
   },
+  gridPriceSection: {
+    marginTop: 6,
+    marginHorizontal: -10,
+    paddingHorizontal: 10,
+    paddingTop: 6,
+  },
+  gridPriceDivider: {
+    height: 1,
+    backgroundColor: "#F1F5F9",
+    marginBottom: 6,
+  },
   gridPriceRow: {
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "flex-start",
     gap: 4,
   },
   gridDealPrice: {

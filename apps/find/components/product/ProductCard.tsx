@@ -6,11 +6,13 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeSyntheticEvent,
   type StyleProp,
+  type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
 
-import { REWARDS_IMAGES } from '@/screens/Rewards/shared/rewardsSharedAssets';
+import CoinIcon from '@/assets/icons/home scree/coin.svg';
 import HeartIcon from '@/assets/icons/home scree/Group.svg';
 import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -41,16 +43,21 @@ export function ProductCard({
   onPress,
   onToggleFavorite,
   style,
-  promoProductId,
 }: ProductCardProps) {
-  // Coin UI is ONLY shown for promotional products. The `promoProductId`
-  // is the canonical signal: it is set on every `ProductCardData` that
-  // was built from `mapPromoDealToProductCard` (Top Deals / promotional
-  // feed) and is undefined for everything else. Non-promo cards get
-  // neither the coin image nor the points number.
-  const showPointsRow = !!promoProductId;
   const L = PRODUCT_CARD_LAYOUT;
   const isGrid = variant === 'grid';
+  const [titleFits, setTitleFits] = React.useState(true);
+  const handleTitleLayout = React.useCallback(
+    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
+      // `lines.length > 1` means the title wrapped onto a second line.
+      // The spec is to hide the title entirely when it doesn't fit on a
+      // single line rather than ellipsize. We only flip the state when
+      // the value actually changes so the render stays cheap.
+      const overflow = event.nativeEvent.lines.length > 1;
+      setTitleFits((prev) => (prev === !overflow ? prev : !overflow));
+    },
+    [],
+  );
   const cardWidth = isGrid ? L.gridWidth : L.carouselWidth;
   const imageHeight = isGrid ? L.gridImageHeight : L.carouselImageHeight;
 
@@ -149,7 +156,7 @@ export function ProductCard({
               <Text
                 style={[
                   styles.badgeText,
-                  { fontSize: u(L.badgeTextSize, sx) },
+                  { fontSize: u(L.badgeTextSize, sx), lineHeight: u(L.badgeHeight, sx) },
                 ]}
                 {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                 numberOfLines={1}
@@ -158,36 +165,27 @@ export function ProductCard({
               </Text>
             </View>
           ) : null}
-          {/* The previous "PROMO" pill on the top-left was removed — the
-              orange "Spend $X" badge on the top-right is the single promo
-              affordance now. Promotional vs non-promotional cards are
-              differentiated only by that badge text. */}
         </View>
 
-        {showPointsRow ? (
-          <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
-            <View style={styles.pointsLeft}>
-              <Image
-                source={REWARDS_IMAGES.goldCoin}
-                style={{ width: u(L.coinSize, sx), height: u(L.coinSize, sx) }}
-                resizeMode="contain"
-                accessibilityLabel="Reward points coin"
-              />
-              <Text
-                style={[
-                  styles.points,
-                  {
-                    fontSize: u(L.pointsSize, sx),
-                    marginLeft: u(4, sx),
-                  },
-                ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                {points || '0'}
-              </Text>
-            </View>
-            <Pressable
-              onPress={onToggleFavorite}
+        <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
+          <View style={styles.pointsLeft}>
+            <CoinIcon width={u(L.coinSize, sx)} height={u(L.coinSize, sx)} />
+            <Text
+              style={[
+                styles.points,
+                {
+                  fontSize: u(L.pointsSize, sx),
+                  lineHeight: u(L.pointsLineHeight, sx),
+                  marginLeft: u(4, sx),
+                },
+              ]}
+              {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+            >
+              {points}
+            </Text>
+          </View>
+          <Pressable
+            onPress={onToggleFavorite}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
@@ -199,23 +197,23 @@ export function ProductCard({
             )}
           </Pressable>
         </View>
-        ) : null}
 
-        <Text
-          style={[
-            styles.title,
-            {
-              fontSize: u(L.titleSize, sx),
-              lineHeight: u(L.titleLineHeight, sx),
-              marginTop: u(4, sx),
-              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-            },
-          ]}
-          numberOfLines={2}
-          ellipsizeMode="clip"
-        >
-          {title}
-        </Text>
+        {titleFits && title ? (
+          <Text
+            style={[
+              styles.title,
+              {
+                fontSize: u(L.titleSize, sx),
+                lineHeight: u(L.titleLineHeight, sx),
+                marginTop: u(4, sx),
+              },
+            ]}
+            numberOfLines={1}
+            onTextLayout={handleTitleLayout}
+          >
+            {title}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
@@ -263,11 +261,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: {
-    fontFamily: FIGMA_FONT.semibold,
+    fontFamily: FIGMA_FONT.medium,
     color: '#ffffff',
-    textTransform: 'uppercase',
+    textTransform: 'capitalize',
     textAlign: 'center',
-    letterSpacing: 0.2,
   },
   pointsRow: {
     flexDirection: 'row',
@@ -287,5 +284,6 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: FIGMA_FONT.medium,
     color: PRODUCT_CARD_LAYOUT.titleColor,
+    textTransform: 'capitalize',
   },
 });

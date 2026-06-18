@@ -8,7 +8,30 @@ import type { ImageSourcePropType } from 'react-native';
 export const PRODUCT_CARD_LAYOUT = {
   carouselWidth: 180,
   gridWidth: 185,
-  height: 190,
+  // The previous fixed height (190) left a wide empty band under the
+  // product name on every card. The card uses `position: 'absolute'`
+  // with the inner content stacked from the top, so any unused height
+  // becomes a bottom gap. We've tightened the heights so the bottom
+  // padding now matches the top padding (10px) — the spec is "the gap
+  // below the name should match the gap above the image".
+  //
+  //   10 (top pad)
+  // + imageHeight (96 carousel / 100 grid)
+  // + 6  (marginTop on the points row, when shown)
+  // + ~15 (coin row, when shown)
+  // + 4  (marginTop on the title)
+  // + 18 (title lineHeight)
+  // + 10 (bottom pad)
+  // ─────
+  // = 163 (grid w/ coin) / 159 (carousel w/ coin)
+  //
+  // We size the card exactly to the content so the bottom gap matches
+  // the top padding (10px). The coin row is always mounted for promo
+  // cards (see `mapPromoDealToProductCard` — it now always produces a
+  // positive `points` value for promos), so layout shifts are not a
+  // concern in the Top Deals carousel.
+  height: 163,
+  carouselHeight: 159,
   radius: 15,
   padding: 10,
   background: '#fefefe',

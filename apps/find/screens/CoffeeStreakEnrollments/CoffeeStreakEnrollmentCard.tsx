@@ -23,6 +23,7 @@
  */
 import React, { useMemo } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -40,6 +41,8 @@ import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShe
 import { COFFEE_STREAK_ENROLLMENTS_LAYOUT } from './coffeeStreakEnrollmentsAssets';
 
 type ScaleFn = (n: number) => number;
+
+const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : {};
 
 export type CoffeeStreakEnrollmentCardProps = {
   u: ScaleFn;
@@ -67,10 +70,18 @@ export function CoffeeStreakEnrollmentCard({
     storeId,
   } = enrollment;
 
+  // Defensive defaults: the backend can occasionally omit `completedDays`
+  // or `streakLength` for an enrollment (e.g. just-created rows before
+  // the first scan). Without these fallbacks the card renders
+  // "Day undefined In Ready" and the progress arc crashes — guard
+  // against both so the row still looks reasonable.
+  const safeCompletedDays = Number.isFinite(completedDays) ? completedDays : 0;
+  const safeStreakLength =
+    Number.isFinite(streakLength) && streakLength > 0 ? streakLength : 1;
+
   const percent = useMemo(() => {
-    if (streakLength <= 0) return 0;
-    return Math.max(0, Math.min(1, completedDays / streakLength));
-  }, [completedDays, streakLength]);
+    return Math.max(0, Math.min(1, safeCompletedDays / safeStreakLength));
+  }, [safeCompletedDays, safeStreakLength]);
 
   return (
     <ProductCardShadowShell
@@ -84,7 +95,7 @@ export function CoffeeStreakEnrollmentCard({
     >
       <View
         accessibilityRole="summary"
-        accessibilityLabel={`${storeName}, Day ${completedDays} of ${streakLength}`}
+        accessibilityLabel={`${storeName}, Day ${safeCompletedDays} of ${safeStreakLength}`}
         style={[
           styles.cardSurface,
           {
@@ -115,6 +126,7 @@ export function CoffeeStreakEnrollmentCard({
                   fontSize: u(L.cardStoreNameSize),
                   lineHeight: u(L.cardStoreNameSize + 4),
                   color: L.cardStoreNameColor,
+                  flexShrink: 1,
                 }}
               >
                 {storeName}
@@ -131,7 +143,7 @@ export function CoffeeStreakEnrollmentCard({
                 color: L.cardTitleColor,
               }}
             >
-              {`Day ${completedDays} In Ready`}
+              {`Day ${safeCompletedDays} In Ready`}
             </Text>
 
             {/* Body line — keep exact copy. */}
@@ -170,11 +182,13 @@ export function CoffeeStreakEnrollmentCard({
             </View>
           </View>
 
-          <ProgressArc
-            u={u}
-            percent={percent}
-            label={`${completedDays}/${streakLength}`}
-          />
+          <View style={{ flexShrink: 0, marginLeft: u(4) }}>
+            <ProgressArc
+              u={u}
+              percent={percent}
+              label={`${safeCompletedDays}/${safeStreakLength}`}
+            />
+          </View>
         </View>
       </View>
     </ProductCardShadowShell>
@@ -206,27 +220,23 @@ function ProgressArc({
 }) {
   const L = COFFEE_STREAK_ENROLLMENTS_LAYOUT;
   const size = L.progressCircleSize;
-  const stroke = L.progressArcStrokeWidth;
 
-  // Figma viewBox is 78×78 with the ring centered at (39, 39) and the
-  // outer stroke radius at (76.5 − 39) = 37.5. We keep the same ratio.
-  const svgSize = 78;
+  // Figma viewBox is 78×78. We center every visual element on (cx, cy)
+  // so the white ring, the orange arc, the brown inner circle, and the
+  // "0/1" label all share the exact same center point.
   const cx = 39;
   const cy = 39;
   const outerRadius = 37.5;
   const innerRadius = 28.5168;
-  const innerCenter = 38.4089;
+  const strokeWidth = L.progressArcStrokeWidth;
 
-  // Scale the SVG by `size / svgSize` so the rendered indicator matches
-  // the same logical 78×78 coordinate space.
-  const scale = size / svgSize;
-  const scaledCx = cx * scale;
-  const scaledCy = cy * scale;
-  const scaledOuterR = outerRadius * scale;
-  const scaledInnerR = innerRadius * scale;
-  const scaledStroke = stroke * scale;
-
-  const circumference = 2 * Math.PI * scaledOuterR;
+  // `circumference` is computed in the viewBox coordinate space; the
+  // SVG's own `width`/`height` props handle the scaling to screen
+  // pixels, so we don't need to multiply by `size / 78` ourselves.
+  const circumference = 2 * Math.PI * outerRadius;
+  // For an empty streak (`percent === 0`) we skip rendering the orange
+  // arc entirely — otherwise `strokeLinecap="round"` would draw a tiny
+  // round dot at the start position (12-o'clock after the rotation).
   const dash = circumference * percent;
   const gap = circumference - dash;
 
@@ -243,51 +253,69 @@ function ProgressArc({
       <Svg
         width={u(size)}
         height={u(size)}
+        viewBox="0 0 78 78"
         style={{ position: 'absolute', top: 0, left: 0 }}
       >
-        {/* Rotate -90° so the arc starts at 12-o'clock and grows clockwise. */}
-        <G rotation={-90} originX={scaledCx} originY={scaledCy}>
+        {/* Rotate -90° so the arc starts at 12-o'clock and grows clockwise.
+            `originX`/`originY` for `react-native-svg` rotation are in the
+            viewBox coordinate space, so we use the raw `cx, cy` (39, 39). */}
+        <G rotation={-90} originX={cx} originY={cy}>
           {/* White background ring — full circle, always visible. */}
           <Circle
-            cx={scaledCx}
-            cy={scaledCy}
-            r={scaledOuterR}
+            cx={cx}
+            cy={cy}
+            r={outerRadius}
             stroke={L.progressArcBg}
-            strokeWidth={scaledStroke}
+            strokeWidth={strokeWidth}
             fill="none"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {/* Orange progress arc — length controlled by strokeDasharray. */}
-          <Circle
-            cx={scaledCx}
-            cy={scaledCy}
-            r={scaledOuterR}
-            stroke={L.progressArcColor}
-            strokeWidth={scaledStroke}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={`${dash} ${gap}`}
-          />
+          {/* Orange progress arc — length controlled by strokeDasharray.
+              Skip when there's no progress so an empty streak doesn't
+              show a stray orange dot from the round linecap. */}
+          {percent > 0 ? (
+            <Circle
+              cx={cx}
+              cy={cy}
+              r={outerRadius}
+              stroke={L.progressArcColor}
+              strokeWidth={strokeWidth}
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray={`${dash} ${gap}`}
+            />
+          ) : null}
         </G>
         {/* Dark-brown inner circle — sits on top of the rings. */}
         <Circle
-          cx={innerCenter * scale}
-          cy={innerCenter * scale}
-          r={scaledInnerR}
+          cx={cx}
+          cy={cy}
+          r={innerRadius}
           fill={L.progressCircleBg}
         />
       </Svg>
 
-      {/* "3/5" label — centered inside the dark-brown circle. */}
+      {/* "0/1" label — centered inside the dark-brown circle. The parent
+          View uses alignItems/justifyContent=center. We deliberately set
+          `lineHeight === fontSize` (no extra leading) so the Text's
+          bounding box matches the glyph height — otherwise the extra
+          line-height padding makes the glyph drift off-center inside
+          the brown disc. */}
       <Text
         style={{
           color: L.progressTextColor,
           fontFamily: FIGMA_FONT.semibold,
           fontSize: u(L.progressTextSize),
-          lineHeight: u(L.progressTextSize + 4),
+          lineHeight: u(L.progressTextSize),
+          textAlign: 'center',
+          includeFontPadding: false,
+          textAlignVertical: 'center',
+          ...androidFont,
         }}
+        numberOfLines={1}
+        allowFontScaling={false}
       >
         {label}
       </Text>
@@ -307,11 +335,13 @@ const styles = StyleSheet.create({
   },
   textColumn: {
     flex: 1,
+    minWidth: 0,
     paddingRight: 12,
   },
   storeRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    minWidth: 0,
   },
   footerRow: {
     flexDirection: 'row',

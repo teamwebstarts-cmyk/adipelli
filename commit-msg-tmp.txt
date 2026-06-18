@@ -1,27 +1,41 @@
-feat(cart-sync): rebuild bottom navigation to match Figma Webstart design
+finder(permissions): drop custom intro screen, defer to OS dialogs
 
-Replace the legacy Ionicons/BlurView/LinearGradient tab bar with a
-pixel-accurate custom bar aligned to Figma node 101:1352 (428x100 canvas).
+Remove the "Let Fyngo access your device" pre-prompt and the three
+Location / Camera / Photos cards we showed right after sign-in. The
+single-ask / skip-permission-during-onboarding behavior was intrusive
+and was also the source of the Android "device will need user location
+accuracy" dialog showing up on unrelated navigation routes (product
+detail redirects in particular).
 
-Design and layout
-- Draw the curved white bar with the exact SVG path from buttome bg bar.svg,
-  scaled to full screen width via react-native-svg (preserveAspectRatio none).
-- Five tabs: Home, Inventory, center Cart FAB, Purchases, Profile.
-- Use exported Figma SVGs for tab icons (Group-1 through Group-4) and
-  home-indicator pill.
-- Center Cart FAB stacks three layers inside a fixed 65x65 hit target:
-  white shadow circle (81x81), green halo ring (57x57), cart bag (26x36).
-- Position FAB so the ellipse center sits on the bar notch (39px protrusion,
-  wrapper height 139px) per Figma 65x65 button spec centered on 428px width.
+What we keep:
+  - The default Android system dialog IS the explanation. We trigger
+    `requestForegroundPermissionsAsync` / `requestCameraPermissionsAsync`
+    / `requestMediaLibraryPermissionsAsync` only from the screen that
+    actually needs the permission, at the moment it needs it:
+      * Location : "Use current location" buttons on
+        LocationSelectScreen / MapLocationScreen / ViewOnMapScreen /
+        RouteNavigation. The home dashboard uses
+        `hydrateUserLocation({ requestPermission: false })` so it
+        never prompts on mount.
+      * Camera    : The Scan / ScanReceipt / ReceiptScanModal screens
+        request only after the user reaches the "pick" step, not on
+        tab focus.
+      * Gallery   : `pickFromGallery` in ScanReceipt / ReceiptScanModal
+        requests only when the user taps the gallery button.
+  - Each request is naturally single-ask: the OS only shows the dialog
+    once and silently denies thereafter if the user has already
+    declined. We never re-prompt in-app.
 
-Interaction and polish
-- Remove Android elevation shadow layer and old glass/gradient chrome that
-  showed an extra block behind the bar.
-- Tab press uses timing-based scale (0.94 to 1) on the pressed tab only;
-  no spring bounce across all items; activeOpacity 1 for softer feedback.
-- Preserve cart badge loading (API + AsyncStorage), navigation handlers, and
-  store-setup tab bar hide behavior.
+Wiring:
+  - `App.tsx`  : drop the `permissions-intro` Stack.Screen.
+  - `SignIn`   : returning user lands directly on AppTabs.
+  - `SignUp`   : same — returning user lands on AppTabs.
+  - `InterestSelection` (new user onboarding tail) lands on AppTabs
+    instead of routing through the intro.
+  - `screens/Onboarding/PermissionsIntroScreen.tsx` deleted.
 
-Assets
-- Add apps/cart-sync/assets/images/bottem nave bar/ SVG set for bar, FAB,
-  tab icons, and home indicator.
+Users get a single native dialog at the moment they need the
+permission, and zero prompts anywhere else. UX is no longer
+interrupted by a screen they have to dismiss before they can use the
+app.
+

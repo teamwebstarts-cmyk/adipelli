@@ -138,6 +138,7 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
   // "turned on" by their store? We only need to do this once for the
   // intersection of nearby stores × promo productIds.
   let storeProductConfigMap: Map<string, Set<string>> = new Map();
+  const prefetchedConfigsMap = new Map<string, any>();
   if (nearestStoreIds && nearestStoreIds.size > 0) {
     const storeIdsArr = Array.from(nearestStoreIds);
     const configs: any[] = await storeProductConfig
@@ -149,6 +150,7 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
       const sid = String(cfg.storeId);
       if (!storeProductConfigMap.has(pid)) storeProductConfigMap.set(pid, new Set());
       storeProductConfigMap.get(pid)!.add(sid);
+      prefetchedConfigsMap.set(`${pid}_${sid}`, cfg);
     }
   }
 
@@ -165,7 +167,7 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
       const inventoryStoreIds = [...nearestStoreIds];
       if (inventoryStoreIds.length > 0) {
         const inv: any[] = await inventory
-          .find({ productId: promo.productId, storeId: { $in: inventoryStoreIds } })
+          .find({ "products.productId": promo.productId, storeId: { $in: inventoryStoreIds } })
           .limit(1)
           .lean();
         if (inv[0]) {
@@ -175,7 +177,7 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
     }
     // If no geo-restricted store, pick the first store that has the product.
     if (!chosenStore) {
-      const inv: any[] = await inventory.find({ productId: promo.productId }).limit(1).lean();
+      const inv: any[] = await inventory.find({ "products.productId": promo.productId }).limit(1).lean();
       if (inv[0]) {
         const st: any = await store.findById((inv[0] as any).storeId).lean();
         chosenStore = st ?? null;
@@ -205,6 +207,7 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
             storeProductConfig,
             userClaimsMap,
             userId,
+            prefetchedConfig: prefetchedConfigsMap.get(`${String(promo.productId)}_${sid}`) ?? null,
           });
           cards.push(card);
         }
@@ -222,6 +225,7 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
       storeProductConfig,
       userClaimsMap,
       userId,
+      prefetchedConfig: prefetchedConfigsMap.get(`${String(promo.productId)}_${String(chosenStore._id)}`) ?? null,
     });
     cards.push(card);
   }
@@ -242,13 +246,14 @@ async function buildPromoCard(args: {
   storeProductConfig: StoreProductConfigModel;
   userClaimsMap: Map<string, any>;
   userId?: string;
+  prefetchedConfig?: any;
 }): Promise<IPromoDealCard> {
-  const { promo, prod, store, storeProductConfig, userClaimsMap } = args;
+  const { promo, prod, store, storeProductConfig, userClaimsMap, prefetchedConfig } = args;
   let originalPrice: number | null = null;
   let dealPrice: number | null = null;
-  const spc: any = await storeProductConfig
-    .findOne({ productId: promo.productId, storeId: store._id })
-    .lean();
+  const spc: any = prefetchedConfig !== undefined
+    ? prefetchedConfig
+    : await storeProductConfig.findOne({ productId: promo.productId, storeId: store._id }).lean();
   if (spc) {
     if (typeof spc.price === "number") originalPrice = spc.price;
     if (typeof spc.dealPrice === "number") dealPrice = spc.dealPrice;

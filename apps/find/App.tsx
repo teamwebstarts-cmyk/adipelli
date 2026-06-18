@@ -1,8 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { useEffect, useRef, useState } from "react";
-import { Platform, StatusBar as RNStatusBar, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, AppStateStatus, Platform, StatusBar as RNStatusBar, View } from "react-native";
 import Constants from "expo-constants";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -10,6 +10,7 @@ import SplashScreen from "./components/SplashScreen";
 import { FigmaFontGate } from "./components/FigmaFontGate";
 import { useFigmaFonts } from "./hooks/useFigmaFonts";
 import Toast from "./components/Toast";
+import { subscribeSplashScreen } from "./utils/splashScreenControl";
 import Onboarding from "./screens/Onboarding";
 import AppTabs from "./AppTabs";
 import ForgotScreen from "./screens/Auth/ForgotPassword";
@@ -21,7 +22,6 @@ import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
 import { pushNotificationService } from "./services/pushNotification";
 import { setNetworkErrorHandler, setNetworkSuccessHandler } from "./services/apiConfig";
-
 // Detail Screens moved to Stack for proper history/back behavior
 import StoreDetailScreen from "./screens/StoreDetail";
 import RouteNavigationScreen from "./screens/StoreDetail/RouteNavigation";
@@ -64,17 +64,104 @@ import WithdrawHistoryScreen from "./screens/WithdrawHistory";
 
 const Stack = createNativeStackNavigator();
 
+// Duration of the splash when shown on cold start / logout / foreground.
+// On cold start we let it ride while `isReady` / `fontsReady` finish so the
+// brand splash covers any backend warm-up time without a visual jump.
+const SPLASH_MIN_DURATION_MS = 1500;
+// Show the splash again after the app has been backgrounded this long.
+const FOREGROUND_SPLASH_THRESHOLD_MS = 2 * 60 * 1000;
+
 export default function App() {
   const { fontsReady } = useFigmaFonts();
   const [isReady, setIsReady] = useState(false);
-  const [splashDone, setSplashDone] = useState(false);
   const [initialRoute, setInitialRoute] = useState("Onboarding");
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
 
-  useEffect(() => {
-    const t = setTimeout(() => setSplashDone(true), 2500);
-    return () => clearTimeout(t);
+  // `splashVisible` is true while the splash should be on screen. We start
+  // true (cold start) and flip to false only once the app is fully ready
+  // AND the minimum splash duration has elapsed. Any re-trigger (logout,
+  // foreground) flips it back to true.
+  const [splashVisible, setSplashVisible] = useState(true);
+  const splashMinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Manual splash trigger — used by external callers (logout, foreground).
+  const triggerSplash = useCallback((durationMs: number = SPLASH_MIN_DURATION_MS) => {
+    setSplashVisible(true);
+    if (splashMinTimer.current) {
+      clearTimeout(splashMinTimer.current);
+      splashMinTimer.current = null;
+    }
+    splashMinTimer.current = setTimeout(() => {
+      setSplashVisible(false);
+      splashMinTimer.current = null;
+    }, durationMs);
   }, []);
+
+  // Subscribe external triggers so logout / etc. can flash the splash.
+  useEffect(() => subscribeSplashScreen(() => triggerSplash()), [triggerSplash]);
+
+  // Refs mirror the readiness flags so the cold-start timer can read their
+  // current values without re-creating the timer on every render.
+  const isReadyRef = useRef(isReady);
+  const fontsReadyRef = useRef(fontsReady);
+  const isLoggedInRef = useRef(isLoggedIn);
+  useEffect(() => { isReadyRef.current = isReady; }, [isReady]);
+  useEffect(() => { fontsReadyRef.current = fontsReady; }, [fontsReady]);
+  useEffect(() => { isLoggedInRef.current = isLoggedIn; }, [isLoggedIn]);
+
+  // Cold-start: ensure the splash is visible for at least the minimum
+  // duration. We don't auto-hide before that — we let the readiness
+  // check below decide when to hide so the splash covers any backend
+  // warm-up. The timer reads the latest readiness state via refs so it
+  // never sees stale values.
+  useEffect(() => {
+    splashMinTimer.current = setTimeout(() => {
+      const ready = isReadyRef.current && fontsReadyRef.current && isLoggedInRef.current !== null;
+      if (ready) setSplashVisible(false);
+      splashMinTimer.current = null;
+    }, SPLASH_MIN_DURATION_MS);
+
+    return () => {
+      if (splashMinTimer.current) {
+        clearTimeout(splashMinTimer.current);
+        splashMinTimer.current = null;
+      }
+    };
+    // We intentionally exclude readiness flags here — this timer only
+    // enforces the minimum visible duration on cold start. The dedicated
+    // effect below handles hiding once the app is ready.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ── AppState: flash splash when the app comes back from a long
+  // background so users always get the brand intro on return.
+  const lastBackgroundedAt = useRef<number | null>(null);
+  useEffect(() => {
+    const onChange = (next: AppStateStatus) => {
+      if (next === "background" || next === "inactive") {
+        lastBackgroundedAt.current = Date.now();
+      } else if (next === "active") {
+        const went = lastBackgroundedAt.current;
+        lastBackgroundedAt.current = null;
+        if (went && Date.now() - went >= FOREGROUND_SPLASH_THRESHOLD_MS) {
+          triggerSplash(SPLASH_MIN_DURATION_MS);
+        }
+      }
+    };
+    const sub = AppState.addEventListener("change", onChange);
+    return () => sub.remove();
+  }, [triggerSplash]);
+
+  // Once the auth check + fonts have settled, hide the splash — but only
+  // after the minimum visible duration has elapsed so the brand intro is
+  // never cut short.
+  useEffect(() => {
+    if (!isReady || !fontsReady || isLoggedIn === null) return;
+    // If the minimum-duration timer is still pending, do nothing — the
+    // timer callback will flip `splashVisible` to false when it fires.
+    if (splashMinTimer.current) return;
+    setSplashVisible(false);
+  }, [isReady, fontsReady, isLoggedIn]);
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
   const pushRetriedRef = useRef(false);
   const [key, setKey] = useState(0); // Key to force remount on errors
@@ -90,6 +177,7 @@ export default function App() {
     }
   }, []);
 
+  // Mock auth bootstrap — when MOCK_CONFIG.enabled is true, write a
   // Global error handlers to prevent app crashes
   useEffect(() => {
     const errorHandler = (error: Error, isFatal: boolean) => {
@@ -285,9 +373,10 @@ export default function App() {
     return unsub;
   }, []);
 
-  // Wait for auth check to complete before rendering navigation
-  // Show a minimal loading state instead of null to prevent crashes
-  if (!isReady || !splashDone || isLoggedIn === null || !fontsReady) {
+  // While the splash is visible (cold start, re-triggered via logout /
+  // foreground), render the splash instead of the navigator so the user
+  // always sees the brand intro.
+  if (splashVisible) {
     return <SplashScreen />;
   }
 
@@ -325,11 +414,6 @@ export default function App() {
             {/* Onboarding Flow */}
             <Stack.Screen name="AgeVerification" component={require("./screens/Onboarding/AgeVerification").default} />
             <Stack.Screen name="InterestSelection" component={require("./screens/Onboarding/InterestSelection").default} />
-            <Stack.Screen
-              name="permissions-intro"
-              component={require("./screens/Onboarding/PermissionsIntroScreen").default}
-              options={{ gestureEnabled: false }}
-            />
 
             {/* Main Tab Navigator */}
             <Stack.Screen name="AppTabs" component={AppTabs} />

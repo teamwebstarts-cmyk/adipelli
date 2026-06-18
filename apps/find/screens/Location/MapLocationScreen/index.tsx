@@ -495,7 +495,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
             const results = await storeService.getNearestStores({
                 lat: centerLat,
                 lng: centerLng,
-                radius: 100000, // 100km - match Dashboard for consistent store visibility
+                radius: 15000, // 15km - match Dashboard (backend default) for consistent store visibility
                 limit: 50
             });
 

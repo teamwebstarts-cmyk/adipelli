@@ -135,11 +135,17 @@ export function TrendingProductCard({
 
   const formattedPrice = React.useMemo(() => formatPriceValue(price), [price]);
   const formattedOriginalPrice = React.useMemo(() => formatPriceValue(originalPrice), [originalPrice]);
-  // Coin UI is only shown for active promos. `promoProductId` is the
-  // canonical signal: it is set on rows that were built from a promo
-  // feed and is undefined for everything else (favorites, search,
-  // store-detail product lists, etc.).
-  const showCoinRow = !!promoProductId;
+  // Coin UI is only shown for active promos **with an available coin
+  // balance**. `promoProductId` is the canonical "is this a promo"
+  // signal: it is set on rows that were built from a promo feed and
+  // is undefined for everything else (favorites, search,
+  // store-detail product lists, etc.). A positive numeric `points`
+  // value is the "are there coins available" signal — the legacy
+  // `0` placeholder emitted by some mappers is treated as "no
+  // coins" so the coin row stays hidden for those rows.
+  const pointsValue = Number(points);
+  const hasAvailableCoins = Number.isFinite(pointsValue) && pointsValue > 0;
+  const showCoinRow = !!promoProductId && hasAvailableCoins;
   // While `showCoinRow` is false, ignore the (potentially mock) points
   // value so the coin image and "0" placeholder never render.
   const formattedPoints = React.useMemo(

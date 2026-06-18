@@ -26,8 +26,13 @@ export const queryKeys = {
   // --- Deals Hub ---
   nearbyDeals: (params: { lat: number; lng: number; category?: string }) =>
     ["deals-hub", "nearby-deals", params] as const,
-  personalizedDeals: (params: { lat: number; lng: number; category?: string }) =>
-    ["deals-hub", "personalized", params] as const,
+  /**
+   * Cache key for the promo-products top-deals feed (the `/promo-products/top-deals`
+   * endpoint). Reused by both `TopDealsList` and the Deals Hub "For You" tab,
+   * so a single user navigating between them gets an instant render.
+   */
+  promoTopDeals: (params: { lat?: number; lng?: number; limit?: number } = {}) =>
+    ["promo-products", "top-deals", params] as const,
   dealsHubBanners: (params: { lat?: number; lng?: number } = {}) =>
     ["ad-campaigns", "active", "deals-hub", params] as const,
   favoriteStores: () => ["favorites", "stores"] as const,
@@ -108,8 +113,6 @@ export const queryKeys = {
   myCoupons: () => ["coupons", "mine"] as const,
 
   // --- Promotional Products (Top Deals v2) ---
-  promoTopDeals: (params: { lat: number; lng: number; radius?: number; limit?: number }) =>
-    ["promo-products", "top-deals", params] as const,
   promoProduct: (id: string) => ["promo-products", id] as const,
   promoProductByProductId: (productId: string) =>
     ["promo-products", "by-product", productId] as const,

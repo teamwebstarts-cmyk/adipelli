@@ -19,16 +19,18 @@ import { filterCategoriesForUser } from '../../services/ageRestriction';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ICategory } from "@adipeli/shared-types/src/category";
+import { FIGMA_COLORS, FIGMA_SHADOWS, FIGMA_RADII, FIGMA_LAYOUT } from '../../theme/figmaTheme';
+import { FIGMA_FONT } from '../../theme/fonts';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 // Constants
 const COLORS = {
-    PRIMARY: '#166534',
-    PRIMARY_MID: '#15803d',
-    PRIMARY_LIGHT: '#16a34a',
-    PRIMARY_BG: '#f0fdf4',
-    PRIMARY_BG_DARK: '#dcfce7',
+    PRIMARY: '#fe5200',
+    PRIMARY_MID: '#ff732e',
+    PRIMARY_LIGHT: '#ff945e',
+    PRIMARY_BG: 'rgba(254, 82, 0, 0.05)',
+    PRIMARY_BG_DARK: 'rgba(254, 82, 0, 0.15)',
     TEXT_PRIMARY: '#111827',
     TEXT_SECONDARY: '#4B5563',
     TEXT_MUTED: '#9CA3AF',
@@ -221,10 +223,15 @@ export default function InterestSelectionScreen() {
             });
 
             await session.hasActiveSession(true);
-            // New users: send them through the permissions intro
-            // before landing on home. If they've already completed
-            // it once, the screen auto-skips to AppTabs.
-            navigation.reset({ index: 0, routes: [{ name: 'permissions-intro' }] });
+            // New users land directly on AppTabs. We removed the
+            // custom "Let Fyngo access your device" pre-prompt screen
+            // entirely — location, camera, and photo-library
+            // permissions are now requested on demand by the screens
+            // that need them, using the default OS dialog. Asking
+            // before the user has even reached the home screen felt
+            // intrusive and was triggering the Android "device will
+            // need user location accuracy" prompt on unrelated routes.
+            navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
         } catch (err) {
             console.error("Failed to update interests", err);
             Alert.alert(
@@ -247,9 +254,8 @@ export default function InterestSelectionScreen() {
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor={COLORS.PRIMARY} />
 
-            {/* Header */}
             <LinearGradient
-                colors={['#166534', '#15803d', '#16a34a']}
+                colors={[COLORS.PRIMARY, COLORS.PRIMARY_MID, COLORS.PRIMARY_LIGHT]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.header}
@@ -345,7 +351,7 @@ export default function InterestSelectionScreen() {
                                 <InterestSection
                                     title="Store Interests"
                                     icon="store"
-                                    accentColor="#166534"
+                                    accentColor={COLORS.PRIMARY}
                                     categories={storeCategories}
                                     selectedInterests={selectedInterests}
                                     onToggleInterest={toggleInterest}
@@ -496,7 +502,7 @@ const styles = StyleSheet.create({
     selectionPillText: {
         color: COLORS.WHITE,
         fontSize: 12,
-        fontWeight: '700',
+        fontFamily: FIGMA_FONT.semibold,
     },
     headerBody: {
         alignItems: 'center',
@@ -514,14 +520,14 @@ const styles = StyleSheet.create({
     },
     headerLabel: {
         fontSize: 10,
-        fontWeight: '800',
+        fontFamily: FIGMA_FONT.semibold,
         color: 'rgba(255,255,255,0.7)',
         letterSpacing: 2,
         marginBottom: 6,
     },
     headerTitle: {
         fontSize: 30,
-        fontWeight: '800',
+        fontFamily: FIGMA_FONT.semibold,
         color: COLORS.WHITE,
         textAlign: 'center',
         letterSpacing: -0.5,
@@ -529,6 +535,7 @@ const styles = StyleSheet.create({
     },
     headerSubtitle: {
         fontSize: 14,
+        fontFamily: FIGMA_FONT.regular,
         color: 'rgba(255,255,255,0.85)',
         textAlign: 'center',
         lineHeight: 21,
@@ -575,11 +582,12 @@ const styles = StyleSheet.create({
     },
     stateTitle: {
         fontSize: 18,
-        fontWeight: '700',
+        fontFamily: FIGMA_FONT.semibold,
         color: COLORS.TEXT_PRIMARY,
     },
     stateSubtitle: {
         fontSize: 14,
+        fontFamily: FIGMA_FONT.regular,
         color: COLORS.TEXT_MUTED,
         textAlign: 'center',
         lineHeight: 20,
@@ -605,7 +613,7 @@ const styles = StyleSheet.create({
     retryBtnText: {
         color: COLORS.WHITE,
         fontSize: 15,
-        fontWeight: '700',
+        fontFamily: FIGMA_FONT.semibold,
     },
 
     // ─── Section ─────────────────────────────────────────────
@@ -633,7 +641,7 @@ const styles = StyleSheet.create({
     sectionTitle: {
         flex: 1,
         fontSize: 17,
-        fontWeight: '700',
+        fontFamily: FIGMA_FONT.semibold,
         color: COLORS.TEXT_PRIMARY,
         letterSpacing: -0.2,
     },
@@ -648,7 +656,7 @@ const styles = StyleSheet.create({
     sectionBadgeText: {
         color: COLORS.WHITE,
         fontSize: 11,
-        fontWeight: '800',
+        fontFamily: FIGMA_FONT.semibold,
     },
 
     // ─── Grid & Cards ─────────────────────────────────────────
@@ -728,14 +736,14 @@ const styles = StyleSheet.create({
     },
     cardText: {
         fontSize: 12,
-        fontWeight: '600',
+        fontFamily: FIGMA_FONT.regular,
         color: COLORS.TEXT_SECONDARY,
         textAlign: 'center',
         lineHeight: 16,
     },
     selectedCardText: {
         color: COLORS.PRIMARY,
-        fontWeight: '700',
+        fontFamily: FIGMA_FONT.semibold,
     },
     bottomPad: {
         height: 20,
@@ -764,27 +772,24 @@ const styles = StyleSheet.create({
     footerHint: {
         fontSize: 13,
         color: COLORS.TEXT_MUTED,
-        fontWeight: '500',
+        fontFamily: FIGMA_FONT.medium,
     },
     ctaButton: {
         width: '100%',
-        borderRadius: 16,
+        height: FIGMA_LAYOUT.primaryButtonHeight,
+        borderRadius: FIGMA_RADII.primaryButton,
         overflow: 'hidden',
-        shadowColor: COLORS.PRIMARY,
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.35,
-        shadowRadius: 14,
-        elevation: 10,
+        ...FIGMA_SHADOWS.primaryButtonGlow,
     },
     ctaButtonDisabled: {
         shadowOpacity: 0,
         elevation: 0,
     },
     ctaGradient: {
+        height: '100%',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 17,
         gap: 10,
     },
     ctaCountBubble: {
@@ -798,12 +803,12 @@ const styles = StyleSheet.create({
     ctaCountText: {
         color: COLORS.WHITE,
         fontSize: 13,
-        fontWeight: '800',
+        fontFamily: FIGMA_FONT.semibold,
     },
     ctaText: {
         color: COLORS.WHITE,
         fontSize: 17,
-        fontWeight: '700',
+        fontFamily: FIGMA_FONT.semibold,
         letterSpacing: 0.2,
     },
 });

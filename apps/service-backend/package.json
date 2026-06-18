@@ -7,6 +7,7 @@
     "predev": "pnpm --filter @adipeli/shared-types build",
     "dev": "nodemon --watch src --ext ts --ignore src/scripts --exec ts-node src/index.ts",
     "seed:admin": "ts-node src/scripts/seedAdmin.ts",
+    "seed:users": "ts-node scripts/seed-user-profiles.ts",
     "test:openrouter-receipt-models": "ts-node scripts/test-openrouter-receipt-models.ts",
     "load-test": "ts-node scripts/load-test/run-load-test.ts",
     "load-test:seed": "LOAD_TEST_SEED_ONLY=true ts-node scripts/load-test/run-load-test.ts",

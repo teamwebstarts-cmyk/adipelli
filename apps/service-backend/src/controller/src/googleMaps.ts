@@ -133,10 +133,24 @@ export const googleMapsService = {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': key,
         'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location'
-      }
+      },
+      // Cap the call so a slow/unreachable Google Places cannot hang the
+      // home-feed request indefinitely. 4s is generous for a normal response
+      // and tight enough that callers fall back to internal data fast.
+      timeout: 4000,
     };
 
-    const response = await axios.post(url, requestBody, config);
+    let response: any;
+    try {
+      response = await axios.post(url, requestBody, config);
+    } catch (err) {
+      // Never let a Google Places failure (timeout, network, 4xx/5xx) bubble
+      // up and stall the surrounding request (e.g. POST /home/feed). Treat
+      // any error as "no nearby places" and let callers fall back gracefully.
+      // eslint-disable-next-line no-console
+      console.warn("[googleMaps] getNearbyPlaces failed; returning []", err);
+      return [];
+    }
 
     if (!response.data.places) {
       return [];
@@ -163,7 +177,7 @@ export const googleMapsService = {
     try {
       const url = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${origin.lat},${origin.lng}&destinations=${destString}&units=imperial&key=${key}`;
 
-      const response = await axios.get(url);
+      const response = await axios.get(url, { timeout: 3000 });
 
       if (response.data.status !== 'OK') {
         console.error("Distance Matrix Status:", response.data.status);

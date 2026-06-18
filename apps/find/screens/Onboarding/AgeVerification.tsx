@@ -18,16 +18,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { session } from '../../services/sessionManager';
 import { apiWithAuth as api } from '../../services';
+import { FIGMA_COLORS, FIGMA_SHADOWS, FIGMA_RADII, FIGMA_LAYOUT } from '../../theme/figmaTheme';
+import { FIGMA_FONT } from '../../theme/fonts';
 
 const ITEM_HEIGHT = 80;
 const CONTAINER_HEIGHT = 400;
 
 // Theme Colors
-const PURPLE_PRIMARY = '#166534';
-const PURPLE_SECONDARY = '#15803d';
-const PURPLE_LIGHT_TINT = 'rgba(124, 58, 237, 0.18)';
-const PURPLE_MEDIUM_TINT = 'rgba(124, 58, 237, 0.25)';
-const PURPLE_ULTRA_LIGHT = 'rgba(124, 58, 237, 0.05)';
+const PURPLE_PRIMARY = FIGMA_COLORS.primary;
+const PURPLE_SECONDARY = FIGMA_COLORS.primary;
+const PURPLE_LIGHT_TINT = 'rgba(254, 82, 0, 0.18)';
+const PURPLE_MEDIUM_TINT = 'rgba(254, 82, 0, 0.25)';
+const PURPLE_ULTRA_LIGHT = 'rgba(254, 82, 0, 0.05)';
 const BACKGROUND_GRADIENT = ['#FAFAFA', '#FFFFFF', '#F8F9FF'];
 
 export default function AgeVerificationScreen() {
@@ -205,11 +207,11 @@ export default function AgeVerificationScreen() {
                         activeOpacity={0.7}
                     >
                         <View style={styles.backButtonContainer}>
-                            <MaterialIcons name="chevron-left" size={28} color="#1A1A1A" />
+                            <MaterialIcons name="chevron-left" size={28} color={FIGMA_COLORS.primary} />
                         </View>
                     </TouchableOpacity>
                 </View>
-
+ 
                 <View style={styles.content}>
                     <View style={styles.titleContainer}>
                         <View style={styles.iconWrapper}>
@@ -220,7 +222,7 @@ export default function AgeVerificationScreen() {
                             This helps us provide you with the best experience
                         </Text>
                     </View>
-
+ 
                     <View style={styles.pickerWrapper}>
                         <View style={styles.pickerContainer}>
                             {/* Top Fade Gradient */}
@@ -229,7 +231,7 @@ export default function AgeVerificationScreen() {
                                 style={styles.fadeGradientTop}
                                 pointerEvents="none"
                             />
-
+ 
                             <Animated.FlatList
                                 ref={flatListRef}
                                 data={ages}
@@ -252,7 +254,7 @@ export default function AgeVerificationScreen() {
                                 maxToRenderPerBatch={10}
                                 windowSize={10}
                             />
-
+ 
                             {/* Bottom Fade Gradient */}
                             <LinearGradient
                                 colors={['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 1)']}
@@ -261,14 +263,14 @@ export default function AgeVerificationScreen() {
                             />
                         </View>
                     </View>
-
+ 
                     <View style={styles.footer}>
                         <TouchableOpacity
                             activeOpacity={0.9}
                             style={styles.button}
                             onPress={handleContinue}
                         >
-                            <View style={[styles.buttonGradient, { backgroundColor: '#166534' }]}>
+                            <View style={[styles.buttonGradient, { backgroundColor: FIGMA_COLORS.primary }]}>
                                 <Text style={styles.buttonText}>Continue</Text>
                                 <MaterialIcons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
                             </View>
@@ -299,15 +301,12 @@ const styles = StyleSheet.create({
     backButtonContainer: {
         width: 40,
         height: 40,
-        borderRadius: 20,
-        backgroundColor: 'rgba(255, 255, 255, 0.9)',
+        borderRadius: 10,
+        backgroundColor: '#ffffff',
+        borderWidth: 1,
+        borderColor: '#ffe6d5',
         justifyContent: 'center',
         alignItems: 'center',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
     },
     content: {
         flex: 1,
@@ -333,7 +332,7 @@ const styles = StyleSheet.create({
     },
     title: {
         fontSize: 32,
-        fontWeight: '800',
+        fontFamily: FIGMA_FONT.semibold,
         color: '#1A1A1A',
         textAlign: 'center',
         marginBottom: 12,
@@ -346,7 +345,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         lineHeight: 22,
         paddingHorizontal: 20,
-        fontWeight: '400',
+        fontFamily: FIGMA_FONT.regular,
     },
     pickerWrapper: {
         width: '100%',
@@ -392,7 +391,7 @@ const styles = StyleSheet.create({
     },
     ageText: {
         fontSize: 52,
-        fontWeight: '800',
+        fontFamily: FIGMA_FONT.semibold,
         textAlign: 'center',
         textAlignVertical: 'center',
         includeFontPadding: false,
@@ -408,17 +407,14 @@ const styles = StyleSheet.create({
         alignItems: 'stretch',
     },
     button: {
-        borderRadius: 18,
+        height: FIGMA_LAYOUT.primaryButtonHeight,
+        borderRadius: FIGMA_RADII.primaryButton,
         width: '100%',
         overflow: 'hidden',
-        shadowColor: '#166534',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.4,
-        shadowRadius: 20,
-        elevation: 10,
+        ...FIGMA_SHADOWS.primaryButtonGlow,
     },
     buttonGradient: {
-        paddingVertical: 18,
+        height: '100%',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
@@ -426,7 +422,7 @@ const styles = StyleSheet.create({
     buttonText: {
         color: '#FFFFFF',
         fontSize: 17,
-        fontWeight: '700',
+        fontFamily: FIGMA_FONT.semibold,
         letterSpacing: 0.5,
     },
     buttonSecondary: {
@@ -463,7 +459,7 @@ const styles = StyleSheet.create({
     },
     blockedTitle: {
         fontSize: 28,
-        fontWeight: '800',
+        fontFamily: FIGMA_FONT.semibold,
         color: '#1A1A1A',
         textAlign: 'center',
         marginBottom: 24,
@@ -488,28 +484,25 @@ const styles = StyleSheet.create({
         textAlign: 'left',
         lineHeight: 22,
         flex: 1,
-        fontWeight: '400',
+        fontFamily: FIGMA_FONT.regular,
     },
     blockedButton: {
-        borderRadius: 18,
+        height: FIGMA_LAYOUT.primaryButtonHeight,
+        borderRadius: FIGMA_RADII.primaryButton,
         width: '100%',
         overflow: 'hidden',
-        shadowColor: '#166534',
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.4,
-        shadowRadius: 20,
-        elevation: 10,
+        ...FIGMA_SHADOWS.primaryButtonGlow,
     },
     blockedButtonGradient: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingVertical: 18,
+        height: '100%',
     },
     blockedButtonText: {
         color: '#FFFFFF',
         fontSize: 17,
-        fontWeight: '700',
+        fontFamily: FIGMA_FONT.semibold,
         letterSpacing: 0.5,
     },
 });

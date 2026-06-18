@@ -95,10 +95,18 @@ export default function CoffeeStreakEnrollmentsScreen() {
   }, [load]);
 
   const handleBack = useCallback(() => {
-    try {
-      navigation.navigate('home');
-    } catch {
+    // Prefer goBack() — we're inside a native stack screen and the
+    // previous screen is the Profile, not a tab named "home". The
+    // navigate('home') call was throwing "screen not found" because
+    // this navigator doesn't expose a top-level "home" route.
+    if (navigation.canGoBack()) {
       navigation.goBack();
+      return;
+    }
+    try {
+      navigation.navigate('home' as never);
+    } catch {
+      // Last-resort fallback: do nothing rather than crash.
     }
   }, [navigation]);
 
@@ -264,14 +272,24 @@ export default function CoffeeStreakEnrollmentsScreen() {
               ) : null}
             </View>
           ) : (
-            enrollments.map((item) => (
-              <CoffeeStreakEnrollmentCard
-                key={item.enrollmentId}
-                u={u}
-                enrollment={item}
-                onViewStore={handleViewStore}
-              />
-            ))
+            enrollments.map((item, index) => {
+              // Defensive key: the API can occasionally return rows with
+              // a missing/undefined `enrollmentId`. Fall back to the store
+              // id and finally the array index so React never sees a
+              // duplicate `undefined` key (which is what triggers the
+              // "Each child in a list should have a unique 'key' prop"
+              // warning in the console).
+              const cardKey =
+                item.enrollmentId ?? item.storeId ?? `enrollment-${index}`;
+              return (
+                <CoffeeStreakEnrollmentCard
+                  key={cardKey}
+                  u={u}
+                  enrollment={item}
+                  onViewStore={handleViewStore}
+                />
+              );
+            })
           )}
         </View>
       </ScrollView>

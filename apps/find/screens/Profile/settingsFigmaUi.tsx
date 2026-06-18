@@ -316,13 +316,28 @@ export function SettingsMenuRow({
           },
         ]}
       >
-        <SettingsIconSlot
-          u={u}
-          slotWidth={L.menuIconSlotSize}
-          slotHeight={L.menuIconSlotSize}
-        >
-          <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
-        </SettingsIconSlot>
+        {item.id === 'coffeeStreak' ? (
+          <View
+            style={{
+              width: u(L.menuIconSlotSize),
+              height: u(L.menuIconSlotSize),
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: L.coffeeStreakTileBg,
+              borderRadius: u(L.coffeeStreakTileRadius),
+            }}
+          >
+            <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
+          </View>
+        ) : (
+          <SettingsIconSlot
+            u={u}
+            slotWidth={L.menuIconSlotSize}
+            slotHeight={L.menuIconSlotSize}
+          >
+            <Icon width={u(iconSize.width)} height={u(iconSize.height)} />
+          </SettingsIconSlot>
+        )}
 
         <View style={[styles.listTextCol, { marginLeft: u(L.listTextGap) }]}>
           <Text

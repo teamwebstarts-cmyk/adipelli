@@ -32,9 +32,10 @@
  *     | productId) as the unique key. Re-running does NOT create duplicates.
  *
  * Test accounts (after running):
- *   Customer 1: fyngo.tester1@bhopal.test  /  FyngoTest!2026
- *   Customer 2: fyngo.tester2@bhopal.test  /  FyngoTest!2026
- *   Owner:      fyngo.owner@bhopal.test    /  FyngoTest!2026
+ *   Customer 1: fyngo.tester1@bhopal.test     /  FyngoTest!2026           (Aarav Sharma)
+ *   Customer 2: fyngo.tester2@bhopal.test     /  FyngoTest!2026           (Diya Verma)
+ *   Customer 3: nirbhayhiwse37@gmail.com      /  Nirbhayhiwse37@gmail.com (Nirbhay Hiwse)
+ *   Owner:      fyngo.owner@bhopal.test       /  FyngoTest!2026
  */
 
 import { connectDB } from "../src/database/src";
@@ -255,7 +256,21 @@ async function main() {
     coins: number;
     refCode: string;
     referredByCode?: string;
+    /**
+     * Plaintext password for THIS user. Defaults to the standard
+     * `FyngoTest!2026` used by the test fixtures (so existing accounts
+     * keep working). Real-user accounts (e.g. the customer's personal
+     * email) pass their own plaintext here; it will be bcrypt-hashed
+     * with cost 10 — same scheme as the rest of the script.
+     */
+    password?: string;
   }) {
+    // Per-user bcrypt hash. Falls back to the shared `hashedPassword`
+    // so existing tester1 / tester2 / owner credentials are unchanged.
+    const userHashedPassword = opts.password
+      ? await crypt.encrypt(opts.password)
+      : hashedPassword;
+
     let u: any = await User.findOne({ email: opts.email.toLowerCase() });
     if (!u) {
       u = await User.create({
@@ -263,7 +278,7 @@ async function main() {
         email: opts.email.toLowerCase(),
         phone: opts.phone,
         authType: AuthType.local,
-        local: { password: hashedPassword },
+        local: { password: userHashedPassword },
         emailVerified: true,
         phoneVerified: true,
         onboardingCompleted: true,
@@ -298,7 +313,7 @@ async function main() {
       });
     } else {
       // keep the local password and onboarding fresh so re-runs still log in
-      u.local = { password: hashedPassword } as any;
+      u.local = { password: userHashedPassword } as any;
       u.emailVerified = true;
       u.phoneVerified = true;
       u.onboardingCompleted = true;
@@ -330,6 +345,22 @@ async function main() {
     coins: 220,
     refCode: "FYDI7102",
     referredByCode: "FYAR1200",
+  });
+
+  // Customer 3 — the product owner's personal Gmail account.
+  // NOTE: this user intentionally uses the email itself as the password.
+  // We pass `password` so `upsertUser` hashes THIS user's password
+  // instead of the shared `FyngoTest!2026` used by tester1/tester2.
+  const customer3 = await upsertUser({
+    name: "Nirbhay Hiwse",
+    email: "nirbhayhiwse37@gmail.com",
+    phone: "+919876543213",
+    avatar: "https://i.pravatar.cc/600?img=33",
+    home: { lat: 23.1815, lng: 77.4366, line: "7, Bairagarh, Bhopal, MP 462030" },
+    work: { lat: 23.2339, lng: 77.4028, line: "MP Nagar Zone-1, Bhopal, MP 462011" },
+    coins: 150,
+    refCode: "FYNI5317",
+    password: "Nirbhayhiwse37@gmail.com",
   });
 
   // Owner (owns the Bhopal stores)
@@ -1004,8 +1035,9 @@ async function main() {
   }
   console.log("=============================================");
   console.log("\nTest accounts (Bhopal, MP):");
-  console.log(`  Customer 1: fyngo.tester1@bhopal.test  /  FyngoTest!2026  (Aarav Sharma)`);
-  console.log(`  Customer 2: fyngo.tester2@bhopal.test  /  FyngoTest!2026  (Diya Verma)`);
+  console.log(`  Customer 1: fyngo.tester1@bhopal.test  /  FyngoTest!2026           (Aarav Sharma)`);
+  console.log(`  Customer 2: fyngo.tester2@bhopal.test  /  FyngoTest!2026           (Diya Verma)`);
+  console.log(`  Customer 3: nirbhayhiwse37@gmail.com   /  Nirbhayhiwse37@gmail.com (Nirbhay Hiwse)`);
   console.log(`  Owner:      fyngo.owner@bhopal.test    /  FyngoTest!2026`);
   console.log("=============================================");
 

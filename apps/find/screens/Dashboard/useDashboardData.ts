@@ -285,7 +285,7 @@ export function useDashboardData() {
             ...(coordsSnapshot
               ? { lat: coordsSnapshot.lat, lng: coordsSnapshot.lng }
               : {}),
-            radius: 100000,
+            radius: 15000,
             storeLimit: 20,
             dealLimit: 6,
             storeFilter: activeFilter !== 'all' ? activeFilter : undefined,

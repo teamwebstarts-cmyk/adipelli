@@ -2,7 +2,7 @@
 const mongoose = require('mongoose');
 
 // Connect to MongoDB Admin to list databases
-mongoose.connect('mongodb://localhost:27017/admin')
+mongoose.connect('mongodb+srv://adipelliUser:AdipelliUser@adipelli-cluster.lgutrfk.mongodb.net/admin')
     .then(async () => {
         console.log('Connected to MongoDB Admin');
         

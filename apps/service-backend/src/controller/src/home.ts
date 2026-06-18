@@ -183,7 +183,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
   const {
     lat,
     lng,
-    radius = 100000,
+    radius = 15000,
     storeLimit = 20,
     dealLimit = 6,
     storeFilter,
@@ -252,7 +252,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
     const dealsResponse = await resolveNearbyDeals(req, {
       lat,
       lng,
-      radius: Number(radius) || 100000,
+      radius: Number(radius) || 15000,
       limit: Math.max(dealCap * 3, 20),
       sortBy: "savings",
     });
@@ -268,7 +268,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
       promoTopDeals = await promoProductService.listTopDeals(req, {
         lat,
         lng,
-        radius: Number(radius) || 100000,
+        radius: Number(radius) || 15000,
         limit: dealCap,
       });
     } catch (e) {

@@ -1,19 +1,11 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   StatusBar,
-  Modal,
-  TextInput,
-  KeyboardAvoidingView,
-  Platform,
-  ActivityIndicator,
   StyleSheet,
 } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Trash2, X } from 'lucide-react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,7 +40,10 @@ import {
 import { styles } from './styles';
 import { session, pushNotificationService, userService } from '../../services';
 import CustomAlert from '../../components/CustomAlert';
+import { LogoutSheet } from './LogoutSheet';
+import { DeleteAccountOtpSheet } from './DeleteAccountOtpSheet';
 import { IUser } from '@adipeli/shared-types/src/user';
+import { showSplashScreen } from '../../utils/splashScreenControl';
 
 /** Mirror of the streak-service flag — keeps the dev row out of release builds. */
 const USE_MOCK_STREAK =
@@ -116,22 +111,23 @@ const ProfileScreen = () => {
     type: 'info',
   });
 
-  // Delete account: OTP modal state
-  const [showOtpModal, setShowOtpModal] = useState(false);
-  const [otp, setOtp] = useState(['', '', '', '', '', '']);
+  // Delete account: OTP bottom-sheet state (mirrors the LogoutSheet pattern).
+  const [showDeleteOtpSheet, setShowDeleteOtpSheet] = useState(false);
+  const [deleteOtpDigits, setDeleteOtpDigits] = useState<string[]>(() => Array(6).fill(''));
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   const [otpError, setOtpError] = useState('');
   const [countdown, setCountdown] = useState(0);
-  const otpRefs = [
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-    useRef<TextInput>(null),
-  ];
+
+  const handleDeleteOtpDigitsChange = useCallback((next: string[]) => {
+    setDeleteOtpDigits(next);
+    if (otpError) setOtpError('');
+  }, [otpError]);
+
+  // Logout bottom-sheet state (matches the Account sheet design).
+  const [showLogoutSheet, setShowLogoutSheet] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // FYNGO account sheets (email / password / OTP)
   const [accountSheetMode, setAccountSheetMode] = useState<ProfileAccountSheetMode>(null);
@@ -208,27 +204,44 @@ const ProfileScreen = () => {
         await pushNotificationService.unregisterPushToken(userData._id);
       }
       await session.end();
-      // Reset navigation to Login to prevent going back
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'sign-in' }],
-      });
+      // Flash the brand splash for a moment before swapping to sign-in so
+      // the user always sees the intro on the way out.
+      try {
+        showSplashScreen();
+      } catch (e) {
+        console.warn("Splash trigger on logout failed", e);
+      }
+      // Reset navigation to Login to prevent going back. We give the
+      // splash ~1.2s to play before the navigator swap.
+      setTimeout(() => {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'sign-in' }],
+        });
+      }, 1200);
     } catch (e) {
       console.warn("Logout failed", e);
     }
   };
 
   const handleLogout = () => {
-    setAlertConfig({
-      visible: true,
-      title: "Log Out",
-      message: "Are you sure you want to log out?",
-      type: 'confirm',
-      onConfirm: performLogout,
-      confirmText: 'Log Out',
-      cancelText: 'Cancel',
-    });
+    setShowLogoutSheet(true);
   };
+
+  const handleCancelLogout = useCallback(() => {
+    if (isLoggingOut) return;
+    setShowLogoutSheet(false);
+  }, [isLoggingOut]);
+
+  const handleConfirmLogout = useCallback(async () => {
+    setIsLoggingOut(true);
+    try {
+      await performLogout();
+    } finally {
+      setIsLoggingOut(false);
+      setShowLogoutSheet(false);
+    }
+  }, []);
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -236,25 +249,12 @@ const ProfileScreen = () => {
     }
   }, [navigation]);
 
-  const handleCloseOtpModal = () => {
-    setShowOtpModal(false);
-    setOtp(['', '', '', '', '', '']);
+  const handleCloseDeleteOtpSheet = () => {
+    if (isVerifyingOtp) return;
+    setShowDeleteOtpSheet(false);
+    setDeleteOtpDigits(Array(6).fill(''));
     setOtpError('');
     setCountdown(0);
-  };
-
-  const handleOtpChange = (index: number, value: string) => {
-    if (value && !/^\d+$/.test(value)) return;
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
-    setOtp(newOtp);
-    setOtpError('');
-    if (value && index < 5) otpRefs[index + 1].current?.focus();
-    if (newOtp.every((d) => d !== '') && index === 5) handleVerifyOtp();
-  };
-
-  const handleOtpKeyPress = (index: number, key: string) => {
-    if (key === 'Backspace' && !otp[index] && index > 0) otpRefs[index - 1].current?.focus();
   };
 
   const handleSendOtp = async () => {
@@ -280,7 +280,7 @@ const ProfileScreen = () => {
   };
 
   const handleVerifyOtp = async () => {
-    const otpString = otp.join('');
+    const otpString = deleteOtpDigits.join('');
     const hasEmail = !!user?.email;
     const hasPhone = !!user?.phone;
     if (otpString.length !== 6) {
@@ -299,8 +299,8 @@ const ProfileScreen = () => {
       } else {
         await userService.verifyPhone(user!.phone!, otpString);
       }
-      setShowOtpModal(false);
-      setOtp(['', '', '', '', '', '']);
+      setShowDeleteOtpSheet(false);
+      setDeleteOtpDigits(Array(6).fill(''));
       showDeleteConfirmation();
     } catch (error: any) {
       const msg =
@@ -308,15 +308,7 @@ const ProfileScreen = () => {
         (typeof error?.message === 'string' && !/request failed|status code/i.test(error.message) ? error.message : null) ||
         'Invalid or expired verification code. Please request a new code and try again.';
       setOtpError(msg);
-      setAlertConfig({
-        visible: true,
-        title: 'Verification Failed',
-        message: msg,
-        type: 'error',
-        onClose: () => setAlertConfig((p) => ({ ...p, visible: false })),
-      });
-      setOtp(['', '', '', '', '', '']);
-      otpRefs[0].current?.focus();
+      setDeleteOtpDigits(Array(6).fill(''));
     } finally {
       setIsVerifyingOtp(false);
     }
@@ -378,10 +370,10 @@ const ProfileScreen = () => {
       setAlertConfig({ visible: true, title: 'Error', message: 'User information not available', type: 'error', onClose: () => setAlertConfig((p) => ({ ...p, visible: false })) });
       return;
     }
-    setOtp(['', '', '', '', '', '']);
+    setDeleteOtpDigits(Array(6).fill(''));
     setOtpError('');
     setCountdown(0);
-    setShowOtpModal(true);
+    setShowDeleteOtpSheet(true);
     setIsSendingOtp(true);
     const sendOtp = hasEmail ? userService.sendVerificationCodeForDeletion() : userService.sendPhoneVerificationCodeForDeletion();
     sendOtp.then(() => setCountdown(60)).catch((error: any) => {
@@ -809,101 +801,22 @@ const ProfileScreen = () => {
         </View>
       </ScrollView>
 
-      {/* Delete Account – OTP Verification Modal (professional card UI) */}
-      <Modal
-        visible={showOtpModal}
-        transparent
-        animationType="fade"
-        onRequestClose={handleCloseOtpModal}
-        statusBarTranslucent
-      >
-        <View style={styles.modalOverlayWrapper}>
-          <View style={styles.modalOverlayBg} />
-          <KeyboardAvoidingView
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-            style={styles.deleteModalOverlay}
-            keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
-          >
-            <View style={styles.deleteModalCard}>
-              <LinearGradient
-                colors={['#DC2626', '#B91C1C', '#991B1B']}
-                style={styles.deleteModalAccent}
-              />
-              <View style={styles.deleteModalBody}>
-                <TouchableOpacity onPress={handleCloseOtpModal} style={styles.deleteModalCloseBtn}>
-                  <X size={20} color="#64748B" strokeWidth={2} />
-                </TouchableOpacity>
-                <View style={styles.deleteModalIconWrap}>
-                  <Trash2 size={28} color="#DC2626" strokeWidth={2} />
-                </View>
-                <Text style={styles.deleteModalTitle}>Verify before deleting</Text>
-                <Text style={styles.deleteModalSubtitle}>
-                  We sent a 6-digit code to{' '}
-                  <Text style={styles.deleteModalEmailHighlight}>{user?.email || user?.phone}</Text>
-                  . Enter it below to confirm account deletion. This action cannot be undone.
-                </Text>
-                <View style={styles.otpInputRow}>
-                  {otp.map((digit, index) => (
-                    <TextInput
-                      key={index}
-                      ref={otpRefs[index]}
-                      style={[
-                        styles.otpInput,
-                        otpError && styles.otpInputError,
-                        digit && styles.otpInputFilled,
-                      ]}
-                      value={digit}
-                      onChangeText={(v) => handleOtpChange(index, v)}
-                      onKeyPress={({ nativeEvent }) => handleOtpKeyPress(index, nativeEvent.key)}
-                      keyboardType="number-pad"
-                      maxLength={1}
-                      selectTextOnFocus
-                      autoFocus={index === 0 && !otp[0]}
-                    />
-                  ))}
-                </View>
-                {otpError ? <Text style={styles.otpErrorText}>{otpError}</Text> : null}
-                <View style={styles.otpResendRow}>
-                  <Text style={styles.otpResendLabel}>Didn’t receive the code? </Text>
-                  <TouchableOpacity
-                    onPress={handleSendOtp}
-                    disabled={countdown > 0 || isSendingOtp}
-                    style={{ opacity: countdown > 0 || isSendingOtp ? 0.5 : 1 }}
-                  >
-                    <Text style={[styles.otpResendLink, { color: '#DC2626' }]}>
-                      {countdown > 0 ? `Resend in ${countdown}s` : isSendingOtp ? 'Sending...' : 'Resend code'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-                <View style={styles.otpModalButtons}>
-                  <TouchableOpacity
-                    style={[styles.otpModalBtn, styles.otpModalBtnCancel]}
-                    onPress={handleCloseOtpModal}
-                    disabled={isVerifyingOtp}
-                  >
-                    <Text style={styles.otpModalBtnCancelText}>Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.otpModalBtn,
-                      styles.deleteModalVerifyBtn,
-                      (otp.some((d) => !d) || isVerifyingOtp) && styles.deleteModalVerifyBtnDisabled,
-                    ]}
-                    onPress={handleVerifyOtp}
-                    disabled={otp.some((d) => !d) || isVerifyingOtp}
-                  >
-                    {isVerifyingOtp ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.otpModalBtnVerifyText} numberOfLines={1}>Verify</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </Modal>
+      {/* Delete Account – OTP Verification bottom sheet (matches the Account / Logout sheet style) */}
+      <DeleteAccountOtpSheet
+        u={u}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={showDeleteOtpSheet}
+        digits={deleteOtpDigits}
+        setDigits={handleDeleteOtpDigitsChange}
+        error={otpError}
+        countdown={countdown}
+        isSending={isSendingOtp}
+        onResend={handleSendOtp}
+        isVerifying={isVerifyingOtp}
+        onCancel={handleCloseDeleteOtpSheet}
+        onVerify={handleVerifyOtp}
+      />
 
       <ProfileAccountSheets
         u={u}
@@ -915,6 +828,17 @@ const ProfileScreen = () => {
         onClose={handleCloseAccountSheets}
         onOpenChangeEmail={handleChooseChangeEmail}
         onOpenChangePassword={handleChooseChangePassword}
+      />
+
+      <LogoutSheet
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={showLogoutSheet}
+        onCancel={handleCancelLogout}
+        onConfirm={handleConfirmLogout}
+        confirming={isLoggingOut}
       />
 
       <CustomAlert

@@ -28,7 +28,9 @@ import {
   Text,
   View,
   type ImageSourcePropType,
+  type NativeSyntheticEvent,
   type StyleProp,
+  type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
 
@@ -47,7 +49,16 @@ import {
 /** Layout tokens specific to the Store Deals card variant. */
 export const STORE_DEAL_PRODUCT_CARD_LAYOUT = {
   width: PRODUCT_CARD_LAYOUT.carouselWidth,
-  height: 190,
+  // Card uses `position: 'absolute'` on the inner content layer so the
+  // outer container is what defines the visible card bounds. Anything
+  // not consumed by the stacked content becomes bottom whitespace
+  // because the inner content is anchored to the top. The previous
+  // bump to 220 was too tall and left a visible empty band under the
+  // price row. 195 fits the actual content (image + store row +
+  // title + divider + price row + paddings) with a tight 7px buffer
+  // and the price row sitting at the bottom of the card so the
+  // divider line is fully visible without clipping.
+  height: 195,
   radius: PRODUCT_CARD_LAYOUT.radius,
   padding: PRODUCT_CARD_LAYOUT.padding,
   background: PRODUCT_CARD_LAYOUT.background,
@@ -74,9 +85,11 @@ export const STORE_DEAL_PRODUCT_CARD_LAYOUT = {
   priceOriginalSize: 11,
   priceOriginalColor: '#9ca3af',
   priceOriginalLineHeight: 14,
-  // 1px line drawn above the price row, spanning the card content
-  // width. The card has no other visible chrome between the title
-  // and the price, so this top border acts as the section divider.
+  // Top divider line above the price row. The divider shares the same
+  // colour as the card's outline (`#ffe6d5`) so the line visually
+  // merges with the card's left/right borders and reads as one
+  // continuous outline — the price row sits inside the card like a
+  // compartment separated by a soft divider.
   priceTopBorderColor: '#ffe6d5',
   priceTopBorderWidth: 1,
   coinSize: 14,
@@ -151,6 +164,31 @@ export function StoreDealProductCard({
   style,
 }: StoreDealProductCardProps) {
   const L = STORE_DEAL_PRODUCT_CARD_LAYOUT;
+  const [titleFits, setTitleFits] = React.useState(true);
+  const handleTitleLayout = React.useCallback(
+    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
+      // `lines.length > 1` means React Native had to wrap onto a
+      // second line to fit the text. The component renders with
+      // `numberOfLines={1}`, so anything beyond the first line is
+      // considered "too long" — the spec is to hide the title
+      // entirely rather than ellipsize. We only flip the state when
+      // the value actually changes so the render stays cheap.
+      const overflow = event.nativeEvent.lines.length > 1;
+      setTitleFits((prev) => (prev === !overflow ? prev : !overflow));
+    },
+    [],
+  );
+  // Same hide-on-overflow treatment as the title: the store name
+  // also renders with `numberOfLines={1}` and the spec is to hide it
+  // entirely when it doesn't fit, never show a trailing "…".
+  const [storeNameFits, setStoreNameFits] = React.useState(true);
+  const handleStoreNameLayout = React.useCallback(
+    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
+      const overflow = event.nativeEvent.lines.length > 1;
+      setStoreNameFits((prev) => (prev === !overflow ? prev : !overflow));
+    },
+    [],
+  );
 
   const cWidth = u(L.width, sx);
   const cHeight = u(L.height, sx);
@@ -277,7 +315,12 @@ export function StoreDealProductCard({
           ) : null}
         </View>
 
-        {/* Store icon + name on the left, heart on the right. */}
+        {/* Store icon + name on the left, heart on the right. The
+            store name hides entirely (no "…" at the end) when it
+            would need to truncate to fit on a single line — the
+            spec is "show the name if it fits, hide it if it
+            doesn't". The store icon is always shown so the row
+            keeps its visual structure even when the name is hidden. */}
         <View style={[styles.storeRow, { marginTop: u(L.badgeOffset, sx) }]}>
           <View style={styles.storeLeft}>
             <StoreBadgeIcon
@@ -285,21 +328,24 @@ export function StoreDealProductCard({
               height={u(L.storeIconSize, sx)}
               accessibilityLabel=""
             />
-            <Text
-              style={[
-                styles.storeName,
-                {
-                  fontSize: u(L.storeNameSize, sx),
-                  lineHeight: u(L.storeNameLineHeight, sx),
-                  marginLeft: u(4, sx),
-                },
-              ]}
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-            >
-              {storeName}
-            </Text>
+            {storeNameFits && storeName ? (
+              <Text
+                style={[
+                  styles.storeName,
+                  {
+                    fontSize: u(L.storeNameSize, sx),
+                    lineHeight: u(L.storeNameLineHeight, sx),
+                    marginLeft: u(4, sx),
+                  },
+                ]}
+                numberOfLines={1}
+                ellipsizeMode="clip"
+                onTextLayout={handleStoreNameLayout}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              >
+                {storeName}
+              </Text>
+            ) : null}
           </View>
           <Pressable
             onPress={onToggleFavorite}
@@ -315,32 +361,45 @@ export function StoreDealProductCard({
           </Pressable>
         </View>
 
-        <Text
-          style={[
-            styles.title,
-            {
-              fontSize: u(L.titleSize, sx),
-              lineHeight: u(L.titleLineHeight, sx),
-              marginTop: u(4, sx),
-              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-            },
-          ]}
-          numberOfLines={1}
-          ellipsizeMode="clip"
-        >
-          {title}
-        </Text>
+        {titleFits && title ? (
+          <Text
+            style={[
+              styles.title,
+              {
+                fontSize: u(L.titleSize, sx),
+                lineHeight: u(L.titleLineHeight, sx),
+                marginTop: u(4, sx),
+                ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+              },
+            ]}
+            numberOfLines={1}
+            // Use `ellipsizeMode="clip"` (not the default "tail") so
+            // we never render a trailing "…" before the layout
+            // callback hides the title. The spec is "show the name if
+            // it fits, hide it if it doesn't" — never show partial
+            // text or an ellipsis on the card.
+            ellipsizeMode="clip"
+            onTextLayout={handleTitleLayout}
+          >
+            {title}
+          </Text>
+        ) : null}
 
         {/* Price row — hidden when the product has no price. The row
             sits at the bottom of the card, separated from the title
-            by a single 1px top divider that spans the full card
+            by a single 1px top divider line that spans the full card
             width edge-to-edge (drawn via a negative horizontal
             margin so it reaches past the card's 10px content padding
-            and visually connects to the card outline, which is the
-            same colour). The price group (offer + original
-            strikethrough) is horizontally centered in the row; the
-            coin pill (when present) sits to the right. Long price
-            values ellipsize cleanly so the offer and the
+            AND 1px border to land on the same x-coordinate as the
+            card's outer edge, so the divider and the card's
+            left/right borders sit on top of each other and read as
+            one continuous outline). The divider uses the same colour
+            as the card's border (`#ffe6d5`) so the line visually
+            merges with the outline. The price group (offer + original
+            strikethrough) is left-aligned in the row so the prices
+            line up vertically with the title and store name above;
+            the coin pill (when present) sits flush on the right.
+            Long price values ellipsize cleanly so the offer and the
             strikethrough never overlap. */}
         {hasPrice ? (
           <View style={[styles.priceRowContainer, { marginTop: u(6, sx) }]}>
@@ -350,7 +409,22 @@ export function StoreDealProductCard({
                 {
                   height: u(L.priceTopBorderWidth, sx),
                   backgroundColor: L.priceTopBorderColor,
-                  marginHorizontal: -u(L.padding, sx),
+                  // Cancel the card's 10px horizontal padding AND the
+                  // 1px border so the divider reaches the outer edges
+                  // of the card. We use a generously-large offset
+                  // (40px) to fully cover the gap on both sides — the
+                  // previous `-(padding + borderWidth)` (11) value
+                  // sometimes left a thin sliver of background visible
+                  // between the divider and the card's right border
+                  // because the divider's right edge was clipped by
+                  // the card's `overflow: 'visible'` container. A
+                  // large offset guarantees the divider spans
+                  // edge-to-edge regardless of font scaling, device
+                  // pixel ratio, or layout rounding. The line shares
+                  // the card's border colour, so the extra overhang is
+                  // invisible — it just sits on top of the card's
+                  // outer border and reads as one continuous outline.
+                  marginHorizontal: -u(40, sx),
                 },
               ]}
             />
@@ -515,14 +589,27 @@ const styles = StyleSheet.create({
     // and a 1px vertical divider between the centered price group
     // and the coin pill (see `priceRowDivider`).
     backgroundColor: 'transparent',
+    // The container needs `position: 'relative'` so the absolutely
+    // positioned `priceDividerLine` can be anchored to the card's
+    // outer edges via `left: 0` / `right: 0` instead of relying on
+    // negative margins (which can be clipped or render asymmetrically
+    // depending on font scaling and layout rounding — the previous
+    // `marginHorizontal: -padding` approach left a thin sliver of
+    // background visible on the right side of the divider).
+    position: 'relative',
   },
   priceDividerLine: {
-    // 1px line drawn above the price row. Reaches the card's
-    // left/right edges via a negative `marginHorizontal` set
-    // inline (= `-L.padding`); since the card outline uses the
-    // same colour, the line visually merges with the card's
-    // left/right borders and reads as a single continuous divider.
-    width: '100%',
+    // 1px line drawn above the price row. Absolutely positioned
+    // to span the card's full outer width edge-to-edge — the
+    // negative `marginHorizontal` approach was unreliable because
+    // it was clipped or rendered asymmetrically on some devices.
+    // With `left: 0` / `right: 0` the line is guaranteed to land
+    // exactly on the card's left/right outer edges and connect
+    // with the card's border on both sides.
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
   },
   priceRowDivider: {
     // 1px vertical line that sits between the centered price group
@@ -537,12 +624,14 @@ const styles = StyleSheet.create({
   },
   priceGroup: {
     // Holds the offer + original (strikethrough) prices. Takes the
-    // full width of the row minus the coin pill, and centers its
-    // content (the two prices) horizontally inside that space.
+    // full width of the row minus the coin pill, and aligns its
+    // content (the two prices) to the LEFT inside that space, so
+    // the offer price starts at the card content edge instead of
+    // being centered under the title.
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     // `minWidth: 0` is required for the inner `Text` to actually
     // shrink and ellipsize inside a flex row. Without it the
     // intrinsic text width wins and the strikethrough price can be

@@ -52,6 +52,9 @@ export const SETTINGS_LAYOUT = {
   /** Peach tile behind profile avatar + general menu icon glyphs. */
   iconTileBg: '#fff3ee',
   iconTileRadius: 10,
+  /** Light orange tile behind the Coffee Streak menu row icon. */
+  coffeeStreakTileBg: '#FFECDF',
+  coffeeStreakTileRadius: 10,
   profileCardHeight: 91.549,
   profileCardRadius: 13,
   avatarSize: 60,
@@ -121,7 +124,7 @@ export const SETTINGS_MENU_ICON_SIZES = {
   rate: { width: 51, height: 51 },
   delete: { width: 51, height: 51 },
   logout: { width: 51, height: 51 },
-  coffeeStreak: { width: 58, height: 58 },
+  coffeeStreak: { width: 38, height: 58 },
 } as const;
 
 export const SETTINGS_USER = {

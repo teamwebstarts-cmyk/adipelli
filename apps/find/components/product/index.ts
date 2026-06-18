@@ -5,8 +5,4 @@ export {
   productCardGridColumnStyle,
   productCardGridKeyExtractor,
 } from './productCardGrid';
-export {
-  PRODUCT_CARD_LAYOUT,
-  PRODUCT_CARD_SKELETON_HEIGHT,
-  type ProductCardData,
-} from './productCardAssets';
+export { PRODUCT_CARD_LAYOUT, type ProductCardData } from './productCardAssets';

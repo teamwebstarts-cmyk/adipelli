@@ -11,6 +11,7 @@ import {
   locationService,
   promoProductService,
 } from '../../services';
+import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 import { hydrateUserLocation } from '../../services/locationHydration';
 import { mapDealToProductCard, mapPromoDealToProductCard } from '../Dashboard/homeDataMappers';
 
@@ -45,13 +46,16 @@ export function useTopDealsListData() {
       // case by skipping the geo filter.
       let promos: IPromoDealCard[] = [];
       try {
-        promos = loc
-          ? await promoProductService.getTopDeals({
-              lat: loc.lat,
-              lng: loc.lng,
-              limit: 24,
-            })
-          : await promoProductService.getTopDeals({ limit: 24 });
+        const params: { lat?: number; lng?: number; limit: number } = { limit: 24 };
+        if (loc) {
+          params.lat = loc.lat;
+          params.lng = loc.lng;
+        }
+        promos = await fetchWithCache(
+          queryKeys.promoTopDeals(params),
+          () => promoProductService.getTopDeals(params),
+          { staleTime: queryTTL.long },
+        );
       } catch (e) {
         // Never break the page because of a promo-engine failure.
         // eslint-disable-next-line no-console

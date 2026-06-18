@@ -3,12 +3,18 @@
  *
  * Source of truth for visuals: Fyngo `DealsForYouTabContent` in
  * `apps/fingo-ui/screens/Deals/DealsMain/index.tsx`.
- * Source of truth for behavior: existing /deals-hub/personalized endpoint.
+ *
+ * Source of truth for behavior: existing `/promo-products/top-deals`
+ * endpoint (same one `TopDealsList` uses). The previous personalized
+ * (`/deals-hub/personalized`) feed was removed — this tab now shows
+ * the active promo products grouped by category, reusing the exact
+ * `ProductCardCarousel` UI as the rest of the Deals surface so cards
+ * stay identical to the dedicated Top Deals screen.
  *
  * Pixel-perfect parity with the Fyngo reference:
  *   - Loading → `ForYouTabSkeleton` (no `ActivityIndicator`).
  *   - Empty states use the shared `FyngoEmptyState` — the Store Deals tab
- *     now reuses the same component/copy, so the two tabs match exactly.
+ *     reuses the same component/copy, so the two tabs match exactly.
  *   - Banner rail uses the `banners` prop (FlashSaleBanner[] from
  *     `useDealsHubBanners`); if none, the rail is hidden (never a
  *     hardcoded default).
@@ -33,7 +39,7 @@ import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { ForYouTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
 import { DelayedSkeleton } from "../../components/skeleton";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
-import { dealsHubService } from "../../services";
+import { promoProductService } from "../../services";
 
 import { dealCardToProductCardData } from "./dealCardAdapter";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
@@ -48,7 +54,7 @@ type ForYouTabProps = {
   onOpenStore: (storeId: string) => void;
 };
 
-/** Score used to filter the personalized feed by free-text query. */
+/** Score used to filter the promo feed by free-text query. */
 function matchesQuery(item: IDealCard, q: string): boolean {
   if (!q) return true;
   const needle = q.trim().toLowerCase();
@@ -71,6 +77,13 @@ function bannersToImages(
     .map((b) => ({ uri: resolveImageUrl(b.imageUrl) }));
 }
 
+/** Capitalize the first letter of a category string for the section header. */
+function titleCaseCategory(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "Other";
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
 export function ForYouTab({
   lat,
   lng,
@@ -82,29 +95,29 @@ export function ForYouTab({
   const { sx, u } = useFigmaScale();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [allDeals, setAllDeals] = useState<IDealCard[]>([]);
+  const [allPromos, setAllPromos] = useState<IDealCard[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
-    if (typeof lat !== "number" || typeof lng !== "number") {
-      setAllDeals([]);
-      setLoading(false);
-      setRefreshing(false);
-      return;
-    }
-
     try {
-      const response = await fetchWithCache(
-        queryKeys.personalizedDeals({ lat, lng, category: undefined }),
-        () => dealsHubService.getPersonalized({ lat, lng }),
+      // Locked decision: this tab mirrors TopDealsList — same source, same
+      // 24-item limit, same coordinate-or-no-coordinate fallback.
+      const params: { lat?: number; lng?: number; limit: number } = {
+        limit: 24,
+      };
+      if (typeof lat === "number" && typeof lng === "number") {
+        params.lat = lat;
+        params.lng = lng;
+      }
+      const promos = await fetchWithCache(
+        queryKeys.promoTopDeals(params),
+        () => promoProductService.getTopDeals(params),
         { staleTime: queryTTL.long },
       );
-      const basedOnPurchases = response.sections?.basedOnPurchases || [];
-      const favoriteStores = response.sections?.favoriteStores || [];
-      setAllDeals([...basedOnPurchases, ...favoriteStores]);
+      setAllPromos(promos ?? []);
     } catch (error) {
-      console.warn("[DealsHub] personalized error:", error);
-      setAllDeals([]);
+      console.warn("[DealsHub] promo top deals error:", error);
+      setAllPromos([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -122,18 +135,35 @@ export function ForYouTab({
   }, [load]);
 
   const visibleDeals = useMemo(
-    () => allDeals.filter((d) => matchesQuery(d, searchQuery)),
-    [allDeals, searchQuery]
+    () => allPromos.filter((d) => matchesQuery(d, searchQuery)),
+    [allPromos, searchQuery]
   );
 
-  const sectionDeals = useMemo(() => {
-    if (visibleDeals.length === 0) return [[], [], []] as IDealCard[][];
-    const chunk = Math.max(1, Math.ceil(visibleDeals.length / 3));
-    return [
-      visibleDeals.slice(0, chunk),
-      visibleDeals.slice(chunk, chunk * 2),
-      visibleDeals.slice(chunk * 2),
-    ];
+  /**
+   * Group the visible promos by their `category` field, preserving the
+   * backend's relative order inside each bucket. Categories without a
+   * value fall into a single trailing "Other" section.
+   */
+  const categoryBuckets = useMemo(() => {
+    if (visibleDeals.length === 0) {
+      return [] as Array<{ key: string; label: string; items: IDealCard[] }>;
+    }
+    const order: string[] = [];
+    const grouped = new Map<string, IDealCard[]>();
+    for (const item of visibleDeals) {
+      const raw = (item.category ?? "").trim();
+      const key = raw ? raw.toLowerCase() : "__other__";
+      if (!grouped.has(key)) {
+        grouped.set(key, []);
+        order.push(key);
+      }
+      grouped.get(key)!.push(item);
+    }
+    return order.map((key) => {
+      const bucket = grouped.get(key) ?? [];
+      const label = key === "__other__" ? "Other" : titleCaseCategory(bucket[0]?.category ?? key);
+      return { key, label, items: bucket };
+    });
   }, [visibleDeals]);
 
   const bannerImages = useMemo(() => bannersToImages(banners), [banners]);
@@ -204,7 +234,7 @@ export function ForYouTab({
   }
 
   // No data ever loaded — same FyngoEmptyState as the Store Deals tab.
-  if (allDeals.length === 0) {
+  if (allPromos.length === 0) {
     return (
       <ScrollView
         style={styles.container}
@@ -257,8 +287,9 @@ export function ForYouTab({
     );
   }
 
-  // Normal state — 3 sections (split for-yous) interleaved with banner
-  // carousel (only when the home feed supplied banners).
+  // Normal state — one category section per promo bucket. Banner rail is
+  // dropped between the first two sections when the home feed supplied
+  // banners (mirrors the previous For You visual rhythm).
   return (
     <ScrollView
       style={styles.container}
@@ -273,13 +304,13 @@ export function ForYouTab({
         />
       }
     >
-      {sectionDeals[0].length > 0 ? (
-        <View style={styles.dealsSection}>
+      {categoryBuckets.map((bucket, index) => (
+        <View key={bucket.key} style={styles.dealsSection}>
           <View style={styles.sectionBlock}>
             <HomeSectionHeader
               sx={sx}
               title="Top "
-              titleBold="Deals"
+              titleBold={bucket.label}
               actionLabel="View All"
               onActionPress={openTopDealsList}
             />
@@ -287,7 +318,7 @@ export function ForYouTab({
           <ProductCardCarousel
             sx={sx}
             u={u}
-            items={sectionDeals[0].map((item) =>
+            items={bucket.items.map((item) =>
               dealCardToProductCardData(
                 item,
                 favorites.has(`${String(item.storeId)}:${String(item.productId)}`),
@@ -300,77 +331,16 @@ export function ForYouTab({
             onItemPress={handleItemPress}
             onToggleFavorite={handleToggleFavorite}
           />
-        </View>
-      ) : null}
-
-      {bannerImages.length > 0 ? (
-        <DealsBannerCarousel
-          u={u}
-          sx={sx}
-          banners={bannerImages}
-          padX={DEALS_LAYOUT.contentPadX}
-        />
-      ) : null}
-
-      {sectionDeals[1].length > 0 ? (
-        <View style={styles.dealsSection}>
-          <View style={styles.sectionBlock}>
-            <HomeSectionHeader
+          {index === 0 && bannerImages.length > 0 ? (
+            <DealsBannerCarousel
+              u={u}
               sx={sx}
-              title="Top "
-              titleBold="Deals"
-              actionLabel="View All"
-              onActionPress={openTopDealsList}
+              banners={bannerImages}
+              padX={DEALS_LAYOUT.contentPadX}
             />
-          </View>
-          <ProductCardCarousel
-            sx={sx}
-            u={u}
-            items={sectionDeals[1].map((item) =>
-              dealCardToProductCardData(
-                item,
-                favorites.has(`${String(item.storeId)}:${String(item.productId)}`),
-              ),
-            )}
-            paddingLeft={DEALS_LAYOUT.contentPadX}
-            paddingRight={DEALS_LAYOUT.contentPadX}
-            paddingBottom={35}
-            marginBottom={DEALS_LAYOUT.sectionGap}
-            onItemPress={handleItemPress}
-            onToggleFavorite={handleToggleFavorite}
-          />
+          ) : null}
         </View>
-      ) : null}
-
-      {sectionDeals[2].length > 0 ? (
-        <View style={styles.dealsSection}>
-          <View style={styles.sectionBlock}>
-            <HomeSectionHeader
-              sx={sx}
-              title="Top "
-              titleBold="Deals"
-              actionLabel="View All"
-              onActionPress={openTopDealsList}
-            />
-          </View>
-          <ProductCardCarousel
-            sx={sx}
-            u={u}
-            items={sectionDeals[2].map((item) =>
-              dealCardToProductCardData(
-                item,
-                favorites.has(`${String(item.storeId)}:${String(item.productId)}`),
-              ),
-            )}
-            paddingLeft={DEALS_LAYOUT.contentPadX}
-            paddingRight={DEALS_LAYOUT.contentPadX}
-            paddingBottom={35}
-            marginBottom={DEALS_LAYOUT.sectionGap}
-            onItemPress={handleItemPress}
-            onToggleFavorite={handleToggleFavorite}
-          />
-        </View>
-      ) : null}
+      ))}
     </ScrollView>
   );
 }

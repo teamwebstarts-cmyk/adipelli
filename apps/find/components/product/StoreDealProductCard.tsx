@@ -407,13 +407,7 @@ export function StoreDealProductCard({
               style={[
                 styles.priceDividerLine,
                 {
-                  // 2px tall (instead of 1) so the divider fully
-                  // overlaps the card's 1px border on both sides —
-                  // any subpixel rounding on the border's edge is
-                  // covered by the divider's extra pixel, so there
-                  // is no visible seam between the divider and the
-                  // left/right borders on either side.
-                  height: 2,
+                  height: u(L.priceTopBorderWidth, sx),
                   backgroundColor: L.priceTopBorderColor,
                   // The divider is absolutely positioned relative to
                   // `priceRowContainer`, which itself sits inside the

@@ -96,7 +96,7 @@ export default function ViewOnMapScreen() {
       .map((station) => mapStationToViewOnMapStore(station))
       .filter((s): s is ViewOnMapStore => s != null);
   });
-  const [selectedStoreId, setSelectedStoreId] = useState(() => stores[0]?.id ?? '');
+  const [selectedStoreId, setSelectedStoreId] = useState('');
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<unknown>(null);
 
@@ -166,7 +166,7 @@ export default function ViewOnMapScreen() {
 
         if (mapped.length > 0) {
           let nextStores = mapped;
-          let nextSelectedId = mapped[0].id;
+          let nextSelectedId = mergeWithInitial ? '' : mapped[0].id;
 
           if (mergeWithInitial && stores.length > 0) {
             const merged = [...stores];
@@ -179,15 +179,13 @@ export default function ViewOnMapScreen() {
             nextStores = merged;
             if (selectedStoreId && merged.some((s) => s.id === selectedStoreId)) {
               nextSelectedId = selectedStoreId;
-            } else if (stores[0]) {
-              nextSelectedId = stores[0].id;
             }
           }
 
           setStores(nextStores);
           setSelectedStoreId(nextSelectedId);
 
-          const selectedIndex = nextStores.findIndex((s) => s.id === nextSelectedId);
+          const selectedIndex = nextSelectedId ? nextStores.findIndex((s) => s.id === nextSelectedId) : -1;
           if (selectedIndex >= 0) {
             setTimeout(() => {
               carouselRef.current?.scrollToIndex({ index: selectedIndex, animated: true, viewPosition: 0 });

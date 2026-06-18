@@ -55,10 +55,6 @@
       "softwareKeyboardLayoutMode": "resize",
       "versionCode": 6,
       "package": "com.anonymous.find",
-      "notification": {
-        "icon": "./assets/find-notif-white.png",
-        "color": "#166534"
-      },
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#061a10"

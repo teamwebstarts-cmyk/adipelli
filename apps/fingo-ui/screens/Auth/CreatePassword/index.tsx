@@ -109,7 +109,7 @@ export default function CreatePasswordScreen() {
         />
       </AuthFieldRow>
 
-      {/* Second Password Field */}
+      {/* Confirm Password Field */}
       <Text
         style={[
           authStyles.label,
@@ -120,7 +120,7 @@ export default function CreatePasswordScreen() {
           },
         ]}
       >
-        Password
+        Confirm Password
       </Text>
       <AuthFieldRow
         sx={sx}

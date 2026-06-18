@@ -1,0 +1,51 @@
+[
+  {
+    "productId": "PROD-AMUL-GOLD-1L",
+    "name": "Amul Gold Milk 1L",
+    "upc": "8901262010015",
+    "category": "Beverages",
+    "brand": "Amul",
+    "price": 1.25,
+    "currency": "USD",
+    "description": "Pasteurized homogenized toned milk.",
+    "sku": "AMUL-GOLD-1L",
+    "tags": [
+      "milk",
+      "dairy",
+      "beverages"
+    ],
+    "isCoreCatalog": true
+  },
+  {
+    "productId": "PROD-LAYS-MASALA-50G",
+    "name": "Lays Masala Chips 50g",
+    "upc": "8901491101830",
+    "category": "Snacks",
+    "brand": "Lays",
+    "price": 0.50,
+    "currency": "USD",
+    "description": "Classic salted potato chips, Indian style.",
+    "sku": "LAYS-MASALA-50G",
+    "tags": [
+      "chips",
+      "snacks"
+    ],
+    "isCoreCatalog": true
+  },
+  {
+    "productId": "PROD-COKE-2L",
+    "name": "Coca-Cola Original 2L",
+    "upc": "5449000000996",
+    "category": "Drinks",
+    "brand": "Coca-Cola",
+    "price": 2.10,
+    "currency": "USD",
+    "description": "Carbonated soft drink, original taste.",
+    "sku": "COKE-ORIG-2L",
+    "tags": [
+      "soda",
+      "drinks",
+      "soft drink"
+    ]
+  }
+]

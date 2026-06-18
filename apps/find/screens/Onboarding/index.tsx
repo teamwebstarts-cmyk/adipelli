@@ -11,7 +11,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -131,7 +131,9 @@ export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView>(null);
   const navigation = useNavigation<any>();
-  const [activeIndex, setActiveIndex] = useState(0);
+  const route = useRoute<any>();
+  const initialSlide = route.params?.initialSlide;
+  const [activeIndex, setActiveIndex] = useState(initialSlide ?? 0);
 
   const goTo = useCallback(
     (nextIndex: number) => {
@@ -184,6 +186,7 @@ export default function OnboardingScreen() {
         showsHorizontalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
+        contentOffset={{ x: activeIndex * screenWidth, y: 0 }}
         // `Decelerate` gives the snap a more natural feel than `default`.
         decelerationRate="fast"
         bounces={false}

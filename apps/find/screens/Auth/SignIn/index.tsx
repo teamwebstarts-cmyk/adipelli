@@ -261,9 +261,10 @@ const SignIn = () => {
   };
 
   const handleBack = useCallback(() => {
-    if (navigation.canGoBack()) {
-      navigation.goBack();
-    }
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Onboarding', params: { initialSlide: 3 } }],
+    });
   }, [navigation]);
 
   return (

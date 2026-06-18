@@ -6,9 +6,7 @@ import {
   StyleSheet,
   Text,
   View,
-  type NativeSyntheticEvent,
   type StyleProp,
-  type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
 
@@ -46,18 +44,6 @@ export function ProductCard({
 }: ProductCardProps) {
   const L = PRODUCT_CARD_LAYOUT;
   const isGrid = variant === 'grid';
-  const [titleFits, setTitleFits] = React.useState(true);
-  const handleTitleLayout = React.useCallback(
-    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
-      // `lines.length > 1` means the title wrapped onto a second line.
-      // The spec is to hide the title entirely when it doesn't fit on a
-      // single line rather than ellipsize. We only flip the state when
-      // the value actually changes so the render stays cheap.
-      const overflow = event.nativeEvent.lines.length > 1;
-      setTitleFits((prev) => (prev === !overflow ? prev : !overflow));
-    },
-    [],
-  );
   const cardWidth = isGrid ? L.gridWidth : L.carouselWidth;
   const imageHeight = isGrid ? L.gridImageHeight : L.carouselImageHeight;
 
@@ -180,6 +166,8 @@ export function ProductCard({
                 },
               ]}
               {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+              numberOfLines={1}
+              ellipsizeMode="clip"
             >
               {points}
             </Text>
@@ -198,7 +186,7 @@ export function ProductCard({
           </Pressable>
         </View>
 
-        {titleFits && title ? (
+        {title ? (
           <Text
             style={[
               styles.title,
@@ -208,8 +196,7 @@ export function ProductCard({
                 marginTop: u(4, sx),
               },
             ]}
-            numberOfLines={1}
-            onTextLayout={handleTitleLayout}
+            numberOfLines={2}
           >
             {title}
           </Text>

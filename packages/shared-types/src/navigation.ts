@@ -19,6 +19,7 @@ export type AppTabParamList = {
 };
 
 export type RootStackParamList = {
+  Onboarding: { initialSlide?: number } | undefined;
   "sign-in": undefined;
   "sign-up": { emailVerified?: boolean; email?: string } | undefined;
   "email-verification": { email: string };

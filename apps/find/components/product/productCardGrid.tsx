@@ -46,4 +46,8 @@ export function productCardGridColumnStyle(
   };
 }
 
-export const productCardGridKeyExtractor = (item: ProductCardData) => item.id;
+// Suffix with the row index so two cards that happen to share the same
+// `item.id` (e.g. seed data without `promoProductId`) still get distinct
+// keys for FlatList's reconciliation.
+export const productCardGridKeyExtractor = (item: ProductCardData, index: number) =>
+  `${item.id ?? 'item'}-${index}`;

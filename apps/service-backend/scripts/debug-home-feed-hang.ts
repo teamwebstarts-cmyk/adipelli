@@ -1,16 +1,14 @@
 import "dotenv/config";
-import mongoose from "mongoose";
-import { storeModel } from "../src/models/src/store";
+import { connectDB } from "../src/database/src";
 import { findNearestVerifiedStoreDocs } from "../src/controller/src/storeGeoQueries";
 import { googleMapsService } from "../src/controller/src/googleMaps";
 import { promoProductService } from "../src/services/src/promoProductService";
-
-const MONGO_URI = process.env.MONGO_DEV_URI || "mongodb+srv://adipelliUser:AdipelliUser@adipelli-cluster.lgutrfk.mongodb.net/adipally_db";
+import mongoose from "mongoose";
 
 async function main() {
-  console.log("Connecting to Mongo...");
-  await mongoose.connect(MONGO_URI);
-  console.log("Connected.");
+  console.log("Connecting to Database using connectDB...");
+  const models = await connectDB();
+  console.log("Database models initialized.");
 
   const lat = 23.2599;
   const lng = 77.4126;
@@ -19,20 +17,7 @@ async function main() {
 
   // Mock Request Object
   const mockReq = {
-    models: {
-      store: mongoose.model("Store"),
-      category: mongoose.model("Category"),
-      product: mongoose.model("Product"),
-      inventory: mongoose.model("Inventory"),
-      storeProductConfig: mongoose.model("StoreProductConfig"),
-      coupon: mongoose.model("Coupon"),
-      promoProduct: mongoose.model("PromoProduct"),
-      promoProductClaim: mongoose.model("PromoProductClaim"),
-      productFavorite: mongoose.model("ProductFavorite"),
-      notification: mongoose.model("Notification"),
-      purchase: mongoose.model("Purchase"),
-      user: mongoose.model("User"),
-    },
+    models: models,
     user: { _id: new mongoose.Types.ObjectId("6a33a93e91eaf47a55f2b7b8") }
   } as any;
 

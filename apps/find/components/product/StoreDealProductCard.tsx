@@ -407,24 +407,30 @@ export function StoreDealProductCard({
               style={[
                 styles.priceDividerLine,
                 {
-                  height: u(L.priceTopBorderWidth, sx),
+                  // 2px tall (instead of 1) so the divider fully
+                  // overlaps the card's 1px border on both sides —
+                  // any subpixel rounding on the border's edge is
+                  // covered by the divider's extra pixel, so there
+                  // is no visible seam between the divider and the
+                  // left/right borders on either side.
+                  height: 2,
                   backgroundColor: L.priceTopBorderColor,
-                  // Cancel the card's 10px horizontal padding AND the
-                  // 1px border so the divider reaches the outer edges
-                  // of the card. We use a generously-large offset
-                  // (40px) to fully cover the gap on both sides — the
-                  // previous `-(padding + borderWidth)` (11) value
-                  // sometimes left a thin sliver of background visible
-                  // between the divider and the card's right border
-                  // because the divider's right edge was clipped by
-                  // the card's `overflow: 'visible'` container. A
-                  // large offset guarantees the divider spans
-                  // edge-to-edge regardless of font scaling, device
-                  // pixel ratio, or layout rounding. The line shares
-                  // the card's border colour, so the extra overhang is
-                  // invisible — it just sits on top of the card's
-                  // outer border and reads as one continuous outline.
-                  marginHorizontal: -u(40, sx),
+                  // The divider is absolutely positioned relative to
+                  // `priceRowContainer`, which itself sits inside the
+                  // card's 10px content padding. We anchor the divider
+                  // to the card's OUTER edges — past the padding AND
+                  // past the 1px border — so the line lands on the same
+                  // x-coordinate as the card's left/right outer edges
+                  // and reads as one continuous outline with the card's
+                  // border. The offset is `-(padding + borderWidth)`
+                  // (= 11) on BOTH sides. Using a uniform offset on
+                  // both sides (instead of a one-sided negative
+                  // margin) keeps the line symmetric, which fixes the
+                  // previous rendering quirk where the right side had
+                  // a thin sliver of background visible between the
+                  // divider and the card's right border.
+                  left: -u(L.padding + L.borderWidth, sx),
+                  right: -u(L.padding + L.borderWidth, sx),
                 },
               ]}
             />
@@ -600,15 +606,12 @@ const styles = StyleSheet.create({
   },
   priceDividerLine: {
     // 1px line drawn above the price row. Absolutely positioned
-    // to span the card's full outer width edge-to-edge — the
-    // negative `marginHorizontal` approach was unreliable because
-    // it was clipped or rendered asymmetrically on some devices.
-    // With `left: 0` / `right: 0` the line is guaranteed to land
-    // exactly on the card's left/right outer edges and connect
-    // with the card's border on both sides.
+    // and anchored to the card's outer edges (past the card's
+    // 10px content padding AND 1px border) via inline `left` and
+    // `right` values. The `top: 0` keeps the line flush with the
+    // top of the price container so it always sits directly above
+    // the price text.
     position: 'absolute',
-    left: 0,
-    right: 0,
     top: 0,
   },
   priceRowDivider: {

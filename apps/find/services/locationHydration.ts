@@ -128,13 +128,51 @@ export async function hydrateUserLocation(
   if (options.requestPermission) {
     const { status } = await Location.requestForegroundPermissionsAsync();
     if (status !== 'granted') {
+      // Even without GPS permission, fall back to a default location so the
+      // home screen can still load its feed. The user can change it via the
+      // location picker.
+      const fallback = getDefaultFallbackLocation();
+      if (fallback) {
+        locationService.setCurrentLocation(fallback);
+        return fallback;
+      }
       return null;
     }
     return hydrateFromGps();
   }
 
+  // No GPS requested and no cached/known location — fall back to a default
+  // (Bhopal) so the dashboard's home feed and skeleton-skip work for
+  // brand-new installs. The user can change the location from the location
+  // picker at any time.
+  const fallback = getDefaultFallbackLocation();
+  if (fallback) {
+    locationService.setCurrentLocation(fallback);
+    return fallback;
+  }
   return hydrateFromGps();
 }
+
+/**
+ * Default fallback location. Used when the user has no cached location, no
+ * recent locations, and we haven't been asked to request GPS. Centered on
+ * Bhopal, MP, India — the city where the seed data is located — so the
+ * dashboard can still load and the user isn't stuck on a "select location"
+ * gate after a fresh install.
+ */
+function getDefaultFallbackLocation(): Address {
+  return {
+    id: 'default-bhopal',
+    type: 'Other',
+    label: 'Bhopal, MP',
+    address: 'Bhopal, Madhya Pradesh, India',
+    lat: DEFAULT_BHOPAL_LAT,
+    lng: DEFAULT_BHOPAL_LNG,
+  };
+}
+
+const DEFAULT_BHOPAL_LAT = 23.2599;
+const DEFAULT_BHOPAL_LNG = 77.4126;
 
 /** Call when the user explicitly wants GPS (e.g. "Use current location" on select screen). */
 export async function requestGpsLocation(): Promise<Address | null> {

@@ -167,7 +167,7 @@ export default function CreateNewPassword() {
             },
           ]}
         >
-          Password
+          Confirm Password
         </Text>
         <AuthFieldRow
           sx={sx}

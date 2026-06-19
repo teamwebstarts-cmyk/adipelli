@@ -610,13 +610,26 @@ export const authStyles = StyleSheet.create({
     ...FIGMA_TYPOGRAPHY.input,
     color: FIGMA_COLORS.placeholder,
     lineHeight: 20,
-    textTransform: 'lowercase',
+    // Placeholder strings are typed in the case the Figma designs
+    // show (e.g. "email", "enter password") — no textTransform is
+    // applied here. The previous version used `textTransform:
+    // 'lowercase'` and also ran it on `inputFilled` (the user-typed
+    // text), which silently re-cased every keystroke on every
+    // auth input. Placeholder case is now controlled at the
+    // TextInput via the literal `placeholder` prop.
   },
   inputFilled: {
     ...FIGMA_TYPOGRAPHY.inputFilled,
     color: FIGMA_COLORS.inputText,
     lineHeight: 20,
-    textTransform: 'lowercase',
+    // Intentionally NO `textTransform` here. The previous version
+    // set `textTransform: 'lowercase'`, which silently forced every
+    // user-typed character on every auth input into lowercase.
+    // The Figma designs call for the rendered text to match the
+    // user's input exactly (preserving case). Case normalisation
+    // for storage is handled at the call site (e.g. `email.trim()
+    // .toLowerCase()` in the submit handler) and case policy for
+    // the keyboard is set on each TextInput via `autoCapitalize`.
   },
   forgotLink: {
     ...FIGMA_TYPOGRAPHY.forgotLink,

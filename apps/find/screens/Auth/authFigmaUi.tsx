@@ -624,13 +624,34 @@ export const authStyles = StyleSheet.create({
     ...FIGMA_TYPOGRAPHY.input,
     color: FIGMA_COLORS.placeholder,
     lineHeight: 20,
-    textTransform: 'lowercase',
+    // Placeholder strings in the Find app (e.g. "email", "enter
+    // password") are already typed in the case the Figma designs
+    // show — we do not want to mass-rewrite the placeholder to a
+    // different case here. `textTransform: 'lowercase'` is therefore
+    // intentionally NOT applied: the previous version forced
+    // every placeholder into lowercase (rendering "EMAIL" instead of
+    // the Figma-spec "email") and, more importantly, ALSO ran on the
+    // *filled* input via `inputFilled` below, which silently forced
+    // user-typed text to lowercase — breaking uppercase input on
+    // every credential field (email, password, name, etc.).
+    //
+    // Placeholder text case is now controlled at the TextInput
+    // level via the literal `placeholder` prop on each screen.
   },
   inputFilled: {
     ...FIGMA_TYPOGRAPHY.inputFilled,
     color: FIGMA_COLORS.inputText,
     lineHeight: 20,
-    textTransform: 'lowercase',
+    // Intentionally NO `textTransform` here. The previous version
+    // set `textTransform: 'lowercase'` on this style, which silently
+    // re-cased every character the user typed on every auth input
+    // — so "John" became "john", "P@ssword1" became "p@ssword1",
+    // and the user's input never matched what they typed. The
+    // Figma designs call for the input text to render exactly as
+    // typed (preserving case) — the case is normalised server-side
+    // (email lowercased) or via `autoCapitalize` on the TextInput
+    // (e.g. "words" for first/last name). The case policy lives on
+    // the TextInput, not on the rendered text.
   },
   forgotLink: {
     ...FIGMA_TYPOGRAPHY.forgotLink,

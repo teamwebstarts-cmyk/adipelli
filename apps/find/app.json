@@ -8,9 +8,9 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/images/flash and onbording images/Splash.png",
       "resizeMode": "contain",
-      "backgroundColor": "#061a10"
+      "backgroundColor": "#FF5C00"
     },
     "plugins": [
       [

@@ -96,7 +96,7 @@ export default function ViewOnMapScreen() {
       .map((station) => mapStationToViewOnMapStore(station))
       .filter((s): s is ViewOnMapStore => s != null);
   });
-  const [selectedStoreId, setSelectedStoreId] = useState(() => stores[0]?.id ?? '');
+  const [selectedStoreId, setSelectedStoreId] = useState('');
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<unknown>(null);
 
@@ -142,7 +142,7 @@ export default function ViewOnMapScreen() {
   );
 
   const fetchStores = useCallback(
-    async (center?: { latitude: number; longitude: number }) => {
+    async (center?: { latitude: number; longitude: number }, mergeWithInitial = false) => {
       if (isFetchingRef.current) return;
       isFetchingRef.current = true;
       setLoading(true);
@@ -165,11 +165,36 @@ export default function ViewOnMapScreen() {
           .filter((s): s is ViewOnMapStore => s != null);
 
         if (mapped.length > 0) {
-          setStores(mapped);
-          setSelectedStoreId(mapped[0].id);
-          carouselRef.current?.scrollToOffset({ offset: 0, animated: true });
+          let nextStores = mapped;
+          let nextSelectedId = mergeWithInitial ? '' : mapped[0].id;
 
-          const fitCoords = mapped.map((s) => ({
+          if (mergeWithInitial && stores.length > 0) {
+            const merged = [...stores];
+            const existingIds = new Set(stores.map((s) => s.id));
+            for (const s of mapped) {
+              if (!existingIds.has(s.id)) {
+                merged.push(s);
+              }
+            }
+            nextStores = merged;
+            if (selectedStoreId && merged.some((s) => s.id === selectedStoreId)) {
+              nextSelectedId = selectedStoreId;
+            }
+          }
+
+          setStores(nextStores);
+          setSelectedStoreId(nextSelectedId);
+
+          const selectedIndex = nextSelectedId ? nextStores.findIndex((s) => s.id === nextSelectedId) : -1;
+          if (selectedIndex >= 0) {
+            setTimeout(() => {
+              carouselRef.current?.scrollToIndex({ index: selectedIndex, animated: true, viewPosition: 0 });
+            }, 100);
+          } else {
+            carouselRef.current?.scrollToOffset({ offset: 0, animated: true });
+          }
+
+          const fitCoords = nextStores.map((s) => ({
             latitude: s.latitude,
             longitude: s.longitude,
           }));
@@ -189,26 +214,12 @@ export default function ViewOnMapScreen() {
         isFetchingRef.current = false;
       }
     },
-    [layout.fetchRadiusMeters, mapCenter.latitude, mapCenter.longitude],
+    [layout.fetchRadiusMeters, mapCenter.latitude, mapCenter.longitude, stores, selectedStoreId],
   );
 
   useEffect(() => {
-    if (stores.length === 0) {
-      fetchStores(initialCenter);
-      return;
-    }
-
-    const fitCoords = stores.map((s) => ({
-      latitude: s.latitude,
-      longitude: s.longitude,
-    }));
-    fitCoords.push(initialCenter);
-    setTimeout(() => {
-      mapRef.current?.fitToCoordinates(fitCoords, {
-        edgePadding: { top: 140, right: 48, bottom: 200, left: 48 },
-        animated: true,
-      });
-    }, 500);
+    // Always fetch nearby stores on mount to show all stores at once
+    fetchStores(initialCenter, true);
   }, []);
 
   const topControlsTop = insets.top + u(layout.locationPillTop - 47);

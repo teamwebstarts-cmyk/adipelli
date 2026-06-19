@@ -72,15 +72,48 @@ const checkUser = async (req: Request, username: string, password: string) => {
     throw new Error('User model is not available.');
   }
   const isEmail = typeof username === 'string' && username.includes('@');
+  const normalizedUsername = isEmail
+    ? (username as string).toLowerCase()
+    : normalizePhone(username as string);
   const query = isEmail
-    ? { email: (username as string).toLowerCase(), authType: 'local' }
-    : { phone: normalizePhone(username as string), authType: 'local' };
+    ? { email: normalizedUsername, authType: 'local' }
+    : { phone: normalizedUsername, authType: 'local' };
   const user = await User.findOne(query).select('+local');
 
-  console.log("user in checkUser", user, username)
-  const local = user?.local;
-  const isMatch = local && password && await crypt.compare(password, local.password);
-  return isMatch ? (user && typeof user.toObject === 'function' ? user.toObject() : user) : null;
+  if (!user) {
+    // Diagnose: is there a user with that email/phone at all, but with a different authType?
+    const anyUser = await User.findOne(
+      isEmail ? { email: normalizedUsername } : { phone: normalizedUsername }
+    ).select('authType role');
+    if (anyUser) {
+      console.log('[Auth][checkUser] No local-auth user found, but user exists with different authType', {
+        username,
+        authType: anyUser.authType,
+        role: anyUser.role,
+      });
+    } else {
+      console.log('[Auth][checkUser] No user found at all', { username });
+    }
+    return null;
+  }
+
+  const local = user.local;
+  if (!local || !local.password) {
+    console.log('[Auth][checkUser] Local user is missing local.password', {
+      username,
+      userId: user._id?.toString?.(),
+      role: user.role,
+    });
+    return null;
+  }
+
+  const isMatch = await crypt.compare(password, local.password);
+  if (!isMatch) {
+    console.log('[Auth][checkUser] Password mismatch', { username });
+    return null;
+  }
+
+  return user && typeof user.toObject === 'function' ? user.toObject() : user;
 };
 
 addLocalStrategy(checkUser);

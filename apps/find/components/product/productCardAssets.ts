@@ -20,18 +20,19 @@ export const PRODUCT_CARD_LAYOUT = {
   // + 6  (marginTop on the points row, when shown)
   // + ~15 (coin row, when shown)
   // + 4  (marginTop on the title)
-  // + 18 (title lineHeight)
+  // + 36 (title lineHeight x 2 lines, ellipsizeMode=tail for safety)
   // + 10 (bottom pad)
   // ─────
-  // = 163 (grid w/ coin) / 159 (carousel w/ coin)
+  // = 186 (grid w/ coin) / 182 (carousel w/ coin)
   //
   // We size the card exactly to the content so the bottom gap matches
   // the top padding (10px). The coin row is always mounted for promo
   // cards (see `mapPromoDealToProductCard` — it now always produces a
   // positive `points` value for promos), so layout shifts are not a
-  // concern in the Top Deals carousel.
-  height: 163,
-  carouselHeight: 159,
+  // concern in the Top Deals carousel. The title is allowed to wrap to
+  // 2 lines so product names are shown in full without a trailing `…`.
+  height: 186,
+  carouselHeight: 182,
   radius: 15,
   padding: 10,
   background: '#fefefe',

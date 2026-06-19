@@ -189,7 +189,10 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
   const image = toRemoteImageSource(resolveProductImageUri({ productImage: deal.productImage }));
 
   return {
-    id: String(deal.productId ?? deal.couponId ?? index),
+    // Append `index` so two non-promo deals that share the same `productId`
+    // (or both fall back to `couponId` / `index`) still get distinct keys for
+    // FlatList — same defense-in-depth as `mapPromoDealToProductCard` below.
+    id: String(`${deal.productId ?? deal.couponId ?? index}-${index}`),
     title: toTitleCase(rawTitle),
     category: deal.category ? formatCategoryLabel(deal.category) : undefined,
     points: resolveProductPoints(deal, index),
@@ -269,7 +272,16 @@ export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number):
       : 0;
   const points = Math.min(MAX_DISPLAY_POINTS, Math.max(0, pointsRaw));
   return {
-    id: String(promo.promoProductId ?? promo.productId ?? index),
+    // Prefer the promo's own id (PromoProduct document) so favorites & detail
+    // navigation can round-trip the same id. Fall back to `productId` only if
+    // `promoProductId` is absent, and append `index` so two cards that fall
+    // back to the same `productId` (e.g. seed data without a `promoProductId`
+    // set) still get distinct keys for FlatList.
+    id: String(
+      promo.promoProductId
+        ? `${promo.promoProductId}-${index}`
+        : `${promo.productId ?? 'promo'}-${index}`
+    ),
     title: toTitleCase(promo.productName || 'Promo'),
     category: promo.category ? formatCategoryLabel(promo.category) : undefined,
     points: String(points || 0),

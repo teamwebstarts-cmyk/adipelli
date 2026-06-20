@@ -44,6 +44,7 @@ import { promoProductService } from "../../services";
 import { dealCardToProductCardData } from "./dealCardAdapter";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
 import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
+import { filterOrphanDeals } from "../../utils/dealSanity";
 
 type ForYouTabProps = {
   lat?: number;
@@ -114,7 +115,7 @@ export function ForYouTab({
         () => promoProductService.getTopDeals(params),
         { staleTime: queryTTL.long },
       );
-      setAllPromos(promos ?? []);
+      setAllPromos(filterOrphanDeals(promos ?? []));
     } catch (error) {
       console.warn("[DealsHub] promo top deals error:", error);
       setAllPromos([]);

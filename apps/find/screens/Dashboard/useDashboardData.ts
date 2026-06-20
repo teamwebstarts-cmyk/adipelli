@@ -32,6 +32,7 @@ import {
   STORE_REVIEW_UPDATED_EVENT,
   type StoreReviewUpdatedPayload,
 } from '../StoreDetail/storeReviewEvents';
+import { filterOrphanDeals } from '../../utils/dealSanity';
 
 type AdBanner = {
   id: string;
@@ -369,7 +370,7 @@ export function useDashboardData() {
       // list screen has its own data path (`useTopDealsListData` →
       // `promoProductService.getTopDeals`) and is unaffected.
       setTopDeals(
-        (feed.topDeals || [])
+        (filterOrphanDeals(feed.topDeals || []) as any[])
           .map((deal, index) => {
             // Promotional products flow through the backend as IPromoDealCard
             // and carry `kind === "promo"` / `isPromo === true`. We discriminate
@@ -504,7 +505,7 @@ export function useDashboardData() {
           { staleTime: queryTTL.long },
         );
         if (cancelled) return;
-        const mapped = (promos || [])
+        const mapped = (filterOrphanDeals(promos || []) as any[])
           .map((promo, index) => mapPromoDealToProductCard(promo, index))
           .filter((deal): deal is ProductCardData => deal != null)
           .filter((deal) => !!deal.promoProductId);

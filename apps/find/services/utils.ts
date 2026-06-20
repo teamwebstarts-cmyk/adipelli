@@ -133,8 +133,19 @@ export const resolveImageUrl = (imageInput?: string | { url?: string } | null) =
       return undefined;
     }
   } else if (typeof imageInput === 'string') {
-    imagePath = imageInput;
+    imagePath = imageInput.trim();
   } else {
+    return undefined;
+  }
+
+  if (
+    !imagePath ||
+    imagePath === 'null' ||
+    imagePath === 'undefined' ||
+    imagePath === 'none' ||
+    imagePath.toLowerCase().includes('placeholder') ||
+    imagePath.toLowerCase().includes('default')
+  ) {
     return undefined;
   }
 

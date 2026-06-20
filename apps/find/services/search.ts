@@ -34,6 +34,7 @@ export type StationSuggestion = {
   address?: any;
   location?: any;
   distance?: string;
+  _distanceMeters?: number;
   time?: string;
   openNow?: boolean;
   rating?: number;

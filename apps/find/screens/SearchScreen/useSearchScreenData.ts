@@ -126,7 +126,7 @@ export function useSearchScreenData(initialQuery = '') {
         ),
         fetchWithCache(
           queryKeys.popularProducts({ lat, lng }),
-          () => productService.getPopularNearby({ lat, lng, limit: 10 }),
+          () => productService.getPopularNearby({ lat, lng, limit: 5, radius: 5000 }),
           { staleTime: queryTTL.short },
         ),
       ]);
@@ -135,6 +135,7 @@ export function useSearchScreenData(initialQuery = '') {
         return {
           ...station,
           distance: station.distance || (s as { _distanceText?: string })._distanceText || 'Nearby',
+          _distanceMeters: (s as any)._distanceMeters,
         };
       });
       setPopularStores(normalized);
@@ -188,10 +189,27 @@ export function useSearchScreenData(initialQuery = '') {
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
 
-  const displayedStations = useMemo(
-    () => filterStationsForUser(isSearching ? stations : popularStores, user),
-    [isSearching, stations, popularStores, user],
-  );
+  const displayedStations = useMemo(() => {
+    const filtered = filterStationsForUser(isSearching ? stations : popularStores, user) as StationSuggestion[];
+    return [...filtered].sort((a, b) => {
+      const aDist = a._distanceMeters;
+      const bDist = b._distanceMeters;
+
+      const aHasDist = typeof aDist === 'number' && !Number.isNaN(aDist) && a.distance !== 'N/A' && a.distance !== '–';
+      const bHasDist = typeof bDist === 'number' && !Number.isNaN(bDist) && b.distance !== 'N/A' && b.distance !== '–';
+
+      if (aHasDist && bHasDist) {
+        return aDist - bDist;
+      }
+      if (aHasDist && !bHasDist) {
+        return -1;
+      }
+      if (!aHasDist && bHasDist) {
+        return 1;
+      }
+      return 0;
+    });
+  }, [isSearching, stations, popularStores, user]);
 
   const displayedSearchProducts = useMemo(
     () => filterProductsForUser(products, user) as ProductSuggestion[],

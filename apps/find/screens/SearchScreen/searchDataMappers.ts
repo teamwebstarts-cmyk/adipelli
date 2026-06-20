@@ -80,17 +80,14 @@ export function mapPopularProductToTrending(product: IProduct & Record<string, u
     title: [product.brand, product.name, product.sizeOrVariant].filter(Boolean).join(' ') || product.name,
     description: String(product.category || product.description || 'Product').slice(0, 48),
     storeName,
-    image: toProductImage(imageRaw),
+    image: toProductImage(imageRaw) || getProductPlaceholder(String(product._id ?? product.productId ?? product.name)),
     discountBadge: resolveDiscountBadge(savingsPercent, (product as { badgeLabel?: string }).badgeLabel),
     price: formatMoney(dealPrice ?? product.price),
     originalPrice:
       originalPrice != null && dealPrice != null && originalPrice > dealPrice
         ? formatMoney(originalPrice)
         : undefined,
-    // Search results are non-promo data — the coin UI is not rendered
-    // for any row. We intentionally do NOT set `points` here so the
-    // downstream `TrendingProductCard` hides its coin row (the gate
-    // is `!!promoProductId`).
+    points: (product as { coins?: number }).coins,
     favorited: !!(product as { isFavorited?: boolean }).isFavorited,
     storeId: String((product as { storeId?: string }).storeId ?? ''),
   };

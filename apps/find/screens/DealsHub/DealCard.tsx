@@ -10,6 +10,7 @@ import {
 import { Coffee, MapPin, ShoppingBasket, Sparkles, Store, Tag } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { resolveImageUrl } from "../../services/utils";
+import { getProductPlaceholder } from "../../utils/fallbackImages";
 
 type DealCardProps = {
   item: IDealCard;
@@ -150,9 +151,7 @@ export function DealCard({
             {imageUrl ? (
               <Image source={{ uri: imageUrl }} style={styles.image} />
             ) : (
-              <View style={styles.imageFallback}>
-                <Sparkles size={18} color="#fe5200" strokeWidth={2.2} />
-              </View>
+              <Image source={getProductPlaceholder(String(item.productId ?? item.productName ?? ''))} style={styles.image} />
             )}
           </View>
 
@@ -274,9 +273,7 @@ export function DealCard({
           {imageUrl ? (
             <Image source={{ uri: imageUrl }} style={styles.image} />
           ) : (
-            <View style={styles.imageFallback}>
-              <Sparkles size={20} color="#fe5200" strokeWidth={2.2} />
-            </View>
+            <Image source={getProductPlaceholder(String(item.productId ?? item.productName ?? ''))} style={styles.image} />
           )}
         </View>
 

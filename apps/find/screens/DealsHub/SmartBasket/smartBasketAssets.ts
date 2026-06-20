@@ -479,6 +479,7 @@ export function formatMoney(value?: number | null): string {
 /* -------------------------------------------------------------------------- */
 
 import { resolveImageUrl as resolveImageUrlHelper } from '../../../services/utils';
+import { getProductPlaceholder } from '../../../utils/fallbackImages';
 
 /**
  * Convert a list of `ComparisonItem` (from the backend) into the
@@ -551,7 +552,7 @@ export function comparisonItemToProduct(
     storeName: bestStoreName,
     image: (() => {
       const resolved = resolveImageUrlHelper(item.productImage);
-      return resolved ? { uri: resolved } : fallbackImage;
+      return resolved ? { uri: resolved } : getProductPlaceholder(item.comparisonKey || item.productName);
     })(),
     discountBadge: undefined,
     price: priceStr,

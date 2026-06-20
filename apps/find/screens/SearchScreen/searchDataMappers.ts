@@ -5,6 +5,7 @@ import type { TrendingProductCardData } from '@/components/trending-product';
 import { mapStationToHomeStoreCard, resolveProductImageUri } from '../Dashboard/homeDataMappers';
 import type { ProductSuggestion, StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
+import { getProductPlaceholder } from '../../utils/fallbackImages';
 
 function toProductImage(uri?: string | null): ImageSourcePropType | undefined {
   const resolved = uri ? resolveImageUrl(uri) : null;
@@ -51,7 +52,7 @@ export function mapProductSuggestionToTrending(
     title,
     description: product.category || product.brand || 'Product',
     storeName: extras?.storeName || 'Nearby store',
-    image: toProductImage(resolveProductImageUri({ image: product.image })),
+    image: toProductImage(resolveProductImageUri({ image: product.image })) || getProductPlaceholder(product.id || product.productId || product.name),
     discountBadge: resolveDiscountBadge(extras?.savingsPercent),
     price,
     originalPrice: originalPrice && originalPrice !== price ? originalPrice : undefined,

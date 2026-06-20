@@ -14,6 +14,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { MapPin, ShoppingBasket, Sparkles, Store, Tag, X } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { resolveImageUrl } from "../../services/utils";
+import { getProductPlaceholder } from "../../utils/fallbackImages";
 
 type DealDetailModalProps = {
   visible: boolean;
@@ -55,9 +56,7 @@ export function DealDetailModal({
             {imageUrl ? (
               <Image source={{ uri: imageUrl }} style={styles.heroImage} />
             ) : (
-              <View style={styles.heroFallback}>
-                <Sparkles size={28} color="#fe5200" strokeWidth={2.4} />
-              </View>
+              <Image source={getProductPlaceholder(item ? String(item.productId ?? item.productName ?? '') : null)} style={styles.heroImage} />
             )}
           </View>
         </LinearGradient>

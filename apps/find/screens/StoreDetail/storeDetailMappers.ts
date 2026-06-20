@@ -3,6 +3,7 @@ import type { ImageSourcePropType } from 'react-native';
 import type { ShopProductCardData } from '@/components/product/shopProductCardAssets';
 import { resolveProductImageUri } from '@/screens/Dashboard/homeDataMappers';
 import { resolveImageUrl } from '../../services/utils';
+import { getStorePlaceholder, getProductPlaceholder } from '../../utils/fallbackImages';
 import { formatDuration } from '../../utils/formatters';
 
 import {
@@ -213,6 +214,8 @@ export function mapStoreResponseToShopDetailStore(
   void lat;
   void lng;
 
+  const fallbackId = String(resp._id ?? resp.id ?? resp.name ?? '');
+
   return {
     store: {
       id: String(resp._id ?? resp.id ?? ''),
@@ -224,7 +227,7 @@ export function mapStoreResponseToShopDetailStore(
       driveTime,
       rating,
       ratingLabel,
-      heroImage: heroImages[0] ?? { uri: '' },
+      heroImage: heroImages[0] ?? getStorePlaceholder(fallbackId),
     },
     coordinates: resolveStoreCoordinates(resp),
     isOpen,
@@ -245,6 +248,13 @@ export function mapInventoryResponseToItems(inv: unknown): StoreInventoryItem[] 
       row.productId && typeof row.productId === 'object'
         ? (row.productId as Record<string, unknown>)
         : null;
+    // Skip inventory lines whose product was hard-deleted. The backend's
+    // `.populate('products.productId', ...)` returns `null` for a missing
+    // reference (see apps/service-backend/src/controller/src/inventory.ts
+    // getByStore). Carrying those rows through would render an "Unnamed
+    // Product" card with no image on the Store Detail screen, which the
+    // user has no way to remove. Drop them at the read boundary.
+    if (!productObj) return;
     const pName = String(productObj?.name ?? row.name ?? 'Unnamed Product');
     const category = String(productObj?.category ?? row.category ?? 'other');
     const quantity = toNumber(row.quantity ?? row.qty ?? row.stock ?? 0);
@@ -319,7 +329,7 @@ export function mapInventoryItemToShopProduct(
     price: formatMoney(displayPrice),
     originalPrice: originalPrice != null ? formatMoney(originalPrice) : '',
     discountLabel,
-    image: toRemoteImage(imageUri),
+    image: toRemoteImage(imageUri) || getProductPlaceholder(item.id),
     description: item.productDescription || item.dealDescription || item.category,
     favorited: item.favorited ?? false,
   };
@@ -403,7 +413,7 @@ export function mapAdCampaignsToFlashSaleBanners(campaigns: unknown): FlashSaleB
       : [];
     const fallbackImage = cfg?.backgroundImage;
     const images = creatives.length > 0 ? creatives : fallbackImage ? [fallbackImage] : [];
-    
+
     let storeId: string | undefined;
     let storeCoords: { latitude: number; longitude: number } | undefined;
 
@@ -411,7 +421,7 @@ export function mapAdCampaignsToFlashSaleBanners(campaigns: unknown): FlashSaleB
       if (typeof row.storeId === 'object') {
         const storeObj = row.storeId as Record<string, unknown>;
         storeId = storeObj._id != null ? String(storeObj._id) : undefined;
-        
+
         const location = storeObj.location as { geo?: { coordinates?: number[] } } | undefined;
         const coords = location?.geo?.coordinates;
         if (Array.isArray(coords) && coords.length === 2) {

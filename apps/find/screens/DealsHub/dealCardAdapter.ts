@@ -10,6 +10,7 @@ import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 import type { ProductCardData } from '../../components/product/productCardAssets';
 import type { StoreDealProductCardData } from '../../components/product/StoreDealProductCard';
 import { resolveImageUrl } from '../../services/utils';
+import { getProductPlaceholder } from '../../utils/fallbackImages';
 
 const PLACEHOLDER_IMAGE: ImageSourcePropType = require('../../assets/images/mascot-fox.png');
 
@@ -29,12 +30,19 @@ function formatBadge(item: IDealCard): string | undefined {
 
 function resolveImage(item: IDealCard): ImageSourcePropType | undefined {
   if (item.productImage) {
-    return { uri: resolveImageUrl(item.productImage) };
+    const uri = resolveImageUrl(item.productImage);
+    if (uri && (uri.startsWith('http') || uri.startsWith('file'))) {
+      return { uri };
+    }
   }
   if (item.storeImage) {
-    return { uri: resolveImageUrl(item.storeImage) };
+    const uri = resolveImageUrl(item.storeImage);
+    if (uri && (uri.startsWith('http') || uri.startsWith('file'))) {
+      return { uri };
+    }
   }
-  return undefined;
+  const fallbackId = String(item.productId ?? item.storeId ?? item.productName ?? '');
+  return getProductPlaceholder(fallbackId);
 }
 
 export function dealCardToProductCardData(

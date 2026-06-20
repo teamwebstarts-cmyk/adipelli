@@ -25,6 +25,7 @@ import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 import { favoriteService, locationService, session } from '../../services';
 import { filterStationsForUser } from '../../services/ageRestriction';
 import { resolveImageUrl } from '../../services/utils';
+import { getStorePlaceholder, getProductPlaceholder } from '../../utils/fallbackImages';
 import { isGasStationStation } from '../Dashboard/dashboardHelpers';
 import { FyngoShimmerBone } from '@/components/skeleton';
 
@@ -86,7 +87,7 @@ function mapFavoriteStoreToCardData(station: any): any {
   return {
     id: station._id,
     name: station.name,
-    image: toImageSource(imageUri),
+    image: toImageSource(imageUri) || getStorePlaceholder(station._id || station.name),
     promo,
     status: isOpen ? 'Open' : 'Closed',
     rating: formatRating(station.rating),
@@ -127,7 +128,7 @@ function mapFavoriteProductToCardData(product: any, index: number): any {
     title: [product.brand, product.name, product.sizeOrVariant].filter(Boolean).join(' ') || product.name,
     description: String(product.category || product.description || 'Product').slice(0, 48),
     storeName,
-    image: toProductImage(imageRaw),
+    image: toProductImage(imageRaw) || getProductPlaceholder(product.productId || product._id || product.name),
     discountBadge: savingsPercent ? `${Math.round(savingsPercent)}% off` : undefined,
     price: formatMoney(dealPrice ?? product.price),
     originalPrice:

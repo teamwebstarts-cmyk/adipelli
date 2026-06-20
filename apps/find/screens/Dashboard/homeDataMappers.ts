@@ -7,6 +7,7 @@ import type { ProductCardData } from '@/components/product';
 import { formatSpendBadge } from '@/components/product/productCardAssets';
 import type { StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
+import { getStorePlaceholder, getProductPlaceholder } from '../../utils/fallbackImages';
 import { isGasStationStation } from './dashboardHelpers';
 import type { CategoryIllustrationKey } from '@adipeli/shared-types/src/category';
 import { HOME_ASSETS, HOME_CATEGORIES } from './figma/homeScreenAssets';
@@ -132,10 +133,13 @@ export function mapStationToHomeStoreCard(station: StoreLike): HomeStoreCardData
   const gasPrice = resolveGasPrice(station);
   const promo = station.isStreakPartner ? 'Free Coffee' : undefined;
 
+  const fallbackId = String(station.id ?? station._id ?? station.name ?? '');
+  const resolvedImage = toRemoteImageSource(resolveStoreImageUri(station));
+
   return {
     id: String(station.id ?? station._id ?? ''),
     name: toTitleCase(station.name),
-    image: toRemoteImageSource(resolveStoreImageUri(station)),
+    image: resolvedImage || getStorePlaceholder(fallbackId),
     promo,
     status: station.openNow ? 'Open' : 'Closed',
     rating: formatRating(station.rating),
@@ -186,7 +190,8 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
   if (!badge) return null;
 
   const rawTitle = deal.productName || deal.couponName || 'Product';
-  const image = toRemoteImageSource(resolveProductImageUri({ productImage: deal.productImage }));
+  const fallbackId = String(deal.productId ?? deal.couponId ?? rawTitle);
+  const resolvedImage = toRemoteImageSource(resolveProductImageUri({ productImage: deal.productImage }));
 
   return {
     // Append `index` so two non-promo deals that share the same `productId`
@@ -197,7 +202,7 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
     category: deal.category ? formatCategoryLabel(deal.category) : undefined,
     points: resolveProductPoints(deal, index),
     badge,
-    image,
+    image: resolvedImage || getProductPlaceholder(fallbackId),
     favorited: !!deal.isFavorited,
     storeId: String(deal.storeId ?? ''),
     dealPrice: deal.dealPrice ?? undefined,
@@ -217,11 +222,13 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
  * that the detail screen passes to `promoProductService.getByProductId`.
  */
 export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number): ProductCardData {
-  const image = toRemoteImageSource(
+  const fallbackId = String(promo.productId ?? promo.promoProductId ?? promo.productName ?? 'promo');
+  const resolvedImage = toRemoteImageSource(
     resolveProductImageUri({
       productImage: promo.productImage ?? null,
     })
   );
+  const image = resolvedImage || getProductPlaceholder(fallbackId);
   // Use the backend-supplied `badgeLabel` if present, otherwise build a
   // compact "Spend $X" label from the threshold. Big values get the
   // abbreviated K/M suffix so they fit in the 72px pill.

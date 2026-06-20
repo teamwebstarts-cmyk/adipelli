@@ -42,6 +42,64 @@ import {
 } from './figma/homeFigmaUi';
 import { HomeScreenSkeleton, DelayedSkeleton } from '@/components/skeleton';
 import { useDashboardData } from './useDashboardData';
+import { getBannerPlaceholder } from '../../utils/fallbackImages';
+
+const HomeBannerItem = React.memo(({
+  banner,
+  index,
+  contentWidth,
+  navigation,
+}: {
+  banner: {
+    id: string;
+    source: any;
+    link?: string;
+    storeId?: string;
+    origin: 'store' | 'global' | 'fallback';
+  };
+  index: number;
+  contentWidth: number;
+  navigation: any;
+}) => {
+  const [imageError, setImageError] = useState(false);
+
+  let finalSource = banner.source;
+  if (imageError || !banner.source || (typeof banner.source === 'object' && 'uri' in banner.source && !banner.source.uri)) {
+    finalSource = getBannerPlaceholder(index);
+  }
+
+  return (
+    <Pressable
+      onPress={() => {
+        if (banner.link) {
+          Linking.openURL(banner.link).catch(() => { });
+          return;
+        }
+        if (banner.storeId) {
+          navigation.navigate('station-profile', { stationId: banner.storeId });
+        }
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={
+        banner.origin === 'store'
+          ? `Special deal from nearby store (banner ${index + 1})`
+          : `Promotional banner ${index + 1}`
+      }
+      style={{ width: contentWidth, height: '100%' }}
+    >
+      <Image
+        source={finalSource}
+        onError={() => {
+          if (banner.source && typeof banner.source === 'object' && 'uri' in banner.source && banner.source.uri) {
+            setImageError(true);
+          }
+        }}
+        style={{ width: contentWidth, height: '100%' }}
+        resizeMode="cover"
+      />
+    </Pressable>
+  );
+});
 
 export default function CustomerHomeScreen() {
   const { sx, u, screenWidth } = useFigmaScale();
@@ -512,31 +570,13 @@ export default function CustomerHomeScreen() {
               style={{ width: '100%', height: '100%' }}
             >
               {banners.map((banner, index) => (
-                <Pressable
+                <HomeBannerItem
                   key={banner.id}
-                  onPress={() => {
-                    if (banner.link) {
-                      Linking.openURL(banner.link).catch(() => { });
-                      return;
-                    }
-                    if (banner.storeId) {
-                      navigation.navigate('station-profile', { stationId: banner.storeId });
-                    }
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    banner.origin === 'store'
-                      ? `Special deal from nearby store (banner ${index + 1})`
-                      : `Promotional banner ${index + 1}`
-                  }
-                  style={{ width: contentWidth, height: '100%' }}
-                >
-                  <Image
-                    source={banner.source}
-                    style={{ width: contentWidth, height: '100%' }}
-                    resizeMode="cover"
-                  />
-                </Pressable>
+                  banner={banner}
+                  index={index}
+                  contentWidth={contentWidth}
+                  navigation={navigation}
+                />
               ))}
             </ScrollView>
           </View>

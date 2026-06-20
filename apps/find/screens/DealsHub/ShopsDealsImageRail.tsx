@@ -14,6 +14,7 @@ import { Coffee } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { resolveImageUrl } from "../../services/utils";
 import { DH } from "./dealsHubTheme";
+import { getProductPlaceholder } from "../../utils/fallbackImages";
 
 /** Same rhythm as station profile “Store deals” carousel. */
 const AUTO_INTERVAL_MS = 5000;
@@ -23,6 +24,45 @@ type ShopsDealsImageRailProps = {
   items: IDealCard[];
   onOpenStore: (item: IDealCard) => void;
 };
+
+const ShopsDealsTile = React.memo(({
+  item,
+  tileW,
+  gap,
+  onOpenStore,
+}: {
+  item: IDealCard;
+  tileW: number;
+  gap: number;
+  onOpenStore: (item: IDealCard) => void;
+}) => {
+  const [imageError, setImageError] = useState(false);
+  const raw = item.productImage;
+  const resolved = raw ? resolveImageUrl(raw) || raw : undefined;
+  const fallbackId = String(item.productId ?? item.productName ?? "");
+  const imageSource = (resolved && !imageError) ? { uri: resolved } : getProductPlaceholder(fallbackId);
+
+  return (
+    <TouchableOpacity
+      style={[styles.tile, { width: tileW, marginRight: gap }]}
+      onPress={() => onOpenStore(item)}
+      activeOpacity={0.9}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${item.storeName} deal`}
+    >
+      <Image
+        source={imageSource}
+        onError={() => {
+          if (resolved) {
+            setImageError(true);
+          }
+        }}
+        style={styles.image}
+        resizeMode="cover"
+      />
+    </TouchableOpacity>
+  );
+});
 
 export function ShopsDealsImageRail({ items, onOpenStore }: ShopsDealsImageRailProps) {
   const { width: screenW } = useWindowDimensions();
@@ -75,27 +115,14 @@ export function ShopsDealsImageRail({ items, onOpenStore }: ShopsDealsImageRailP
   );
 
   const renderItem: ListRenderItem<IDealCard> = useCallback(
-    ({ item }) => {
-      const raw = item.productImage;
-      const uri = raw ? resolveImageUrl(raw) || raw : undefined;
-      return (
-        <TouchableOpacity
-          style={[styles.tile, { width: tileW, marginRight: gap }]}
-          onPress={() => onOpenStore(item)}
-          activeOpacity={0.9}
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${item.storeName} deal`}
-        >
-          {uri ? (
-            <Image source={{ uri }} style={styles.image} resizeMode="cover" />
-          ) : (
-            <View style={styles.placeholder}>
-              <Coffee size={36} color="#fe5200" strokeWidth={2} />
-            </View>
-          )}
-        </TouchableOpacity>
-      );
-    },
+    ({ item }) => (
+      <ShopsDealsTile
+        item={item}
+        tileW={tileW}
+        gap={gap}
+        onOpenStore={onOpenStore}
+      />
+    ),
     [gap, onOpenStore, tileW]
   );
 

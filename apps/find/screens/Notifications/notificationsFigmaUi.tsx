@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -141,21 +141,21 @@ export function NotificationRow({
 }) {
   const L = NOTIFICATIONS_LAYOUT;
   const NearbyStoreIcon = NOTIFICATIONS_ICONS.nearbyStore;
+  const [imageError, setImageError] = useState(false);
 
   function renderLead() {
     const size = u(L.leadIconSize);
     const radius = u(L.leadIconRadius);
     const sharedStyle = { width: size, height: size, borderRadius: radius };
 
-    if (item.lead.kind === 'url') {
+    if (item.lead.kind === 'url' && !imageError) {
       return (
         <Image
           source={{ uri: item.lead.uri }}
           style={sharedStyle}
           resizeMode="cover"
           accessibilityLabel={item.title}
-          // On error fall back to transparent (the container still shows correctly)
-          defaultSource={undefined}
+          onError={() => setImageError(true)}
         />
       );
     }
@@ -169,7 +169,7 @@ export function NotificationRow({
         />
       );
     }
-    // kind === 'storeIcon'
+    // kind === 'storeIcon' or URL load failed
     return (
       <NearbyStoreIcon width={size} height={size} />
     );

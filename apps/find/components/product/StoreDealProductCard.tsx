@@ -19,7 +19,8 @@
  * from the global product grid / Home / For You — only from the Store
  * Deals tab.
  */
-import React from 'react';
+import React, { useState } from 'react';
+import { getProductPlaceholder } from '../../utils/fallbackImages';
 import {
   Image,
   Platform,
@@ -162,7 +163,12 @@ export function StoreDealProductCard({
   onPress,
   onToggleFavorite,
   style,
+  id,
 }: StoreDealProductCardProps) {
+  const [imageError, setImageError] = useState(false);
+  const fallbackId = String(id ?? title ?? '');
+  const finalImage = (image && !imageError) ? image : getProductPlaceholder(fallbackId);
+
   const L = STORE_DEAL_PRODUCT_CARD_LAYOUT;
   const [titleFits, setTitleFits] = React.useState(true);
   const handleTitleLayout = React.useCallback(
@@ -250,9 +256,14 @@ export function StoreDealProductCard({
       <View style={shadowStyle} />
       <View style={cardStyle}>
         <View style={styles.imageWrap}>
-          {image ? (
+          {finalImage ? (
             <Image
-              source={image}
+              source={finalImage}
+              onError={() => {
+                if (image && typeof image === 'object' && 'uri' in image && image.uri) {
+                  setImageError(true);
+                }
+              }}
               style={{
                 width: '100%',
                 height: u(L.imageHeight, sx),

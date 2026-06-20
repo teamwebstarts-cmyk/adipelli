@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { getProductPlaceholder } from '../../utils/fallbackImages';
 import {
   Image,
   Platform,
@@ -123,7 +124,12 @@ export function TrendingProductCard({
   onToggleFavorite,
   onPress,
   promoProductId,
+  id,
 }: Props) {
+  const [imageError, setImageError] = useState(false);
+  const fallbackId = String(id ?? title ?? '');
+  const finalImage = (image && !imageError) ? image : getProductPlaceholder(fallbackId);
+
   const L = TRENDING_PRODUCT_CARD_LAYOUT;
   const StoreIcon = TRENDING_PRODUCT_CARD_ICONS.store;
   const HeartIcon = TRENDING_PRODUCT_CARD_ICONS.heart;
@@ -193,9 +199,14 @@ export function TrendingProductCard({
       >
         <View style={{ paddingTop: u(L.imageTop), paddingBottom: u(L.imageBottom) }}>
           <View style={{ width: u(L.imageWidth), height: u(L.imageHeight) }}>
-            {image ? (
+            {finalImage ? (
               <Image
-                source={image}
+                source={finalImage}
+                onError={() => {
+                  if (image && typeof image === 'object' && 'uri' in image && image.uri) {
+                    setImageError(true);
+                  }
+                }}
                 style={{
                   width: u(L.imageWidth),
                   height: u(L.imageHeight),
@@ -370,7 +381,7 @@ export function TrendingProductCard({
               ) : null}
             </View>
             {formattedPoints ? (
-              <View style={[styles.pointsRow, { left: u(120) }]}>
+              <View style={styles.pointsRow}>
                 <Image
                   source={coinImage}
                   style={{ width: u(15.27), height: u(16) }}
@@ -388,7 +399,7 @@ export function TrendingProductCard({
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  0{/* TODO: replace with real coin value once backend coin logic is implemented */}
+                  {formattedPoints}
                 </Text>
               </View>
             ) : null}
@@ -444,7 +455,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',
-    position: 'relative',
+    justifyContent: 'space-between',
     zIndex: 2,
   },
   priceRow: {
@@ -454,10 +465,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   pointsRow: {
-    position: 'absolute',
     flexDirection: 'row',
     alignItems: 'center',
-    top: 0,
-    bottom: 0,
   },
 });

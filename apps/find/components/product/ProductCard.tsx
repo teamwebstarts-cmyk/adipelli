@@ -158,9 +158,11 @@ export function ProductCard({
               <Text
                 style={[
                   styles.badgeText,
-                  { fontSize: u(L.badgeTextSize, sx), lineHeight: u(L.badgeHeight, sx) },
+                  {
+                    fontSize: u(L.badgeTextSize, sx),
+                    lineHeight: u(L.badgeTextSize + 2, sx),
+                  },
                 ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                 numberOfLines={1}
               >
                 {badge}
@@ -277,6 +279,13 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     textTransform: 'capitalize',
     textAlign: 'center',
+    // Android's default text rendering reserves extra top padding inside the
+    // line box, which pushes a single-line badge string up against the top of
+    // its pill. `textAlignVertical: 'center'` aligns the glyph to the line's
+    // vertical midpoint instead; the pill's `justifyContent: 'center'` then
+    // takes care of the rest. iOS ignores this property and centers text
+    // naturally, so it's safe to apply unconditionally.
+    textAlignVertical: 'center',
   },
   pointsRow: {
     flexDirection: 'row',

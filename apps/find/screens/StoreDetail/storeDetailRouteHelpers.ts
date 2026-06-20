@@ -180,16 +180,14 @@ export async function fetchRouteQuote(
   if (!data?.points) return null;
 
   const decoded = decodePolyline(data.points);
-  const rawSteps = Array.isArray((data as { steps?: unknown }).steps)
-    ? ((data as { steps: unknown[] }).steps as RouteStep[])
-    : undefined;
+  const rawSteps = data.steps;
 
   // Defensive: re-decode each step's polyline if the backend omitted it,
   // falling back to the relevant slice of the overall polyline so the UI
   // never sees a malformed step. We also clamp distanceMeters to a
   // non-negative finite number so the live ETA math can't blow up.
   const steps: RouteStep[] | undefined = rawSteps
-    ?.map((s, idx) => {
+    ?.map((s) => {
       const distanceMeters = Number.isFinite(s?.distanceMeters) && s.distanceMeters > 0
         ? s.distanceMeters
         : 0;
@@ -218,12 +216,8 @@ export async function fetchRouteQuote(
     distance: data.distance || 'N/A',
     duration: data.duration || 'N/A',
     points: data.points,
-    distanceMeters: Number.isFinite((data as { distanceValue?: number }).distanceValue)
-      ? Number((data as { distanceValue: number }).distanceValue)
-      : undefined,
-    durationSeconds: Number.isFinite((data as { durationValue?: number }).durationValue)
-      ? Number((data as { durationValue: number }).durationValue)
-      : undefined,
+    distanceMeters: Number.isFinite(data.distanceValue) ? data.distanceValue : undefined,
+    durationSeconds: Number.isFinite(data.durationValue) ? data.durationValue : undefined,
     firstInstruction: synthesizeFirstInstruction(decoded, data.distance || ''),
     stepCount: Math.max(0, decoded.length - 1),
     steps: steps && steps.length > 0 ? steps : undefined,
@@ -401,9 +395,3 @@ export function stepEndReached(
 ): boolean {
   return haversineMeters(user, stepEnd) <= thresholdMeters;
 }
-
-/** Haversine distance in meters (public so the navigation screen can
- * reuse it for "distance to next maneuver" without re-implementing the
- * great-circle formula). */
-// Re-exported above; kept here as a stable name for the realtime hook
-// which imports it as a value rather than re-deriving it.

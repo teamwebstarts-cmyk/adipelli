@@ -54,7 +54,7 @@ export function NavigationPrimaryInstructionCard({
   const BackArrow = ROUTE_NAVIGATION_ICONS.backArrow;
 
   const instructionText = session.primaryInstruction ?? session.primaryTitle;
-  const distanceText = primaryDistanceOverride ?? session.primaryDistance || session.remainingDistance;
+  const distanceText = primaryDistanceOverride ?? (session.primaryDistance || session.remainingDistance);
 
   return (
     <View

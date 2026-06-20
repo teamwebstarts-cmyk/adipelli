@@ -342,7 +342,7 @@ export function TrendingProductCard({
               styles.bottomRow,
               {
                 minHeight: u(L.bottomRowMinHeight),
-                paddingRight: u(L.heartRight + L.heartWidth - 8),
+                paddingRight: showCoinRow ? u(70) : u(L.heartRight + L.heartWidth),
               },
             ]}
           >
@@ -380,31 +380,42 @@ export function TrendingProductCard({
                 </Text>
               ) : null}
             </View>
-            {formattedPoints ? (
-              <View style={styles.pointsRow}>
-                <Image
-                  source={coinImage}
-                  style={{ width: u(15.27), height: u(16) }}
-                  resizeMode="contain"
-                />
-                <Text
-                  style={{
-                    marginLeft: u(L.pointsCoinTextGap),
-                    fontFamily: FIGMA_FONT.medium,
-                    fontSize: u(L.pointsSize),
-                    lineHeight: u(L.pointsSize),
-                    color: '#000000',
-                    ...androidFont,
-                  }}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                >
-                  {formattedPoints}
-                </Text>
-              </View>
-            ) : null}
           </View>
         </View>
+
+        {formattedPoints ? (
+          <View
+            style={[
+              styles.pointsRow,
+              {
+                position: 'absolute',
+                right: u(L.heartRight),
+                bottom: u(L.imageBottom),
+                zIndex: 3,
+              },
+            ]}
+          >
+            <Image
+              source={coinImage}
+              style={{ width: u(15.27), height: u(16) }}
+              resizeMode="contain"
+            />
+            <Text
+              style={{
+                marginLeft: u(L.pointsCoinTextGap),
+                fontFamily: FIGMA_FONT.medium,
+                fontSize: u(L.pointsSize),
+                lineHeight: u(L.pointsSize),
+                color: '#000000',
+                ...androidFont,
+              }}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+            >
+              {formattedPoints}
+            </Text>
+          </View>
+        ) : null}
 
         <Pressable
           onPress={onToggleFavorite}

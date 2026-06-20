@@ -30,6 +30,7 @@ import {
   ViewOnMapLocationPill,
   ViewOnMapRadiusBoundary,
   ViewOnMapSideActions,
+  ViewOnMapStoreCallout,
   ViewOnMapStoreMarker,
 } from '../figma/viewOnMapFigmaUi';
 import {
@@ -70,16 +71,28 @@ function formatAddressLine(address?: string): string {
  * Single marker that layers the dashed boundary ring behind the user-location
  * dot — exactly matching the Figma design. Both SVGs share the same centre
  * point so they must live inside one Marker with anchor={0.5, 0.5}.
+ *
+ * @param isExact - true when coordinates came from device GPS (shows precise
+ *   orange dot). false/undefined when the location is a city-centre estimate
+ *   (shows boundary ring only, signalling an approximate area).
  */
 const ViewOnMapUserLocationMarker = React.memo(
-  ({ mapCenter, u }: { mapCenter: { latitude: number; longitude: number }; u: (val: number) => number }) => {
+  ({
+    mapCenter,
+    u,
+    isExact = false,
+  }: {
+    mapCenter: { latitude: number; longitude: number };
+    u: (val: number) => number;
+    isExact?: boolean;
+  }) => {
     const [tracksViewChanges, setTracksViewChanges] = useState(true);
 
     useEffect(() => {
       setTracksViewChanges(true);
       const t = setTimeout(() => setTracksViewChanges(false), 500);
       return () => clearTimeout(t);
-    }, [mapCenter]);
+    }, [mapCenter, isExact]);
 
     const boundarySize = u(VIEW_ON_MAP_LAYOUT.radiusBoundarySize);
     const glowSize = u(VIEW_ON_MAP_LAYOUT.centerGlowSize);
@@ -90,7 +103,11 @@ const ViewOnMapUserLocationMarker = React.memo(
         anchor={{ x: 0.5, y: 0.5 }}
         tracksViewChanges={tracksViewChanges}
       >
-        {/* Outer dashed ring + inner dot stacked in the same container */}
+        {/*
+         * Outer dashed ring + optional inner dot stacked in the same
+         * container. anchor={0.5, 0.5} keeps both perfectly centred on the
+         * map coordinate regardless of size.
+         */}
         <View
           style={{
             width: boundarySize,
@@ -99,38 +116,61 @@ const ViewOnMapUserLocationMarker = React.memo(
             justifyContent: 'center',
           }}
         >
-          {/* Dashed boundary ring — fills the whole container */}
+          {/* Dashed boundary ring — always shown */}
           <ViewOnMapRadiusBoundary u={u} />
 
-          {/* User location dot — absolutely centred on top of the ring */}
-          <View
-            style={{
-              position: 'absolute',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: glowSize,
-              height: glowSize,
-            }}
-          >
-            <ViewOnMapCenterGlow u={u} />
-          </View>
+          {isExact ? (
+            /* GPS-exact: precise orange dot centred inside the ring */
+            <View
+              style={{
+                position: 'absolute',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: glowSize,
+                height: glowSize,
+              }}
+            >
+              <ViewOnMapCenterGlow u={u} />
+            </View>
+          ) : (
+            /*
+             * City-level / approximate: smaller, dimmer dot to indicate
+             * "city centre" rather than exact device position.
+             */
+            <View
+              style={{
+                position: 'absolute',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: glowSize * 0.55,
+                height: glowSize * 0.55,
+                opacity: 0.55,
+              }}
+            >
+              <ViewOnMapCenterGlow u={(n) => u(n) * 0.55} />
+            </View>
+          )}
         </View>
       </Marker>
     );
   },
 );
 
-const ViewOnMapStoreMarkerComponent = React.memo(({
-  store,
-  selected,
-  onPress,
-  u,
-}: {
-  store: ViewOnMapStore;
-  selected: boolean;
-  onPress: () => void;
-  u: (val: number) => number;
-}) => {
+const ViewOnMapStoreMarkerComponent = React.memo((
+  {
+    store,
+    selected,
+    onPress,
+    onGetDirections,
+    u,
+  }: {
+    store: ViewOnMapStore;
+    selected: boolean;
+    onPress: () => void;
+    onGetDirections: () => void;
+    u: (val: number) => number;
+  },
+) => {
   const [tracksViewChanges, setTracksViewChanges] = useState(true);
 
   useEffect(() => {
@@ -146,11 +186,29 @@ const ViewOnMapStoreMarkerComponent = React.memo(({
       tracksViewChanges={tracksViewChanges}
       onPress={onPress}
     >
-      <ViewOnMapStoreMarker
-        u={u}
-        variant={store.variant}
-        selected={selected}
-      />
+      {/*
+       * Stack: callout chip on top, then the store icon below.
+       * anchor={x:0.5, y:1} pins the BOTTOM-CENTRE of this whole view
+       * to the map coordinate, so the icon tip lands on the pin position
+       * regardless of whether the callout is visible.
+       */}
+      <View style={{ alignItems: 'center' }}>
+        {selected ? (
+          <ViewOnMapStoreCallout
+            u={u}
+            name={store.name}
+            onGetDirections={onGetDirections}
+          />
+        ) : null}
+
+        <View style={{ marginTop: selected ? 4 : 0 }}>
+          <ViewOnMapStoreMarker
+            u={u}
+            variant={store.variant}
+            selected={selected}
+          />
+        </View>
+      </View>
     </Marker>
   );
 });
@@ -178,7 +236,14 @@ export default function ViewOnMapScreen() {
   const [address, setAddress] = useState(
     formatAddressLine(params.address ?? params.name ?? locationService.getCurrentLocation()?.address),
   );
+  // Camera centre — updates on every pan/zoom. Used only for store fetching.
   const [mapCenter, setMapCenter] = useState(initialCenter);
+  // The user's actual position — pinned at their GPS or city-centre pick.
+  // Never drifts when the camera pans.
+  const [userLocation, setUserLocation] = useState(initialCenter);
+  const [isExactLocation, setIsExactLocation] = useState(
+    () => locationService.getCurrentLocation()?.isGps === true,
+  );
   const [stores, setStores] = useState<ViewOnMapStore[]>(() => {
     const fromNav = params.initialStores;
     if (!Array.isArray(fromNav)) return [];
@@ -225,7 +290,11 @@ export default function ViewOnMapScreen() {
       const lng = params.longitude ?? current?.lng;
       if (lat != null && lng != null) {
         const next = { latitude: lat, longitude: lng };
+        // Update both camera and the user-location pin when the selected
+        // location changes (e.g. user came back from location-select screen).
         setMapCenter(next);
+        setUserLocation(next);
+        setIsExactLocation(current?.isGps === true);
         mapRef.current?.animateToRegion(regionFromCenter(next.latitude, next.longitude), 400);
       }
     }, [params.address, params.latitude, params.longitude]),
@@ -396,7 +465,10 @@ export default function ViewOnMapScreen() {
         latitude: position.coords.latitude,
         longitude: position.coords.longitude,
       };
+      // Move both the camera and the user-location pin to the GPS fix.
       setMapCenter(next);
+      setUserLocation(next);
+      setIsExactLocation(true);
       setAddress('Current location');
       mapRef.current?.animateToRegion(regionFromCenter(next.latitude, next.longitude), 450);
     } catch {
@@ -433,6 +505,18 @@ export default function ViewOnMapScreen() {
       focusStoreOnMap(store);
     },
     [focusStoreOnMap, scrollToStore],
+  );
+
+  const handleGetDirections = useCallback(
+    (store: ViewOnMapStore) => {
+      navigation.navigate('route-navigation', {
+        storeId: store.id,
+        destinationName: store.name,
+        latitude: store.latitude,
+        longitude: store.longitude,
+      });
+    },
+    [navigation],
   );
 
   const handleCarouselMomentumEnd = useCallback(
@@ -484,8 +568,8 @@ export default function ViewOnMapScreen() {
       customMapStyle={VIEW_ON_MAP_MAP_STYLE as unknown as MapStyleElement[]}
       accessibilityLabel="Interactive store map"
     >
-      {/* Combined boundary ring + user dot — single centred marker */}
-      <ViewOnMapUserLocationMarker mapCenter={mapCenter} u={u} />
+      {/* User location pin — fixed at userLocation, not the camera centre */}
+      <ViewOnMapUserLocationMarker mapCenter={userLocation} u={u} isExact={isExactLocation} />
 
       {displayedStores.map((store) => (
         <ViewOnMapStoreMarkerComponent
@@ -493,6 +577,7 @@ export default function ViewOnMapScreen() {
           store={store}
           selected={selectedStoreId === store.id}
           onPress={() => handleMarkerPress(store)}
+          onGetDirections={() => handleGetDirections(store)}
           u={u}
         />
       ))}

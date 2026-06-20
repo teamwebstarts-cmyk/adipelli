@@ -22,7 +22,7 @@ import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { HomeStoreCard } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 
-import { SearchScreenSkeleton } from '@/components/skeleton';
+import { SearchScreenSkeleton, SearchContentSkeleton } from '@/components/skeleton';
 import { SEARCH_SCREEN_COPY, SEARCH_SCREEN_LAYOUT } from './searchScreenAssets';
 import { useSearchScreenData } from './useSearchScreenData';
 
@@ -84,20 +84,6 @@ export default function SearchScreen() {
     ? { light: SEARCH_SCREEN_COPY.resultsProductsLight, bold: SEARCH_SCREEN_COPY.resultsProductsBold }
     : { light: SEARCH_SCREEN_COPY.trendingLight, bold: SEARCH_SCREEN_COPY.trendingBold };
 
-  if (
-    (loading || popularLoading) &&
-    storeCards.length === 0 &&
-    trendingCards.length === 0 &&
-    !showNoResults
-  ) {
-    return (
-      <View style={styles.root}>
-        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-        <SearchScreenSkeleton />
-      </View>
-    );
-  }
-
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
@@ -157,6 +143,8 @@ export default function SearchScreen() {
                   description={SEARCH_IDLE_EMPTY_COPY.description}
                 />
               </View>
+            ) : (loading || popularLoading) && storeCards.length === 0 && trendingCards.length === 0 ? (
+              <SearchContentSkeleton u={u} />
             ) : (
               <>
                 {storeCards.length > 0 ? (

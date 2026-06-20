@@ -166,6 +166,79 @@ export function ViewOnMapStoreMarker({
   );
 }
 
+/**
+ * Small callout chip shown above a store marker when the user taps it.
+ * Displays the store name and a "Get Directions" action.
+ *
+ * Layout (unscaled Figma units):
+ *   chip  ─ 160 × 36 rounded pill, white bg, shadow
+ *   stem  ─ 6 × 5 triangle pointing down, centred under chip
+ *
+ * The chip + stem are rendered ABOVE the marker icon inside the same Marker
+ * view so they share one anchor point. The parent must wrap chip + icon in a
+ * column with the chip on top.
+ */
+export function ViewOnMapStoreCallout({
+  u,
+  name,
+  onGetDirections,
+}: ScaleProps & {
+  name: string;
+  onGetDirections: () => void;
+}) {
+  return (
+    <View style={calloutStyles.wrapper} pointerEvents="box-none">
+      {/* Pill */}
+      <View style={[calloutStyles.pill, { borderRadius: u(20), paddingHorizontal: u(10), paddingVertical: u(7) }]}>
+        {/* Store name */}
+        <Text
+          numberOfLines={1}
+          style={[
+            calloutStyles.name,
+            {
+              fontFamily: FIGMA_FONT.medium,
+              fontSize: u(11),
+              lineHeight: u(14),
+              maxWidth: u(88),
+            },
+          ]}
+        >
+          {name}
+        </Text>
+
+        {/* Divider */}
+        <View style={[calloutStyles.divider, { height: u(14), marginHorizontal: u(7) }]} />
+
+        {/* Get Directions button */}
+        <Pressable
+          onPress={onGetDirections}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Get directions to ${name}`}
+          style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }, calloutStyles.dirBtn]}
+        >
+          <Text
+            style={[
+              calloutStyles.dirText,
+              {
+                fontFamily: FIGMA_FONT.semibold,
+                fontSize: u(10),
+                lineHeight: u(14),
+              },
+            ]}
+          >
+            Directions
+          </Text>
+          <Text style={[calloutStyles.arrow, { fontSize: u(11), lineHeight: u(14) }]}>›</Text>
+        </Pressable>
+      </View>
+
+      {/* Stem triangle pointing down toward the marker icon */}
+      <View style={calloutStyles.stem} />
+    </View>
+  );
+}
+
 export function ViewOnMapSideActions({
   u,
   onRefreshPress,
@@ -232,3 +305,63 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+const calloutStyles = StyleSheet.create({
+  /** Column: pill on top, stem triangle below */
+  wrapper: {
+    alignItems: 'center',
+    // Ensure taps pass through transparent areas to the map
+  },
+  /** White rounded pill with subtle shadow */
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.14,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  name: {
+    color: '#191818',
+  },
+  /** 1 px vertical divider between name and directions */
+  divider: {
+    width: 1,
+    backgroundColor: '#E8E8E8',
+  },
+  dirBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+  },
+  dirText: {
+    color: '#FE5200',
+  },
+  arrow: {
+    color: '#FE5200',
+    fontWeight: '700',
+  },
+  /**
+   * CSS-triangle trick: zero width/height box with only top-border visible.
+   * Creates a small downward-pointing triangle connecting the chip to the pin.
+   */
+  stem: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderRightWidth: 5,
+    borderTopWidth: 5,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+    borderTopColor: '#ffffff',
+    // Match the pill shadow colour so the stem looks attached
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.10,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+});
+

@@ -24,6 +24,8 @@ import { ScanSearch, Heart, ChevronDown, ChevronUp, Search, Sparkles, Store, X, 
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import { dealsHubService, searchService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
+import { getProductPlaceholder } from "../../utils/fallbackImages";
+
 
 const WINDOW_H = Dimensions.get("window").height;
 /** ~72% — shorter sheet, more backdrop visible. */
@@ -67,6 +69,86 @@ function formatMoney(value?: number | null): string {
   if (value == null || !Number.isFinite(Number(value))) return "$0.00";
   return `$${Number(value).toFixed(2)}`;
 }
+
+const SmartBasketDropdownRow = ({
+  item,
+  selectSuggestionAndCompare,
+  styles,
+}: {
+  item: any;
+  selectSuggestionAndCompare: (item: any) => void;
+  styles: any;
+}) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolved = item.image ? resolveImageUrl(item.image) : null;
+  const fallbackId = String(item.comparisonKey ?? item.productName ?? '');
+  const placeholder = getProductPlaceholder(fallbackId);
+
+  return (
+    <TouchableOpacity
+      style={styles.dropdownRow}
+      onPress={() => selectSuggestionAndCompare(item)}
+      activeOpacity={0.82}
+    >
+      {resolved && !imgFailed ? (
+        <Image
+          source={{ uri: resolved }}
+          style={styles.productImageSmall}
+          resizeMode="cover"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <Image
+          source={placeholder}
+          style={styles.productImageSmall}
+          resizeMode="cover"
+        />
+      )}
+      <View style={styles.dropdownRowContent}>
+        <Text style={styles.dropdownRowTitle}>{item.productName}</Text>
+        <View style={styles.dropdownRowMeta}>
+          <View style={[styles.metaBadge, { backgroundColor: '#fff5ee' }]}>
+            <Text style={[styles.metaText, { color: '#fe5200' }]}>
+              {item.category || 'Product'}
+            </Text>
+          </View>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+const SmartBasketProductImage = ({
+  imageUrl,
+  fallbackId,
+  styles,
+}: {
+  imageUrl?: string | null;
+  fallbackId: string;
+  styles: any;
+}) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolved = imageUrl ? resolveImageUrl(imageUrl) : null;
+  const placeholder = getProductPlaceholder(fallbackId);
+
+  if (resolved && !imgFailed) {
+    return (
+      <Image
+        source={{ uri: resolved }}
+        style={styles.productImage}
+        onError={() => setImgFailed(true)}
+      />
+    );
+  }
+
+  return (
+    <Image
+      source={placeholder}
+      style={styles.productImage}
+    />
+  );
+};
+
 
 export function SmartBasketSheet({
   visible,
@@ -731,42 +813,14 @@ export function SmartBasketSheet({
                   </View>
                 )}
 
-                {/* Suggestion rows */}
                 {!typeaheadLoading && suggestions.map((item, idx) => {
                   return (
-                    <TouchableOpacity
+                    <SmartBasketDropdownRow
                       key={`${item.comparisonKey}-suggest`}
-                      style={styles.dropdownRow}
-                      onPress={() => selectSuggestionAndCompare(item)}
-                      activeOpacity={0.82}
-                    >
-                        {item.image ? (
-                            <Image
-                                source={{ uri: resolveImageUrl(item.image) }}
-                                style={styles.productImageSmall}
-                                resizeMode="cover"
-                            />
-                        ) : (
-                            <View style={[styles.productImageSmall, {
-                                backgroundColor: '#fff5ee',
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                                borderWidth: 0
-                            }]}>
-                                <Package size={20} color="#fe5200" />
-                            </View>
-                        )}
-                        <View style={styles.dropdownRowContent}>
-                            <Text style={styles.dropdownRowTitle}>{item.productName}</Text>
-                            <View style={styles.dropdownRowMeta}>
-                                <View style={[styles.metaBadge, { backgroundColor: '#fff5ee' }]}>
-                                    <Text style={[styles.metaText, { color: '#fe5200' }]}>
-                                        {item.category || 'Product'}
-                                    </Text>
-                                </View>
-                            </View>
-                        </View>
-                    </TouchableOpacity>
+                      item={item}
+                      selectSuggestionAndCompare={selectSuggestionAndCompare}
+                      styles={styles}
+                    />
                   );
                 })}
 
@@ -917,11 +971,11 @@ export function SmartBasketSheet({
                   >
                     <View style={styles.productStationLeft}>
                       <View style={styles.productImageContainer}>
-                        {item.productImage ? (
-                          <Image source={{ uri: resolveImageUrl(item.productImage) }} style={styles.productImage} />
-                        ) : (
-                          <Text style={styles.productEmoji}>🛍️</Text>
-                        )}
+                        <SmartBasketProductImage
+                          imageUrl={item.productImage}
+                          fallbackId={String(item.productId ?? item.productName ?? '')}
+                          styles={styles}
+                        />
                       </View>
                       <View style={styles.productStationInfo}>
                         <Text style={styles.productName} numberOfLines={2}>

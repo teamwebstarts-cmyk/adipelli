@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Image,
   Modal,
@@ -38,11 +38,17 @@ export function DealDetailModal({
   onGoToStore,
   onAddToBasket,
 }: DealDetailModalProps) {
+  const [imageError, setImageError] = useState(false);
   if (!visible || !item) return null;
 
   const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
   const showPriceCard = item.source === "deal" && item.dealPrice != null;
   const canAddToBasket = item.source === "deal" || item.source === "streak";
+  const fallbackId = String(item.productId ?? item.storeId ?? item.productName ?? item.storeName ?? '');
+  const imageSource = (imageUrl && !imageError) 
+    ? { uri: imageUrl } 
+    : getProductPlaceholder(fallbackId);
+
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
@@ -53,11 +59,15 @@ export function DealDetailModal({
           </Pressable>
 
           <View style={styles.heroCard}>
-            {imageUrl ? (
-              <Image source={{ uri: imageUrl }} style={styles.heroImage} />
-            ) : (
-              <Image source={getProductPlaceholder(item ? String(item.productId ?? item.productName ?? '') : null)} style={styles.heroImage} />
-            )}
+            {imageSource ? (
+              <Image
+                source={imageSource}
+                onError={() => {
+                  if (imageUrl) setImageError(true);
+                }}
+                style={styles.heroImage}
+              />
+            ) : null}
           </View>
         </LinearGradient>
 

@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import { getProductPlaceholder } from "../../utils/fallbackImages";
 import {
   Image,
   Platform,
@@ -130,7 +131,14 @@ export function StoreDealCarouselCard({
   hideOfferBadge = false,
   variant = "rail",
 }: StoreDealCarouselCardProps) {
+  const [productImageError, setProductImageError] = useState(false);
+  const [logoImageError, setLogoImageError] = useState(false);
+
   const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
+  const fallbackId = String(item.productId ?? item.storeId ?? item.productName ?? item.storeName ?? '');
+  const productFallback = getProductPlaceholder(fallbackId);
+  const finalProductImage = (imageUrl && !productImageError) ? { uri: imageUrl } : productFallback;
+
   const canAddToBasket =
     item.source === "deal" ||
     (item.source === "streak" && !String(item.productId).startsWith("streak:"));
@@ -153,8 +161,14 @@ export function StoreDealCarouselCard({
         accessibilityLabel={[item.storeName, headline(item), item.storeDistanceText].filter(Boolean).join(". ")}
       >
         <View style={styles.gridImageSection}>
-          {imageUrl ? (
-            <Image source={{ uri: imageUrl }} style={styles.gridHeroImg} />
+          {finalProductImage ? (
+            <Image
+              source={finalProductImage}
+              onError={() => {
+                if (imageUrl) setProductImageError(true);
+              }}
+              style={styles.gridHeroImg}
+            />
           ) : (
             <View style={styles.gridImageFallback}>
               <Sparkles size={32} color={DH.primary} strokeWidth={2} />
@@ -227,8 +241,12 @@ export function StoreDealCarouselCard({
             {item.storeName}
           </Text>
           <View style={styles.logoRing}>
-            {imageUrl ? (
-              <Image source={{ uri: imageUrl }} style={styles.logoImg} />
+            {imageUrl && !logoImageError ? (
+              <Image
+                source={{ uri: imageUrl }}
+                onError={() => setLogoImageError(true)}
+                style={styles.logoImg}
+              />
             ) : (
               <Text style={styles.logoLetter}>{item.storeName.charAt(0).toUpperCase()}</Text>
             )}
@@ -269,8 +287,14 @@ export function StoreDealCarouselCard({
 
       <View style={styles.right}>
         <View style={styles.imageShell}>
-          {imageUrl ? (
-            <Image source={{ uri: imageUrl }} style={styles.heroImg} />
+          {finalProductImage ? (
+            <Image
+              source={finalProductImage}
+              onError={() => {
+                if (imageUrl) setProductImageError(true);
+              }}
+              style={styles.heroImg}
+            />
           ) : (
             <View style={styles.imageFallback}>
               <Sparkles size={28} color="#fe5200" strokeWidth={2} />

@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState } from "react";
+import { getProductPlaceholder } from "../../utils/fallbackImages";
 import {
   Image,
   Platform,
@@ -86,7 +87,13 @@ export function DealCard({
   storeDealsMode = false,
   forYouCompact = false,
 }: DealCardProps) {
+  const [imageError, setImageError] = useState(false);
   const imageUrl = item.productImage ? resolveImageUrl(item.productImage) || item.productImage : undefined;
+  const fallbackId = String(item.productId ?? item.storeId ?? item.productName ?? item.storeName ?? '');
+  const imageSource = (imageUrl && !imageError) 
+    ? { uri: imageUrl } 
+    : getProductPlaceholder(fallbackId);
+
   const showPrice = item.source === "deal" && item.dealPrice != null;
   const streakStoreOnly = item.source === "streak" && String(item.productId).startsWith("streak:");
   const canAddToBasket = item.source === "deal" || (item.source === "streak" && !streakStoreOnly);
@@ -147,8 +154,14 @@ export function DealCard({
               storeDealsMode && styles.imageWrapStoreDeals,
             ]}
           >
-            {imageUrl ? (
-              <Image source={{ uri: imageUrl }} style={styles.image} />
+            {imageSource ? (
+              <Image
+                source={imageSource}
+                onError={() => {
+                  if (imageUrl) setImageError(true);
+                }}
+                style={styles.image}
+              />
             ) : (
               <View style={styles.imageFallback}>
                 <Sparkles size={18} color="#fe5200" strokeWidth={2.2} />
@@ -271,8 +284,14 @@ export function DealCard({
             storeDealsMode && styles.imageWrapStoreDeals,
           ]}
         >
-          {imageUrl ? (
-            <Image source={{ uri: imageUrl }} style={styles.image} />
+          {imageSource ? (
+            <Image
+              source={imageSource}
+              onError={() => {
+                if (imageUrl) setImageError(true);
+              }}
+              style={styles.image}
+            />
           ) : (
             <View style={styles.imageFallback}>
               <Sparkles size={20} color="#fe5200" strokeWidth={2.2} />

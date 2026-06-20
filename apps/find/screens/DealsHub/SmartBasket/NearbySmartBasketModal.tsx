@@ -19,6 +19,7 @@
  *   - Calls `onClose()` when the user dismisses the sheet.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { getStorePlaceholder, getProductPlaceholder } from '../../../utils/fallbackImages';
 import {
   ActivityIndicator,
   Image,
@@ -446,6 +447,66 @@ type StoreRowProps = {
   onOpenProduct?: (productId: string, storeId: string) => void;
 };
 
+function BasketItemRow({
+  item,
+  offer,
+  onOpenProduct,
+  styles,
+  u,
+}: {
+  item: any;
+  offer: any;
+  onOpenProduct?: (productId: string, storeId: string) => void;
+  styles: any;
+  u: (n: number) => number;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolved = item.productImage ? resolveImageUrl(item.productImage) : null;
+  const fallbackId = String(item.productId ?? item.productName ?? '');
+  const placeholder = getProductPlaceholder(fallbackId);
+
+  return (
+    <Pressable
+      onPress={() => onOpenProduct?.(item.productId, offer.storeId)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.productName} at ${formatMoney(item.bestPrice)}`}
+      style={[styles.itemRow, { marginBottom: u(10) }]}
+    >
+      <View style={styles.itemImgWrap}>
+        {resolved && !imgFailed ? (
+          <Image
+            source={{ uri: resolved }}
+            style={imageFill}
+            resizeMode="cover"
+            onError={() => setImgFailed(true)}
+            accessibilityLabel={item.productName}
+          />
+        ) : (
+          <Image
+            source={placeholder}
+            style={imageFill}
+            resizeMode="cover"
+          />
+        )}
+      </View>
+      <View style={styles.itemInfo}>
+        <Text style={styles.itemName} numberOfLines={1}>
+          {item.productName}
+        </Text>
+        <Text style={styles.itemMeta} numberOfLines={1}>
+          {offer.storeName}
+        </Text>
+      </View>
+      <View style={styles.priceColumn}>
+        <Text style={styles.price}>{formatMoney(item.bestPrice)}</Text>
+        {typeof item.savingsVsAverage === 'number' && item.savingsVsAverage > 0 ? (
+          <Text style={styles.savings}>−${item.savingsVsAverage.toFixed(2)}</Text>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
 function StoreRow({ u, styles, offer, onOpenStore, onOpenProduct }: StoreRowProps) {
   const [imgFailed, setImgFailed] = useState(false);
   const handleStorePress = useCallback(() => {
@@ -470,7 +531,11 @@ function StoreRow({ u, styles, offer, onOpenStore, onOpenProduct }: StoreRowProp
               accessibilityLabel={offer.storeName}
             />
           ) : (
-            <Package size={20} color="#fe5200" strokeWidth={1.8} />
+            <Image
+              source={getStorePlaceholder(offer.storeId ?? offer.storeName)}
+              style={imageFill}
+              resizeMode="cover"
+            />
           )}
         </View>
         <Text style={styles.storeName} numberOfLines={1}>
@@ -487,40 +552,14 @@ function StoreRow({ u, styles, offer, onOpenStore, onOpenProduct }: StoreRowProp
       <View style={styles.divider} />
 
       {offer.items.slice(0, 3).map((item) => (
-        <Pressable
+        <BasketItemRow
           key={item.productId}
-          onPress={() => onOpenProduct?.(item.productId, offer.storeId)}
-          accessibilityRole="button"
-          accessibilityLabel={`${item.productName} at ${formatMoney(item.bestPrice)}`}
-          style={[styles.itemRow, { marginBottom: u(10) }]}
-        >
-          <View style={styles.itemImgWrap}>
-            {item.productImage ? (
-              <Image
-                source={{ uri: resolveImageUrl(item.productImage) }}
-                style={imageFill}
-                resizeMode="cover"
-                accessibilityLabel={item.productName}
-              />
-            ) : (
-              <Package size={20} color="#fe5200" strokeWidth={1.6} />
-            )}
-          </View>
-          <View style={styles.itemInfo}>
-            <Text style={styles.itemName} numberOfLines={1}>
-              {item.productName}
-            </Text>
-            <Text style={styles.itemMeta} numberOfLines={1}>
-              {offer.storeName}
-            </Text>
-          </View>
-          <View style={styles.priceColumn}>
-            <Text style={styles.price}>{formatMoney(item.bestPrice)}</Text>
-            {typeof item.savingsVsAverage === 'number' && item.savingsVsAverage > 0 ? (
-              <Text style={styles.savings}>−${item.savingsVsAverage.toFixed(2)}</Text>
-            ) : null}
-          </View>
-        </Pressable>
+          item={item}
+          offer={offer}
+          onOpenProduct={onOpenProduct}
+          styles={styles}
+          u={u}
+        />
       ))}
 
       {offer.items.length > 3 ? (

@@ -1,4 +1,5 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
+import { getStorePlaceholder } from "../../utils/fallbackImages";
 import {
   Image,
   Platform,
@@ -19,11 +20,17 @@ type CoffeeStreakCarouselCardProps = {
 };
 
 export function CoffeeStreakCarouselCard({ item, cardWidth, onPress }: CoffeeStreakCarouselCardProps) {
+  const [imageError, setImageError] = useState(false);
   const bannerRaw = item.storeImage || item.productImage;
   const bannerUri = useMemo(
     () => (bannerRaw ? resolveImageUrl(bannerRaw) || bannerRaw : undefined),
     [bannerRaw]
   );
+  const fallbackId = String(item.storeId ?? item.productId ?? item.storeName ?? item.productName ?? '');
+  const imageSource = (bannerUri && !imageError) 
+    ? { uri: bannerUri } 
+    : getStorePlaceholder(fallbackId);
+
   const distance = (item.storeDistanceText || "").trim();
   const distanceLabel = distance && distance.toUpperCase() !== "N/A" ? distance : "Nearby";
 
@@ -36,8 +43,17 @@ export function CoffeeStreakCarouselCard({ item, cardWidth, onPress }: CoffeeStr
       accessibilityLabel={`${item.storeName}, ${distanceLabel}`}
     >
       <View style={styles.hero}>
-        {bannerUri ? (
-          <Image source={{ uri: bannerUri }} style={styles.heroImage} resizeMode="cover" />
+        {imageSource ? (
+          <Image
+            source={imageSource}
+            onError={() => {
+              if (bannerUri) {
+                setImageError(true);
+              }
+            }}
+            style={styles.heroImage}
+            resizeMode="cover"
+          />
         ) : (
           <View style={styles.heroFallback} />
         )}

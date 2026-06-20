@@ -257,6 +257,22 @@ export function SearchScreenSkeleton() {
   );
 }
 
+export function SearchContentSkeleton({ u }: { u: ScaleFn }) {
+  return (
+    <View style={{ marginTop: u(12) }}>
+      <FyngoShimmerBone width={u(180)} height={u(16)} borderRadius={u(4)} style={{ marginBottom: u(16) }} />
+      <StoreCardSkeleton u={u} />
+      <StoreCardSkeleton u={u} />
+
+      <FyngoShimmerBone width={u(200)} height={u(16)} borderRadius={u(4)} style={{ marginTop: u(20), marginBottom: u(16) }} />
+      <TrendingProductSkeleton u={u} />
+      <TrendingProductSkeleton u={u} />
+      <TrendingProductSkeleton u={u} />
+    </View>
+  );
+}
+
+
 function ShopProductCardSkeleton({ u }: { u: ScaleFn }) {
   const layout = SHOP_PRODUCT_CARD_LAYOUT;
   return (

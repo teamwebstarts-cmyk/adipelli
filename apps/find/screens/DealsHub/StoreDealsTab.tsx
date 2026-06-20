@@ -49,6 +49,7 @@ import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
 import { CoffeeStreakBannerCarousel } from "./CoffeeStreakBannerCarousel";
 import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
+import { filterOrphanDeals } from "../../utils/dealSanity";
 
 type StoreDealsTabProps = {
   lat?: number;
@@ -198,9 +199,9 @@ export function StoreDealsTab({
             }),
           { staleTime: queryTTL.long },
         );
-        const nextDeals = response.deals || [];
-        const nextCoupons = response.coupons || [];
-        const nextFallbackCoupons = response.fallbackCoupons || [];
+        const nextDeals = filterOrphanDeals(response.deals || []);
+        const nextCoupons = filterOrphanDeals(response.coupons || []);
+        const nextFallbackCoupons = filterOrphanDeals(response.fallbackCoupons || []);
         const nextCategories = response.categories || [];
 
         setDeals(nextDeals);

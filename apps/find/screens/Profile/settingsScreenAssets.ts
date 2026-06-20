@@ -125,6 +125,7 @@ export const SETTINGS_MENU_ICON_SIZES = {
   delete: { width: 51, height: 51 },
   logout: { width: 51, height: 51 },
   coffeeStreak: { width: 38, height: 58 },
+  interestSelection: { width: 36, height: 36 },
 } as const;
 
 export const SETTINGS_USER = {
@@ -143,6 +144,7 @@ export type SettingsMenuItem = {
 
 export const SETTINGS_GENERAL_ITEMS: readonly SettingsMenuItem[] = [
   { id: 'coffeeStreak', title: 'Coffee Streak', subtitle: 'Track your streak programs', stackRoute: 'CoffeeStreak' },
+  { id: 'interestSelection', title: 'Interest Selection', subtitle: 'Tap to view interest selection', stackRoute: 'InterestSelection' },
   { id: 'terms', title: 'Terms and Conditions', subtitle: 'Tap for details', stackRoute: 'TermsAndConditions' },
   { id: 'privacy', title: 'Privacy Policy', subtitle: 'Tap for details', stackRoute: 'PrivacyPolicy' },
   { id: 'helpCenter', title: 'Help Center', subtitle: 'Tap for details', stackRoute: 'HelpCenter' },

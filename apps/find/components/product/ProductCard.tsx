@@ -153,7 +153,17 @@ export function ProductCard({
           ) : null}
         </View>
 
-        <View style={[styles.pointsRow, { marginTop: u(L.badgeOffset, sx) }]}>
+        {/*
+          Bottom-anchor spacer: pushes the points row + title to the bottom of
+          the card so that short (1-line) product names don't leave a visible
+          empty band beneath them. The card has a fixed height and uses
+          absolute positioning; without this spacer, when the title wraps to
+          2 lines the points row sits higher than when it wraps to 1 line,
+          producing inconsistent card heights between siblings in the same row.
+        */}
+        <View style={styles.bottomSpacer} />
+
+        <View style={styles.pointsRow}>
           <View style={styles.pointsLeft}>
             <CoinIcon width={u(L.coinSize, sx)} height={u(L.coinSize, sx)} />
             <Text
@@ -196,7 +206,8 @@ export function ProductCard({
                 marginTop: u(4, sx),
               },
             ]}
-            numberOfLines={2}
+            numberOfLines={1}
+            ellipsizeMode="clip"
           >
             {title}
           </Text>
@@ -241,6 +252,9 @@ const styles = StyleSheet.create({
   imageWrap: {
     position: 'relative',
   },
+  bottomSpacer: {
+    flex: 1,
+  },
   badge: {
     position: 'absolute',
     backgroundColor: PRODUCT_CARD_LAYOUT.badgeBg,
@@ -272,5 +286,6 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.medium,
     color: PRODUCT_CARD_LAYOUT.titleColor,
     textTransform: 'capitalize',
+    overflow: 'hidden',
   },
 });

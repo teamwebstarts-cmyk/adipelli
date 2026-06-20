@@ -124,6 +124,7 @@ export default function CreateNewPassword() {
             authStyles.label,
             {
               fontSize: u(16),
+              lineHeight: u(22),
               marginBottom: u(SIGN_UP_LAYOUT.labelGap),
             },
           ]}
@@ -162,6 +163,7 @@ export default function CreateNewPassword() {
             authStyles.label,
             {
               fontSize: u(16),
+              lineHeight: u(22),
               marginTop: u(SIGN_UP_LAYOUT.fieldGap),
               marginBottom: u(SIGN_UP_LAYOUT.labelGap),
             },

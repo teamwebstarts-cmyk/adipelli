@@ -372,7 +372,11 @@ const SignUp = () => {
           <Text
             style={[
               authStyles.label,
-              { fontSize: u(16), marginBottom: u(otpLayout.labelToBoxesGap) },
+              {
+                fontSize: u(16),
+                lineHeight: u(22),
+                marginBottom: u(otpLayout.labelToBoxesGap),
+              },
             ]}
           >
             OTP
@@ -450,7 +454,11 @@ const SignUp = () => {
         <Text
           style={[
             authStyles.label,
-            { fontSize: u(16), marginBottom: u(SIGN_UP_LAYOUT.labelGap) },
+            {
+              fontSize: u(16),
+              lineHeight: u(22),
+              marginBottom: u(SIGN_UP_LAYOUT.labelGap),
+            },
           ]}
         >
           First Name
@@ -479,6 +487,7 @@ const SignUp = () => {
             authStyles.label,
             {
               fontSize: u(16),
+              lineHeight: u(22),
               marginTop: u(SIGN_UP_LAYOUT.fieldGap),
               marginBottom: u(SIGN_UP_LAYOUT.labelGap),
             },
@@ -510,6 +519,7 @@ const SignUp = () => {
             authStyles.label,
             {
               fontSize: u(16),
+              lineHeight: u(22),
               marginTop: u(SIGN_UP_LAYOUT.fieldGap),
               marginBottom: u(SIGN_UP_LAYOUT.labelGap),
             },
@@ -542,6 +552,7 @@ const SignUp = () => {
             authStyles.label,
             {
               fontSize: u(16),
+              lineHeight: u(22),
               marginTop: u(SIGN_UP_LAYOUT.fieldGap),
               marginBottom: u(SIGN_UP_LAYOUT.labelGap),
             },
@@ -581,12 +592,14 @@ const SignUp = () => {
             authStyles.label,
             {
               fontSize: u(16),
+              lineHeight: u(22),
               marginTop: u(SIGN_UP_LAYOUT.fieldGap),
               marginBottom: u(SIGN_UP_LAYOUT.labelGap),
+              paddingRight: u(12),
             },
           ]}
         >
-          Referral Code (Optional)
+          Referral Code (Optional) 
         </Text>
         <AuthFieldRow sx={sx} iconElement={<FieldIcon Icon={SIGN_UP_ASSETS.iconName} u={u} width={22} height={25} />}>
           <TextInput

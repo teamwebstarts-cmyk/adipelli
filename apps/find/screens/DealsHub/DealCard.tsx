@@ -307,8 +307,13 @@ export function DealCard({
               forYouCompact && styles.productNameForYou,
             ]}
             numberOfLines={2}
+            // Always render the title text element so card height is constant
+            // across siblings. When the API sends `productName: null` (or
+            // the row is mid-hydration and only carries `productId`), we
+            // still want the `Text` node to take its 2-line reserved height
+            // so the card below doesn't shift up.
           >
-            {item.productName}
+            {item.productName || ' '}
           </Text>
           {!storeDealsMode ? (
             <Text style={[styles.metaText, compact && styles.metaTextCompact]} numberOfLines={1}>

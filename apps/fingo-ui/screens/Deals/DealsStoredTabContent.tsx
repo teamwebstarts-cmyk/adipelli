@@ -170,6 +170,7 @@ export function DealsStoredTabContent({ sx, u, padX, searchQuery, deals, setDeal
       >
         {['All', 'Limited Deal', 'Cigar', 'Bakery'].map((category) => {
           const isSelected = activeCategory === category;
+          const firstWord = category.trim().split(/\s+/)[0] || '';
           return (
             <Pressable
               key={category}
@@ -189,8 +190,10 @@ export function DealsStoredTabContent({ sx, u, padX, searchQuery, deals, setDeal
                   fontSize: u(14),
                   color: isSelected ? '#ffffff' : '#888888',
                 }}
+                numberOfLines={1}
+                ellipsizeMode="clip"
               >
-                {category}
+                {firstWord}
               </Text>
             </Pressable>
           );

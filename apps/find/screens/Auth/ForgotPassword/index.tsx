@@ -120,7 +120,11 @@ const ForgotScreen = () => {
         <Text
           style={[
             authStyles.label,
-            { fontSize: u(16), marginBottom: u(FORGOT_PASSWORD_LAYOUT.labelGap) },
+            {
+              fontSize: u(16),
+              lineHeight: u(22),
+              marginBottom: u(FORGOT_PASSWORD_LAYOUT.labelGap),
+            },
           ]}
         >
           Email Address

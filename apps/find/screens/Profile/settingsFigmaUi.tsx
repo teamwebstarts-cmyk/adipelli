@@ -30,6 +30,7 @@ const MENU_ICON_MAP = {
   delete: SETTINGS_ICONS.deleteAccount,
   logout: SETTINGS_ICONS.logOut,
   coffeeStreak: SETTINGS_ICONS.coffeeStreakFlame,
+  interestSelection: SETTINGS_ICONS.favorites,
 } as const satisfies Record<string, React.ComponentType<{ width?: number; height?: number }>>;
 
 
@@ -123,9 +124,10 @@ export function SettingsProfileCard({
           styles.cardSurface,
           {
             width: '100%',
-            height: u(L.profileCardHeight),
             borderRadius: u(L.profileCardRadius),
             borderColor: L.cardBorderColor,
+            paddingVertical: u(14),
+            minHeight: u(L.profileCardHeight),
           },
         ]}
       >
@@ -160,10 +162,11 @@ export function SettingsProfileCard({
                 fontFamily: FIGMA_FONT.semibold,
                 fontSize: u(L.nameSize),
                 color: L.nameColor,
+                flexShrink: 1,
               }}
               numberOfLines={1}
             >
-              {name}
+              {name && name.length > 12 ? name.substring(0, 12) : name}
             </Text>
             {showVerified ? (
               <Verified
@@ -316,15 +319,15 @@ export function SettingsMenuRow({
           },
         ]}
       >
-        {item.id === 'coffeeStreak' ? (
+        {item.id === 'coffeeStreak' || item.id === 'interestSelection' ? (
           <View
             style={{
               width: u(L.menuIconSlotSize),
               height: u(L.menuIconSlotSize),
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: L.coffeeStreakTileBg,
-              borderRadius: u(L.coffeeStreakTileRadius),
+              backgroundColor: item.id === 'coffeeStreak' ? L.coffeeStreakTileBg : L.iconTileBg,
+              borderRadius: u(item.id === 'coffeeStreak' ? L.coffeeStreakTileRadius : L.iconTileRadius),
             }}
           >
             <Icon width={u(iconSize.width)} height={u(iconSize.height)} />

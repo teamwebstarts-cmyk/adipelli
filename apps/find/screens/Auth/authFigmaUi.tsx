@@ -199,20 +199,6 @@ export function PrimaryCta({
   return (
     <View style={{ width: '100%', marginTop: u(marginTop, sx) }}>
       <View style={{ width: '100%', height: u(60, sx) }}>
-        {showGlow ? (
-          <View
-            style={{
-              position: 'absolute',
-              bottom: u(-15, sx),
-              alignSelf: 'center',
-              width: '100%',
-              height: u(45, sx),
-              zIndex: -1,
-            }}
-          >
-            <ButtonShadowSvg width="100%" height="100%" />
-          </View>
-        ) : null}
         <Pressable
           onPress={onPress}
           disabled={loading}
@@ -224,6 +210,7 @@ export function PrimaryCta({
               opacity: loading ? 0.65 : 1,
               paddingHorizontal: u(16, sx),
             },
+            showGlow ? FIGMA_SHADOWS.primaryButtonGlow : null,
           ]}
         >
           {loading ? (

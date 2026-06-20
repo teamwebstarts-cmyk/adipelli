@@ -69,7 +69,7 @@ export const FIGMA_LAYOUT = {
  * Baseline: Forgot Password Figma 504:1472 (card top → title → subtitle → form).
  */
 export const AUTH_CONTENT_LAYOUT = {
-  titleTopFromCard: 50.51,
+  titleTopFromCard: 24,
   titleToSubtitleGap: 8,
   subtitleMarginBottom: 26.644609375,
   titleWidth: 324.2,

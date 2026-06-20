@@ -514,6 +514,7 @@ export function StoreDealsTab({
         >
           {categoryOptions.map((category) => {
             const active = category === selectedCategory;
+            const firstWord = category.trim().split(/\s+/)[0] || '';
             return (
               <TouchableOpacity
                 key={category}
@@ -523,8 +524,12 @@ export function StoreDealsTab({
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
               >
-                <Text style={[styles.filterPillText, active && styles.filterPillTextActive]}>
-                  {category}
+                <Text
+                  style={[styles.filterPillText, active && styles.filterPillTextActive]}
+                  numberOfLines={1}
+                  ellipsizeMode="clip"
+                >
+                  {firstWord}
                 </Text>
               </TouchableOpacity>
             );

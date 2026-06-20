@@ -72,7 +72,7 @@ export const FIGMA_TYPOGRAPHY = {
   label: {
     fontFamily: FIGMA_FONT.regular,
     fontSize: 16,
-    lineHeight: 16,
+    lineHeight: 22,
     letterSpacing: 0.16,
     color: '#282727',
   },

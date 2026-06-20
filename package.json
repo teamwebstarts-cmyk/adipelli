@@ -32,5 +32,16 @@
     "ts-node": "^10.9.1",
     "turbo": "^2.6.0",
     "typescript": "^5.3.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "aws-sdk",
+      "dtrace-provider",
+      "@swc/core",
+      "sharp",
+      "core-js",
+      "unrs-resolver"
+    ]
   }
 }

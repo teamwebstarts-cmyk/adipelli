@@ -56,6 +56,8 @@ export type FlashSaleBanner = {
   title?: string;
   /** Optional caption shown on the banner (e.g. "Special deal from 7-Eleven"). */
   subtitle?: string;
+  /** Optional store coordinates for distance filtering. */
+  storeCoords?: { latitude: number; longitude: number };
 };
 
 export type StoreInventoryItem = {
@@ -401,7 +403,28 @@ export function mapAdCampaignsToFlashSaleBanners(campaigns: unknown): FlashSaleB
       : [];
     const fallbackImage = cfg?.backgroundImage;
     const images = creatives.length > 0 ? creatives : fallbackImage ? [fallbackImage] : [];
-    const storeId = row.storeId != null ? String(row.storeId) : undefined;
+    
+    let storeId: string | undefined;
+    let storeCoords: { latitude: number; longitude: number } | undefined;
+
+    if (row.storeId != null) {
+      if (typeof row.storeId === 'object') {
+        const storeObj = row.storeId as Record<string, unknown>;
+        storeId = storeObj._id != null ? String(storeObj._id) : undefined;
+        
+        const location = storeObj.location as { geo?: { coordinates?: number[] } } | undefined;
+        const coords = location?.geo?.coordinates;
+        if (Array.isArray(coords) && coords.length === 2) {
+          storeCoords = {
+            longitude: Number(coords[0]),
+            latitude: Number(coords[1]),
+          };
+        }
+      } else {
+        storeId = String(row.storeId);
+      }
+    }
+
     const title = cfg?.title || (typeof row.name === 'string' ? row.name : undefined);
     const subtitle = cfg?.description;
 
@@ -418,6 +441,7 @@ export function mapAdCampaignsToFlashSaleBanners(campaigns: unknown): FlashSaleB
         storeId,
         title,
         subtitle,
+        storeCoords,
       });
     });
   }

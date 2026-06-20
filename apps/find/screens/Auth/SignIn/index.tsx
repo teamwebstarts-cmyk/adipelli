@@ -304,7 +304,11 @@ const SignIn = () => {
         <Text
           style={[
             authStyles.label,
-            { fontSize: u(16), marginBottom: u(L.labelToFieldGap) },
+            {
+              fontSize: u(16),
+              lineHeight: u(22),
+              marginBottom: u(L.labelToFieldGap),
+            },
           ]}
         >
           Email Address
@@ -338,6 +342,7 @@ const SignIn = () => {
             authStyles.label,
             {
               fontSize: u(16),
+              lineHeight: u(22),
               marginTop: u(L.emailFieldToPasswordLabelGap),
               marginBottom: u(L.labelToFieldGap),
             },

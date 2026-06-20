@@ -865,6 +865,7 @@ export function SmartBasketSheet({
                   >
                     {categoryOptions.map((category) => {
                       const active = category === selectedCategory;
+                      const firstWord = category.trim().split(/\s+/)[0] || '';
                       return (
                         <TouchableOpacity
                           key={category}
@@ -872,7 +873,13 @@ export function SmartBasketSheet({
                           onPress={() => setSelectedCategory(category)}
                           activeOpacity={0.85}
                         >
-                          <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>{category}</Text>
+                          <Text
+                            style={[styles.filterChipText, active && styles.filterChipTextActive]}
+                            numberOfLines={1}
+                            ellipsizeMode="clip"
+                          >
+                            {firstWord}
+                          </Text>
                         </TouchableOpacity>
                       );
                     })}

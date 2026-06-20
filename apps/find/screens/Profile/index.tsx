@@ -211,14 +211,6 @@ const ProfileScreen = () => {
       } catch (e) {
         console.warn("Splash trigger on logout failed", e);
       }
-      // Reset navigation to Login to prevent going back. We give the
-      // splash ~1.2s to play before the navigator swap.
-      setTimeout(() => {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'sign-in' }],
-        });
-      }, 1200);
     } catch (e) {
       console.warn("Logout failed", e);
     }

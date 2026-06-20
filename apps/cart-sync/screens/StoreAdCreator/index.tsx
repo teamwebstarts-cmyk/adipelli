@@ -461,7 +461,10 @@ export default function StoreAdCreatorScreen() {
     try {
       const payload = {
         name: finalTitle,
-        status: "pending_approval" as const,
+        // Verified store owners create campaigns that go live immediately.
+        // The store.verified gate (isApprovalPending) already ensures only
+        // legitimate stores can publish. Admin can always delete/reject later.
+        status: "running" as const,
         storeId: store._id,
         target: regions.length ? { audience: ["customers"], regions } : { audience: ["customers"] },
         creatives: [imageUrl],

@@ -15,6 +15,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+
 import { ProductCardCarousel } from '@/components/product';
 import { FyngoSearchBar } from '@/components/search';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
@@ -314,6 +315,18 @@ export default function CustomerHomeScreen() {
     }, 4500);
     return () => clearInterval(interval);
   }, [banners.length, contentWidth]);
+
+  // Preload banner images as soon as the banners array is known so the first
+  // paint shows the image rather than a blank slot. We only preload remote
+  // URIs — local assets (the fallback banner) are already in the bundle.
+  React.useEffect(() => {
+    for (const banner of banners) {
+      const uri = (banner.source as any)?.uri;
+      if (typeof uri === 'string' && uri) {
+        Image.prefetch(uri).catch(() => {});
+      }
+    }
+  }, [banners]);
 
   const handleBannerScroll = useCallback((event: any) => {
     const slideSize = event.nativeEvent.layoutMeasurement.width;

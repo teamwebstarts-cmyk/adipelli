@@ -90,7 +90,15 @@ export function useSearchScreenData(initialQuery = '') {
     const current = locationService.getCurrentLocation();
     if (current) {
       setLocation({ lat: current.lat, lng: current.lng });
+      return;
     }
+    // Fire-and-forget: warm the in-memory location cache from AsyncStorage
+    // so `loadPopular` can run on the very next render tick instead of
+    // waiting for the subscribe callback. This is a pure read — no network,
+    // no permission prompt — so it cannot change global state.
+    void locationService.getCachedCurrentLocation().then((cached) => {
+      if (cached) setLocation({ lat: cached.lat, lng: cached.lng });
+    });
   }, []);
 
   useEffect(() => {

@@ -190,11 +190,17 @@ export function DealsBannerCarousel({
       showsHorizontalScrollIndicator={false}
       decelerationRate="fast"
       snapToInterval={snapInterval}
+      // Pin the rail to the design height so the slot never collapses when
+      // banners are still loading or empty. Without this, an empty array
+      // would render zero-height blank space at this position.
+      style={{
+        height: u(L.bannerHeight) + u(L.sectionMarginBottom) + u(4),
+        marginBottom: u(L.sectionMarginBottom),
+      }}
       contentContainerStyle={{
         paddingHorizontal: u(padX),
         paddingBottom: u(4),
       }}
-      style={{ marginBottom: u(L.sectionMarginBottom) }}
     >
       {bannerSlides}
     </ScrollView>

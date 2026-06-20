@@ -142,6 +142,7 @@ export default function VerifyOtp() {
             authStyles.label,
             {
               fontSize: u(16),
+              lineHeight: u(22),
               marginBottom: u(L.labelToBoxesGap),
             },
           ]}

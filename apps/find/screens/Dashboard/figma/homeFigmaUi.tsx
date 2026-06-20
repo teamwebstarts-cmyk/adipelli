@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Image,
   ImageSourcePropType,
+  NativeSyntheticEvent,
   Platform,
   Pressable,
   StyleSheet,
   Text,
+  TextLayoutEventData,
   View,
   type StyleProp,
   type ViewStyle,
@@ -111,6 +113,8 @@ export function HomeCategoryChip({
   onPress?: () => void;
 }) {
   const Wrapper = onPress ? Pressable : View;
+  const firstWord = label.trim().split(/\s+/)[0] || '';
+
   return (
     <Wrapper
       accessibilityRole={onPress ? 'button' : undefined}
@@ -126,6 +130,7 @@ export function HomeCategoryChip({
           borderWidth: selected ? 2 : 1,
           marginRight: u(8, sx),
           paddingHorizontal: u(4, sx),
+          justifyContent: 'flex-start',
         },
       ]}
     >
@@ -150,6 +155,7 @@ export function HomeCategoryChip({
           justifyContent: 'center',
           alignItems: 'center',
           overflow: 'visible',
+          width: '100%',
         }}
       >
         <Text
@@ -160,18 +166,20 @@ export function HomeCategoryChip({
               lineHeight: u(14, sx),
               letterSpacing: 0,
               textAlign: 'center',
-              flexShrink: 0,
+              width: '100%',
               ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
             },
           ]}
           numberOfLines={1}
+          ellipsizeMode="clip"
         >
-          {label}
+          {firstWord}
         </Text>
       </View>
     </Wrapper>
   );
 }
+
 
 export function HomeFilterChip({
   sx,
@@ -184,6 +192,7 @@ export function HomeFilterChip({
   selected: boolean;
   onPress: () => void;
 }) {
+  const firstWord = label.trim().split(/\s+/)[0] || '';
   return (
     <Pressable
       onPress={onPress}
@@ -207,8 +216,10 @@ export function HomeFilterChip({
           selected && styles.filterChipTextActive,
           { fontSize: u(14, sx), lineHeight: u(33, sx) },
         ]}
+        numberOfLines={1}
+        ellipsizeMode="clip"
       >
-        {label}
+        {firstWord}
       </Text>
     </Pressable>
   );

@@ -130,23 +130,29 @@ function unique<T>(values: T[]) {
 function getDevApiBaseUrlCandidates() {
   const devUrls: string[] = [];
 
+  // 1. Expo-detected dev host (e.g. when running `expo start --tunnel` or
+  //    scanning the QR with Expo Go on a phone). Works for any developer
+  //    with no per-machine config.
   const expoHost = getExpoHost();
   if (expoHost) {
     devUrls.push(`http://${expoHost}:${LOCAL_API_PORT}/api/v1/`);
   }
 
+  // 2. Same-machine fallbacks. These cover all platforms with no edits:
+  //    - web:            browser on this PC hits localhost
+  //    - iOS simulator:  shares host network with the Mac, so localhost works
+  //    - Android emulator (AVD): 10.0.2.2 is the special host alias
+  //    - physical Android/iOS device on the same Wi-Fi: dev must run
+  //      `pnpm start:backend` (which already binds 0.0.0.0) and either
+  //      scan the QR (handled by getExpoHost above) or set
+  //      EXPO_PUBLIC_API_BASE_URL to their LAN IP in apps/find/.env.local.
   if (Platform.OS === "android") {
-    devUrls.push(`http://192.168.1.7:8000/api/v1/`);
+    devUrls.push(`http://10.0.2.2:${LOCAL_API_PORT}/api/v1/`);
   }
-  if (Platform.OS === "ios") {
-    devUrls.push(`http://192.168.1.7:8000/api/v1/`);
-  }
-  if (Platform.OS === "web") {
-    devUrls.push(`http://192.168.1.7:8000/api/v1/`);
-  }
+  devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
 
   if (devUrls.length === 0) {
-    devUrls.push(`http://192.168.1.7:8000/api/v1/`);
+    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
   }
 
   return unique(devUrls.map(normalizeApiBaseUrl));

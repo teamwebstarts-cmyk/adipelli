@@ -103,15 +103,6 @@ export function filterBannersByNearbyRadius(
     }
     return banners;
   }
-  if (!storeCoordsById || storeCoordsById.size === 0) {
-    if (__DEV__) {
-      console.log(
-        `[storeSpecialBanners] filterBannersByNearbyRadius: no storeCoordsById (feed.stores empty?) — keeping all ${banners.length} banners`,
-      );
-    }
-    return banners;
-  }
-
   let kept = 0;
   let dropped = 0;
   let missingCoord = 0;
@@ -120,7 +111,14 @@ export function filterBannersByNearbyRadius(
       kept++;
       return true; // global, no storeId to check
     }
-    const storeCoord = storeCoordsById.get(banner.storeId);
+    let storeCoord = storeCoordsById?.get(banner.storeId);
+    if (!storeCoord && banner.storeCoords) {
+      storeCoord = {
+        lat: banner.storeCoords.latitude,
+        lng: banner.storeCoords.longitude,
+      };
+    }
+    
     if (!storeCoord) {
       missingCoord++;
       kept++; // we don't have coords, keep rather than drop
@@ -139,7 +137,7 @@ export function filterBannersByNearbyRadius(
     console.log(
       `[storeSpecialBanners] filterBannersByNearbyRadius: ` +
       `user=(${userCoords.lat.toFixed(4)},${userCoords.lng.toFixed(4)}) ` +
-      `storesInMap=${storeCoordsById.size} ` +
+      `storesInMap=${storeCoordsById?.size ?? 0} ` +
       `radiusKm=${(radiusMeters / 1000).toFixed(0)} ` +
       `kept=${kept} dropped(distance)=${dropped} kept(missingCoord)=${missingCoord}`,
     );

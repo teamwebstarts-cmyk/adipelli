@@ -109,7 +109,18 @@ export function ViewOnMapActionButtons({
 export function ViewOnMapCenterGlow({ u }: ScaleProps) {
   const CenterGlow = VIEW_ON_MAP_ICONS.centerGlow;
   const size = u(VIEW_ON_MAP_LAYOUT.centerGlowSize);
-  return <CenterGlow width={size} height={size} />;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <CenterGlow width={size} height={size} />
+    </View>
+  );
 }
 
 export function ViewOnMapStoreMarker({

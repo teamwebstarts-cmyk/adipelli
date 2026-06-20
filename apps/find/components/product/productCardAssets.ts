@@ -8,31 +8,31 @@ import type { ImageSourcePropType } from 'react-native';
 export const PRODUCT_CARD_LAYOUT = {
   carouselWidth: 180,
   gridWidth: 185,
-  // The previous fixed height (190) left a wide empty band under the
-  // product name on every card. The card uses `position: 'absolute'`
-  // with the inner content stacked from the top, so any unused height
-  // becomes a bottom gap. We've tightened the heights so the bottom
-  // padding now matches the top padding (10px) — the spec is "the gap
-  // below the name should match the gap above the image".
+  // The card has a fixed height. Inside, the inner content stacks from the
+  // top (image, points row, title) with a `flex: 1` spacer in between. We
+  // size the card to the natural content height so the gap below the title
+  // matches the top padding (10px) and the design is consistent across
+  // 1-line and 2-line titles.
   //
   //   10 (top pad)
   // + imageHeight (96 carousel / 100 grid)
   // + 6  (marginTop on the points row, when shown)
   // + ~15 (coin row, when shown)
   // + 4  (marginTop on the title)
-  // + 36 (title lineHeight x 2 lines, ellipsizeMode=tail for safety)
+  // + 18 (title lineHeight x 1 line; the title is forced to a single line
+  //       and clipped at the card edge — no ellipsis — so product names that
+  //       are too long are simply cut off rather than wrapping to 2 lines
+  //       and shifting the card height between siblings)
   // + 10 (bottom pad)
   // ─────
-  // = 186 (grid w/ coin) / 182 (carousel w/ coin)
+  // = 168 (grid w/ coin) / 164 (carousel w/ coin)
   //
-  // We size the card exactly to the content so the bottom gap matches
-  // the top padding (10px). The coin row is always mounted for promo
-  // cards (see `mapPromoDealToProductCard` — it now always produces a
-  // positive `points` value for promos), so layout shifts are not a
-  // concern in the Top Deals carousel. The title is allowed to wrap to
-  // 2 lines so product names are shown in full without a trailing `…`.
-  height: 186,
-  carouselHeight: 182,
+  // The coin row is always mounted for promo cards (see
+  // `mapPromoDealToProductCard` — it always produces a positive `points`
+  // value for promos), so layout shifts are not a concern in the Top Deals
+  // carousel.
+  height: 168,
+  carouselHeight: 164,
   radius: 15,
   padding: 10,
   background: '#fefefe',

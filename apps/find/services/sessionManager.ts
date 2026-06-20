@@ -306,6 +306,7 @@ class Session {
                 await AsyncStorage.removeItem(AUTHINFO_KEY);
                 // Clear cache when session ends
                 this.clearSessionCache();
+                this.triggerInvalidation();
                 logger.info('[Session] Session removed from storage');
             }
             return authInfo?.user?.orgId?.loginURL ?? '#/home/login';

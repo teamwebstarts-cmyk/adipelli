@@ -99,6 +99,7 @@ export function HomeCategoryChip({
   borderColor: string;
   gradient: readonly [string, string];
 }) {
+  const firstWord = label.trim().split(/\s+/)[0] || '';
   return (
     <View
       style={[
@@ -126,7 +127,13 @@ export function HomeCategoryChip({
         resizeMode="contain"
         accessibilityLabel={label}
       />
-      <Text style={[styles.categoryLabel, { fontSize: u(14, sx), marginTop: u(8, sx) }]}>{label}</Text>
+      <Text
+        style={[styles.categoryLabel, { fontSize: u(14, sx), marginTop: u(8, sx) }]}
+        numberOfLines={1}
+        ellipsizeMode="clip"
+      >
+        {firstWord}
+      </Text>
     </View>
   );
 }
@@ -142,6 +149,7 @@ export function HomeFilterChip({
   selected: boolean;
   onPress: () => void;
 }) {
+  const firstWord = label.trim().split(/\s+/)[0] || '';
   return (
     <Pressable
       onPress={onPress}
@@ -165,8 +173,10 @@ export function HomeFilterChip({
           selected && styles.filterChipTextActive,
           { fontSize: u(14, sx), lineHeight: u(33, sx) },
         ]}
+        numberOfLines={1}
+        ellipsizeMode="clip"
       >
-        {label}
+        {firstWord}
       </Text>
     </Pressable>
   );

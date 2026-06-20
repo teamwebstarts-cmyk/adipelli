@@ -21,6 +21,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ICategory } from "@adipeli/shared-types/src/category";
 import { FIGMA_COLORS, FIGMA_SHADOWS, FIGMA_RADII, FIGMA_LAYOUT } from '../../theme/figmaTheme';
 import { FIGMA_FONT } from '../../theme/fonts';
+import { useFigmaScale } from '../../hooks/useFigmaScale';
+import { AUTH_ASSETS } from '../Auth/authAssets';
+import { PRODUCT_CARD_LAYOUT, PRODUCT_CARD_SHADOW } from '../../components/product/productCardAssets';
+import BackArrowIcon from '../../assets/icons/auth/sign-in/icon-back-arrow.svg';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -161,6 +165,7 @@ const SelectionPill: React.FC<{ count: number }> = ({ count }) => {
 
 // Main Component
 export default function InterestSelectionScreen() {
+    const { u, sx } = useFigmaScale();
     const navigation = useNavigation<any>();
     const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
     const [categories, setCategories] = useState<CategoryWithImage[]>([]);
@@ -171,7 +176,14 @@ export default function InterestSelectionScreen() {
 
     useEffect(() => {
         let mounted = true;
-        session.getUser().then((u) => { if (mounted) setUser(u); });
+        session.getUser().then((u) => {
+            if (mounted) {
+                setUser(u);
+                if (u?.interests && Array.isArray(u.interests)) {
+                    setSelectedInterests(u.interests);
+                }
+            }
+        });
         return () => { mounted = false; };
     }, []);
 
@@ -222,6 +234,7 @@ export default function InterestSelectionScreen() {
                 onboardingCompleted: true,
             });
 
+            await session.refreshUser();
             await session.hasActiveSession(true);
             // New users land directly on AppTabs. We removed the
             // custom "Let Fyngo access your device" pre-prompt screen
@@ -252,7 +265,7 @@ export default function InterestSelectionScreen() {
 
     return (
         <View style={styles.container}>
-            <StatusBar barStyle="light-content" backgroundColor={COLORS.PRIMARY} />
+            <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
             <LinearGradient
                 colors={[COLORS.PRIMARY, COLORS.PRIMARY_MID, COLORS.PRIMARY_LIGHT]}
@@ -270,17 +283,20 @@ export default function InterestSelectionScreen() {
                     <View style={styles.headerTopRow}>
                         <TouchableOpacity
                             onPress={() => navigation.goBack()}
-                            style={styles.backButton}
+                            style={{
+                                width: u(35),
+                                height: u(35),
+                                borderRadius: u(10),
+                                borderWidth: 1,
+                                borderColor: '#ffe6d5',
+                                backgroundColor: '#ffffff',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                            }}
                             activeOpacity={0.7}
                         >
-                            <MaterialIcons name="chevron-left" size={26} color={COLORS.WHITE} />
+                            <BackArrowIcon width={u(12)} height={u(19.5)} />
                         </TouchableOpacity>
-
-                        <View style={styles.stepIndicator}>
-                            <View style={[styles.stepDot, styles.stepDotActive]} />
-                            <View style={[styles.stepDot, styles.stepDotActive]} />
-                            <View style={[styles.stepDot, styles.stepDotActive]} />
-                        </View>
 
                         <SelectionPill count={selectedInterests.length} />
                     </View>
@@ -296,9 +312,6 @@ export default function InterestSelectionScreen() {
 
                         <Text style={styles.headerLabel}>PERSONALIZE YOUR FEED</Text>
                         <Text style={styles.headerTitle}>Pick Your Interests</Text>
-                        <Text style={styles.headerSubtitle}>
-                            Choose topics that excite you — we'll curate your experience around them.
-                        </Text>
                     </View>
                 </SafeAreaView>
             </LinearGradient>
@@ -361,7 +374,7 @@ export default function InterestSelectionScreen() {
                                 <InterestSection
                                     title="Product Interests"
                                     icon="shopping-bag"
-                                    accentColor="#0369a1"
+                                    accentColor={COLORS.PRIMARY}
                                     categories={productCategories}
                                     selectedInterests={selectedInterests}
                                     onToggleInterest={toggleInterest}
@@ -468,25 +481,9 @@ const styles = StyleSheet.create({
         marginBottom: SPACING.LG,
     },
     backButton: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        backgroundColor: 'rgba(255,255,255,0.2)',
         justifyContent: 'center',
         alignItems: 'center',
-    },
-    stepIndicator: {
-        flexDirection: 'row',
-        gap: 6,
-    },
-    stepDot: {
-        width: 24,
-        height: 4,
-        borderRadius: 2,
-        backgroundColor: 'rgba(255,255,255,0.3)',
-    },
-    stepDotActive: {
-        backgroundColor: COLORS.WHITE,
+        position: 'relative',
     },
     selectionPill: {
         flexDirection: 'row',
@@ -668,28 +665,25 @@ const styles = StyleSheet.create({
     card: {
         width: CARD_WIDTH,
         backgroundColor: COLORS.CARD_BG,
-        borderRadius: 18,
+        borderRadius: PRODUCT_CARD_LAYOUT.radius,
         paddingVertical: 14,
         paddingHorizontal: 8,
         alignItems: 'center',
-        borderWidth: 1.5,
-        borderColor: COLORS.BORDER,
+        borderWidth: PRODUCT_CARD_LAYOUT.borderWidth,
+        borderColor: PRODUCT_CARD_LAYOUT.borderColor,
         position: 'relative',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 3,
-        elevation: 2,
+        ...PRODUCT_CARD_SHADOW,
         minHeight: 110,
     },
     selectedCard: {
         borderColor: COLORS.PRIMARY,
-        backgroundColor: COLORS.PRIMARY_BG,
+        borderWidth: 2,
+        backgroundColor: COLORS.WHITE,
         shadowColor: COLORS.PRIMARY,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.18,
-        shadowRadius: 10,
-        elevation: 5,
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.12,
+        shadowRadius: 15,
+        elevation: 4,
     },
     checkBadge: {
         position: 'absolute',

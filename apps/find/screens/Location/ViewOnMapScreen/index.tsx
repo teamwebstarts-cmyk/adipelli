@@ -65,6 +65,57 @@ function formatAddressLine(address?: string): string {
   return address.trim();
 }
 
+const ViewOnMapCenterGlowMarker = React.memo(({ mapCenter, u }: { mapCenter: { latitude: number; longitude: number }; u: (val: number) => number }) => {
+  const [tracksViewChanges, setTracksViewChanges] = useState(true);
+
+  useEffect(() => {
+    setTracksViewChanges(true);
+    const t = setTimeout(() => setTracksViewChanges(false), 500);
+    return () => clearTimeout(t);
+  }, [mapCenter]);
+
+  return (
+    <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracksViewChanges}>
+      <ViewOnMapCenterGlow u={u} />
+    </Marker>
+  );
+});
+
+const ViewOnMapStoreMarkerComponent = React.memo(({
+  store,
+  selected,
+  onPress,
+  u,
+}: {
+  store: ViewOnMapStore;
+  selected: boolean;
+  onPress: () => void;
+  u: (val: number) => number;
+}) => {
+  const [tracksViewChanges, setTracksViewChanges] = useState(true);
+
+  useEffect(() => {
+    setTracksViewChanges(true);
+    const t = setTimeout(() => setTracksViewChanges(false), 500);
+    return () => clearTimeout(t);
+  }, [selected]);
+
+  return (
+    <Marker
+      coordinate={{ latitude: store.latitude, longitude: store.longitude }}
+      anchor={{ x: 0.5, y: 1 }}
+      tracksViewChanges={tracksViewChanges}
+      onPress={onPress}
+    >
+      <ViewOnMapStoreMarker
+        u={u}
+        variant={store.variant}
+        selected={selected}
+      />
+    </Marker>
+  );
+});
+
 export default function ViewOnMapScreen() {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
@@ -403,24 +454,16 @@ export default function ViewOnMapScreen() {
         lineDashPattern={[10, 8]}
       />
 
-      <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
-        <ViewOnMapCenterGlow u={u} />
-      </Marker>
+      <ViewOnMapCenterGlowMarker mapCenter={mapCenter} u={u} />
 
       {displayedStores.map((store) => (
-        <Marker
+        <ViewOnMapStoreMarkerComponent
           key={store.id}
-          coordinate={{ latitude: store.latitude, longitude: store.longitude }}
-          anchor={{ x: 0.5, y: 1 }}
-          tracksViewChanges={selectedStoreId === store.id}
+          store={store}
+          selected={selectedStoreId === store.id}
           onPress={() => handleMarkerPress(store)}
-        >
-          <ViewOnMapStoreMarker
-            u={u}
-            variant={store.variant}
-            selected={selectedStoreId === store.id}
-          />
-        </Marker>
+          u={u}
+        />
       ))}
     </MapView>
   ) : (

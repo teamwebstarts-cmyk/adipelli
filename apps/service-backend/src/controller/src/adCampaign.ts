@@ -530,11 +530,12 @@ const update = async (req: Request) => {
   if (conversionUrl !== undefined) adCampaign.conversionUrl = conversionUrl;
   if (bannerConfig !== undefined) adCampaign.bannerConfig = bannerConfig;
 
-  // Any update triggering re-approval logic could go here, e.g. set status to 'pending_approval'
-  // But for now, we leave status management to updateStatus or separate call.
-  // Actually, requirement says "edit... have to take permission". 
-  // So we should force status to pending_approval if not draft?
-  if (adCampaign.status !== 'draft') {
+  // Re-approval logic: only reset to pending_approval for global (admin) campaigns
+  // that have no storeId. Store-scoped campaigns belong to a verified store owner;
+  // resetting them to pending blocks their banners from showing to customers every
+  // time they make minor edits (date change, image swap, etc.).
+  const isStoreScoped = !!adCampaign.storeId;
+  if (!isStoreScoped && adCampaign.status !== 'draft') {
     adCampaign.status = 'pending_approval';
   }
 
@@ -614,9 +615,12 @@ const getActive = async (req: Request) => {
     ]
   };
 
-  // Build filter for active campaigns
+  // Build filter for active campaigns.
+  // Include both "running" (actively served) and "approved" (approved but not yet
+  // explicitly set to running — e.g. future-dated campaigns that have been approved
+  // or campaigns approved before a scheduler sets them to running).
   const filter: any = {
-    status: "running",
+    status: { $in: ["running", "approved"] },
     ...dateFilter
   };
 
@@ -657,6 +661,7 @@ const getActive = async (req: Request) => {
 
   const activeAdCampaigns = await AdCampaign.find(filter)
     .populate('creatorId', 'name email')
+    .populate('storeId', 'name location')
     .sort({ startAt: -1 });
 
   return await Promise.all(activeAdCampaigns.map(async (c: any) => await signCampaignCreatives(c)));

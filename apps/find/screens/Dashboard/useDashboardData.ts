@@ -12,6 +12,7 @@ import {
   homeService,
   locationService,
   notificationService,
+  promoProductService,
   session,
 } from '../../services';
 import { hydrateUserLocation } from '../../services/locationHydration';
@@ -453,6 +454,55 @@ export function useDashboardData() {
     selectedCategoryId,
     loadHomeFeed,
   ]);
+
+  /**
+   * No-coords Top Deals fallback.
+   *
+   * The backend's `/home/feed` endpoint returns `topDeals: []` whenever the
+   * request omits `lat`/`lng` (see `apps/service-backend/src/controller/src/home.ts`
+   * `hasCoords` branch). Without this effect the home screen's "Top Deals"
+   * section is hidden for users who haven't shared their location.
+   *
+   * `/promo-products/top-deals` is geo-optional — it returns active promos
+   * sorted by coin reward when no location is supplied (see
+   * `apps/service-backend/src/services/src/promoProductService.ts` and the
+   * "geo omitted → unsorted fallback" test in
+   * `apps/service-backend/src/services/src/__tests__/promo-products.test.ts.md`).
+   *
+   * We mirror the same call the standalone `useTopDealsListData` hook makes,
+   * sharing the `promoTopDeals` cache key so a visit to the Top Deals list
+   * page reuses the data we already fetched here.
+   */
+  useEffect(() => {
+    if (!locationHydrated) return;
+    if (coordinates) return; // home/feed already supplies geo-filtered topDeals
+    let cancelled = false;
+    (async () => {
+      try {
+        const params = { limit: 6 };
+        const promos = await fetchWithCache(
+          queryKeys.promoTopDeals(params),
+          () => promoProductService.getTopDeals(params),
+          { staleTime: queryTTL.long },
+        );
+        if (cancelled) return;
+        const mapped = (promos || [])
+          .map((promo, index) => mapPromoDealToProductCard(promo, index))
+          .filter((deal): deal is ProductCardData => deal != null)
+          .filter((deal) => !!deal.promoProductId);
+        if (mapped.length > 0) {
+          setTopDeals(mapped);
+        }
+      } catch (e) {
+        // Never break the home screen because of a promo-engine failure.
+        // eslint-disable-next-line no-console
+        console.warn('[home] no-coords promo top deals failed', e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [locationHydrated, coordinates?.lat, coordinates?.lng]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

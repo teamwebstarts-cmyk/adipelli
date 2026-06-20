@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,9 @@ import {
   ScrollView,
   StatusBar,
   StyleSheet,
+  LayoutAnimation,
+  Platform,
+  UIManager,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -62,18 +65,18 @@ const SLIDES: Slide[] = [
   },
   {
     badge: '03',
-    titleLead: 'Track Your',
-    titleAccent: 'Rewards',
+    titleLead: 'Unlock Exclusive',
+    titleAccent: 'Offers.',
     description:
-      'Keep all your rewards in one place and never miss a deal.',
+      'Get cashback and personalized deals from your favorite stores.',
     isLast: false,
   },
   {
     badge: '04',
-    titleLead: 'Save More.',
-    titleAccent: 'Shop Smarter.',
+    titleLead: 'Play & Win',
+    titleAccent: 'More Rewards',
     description:
-      'Unlock daily offers tailored to your favorite spots.',
+      'Complete challenges, spin the wheel and win amazing rewards.',
     isLast: true,
   },
 ];
@@ -135,9 +138,18 @@ export default function OnboardingScreen() {
   const initialSlide = route.params?.initialSlide;
   const [activeIndex, setActiveIndex] = useState(initialSlide ?? 0);
 
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      if (UIManager.setLayoutAnimationEnabledExperimental) {
+        UIManager.setLayoutAnimationEnabledExperimental(true);
+      }
+    }
+  }, []);
+
   const goTo = useCallback(
     (nextIndex: number) => {
       const clamped = Math.max(0, Math.min(nextIndex, SLIDES.length - 1));
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
       setActiveIndex(clamped);
       scrollRef.current?.scrollTo({ x: clamped * screenWidth, animated: true });
     },
@@ -147,7 +159,10 @@ export default function OnboardingScreen() {
   const handleScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const idx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
-      if (idx !== activeIndex) setActiveIndex(idx);
+      if (idx !== activeIndex) {
+        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+        setActiveIndex(idx);
+      }
     },
     [activeIndex, screenWidth],
   );
@@ -177,7 +192,7 @@ export default function OnboardingScreen() {
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="dark-content" backgroundColor="#FFE9D9" />
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
       <ScrollView
         ref={scrollRef}
@@ -190,6 +205,8 @@ export default function OnboardingScreen() {
         // `Decelerate` gives the snap a more natural feel than `default`.
         decelerationRate="fast"
         bounces={false}
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
       >
         {SLIDES.map((slide, i) => (
           <SlideView
@@ -262,7 +279,7 @@ function SlideView(props: {
   const textBlockTop = headerHeight + u(L.contentTopGap);
 
   return (
-    <View style={{ width: screenWidth, height: screenHeight }}>
+    <View style={{ width: screenWidth, height: '100%' }}>
       {/*
         Full-bleed background artwork. Using `stretch` so the image exactly
         fills the screen edge-to-edge on every device — no peach gap above
@@ -340,8 +357,25 @@ function SlideView(props: {
             </Text>
           </TouchableOpacity>
         ) : (
-          // Reserve space so the title doesn't shift on the final slide
-          <View style={{ width: u(L.skipFontSize) * 2 }} />
+          // Reserve the same vertical space as the skip Text so the header
+          // row's height (and therefore the title block's `top`) does not
+          // shift on the final slide. We render a transparent Text with
+          // identical font metrics rather than an empty View, because a
+          // View has zero intrinsic line-height and would change the row's
+          // measured height between slide 1–3 and slide 4.
+          <Text
+            style={[
+              styles.skipText,
+              {
+                fontSize: u(L.skipFontSize),
+                lineHeight: u(L.skipFontSize) * 1.4,
+                opacity: 0,
+              },
+            ]}
+            numberOfLines={1}
+          >
+            Skip
+          </Text>
         )}
       </View>
 
@@ -396,21 +430,45 @@ function SlideView(props: {
 
         <TouchableOpacity
           onPress={onCtaPress}
-          style={[
-            styles.cta,
-            {
-              width: u(L.ctaWidth),
-              height: u(L.ctaHeight),
-              borderRadius: u(L.ctaRadius),
-            },
-          ]}
           activeOpacity={0.85}
           accessibilityRole="button"
           accessibilityLabel={isFinalSlide ? 'Get started' : 'Next'}
         >
-          <Text style={[styles.ctaText, { fontSize: u(L.ctaFontSize) }]}>
-            {isFinalSlide ? 'Get Started' : 'Next'}
-          </Text>
+          {isFinalSlide ? (
+            <LinearGradient
+              colors={['#FF7E40', '#FE5200']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={[
+                styles.cta,
+                {
+                  width: u(180),
+                  height: u(L.ctaHeight),
+                  borderRadius: u(10),
+                },
+              ]}
+            >
+              <Text style={[styles.ctaText, { fontSize: u(L.ctaFontSize), color: '#FFFFFF' }]}>
+                Get Started
+              </Text>
+            </LinearGradient>
+          ) : (
+            <View
+              style={[
+                styles.cta,
+                {
+                  width: u(L.ctaWidth),
+                  height: u(L.ctaHeight),
+                  borderRadius: u(L.ctaRadius),
+                  backgroundColor: '#FFFFFF',
+                },
+              ]}
+            >
+              <Text style={[styles.ctaText, { fontSize: u(L.ctaFontSize), color: '#FE5200' }]}>
+                Next
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -454,6 +512,12 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#FFE9D9',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
   },
 
   // Full-bleed background artwork — fills the entire slide. Using
@@ -553,7 +617,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cta: {
-    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -563,7 +626,6 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   ctaText: {
-    color: '#FE5200',
     fontFamily: FIGMA_FONT.semibold,
     fontWeight: '600',
   },

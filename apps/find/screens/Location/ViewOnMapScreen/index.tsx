@@ -66,29 +66,59 @@ function formatAddressLine(address?: string): string {
   return address.trim();
 }
 
-const ViewOnMapCenterGlowMarker = React.memo(({ mapCenter, u }: { mapCenter: { latitude: number; longitude: number }; u: (val: number) => number }) => {
-  const [tracksViewChanges, setTracksViewChanges] = useState(true);
+/**
+ * Single marker that layers the dashed boundary ring behind the user-location
+ * dot — exactly matching the Figma design. Both SVGs share the same centre
+ * point so they must live inside one Marker with anchor={0.5, 0.5}.
+ */
+const ViewOnMapUserLocationMarker = React.memo(
+  ({ mapCenter, u }: { mapCenter: { latitude: number; longitude: number }; u: (val: number) => number }) => {
+    const [tracksViewChanges, setTracksViewChanges] = useState(true);
 
-  useEffect(() => {
-    setTracksViewChanges(true);
-    const t = setTimeout(() => setTracksViewChanges(false), 500);
-    return () => clearTimeout(t);
-  }, [mapCenter]);
+    useEffect(() => {
+      setTracksViewChanges(true);
+      const t = setTimeout(() => setTracksViewChanges(false), 500);
+      return () => clearTimeout(t);
+    }, [mapCenter]);
 
-  return (
-    <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracksViewChanges}>
-      <ViewOnMapCenterGlow u={u} />
-    </Marker>
-  );
-});
+    const boundarySize = u(VIEW_ON_MAP_LAYOUT.radiusBoundarySize);
+    const glowSize = u(VIEW_ON_MAP_LAYOUT.centerGlowSize);
 
-const ViewOnMapRadiusBoundaryMarker = React.memo(({ mapCenter, u }: { mapCenter: { latitude: number; longitude: number }; u: (val: number) => number }) => {
-  return (
-    <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
-      <ViewOnMapRadiusBoundary u={u} />
-    </Marker>
-  );
-});
+    return (
+      <Marker
+        coordinate={mapCenter}
+        anchor={{ x: 0.5, y: 0.5 }}
+        tracksViewChanges={tracksViewChanges}
+      >
+        {/* Outer dashed ring + inner dot stacked in the same container */}
+        <View
+          style={{
+            width: boundarySize,
+            height: boundarySize,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {/* Dashed boundary ring — fills the whole container */}
+          <ViewOnMapRadiusBoundary u={u} />
+
+          {/* User location dot — absolutely centred on top of the ring */}
+          <View
+            style={{
+              position: 'absolute',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: glowSize,
+              height: glowSize,
+            }}
+          >
+            <ViewOnMapCenterGlow u={u} />
+          </View>
+        </View>
+      </Marker>
+    );
+  },
+);
 
 const ViewOnMapStoreMarkerComponent = React.memo(({
   store,
@@ -158,7 +188,7 @@ export default function ViewOnMapScreen() {
   });
   const [selectedStoreId, setSelectedStoreId] = useState('');
   const [loading, setLoading] = useState(false);
-  const [user, setUser] = useState<unknown>(null);
+  const [user, setUser] = useState<any>(null);
 
   const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
   const cardWidth = HOME_STORE_CARD_LAYOUT.width;
@@ -220,7 +250,7 @@ export default function ViewOnMapScreen() {
           limit: 50,
         });
 
-        const mapped = (results as Record<string, unknown>[])
+        const mapped = (results as unknown as Record<string, unknown>[])
           .map(mapApiStoreToViewOnMapStore)
           .filter((s): s is ViewOnMapStore => s != null);
 
@@ -445,7 +475,7 @@ export default function ViewOnMapScreen() {
       provider={PROVIDER_GOOGLE}
       initialRegion={regionFromCenter(initialCenter.latitude, initialCenter.longitude)}
       onRegionChangeComplete={handleRegionChangeComplete}
-      showsUserLocation
+      showsUserLocation={false}
       showsMyLocationButton={false}
       showsCompass={false}
       toolbarEnabled={false}
@@ -454,9 +484,8 @@ export default function ViewOnMapScreen() {
       customMapStyle={VIEW_ON_MAP_MAP_STYLE as unknown as MapStyleElement[]}
       accessibilityLabel="Interactive store map"
     >
-      <ViewOnMapRadiusBoundaryMarker mapCenter={mapCenter} u={u} />
-
-      <ViewOnMapCenterGlowMarker mapCenter={mapCenter} u={u} />
+      {/* Combined boundary ring + user dot — single centred marker */}
+      <ViewOnMapUserLocationMarker mapCenter={mapCenter} u={u} />
 
       {displayedStores.map((store) => (
         <ViewOnMapStoreMarkerComponent

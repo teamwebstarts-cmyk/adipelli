@@ -25,6 +25,36 @@ import { searchService, locationService } from "../../services";
 import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
 import { Header } from "../../components/Header";
 import { resolveImageUrl } from "../../services/utils";
+import { getStorePlaceholder } from "../../utils/fallbackImages";
+
+const AvailabilityStoreImage = React.memo(({
+  imageUrl,
+  storeId,
+  storeName,
+}: {
+  imageUrl: string;
+  storeId?: string | null;
+  storeName?: string | null;
+}) => {
+  const [imageError, setImageError] = useState(false);
+
+  if (imageError) {
+    return (
+      <Image
+        source={getStorePlaceholder(storeId ?? storeName)}
+        style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+      />
+    );
+  }
+
+  return (
+    <Image
+      source={{ uri: imageUrl }}
+      onError={() => setImageError(true)}
+      style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+    />
+  );
+});
 
 export default function ProductAvailabilityScreen() {
     const navigation = useNavigation<any>();
@@ -339,9 +369,10 @@ export default function ProductAvailabilityScreen() {
                                                 const imageUrl = rawImg ? resolveImageUrl(rawImg) : null;
                                                 const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
                                                 return isValidImageUrl ? (
-                                                    <Image
-                                                        source={{ uri: imageUrl }}
-                                                        style={{ width: '100%', height: '100%', resizeMode: 'cover' }}
+                                                    <AvailabilityStoreImage
+                                                        imageUrl={imageUrl}
+                                                        storeId={store.stationId}
+                                                        storeName={store.stationName}
                                                     />
                                                 ) : (
                                                     <Store size={24} color="#166534" strokeWidth={2} />

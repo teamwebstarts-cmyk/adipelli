@@ -638,6 +638,7 @@ export default function TopDealsDetailScreen() {
             height={PRODUCT_DETAIL_LAYOUT.heroHeight}
             images={deal.heroImages}
             fallbackLetter={deal.shortTitle ? deal.shortTitle.trim().charAt(0) : ''}
+            fallbackId={deal.id}
           />
 
           <LinearGradient

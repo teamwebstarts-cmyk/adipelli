@@ -534,11 +534,16 @@ export function comparisonItemToProduct(
   const bestStoreName = best.storeName || best.storeId || 'Nearby store';
   const priceStr = formatMoney(best.effectivePrice);
   // Highest reference price among the other offers → used as strike-through.
-  const originalPriceStr = offerList.length
-    ? formatMoney(
-      offerList.reduce((acc, o) => Math.max(acc, o.effectivePrice), 0),
-    )
-    : undefined;
+  const maxOtherPrice = offerList.length
+    ? offerList.reduce((acc, o) => Math.max(acc, o.effectivePrice), 0)
+    : 0;
+  const originalPriceStr = maxOtherPrice > best.effectivePrice ? formatMoney(maxOtherPrice) : undefined;
+
+  let discountBadge: string | undefined = undefined;
+  if (maxOtherPrice > best.effectivePrice) {
+    const percent = Math.round(((maxOtherPrice - best.effectivePrice) / maxOtherPrice) * 100);
+    if (percent > 0) discountBadge = `${percent}% OFF`;
+  }
   const otherStores: SmartBasketStorePrice[] = offerList
     .filter((o) => String(o.storeId) !== String(best.storeId))
     .sort((a, b) => a.effectivePrice - b.effectivePrice)
@@ -554,7 +559,7 @@ export function comparisonItemToProduct(
       const resolved = resolveImageUrlHelper(item.productImage);
       return resolved ? { uri: resolved } : getProductPlaceholder(item.comparisonKey || item.productName);
     })(),
-    discountBadge: undefined,
+    discountBadge,
     price: priceStr,
     originalPrice: originalPriceStr,
     lowestPrice: priceStr,

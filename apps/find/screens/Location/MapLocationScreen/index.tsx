@@ -632,7 +632,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
         }
     };
 
-    const handleMapLongPress = async (event: MapPressEvent) => {
+    const handleMapLongPress = async (event: any) => {
         if (mode !== 'picker') return;
 
         const { latitude, longitude } = event.nativeEvent.coordinate;

@@ -313,20 +313,40 @@ export function promptShareLiveLocation(): Promise<boolean> {
   });
 }
 
-/** Live GPS → saved location → prompt for live location. */
+/** Strictly require live GPS permission and position. */
 export async function resolveRouteOriginWithPrompt(): Promise<{
   origin: LatLng | null;
   source: RouteOriginSource;
 }> {
-  const first = await resolveRouteOrigin();
-  if (first.origin) return first;
+  // First, check if permission is already granted
+  const { status: existingStatus } = await Location.getForegroundPermissionsAsync();
+  let status = existingStatus;
 
-  const shouldRequest = await promptShareLiveLocation();
-  if (!shouldRequest) return { origin: null, source: 'none' };
+  // If not granted, request permission directly from the device
+  if (status !== 'granted') {
+    const requested = await Location.requestForegroundPermissionsAsync();
+    status = requested.status;
+  }
 
-  const live = await requestLiveLocationPermission();
-  if (live) {
-    return { origin: live, source: 'live' };
+  if (status === 'granted') {
+    try {
+      const position =
+        (await Location.getLastKnownPositionAsync({})) ??
+        (await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        }));
+      if (position) {
+        return {
+          origin: {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          },
+          source: 'live',
+        };
+      }
+    } catch (e) {
+      console.warn('GPS location retrieval failed:', e);
+    }
   }
 
   return { origin: null, source: 'none' };

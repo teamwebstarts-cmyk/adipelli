@@ -59,7 +59,7 @@ export const VIEW_ON_MAP_LAYOUT = {
   radiusBoundarySize: 336.89,
   /** API fetch radius — matches Dashboard nearby stores. */
   fetchRadiusMeters: 100_000,
-  carouselHeight: 95,
+  carouselHeight: 117,
   cardGap: 7.12,
   cardPaddingLeft: 21.5,
   carouselBottomInset: 24,

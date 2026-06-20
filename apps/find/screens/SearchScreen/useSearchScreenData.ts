@@ -46,14 +46,14 @@ export function useSearchScreenData(initialQuery = '') {
   const isSearching = trimmedQuery.length > 0;
 
   const popularStoresQuery = useQuery({
-    queryKey: queryKeys.nearestStores({ lat: location?.lat, lng: location?.lng }),
+    queryKey: queryKeys.nearestStores({ lat: location?.lat ?? 0, lng: location?.lng ?? 0 }),
     queryFn: () => storeService.getNearestStores({ lat: location!.lat, lng: location!.lng, radius: 15000, limit: 10 }),
     staleTime: queryTTL.short,
     enabled: !!location?.lat && !!location?.lng && !isSearching,
   });
 
   const popularProductsQuery = useQuery({
-    queryKey: queryKeys.popularProducts({ lat: location?.lat, lng: location?.lng }),
+    queryKey: queryKeys.popularProducts({ lat: location?.lat ?? 0, lng: location?.lng ?? 0 }),
     queryFn: () => productService.getPopularNearby({ lat: location!.lat, lng: location!.lng, limit: 5, radius: 5000 }),
     staleTime: queryTTL.short,
     enabled: !!location?.lat && !!location?.lng && !isSearching,

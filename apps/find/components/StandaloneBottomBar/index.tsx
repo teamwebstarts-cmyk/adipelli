@@ -28,7 +28,7 @@ function extractActiveTabFromState(state: any): BottomNavTabId | null {
   if (typeof state.index === 'number') {
     const activeRoute = state.routes[state.index];
     const name = activeRoute?.name;
-    if (name === 'home' || name === 'deals' || name === 'rewards' || name === 'profile') {
+    if (name === 'home' || name === 'deals' || name === 'play' || name === 'profile') {
       return name;
     }
     if (activeRoute?.state) {
@@ -92,12 +92,12 @@ const StandaloneBottomBar = () => {
 
   const sideTabs = {
     left: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'home' || t.routeName === 'deals'),
-    right: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'rewards' || t.routeName === 'profile'),
+    right: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'play' || t.routeName === 'profile'),
   };
 
   const syncActiveTab = useCallback(() => {
     const routeTab = route.params?.originTab;
-    if (routeTab === 'home' || routeTab === 'deals' || routeTab === 'rewards' || routeTab === 'profile') {
+    if (routeTab === 'home' || routeTab === 'deals' || routeTab === 'play' || routeTab === 'profile') {
       setActiveTab(routeTab);
       return;
     }

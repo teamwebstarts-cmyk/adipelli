@@ -48,7 +48,7 @@ import {
   toShopDetailListCard,
 } from './figma/shopDetailScreenAssets';
 import { filterShopProducts } from './storeDetailMappers';
-import { fetchRouteQuotes, resolveRouteOriginWithPrompt, type LatLng } from './storeDetailRouteHelpers';
+import { fetchRouteQuotes, resolveRouteOriginWithPrompt, haversineMeters, type LatLng } from './storeDetailRouteHelpers';
 import { useStoreDetailData } from './useStoreDetailData';
 
 type NavProp = NativeStackNavigationProp<Record<string, object | undefined>>;
@@ -185,10 +185,16 @@ export default function StoreDetailScreen() {
       const resolved = await resolveRouteOriginWithPrompt();
       if (!mounted) return;
 
-      setRouteOrigin(resolved.origin);
-      setRouteOriginResolvedAt(Date.now());
-
       if (!resolved.origin) {
+        Alert.alert(
+          'Location Required',
+          'GPS/Location permission is required to calculate directions. Please make sure location services are enabled.',
+          [{ text: 'OK', onPress: () => {
+            if (mounted) {
+              setRouteOverviewVisible(false);
+            }
+          }}]
+        );
         setRouteTimeValue(store?.driveTime);
         setRouteDistanceValue(store?.distance);
         setRouteVehicleDuration(store?.driveTime);
@@ -197,6 +203,35 @@ export default function StoreDetailScreen() {
         setRouteQuotesLoading(false);
         return;
       }
+
+      // Validate distance is between 10 km and 30 km
+      const distMeters = haversineMeters(resolved.origin, {
+        latitude: coordinates!.lat,
+        longitude: coordinates!.lng,
+      });
+      const distKm = distMeters / 1000;
+
+      if (distKm > 30) {
+        Alert.alert(
+          'Out of Range',
+          `Directions are only available if you are within 30 km of the store. Your current distance is ${distKm.toFixed(1)} km.`,
+          [{ text: 'OK', onPress: () => {
+            if (mounted) {
+              setRouteOverviewVisible(false);
+            }
+          }}]
+        );
+        setRouteTimeValue(store?.driveTime);
+        setRouteDistanceValue(store?.distance);
+        setRouteVehicleDuration(store?.driveTime);
+        setRouteWalkingDuration('—');
+        setRouteQuote(null);
+        setRouteQuotesLoading(false);
+        return;
+      }
+
+      setRouteOrigin(resolved.origin);
+      setRouteOriginResolvedAt(Date.now());
 
       const destination: LatLng = {
         latitude: coordinates!.lat,
@@ -258,9 +293,28 @@ export default function StoreDetailScreen() {
       if (!origin || ageMs > 60_000) {
         const refreshed = await resolveRouteOriginWithPrompt();
         if (refreshed.origin) {
+          // Double check distance limit on refreshed location
+          const distMeters = haversineMeters(refreshed.origin, {
+            latitude: coordinates.lat,
+            longitude: coordinates.lng,
+          });
+          const distKm = distMeters / 1000;
+          if (distKm > 30) {
+            Alert.alert(
+              'Out of Range',
+              `Directions are only available if you are within 30 km of the store. Your current distance is ${distKm.toFixed(1)} km.`
+            );
+            return;
+          }
           origin = refreshed.origin;
           setRouteOrigin(origin);
           setRouteOriginResolvedAt(Date.now());
+        } else {
+          Alert.alert(
+            'Location Required',
+            'GPS/Location permission is required to calculate directions.'
+          );
+          return;
         }
       }
 

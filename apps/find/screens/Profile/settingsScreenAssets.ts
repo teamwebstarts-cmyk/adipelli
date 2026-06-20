@@ -12,7 +12,7 @@ import IconVerified from '../../assets/icons/settingicons/Vector-1.svg';
 import IconCoffeeStreakFlame from '../../assets/icons/coffee-streak/icon-flame-tile.svg';
 
 export const SETTINGS_IMAGES = {
-  profileAvatar: require('../../assets/images/settings/profile-avatar.png'),
+  profileAvatar: require('../../assets/images/settings/ChatGPT Image May 20, 2026, 04_29_07 PM 1.png'),
 } as const;
 
 export const SETTINGS_ICONS = {

@@ -75,8 +75,8 @@ type Props = {
   onOpenStore?: (storeId: string) => void;
 };
 
-const DEFAULT_RANDOM_PICKS = 4;
-const MAX_VISIBLE_PICKS = 8;
+const DEFAULT_MIN_PICKS = 6;
+const MAX_VISIBLE_PICKS = 20;
 
 export default function SmartBasketScreen({
   lat,
@@ -123,13 +123,57 @@ export default function SmartBasketScreen({
     [comparisonItems],
   );
 
-  /* If the comparison list is larger than what we show, pick a random
-   * subset so the user always sees a fresh mix. */
+  /* Instead of a pure random subset, we prioritize products according to business rules:
+   * Condition 1: Offer products (available in multiple shops, and has an explicit discount/offer)
+   * Condition 2: Low price products (available in multiple shops)
+   * Fallback: Random products to reach a minimum of 6 visible items. */
   const products: SmartBasketProduct[] = useMemo(() => {
-    if (liveProducts.length <= DEFAULT_RANDOM_PICKS) return liveProducts;
-    const shuffled = [...liveProducts].sort(() => Math.random() - 0.5);
-    return shuffled.slice(0, DEFAULT_RANDOM_PICKS);
-    // re-roll only when the upstream list changes
+    const offerProducts = liveProducts.filter((p) => {
+      const hasMultipleShops = p.otherStores && p.otherStores.length > 0;
+      const parsedOriginal = p.originalPrice ? parseFloat(p.originalPrice.replace(/[^0-9.]/g, '')) : 0;
+      const parsedPrice = p.price ? parseFloat(p.price.replace(/[^0-9.]/g, '')) : 0;
+      const hasOffer = parsedOriginal > parsedPrice;
+      return hasMultipleShops && hasOffer;
+    });
+
+    const lowPriceProducts = liveProducts.filter((p) => {
+      const hasMultipleShops = p.otherStores && p.otherStores.length > 0;
+      const parsedOriginal = p.originalPrice ? parseFloat(p.originalPrice.replace(/[^0-9.]/g, '')) : 0;
+      const parsedPrice = p.price ? parseFloat(p.price.replace(/[^0-9.]/g, '')) : 0;
+      const hasOffer = parsedOriginal > parsedPrice;
+      return hasMultipleShops && !hasOffer;
+    });
+
+    const fallbackProducts = liveProducts.filter((p) => {
+      const hasMultipleShops = p.otherStores && p.otherStores.length > 0;
+      return !hasMultipleShops;
+    });
+
+    // Shuffle fallbacks so the 'random' items change if we need fillers
+    const shuffledFallback = [...fallbackProducts].sort(() => Math.random() - 0.5);
+
+    const picked = new Map<string, SmartBasketProduct>();
+
+    // 1. Add all offer products (up to DEFAULT_MIN_PICKS)
+    for (const p of offerProducts) {
+      if (picked.size >= DEFAULT_MIN_PICKS) break;
+      if (!picked.has(p.id)) picked.set(p.id, p);
+    }
+
+    // 2. Add all low price products (up to DEFAULT_MIN_PICKS)
+    for (const p of lowPriceProducts) {
+      if (picked.size >= DEFAULT_MIN_PICKS) break;
+      if (!picked.has(p.id)) picked.set(p.id, p);
+    }
+
+    // 3. Fill with fallback products until we reach the minimum desired count
+    for (const p of shuffledFallback) {
+      if (picked.size >= DEFAULT_MIN_PICKS) break;
+      if (!picked.has(p.id)) picked.set(p.id, p);
+    }
+
+    return Array.from(picked.values());
+    // re-roll fallback subset only when the upstream list changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveProducts]);
 

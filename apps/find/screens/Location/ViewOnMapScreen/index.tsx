@@ -5,14 +5,16 @@ import {
   FlatList,
   ImageBackground,
   Platform,
+  Pressable,
   StatusBar,
   StyleSheet,
+  Text,
   View,
   type ListRenderItem,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE, type MapStyleElement, type Region } from 'react-native-maps';
+import MapView, { Callout, Marker, PROVIDER_GOOGLE, type MapStyleElement, type Region } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { HomeStoreCard } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { HOME_STORE_CARD_LAYOUT } from '@/screens/Dashboard/figma/homeStoreCardAssets';
+import { FIGMA_FONT } from '@/theme/fonts';
 import { locationService, session, storeService } from '@/services';
 import { filterStationsForUser } from '@/services/ageRestriction';
 import type { StationSuggestion } from '@/services/search';
@@ -160,12 +163,14 @@ const ViewOnMapStoreMarkerComponent = React.memo((
   {
     store,
     selected,
+    showCallout,
     onPress,
     onGetDirections,
     u,
   }: {
     store: ViewOnMapStore;
     selected: boolean;
+    showCallout: boolean;
     onPress: () => void;
     onGetDirections: () => void;
     u: (val: number) => number;
@@ -177,7 +182,7 @@ const ViewOnMapStoreMarkerComponent = React.memo((
     setTracksViewChanges(true);
     const t = setTimeout(() => setTracksViewChanges(false), 500);
     return () => clearTimeout(t);
-  }, [selected]);
+  }, [selected, showCallout]);
 
   return (
     <Marker
@@ -186,29 +191,28 @@ const ViewOnMapStoreMarkerComponent = React.memo((
       tracksViewChanges={tracksViewChanges}
       onPress={onPress}
     >
+      {/* Store icon only — no custom callout inside the bitmap */}
+      <ViewOnMapStoreMarker
+        u={u}
+        variant={store.variant}
+        selected={selected}
+      />
+
       {/*
-       * Stack: callout chip on top, then the store icon below.
-       * anchor={x:0.5, y:1} pins the BOTTOM-CENTRE of this whole view
-       * to the map coordinate, so the icon tip lands on the pin position
-       * regardless of whether the callout is visible.
+       * react-native-maps Callout renders in its own native layer ABOVE the
+       * map — it never gets clipped by the marker bitmap. tooltip={true}
+       * hides the default platform bubble so we draw our own pill.
+       * Only mounted when the user tapped this icon directly.
        */}
-      <View style={{ alignItems: 'center' }}>
-        {selected ? (
+      {showCallout ? (
+        <Callout tooltip onPress={onGetDirections}>
           <ViewOnMapStoreCallout
             u={u}
             name={store.name}
             onGetDirections={onGetDirections}
           />
-        ) : null}
-
-        <View style={{ marginTop: selected ? 4 : 0 }}>
-          <ViewOnMapStoreMarker
-            u={u}
-            variant={store.variant}
-            selected={selected}
-          />
-        </View>
-      </View>
+        </Callout>
+      ) : null}
     </Marker>
   );
 });
@@ -252,6 +256,10 @@ export default function ViewOnMapScreen() {
       .filter((s): s is ViewOnMapStore => s != null);
   });
   const [selectedStoreId, setSelectedStoreId] = useState('');
+  // Separate from selectedStoreId — only set when the user taps an icon
+  // directly on the map. Carousel scrolling updates selectedStoreId but
+  // deliberately does NOT set calloutStoreId so the popup stays hidden.
+  const [calloutStoreId, setCalloutStoreId] = useState('');
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<any>(null);
 
@@ -503,6 +511,8 @@ export default function ViewOnMapScreen() {
     (store: ViewOnMapStore) => {
       scrollToStore(store.id);
       focusStoreOnMap(store);
+      // Show the callout only when the user taps an icon directly.
+      setCalloutStoreId((prev) => (prev === store.id ? '' : store.id));
     },
     [focusStoreOnMap, scrollToStore],
   );
@@ -526,6 +536,9 @@ export default function ViewOnMapScreen() {
       const store = displayedStores[index];
       if (!store) return;
       setSelectedStoreId(store.id);
+      // Dismiss the callout when the user swipes the carousel — they didn’t
+      // tap an icon, so showing a popup would be unexpected.
+      setCalloutStoreId('');
       focusStoreOnMap(store);
     },
     [displayedStores, focusStoreOnMap, snapInterval],
@@ -533,21 +546,49 @@ export default function ViewOnMapScreen() {
 
   const renderStore: ListRenderItem<ViewOnMapStore> = useCallback(
     ({ item }) => (
-      <HomeStoreCard
-        sx={sx}
-        marginBottom={0}
-        onPress={() => navigation.navigate('station-profile', { stationId: item.id })}
-        onRatingPress={() =>
-          navigation.navigate('ratings-reviews', {
-            stationId: item.id,
-            storeName: item.name,
-            category: item.category,
-          })
-        }
-        {...item}
-      />
+      <View>
+        <HomeStoreCard
+          sx={sx}
+          marginBottom={0}
+          onPress={() => navigation.navigate('station-profile', { stationId: item.id })}
+          onRatingPress={() =>
+            navigation.navigate('ratings-reviews', {
+              stationId: item.id,
+              storeName: item.name,
+              category: item.category,
+            })
+          }
+          {...item}
+        />
+        {/* Get Directions strip — shown below every card in the map carousel */}
+        <Pressable
+          onPress={() => handleGetDirections(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`Get directions to ${item.name}`}
+          style={({ pressed }) => ({
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: u(5),
+            marginTop: u(6),
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.semibold,
+              fontSize: u(12),
+              color: '#FE5200',
+              lineHeight: u(16),
+            }}
+          >
+            Get Directions
+          </Text>
+          <Text style={{ fontSize: u(13), color: '#FE5200', lineHeight: u(16) }}>›</Text>
+        </Pressable>
+      </View>
     ),
-    [navigation, sx],
+    [navigation, sx, u, handleGetDirections],
   );
 
   const keyExtractor = useCallback((item: ViewOnMapStore) => item.id, []);
@@ -576,6 +617,7 @@ export default function ViewOnMapScreen() {
           key={store.id}
           store={store}
           selected={selectedStoreId === store.id}
+          showCallout={calloutStoreId === store.id}
           onPress={() => handleMarkerPress(store)}
           onGetDirections={() => handleGetDirections(store)}
           u={u}

@@ -8,7 +8,7 @@ export class StoreProductConfigService {
     const data = await apiWithAuth.get(this.mountPath, {
       params: { storeId, productId },
     });
-    return (data as IStoreProductConfig | null) ?? null;
+    return (data as unknown as IStoreProductConfig | null) ?? null;
   }
 
   async getBatch(

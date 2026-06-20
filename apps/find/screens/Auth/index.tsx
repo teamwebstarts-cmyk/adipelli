@@ -89,7 +89,7 @@ const AuthScreens = () => {
     type: 'info',
   });
 
-  const otpRefs = [useRef(null), useRef(null), useRef(null), useRef(null)];
+  const otpRefs = [useRef<any>(null), useRef<any>(null), useRef<any>(null), useRef<any>(null)];
   const navigation = useNavigation<any>();
 
   const showToast = (message: string, type: ToastType = 'error') => {
@@ -203,7 +203,7 @@ const AuthScreens = () => {
 
     setIsLoading(true);
     try {
-      const res = await authService.authenticate("local", { email, password });
+      const res = await authService.authenticate(AuthType.local, { email, password });
       // Persist the session so the token survives app restarts
       await session.start(res.authToken);
       navigation.reset({ index: 0, routes: [{ name: "AppTabs" }] });
@@ -256,7 +256,7 @@ const AuthScreens = () => {
         email,
         name,
         // Using defaults for customer
-        role: UserRole.customer,
+        role: UserRole.CUSTOMER,
         auth: { password },
         emailVerified: true // CRITICAL: This bypasses the error
       };
@@ -264,7 +264,7 @@ const AuthScreens = () => {
       await userService.add(userDetails);
 
       // 3. Auto Login
-      await authService.authenticate("local", { email, password });
+      await authService.authenticate(AuthType.local, { email, password });
 
       showToast("Account created successfully!", 'success');
       setTimeout(() => {

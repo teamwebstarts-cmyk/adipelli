@@ -12,6 +12,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 
 import { cartService, dealsHubService, favoriteService, searchService } from '../../../services';
 import { resolveImageUrl } from '../../../services/utils';
@@ -343,7 +344,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         const response = await searchService.suggest({
           q,
           types: 'product',
-          limit: 5,
+          limit: 4,
           ...(typeof lat === 'number' && typeof lng === 'number' ? { lat, lng } : {}),
         });
         if (controller.signal.aborted) return;
@@ -356,7 +357,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
             seen.add(id);
             return true;
           })
-          .slice(0, 5)
+          .slice(0, 4)
           .map((p) => ({
             comparisonKey: String(p.id || p._id || p.productId || ''),
             productId: String(p.id || p._id || p.productId || ''),
@@ -398,6 +399,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
 
         if (items.length === 0) {
           setCompareOutcome({ kind: 'none', productName: suggestion.productName });
+          Alert.alert('Price Unavailable', 'This product does not have any price value so we cannot compare it. Please try another product.');
           return;
         }
 

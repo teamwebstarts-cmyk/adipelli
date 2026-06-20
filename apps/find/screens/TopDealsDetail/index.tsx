@@ -155,9 +155,13 @@ export default function TopDealsDetailScreen() {
   const [activePromo, setActivePromo] = useState<IPromoProduct | null>(null);
 
   const [deal, setDeal] = useState<ProductDetailData>(() =>
-
-    mapDealRouteToProductDetail({ route: params, deal: params }),
-
+    mapDealRouteToProductDetail({
+      route: params,
+      deal: {
+        ...params,
+        rewardPoints: params.rewardPoints != null ? Number(params.rewardPoints) : undefined,
+      },
+    }),
   );
 
   // The fetch logic is wrapped in a callback so `useFocusEffect` can
@@ -334,11 +338,11 @@ export default function TopDealsDetailScreen() {
         if (mounted) {
 
           const fallback = mapDealRouteToProductDetail({
-
             route: params,
-
-            deal: params,
-
+            deal: {
+              ...params,
+              rewardPoints: params.rewardPoints != null ? Number(params.rewardPoints) : undefined,
+            },
           });
 
           setDeal(fallback);

@@ -78,7 +78,7 @@ export interface PurchaseOrder {
   }>;
 }
 
-export interface ShoppingItem extends Product {
+export interface ShoppingItem extends Omit<Product, 'status'> {
   cartQuantity: number;
   takenQuantity: number;
   status: 'available' | 'notAvailable' | 'unmarked';

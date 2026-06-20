@@ -28,6 +28,13 @@ export type Address = {
   lat: number;
   lng: number;
   timestamp?: string;
+  /**
+   * True only when the coordinates came directly from the device GPS.
+   * False/undefined means the location is city-level (place search, recent
+   * saved address, or default fallback) — coordinates are the city centre,
+   * not the user's exact position.
+   */
+  isGps?: boolean;
 };
 
 function sortRecentLocationsDesc(rows: Address[]): Address[] {

@@ -3,6 +3,7 @@ import { Types } from "mongoose";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { InventoryStatus } from "@adipeli/shared-types/src/inventory";
+import { StoreStatus } from "@adipeli/shared-types/src/store";
 import type {
   IDealCard,
   INearbyDealsResponse,
@@ -22,6 +23,7 @@ import {
 } from "../../utils/src/customerRewardsTier";
 import { buildUserPurchaseProfile } from "../../services/src/userProfileBuilder";
 import { bucket, bucketName } from "../../config/storage";
+import { sanitizeStoreName } from "../../services/src/promoProductService";
 
 const router = express.Router();
 
@@ -317,15 +319,21 @@ async function buildNearbyCouponCards(ctx: NearbyCouponBuildContext): Promise<ID
 
     if (!matchesSelectedCategory) continue;
 
+    // Only attach a coupon to a store that actually stocks at least one
+    // of the coupon's products in the user's nearby inventory. Previously
+    // this fell back to `stores[0]`, which surfaced coupons at stores
+    // that did not carry the product — a classic orphan deal. If no
+    // such store exists in the user's radius, drop the coupon entirely.
     const matchedStore =
       stores.find((store: any) => {
-        const categories = categoriesByStore.get(String(store._id));
-        if (categories && (coupon.categories || []).some((category: string) => categories.has(String(category)))) {
-          return true;
-        }
-        const availableProducts = availableProductsByStore.get(String(store._id));
-        return !!availableProducts && (coupon.products || []).some((productId: any) => availableProducts.has(String(productId)));
-      }) || stores[0];
+        const available = availableProductsByStore.get(String(store._id));
+        return (
+          !!available &&
+          (coupon.products || []).some((productId: any) =>
+            available.has(String(productId)),
+          )
+        );
+      }) || null;
 
     if (!matchedStore) continue;
 
@@ -524,6 +532,11 @@ async function resolveNearbyDeals(
     const product = productById.get(productId);
     const store = storeById.get(storeId);
     if (!product || !store) continue;
+    // Only surface deals at active, verified stores. Inactive / suspended
+    // / unverified stores used to leak through here, producing cards the
+    // user could not actually claim at.
+    if (store.status !== StoreStatus.ACTIVE) continue;
+    if (store.verified !== true) continue;
 
     if (normalizedCategory && normalizeText(product.category) !== normalizedCategory) {
       continue;
@@ -563,7 +576,7 @@ async function resolveNearbyDeals(
       brand: product.brand,
       category: product.category,
       storeId,
-      storeName: store.name || "Store",
+      storeName: sanitizeStoreName(store.name) || "Local store",
       storeAddress: store.location?.address || store.location?.addressLine1,
       storeDistanceText: store._distanceText,
       storeDistanceMeters: store._distanceMeters,

@@ -295,11 +295,22 @@ export const googleMapsService = {
 
       const url = `https://routes.googleapis.com/directions/v2:computeRoutes`;
 
+      // Field mask now requests per-step data (distance, duration, polyline,
+      // start/end location, and the navigation instruction) so the client can
+      // render real turn-by-turn cards without having to synthesize them from
+      // the overall polyline.
+      const fieldMask =
+        'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,' +
+        'routes.legs.steps.distanceMeters,routes.legs.steps.staticDuration,' +
+        'routes.legs.steps.polyline.encodedPolyline,' +
+        'routes.legs.steps.startLocation,routes.legs.steps.endLocation,' +
+        'routes.legs.steps.navigationInstruction';
+
       const response = await axios.post(url, requestBody, {
         headers: {
           'Content-Type': 'application/json',
           'X-Goog-Api-Key': key,
-          'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline'
+          'X-Goog-FieldMask': fieldMask
         }
       });
 
@@ -327,12 +338,17 @@ export const googleMapsService = {
         return `${mins} min`;
       };
 
+      // Decode step-level polylines and navigation instructions so the
+      // client receives ready-to-render turn-by-turn data.
+      const steps = decodeStepsFromRoute(route);
+
       return {
         points: route.polyline?.encodedPolyline || "",
         distance: formatDistance(distanceMeters),
         distanceValue: distanceMeters,
         duration: formatDuration(durationSeconds),
-        durationValue: durationSeconds
+        durationValue: durationSeconds,
+        steps
       };
     } catch (error: any) {
       console.error("Google Routes API Error:", error.response?.data || error.message);
@@ -340,3 +356,135 @@ export const googleMapsService = {
     }
   }
 };
+
+/**
+ * Decode a Google encoded polyline into a flat list of {latitude, longitude}
+ * pairs. Standard precision (1e5) matches the rest of the project.
+ */
+function decodeEncodedPolyline(encoded: string): Array<{ latitude: number; longitude: number }> {
+  if (!encoded) return [];
+  const points: Array<{ latitude: number; longitude: number }> = [];
+  let index = 0;
+  const len = encoded.length;
+  let lat = 0;
+  let lng = 0;
+  while (index < len) {
+    let b: number;
+    let shift = 0;
+    let result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlat = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+    lat += dlat;
+
+    shift = 0;
+    result = 0;
+    do {
+      b = encoded.charCodeAt(index++) - 63;
+      result |= (b & 0x1f) << shift;
+      shift += 5;
+    } while (b >= 0x20);
+    const dlng = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+    lng += dlng;
+
+    points.push({ latitude: lat / 1e5, longitude: lng / 1e5 });
+  }
+  return points;
+}
+
+/**
+ * Flatten a Routes API response into a list of turn-by-turn steps the
+ * client can render. Returns an empty list when the API omits leg/step
+ * data (e.g. older field masks) so callers can gracefully fall back to
+ * the synthesized "Head <compass>" instruction.
+ */
+function decodeStepsFromRoute(route: any): Array<{
+  distanceMeters: number;
+  durationSeconds: number;
+  polyline: Array<{ latitude: number; longitude: number }>;
+  startLatLng: { latitude: number; longitude: number };
+  endLatLng: { latitude: number; longitude: number };
+  instruction: string;
+  maneuver: string | null;
+  roadName: string | null;
+}> {
+  const legs = Array.isArray(route?.legs) ? route.legs : [];
+  if (legs.length === 0) return [];
+
+  const out: Array<{
+    distanceMeters: number;
+    durationSeconds: number;
+    polyline: Array<{ latitude: number; longitude: number }>;
+    startLatLng: { latitude: number; longitude: number };
+    endLatLng: { latitude: number; longitude: number };
+    instruction: string;
+    maneuver: string | null;
+    roadName: string | null;
+  }> = [];
+
+  for (const leg of legs) {
+    const steps = Array.isArray(leg?.steps) ? leg.steps : [];
+    for (const step of steps) {
+      const start = step?.startLocation?.latLng;
+      const end = step?.endLocation?.latLng;
+      const navInst = step?.navigationInstruction ?? {};
+      const maneuver = navInst?.maneuver ?? null;
+      // The Routes API exposes the spoken instruction as `instructions`; if
+      // that is missing, build a minimal phrase from the maneuver.
+      const rawInstruction =
+        typeof navInst?.instructions === 'string' ? navInst.instructions.trim() : '';
+      const instruction = rawInstruction || buildInstructionFromManeuver(maneuver);
+      const roadName =
+        typeof navInst?.roadName === 'string' && navInst.roadName.length > 0
+          ? navInst.roadName
+          : null;
+      const distanceMeters = Number(step?.distanceMeters) || 0;
+      const durationSeconds = parseInt(
+        (step?.staticDuration || '0').toString().replace('s', ''),
+        10
+      ) || 0;
+      const polyline = decodeEncodedPolyline(step?.polyline?.encodedPolyline || '');
+
+      if (!start || !end) continue;
+
+      out.push({
+        distanceMeters,
+        durationSeconds,
+        polyline,
+        startLatLng: { latitude: Number(start.latitude), longitude: Number(start.longitude) },
+        endLatLng: { latitude: Number(end.latitude), longitude: Number(end.longitude) },
+        instruction,
+        maneuver: maneuver ? String(maneuver) : null,
+        roadName,
+      });
+    }
+  }
+  return out;
+}
+
+/**
+ * Tiny fallback when Google omits the spoken instruction. Maps the maneuver
+ * enum to a short phrase the UI can show. Covering the most common cases.
+ */
+function buildInstructionFromManeuver(maneuver: unknown): string {
+  if (typeof maneuver !== 'string' || maneuver.length === 0) return 'Continue';
+  const m = maneuver.toUpperCase();
+  if (m === 'DEPART') return 'Head out';
+  if (m === 'ARRIVE') return 'Arrive at destination';
+  if (m.startsWith('TURN_LEFT')) return 'Turn left';
+  if (m.startsWith('TURN_RIGHT')) return 'Turn right';
+  if (m === 'STRAIGHT' || m === 'CONTINUE') return 'Continue straight';
+  if (m.startsWith('RAMP_LEFT')) return 'Take the ramp on the left';
+  if (m.startsWith('RAMP_RIGHT')) return 'Take the ramp on the right';
+  if (m === 'MERGE') return 'Merge';
+  if (m === 'FORK_LEFT') return 'Keep left at the fork';
+  if (m === 'FORK_RIGHT') return 'Keep right at the fork';
+  if (m === 'ROUNDABOUT_LEFT') return 'At the roundabout, take the exit on the left';
+  if (m === 'ROUNDABOUT_RIGHT') return 'At the roundabout, take the exit on the right';
+  if (m === 'ROUNDABOUT_STRAIGHT') return 'At the roundabout, continue straight';
+  if (m === 'NAME_CHANGE') return 'Continue';
+  return 'Continue';
+}

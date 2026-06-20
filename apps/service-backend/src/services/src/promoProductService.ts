@@ -7,6 +7,7 @@ import {
   type PromoStatus,
 } from "@adipeli/shared-types/src/promoProduct";
 import type { IPromoDealCard } from "@adipeli/shared-types/src/dealsHubPromo";
+import { StoreStatus } from "@adipeli/shared-types/src/store";
 
 type PromoModel = {
   findById(id: any): any;
@@ -64,6 +65,22 @@ function toObjectId(v: string | Types.ObjectId | undefined): Types.ObjectId | un
   if (v instanceof Types.ObjectId) return v;
   if (Types.ObjectId.isValid(String(v))) return new Types.ObjectId(String(v));
   return undefined;
+}
+
+/**
+ * Replace junk-looking store names with a neutral placeholder so the
+ * frontend never has to render "Nh", "Nhh", "pepos11159@dyleris.com",
+ * or other artifacts of the cart-sync `Store` collection not enforcing
+ * a name validator. Used as a belt-and-braces guard alongside the
+ * upstream store-status and verified filters.
+ */
+export function sanitizeStoreName(raw: string | undefined | null): string {
+  const s = String(raw ?? "").trim();
+  if (!s) return "Local store";
+  if (/@.+\..+/.test(s)) return "Local store";
+  const alpha = s.replace(/[^A-Za-z]/g, "");
+  if (alpha.length < 2) return "Local store";
+  return s;
 }
 
 export interface TopDealsParams {
@@ -171,16 +188,41 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
           .limit(1)
           .lean();
         if (inv[0]) {
-          chosenStore = storeById.get(String((inv[0] as any).storeId)) ?? null;
+          const candidate = storeById.get(String((inv[0] as any).storeId)) ?? null;
+          // Only adopt the candidate if it is an active, verified store.
+          // Dead / unverified / draft stores used to surface here and
+          // leak junk names like "Nh" or "pepos11159@dyleris.com".
+          if (candidate && candidate.status === StoreStatus.ACTIVE && candidate.verified === true) {
+            chosenStore = candidate;
+          }
         }
       }
     }
-    // If no geo-restricted store, pick the first store that has the product.
+    // No geo-restricted store → fall back to a verified, active store
+    // anywhere in the catalog. We deliberately do NOT pick a random
+    // store, because that surfaced cards with junk store names for
+    // users without coordinates. If no such store stocks the product,
+    // we drop the promo entirely.
     if (!chosenStore) {
-      const inv: any[] = await inventory.find({ "products.productId": promo.productId }).limit(1).lean();
-      if (inv[0]) {
-        const st: any = await store.findById((inv[0] as any).storeId).lean();
-        chosenStore = st ?? null;
+      const inv: any[] = await inventory
+        .find({ "products.productId": promo.productId })
+        .limit(50)
+        .lean();
+      const candidateIds = inv
+        .map((row: any) => String(row.storeId))
+        .filter((id: string) => Types.ObjectId.isValid(id))
+        .map((id: string) => new Types.ObjectId(id));
+      if (candidateIds.length > 0) {
+        const candidates: any[] = await store
+          .find({
+            _id: { $in: candidateIds },
+            status: StoreStatus.ACTIVE,
+            verified: true,
+          })
+          .sort({ "rating.avg": -1, updatedAt: -1 })
+          .limit(1)
+          .lean();
+        chosenStore = candidates[0] ?? null;
       }
     }
 
@@ -279,7 +321,7 @@ async function buildPromoCard(args: {
     brand: prod.brand,
     category: prod.category,
     storeId: String(store._id),
-    storeName: store.name,
+    storeName: sanitizeStoreName(store.name),
     storeImage: store.image ?? store.storeImage,
     storeAddress: store.address?.street ?? store.address?.full,
     storeDistanceMeters: store._distanceMeters,

@@ -24,6 +24,7 @@ async function reverseGeocodeToAddress(
     address: addressName,
     lat: latitude,
     lng: longitude,
+    isGps: true,
   };
 }
 

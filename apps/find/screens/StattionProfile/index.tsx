@@ -70,6 +70,8 @@ import { formatDuration } from "../../utils/formatters";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 import { filterProductsForUser } from "../../services/ageRestriction";
 import { StationProfileScreenSkeleton } from "../../components/skeleton/FyngoScreenSkeletons";
+import { getStorePlaceholder, getProductPlaceholder } from "../../utils/fallbackImages";
+
 
 /** Cheap category chip right after All + Limited Deal row (case / underscore insensitive). */
 function orderStoreProductCategoriesAfterDeals(categories: string[]): string[] {
@@ -306,11 +308,194 @@ function formatCategoryLabel(cat: string): string {
   return String(cat).trim().replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const StationProductGridItem = ({
+  item,
+  navigation,
+  stationId,
+}: {
+  item: any;
+  navigation: any;
+  stationId: string;
+}) => {
+  const [imageError, setImageError] = useState(false);
+  const imageUrl = item.image ? (resolveImageUrl(item.image) || item.image) : null;
+  const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file')) && !imageError;
+  const isEmojiOrText = imageUrl && !isValidImageUrl && !imageError;
+  const fallbackId = String(item.id ?? item.name ?? '');
+  const productPlaceholder = getProductPlaceholder(fallbackId);
+
+  return (
+    <TouchableOpacity
+      style={styles.productCard}
+      onPress={() => (navigation as any).navigate("top-deals-detail", {
+        productId: item.id,
+        storeId: stationId,
+        productName: item.name,
+        category: item.category,
+        dealPrice: item.dealPrice ?? null,
+        originalPrice: item.price ?? null,
+        dealDescription: item.dealDescription ?? item.productDescription ?? "",
+        productDescription: item.productDescription ?? "",
+        badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
+      })}
+      activeOpacity={0.8}
+    >
+      <View style={styles.prodImageContainer}>
+        {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
+          <View style={styles.liveDealBadge}>
+            <Text style={styles.liveDealBadgeText}>Limited Deal</Text>
+          </View>
+        ) : null}
+        {isValidImageUrl ? (
+          <Image
+            source={{ uri: imageUrl }}
+            onError={() => setImageError(true)}
+            style={styles.prodImage}
+            resizeMode="contain"
+          />
+        ) : (
+          <View style={styles.prodImagePlaceholder}>
+            {isEmojiOrText ? (
+              <Text style={styles.prodEmojiText}>{imageUrl}</Text>
+            ) : (
+              <Image
+                source={productPlaceholder}
+                style={styles.prodImage}
+                resizeMode="contain"
+              />
+            )}
+          </View>
+        )}
+        <LinearGradient
+          colors={['transparent', 'rgba(0,0,0,0.05)']}
+          style={styles.prodImageOverlay}
+        />
+      </View>
+
+      <View style={styles.prodContent}>
+        <Text style={styles.prodName} numberOfLines={1}>{item.name}</Text>
+        <Text style={styles.prodCategory}>{item.category}</Text>
+        <View style={styles.dealPriceWrap}>
+          {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
+            <>
+              <View style={styles.dealPriceRowInline}>
+                <Text style={styles.prodDealPriceText}>${Number(item.dealPrice).toFixed(2)}</Text>
+                {item.price != null && Number(item.price) > 0 ? (
+                  <Text style={styles.prodOriginalPriceText}>${Number(item.price).toFixed(2)}</Text>
+                ) : null}
+              </View>
+            </>
+          ) : item.price != null && Number(item.price) > 0 ? (
+            <Text style={styles.prodPriceText}>${Number(item.price).toFixed(2)}</Text>
+          ) : null}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+const StationProductListItem = ({
+  item,
+  navigation,
+  stationId,
+}: {
+  item: any;
+  navigation: any;
+  stationId: string;
+}) => {
+  const [imageError, setImageError] = useState(false);
+  const imageUrl = item.image ? (resolveImageUrl(item.image) || item.image) : null;
+  const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file')) && !imageError;
+  const isEmojiOrText = imageUrl && !isValidImageUrl && !imageError;
+  const fallbackId = String(item.id ?? item.name ?? '');
+  const productPlaceholder = getProductPlaceholder(fallbackId);
+
+  return (
+    <View style={{ backgroundColor: STATION_PROFILE_PAGE_BG, paddingHorizontal: 22 }}>
+      <TouchableOpacity
+        style={styles.productListCard}
+        onPress={() => (navigation as any).navigate("top-deals-detail", {
+          productId: item.id,
+          storeId: stationId,
+          productName: item.name,
+          category: item.category,
+          dealPrice: item.dealPrice ?? null,
+          originalPrice: item.price ?? null,
+          dealDescription: item.dealDescription ?? item.productDescription ?? "",
+          productDescription: item.productDescription ?? "",
+          badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
+        })}
+        activeOpacity={0.8}
+      >
+        <View style={styles.prodListImageContainer}>
+          {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
+            <View style={styles.liveDealBadge}>
+              <Text style={styles.liveDealBadgeText}>Limited Deal</Text>
+            </View>
+          ) : null}
+          {isValidImageUrl ? (
+            <>
+              <Image
+                source={{ uri: imageUrl }}
+                onError={() => setImageError(true)}
+                style={styles.prodListImage}
+                resizeMode="contain"
+              />
+              <LinearGradient
+                colors={['transparent', 'rgba(0,0,0,0.1)']}
+                style={styles.prodListImageOverlay}
+              />
+            </>
+          ) : isEmojiOrText ? (
+            <View style={styles.prodListImagePlaceholder}>
+              <Text style={{ fontSize: 28 }}>{imageUrl}</Text>
+            </View>
+          ) : (
+            <View style={styles.prodListImagePlaceholder}>
+              <Image
+                source={productPlaceholder}
+                style={styles.prodListImage}
+                resizeMode="contain"
+              />
+            </View>
+          )}
+        </View>
+        <View style={styles.prodListContent}>
+          <Text style={styles.prodListTitle} numberOfLines={1}>{item.name}</Text>
+          <Text style={styles.prodListCategory}>{item.category}</Text>
+          <View style={styles.dealPriceWrap}>
+            {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
+              <>
+                <View style={styles.dealPriceRowInline}>
+                  <Text style={styles.prodListDealPrice}>${Number(item.dealPrice).toFixed(2)}</Text>
+                  {item.price != null && Number(item.price) > 0 ? (
+                    <Text style={styles.prodListOriginalPrice}>${Number(item.price).toFixed(2)}</Text>
+                  ) : null}
+                </View>
+              </>
+            ) : item.price != null && Number(item.price) > 0 ? (
+              <Text style={styles.prodListPrice}>${Number(item.price).toFixed(2)}</Text>
+            ) : null}
+          </View>
+        </View>
+        <View style={styles.prodListArrow}>
+          <View style={styles.arrowContainer}>
+            <Ionicons name="chevron-forward" size={18} color="#166534" />
+          </View>
+        </View>
+      </TouchableOpacity>
+    </View>
+  );
+};
+
 const StationProfile: React.FC = () => {
+
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const route: any = useRoute();
   const stationId: string | undefined = route?.params?.stationId;
+  const [headerImageError, setHeaderImageError] = useState(false);
+
   const passedLat: number | undefined = route?.params?.userLat;
   const passedLng: number | undefined = route?.params?.userLng;
 
@@ -1574,181 +1759,21 @@ const StationProfile: React.FC = () => {
     </View>
   );
 
-  const renderProduct = ({ item }: { item: any }) => {
-    // const threshold = item.thresholdLow ?? 5;
-    // const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
+  const renderProduct = ({ item }: { item: any }) => (
+    <StationProductGridItem
+      item={item}
+      navigation={navigation}
+      stationId={stationId ?? ""}
+    />
+  );
 
-    // Resolve and validate image URL
-    const imageUrl = item.image ? (resolveImageUrl(item.image) || item.image) : null;
-    const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
-    const isEmojiOrText = imageUrl && !isValidImageUrl;
-
-    return (
-      <TouchableOpacity
-        style={styles.productCard}
-        onPress={() => (navigation as any).navigate("top-deals-detail", {
-          productId: item.id,
-          storeId: stationId,
-          productName: item.name,
-          category: item.category,
-          dealPrice: item.dealPrice ?? null,
-          originalPrice: item.price ?? null,
-          dealDescription: item.dealDescription ?? item.productDescription ?? "",
-          productDescription: item.productDescription ?? "",
-          badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
-        })}
-        activeOpacity={0.8}
-      >
-        <View style={styles.prodImageContainer}>
-          {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
-            <View style={styles.liveDealBadge}>
-              <Text style={styles.liveDealBadgeText}>Limited Deal</Text>
-            </View>
-          ) : null}
-          {isValidImageUrl ? (
-            <Image
-              source={{ uri: imageUrl }}
-              style={styles.prodImage}
-              resizeMode="contain"
-            />
-          ) : (
-            <View style={styles.prodImagePlaceholder}>
-              {isEmojiOrText ? (
-                <Text style={styles.prodEmojiText}>{imageUrl}</Text>
-              ) : (
-                <View style={styles.prodImagePlaceholderBg}>
-                  <Package size={32} color="#166534" strokeWidth={1.5} />
-                </View>
-              )}
-            </View>
-          )}
-          <LinearGradient
-            colors={['transparent', 'rgba(0,0,0,0.05)']}
-            style={styles.prodImageOverlay}
-          />
-        </View>
-
-        <View style={styles.prodContent}>
-          <Text style={styles.prodName} numberOfLines={1}>{item.name}</Text>
-          <Text style={styles.prodCategory}>{item.category}</Text>
-          <View style={styles.dealPriceWrap}>
-            {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
-              <>
-                <View style={styles.dealPriceRowInline}>
-                  <Text style={styles.prodDealPriceText}>${Number(item.dealPrice).toFixed(2)}</Text>
-                  {item.price != null && Number(item.price) > 0 ? (
-                    <Text style={styles.prodOriginalPriceText}>${Number(item.price).toFixed(2)}</Text>
-                  ) : null}
-                </View>
-              </>
-            ) : item.price != null && Number(item.price) > 0 ? (
-              <Text style={styles.prodPriceText}>${Number(item.price).toFixed(2)}</Text>
-            ) : null}
-          </View>
-          {/* Product stock status hidden
-          <View style={styles.prodPriceRow}>
-            <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
-              <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
-              <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
-            </View>
-          </View>
-          */}
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
-  const renderProductList = ({ item }: { item: any }) => {
-    // const threshold = item.thresholdLow ?? 5;
-    // const stockInfo = item.stockInfo || calculateStockStatus(item.stock ?? 0, threshold, item.status);
-
-    // Resolve and validate image URL
-    const imageUrl = item.image ? (resolveImageUrl(item.image) || item.image) : null;
-    const isValidImageUrl = imageUrl && (imageUrl.startsWith('http') || imageUrl.startsWith('file'));
-    const isEmojiOrText = imageUrl && !isValidImageUrl;
-
-    return (
-      <View style={{ backgroundColor: STATION_PROFILE_PAGE_BG, paddingHorizontal: 22 }}>
-        <TouchableOpacity
-          style={styles.productListCard}
-          onPress={() => (navigation as any).navigate("top-deals-detail", {
-            productId: item.id,
-            storeId: stationId,
-            productName: item.name,
-            category: item.category,
-            dealPrice: item.dealPrice ?? null,
-            originalPrice: item.price ?? null,
-            dealDescription: item.dealDescription ?? item.productDescription ?? "",
-            productDescription: item.productDescription ?? "",
-            badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
-          })}
-          activeOpacity={0.8}
-        >
-          <View style={styles.prodListImageContainer}>
-            {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
-              <View style={styles.liveDealBadge}>
-                <Text style={styles.liveDealBadgeText}>Limited Deal</Text>
-              </View>
-            ) : null}
-            {isValidImageUrl ? (
-              <>
-                <Image
-                  source={{ uri: imageUrl }}
-                  style={styles.prodListImage}
-                  resizeMode="contain"
-                />
-                <LinearGradient
-                  colors={['transparent', 'rgba(0,0,0,0.1)']}
-                  style={styles.prodListImageOverlay}
-                />
-              </>
-            ) : isEmojiOrText ? (
-              <View style={styles.prodListImagePlaceholder}>
-                <Text style={{ fontSize: 28 }}>{imageUrl}</Text>
-              </View>
-            ) : (
-              <View style={styles.prodListImagePlaceholder}>
-                <View style={styles.prodListImagePlaceholderBg}>
-                  <Package size={28} color="#CBD5E1" strokeWidth={1.5} />
-                </View>
-              </View>
-            )}
-          </View>
-          <View style={styles.prodListContent}>
-            <Text style={styles.prodListTitle} numberOfLines={1}>{item.name}</Text>
-            <Text style={styles.prodListCategory}>{item.category}</Text>
-            <View style={styles.dealPriceWrap}>
-              {item.dealPrice != null && Number(item.dealPrice) > 0 ? (
-                <>
-                  <View style={styles.dealPriceRowInline}>
-                    <Text style={styles.prodListDealPrice}>${Number(item.dealPrice).toFixed(2)}</Text>
-                    {item.price != null && Number(item.price) > 0 ? (
-                      <Text style={styles.prodListOriginalPrice}>${Number(item.price).toFixed(2)}</Text>
-                    ) : null}
-                  </View>
-                </>
-              ) : item.price != null && Number(item.price) > 0 ? (
-                <Text style={styles.prodListPrice}>${Number(item.price).toFixed(2)}</Text>
-              ) : null}
-            </View>
-            {/* Product stock status hidden
-            <View style={styles.prodListMeta}>
-              <View style={[styles.stockBadgeInline, { backgroundColor: stockInfo.bgColor }]}>
-                <View style={[styles.stockDot, { backgroundColor: stockInfo.color }]} />
-                <Text style={[styles.stockLabelInline, { color: stockInfo.color }]}>{stockInfo.label}</Text>
-              </View>
-            </View>
-            */}
-          </View>
-          <View style={styles.prodListArrow}>
-            <View style={styles.arrowContainer}>
-              <Ionicons name="chevron-forward" size={18} color="#166534" />
-            </View>
-          </View>
-        </TouchableOpacity>
-      </View>
-    );
-  };
+  const renderProductList = ({ item }: { item: any }) => (
+    <StationProductListItem
+      item={item}
+      navigation={navigation}
+      stationId={stationId ?? ""}
+    />
+  );
 
   // Minimal skeleton – gradient hero (no weird overlay), content card below in flow
   const MinimalSkeleton = () => {
@@ -1906,21 +1931,22 @@ const StationProfile: React.FC = () => {
     <View style={styles.container}>
       {/* 1. TOP IMAGE SECTION (with Carousel) */}
       <View style={styles.imageHeaderContainer}>
-        {stationData?.images && stationData.images.length > 0 ? (
+        {stationData?.images && stationData.images.length > 0 && !headerImageError ? (
           <Animated.View style={[styles.imageCarouselContainer, { opacity: fadeAnim }]}>
             <Image
               source={{ uri: stationData.images[currentImageIndex] }}
+              onError={() => setHeaderImageError(true)}
               style={styles.imageHeader}
               resizeMode="cover"
             />
           </Animated.View>
         ) : (
           <View style={[styles.imageHeader, { backgroundColor: '#DCFCE7', justifyContent: 'center', alignItems: 'center' }]}>
-            <LinearGradient
-              colors={['#DCFCE7', '#BBF7D0']}
-              style={StyleSheet.absoluteFillObject}
+            <Image
+              source={getStorePlaceholder(stationId ?? stationData?.name)}
+              style={styles.imageHeader}
+              resizeMode="cover"
             />
-            <Store size={80} color="#166534" strokeWidth={1} />
           </View>
         )}
         <LinearGradient

@@ -24,6 +24,7 @@ import { ShopDetailProductsSkeleton } from '@/components/skeleton/FyngoScreenSke
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { HomeFilterChip } from '@/screens/Dashboard/figma/homeFigmaUi';
+import { getStorePlaceholder } from '../../utils/fallbackImages';
 
 import {
   ShopDetailActionRow,
@@ -115,8 +116,11 @@ export default function StoreDetailScreen() {
 
   const showFlashSaleCarousel = flashSaleBanners.length > 0;
 
+  const [heroImageError, setHeroImageError] = useState(false);
+
   const heroSource = useMemo((): ImageSourcePropType => {
     if (!store) return SHOP_DETAIL_IMAGES.hero;
+    if (heroImageError) return getStorePlaceholder(store.id ?? store.name);
     const img = store.heroImage;
     if (
       typeof img === 'object' &&
@@ -125,10 +129,11 @@ export default function StoreDetailScreen() {
       typeof img.uri === 'string' &&
       !img.uri
     ) {
-      return SHOP_DETAIL_IMAGES.hero;
+      return getStorePlaceholder(store.id ?? store.name);
     }
     return img;
-  }, [store]);
+  }, [store, heroImageError]);
+
 
   const beforeFlashSale = useMemo(
     () =>
@@ -490,6 +495,7 @@ export default function StoreDetailScreen() {
         <View>
           <Image
             source={heroSource}
+            onError={() => setHeroImageError(true)}
             style={styles.hero}
             resizeMode="cover"
             accessibilityLabel={store.name}

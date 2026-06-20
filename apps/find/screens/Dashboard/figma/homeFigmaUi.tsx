@@ -24,6 +24,7 @@ import {
   HOME_STORE_CARD_SHADOW,
   type HomeStoreCardData,
 } from './homeStoreCardAssets';
+import { getStorePlaceholder } from '../../../utils/fallbackImages';
 
 export const HOME_CARD_SHADOW = {
   shadowColor: '#221B3F',
@@ -521,6 +522,7 @@ export function HomeStoreCard({
   onRatingPress,
   favorited = false,
   onFavoritePress,
+  id,
 }: HomeStoreCardData & {
   sx: number;
   marginBottom?: number;
@@ -529,6 +531,10 @@ export function HomeStoreCard({
   favorited?: boolean;
   onFavoritePress?: () => void;
 }) {
+  const [imageError, setImageError] = useState(false);
+  const fallbackId = String(id ?? name ?? '');
+  const finalImage = (image && !imageError) ? image : getStorePlaceholder(fallbackId);
+
   const isGas = variant === 'gas-station';
   const cRadius = u(CARD.radius, sx);
 
@@ -562,9 +568,14 @@ export function HomeStoreCard({
             paddingBottom: u(CARD.imageBottom, sx),
           }}
         >
-          {image ? (
+          {finalImage ? (
             <Image
-              source={image}
+              source={finalImage}
+              onError={() => {
+                if (image && typeof image === 'object' && 'uri' in image && image.uri) {
+                  setImageError(true);
+                }
+              }}
               style={{
                 width: u(CARD.imageSize, sx),
                 height: u(CARD.imageSize, sx),

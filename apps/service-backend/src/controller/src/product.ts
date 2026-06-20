@@ -778,9 +778,11 @@ const getCategoryCounts = async (req: Request) => {
 
 // Get popular/trending products nearby (based on what users have in their carts in that area)
 const getPopularNearby = async (req: Request) => {
-  const { lat, lng, radius = 50000, limit = 10 } = req.body;
+  const { lat, lng, radius = 5000, limit = 5 } = req.body;
   const Store = (req as any).models.store;
   const Product = (req as any).models.product;
+  const StoreProductConfig = (req as any).models.storeProductConfig;
+  const PromoProduct = (req as any).models.promoProduct;
 
   if (typeof lat !== "number" || typeof lng !== "number") {
     throw new Exception("Latitude and longitude required", Exception.Type.InvalidParam);
@@ -796,57 +798,107 @@ const getPopularNearby = async (req: Request) => {
     },
     status: StoreStatus.ACTIVE,
     verified: true
-  }).select("_id").lean();
+  }).select("_id name").lean();
 
   if (nearbyStores.length === 0) return [];
 
+  const storeMap = new Map(nearbyStores.map((s: any) => [s._id.toString(), s.name]));
   const storeIds = nearbyStores.map((s: any) => s._id);
 
-  // 2. Find Products in Purchases linked to these Stores (True "Popularity" based on purchase history)
-  const Purchase = (req as any).models.purchase;
+  // 2. Fetch all products available in nearby stores
+  const storeConfigs = await StoreProductConfig.find({
+    storeId: { $in: storeIds }
+  }).lean();
 
-  const pipeline = [
-    {
-      $match: {
-        storeId: { $in: storeIds },
-        status: {
-          $in: [
-            PurchaseStatus.CONFIRMED,
-            PurchaseStatus.PROCESSING,
-            PurchaseStatus.FULFILLED,
-            PurchaseStatus.PARTIAL
-          ]
-        }
+  if (storeConfigs.length === 0) return [];
+
+  const availableProductIds = storeConfigs.map((c: any) => c.productId);
+
+  // 3. Fetch Top Promo Products (High Coins)
+  const promos = await PromoProduct.find({
+    productId: { $in: availableProductIds },
+    status: "active"
+  }).sort({ coinReward: -1 }).limit(Number(limit)).lean();
+
+  // 4. Fetch Top Deals (High Discounts)
+  const deals = storeConfigs.filter((c: any) => c.productPrice && c.dealPrice && c.dealPrice < c.productPrice);
+  deals.sort((a: any, b: any) => {
+    const savingsA = (a.productPrice - a.dealPrice) / a.productPrice;
+    const savingsB = (b.productPrice - b.dealPrice) / b.productPrice;
+    return savingsB - savingsA;
+  });
+  const topDeals = deals.slice(0, Number(limit));
+
+  // 5. Merge Promos and Deals
+  const combinedItems: any[] = [];
+  const processedProductIds = new Set<string>();
+
+  const getBestConfig = (productIdStr: string) => {
+    return storeConfigs.find((c: any) => c.productId.toString() === productIdStr);
+  };
+
+  for (const promo of promos) {
+    const pidStr = promo.productId.toString();
+    if (!processedProductIds.has(pidStr)) {
+      const config = getBestConfig(pidStr);
+      if (config) {
+        combinedItems.push({
+          productId: promo.productId,
+          storeId: config.storeId,
+          storeName: storeMap.get(config.storeId.toString()) || "Nearby store",
+          dealPrice: config.dealPrice,
+          originalPrice: config.productPrice,
+          savingsPercent: config.productPrice && config.dealPrice ? ((config.productPrice - config.dealPrice) / config.productPrice) * 100 : undefined,
+          coins: promo.coinReward,
+        });
+        processedProductIds.add(pidStr);
       }
-    }, // Filter purchases for nearby stores and valid status
-    { $unwind: "$items" },
-    {
-      $group: {
-        _id: "$items.productId",
-        count: { $sum: "$items.qty" } // Count total quantity purchased
-      }
-    },
-    { $sort: { count: -1 } }, // Most popular first
-    { $limit: Number(limit) }
-  ];
+    }
+  }
 
-  const popularProductIds = await Purchase.aggregate(pipeline);
+  for (const deal of topDeals) {
+    const pidStr = deal.productId.toString();
+    if (!processedProductIds.has(pidStr)) {
+      combinedItems.push({
+        productId: deal.productId,
+        storeId: deal.storeId,
+        storeName: storeMap.get(deal.storeId.toString()) || "Nearby store",
+        dealPrice: deal.dealPrice,
+        originalPrice: deal.productPrice,
+        savingsPercent: deal.productPrice && deal.dealPrice ? ((deal.productPrice - deal.dealPrice) / deal.productPrice) * 100 : undefined,
+      });
+      processedProductIds.add(pidStr);
+    }
+  }
 
-  if (popularProductIds.length === 0) return [];
+  // Randomize the combined items
+  combinedItems.sort(() => Math.random() - 0.5);
+  const finalItems = combinedItems.slice(0, Number(limit));
 
-  const ids = popularProductIds.map((p: any) => p._id);
+  if (finalItems.length === 0) return [];
 
-  // 3. Fetch Product Details (include images field)
-  const products = await Product.find({ _id: { $in: ids } })
+  // 6. Fetch actual product details
+  const finalProductIds = finalItems.map((item) => item.productId);
+  const products = await Product.find({ _id: { $in: finalProductIds } })
     .select("_id name brand category images image sizeOrVariant sku upc productId")
     .lean();
 
-  // Sort to match the aggregation order
-  const sortedProducts = ids.map((id: any) => products.find((p: any) => p._id.toString() === id.toString())).filter(Boolean);
+  // Merge product details with the item info
+  const enrichedProducts = finalItems.map((item) => {
+    const prod = products.find((p: any) => p._id.toString() === item.productId.toString());
+    if (!prod) return null;
+    return {
+      ...prod,
+      storeName: item.storeName,
+      storeId: item.storeId,
+      dealPrice: item.dealPrice,
+      originalPrice: item.originalPrice,
+      savingsPercent: item.savingsPercent,
+      coins: item.coins
+    };
+  }).filter(Boolean);
 
-  // Sign images
-  const signedProducts = await Promise.all(sortedProducts.map(async (p: any) => await signProductImages(p)));
-
+  const signedProducts = await Promise.all(enrichedProducts.map(async (p: any) => await signProductImages(p)));
   return signedProducts;
 };
 

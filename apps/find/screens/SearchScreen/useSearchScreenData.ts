@@ -11,7 +11,7 @@ import {
   session,
   storeService,
 } from '../../services';
-import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
+import { fetchWithCache, queryKeys, queryTTL, useQuery } from '../../hooks/query';
 import { filterProductsForUser, filterStationsForUser } from '../../services/ageRestriction';
 import type { ProductSuggestion, StationSuggestion } from '../../services/search';
 
@@ -32,17 +32,68 @@ export function useSearchScreenData(initialQuery = '') {
 
   const [query, setQuery] = useState(initialQuery);
   const [loading, setLoading] = useState(false);
-  const [popularLoading, setPopularLoading] = useState(true);
   const [user, setUser] = useState<any>(null);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const [stations, setStations] = useState<StationSuggestion[]>([]);
   const [products, setProducts] = useState<ProductSuggestion[]>([]);
-  const [popularStores, setPopularStores] = useState<StationSuggestion[]>([]);
-  const [popularProducts, setPopularProducts] = useState<IProduct[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Record<string, boolean>>({});
 
-  const lastPopularCoordsRef = useRef<string | null>(null);
+  // Local overrides for review updates
+  const [localStoreUpdates, setLocalStoreUpdates] = useState<Record<string, Partial<StationSuggestion>>>({});
+
+  const trimmedQuery = query.trim();
+  const isSearching = trimmedQuery.length > 0;
+
+  const popularStoresQuery = useQuery({
+    queryKey: queryKeys.nearestStores({ lat: location?.lat, lng: location?.lng }),
+    queryFn: () => storeService.getNearestStores({ lat: location!.lat, lng: location!.lng, radius: 15000, limit: 10 }),
+    staleTime: queryTTL.short,
+    enabled: !!location?.lat && !!location?.lng && !isSearching,
+  });
+
+  const popularProductsQuery = useQuery({
+    queryKey: queryKeys.popularProducts({ lat: location?.lat, lng: location?.lng }),
+    queryFn: () => productService.getPopularNearby({ lat: location!.lat, lng: location!.lng, limit: 5, radius: 5000 }),
+    staleTime: queryTTL.short,
+    enabled: !!location?.lat && !!location?.lng && !isSearching,
+  });
+
+  const popularStores = useMemo(() => {
+    const stores = popularStoresQuery.data || [];
+    return stores.map((s: any) => {
+      const station = s as unknown as StationSuggestion;
+      const updates = localStoreUpdates[String(station.id)] || {};
+      return {
+        ...station,
+        ...updates,
+        distance: station.distance || s._distanceText || 'Nearby',
+        _distanceMeters: s._distanceMeters,
+      };
+    });
+  }, [popularStoresQuery.data, localStoreUpdates]);
+
+  const popularProducts = popularProductsQuery.data || [];
+  const popularLoading = popularStoresQuery.isLoading || popularProductsQuery.isLoading;
+
+  const refetchAll = useCallback(() => {
+    if (location?.lat && location?.lng && !isSearching) {
+      popularStoresQuery.refetch();
+      popularProductsQuery.refetch();
+    }
+  }, [location?.lat, location?.lng, isSearching, popularStoresQuery, popularProductsQuery]);
+
+  const isRefetching = popularStoresQuery.isFetching || popularProductsQuery.isFetching;
+
+  // Background auto-refresh (every 2 mins)
+  useEffect(() => {
+    if (!location?.lat || !location?.lng || isSearching) return;
+    const interval = setInterval(() => {
+      popularStoresQuery.refetch();
+      popularProductsQuery.refetch();
+    }, 120000);
+    return () => clearInterval(interval);
+  }, [location?.lat, location?.lng, isSearching, popularStoresQuery, popularProductsQuery]);
 
   useEffect(() => {
     let mounted = true;
@@ -63,24 +114,19 @@ export function useSearchScreenData(initialQuery = '') {
       STORE_REVIEW_UPDATED_EVENT,
       (payload: StoreReviewUpdatedPayload) => {
         if (!payload.storeId) return;
-        const applyUpdate = (list: StationSuggestion[]) =>
-          list.map((station) =>
+        const updates: Partial<StationSuggestion> = {};
+        if (payload.averageRating != null) updates.rating = payload.averageRating;
+        if (payload.totalReviews != null) updates.reviews = payload.totalReviews;
+
+        setLocalStoreUpdates(prev => ({ ...prev, [payload.storeId!]: { ...(prev[payload.storeId!] || {}), ...updates } }));
+
+        setStations((prev) =>
+          prev.map((station) =>
             String(station.id) !== payload.storeId
               ? station
-              : {
-                ...station,
-                rating:
-                  payload.averageRating != null
-                    ? payload.averageRating
-                    : station.rating,
-                reviews:
-                  payload.totalReviews != null
-                    ? payload.totalReviews
-                    : station.reviews,
-              },
-          );
-        setStations((prev) => applyUpdate(prev));
-        setPopularStores((prev) => applyUpdate(prev));
+              : { ...station, ...updates }
+          )
+        );
       },
     );
     return () => subscription.remove();
@@ -92,10 +138,6 @@ export function useSearchScreenData(initialQuery = '') {
       setLocation({ lat: current.lat, lng: current.lng });
       return;
     }
-    // Fire-and-forget: warm the in-memory location cache from AsyncStorage
-    // so `loadPopular` can run on the very next render tick instead of
-    // waiting for the subscribe callback. This is a pure read — no network,
-    // no permission prompt — so it cannot change global state.
     void locationService.getCachedCurrentLocation().then((cached) => {
       if (cached) setLocation({ lat: cached.lat, lng: cached.lng });
     });
@@ -114,47 +156,6 @@ export function useSearchScreenData(initialQuery = '') {
       eventSub.remove();
     };
   }, [navigation, syncLocation]);
-
-  const loadPopular = useCallback(async (lat: number, lng: number) => {
-    setPopularLoading(true);
-    try {
-      const [stores, prods] = await Promise.all([
-        fetchWithCache(
-          queryKeys.nearestStores({ lat, lng }),
-          () => storeService.getNearestStores({ lat, lng, radius: 15000, limit: 10 }),
-          { staleTime: queryTTL.short },
-        ),
-        fetchWithCache(
-          queryKeys.popularProducts({ lat, lng }),
-          () => productService.getPopularNearby({ lat, lng, limit: 5, radius: 5000 }),
-          { staleTime: queryTTL.short },
-        ),
-      ]);
-      const normalized = (stores || []).map((s) => {
-        const station = s as unknown as StationSuggestion;
-        return {
-          ...station,
-          distance: station.distance || (s as { _distanceText?: string })._distanceText || 'Nearby',
-          _distanceMeters: (s as any)._distanceMeters,
-        };
-      });
-      setPopularStores(normalized);
-      setPopularProducts(prods || []);
-    } catch {
-      setPopularStores([]);
-      setPopularProducts([]);
-    } finally {
-      setPopularLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!location?.lat || !location?.lng) return;
-    const key = `${location.lat.toFixed(6)}_${location.lng.toFixed(6)}`;
-    if (lastPopularCoordsRef.current === key) return;
-    lastPopularCoordsRef.current = key;
-    loadPopular(location.lat, location.lng);
-  }, [location?.lat, location?.lng, loadPopular]);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -185,9 +186,6 @@ export function useSearchScreenData(initialQuery = '') {
 
     return () => clearTimeout(timer);
   }, [query, location]);
-
-  const trimmedQuery = query.trim();
-  const isSearching = trimmedQuery.length > 0;
 
   const displayedStations = useMemo(() => {
     const filtered = filterStationsForUser(isSearching ? stations : popularStores, user) as StationSuggestion[];
@@ -309,5 +307,7 @@ export function useSearchScreenData(initialQuery = '') {
     openProduct,
     toggleFavorite,
     openScanner,
+    refetchAll,
+    isRefetching,
   };
 }

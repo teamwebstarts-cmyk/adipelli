@@ -87,7 +87,8 @@ export function mapPopularProductToTrending(product: IProduct & Record<string, u
       originalPrice != null && dealPrice != null && originalPrice > dealPrice
         ? formatMoney(originalPrice)
         : undefined,
-    points: (product as { coins?: number }).coins,
+    points: (product as { coins?: number }).coins ? String((product as { coins?: number }).coins) : undefined,
+    promoProductId: (product as { coins?: number }).coins ? "true" : undefined,
     favorited: !!(product as { isFavorited?: boolean }).isFavorited,
     storeId: String((product as { storeId?: string }).storeId ?? ''),
   };

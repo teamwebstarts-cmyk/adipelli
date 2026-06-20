@@ -83,16 +83,8 @@ const ViewOnMapCenterGlowMarker = React.memo(({ mapCenter, u }: { mapCenter: { l
 });
 
 const ViewOnMapRadiusBoundaryMarker = React.memo(({ mapCenter, u }: { mapCenter: { latitude: number; longitude: number }; u: (val: number) => number }) => {
-  const [tracksViewChanges, setTracksViewChanges] = useState(true);
-
-  useEffect(() => {
-    setTracksViewChanges(true);
-    const t = setTimeout(() => setTracksViewChanges(false), 500);
-    return () => clearTimeout(t);
-  }, [mapCenter]);
-
   return (
-    <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracksViewChanges} zIndex={-1}>
+    <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges>
       <ViewOnMapRadiusBoundary u={u} />
     </Marker>
   );

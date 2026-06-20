@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  RefreshControl,
   StatusBar,
   StyleSheet,
   View,
@@ -44,6 +45,8 @@ export default function SearchScreen() {
     openProduct,
     toggleFavorite,
     openScanner,
+    refetchAll,
+    isRefetching,
   } = useSearchScreenData();
 
   const layout = SEARCH_SCREEN_LAYOUT;
@@ -114,6 +117,14 @@ export default function SearchScreen() {
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={refetchAll}
+              tintColor={FIGMA_COLORS.primary}
+              colors={[FIGMA_COLORS.primary]}
+            />
+          }
         >
           <View style={styles.content}>
             <View style={styles.headerBlock}>

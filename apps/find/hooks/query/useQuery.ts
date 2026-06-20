@@ -171,32 +171,36 @@ function stableKey(key: readonly unknown[]): string {
   }
 }
 
+/**
+ * Stable empty slot returned by `snapshot` when no entry exists for a key.
+ *
+ * `useSyncExternalStore` compares its `getSnapshot` return value across
+ * renders with `Object.is`; if `snapshot` produces a fresh object on
+ * every call, React concludes the store changed every render and enters
+ * the "Maximum update depth exceeded" loop. Returning a single
+ * module-level constant for the empty case (and the live slot by
+ * reference for the populated case) breaks that cycle: as long as the
+ * underlying cache slot hasn't been replaced, `Object.is` is stable.
+ */
+const EMPTY_SLOT = {
+  data: undefined,
+  status: "idle" as const,
+  error: undefined,
+  fetchedAt: 0,
+  staleAt: 0,
+  gcAt: 0,
+  inflight: undefined,
+};
+
 function snapshot(key: readonly unknown[]) {
+  // Return the live cache slot by reference when present, or the
+  // module-level EMPTY_SLOT otherwise. Earlier this function built
+  // a fresh object on every call, which made `useSyncExternalStore`
+  // think the store changed on every render and produced the
+  // "Maximum update depth exceeded" loop on screens that mount
+  // queries (e.g. the Search screen).
   const slot = queryClient.getEntry(key);
-  if (!slot) {
-    return {
-      data: undefined,
-      status: "idle" as const,
-      error: undefined,
-      fetchedAt: 0,
-      staleAt: 0,
-      gcAt: 0,
-      inflight: undefined,
-    };
-  }
-  // Return only the fields the UI cares about. Doing this lets
-  // useSyncExternalStore's reference comparison catch actual data
-  // changes (we always produce a new object here, which is fine
-  // because changes in cache notify us).
-  return {
-    data: slot.data,
-    status: slot.status,
-    error: slot.error,
-    fetchedAt: slot.fetchedAt,
-    staleAt: slot.staleAt,
-    gcAt: slot.gcAt,
-    inflight: slot.inflight,
-  };
+  return (slot as typeof EMPTY_SLOT | undefined) ?? EMPTY_SLOT;
 }
 
 // ---------------------------------------------------------------------------

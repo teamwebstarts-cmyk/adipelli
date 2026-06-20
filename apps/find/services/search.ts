@@ -47,6 +47,7 @@ export type StationSuggestion = {
   categories?: string[];
   image?: string;
   isStreakPartner?: boolean;
+  storeType?: string;
   /** Gas station fuel price (e.g. per liter or per gallon). When set, shown on store cards instead of distance. */
   gasStationPrice?: number;
   /** Unit for gas price: LTR (liter) or GALLON. When set, display price with this unit in Find app. */

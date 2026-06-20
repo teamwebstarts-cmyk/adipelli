@@ -276,7 +276,7 @@ export class LocationService {
     }
   }
 
-  async getDirections(origin: string, destination: string, mode: 'driving' | 'walking' | 'bicycling' | 'transit' = 'driving'): Promise<{ points: string, distance: string, duration: string } | null> {
+  async getDirections(origin: string, destination: string, mode: 'driving' | 'walking' | 'bicycling' | 'transit' = 'driving'): Promise<{ points: string, distance: string, duration: string, distanceValue?: number, durationValue?: number, steps?: Array<{ distanceMeters: number; durationSeconds: number; polyline: Array<{ latitude: number; longitude: number }>; startLatLng: { latitude: number; longitude: number }; endLatLng: { latitude: number; longitude: number }; instruction: string; maneuver: string | null; roadName: string | null }> } | null> {
     try {
       const { apiWithAuth } = require("./utils");
       console.log(`[LocationService] Fetching directions for ${mode} from ${origin} to ${destination}`);

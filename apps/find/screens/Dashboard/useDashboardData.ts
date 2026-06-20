@@ -83,6 +83,7 @@ function mapStoreToStation(s: any): StationSuggestion {
     name: s.name,
     location: s.location,
     distance: s._distanceText || 'Nearby',
+    _distanceMeters: s._distanceMeters,
     time: formatDuration(s._durationText),
     rating: typeof s.rating === 'object' && s.rating?.avg ? s.rating.avg : typeof s.rating === 'number' ? s.rating : 0,
     reviews: typeof s.rating === 'object' && s.rating?.count ? s.rating.count : 0,
@@ -154,10 +155,27 @@ export function useDashboardData() {
   const fetchStationsRef = useRef<(() => Promise<void>) | null>(null);
 
   const displayedCategories = useMemo(() => filterCategoriesForUser(categories, user), [categories, user]);
-  const displayedStations = useMemo(
-    () => filterStationsForUser(stations, user) as StationSuggestion[],
-    [stations, user],
-  );
+  const displayedStations = useMemo(() => {
+    const filtered = filterStationsForUser(stations, user) as StationSuggestion[];
+    return [...filtered].sort((a, b) => {
+      const aDist = a._distanceMeters;
+      const bDist = b._distanceMeters;
+
+      const aHasDist = typeof aDist === 'number' && !Number.isNaN(aDist) && a.distance !== 'N/A' && a.distance !== '–';
+      const bHasDist = typeof bDist === 'number' && !Number.isNaN(bDist) && b.distance !== 'N/A' && b.distance !== '–';
+
+      if (aHasDist && bHasDist) {
+        return aDist - bDist;
+      }
+      if (aHasDist && !bHasDist) {
+        return -1;
+      }
+      if (!aHasDist && bHasDist) {
+        return 1;
+      }
+      return 0;
+    });
+  }, [stations, user]);
 
   useEffect(() => {
     let mounted = true;

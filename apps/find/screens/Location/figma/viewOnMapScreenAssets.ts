@@ -4,6 +4,7 @@ import MapActionLocateIcon from '@/assets/icons/view-on-map/map-action-locate.sv
 import MapCenterGlowIcon from '@/assets/icons/view-on-map/center-glow.svg';
 import MapMarkerGasIcon from '@/assets/icons/view-on-map/map-marker-gas-station.svg';
 import MapMarkerStoreIcon from '@/assets/icons/view-on-map/map-marker-store.svg';
+import MapRadiusBoundaryIcon from '@/assets/icons/view-on-map/map-radius-boundary.svg';
 
 import type { HomeStoreCardData } from '@/screens/Dashboard/figma/homeStoreCardAssets';
 import { SELECT_ON_MAP_LIGHT_STYLE } from './selectOnMapScreenAssets';
@@ -17,6 +18,7 @@ export const VIEW_ON_MAP_ASSETS = {
 export const VIEW_ON_MAP_ICONS = {
   locationPin: LocationPinGrayIcon,
   centerGlow: MapCenterGlowIcon,
+  radiusBoundary: MapRadiusBoundaryIcon,
   actionLocate: MapActionLocateIcon,
   actionFilter: MapActionFilterIcon,
   storeMarkerRetail: MapMarkerStoreIcon,
@@ -54,8 +56,7 @@ export const VIEW_ON_MAP_LAYOUT = {
   actionButtonSize: 50,
   actionButtonGap: 9.5,
   centerGlowSize: 89.149,
-  /** Visual search radius circle on map (Figma). */
-  searchRadiusMeters: 720,
+  radiusBoundarySize: 336.89,
   /** API fetch radius — matches Dashboard nearby stores. */
   fetchRadiusMeters: 100_000,
   carouselHeight: 95,

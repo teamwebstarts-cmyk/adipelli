@@ -12,7 +12,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import MapView, { Circle, Marker, PROVIDER_GOOGLE, type MapStyleElement, type Region } from 'react-native-maps';
+import MapView, { Marker, PROVIDER_GOOGLE, type MapStyleElement, type Region } from 'react-native-maps';
 import * as Location from 'expo-location';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,6 +28,7 @@ import {
   ViewOnMapActionButtons,
   ViewOnMapCenterGlow,
   ViewOnMapLocationPill,
+  ViewOnMapRadiusBoundary,
   ViewOnMapSideActions,
   ViewOnMapStoreMarker,
 } from '../figma/viewOnMapFigmaUi';
@@ -77,6 +78,22 @@ const ViewOnMapCenterGlowMarker = React.memo(({ mapCenter, u }: { mapCenter: { l
   return (
     <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracksViewChanges}>
       <ViewOnMapCenterGlow u={u} />
+    </Marker>
+  );
+});
+
+const ViewOnMapRadiusBoundaryMarker = React.memo(({ mapCenter, u }: { mapCenter: { latitude: number; longitude: number }; u: (val: number) => number }) => {
+  const [tracksViewChanges, setTracksViewChanges] = useState(true);
+
+  useEffect(() => {
+    setTracksViewChanges(true);
+    const t = setTimeout(() => setTracksViewChanges(false), 500);
+    return () => clearTimeout(t);
+  }, [mapCenter]);
+
+  return (
+    <Marker coordinate={mapCenter} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracksViewChanges} zIndex={-1}>
+      <ViewOnMapRadiusBoundary u={u} />
     </Marker>
   );
 });
@@ -445,14 +462,7 @@ export default function ViewOnMapScreen() {
       customMapStyle={VIEW_ON_MAP_MAP_STYLE as unknown as MapStyleElement[]}
       accessibilityLabel="Interactive store map"
     >
-      <Circle
-        center={mapCenter}
-        radius={layout.searchRadiusMeters}
-        strokeColor="rgba(254, 82, 0, 0.55)"
-        strokeWidth={2}
-        fillColor="rgba(254, 82, 0, 0.06)"
-        lineDashPattern={[10, 8]}
-      />
+      <ViewOnMapRadiusBoundaryMarker mapCenter={mapCenter} u={u} />
 
       <ViewOnMapCenterGlowMarker mapCenter={mapCenter} u={u} />
 

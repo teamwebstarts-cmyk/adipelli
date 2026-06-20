@@ -123,6 +123,23 @@ export function ViewOnMapCenterGlow({ u }: ScaleProps) {
   );
 }
 
+export function ViewOnMapRadiusBoundary({ u }: ScaleProps) {
+  const Boundary = VIEW_ON_MAP_ICONS.radiusBoundary;
+  const size = u(VIEW_ON_MAP_LAYOUT.radiusBoundarySize);
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Boundary width={size} height={size} />
+    </View>
+  );
+}
+
 export function ViewOnMapStoreMarker({
   u,
   variant,

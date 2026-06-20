@@ -23,6 +23,7 @@ import {
   PRODUCT_DETAIL_LAYOUT,
   type ProductDetailData,
 } from './productDetailAssets';
+import { getProductPlaceholder } from '../../utils/fallbackImages';
 
 type ScaleProps = { u: (n: number) => number };
 
@@ -695,16 +696,20 @@ export function ProductDetailHeroCarousel({
   fallbackLetter,
   height,
   width,
+  fallbackId,
 }: ScaleProps & {
   images: readonly ImageSourcePropType[];
   /** Letter shown in the colored placeholder when `images` is empty. */
   fallbackLetter: string;
   height: number;
   width: number;
+  fallbackId?: string | null;
 }) {
   const L = PRODUCT_DETAIL_LAYOUT;
   const listRef = useRef<FlatList<ImageSourcePropType>>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [failedIndices, setFailedIndices] = useState<Record<number, boolean>>({});
+
   /**
    * True while the user's finger is on the carousel. We use this to
    * pause auto-advance so a swipe isn't interrupted mid-motion. The
@@ -747,6 +752,14 @@ export function ProductDetailHeroCarousel({
     return () => clearInterval(id);
   }, [showPager, isUserScrolling, autoplayMs, list.length, width]);
 
+  const getSourceForIndex = (index: number) => {
+    const original = list[index];
+    if (failedIndices[index] || !original || (typeof original === 'object' && 'uri' in original && !original.uri)) {
+      return getProductPlaceholder(fallbackId ?? fallbackLetter);
+    }
+    return original;
+  };
+
   if (list.length === 0) {
     return (
       <View
@@ -776,7 +789,12 @@ export function ProductDetailHeroCarousel({
   if (list.length === 1) {
     return (
       <Image
-        source={list[0]}
+        source={getSourceForIndex(0)}
+        onError={() => {
+          if (list[0] && typeof list[0] === 'object' && 'uri' in list[0] && list[0].uri) {
+            setFailedIndices((prev) => ({ ...prev, 0: true }));
+          }
+        }}
         style={{ width, height: u(height) }}
         resizeMode="cover"
         accessibilityLabel="Product hero image"
@@ -807,7 +825,12 @@ export function ProductDetailHeroCarousel({
         removeClippedSubviews
         renderItem={({ index }) => (
           <Image
-            source={list[index]}
+            source={getSourceForIndex(index)}
+            onError={() => {
+              if (list[index] && typeof list[index] === 'object' && 'uri' in list[index] && list[index].uri) {
+                setFailedIndices((prev) => ({ ...prev, [index]: true }));
+              }
+            }}
             style={{ width, height: u(height) }}
             resizeMode="cover"
             accessibilityLabel={`Product image ${index + 1} of ${list.length}`}
@@ -865,7 +888,7 @@ export function ProductDetailHeroCarousel({
                 }}
               >
                 <Image
-                  source={img}
+                  source={getSourceForIndex(i)}
                   style={{ width: '100%', height: '100%' }}
                   resizeMode="cover"
                 />

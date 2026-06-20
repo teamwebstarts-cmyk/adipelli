@@ -24,6 +24,7 @@ type Props = TrendingProductCardData & {
   coinImage: ImageSourcePropType;
   onToggleFavorite?: () => void;
   onPress?: () => void;
+  disabled?: boolean;
 };
 
 const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : {};
@@ -125,6 +126,7 @@ export function TrendingProductCard({
   onPress,
   promoProductId,
   id,
+  disabled,
 }: Props) {
   const [imageError, setImageError] = useState(false);
   const fallbackId = String(id ?? title ?? '');
@@ -162,6 +164,7 @@ export function TrendingProductCard({
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={title}
       style={({ pressed }) => [

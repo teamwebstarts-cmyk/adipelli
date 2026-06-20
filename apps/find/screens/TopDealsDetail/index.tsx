@@ -387,6 +387,14 @@ export default function TopDealsDetailScreen() {
     void loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    if (gate === "none") {
+      if (navigation.canGoBack()) {
+        navigation.goBack();
+      }
+    }
+  }, [gate, navigation]);
+
   // Re-fetch the progress (and the rest of the screen) every time the
   // screen regains focus. This is the cheapest way to reflect a
   // freshly-scanned receipt without plumbing callbacks through the

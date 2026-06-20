@@ -264,6 +264,8 @@ export function useSearchScreenData(initialQuery = '') {
 
   const openProduct = useCallback(
     (product: TrendingProductCardData) => {
+      const isPromo = !!product.discountBadge || !!product.promoProductId || (!!product.price && !!product.originalPrice && product.price !== product.originalPrice);
+      if (!isPromo) return;
       searchService.record({ term: product.title, type: 'product', targetId: product.id });
       navigation.navigate('top-deals-detail', {
         productId: product.id,

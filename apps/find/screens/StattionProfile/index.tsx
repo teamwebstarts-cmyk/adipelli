@@ -324,20 +324,26 @@ const StationProductGridItem = ({
   const fallbackId = String(item.id ?? item.name ?? '');
   const productPlaceholder = getProductPlaceholder(fallbackId);
 
+  const isPromo = item.dealPrice != null && Number(item.dealPrice) > 0;
+
   return (
     <TouchableOpacity
       style={styles.productCard}
-      onPress={() => (navigation as any).navigate("top-deals-detail", {
-        productId: item.id,
-        storeId: stationId,
-        productName: item.name,
-        category: item.category,
-        dealPrice: item.dealPrice ?? null,
-        originalPrice: item.price ?? null,
-        dealDescription: item.dealDescription ?? item.productDescription ?? "",
-        productDescription: item.productDescription ?? "",
-        badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
-      })}
+      disabled={!isPromo}
+      onPress={() => {
+        if (!isPromo) return;
+        (navigation as any).navigate("top-deals-detail", {
+          productId: item.id,
+          storeId: stationId,
+          productName: item.name,
+          category: item.category,
+          dealPrice: item.dealPrice ?? null,
+          originalPrice: item.price ?? null,
+          dealDescription: item.dealDescription ?? item.productDescription ?? "",
+          productDescription: item.productDescription ?? "",
+          badgeLabel: 'Limited Deal',
+        });
+      }}
       activeOpacity={0.8}
     >
       <View style={styles.prodImageContainer}>
@@ -410,21 +416,27 @@ const StationProductListItem = ({
   const fallbackId = String(item.id ?? item.name ?? '');
   const productPlaceholder = getProductPlaceholder(fallbackId);
 
+  const isPromo = item.dealPrice != null && Number(item.dealPrice) > 0;
+
   return (
     <View style={{ backgroundColor: STATION_PROFILE_PAGE_BG, paddingHorizontal: 22 }}>
       <TouchableOpacity
         style={styles.productListCard}
-        onPress={() => (navigation as any).navigate("top-deals-detail", {
-          productId: item.id,
-          storeId: stationId,
-          productName: item.name,
-          category: item.category,
-          dealPrice: item.dealPrice ?? null,
-          originalPrice: item.price ?? null,
-          dealDescription: item.dealDescription ?? item.productDescription ?? "",
-          productDescription: item.productDescription ?? "",
-          badgeLabel: item.dealPrice != null && Number(item.dealPrice) > 0 ? 'Limited Deal' : undefined,
-        })}
+        disabled={!isPromo}
+        onPress={() => {
+          if (!isPromo) return;
+          (navigation as any).navigate("top-deals-detail", {
+            productId: item.id,
+            storeId: stationId,
+            productName: item.name,
+            category: item.category,
+            dealPrice: item.dealPrice ?? null,
+            originalPrice: item.price ?? null,
+            dealDescription: item.dealDescription ?? item.productDescription ?? "",
+            productDescription: item.productDescription ?? "",
+            badgeLabel: 'Limited Deal',
+          });
+        }}
         activeOpacity={0.8}
       >
         <View style={styles.prodListImageContainer}>

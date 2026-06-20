@@ -372,6 +372,8 @@ export default function StoreDetailScreen() {
   const openProduct = useCallback(
     (item: ShopProductCardData) => {
       if (!stationId) return;
+      const isPromo = !!item.discountLabel || (!!item.originalPrice && !!item.price && item.originalPrice !== item.price);
+      if (!isPromo) return;
       navigation.navigate('top-deals-detail', {
         productId: item.id,
         storeId: stationId,

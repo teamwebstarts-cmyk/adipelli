@@ -172,16 +172,20 @@ export default function SearchScreen() {
                 {trendingCards.length > 0 ? (
                   <View style={styles.sectionBlock}>
                     <SearchSectionTitle u={u} light={productsCopy.light} bold={productsCopy.bold} />
-                    {trendingCards.map((product, index) => (
-                      <TrendingProductCard
-                        key={`${product.id}-${index}`}
-                        u={u}
-                        coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
-                        {...product}
-                        onToggleFavorite={() => toggleFavorite(product.id)}
-                        onPress={() => openProduct(product)}
-                      />
-                    ))}
+                    {trendingCards.map((product, index) => {
+                      const isPromo = !!product.discountBadge || !!product.promoProductId || (!!product.price && !!product.originalPrice && product.price !== product.originalPrice);
+                      return (
+                        <TrendingProductCard
+                          key={`${product.id}-${index}`}
+                          u={u}
+                          coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
+                          {...product}
+                          disabled={!isPromo}
+                          onToggleFavorite={() => toggleFavorite(product.id)}
+                          onPress={() => openProduct(product)}
+                        />
+                      );
+                    })}
                   </View>
                 ) : null}
               </>

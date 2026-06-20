@@ -2,6 +2,7 @@ import { Alert } from 'react-native';
 import * as Location from 'expo-location';
 
 import { locationService } from '@/services';
+import type { RouteStep } from './routeNavigationData';
 
 export type RouteOriginSource = 'live' | 'saved' | 'none';
 
@@ -22,10 +23,18 @@ export type RouteQuote = {
   distance: string;
   duration: string;
   points: string;
+  /** Numeric values from the backend, in meters and seconds. */
+  distanceMeters?: number;
+  durationSeconds?: number;
   /** First-step instruction, synthesized from the polyline. */
   firstInstruction?: RouteInstruction;
   /** Raw step count to indicate whether we have multi-step data. */
   stepCount?: number;
+  /**
+   * Per-step instructions, decoded from the backend. The UI prefers these
+   * over the synthesized `firstInstruction` whenever they are present.
+   */
+  steps?: RouteStep[];
 };
 
 export type LatLng = { latitude: number; longitude: number };
@@ -97,7 +106,7 @@ function bearingDegrees(p1: LatLng, p2: LatLng): number {
 }
 
 /** Haversine distance in meters. */
-function haversineMeters(a: LatLng, b: LatLng): number {
+export function haversineMeters(a: LatLng, b: LatLng): number {
   const R = 6371000;
   const toRad = (d: number) => (d * Math.PI) / 180;
   const φ1 = toRad(a.latitude);
@@ -171,12 +180,53 @@ export async function fetchRouteQuote(
   if (!data?.points) return null;
 
   const decoded = decodePolyline(data.points);
+  const rawSteps = Array.isArray((data as { steps?: unknown }).steps)
+    ? ((data as { steps: unknown[] }).steps as RouteStep[])
+    : undefined;
+
+  // Defensive: re-decode each step's polyline if the backend omitted it,
+  // falling back to the relevant slice of the overall polyline so the UI
+  // never sees a malformed step. We also clamp distanceMeters to a
+  // non-negative finite number so the live ETA math can't blow up.
+  const steps: RouteStep[] | undefined = rawSteps
+    ?.map((s, idx) => {
+      const distanceMeters = Number.isFinite(s?.distanceMeters) && s.distanceMeters > 0
+        ? s.distanceMeters
+        : 0;
+      const durationSeconds = Number.isFinite(s?.durationSeconds) && s.durationSeconds >= 0
+        ? s.durationSeconds
+        : 0;
+      const polyline = Array.isArray(s?.polyline) && s.polyline.length > 1
+        ? s.polyline
+        : [];
+      return {
+        distanceMeters,
+        durationSeconds,
+        polyline,
+        startLatLng: s?.startLatLng ?? polyline[0] ?? { latitude: 0, longitude: 0 },
+        endLatLng: s?.endLatLng ?? polyline[polyline.length - 1] ?? { latitude: 0, longitude: 0 },
+        instruction: typeof s?.instruction === 'string' && s.instruction.length > 0
+          ? s.instruction
+          : 'Continue',
+        maneuver: typeof s?.maneuver === 'string' ? s.maneuver : null,
+        roadName: typeof s?.roadName === 'string' ? s.roadName : null,
+      } satisfies RouteStep;
+    })
+    .filter((s) => s.startLatLng.latitude !== 0 || s.startLatLng.longitude !== 0);
+
   return {
     distance: data.distance || 'N/A',
     duration: data.duration || 'N/A',
     points: data.points,
+    distanceMeters: Number.isFinite((data as { distanceValue?: number }).distanceValue)
+      ? Number((data as { distanceValue: number }).distanceValue)
+      : undefined,
+    durationSeconds: Number.isFinite((data as { durationValue?: number }).durationValue)
+      ? Number((data as { durationValue: number }).durationValue)
+      : undefined,
     firstInstruction: synthesizeFirstInstruction(decoded, data.distance || ''),
     stepCount: Math.max(0, decoded.length - 1),
+    steps: steps && steps.length > 0 ? steps : undefined,
   };
 }
 
@@ -287,3 +337,73 @@ export async function resolveRouteOriginWithPrompt(): Promise<{
 
   return { origin: null, source: 'none' };
 }
+
+/**
+ * Project `p` onto the line segment [a → b] and return the perpendicular
+ * distance, in meters. Used to detect when the user has drifted off the
+ * current step's polyline (i.e. the "off-route" state). A distance of
+ * zero means the user is exactly on the segment; anything >35 m is
+ * usually a deliberate detour.
+ */
+export function perpendicularDistanceMeters(
+  p: LatLng,
+  a: LatLng,
+  b: LatLng,
+): number {
+  // Local equirectangular projection around the midpoint of the segment —
+  // accurate to a few cm over short segments, which is all we need for
+  // off-route detection.
+  const φm = ((a.latitude + b.latitude) / 2) * (Math.PI / 180);
+  const cosφ = Math.cos(φm);
+  const ax = (a.longitude - p.longitude) * cosφ;
+  const ay = a.latitude - p.latitude;
+  const bx = (b.longitude - p.longitude) * cosφ;
+  const by = b.latitude - p.latitude;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) {
+    // Degenerate segment — treat as point distance.
+    return haversineMeters(a, p);
+  }
+  let t = -(ax * dx + ay * dy) / lenSq;
+  if (t < 0) t = 0;
+  if (t > 1) t = 1;
+  const projLat = a.latitude + dy * t;
+  const projLng = a.longitude + (dx * t) / cosφ;
+  return haversineMeters(p, { latitude: projLat, longitude: projLng });
+}
+
+/**
+ * Perpendicular distance from a point to a polyline (smallest of the
+ * perpendicular distances to each segment). Falls back to the distance
+ * to the closest endpoint when the polyline has < 2 points.
+ */
+export function distanceFromPolyline(point: LatLng, polyline: LatLng[]): number {
+  if (!polyline || polyline.length === 0) return Infinity;
+  if (polyline.length === 1) return haversineMeters(point, polyline[0]);
+  let best = Infinity;
+  for (let i = 1; i < polyline.length; i += 1) {
+    const d = perpendicularDistanceMeters(point, polyline[i - 1], polyline[i]);
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/**
+ * Returns true when the user is within `thresholdMeters` of the given
+ * step endpoint — used to advance `currentStepIndex` in the realtime hook.
+ */
+export function stepEndReached(
+  user: LatLng,
+  stepEnd: LatLng,
+  thresholdMeters: number = 20,
+): boolean {
+  return haversineMeters(user, stepEnd) <= thresholdMeters;
+}
+
+/** Haversine distance in meters (public so the navigation screen can
+ * reuse it for "distance to next maneuver" without re-implementing the
+ * great-circle formula). */
+// Re-exported above; kept here as a stable name for the realtime hook
+// which imports it as a value rather than re-deriving it.

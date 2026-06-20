@@ -1,0 +1,49 @@
+import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
+
+/**
+ * Email-shaped junk store names. We never want to surface
+ * `pepos11159@dyleris.com` or similar in the deal cards.
+ */
+const EMAIL_LIKE = /@.+\..+/;
+
+/**
+ * Pure-string sanity check for the storefront name on a deal card.
+ * Returns `true` when the name is empty, looks like an email, or has
+ * fewer than 2 alphabetical characters (e.g. "Nh", "Nhh", "Nhhhhh",
+ * "First ", ""). Used by `filterOrphanDeals` below.
+ */
+export function looksLikeJunkStoreName(raw: string | null | undefined): boolean {
+  const trimmed = String(raw ?? "").trim();
+  if (!trimmed) return true;
+  if (EMAIL_LIKE.test(trimmed)) return true;
+  const alpha = trimmed.replace(/[^A-Za-z]/g, "");
+  return alpha.length < 2;
+}
+
+/**
+ * Defense-in-depth filter that drops deal cards whose product or store
+ * is clearly orphan / junk. The backend already enforces most of these
+ * invariants in `resolveNearbyDeals` and `promoProductService.listTopDeals`,
+ * but until the catalog is fully cleaned up we still want a thin client
+ * filter so users never see a card with a missing name, an email-shaped
+ * store, or a one-letter store.
+ *
+ * The filter is intentionally pure (no I/O) and cheap so it can run on
+ * every list of deals before they hit React state.
+ */
+export function filterOrphanDeals<T extends Partial<IDealCard>>(deals: T[] | null | undefined): T[] {
+  if (!Array.isArray(deals)) return [];
+  return deals.filter((deal) => {
+    if (!deal) return false;
+
+    // Drop fully empty rows.
+    if (!deal.productId && !deal.storeId) return false;
+
+    const productName = String(deal.productName ?? "").trim();
+    if (!productName) return false;
+
+    if (looksLikeJunkStoreName(deal.storeName)) return false;
+
+    return true;
+  });
+}

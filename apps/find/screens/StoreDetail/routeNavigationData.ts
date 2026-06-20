@@ -1,5 +1,36 @@
 import type { RouteTravelMode } from './figma/routeOverviewModalAssets';
 
+export type LatLng = { latitude: number; longitude: number };
+
+/**
+ * A single turn-by-turn step from Google Routes API. Decoded by the backend
+ * (`googleMapsService.getDirections`) and passed through the route quote
+ * into the navigation screen. The UI consumes the `instruction` string and
+ * `maneuver` enum directly; the `polyline` is the segment of the route
+ * that completes this step (used for off-route detection and accurate
+ * remaining-distance calculations).
+ */
+export type RouteStep = {
+  distanceMeters: number;
+  durationSeconds: number;
+  /** Decoded polyline for the step (start → end). */
+  polyline: LatLng[];
+  startLatLng: LatLng;
+  endLatLng: LatLng;
+  /**
+   * Spoken turn instruction, e.g. "Turn right onto Main St".
+   * Falls back to a phrase built from `maneuver` when Google omits it.
+   */
+  instruction: string;
+  /**
+   * Google maneuver enum, e.g. 'TURN_RIGHT', 'TURN_LEFT', 'DEPART',
+   * 'ARRIVE', 'MERGE', 'FORK_LEFT', 'ROUNDABOUT_LEFT', 'STRAIGHT', etc.
+   */
+  maneuver: string | null;
+  /** Road name from the navigation instruction, if available. */
+  roadName: string | null;
+};
+
 export type RouteNavigationParams = {
   storeId?: string;
   destinationName?: string;
@@ -18,6 +49,19 @@ export type RouteNavigationParams = {
   /** Resolved route distance / duration text for the chosen mode. */
   routeDistance?: string;
   routeDuration?: string;
+  /**
+   * Numeric distance / duration in meters / seconds. When the parent
+   * pre-fetches the route quote from the backend it passes these in so
+   * the navigation screen can show accurate live metrics without an
+   * extra API call.
+   */
+  routeDistanceMeters?: number;
+  routeDurationSeconds?: number;
+  /**
+   * Per-step instructions, decoded from the backend's `steps[]`. Optional
+   * because the older field mask only returned the top-level polyline.
+   */
+  routeSteps?: RouteStep[];
 };
 
 export type RouteNavigationSession = {
@@ -41,12 +85,26 @@ export type RouteNavigationSession = {
   primaryInstructionDistance?: string;
   /** Direction the polyline is heading. */
   primaryHeading?: string;
+  /**
+   * Real turn-by-turn step data, when the backend supplied it. The UI
+   * prefers these over the synthesized `primaryInstruction` fields
+   * above (which are kept purely as a fallback).
+   */
+  currentStep?: RouteStep | null;
+  nextStep?: RouteStep | null;
+  /**
+   * Decoded `currentStep.maneuver` propagated as a top-level field so
+   * the primary card can pick the right icon without re-deriving it.
+   */
+  currentManeuver?: string | null;
 };
 
 export function resolveRouteNavigationSession(
   params?: RouteNavigationParams,
 ): RouteNavigationSession {
   const travelMode = params?.travelMode ?? 'vehicle';
+  const firstStep = params?.routeSteps?.[0] ?? null;
+  const secondStep = params?.routeSteps?.[1] ?? null;
 
   return {
     storeId: params?.storeId,
@@ -60,11 +118,14 @@ export function resolveRouteNavigationSession(
     primaryTitle: params?.destinationName ?? 'Head to destination',
     primaryDistance: params?.remainingDistance ?? 'Calculating route…',
     secondaryPrefix: 'Then',
-    secondaryAction: 'Follow the highlighted route',
+    secondaryAction: secondStep?.instruction ?? 'Follow the highlighted route',
     estimatedTime: params?.estimatedTime ?? '—',
     remainingDistance: params?.remainingDistance ?? '—',
-    primaryInstruction: undefined,
+    primaryInstruction: firstStep?.instruction,
     primaryInstructionDistance: undefined,
     primaryHeading: undefined,
+    currentStep: firstStep,
+    nextStep: secondStep,
+    currentManeuver: firstStep?.maneuver ?? null,
   };
 }

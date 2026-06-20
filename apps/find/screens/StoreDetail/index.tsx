@@ -290,6 +290,12 @@ export default function StoreDetailScreen() {
         routePoints: chosenQuote?.points,
         routeDistance: chosenQuote?.distance,
         routeDuration: chosenQuote?.duration,
+        // Numeric values + per-step instructions feed the realtime
+        // navigation hook (auto-follow camera, live ETA, off-route
+        // detection) without forcing the navigation screen to refetch.
+        routeDistanceMeters: chosenQuote?.distanceMeters,
+        routeDurationSeconds: chosenQuote?.durationSeconds,
+        routeSteps: chosenQuote?.steps,
       });
     },
     [

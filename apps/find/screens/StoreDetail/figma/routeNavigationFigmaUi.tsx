@@ -31,11 +31,19 @@ export function NavigationPrimaryInstructionCard({
   screenWidth,
   topInset,
   session,
+  /**
+   * Live "distance to the next maneuver" (e.g. "0.3 mi"). When provided it
+   * takes precedence over `session.primaryDistance` / `remainingDistance`,
+   * so the card shows a step-level cue rather than the overall trip
+   * remaining distance.
+   */
+  primaryDistanceOverride,
   onBack,
 }: ScaleProps & {
   screenWidth: number;
   topInset: number;
   session: RouteNavigationSession;
+  primaryDistanceOverride?: string;
   onBack?: () => void;
 }) {
   const L = ROUTE_NAVIGATION_LAYOUT;
@@ -46,6 +54,7 @@ export function NavigationPrimaryInstructionCard({
   const BackArrow = ROUTE_NAVIGATION_ICONS.backArrow;
 
   const instructionText = session.primaryInstruction ?? session.primaryTitle;
+  const distanceText = primaryDistanceOverride ?? session.primaryDistance || session.remainingDistance;
 
   return (
     <View
@@ -133,7 +142,7 @@ export function NavigationPrimaryInstructionCard({
           }}
           numberOfLines={1}
         >
-          {session.primaryDistance || session.remainingDistance}
+          {distanceText}
         </Text>
       </View>
     </View>

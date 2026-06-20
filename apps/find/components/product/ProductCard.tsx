@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { getProductPlaceholder } from '../../utils/fallbackImages';
 import {
   Image,
   Platform,
@@ -41,15 +42,20 @@ export function ProductCard({
   onPress,
   onToggleFavorite,
   style,
+  id,
 }: ProductCardProps) {
+  const [imageError, setImageError] = useState(false);
+  const fallbackId = String(id ?? title ?? '');
+  const finalImage = (image && !imageError) ? image : getProductPlaceholder(fallbackId);
+
   const L = PRODUCT_CARD_LAYOUT;
   const isGrid = variant === 'grid';
   const cardWidth = isGrid ? L.gridWidth : L.carouselWidth;
   const imageHeight = isGrid ? L.gridImageHeight : L.carouselImageHeight;
 
   const cWidth = u(cardWidth, sx);
-  const cHeight = u(L.height, sx);
   const cRadius = u(L.radius, sx);
+  const cHeight = u(L.height, sx);
 
   const containerStyle: StyleProp<ViewStyle> = [
     {
@@ -62,7 +68,7 @@ export function ProductCard({
     style,
   ];
 
-  const shadowStyle = [
+  const shadowStyle: StyleProp<ViewStyle> = [
     styles.shadowLayer,
     PRODUCT_CARD_SHADOW,
     {
@@ -74,11 +80,16 @@ export function ProductCard({
     },
   ];
 
-  const cardStyle = [
+  const cardStyle: StyleProp<ViewStyle> = [
     styles.card,
     {
       borderRadius: cRadius,
       padding: u(L.padding, sx),
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
     },
   ];
 
@@ -87,9 +98,14 @@ export function ProductCard({
       <View style={shadowStyle} />
       <View style={cardStyle}>
         <View style={styles.imageWrap}>
-          {image ? (
+          {finalImage ? (
             <Image
-              source={image}
+              source={finalImage}
+              onError={() => {
+                if (image && typeof image === 'object' && 'uri' in image && image.uri) {
+                  setImageError(true);
+                }
+              }}
               style={{
                 width: '100%',
                 height: u(imageHeight, sx),
@@ -154,12 +170,15 @@ export function ProductCard({
         </View>
 
         {/*
-          Bottom-anchor spacer: pushes the points row + title to the bottom of
-          the card so that short (1-line) product names don't leave a visible
-          empty band beneath them. The card has a fixed height and uses
-          absolute positioning; without this spacer, when the title wraps to
-          2 lines the points row sits higher than when it wraps to 1 line,
-          producing inconsistent card heights between siblings in the same row.
+          The card has a fixed height (PRODUCT_CARD_LAYOUT.height). The vertical
+          flow inside is:
+            padding-top (10) → image (96) → bottomSpacer (flex: 1, absorbs the
+            remaining space so 1-line and 2-line titles both end at the same y)
+            → pointsRow → marginTop (4) → title (1 or 2 lines, hard-clipped at
+            the 2nd-line edge) → padding-bottom (10).
+          This guarantees all cards in a row are exactly the same height, and a
+          short single-line title still visually occupies two lines of space at
+          the bottom (the spacer fills the gap above the points row).
         */}
         <View style={styles.bottomSpacer} />
 
@@ -206,7 +225,7 @@ export function ProductCard({
                 marginTop: u(4, sx),
               },
             ]}
-            numberOfLines={1}
+            numberOfLines={2}
             ellipsizeMode="clip"
           >
             {title}
@@ -234,11 +253,6 @@ export function ProductCard({
 
 const styles = StyleSheet.create({
   card: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
     backgroundColor: PRODUCT_CARD_LAYOUT.background,
     borderWidth: PRODUCT_CARD_LAYOUT.borderWidth,
     borderColor: PRODUCT_CARD_LAYOUT.borderColor,
@@ -251,9 +265,6 @@ const styles = StyleSheet.create({
   },
   imageWrap: {
     position: 'relative',
-  },
-  bottomSpacer: {
-    flex: 1,
   },
   badge: {
     position: 'absolute',
@@ -287,5 +298,8 @@ const styles = StyleSheet.create({
     color: PRODUCT_CARD_LAYOUT.titleColor,
     textTransform: 'capitalize',
     overflow: 'hidden',
+  },
+  bottomSpacer: {
+    flex: 1,
   },
 });

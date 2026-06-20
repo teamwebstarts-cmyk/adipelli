@@ -8,31 +8,19 @@ import type { ImageSourcePropType } from 'react-native';
 export const PRODUCT_CARD_LAYOUT = {
   carouselWidth: 180,
   gridWidth: 185,
-  // The card has a fixed height. Inside, the inner content stacks from the
-  // top (image, points row, title) with a `flex: 1` spacer in between. We
-  // size the card to the natural content height so the gap below the title
-  // matches the top padding (10px) and the design is consistent across
-  // 1-line and 2-line titles.
-  //
-  //   10 (top pad)
-  // + imageHeight (96 carousel / 100 grid)
-  // + 6  (marginTop on the points row, when shown)
-  // + ~15 (coin row, when shown)
-  // + 4  (marginTop on the title)
-  // + 18 (title lineHeight x 1 line; the title is forced to a single line
-  //       and clipped at the card edge — no ellipsis — so product names that
-  //       are too long are simply cut off rather than wrapping to 2 lines
-  //       and shifting the card height between siblings)
-  // + 10 (bottom pad)
-  // ─────
-  // = 168 (grid w/ coin) / 164 (carousel w/ coin)
-  //
-  // The coin row is always mounted for promo cards (see
-  // `mapPromoDealToProductCard` — it always produces a positive `points`
-  // value for promos), so layout shifts are not a concern in the Top Deals
-  // carousel.
-  height: 168,
-  carouselHeight: 164,
+  // The card has a fixed height (`height` / `carouselHeight`). The vertical
+  // flow inside is:
+  //   padding-top (10) → image (96) → bottomSpacer (flex: 1) → pointsRow →
+  //   marginTop (4) → title (1 or 2 lines, hard-clipped at the 2nd-line edge) →
+  //   padding-bottom (10).
+  // The bottomSpacer absorbs the remaining height so all cards in a row are
+  // exactly the same height. A short single-line title therefore visually
+  // occupies the same space as a two-line title — the empty band appears
+  // above the points row, not below the title. Long titles clip at the
+  // second line. `height` is the value applied to the card; `carouselHeight`
+  // is a legacy alias (same value) that some old callers still reference.
+  height: 186,
+  carouselHeight: 182,
   radius: 15,
   padding: 10,
   background: '#fefefe',

@@ -25,7 +25,6 @@ export type FyngoEmptyStateProps = {
   query?: string;
   description?: string;
   mascotSource?: ImageSourcePropType;
-  showSparkle?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -35,7 +34,6 @@ export function FyngoEmptyState({
   query = '',
   description,
   mascotSource = EMPTY_STATE_ASSETS.mascot,
-  showSparkle = true,
   style,
 }: FyngoEmptyStateProps) {
   const layout = SEARCH_EMPTY_LAYOUT;
@@ -61,21 +59,6 @@ export function FyngoEmptyState({
           resizeMode="contain"
           accessibilityLabel="Fyngo mascot"
         />
-
-        {showSparkle ? (
-          <Image
-            source={EMPTY_STATE_ASSETS.sparkle}
-            style={{
-              position: 'absolute',
-              top: u(layout.sparkleOffsetTop),
-              right: u(layout.sparkleOffsetRight),
-              width: u(layout.sparkleWidth),
-              height: u(layout.sparkleHeight),
-            }}
-            resizeMode="contain"
-            accessibilityLabel=""
-          />
-        ) : null}
 
         <MascotBottomLineSvg
           width={u(layout.bottomLineWidth)}

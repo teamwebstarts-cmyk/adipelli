@@ -188,7 +188,7 @@ export const SMART_BASKET_CARD_SHADOW = {
   shadowOffset: { width: 0, height: 25 } as const,
   shadowOpacity: 0.06,
   shadowRadius: 40,
-  elevation: 6,
+  elevation: 4,
 } as const;
 
 export const SMART_BASKET_IMAGES = {

@@ -561,7 +561,6 @@ export default function LocationSelectScreen() {
                   u={u}
                   title={SELECT_LOCATION_EMPTY_COPY.title}
                   description={SELECT_LOCATION_EMPTY_COPY.description}
-                  showSparkle={false}
                 />
               </View>
             ) : null}

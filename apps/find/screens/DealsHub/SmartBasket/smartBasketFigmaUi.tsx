@@ -186,78 +186,110 @@ export function SmartBasketSearchField({
 
   return (
     <View
-      style={[
-        styles.searchWrap,
-        SMART_BASKET_CARD_SHADOW,
-        {
-          width: u(width),
-          height: u(L.searchHeight),
-          borderRadius: u(L.searchRadius),
-          borderColor: L.searchBorder,
-        },
-      ]}
+      style={{
+        width: u(width),
+        height: u(L.searchHeight),
+        position: 'relative',
+        overflow: 'visible',
+      }}
     >
-      <SearchIcon width={u(L.searchIconSize)} height={u(L.searchIconSize)} />
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={SMART_BASKET_COPY.searchPlaceholder}
-        placeholderTextColor="#c7c7c7"
-        autoCapitalize="none"
-        autoCorrect={false}
-        style={{
-          flex: 1,
-          marginLeft: u(12),
-          marginRight: u(40),
-          fontFamily: FIGMA_FONT.regular,
-          fontSize: u(16),
-          lineHeight: u(20),
-          color: '#282727',
-          paddingVertical: 0,
-          ...androidFont,
-        }}
+      <View
+        style={[
+          styles.shadowLayer,
+          SMART_BASKET_CARD_SHADOW,
+          {
+            borderRadius: u(L.searchRadius),
+            top: u(10),
+            left: u(10),
+            right: u(10),
+            bottom: u(10),
+          },
+        ]}
       />
-      {showClearButton ? (
-        <Pressable
-          onPress={() => onChangeText('')}
-          accessibilityRole="button"
-          accessibilityLabel="Clear search text"
-          hitSlop={8}
+      <View
+        style={[
+          styles.searchShell,
+          {
+            height: u(L.searchHeight),
+            borderRadius: u(L.searchRadius),
+            borderColor: L.searchBorder,
+          },
+        ]}
+      >
+        <View
           style={{
             position: 'absolute',
-            right: u(16),
-            height: '100%',
+            left: u(16),
+            top: 0,
+            bottom: 0,
             justifyContent: 'center',
-            alignItems: 'center',
           }}
         >
-          <Svg width={u(20)} height={u(20)} viewBox="0 0 24 24" fill="none">
-            <Path
-              d="M18 6L6 18M6 6L18 18"
-              stroke="#888888"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-        </Pressable>
-      ) : (
-        <Pressable
-          onPress={onScannerPress}
-          accessibilityRole="button"
-          accessibilityLabel="Scan barcode"
-          hitSlop={8}
+          <SearchIcon width={u(L.searchIconSize)} height={u(L.searchIconSize)} />
+        </View>
+        <TextInput
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={SMART_BASKET_COPY.searchPlaceholder}
+          placeholderTextColor="#c7c7c7"
+          autoCapitalize="none"
+          autoCorrect={false}
           style={{
-            position: 'absolute',
-            right: u(16),
-            height: '100%',
-            justifyContent: 'center',
-            alignItems: 'center',
+            flex: 1,
+            marginLeft: u(40),
+            marginRight: u(40),
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(16),
+            lineHeight: u(20),
+            color: '#282727',
+            paddingVertical: 0,
+            ...androidFont,
           }}
-        >
-          <ScannerIcon width={u(31)} height={u(23)} />
-        </Pressable>
-      )}
+        />
+        {showClearButton ? (
+          <Pressable
+            onPress={() => onChangeText('')}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search text"
+            hitSlop={8}
+            style={{
+              position: 'absolute',
+              right: u(16),
+              top: 0,
+              bottom: 0,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <Svg width={u(20)} height={u(20)} viewBox="0 0 24 24" fill="none">
+              <Path
+                d="M18 6L6 18M6 6L18 18"
+                stroke="#888888"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={onScannerPress}
+            accessibilityRole="button"
+            accessibilityLabel="Scan barcode"
+            hitSlop={8}
+            style={{
+              position: 'absolute',
+              right: u(16),
+              top: 0,
+              bottom: 0,
+              justifyContent: 'center',
+              alignItems: 'center',
+            }}
+          >
+            <ScannerIcon width={u(31)} height={u(23)} />
+          </Pressable>
+        )}
+      </View>
     </View>
   );
 }
@@ -1183,6 +1215,19 @@ const styles = StyleSheet.create({
     backgroundColor: '#fefefe',
     borderWidth: 1,
     paddingHorizontal: 16,
+  },
+  searchShell: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fefefe',
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    zIndex: 1,
   },
   productCard: {
     backgroundColor: '#fefefe',

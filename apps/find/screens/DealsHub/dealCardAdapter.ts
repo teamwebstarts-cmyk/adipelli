@@ -14,9 +14,83 @@ import { getProductPlaceholder } from '../../utils/fallbackImages';
 
 const PLACEHOLDER_IMAGE: ImageSourcePropType = require('../../assets/images/mascot-fox.png');
 
-function formatPoints(_value: number | null | undefined): string {
-  // TODO: replace with real coin value once backend coin logic is implemented
-  return '0';
+/**
+ * Clamp the displayed coin count so the pill never wraps onto a second
+ * line. Mirrors `MAX_DISPLAY_POINTS` in `homeDataMappers.ts`.
+ */
+const MAX_DISPLAY_POINTS = 5_000;
+
+/**
+ * Promo-only fields that the backend (`promoProductService.ts` in the
+ * service-backend) emits on the wire alongside `IDealCard` for promos,
+ * but which aren't part of the shared `IDealCard` type. We keep the
+ * reading localised to the `formatPoints` helper so the adapter
+ * signature stays a clean `IDealCard`.
+ */
+type PromoCoinFields = {
+  coinReward?: number | null;
+  maxClaims?: number | null;
+  userClaimsUsed?: number | null;
+};
+
+/**
+ * Compute the coin value to show on a deal card.
+ *
+ * For promo cards (`isPromo === true`) the backend now emits
+ * `coinReward`, `maxClaims`, and `userClaimsUsed` on the wire. The
+ * previous placeholder just rendered "0" — which made every For You
+ * promo card show an empty coin pill. We mirror the home
+ * (`homeDataMappers.ts`) fallback chain here:
+ *
+ *   1. `coinReward * maxClaims`  (total potential; always positive
+ *      when the promo has any coin reward)
+ *   2. `coinReward * remaining`  (what the user can still earn; falls
+ *      through when `maxClaims` is missing/undefined on the wire)
+ *   3. `coinReward` alone        (final fallback if neither claim
+ *      count is present)
+ *   4. `rewardPoints` from the legacy `IDealCard` shape
+ *
+ * For non-promo cards we keep using `rewardPoints` so regular deal /
+ * coupon cards aren't affected by this change.
+ */
+function formatPoints(item: IDealCard): string {
+  const isPromo =
+    item.isPromo === true || item.kind === 'promo' || item.source === 'promo';
+
+  if (isPromo) {
+    const promo = item as IDealCard & PromoCoinFields;
+    const coinReward = Number(promo.coinReward);
+    const maxClaims = Number(promo.maxClaims);
+    const userClaimsUsed = Number(promo.userClaimsUsed);
+
+    const totalPotential =
+      Number.isFinite(coinReward) && Number.isFinite(maxClaims)
+        ? coinReward * Math.max(0, maxClaims)
+        : Number.NaN;
+    const remaining =
+      Number.isFinite(coinReward) &&
+        Number.isFinite(maxClaims) &&
+        Number.isFinite(userClaimsUsed)
+        ? coinReward * Math.max(0, maxClaims - userClaimsUsed)
+        : Number.NaN;
+    const legacyPoints = Number(item.rewardPoints);
+
+    const pointsRaw =
+      Number.isFinite(totalPotential) && totalPotential > 0
+        ? totalPotential
+        : Number.isFinite(remaining) && remaining > 0
+          ? remaining
+          : Number.isFinite(coinReward) && coinReward > 0
+            ? coinReward
+            : Number.isFinite(legacyPoints) && legacyPoints > 0
+              ? legacyPoints
+              : 0;
+
+    const points = Math.min(MAX_DISPLAY_POINTS, Math.max(0, pointsRaw));
+    return String(points);
+  }
+
+  return item.rewardPoints != null ? String(item.rewardPoints) : '0';
 }
 
 function formatBadge(item: IDealCard): string | undefined {
@@ -54,7 +128,7 @@ export function dealCardToProductCardData(
     id: `${String(item.storeId)}:${String(item.productId)}`,
     title: item.productName,
     category: item.brand || item.category,
-    points: formatPoints(item.rewardPoints),
+    points: formatPoints(item),
     badge: formatBadge(item),
     image: resolveImage(item) || imageFallback,
     favorited: isFavorited,
@@ -86,6 +160,6 @@ export function dealCardToStoreDealProductCardData(
     // as-is so the card can decide whether to show the price row.
     originalPrice: item.originalPrice,
     dealPrice: item.dealPrice,
-    points: formatPoints(item.rewardPoints),
+    points: formatPoints(item),
   };
 }

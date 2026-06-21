@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Find",
-    "slug": "find",
+    "slug": "fyngo",
     "scheme": "find",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -66,7 +66,8 @@
         "VIBRATE",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ],
       "config": {
         "googleMaps": {
@@ -77,10 +78,10 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "owner": "anuragmourya975",
+    "owner": "l-d",
     "extra": {
       "eas": {
-        "projectId": "1dea6927-f65f-4227-8bc5-6faad7fdf303"
+        "projectId": "7b551bd8-cad6-4fa1-b5e9-c948d47dc9bb"
       }
     }
   }

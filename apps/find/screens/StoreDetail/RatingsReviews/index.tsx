@@ -411,7 +411,6 @@ export default function RatingsReviewsScreen() {
                       u={u}
                       title="No reviews yet"
                       description="Be the first to share your experience at this store."
-                      showSparkle={false}
                     />
                   </View>
                 ) : (

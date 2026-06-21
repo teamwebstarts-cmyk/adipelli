@@ -24,7 +24,7 @@ import {
   useStoreSpecialDealsBanner,
   type NearbyStoreCoordinate,
 } from '../../hooks/useStoreSpecialDealsBanner';
-import { fetchWithCache, invalidateQuery, queryKeys, queryTTL } from '../../hooks/query';
+import { fetchWithCache, invalidateQuery, queryClient, queryKeys, queryTTL } from '../../hooks/query';
 
 import { computeOpenNow } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapDealToProductCard, mapPromoDealToProductCard, mapStationToHomeStoreCard, resolveStoreImageUri } from './homeDataMappers';
@@ -101,6 +101,58 @@ function mapStoreToStation(s: any): StationSuggestion {
   } as StationSuggestion;
 }
 
+type HomeFeedResponse = Awaited<ReturnType<typeof homeService.getFeed>>;
+
+function readSyncedLocation() {
+  const current = locationService.getCurrentLocation();
+  if (!current) return null;
+  return {
+    locationName: current.address || 'Unknown Address',
+    locationLabel: current.label || current.type || 'Current Location',
+    coordinates: { lat: current.lat, lng: current.lng } as { lat: number; lng: number },
+  };
+}
+
+function mapFeedToDashboardState(feed: HomeFeedResponse) {
+  const categories = feed.categories || [];
+  const topDeals = (filterOrphanDeals(feed.topDeals || []) as any[])
+    .map((deal, index) => {
+      const isPromo = (deal as any)?.isPromo === true || (deal as any)?.kind === 'promo';
+      return isPromo
+        ? mapPromoDealToProductCard(deal as any, index)
+        : mapDealToProductCard(deal as any, index);
+    })
+    .filter((deal): deal is ProductCardData => deal != null)
+    .filter((deal, index, arr) => arr.findIndex((d) => d.id === deal.id) === index)
+    .filter((deal) => !!deal.promoProductId);
+
+  const feedStores = feed.stores || [];
+  const stations = feedStores
+    .map(mapStoreToStation)
+    .filter((station, index, arr) => arr.findIndex((s) => s.id === station.id) === index);
+
+  const adBanners = (feed.banners || []).map((b) => ({
+    id: b.id,
+    imageUrl: b.imageUrl ? resolveImageUrl(b.imageUrl) || b.imageUrl : undefined,
+    link: b.link,
+    title: b.title,
+  }));
+
+  const storeFilters = feed.storeFilters?.length
+    ? feed.storeFilters
+    : [{ key: 'all', label: 'All' }];
+
+  return {
+    categories,
+    topDeals,
+    feedStores,
+    stations,
+    adBanners,
+    storeFilters,
+    unreadNotificationCount: feed.rewardsSummary?.unreadNotifications ?? 0,
+  };
+}
+
 export function useDashboardData() {
   const navigation = useNavigation<any>();
 
@@ -115,14 +167,18 @@ export function useDashboardData() {
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [storeFilters, setStoreFilters] = useState<IHomeStoreFilter[]>([{ key: 'all', label: 'All' }]);
 
-  const [locationName, setLocationName] = useState('Select Location');
-  const [locationLabel, setLocationLabel] = useState('Start Here');
-  const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
+  const initialLocation = readSyncedLocation();
+  const [locationName, setLocationName] = useState(initialLocation?.locationName ?? 'Select Location');
+  const [locationLabel, setLocationLabel] = useState(initialLocation?.locationLabel ?? 'Start Here');
+  const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(
+    initialLocation?.coordinates ?? null,
+  );
 
   const [activeFilter, setActiveFilter] = useState<string>('all');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
-  const [isStationLoading, setIsStationLoading] = useState(true);
-  const [locationHydrated, setLocationHydrated] = useState(false);
+  const [isStationLoading, setIsStationLoading] = useState(!initialLocation);
+  const [isFeedRefreshing, setIsFeedRefreshing] = useState(false);
+  const [locationHydrated, setLocationHydrated] = useState(!!initialLocation);
   const [refreshing, setRefreshing] = useState(false);
 
   /**
@@ -154,6 +210,21 @@ export function useDashboardData() {
   const lastFetchKeyRef = useRef<string | null>(null);
   const fetchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fetchStationsRef = useRef<(() => Promise<void>) | null>(null);
+  const hasLoadedFeedOnceRef = useRef(false);
+  const lastFeedCoordsKeyRef = useRef<string | null>(null);
+
+  const applyFeedToState = useCallback((feed: HomeFeedResponse) => {
+    const mapped = mapFeedToDashboardState(feed);
+    setCategories(mapped.categories);
+    setCoinAmount('0');
+    setUnreadNotificationCount(mapped.unreadNotificationCount);
+    setStoreFilters(mapped.storeFilters);
+    setAdBanners(mapped.adBanners);
+    setTopDeals(mapped.topDeals);
+    setFeedStores(mapped.feedStores);
+    setStations(mapped.stations);
+    hasLoadedFeedOnceRef.current = true;
+  }, []);
 
   const displayedCategories = useMemo(() => filterCategoriesForUser(categories, user), [categories, user]);
   const displayedStations = useMemo(() => {
@@ -264,6 +335,13 @@ export function useDashboardData() {
         return;
       }
 
+      const cached = await locationService.getCachedCurrentLocation();
+      if (cached && !cancelled) {
+        syncLocationState();
+        setLocationHydrated(true);
+        return;
+      }
+
       // Ensure session is ready so recent-locations API can run for returning users.
       await session.getUser().catch(() => null);
 
@@ -285,7 +363,12 @@ export function useDashboardData() {
 
   const loadHomeFeed = useCallback(async () => {
     fetchingRef.current = true;
-    setIsStationLoading(true);
+    const isInitialLoad = !hasLoadedFeedOnceRef.current;
+    if (isInitialLoad) {
+      setIsStationLoading(true);
+    } else {
+      setIsFeedRefreshing(true);
+    }
 
     // Snapshot the coordinates at call time. We intentionally do NOT close
     // over the live `coordinates` object — that would change this callback's
@@ -293,6 +376,9 @@ export function useDashboardData() {
     // can stampede the backend with parallel `home/feed` calls right when
     // the user picks a new location.
     const coordsSnapshot = coordinates;
+    const coordKey = coordsSnapshot
+      ? `${coordsSnapshot.lat.toFixed(6)}_${coordsSnapshot.lng.toFixed(6)}`
+      : 'no_coords';
 
     const fetchFeed = () =>
       fetchWithCache(
@@ -347,79 +433,37 @@ export function useDashboardData() {
       if (lastErr && !feed) throw lastErr;
       if (!feed) throw new Error("home feed unavailable");
 
-      setCategories(feed.categories || []);
-      // TODO: replace with real coin value once backend coin logic is implemented
-      setCoinAmount('0');
-      setUnreadNotificationCount(feed.rewardsSummary?.unreadNotifications ?? 0);
-      setStoreFilters(feed.storeFilters?.length ? feed.storeFilters : [{ key: 'all', label: 'All' }]);
-
-      setAdBanners(
-        (feed.banners || []).map((b) => ({
-          id: b.id,
-          imageUrl: b.imageUrl ? resolveImageUrl(b.imageUrl) || b.imageUrl : undefined,
-          link: b.link,
-          title: b.title,
-        })),
-      );
-
-      // Top Deals carousel on the home screen is now strictly a
-      // promotional-products surface. We render ONLY rows that the
-      // backend stamped as `kind === "promo"` / `isPromo: true`; any
-      // non-promo rows in the feed are dropped here so the carousel
-      // does not show deal cards without their coin UI. The Top Deals
-      // list screen has its own data path (`useTopDealsListData` →
-      // `promoProductService.getTopDeals`) and is unaffected.
-      setTopDeals(
-        (filterOrphanDeals(feed.topDeals || []) as any[])
-          .map((deal, index) => {
-            // Promotional products flow through the backend as IPromoDealCard
-            // and carry `kind === "promo"` / `isPromo === true`. We discriminate
-            // on those flags so the same Top Deals carousel renders both.
-            const isPromo = (deal as any)?.isPromo === true || (deal as any)?.kind === "promo";
-            return isPromo
-              ? mapPromoDealToProductCard(deal as any, index)
-              : mapDealToProductCard(deal as any, index);
-          })
-          .filter((deal): deal is ProductCardData => deal != null)
-          .filter((deal, index, arr) => arr.findIndex((d) => d.id === deal.id) === index)
-          // Strictly promotional: drop any non-promo row that the
-          // upstream mapper may have produced (e.g. if the backend
-          // mis-stamps a row).
-          .filter((deal) => !!deal.promoProductId),
-      );
-      setFeedStores(feed.stores || []);
-      setStations(
-        (feed.stores || [])
-          .map(mapStoreToStation)
-          .filter((station, index, arr) => arr.findIndex((s) => s.id === station.id) === index),
-      );
+      applyFeedToState(feed);
+      lastFeedCoordsKeyRef.current = coordKey;
 
       if (coordsSnapshot) {
-        try {
-          const currentUser = await session.getUser();
-          if (currentUser?._id) {
-            let tz: string | undefined = (currentUser as { timezone?: string }).timezone;
-            if (!tz) {
-              try {
-                tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-              } catch {
-                /* ignore */
+        void (async () => {
+          try {
+            const currentUser = await session.getUser();
+            if (currentUser?._id) {
+              let tz: string | undefined = (currentUser as { timezone?: string }).timezone;
+              if (!tz) {
+                try {
+                  tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                } catch {
+                  /* ignore */
+                }
+              }
+              const syncRes = await notificationService.syncSmartNearby({
+                lat: coordsSnapshot.lat,
+                lng: coordsSnapshot.lng,
+                radius: 100000,
+                limit: 20,
+                timezone: tz,
+              });
+              if (syncRes?.created) {
+                DeviceEventEmitter.emit('notification_updated');
               }
             }
-            const syncRes = await notificationService.syncSmartNearby({
-              lat: coordsSnapshot.lat,
-              lng: coordsSnapshot.lng,
-              radius: 100000,
-              limit: 20,
-              timezone: tz,
-            });
-            if (syncRes?.created) {
-              DeviceEventEmitter.emit('notification_updated');
-            }
+          } catch {
+            /* best-effort */
           }
-        } catch {
-          /* best-effort */
-        }
+        })();
       }
     } catch (err: any) {
       const isNetworkError = err?.message === 'Network Error' || err?.code === 'ERR_NETWORK';
@@ -428,13 +472,14 @@ export function useDashboardData() {
       }
     } finally {
       setIsStationLoading(false);
+      setIsFeedRefreshing(false);
       fetchingRef.current = false;
     }
     // We deliberately close over the LATEST `coordinates` via the snapshot
     // inside the function. The dep array below uses individual fields so the
     // callback identity stays stable across unrelated re-renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFilter, coordinates?.lat, coordinates?.lng, selectedCategoryId]);
+  }, [activeFilter, applyFeedToState, coordinates?.lat, coordinates?.lng, selectedCategoryId]);
 
   useEffect(() => {
     fetchStationsRef.current = loadHomeFeed;
@@ -451,6 +496,27 @@ export function useDashboardData() {
     const fetchKey = `${coordKey}_${activeFilter}_${selectedCategoryId || 'none'}`;
     if (fetchingRef.current || lastFetchKeyRef.current === fetchKey) return;
 
+    const locationChanged =
+      lastFeedCoordsKeyRef.current != null && lastFeedCoordsKeyRef.current !== coordKey;
+
+    // Paint cached feed for the new coordinates immediately so the shell
+    // is not blocked waiting on the network after a location change.
+    if (coordinates) {
+      const cachedFeed = queryClient.getData<HomeFeedResponse>(
+        queryKeys.homeFeed({ lat: coordinates.lat, lng: coordinates.lng }),
+      );
+      if (cachedFeed) {
+        applyFeedToState(cachedFeed);
+        lastFeedCoordsKeyRef.current = coordKey;
+      } else if (locationChanged) {
+        setCategories([]);
+        setTopDeals([]);
+        setFeedStores([]);
+        setStations([]);
+        setIsFeedRefreshing(true);
+      }
+    }
+
     // Reserve the key SYNCHRONOUSLY so that any subsequent effect re-runs
     // (which fire from state changes caused by location subscribers firing
     // multiple times) bail out at the de-dup check above. We only release the
@@ -460,12 +526,13 @@ export function useDashboardData() {
     fetchTimeoutRef.current = setTimeout(async () => {
       if (fetchingRef.current) return;
       await loadHomeFeed();
-    }, 400);
+    }, locationChanged ? 0 : 150);
 
     return () => {
       if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);
     };
   }, [
+    applyFeedToState,
     locationHydrated,
     coordinates?.lat,
     coordinates?.lng,
@@ -580,6 +647,7 @@ export function useDashboardData() {
     selectCategory,
     storeFilters,
     isStationLoading,
+    isFeedRefreshing,
     locationHydrated,
     needsLocation: locationHydrated && coordinates == null,
     refreshing,

@@ -123,6 +123,7 @@ export default function CustomerHomeScreen() {
     selectCategory,
     storeFilters,
     isStationLoading,
+    isFeedRefreshing,
     locationHydrated,
     needsLocation,
     refreshing,
@@ -450,13 +451,7 @@ export default function CustomerHomeScreen() {
     };
   }, [needsLocation]);
 
-  const showInitialSkeleton =
-    !locationHydrated ||
-    (isStationLoading &&
-      topDeals.length === 0 &&
-      storeCards.length === 0 &&
-      categoryChips.length === 0 &&
-      !refreshing);
+  const showInitialSkeleton = !locationHydrated;
 
   if (showInitialSkeleton) {
     return (
@@ -598,24 +593,30 @@ export default function CustomerHomeScreen() {
         <View style={styles.sectionBlock}>
           <HomeSectionHeader sx={sx} title="Shop by " titleBold="Categories" actionLabel="View All" />
         </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={[styles.horizontalList, { paddingRight: padX, marginBottom: u(24) }]}
-        >
-          {categoryChips.map((category) => (
-            <HomeCategoryChip
-              key={String(category.id)}
-              sx={sx}
-              label={category.label}
-              image={category.image}
-              borderColor={category.borderColor}
-              gradient={category.gradient}
-              selected={selectedCategoryId === String(category.id)}
-              onPress={() => selectCategory(String(category.id))}
-            />
-          ))}
-        </ScrollView>
+        {isFeedRefreshing && categoryChips.length === 0 ? (
+          <View style={[styles.emptyStores, { marginBottom: u(24) }]}>
+            <ActivityIndicator size="small" color="#fe5200" />
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.horizontalList, { paddingRight: padX, marginBottom: u(24) }]}
+          >
+            {categoryChips.map((category) => (
+              <HomeCategoryChip
+                key={String(category.id)}
+                sx={sx}
+                label={category.label}
+                image={category.image}
+                borderColor={category.borderColor}
+                gradient={category.gradient}
+                selected={selectedCategoryId === String(category.id)}
+                onPress={() => selectCategory(String(category.id))}
+              />
+            ))}
+          </ScrollView>
+        )}
 
         {topDeals.length > 0 ? (
           <>
@@ -651,6 +652,10 @@ export default function CustomerHomeScreen() {
               onToggleFavorite={toggleDealFavorite}
             />
           </>
+        ) : isFeedRefreshing ? (
+          <View style={[styles.sectionBlock, styles.emptyStores, { marginBottom: u(24) }]}>
+            <ActivityIndicator size="small" color="#fe5200" />
+          </View>
         ) : null}
 
         <View style={styles.sectionBlock}>
@@ -679,7 +684,7 @@ export default function CustomerHomeScreen() {
         </ScrollView>
 
         <View style={styles.sectionBlock}>
-          {isStationLoading && storeCards.length === 0 ? (
+          {(isStationLoading || isFeedRefreshing) && storeCards.length === 0 ? (
             <View style={styles.emptyStores}>
               <ActivityIndicator size="small" color="#fe5200" />
             </View>

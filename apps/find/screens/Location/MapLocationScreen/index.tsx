@@ -616,10 +616,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
         locationService.addRecentLocation(newAddr);
         DeviceEventEmitter.emit('location_updated');
 
-        (navigation as any).reset({
-            index: 0,
-            routes: [{ name: 'AppTabs', params: { screen: 'home' } }],
-        });
+        (navigation as any).navigate('AppTabs', { screen: 'home' });
     };
 
     const handleConfirmLocation = async () => {

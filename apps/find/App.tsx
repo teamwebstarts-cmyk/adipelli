@@ -358,9 +358,15 @@ export default function App() {
     };
   }, []);
 
-  // Redirect to sign-in when session is inactive or expired
+  // Redirect to sign-in when session is inactive, expired, or user logs out.
+  // Also sync React auth state so a splash remount (logout flow) does not
+  // resurrect AppTabs via stale `isLoggedIn`.
   useEffect(() => {
     const unsub = session.onInvalidation(() => {
+      setIsLoggedIn(false);
+      setInitialRoute("sign-in");
+      setKey((k) => k + 1);
+
       if (navigationRef.current?.isReady()) {
         try {
           navigationRef.current.reset({

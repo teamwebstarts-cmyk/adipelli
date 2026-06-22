@@ -663,7 +663,17 @@ export const getNearestStores = async (req: Request) => {
 
   let distanceData: any[] = [];
   if (destinations.length > 0) {
-    distanceData = await googleMapsService.getDistanceMatrix({ lat, lng }, destinations);
+    try {
+      distanceData = await googleMapsService.getDistanceMatrix({ lat, lng }, destinations);
+    } catch (e) {
+      // A Google Maps Distance Matrix outage must NOT 500 the
+      // `/stores/nearby-stores` endpoint. The Haversine fallback below
+      // (in the per-store mapping loop) already handles this — we just
+      // skip the call entirely and let it kick in for every store.
+      // eslint-disable-next-line no-console
+      console.warn("[getNearestStores] googleMapsService.getDistanceMatrix failed:", e);
+      distanceData = [];
+    }
   }
 
   const enriched = storesToEnrich.map((s: any, idx: number) => {

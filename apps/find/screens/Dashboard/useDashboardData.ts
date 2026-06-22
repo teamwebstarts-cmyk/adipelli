@@ -468,7 +468,18 @@ export function useDashboardData() {
     } catch (err: any) {
       const isNetworkError = err?.message === 'Network Error' || err?.code === 'ERR_NETWORK';
       if (!isNetworkError) {
-        console.error('Failed to load home feed:', err);
+        // Surface backend HTTP status + body so a future production failure
+        // (e.g. /home/feed returning 500 from a sub-call throwing) is
+        // diagnosable from the device logs / a remote crash report rather
+        // than silently swallowed here.
+        const status = err?.response?.status;
+        const data = err?.response?.data;
+        console.error('Failed to load home feed:', {
+          message: err?.message,
+          status,
+          data,
+          stack: err?.stack,
+        });
       }
     } finally {
       setIsStationLoading(false);

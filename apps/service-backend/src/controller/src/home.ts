@@ -234,6 +234,15 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
       try {
         stores = await getNearestStores(req);
         stores = stores.map((s: any) => enrichStoreForHome(s));
+      } catch (e) {
+        // Never let a Google Maps / MongoDB $geoNear failure in
+        // `getNearestStores` blow up the whole home feed. Fall through to
+        // the `pickRandomStoresForHome` fallback below so the user still
+        // sees nearby store cards (when possible) and the rest of the
+        // home feed (banners, categories, deals, rewards) still renders.
+        // eslint-disable-next-line no-console
+        console.error("[home] getNearestStores failed:", e);
+        stores = [];
       } finally {
         req.body = prevBody;
       }
@@ -246,20 +255,35 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
       }
 
       if (stores.length === 0) {
-        stores = await pickRandomStoresForHome(req, Math.min(effectiveStoreLimit, 4));
+        try {
+          stores = await pickRandomStoresForHome(req, Math.min(effectiveStoreLimit, 4));
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.error("[home] pickRandomStoresForHome failed:", e);
+          stores = [];
+        }
       }
     }
-    const dealsResponse = await resolveNearbyDeals(req, {
-      lat,
-      lng,
-      radius: Number(radius) || 15000,
-      limit: Math.max(dealCap * 3, 20),
-      sortBy: "savings",
-    });
 
-    const enrichedDeals = dealsResponse.deals.map((deal) =>
-      enrichDealCardForHome(deal, favoriteProductIds)
-    );
+    let enrichedDeals: ReturnType<typeof enrichDealCardForHome>[] = [];
+    try {
+      const dealsResponse = await resolveNearbyDeals(req, {
+        lat,
+        lng,
+        radius: Number(radius) || 15000,
+        limit: Math.max(dealCap * 3, 20),
+        sortBy: "savings",
+      });
+      enrichedDeals = dealsResponse.deals.map((deal) =>
+        enrichDealCardForHome(deal, favoriteProductIds)
+      );
+    } catch (e) {
+      // Never let a deal-engine failure break the home feed — banners,
+      // categories, rewards and nearby stores still render.
+      // eslint-disable-next-line no-console
+      console.error("[home] resolveNearbyDeals failed:", e);
+      enrichedDeals = [];
+    }
 
     // Promotional Products: fetch top promos geo-filtered by the same
     // (lat, lng, radius). When at least one active promo exists, the Finder
@@ -285,7 +309,13 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
     }
   } else {
     if (shouldFetchStores) {
-      stores = await pickRandomStoresForHome(req, Math.min(Math.max(1, Math.round(parsedStoreLimit)), 4));
+      try {
+        stores = await pickRandomStoresForHome(req, Math.min(Math.max(1, Math.round(parsedStoreLimit)), 4));
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.error("[home] pickRandomStoresForHome (no-coords) failed:", e);
+        stores = [];
+      }
     }
     topDeals = [];
     promoTopDeals = [];

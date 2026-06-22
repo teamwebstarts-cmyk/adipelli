@@ -51,6 +51,11 @@ export function matchGooglePlacesToMongoStores(googlePlaces: any[], mongoStores:
 
 /**
  * Returns verified active store documents near lat/lng (same selection as nearby-stores before distance enrichment).
+ *
+ * This function NEVER throws. Each strategy (Google Places → $geoNear) is
+ * wrapped in try/catch so a Google Maps API outage or a missing 2dsphere
+ * index on the cloud MongoDB degrades to an empty result rather than 500ing
+ * the calling endpoint (e.g. `/home/feed`, `/stores/nearby-stores`).
  */
 export async function findNearestVerifiedStoreDocs(
   Store: any,
@@ -59,18 +64,34 @@ export async function findNearestVerifiedStoreDocs(
   radius: number,
   limit: number
 ): Promise<any[]> {
-  const googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, Number(radius));
+  let googlePlaces: any[] = [];
+  try {
+    googlePlaces = await googleMapsService.getNearbyPlaces(lat, lng, Number(radius));
+  } catch (e) {
+    // Google Maps API may be down / key invalid / quota exceeded on cloud.
+    // We don't want this to break the whole feed — fall through to $geoNear.
+    // eslint-disable-next-line no-console
+    console.warn("[findNearestVerifiedStoreDocs] googleMapsService.getNearbyPlaces failed:", e);
+    googlePlaces = [];
+  }
 
   let verifiedStores: any[] = [];
 
   if (googlePlaces.length > 0) {
     const bboxBuffer = 0.5;
-    const candidateStores = await Store.find({
-      "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
-      "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
-      status: StoreStatus.ACTIVE,
-      verified: true,
-    }).lean();
+    let candidateStores: any[] = [];
+    try {
+      candidateStores = await Store.find({
+        "location.geo.coordinates.1": { $gte: lat - bboxBuffer, $lte: lat + bboxBuffer },
+        "location.geo.coordinates.0": { $gte: lng - bboxBuffer, $lte: lng + bboxBuffer },
+        status: StoreStatus.ACTIVE,
+        verified: true,
+      }).lean();
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.warn("[findNearestVerifiedStoreDocs] candidate Store.find failed:", e);
+      candidateStores = [];
+    }
 
     if (candidateStores.length > 0) {
       const { matchedStoreIds } = matchGooglePlacesToMongoStores(googlePlaces, candidateStores);
@@ -84,21 +105,34 @@ export async function findNearestVerifiedStoreDocs(
   }
 
   if (verifiedStores.length === 0) {
-    verifiedStores = await Store.aggregate([
-      {
-        $geoNear: {
-          near: { type: "Point", coordinates: [lng, lat] },
-          distanceField: "_distanceMeters",
-          maxDistance: Number(radius),
-          query: {
-            status: StoreStatus.ACTIVE,
-            verified: true,
+    try {
+      verifiedStores = await Store.aggregate([
+        {
+          $geoNear: {
+            near: { type: "Point", coordinates: [lng, lat] },
+            distanceField: "_distanceMeters",
+            maxDistance: Number(radius),
+            query: {
+              status: StoreStatus.ACTIVE,
+              verified: true,
+            },
+            spherical: true,
           },
-          spherical: true,
         },
-      },
-      { $limit: Number(limit) },
-    ]);
+        { $limit: Number(limit) },
+      ]);
+    } catch (e) {
+      // $geoNear throws if the `location.geo` 2dsphere index is missing or
+      // the stored coordinates aren't valid GeoJSON Points. Surface the
+      // underlying error in the logs (so a future deploy can fix it) but
+      // degrade gracefully — return [] so callers can fall back further.
+      // eslint-disable-next-line no-console
+      console.error(
+        "[findNearestVerifiedStoreDocs] $geoNear aggregate failed (likely missing 2dsphere index on stores.location.geo):",
+        e,
+      );
+      verifiedStores = [];
+    }
   }
 
   return verifiedStores;

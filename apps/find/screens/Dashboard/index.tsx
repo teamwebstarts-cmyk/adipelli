@@ -40,7 +40,7 @@ import {
   HomeSectionHeader,
   HomeStoreCard,
 } from './figma/homeFigmaUi';
-import { HomeScreenSkeleton, DelayedSkeleton } from '@/components/skeleton';
+import { HomeScreenSkeleton, DelayedSkeleton, TopDealsCarouselSkeleton } from '@/components/skeleton';
 import { useDashboardData } from './useDashboardData';
 import { getBannerPlaceholder } from '../../utils/fallbackImages';
 
@@ -652,11 +652,29 @@ export default function CustomerHomeScreen() {
               onToggleFavorite={toggleDealFavorite}
             />
           </>
-        ) : isFeedRefreshing ? (
+        ) : isFeedRefreshing || refreshing ? (
+          // Manual pull-to-refresh: keep the existing platform-native
+          // spinner (the user expects a small spinner when *they* pull).
           <View style={[styles.sectionBlock, styles.emptyStores, { marginBottom: u(24) }]}>
             <ActivityIndicator size="small" color="#fe5200" />
           </View>
-        ) : null}
+        ) : (
+          // First load (or post-refresh with no data yet): show skeleton
+          // cards in the same horizontal row as the real carousel so
+          // the layout doesn't shift when the data arrives.
+          <>
+            <View style={styles.sectionBlock}>
+              <HomeSectionHeader
+                sx={sx}
+                title="Top "
+                titleBold="Deals"
+                actionLabel="View All"
+                onActionPress={openTopDealsList}
+              />
+            </View>
+            <TopDealsCarouselSkeleton u={u} padX={padX} count={3} />
+          </>
+        )}
 
         <View style={styles.sectionBlock}>
           <HomeSectionHeader

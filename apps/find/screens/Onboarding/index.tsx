@@ -281,15 +281,17 @@ function SlideView(props: {
   return (
     <View style={{ width: screenWidth, height: '100%' }}>
       {/*
-        Full-bleed background artwork. Using `stretch` so the image exactly
-        fills the screen edge-to-edge on every device — no peach gap above
-        or below. The artwork is composed on a uniform peach backdrop, so
-        any minor stretch is visually invisible.
+        Full-bleed background artwork. Using `contain` so the image
+        preserves its aspect ratio on every device — no height-axis
+        squash on tall phones or tablets. The slide's brand background
+        (`#FFE9D9` on `root`) is visible behind any letterbox bar, so
+        the screen is still full-bleed brand colour even when the image
+        does not cover the whole viewport.
       */}
       <Image
         source={image}
         style={styles.backdropImage}
-        resizeMode="stretch"
+        resizeMode="contain"
       />
 
       {/* Top-only fade gradient that softens the artwork behind the

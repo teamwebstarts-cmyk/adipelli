@@ -467,13 +467,27 @@ export function OtpInputRow({
     [focusIndex, length, onChange, value],
   );
 
+  // Backspace clears the current digit in one press; if the current box is
+  // already empty, it clears the previous digit AND moves focus back.
+  // Without this, clearing a digit took three taps: focus the box (1),
+  // reveal the OS cut/copy toolbar (2), tap delete (3).
   const handleKeyPress = useCallback(
     (index: number, event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
-      if (event.nativeEvent.key === 'Backspace' && !value[index] && index > 0) {
+      if (event.nativeEvent.key !== 'Backspace') return;
+      const next = value.split('');
+      while (next.length < length) next.push('');
+      if (next[index]) {
+        // Current box has a digit — clear it, keep focus.
+        next[index] = '';
+        onChange(next.join('').slice(0, length));
+      } else if (index > 0) {
+        // Already empty — clear the previous digit and move focus.
+        next[index - 1] = '';
+        onChange(next.join('').slice(0, length));
         focusIndex(index - 1);
       }
     },
-    [focusIndex, value],
+    [focusIndex, length, onChange, value],
   );
 
   return (
@@ -513,7 +527,13 @@ export function OtpInputRow({
             onFocus={() => setFocusedIndex(index)}
             keyboardType="number-pad"
             maxLength={1}
-            selectTextOnFocus
+            // Disable `selectTextOnFocus` — combined with Android's
+            // long-press cut/copy toolbar, it takes 3 taps to clear a
+            // digit. With it off, one Backspace press clears the current
+            // digit; a second Backspace on an empty box moves back and
+            // clears the previous digit (see `handleKeyPress`).
+            selectTextOnFocus={false}
+            contextMenuHidden
             accessibilityLabel={`OTP digit ${index + 1}`}
             style={[
               authStyles.otpDigit,

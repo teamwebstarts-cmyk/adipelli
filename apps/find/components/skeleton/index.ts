@@ -7,6 +7,8 @@ export {
   SearchContentSkeleton,
   TopDealsListSkeleton,
   TopDealsDetailSkeleton,
+  TopDealsCarouselSkeleton,
+  TrendingProductSkeleton,
   WalletScreenSkeleton,
   StationProfileScreenSkeleton,
 } from './FyngoScreenSkeletons';

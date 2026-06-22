@@ -273,9 +273,16 @@ export default function LocationSelectScreen() {
         }
       }
 
+      // ponytail: use only the cached fix for the initial label. Asking
+      // for a fresh Balanced fix here triggers the OS "Improve location
+      // accuracy" dialog on devices that have never had a high-accuracy
+      // fix — which the user sees as an interruption on first entry to
+      // this screen. A fresh fix is requested only when the user taps
+      // "Use Current Location" (see `handleUseCurrentLocation`).
       let loc = await Location.getLastKnownPositionAsync({});
       if (!loc) {
-        loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        setCurrentLocationText('Detecting your area…');
+        return;
       }
 
       if (!loc) {

@@ -52,7 +52,10 @@ const SignIn = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  // Per-CTA loading — each button shows its own spinner. Tapping "Sign in"
+  // must not also spin "Continue with Google", and vice versa.
+  const [isEmailLoading, setIsEmailLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const [toast, setToast] = useState<{
     visible: boolean;
@@ -143,7 +146,7 @@ const SignIn = () => {
         return;
       }
 
-      setIsLoading(true);
+      setIsEmailLoading(true);
 
       const inputParams = {
         username: email.trim().toLowerCase(),
@@ -167,14 +170,14 @@ const SignIn = () => {
     } catch (err: any) {
       const status = err?.response?.status;
 
-      if (err.response?.status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
+      if (status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
         showAlert(
           'Session Conflict',
           'An active session already exists for this account. Do you want to force login and invalidate other sessions?',
           'confirm',
           async () => {
             try {
-              setIsLoading(true);
+              setIsEmailLoading(true);
               if (!authToken) {
                 throw new Error('Auth token not available to force login');
               }
@@ -182,7 +185,7 @@ const SignIn = () => {
             } catch (forceErr: any) {
               showFeedback(forceErr?.message || 'Unable to force login');
             } finally {
-              setIsLoading(false);
+              setIsEmailLoading(false);
             }
           },
         );
@@ -207,13 +210,13 @@ const SignIn = () => {
 
       showFeedback(userMessage);
     } finally {
-      setIsLoading(false);
+      setIsEmailLoading(false);
     }
   };
 
   const handleGoogleSignIn = async () => {
     try {
-      setIsLoading(true);
+      setIsGoogleLoading(true);
       const googleUser = await authenticateWithGoogle();
 
       if (!googleUser.idToken) {
@@ -256,7 +259,7 @@ const SignIn = () => {
 
       showFeedback(errorMessage);
     } finally {
-      setIsLoading(false);
+      setIsGoogleLoading(false);
     }
   };
 
@@ -391,7 +394,7 @@ const SignIn = () => {
           sx={sx}
           label="Sign in"
           onPress={handleSubmit}
-          loading={isLoading}
+          loading={isEmailLoading}
           showGlow={false}
           marginTop={L.forgotToSignInGap}
         />
@@ -405,7 +408,7 @@ const SignIn = () => {
         <GoogleCta
           sx={sx}
           onPress={handleGoogleSignIn}
-          loading={isLoading}
+          loading={isGoogleLoading}
           marginTop={0}
           iconElement={
             <SIGN_IN_ASSETS.iconGoogle

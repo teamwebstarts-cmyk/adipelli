@@ -10,13 +10,20 @@ import {
   ROUTE_OVERVIEW_MODAL_ICONS,
 } from './routeOverviewModalAssets';
 import {
-  VIEW_ON_MAP_ASSETS,
-  VIEW_ON_MAP_DEFAULT_REGION,
-  VIEW_ON_MAP_MAP_STYLE,
+  VIEW_ON_MAP_LIGHT_STYLE,
 } from '../../Location/figma/viewOnMapScreenAssets';
 
+const ROUTE_NAVIGATION_FALLBACK_MAP = require('../../../assets/images/select-on-map/map-background.png');
+
+const ROUTE_NAVIGATION_DEFAULT_REGION = {
+  latitude: 22.9802424,
+  longitude: 76.0340977,
+  latitudeDelta: 0.05,
+  longitudeDelta: 0.05,
+} as const;
+
 export const ROUTE_NAVIGATION_ASSETS = {
-  mapFallback: VIEW_ON_MAP_ASSETS.mapFallback,
+  mapFallback: ROUTE_NAVIGATION_FALLBACK_MAP,
 } as const;
 
 export const ROUTE_NAVIGATION_ICONS = {
@@ -29,8 +36,8 @@ export const ROUTE_NAVIGATION_ICONS = {
   searchRadius: SearchRadiusIcon,
 } as const;
 
-export const ROUTE_NAVIGATION_MAP_STYLE = VIEW_ON_MAP_MAP_STYLE;
-export const ROUTE_NAVIGATION_DEFAULT_REGION = VIEW_ON_MAP_DEFAULT_REGION;
+export const ROUTE_NAVIGATION_MAP_STYLE = VIEW_ON_MAP_LIGHT_STYLE;
+export { ROUTE_NAVIGATION_DEFAULT_REGION };
 
 /** Figma 521:4565 — turn-by-turn navigation map. */
 export const ROUTE_NAVIGATION_LAYOUT = {

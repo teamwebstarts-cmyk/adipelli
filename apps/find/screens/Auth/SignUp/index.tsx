@@ -72,7 +72,12 @@ const SignUp = () => {
   const [password, setPassword] = useState('');
   const [referralCode, setReferralCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  // Per-CTA loading — each button shows its own spinner. Tapping "Sign up"
+  // must not also spin "Continue with Google", and the OTP "Verify" CTA
+  // must not spin while the user is still on the form step.
+  const [isRegisterLoading, setIsRegisterLoading] = useState(false);
+  const [isVerifyLoading, setIsVerifyLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const [contactValue, setContactValue] = useState('');
@@ -138,7 +143,7 @@ const SignUp = () => {
         return;
       }
 
-      setIsLoading(true);
+      setIsRegisterLoading(true);
       const normalizedEmail = email.trim().toLowerCase();
       setContactValue(normalizedEmail);
 
@@ -148,7 +153,7 @@ const SignUp = () => {
     } catch (err: any) {
       showFeedback('error', getErrorMessage(err));
     } finally {
-      setIsLoading(false);
+      setIsRegisterLoading(false);
     }
   };
 
@@ -173,7 +178,7 @@ const SignUp = () => {
       return;
     }
 
-    setIsLoading(true);
+    setIsVerifyLoading(true);
     try {
       try {
         await userService.verifyEmail(contactValue, otp);
@@ -251,13 +256,13 @@ const SignUp = () => {
         showFeedback('error', errorMsg);
       }
     } finally {
-      setIsLoading(false);
+      setIsVerifyLoading(false);
     }
   };
 
   const handleGoogleSignUp = async () => {
     try {
-      setIsLoading(true);
+      setIsGoogleLoading(true);
       const googleUser = await authenticateWithGoogle();
       if (!googleUser.idToken) {
         throw new Error('No ID token received from Google');
@@ -322,7 +327,7 @@ const SignUp = () => {
       }
       showFeedback('error', message);
     } finally {
-      setIsLoading(false);
+      setIsGoogleLoading(false);
     }
   };
 
@@ -399,7 +404,7 @@ const SignUp = () => {
             sx={sx}
             label="Verify OTP"
             onPress={handleVerifyAndRegister}
-            loading={isLoading}
+            loading={isVerifyLoading}
             showGlow={false}
             marginTop={0}
           />
@@ -617,13 +622,13 @@ const SignUp = () => {
           />
         </AuthFieldRow>
 
-        <PrimaryCta sx={sx} label="Sign up" onPress={handleRegisterInitiate} loading={isLoading} />
+        <PrimaryCta sx={sx} label="Sign up" onPress={handleRegisterInitiate} loading={isRegisterLoading} />
 
         <OrDivider sx={sx} dividerSource={SIGN_UP_ASSETS.lineOrDivider} />
         <GoogleCta
           sx={sx}
           onPress={handleGoogleSignUp}
-          loading={isLoading}
+          loading={isGoogleLoading}
           iconElement={
             <SIGN_UP_ASSETS.iconGoogle
               width={u(19)}

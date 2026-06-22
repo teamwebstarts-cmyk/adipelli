@@ -290,7 +290,13 @@ export default function AuthLayout({
           paddingTop: scrollTopPad,
           paddingLeft: padLeft,
           paddingRight: padRight,
-          paddingBottom: insets.bottom + u(48, sx),
+          // ponytail: the previous `insets.bottom + u(48, sx)` was not
+          // tall enough to clear the bottom CTA when the keyboard was
+          // open — the Sign In / Continue with Google button ended up
+          // under the keyboard. The CTA is 60 pt + 16 pt of internal
+          // margin, so we add that to the bottom padding. If the CTA
+          // height changes, this number must change too.
+          paddingBottom: insets.bottom + u(48, sx) + u(60, sx) + u(16, sx),
           flexGrow: 1,
           backgroundColor: 'transparent',
         }}

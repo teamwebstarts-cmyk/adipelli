@@ -70,7 +70,7 @@ function StoreCardSkeleton({ u }: { u: ScaleFn }) {
   );
 }
 
-function TrendingProductSkeleton({ u }: { u: ScaleFn }) {
+export function TrendingProductSkeleton({ u }: { u: ScaleFn }) {
   return (
     <View
       style={{
@@ -331,8 +331,7 @@ export function TopDealsListSkeleton() {
     <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
       <TopToMiddleBg
         width={screenWidth}
-        height={u(200)}
-        preserveAspectRatio="none"
+        height={u(200)}        preserveAspectRatio="none"
         style={{ position: 'absolute', top: 0, left: 0 }}
       />
       <View style={{ paddingTop: insets.top + u(16), paddingHorizontal: padX }}>
@@ -347,6 +346,31 @@ export function TopDealsListSkeleton() {
         </View>
       </View>
     </View>
+  );
+}
+
+/** Horizontal carousel of 3 trending product card skeletons, used by the Home screen
+ *  on first load when `topDeals` is still empty. The real `ProductCardCarousel` is
+ *  rendered once data arrives, so the layout never shifts. */
+export function TopDealsCarouselSkeleton({ u, padX = 0, count = 3 }: { u: ScaleFn; padX?: number; count?: number }) {
+  const cardW = u(180);
+  const cardH = u(220);
+  const gap = u(12);
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ paddingLeft: padX, paddingRight: padX, gap }}
+    >
+      {Array.from({ length: count }).map((_, i) => (
+        <View key={i} style={{ width: cardW, height: cardH }}>
+          <FyngoShimmerBone width="100%" height={u(120)} borderRadius={u(12)} style={{ marginBottom: u(8) }} />
+          <FyngoShimmerBone width="80%" height={u(12)} borderRadius={u(4)} style={{ marginBottom: u(6) }} />
+          <FyngoShimmerBone width="55%" height={u(12)} borderRadius={u(4)} style={{ marginBottom: u(10) }} />
+          <FyngoShimmerBone width={u(70)} height={u(20)} borderRadius={u(10)} />
+        </View>
+      ))}
+    </ScrollView>
   );
 }
 

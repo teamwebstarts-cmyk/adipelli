@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { locationService } from '@/services';
-import { ViewOnMapStoreMarker } from '@/screens/Location/figma/viewOnMapFigmaUi';
+import { SelectOnMapMarker } from '@/screens/Location/figma/selectOnMapFigmaUi';
 
 import {
   NavigationBottomSheet,
@@ -530,7 +530,7 @@ export default function RouteNavigationScreen() {
       </Marker>
 
       <Marker coordinate={destination} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false}>
-        <ViewOnMapStoreMarker u={u} variant="retail-time" selected />
+        <SelectOnMapMarker u={u} />
       </Marker>
     </MapView>
   ) : (

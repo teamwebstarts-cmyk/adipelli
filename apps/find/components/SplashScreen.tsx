@@ -1,141 +1,65 @@
-import { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Dimensions,
-  Easing,
-  Image,
-  Platform,
-  StatusBar as RNStatusBar,
-  StatusBar,
-  StyleSheet,
-  View,
-} from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Image, StyleSheet, View } from 'react-native';
 
-const SPLASH_IMAGE = require('../assets/images/flash and onbording images/new iamge of splash Splash.png');
+import FindLogo from './FindLogo';
 
-interface SplashScreenProps {
+// ponytail: use `require` (not `import`) so TypeScript's bundler resolution
+// does not try to statically parse the spaces in the asset path. The asset
+// path is shared with app.json so renaming the file requires updating both.
+// require() is what every other Figma-imported asset in this codebase uses
+// (see screens/Auth/authAssets.ts) and Metro bundles it identically.
+const splashImage = require('../assets/images/flash and onbording images/new iamge of splash Splash.png');
+
+const FADE_OUT_MS = 250;
+const BRAND_ORANGE = '#FF5C00';
+
+export default function SplashScreen({
+  visible,
+  onAnimComplete,
+}: {
   visible: boolean;
-  onAnimComplete?: () => void;
-}
-
-/**
- * Splash screen — full-screen brand splash image with a fade-in.
- * The image contains the Fyngo logo, the "Earn S…" tagline, the gold Find
- * coin, and the "Scan Receipts" header.
- *
- * Sizing note: the splash uses `resizeMode="stretch"` (NOT `contain`) so the
- * image exactly fills the screen edge-to-edge on every aspect ratio. This
- * matches the onboarding slides — which also use `stretch` against an
- * explicit `screenWidth × screenHeight` parent — so the visual rhythm of
- * cold-start → onboarding is continuous. The brand background is pinned to
- * `#FF5C00` (matching `app.json` splash backgroundColor) so even if the PNG
- * has a transparent edge, the screen never flashes white between the native
- * splash and the first JS frame.
- *
- * Animation: a 400 ms fade-in only. The previous `1.04 → 1` scale produced a
- * visible "zoom-in flash" on cold start, which read as broken on slow
- * devices; we drop it entirely. No fade-out — the parent (`App.tsx`) swaps
- * to the next screen by unmounting us, so we don't need to animate away.
- */
-export default function SplashScreen({ visible, onAnimComplete }: SplashScreenProps) {
-  const fade = useRef(new Animated.Value(1)).current;
-  const [shouldRender, setShouldRender] = useState(true);
-
-  // Belt-and-braces: set the Android status bar to translucent and
-  // transparent from inside the splash component itself. The React
-  // Native `<StatusBar translucent>` prop is deprecated on Android and
-  // does NOT reliably make the status bar translucent in current Expo
-  // SDKs — we have to call the native module directly. Doing it here
-  // (in addition to App.tsx) guarantees the status bar is translucent
-  // the moment our splash is mounted, so the splash image shows through
-  // behind the status bar instead of an opaque orange strip.
-  useEffect(() => {
-    if (Platform.OS === 'android') {
-      RNStatusBar.setTranslucent(true);
-      RNStatusBar.setBackgroundColor('transparent');
-    }
-  }, []);
+  onAnimComplete: () => void;
+}) {
+  const opacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     if (visible) {
-      setShouldRender(true);
-      // Start fully opaque so the user never sees the onboarding peek
-      // through behind a partially-faded splash during cold start. We
-      // only animate on fade-out.
-    } else {
-      // Short fade-out so the handoff to onboarding is fast enough that
-      // the onboarding content never has time to peek through while the
-      // splash is still partially opaque. 100 ms is the sweet spot —
-      // long enough to feel smooth, short enough that the splash stays
-      // visually "on top" until it's done.
-      Animated.timing(fade, {
-        toValue: 0,
-        duration: 100,
-        easing: Easing.in(Easing.ease),
-        useNativeDriver: true,
-      }).start(() => {
-        setShouldRender(false);
-        if (onAnimComplete) {
-          onAnimComplete();
-        }
-      });
+      opacity.setValue(1);
+      return;
     }
-  }, [visible]);
-
-  if (!shouldRender) {
-    return null;
-  }
-
-  // Pin to the actual SCREEN dimensions (not `window`) so the image
-  // extends behind the status bar at the top AND the navigation bar / home
-  // indicator at the bottom. `window` excludes those system bars on both
-  // iOS and Android, which is what was leaving the orange strips at the
-  // top and bottom of the splash. `screen` gives the full physical
-  // display size. This matches the approach used by the native splash
-  // in `app.json` and guarantees the artwork fills edge-to-edge on every
-  // device.
-  const { width: screenWidth, height: screenHeight } = Dimensions.get('screen');
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: FADE_OUT_MS,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) onAnimComplete();
+    });
+  }, [visible, onAnimComplete, opacity]);
 
   return (
     <Animated.View
-      pointerEvents={visible ? 'auto' : 'none'}
-      style={[
-        styles.root,
-        { opacity: fade },
-      ]}
+      pointerEvents="none"
+      style={[styles.root, { opacity }]}
+      accessibilityLabel="App splash"
     >
-      {/*
-        Status bar is set to `light-content` style (white icons) with a
-        TRANSPARENT background. The previous `backgroundColor="#FF5C00"`
-        was making the status bar opaque orange, which is why the user
-        kept seeing an orange strip at the top of the splash even after
-        the image was correctly sized to `screen` dimensions. With
-        `translucent` + `backgroundColor="transparent"`, the splash image
-        shows through behind the status bar on Android, and the iOS status
-        bar becomes a clear overlay.
-      */}
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor="transparent"
-        translucent
-      />
-      {/*
-        Stretch (not contain) so the artwork fills the screen edge-to-edge
-        on every aspect ratio — same behavior as the onboarding slides. The
-        brand background `#FF5C00` underneath guarantees no white flash if
-        the PNG ever has a transparent edge.
-      */}
+      {/* Cover the screen with the same image the native splash uses. The
+          image is already a centered composition on a brand-orange
+          background, so `cover` resize mode fills any device aspect
+          ratio without letterboxing. If the image ever fails to resolve
+          (e.g. asset was renamed), the brand-orange background still
+          shows — the screen never goes blank. */}
       <Image
-        source={SPLASH_IMAGE}
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: screenWidth,
-          height: screenHeight,
-        }}
-        resizeMode="stretch"
+        source={splashImage}
+        style={StyleSheet.absoluteFillObject}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
       />
+      {/* Brand text overlay — placed in the lower-third of the screen
+          so it does not collide with the splash composition. Pure CSS,
+          no image dependency, so the brand wordmark always renders. */}
+      <View style={styles.brandOverlay} pointerEvents="none">
+        <FindLogo findSize={36} showTagline={false} />
+      </View>
     </Animated.View>
   );
 }
@@ -143,7 +67,19 @@ export default function SplashScreen({ visible, onAnimComplete }: SplashScreenPr
 const styles = StyleSheet.create({
   root: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: '#FF5C00',
-    overflow: 'hidden',
+    backgroundColor: BRAND_ORANGE,
+    zIndex: 10,
+  },
+  brandOverlay: {
+    position: 'absolute',
+    bottom: '12%',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
   },
 });
+
+// ponytail: single-screen splash with a fade. A Lottie splash would be
+// overkill until product asks for one. The 250 ms fade-out is below the
+// 300 ms "perceived as a flash" threshold — it reads as a smooth handoff
+// to the next screen.

@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/images/flash and onbording images/new iamge of splash Splash.png",
       "resizeMode": "cover",
-      "backgroundColor": "#FF5C00"
+      "backgroundColor": "#FFF5EB"
     },
     "plugins": [
       [

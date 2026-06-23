@@ -1,14 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   View,
   Text,
   Image,
   TouchableOpacity,
-  Animated,
+  ScrollView,
   StatusBar,
   StyleSheet,
-  Platform,
-  UIManager,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -93,43 +91,30 @@ const ONBOARDING_LAYOUT = {
   topScrimOpacity: 0.55,
 } as const;
 
-const TEXT_FADE_MS = 180;
-
 export default function OnboardingScreen() {
   const { u, screenWidth } = useFigmaScale();
   const insets = useSafeAreaInsets();
-  const scrollX = useRef(new Animated.Value(0)).current;
-  const scrollRef = useRef<Animated.ScrollView>(null);
+  const scrollRef = useRef<ScrollView>(null);
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const initialSlide = route.params?.initialSlide;
-  const [activeIndex, setActiveIndex] = useState(initialSlide ?? 0);
+  const initialSlide = route.params?.initialSlide ?? 0;
+  const [activeIndex, setActiveIndex] = useState(initialSlide);
   const [headerHeight, setHeaderHeight] = useState(0);
-
-  useEffect(() => {
-    if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-      UIManager.setLayoutAnimationEnabledExperimental(true);
-    }
-  }, []);
 
   const goTo = useCallback(
     (nextIndex: number) => {
       const clamped = Math.max(0, Math.min(nextIndex, SLIDES.length - 1));
-      setActiveIndex(clamped);
       scrollRef.current?.scrollTo({ x: clamped * screenWidth, animated: true });
     },
     [screenWidth],
   );
 
-  const handleScroll = Animated.event(
-    [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-    {
-      useNativeDriver: true,
-      listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-        const idx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
-        setActiveIndex((prev) => (prev === idx ? prev : idx));
-      },
+  const syncActiveIndex = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const idx = Math.round(e.nativeEvent.contentOffset.x / screenWidth);
+      setActiveIndex((prev) => (prev === idx ? prev : idx));
     },
+    [screenWidth],
   );
 
   const finish = useCallback(async () => {
@@ -161,35 +146,32 @@ export default function OnboardingScreen() {
   const topPad = insets.top + u(L.badgeTopGap);
   const bottomPad = insets.bottom + u(L.ctaBottomGap);
   const textBlockTop = headerHeight + u(L.contentTopGap);
+  const hPad = u(L.contentHorizontalPadding);
 
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
-      {/* Images only — smooth horizontal paging */}
-      <Animated.ScrollView
+      <ScrollView
         ref={scrollRef}
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
-        onScroll={handleScroll}
+        onMomentumScrollEnd={syncActiveIndex}
+        onScrollEndDrag={syncActiveIndex}
         scrollEventThrottle={16}
-        contentOffset={{ x: (initialSlide ?? 0) * screenWidth, y: 0 }}
-        decelerationRate={0.985}
+        contentOffset={{ x: initialSlide * screenWidth, y: 0 }}
+        decelerationRate="fast"
         bounces={false}
         style={styles.contentScroll}
         contentContainerStyle={styles.scrollContent}
       >
         {SLIDE_IMAGES.map((image, i) => (
-          <ImageSlide
-            key={i}
-            index={i}
-            image={image}
-            screenWidth={screenWidth}
-            scrollX={scrollX}
-          />
+          <View key={i} style={{ width: screenWidth, height: '100%' }}>
+            <Image source={image} style={styles.backdropImage} resizeMode="cover" />
+          </View>
         ))}
-      </Animated.ScrollView>
+      </ScrollView>
 
       <LinearGradient
         pointerEvents="none"
@@ -200,7 +182,6 @@ export default function OnboardingScreen() {
         style={[styles.topScrim, styles.overlay, { height: u(L.topScrimHeight) }]}
       />
 
-      {/* Fixed header */}
       <View
         onLayout={onHeaderLayout}
         style={[
@@ -208,28 +189,24 @@ export default function OnboardingScreen() {
           styles.overlay,
           {
             paddingTop: topPad,
-            paddingHorizontal: u(L.contentHorizontalPadding),
+            paddingHorizontal: hPad,
           },
         ]}
       >
-        <FixedCopy index={activeIndex} fadeMs={TEXT_FADE_MS}>
-          {(s) => (
-            <View
-              style={[
-                styles.badge,
-                {
-                  width: u(L.badgeSize),
-                  height: u(L.badgeSize),
-                  borderRadius: u(L.badgeRadius),
-                },
-              ]}
-            >
-              <Text style={[styles.badgeText, { fontSize: u(L.badgeFontSize) }]}>
-                {s.badge}
-              </Text>
-            </View>
-          )}
-        </FixedCopy>
+        <View
+          style={[
+            styles.badge,
+            {
+              width: u(L.badgeSize),
+              height: u(L.badgeSize),
+              borderRadius: u(L.badgeRadius),
+            },
+          ]}
+        >
+          <Text style={[styles.badgeText, { fontSize: u(L.badgeFontSize) }]}>
+            {slide.badge}
+          </Text>
+        </View>
 
         {showSkip ? (
           <TouchableOpacity
@@ -257,56 +234,48 @@ export default function OnboardingScreen() {
         )}
       </View>
 
-      {/* Fixed title + subtitle — same slot every slide, copy crossfades */}
       <View
         pointerEvents="none"
         style={[
           styles.textBlock,
           styles.overlay,
           {
-            paddingHorizontal: u(L.contentHorizontalPadding),
             top: textBlockTop,
+            paddingHorizontal: hPad,
           },
         ]}
       >
-        <FixedCopy index={activeIndex} fadeMs={TEXT_FADE_MS}>
-          {(s) => (
-            <>
-              <Text
-                style={[
-                  styles.title,
-                  { fontSize: u(L.titleFontSize), lineHeight: u(L.titleLineHeight) },
-                ]}
-              >
-                <Text style={styles.titleLead}>{s.titleLead}{'\n'}</Text>
-                <Text style={styles.titleAccent}>{s.titleAccent}</Text>
-              </Text>
-              <Text
-                style={[
-                  styles.description,
-                  {
-                    fontSize: u(L.descriptionFontSize),
-                    lineHeight: u(L.descriptionLineHeight),
-                    maxWidth: u(L.descriptionMaxWidth),
-                    marginTop: u(L.descriptionGapBelowTitle),
-                  },
-                ]}
-              >
-                {s.description}
-              </Text>
-            </>
-          )}
-        </FixedCopy>
+        <Text
+          style={[
+            styles.title,
+            { fontSize: u(L.titleFontSize), lineHeight: u(L.titleLineHeight) },
+          ]}
+        >
+          <Text style={styles.titleLead}>{slide.titleLead}{'\n'}</Text>
+          <Text style={styles.titleAccent}>{slide.titleAccent}</Text>
+        </Text>
+        <Text
+          style={[
+            styles.description,
+            {
+              fontSize: u(L.descriptionFontSize),
+              lineHeight: u(L.descriptionLineHeight),
+              maxWidth: u(L.descriptionMaxWidth),
+              marginTop: u(L.descriptionGapBelowTitle),
+            },
+          ]}
+        >
+          {slide.description}
+        </Text>
       </View>
 
-      {/* Fixed footer */}
       <View
         style={[
           styles.bottomRow,
           styles.overlay,
           {
             bottom: bottomPad,
-            paddingHorizontal: u(L.contentHorizontalPadding),
+            paddingHorizontal: hPad,
           },
         ]}
       >
@@ -359,67 +328,6 @@ export default function OnboardingScreen() {
   );
 }
 
-function ImageSlide(props: {
-  index: number;
-  image: number;
-  screenWidth: number;
-  scrollX: Animated.Value;
-}) {
-  const { index, image, screenWidth, scrollX } = props;
-  const inputRange = [
-    (index - 1) * screenWidth,
-    index * screenWidth,
-    (index + 1) * screenWidth,
-  ];
-  const translateX = scrollX.interpolate({
-    inputRange,
-    outputRange: [screenWidth * 0.05, 0, -screenWidth * 0.05],
-    extrapolate: 'clamp',
-  });
-
-  return (
-    <View style={{ width: screenWidth, height: '100%', overflow: 'hidden' }}>
-      <Animated.View style={[styles.imageSlideInner, { transform: [{ translateX }] }]}>
-        <Image source={image} style={styles.backdropImage} resizeMode="contain" />
-      </Animated.View>
-    </View>
-  );
-}
-
-/** Swaps slide copy in-place with a short fade — position never moves. */
-function FixedCopy(props: {
-  index: number;
-  fadeMs?: number;
-  children: (slide: Slide) => React.ReactNode;
-}) {
-  const { index, fadeMs = TEXT_FADE_MS, children } = props;
-  const opacity = useRef(new Animated.Value(1)).current;
-  const [shownIndex, setShownIndex] = useState(index);
-
-  useEffect(() => {
-    if (shownIndex === index) return;
-    Animated.timing(opacity, {
-      toValue: 0,
-      duration: fadeMs * 0.45,
-      useNativeDriver: true,
-    }).start(({ finished }) => {
-      if (!finished) return;
-      setShownIndex(index);
-      Animated.timing(opacity, {
-        toValue: 1,
-        duration: fadeMs * 0.55,
-        useNativeDriver: true,
-      }).start();
-    });
-  }, [index, shownIndex, opacity, fadeMs]);
-
-  return (
-    <Animated.View style={{ opacity }}>
-      {children(SLIDES[shownIndex])}
-    </Animated.View>
-  );
-}
-
 function Pagination(props: {
   activeIndex: number;
   total: number;
@@ -463,15 +371,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
   },
-  imageSlideInner: {
-    flex: 1,
-  },
   backdropImage: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
   },

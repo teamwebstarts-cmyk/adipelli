@@ -133,6 +133,38 @@ describe("P4 self-check: USE_MOCK_STREAK strict default (P4-16)", () => {
 });
 
 describe("P4 self-check: apiConfig (P4-1, P4-18)", () => {
+  it("deprioritizes localhost on android", () => {
+    const { orderApiBaseUrlCandidates } = require("../services/apiConfig");
+    const ordered = orderApiBaseUrlCandidates(
+      [
+        "http://localhost:8000/api/v1/",
+        "http://10.0.2.2:8000/api/v1/",
+      ],
+      "android",
+    );
+    expect(ordered[0]).toMatch(/10\.0\.2\.2/);
+    expect(ordered[ordered.length - 1]).toMatch(/localhost/);
+  });
+
+  it("drops 10.0.2.2 on physical android (Expo Go on Wi-Fi)", () => {
+    jest.isolateModules(() => {
+      jest.doMock("expo-constants", () => ({
+        __esModule: true,
+        default: { isDevice: true, expoConfig: { hostUri: "10.187.76.60:8081" } },
+      }));
+      jest.doMock("react-native", () => ({
+        Platform: { OS: "android" },
+      }));
+      const { finalizeDevApiCandidates } = require("../services/apiConfig");
+      const ordered = finalizeDevApiCandidates([
+        "http://10.0.2.2:8000/api/v1/",
+        "http://localhost:8000/api/v1/",
+      ]);
+      expect(ordered[0]).toMatch(/10\.187\.76\.60/);
+      expect(ordered.some((u: string) => u.includes("10.0.2.2"))).toBe(false);
+    });
+  });
+
   it("does not mutate axios defaults.baseURL on instances", () => {
     const { apiWithAuth, apiWithoutAuth } = require("../services/apiConfig");
     const withUrl = apiWithAuth.defaults.baseURL;

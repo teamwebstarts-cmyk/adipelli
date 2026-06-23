@@ -111,6 +111,9 @@ function getRequestTimeout(url: string | undefined): number {
 function getExpoHost() {
   const candidates = [
     (Constants.expoConfig as any)?.hostUri,
+    (Constants as any)?.linkingUri,
+    (Constants.expoGoConfig as any)?.debuggerHost,
+    (Constants.expoGoConfig as any)?.hostUri,
     (Constants.expoConfig as any)?.extra?.expoGo?.debuggerHost,
     (Constants as any)?.manifest2?.extra?.expoClient?.hostUri,
     (Constants as any)?.manifest?.debuggerHost,
@@ -133,35 +136,61 @@ function unique<T>(values: T[]) {
   return Array.from(new Set(values));
 }
 
+function isLocalhostHost(url: string): boolean {
+  const host = url.replace(/^[^:]+:\/\//, "").split("/")[0].split(":")[0].toLowerCase();
+  return host === "localhost" || host === "127.0.0.1";
+}
+
+/** ponytail: android + physical iOS can't reach dev machine via localhost */
+export function orderApiBaseUrlCandidates(
+  candidates: string[],
+  os: string,
+  isPhysicalDevice = false,
+): string[] {
+  const deprioritize = os === "android" || (os === "ios" && isPhysicalDevice);
+  if (!deprioritize) return candidates;
+  const remote = candidates.filter((url) => !isLocalhostHost(url));
+  const local = candidates.filter((url) => isLocalhostHost(url));
+  return remote.length ? [...remote, ...local] : candidates;
+}
+
+function isAndroidEmulatorHost(url: string): boolean {
+  return url.includes("10.0.2.2");
+}
+
+/** Merge env + runtime dev URLs: Expo LAN host first; drop 10.0.2.2 on physical devices. */
+export function finalizeDevApiCandidates(urls: string[]): string[] {
+  let list = unique(urls.map(normalizeApiBaseUrl));
+
+  const expoHost = getExpoHost();
+  if (expoHost) {
+    const expoUrl = normalizeApiBaseUrl(`http://${expoHost}:${LOCAL_API_PORT}/api/v1/`);
+    if (!list.includes(expoUrl)) {
+      list = [expoUrl, ...list];
+    }
+  }
+
+  // ponytail: 10.0.2.2 is AVD-only; physical Expo Go on Wi-Fi must use LAN IP from getExpoHost
+  if (Constants.isDevice) {
+    list = list.filter((url) => !isAndroidEmulatorHost(url));
+  }
+
+  return orderApiBaseUrlCandidates(list, Platform.OS, Constants.isDevice);
+}
+
 function getDevApiBaseUrlCandidates() {
   const devUrls: string[] = [];
 
-  // 1. Expo-detected dev host (e.g. when running `expo start --tunnel` or
-  //    scanning the QR with Expo Go on a phone). Works for any developer
-  //    with no per-machine config.
-  const expoHost = getExpoHost();
-  if (expoHost) {
-    devUrls.push(`http://${expoHost}:${LOCAL_API_PORT}/api/v1/`);
-  }
-
-  // 2. Same-machine fallbacks. These cover all platforms with no edits:
-  //    - web:            browser on this PC hits localhost
-  //    - iOS simulator:  shares host network with the Mac, so localhost works
-  //    - Android emulator (AVD): 10.0.2.2 is the special host alias
-  //    - physical Android/iOS device on the same Wi-Fi: dev must run
-  //      `pnpm start:backend` (which already binds 0.0.0.0) and either
-  //      scan the QR (handled by getExpoHost above) or set
-  //      EXPO_PUBLIC_API_BASE_URL to their LAN IP in apps/find/.env.local.
-  if (Platform.OS === "android") {
+  // Same-machine fallbacks:
+  //   web / iOS simulator → localhost
+  //   Android emulator (AVD) → 10.0.2.2
+  // Physical device on Wi-Fi → getExpoHost() inside finalizeDevApiCandidates
+  if (Platform.OS === "android" && !Constants.isDevice) {
     devUrls.push(`http://10.0.2.2:${LOCAL_API_PORT}/api/v1/`);
   }
   devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
 
-  if (devUrls.length === 0) {
-    devUrls.push(`http://localhost:${LOCAL_API_PORT}/api/v1/`);
-  }
-
-  return unique(devUrls.map(normalizeApiBaseUrl));
+  return finalizeDevApiCandidates(devUrls);
 }
 
 export const getApiBaseUrlCandidates = (): string[] => {
@@ -171,17 +200,16 @@ export const getApiBaseUrlCandidates = (): string[] => {
     const parsed = String(envUrls)
       .split(",")
       .map((value) => value.trim())
-      .filter(Boolean)
-      .map(normalizeApiBaseUrl);
+      .filter(Boolean);
     if (parsed.length > 0) {
-      return unique(parsed);
+      return finalizeDevApiCandidates(parsed);
     }
   }
 
   const envUrl =
     typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URL : undefined;
   if (envUrl && String(envUrl).trim()) {
-    return [normalizeApiBaseUrl(String(envUrl).trim())];
+    return finalizeDevApiCandidates([String(envUrl).trim()]);
   }
 
   if (typeof __DEV__ !== "undefined" && __DEV__) {
@@ -299,6 +327,7 @@ export function makeApi(
   ];
   if (__DEV__) {
     console.log("[makeApi] Creating API instance, withAuth =", withAuth, "baseUrl =", baseUrl);
+    console.log("[makeApi] Fallback URLs:", fallbackBaseUrls);
   }
 
   const api = axios.create({

@@ -44,11 +44,16 @@ export default function VerifyOtp() {
   const L = VERIFY_OTP_LAYOUT;
 
   useEffect(() => {
+    setSecondsLeft(RESEND_SECONDS);
+    setOtp('');
+  }, [email]);
+
+  useEffect(() => {
     const timer = setInterval(() => {
       setSecondsLeft((current) => (current > 0 ? current - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [email]);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
     setToast({ visible: true, message, type: type === 'success' ? 'success' : 'error' });

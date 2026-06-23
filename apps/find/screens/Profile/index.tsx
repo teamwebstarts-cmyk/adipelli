@@ -336,7 +336,20 @@ const ProfileScreen = () => {
       } catch (_) { }
       try {
         await session.end();
-      } catch (_) { }
+      } catch (sessionErr) {
+        console.warn('session.end failed after account delete', sessionErr);
+        setAlertConfig({
+          visible: true,
+          title: 'Sign-out incomplete',
+          message: 'Your account was deleted but we could not sign you out locally. Please restart the app or sign in again.',
+          type: 'error',
+          onClose: () => {
+            setAlertConfig((p) => ({ ...p, visible: false }));
+            navigation.reset({ index: 0, routes: [{ name: 'sign-in' }] });
+          },
+        });
+        return;
+      }
       setAlertConfig({
         visible: true,
         title: 'Account Deleted',
@@ -365,6 +378,7 @@ const ProfileScreen = () => {
     setDeleteOtpDigits(Array(6).fill(''));
     setOtpError('');
     setCountdown(0);
+    setChangeContactCountdown(0);
     setShowDeleteOtpSheet(true);
     setIsSendingOtp(true);
     const sendOtp = hasEmail ? userService.sendVerificationCodeForDeletion() : userService.sendPhoneVerificationCodeForDeletion();
@@ -402,6 +416,7 @@ const ProfileScreen = () => {
     const contactValue = value;
     setIsSendingChangeOtp(true);
     setChangeContactOtpError('');
+    setCountdown(0);
     try {
       await userService.sendVerificationCode(contactValue);
       setAccountSheetMode('verifyOtp');

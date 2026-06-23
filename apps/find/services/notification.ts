@@ -75,7 +75,8 @@ export class Notification {
     timezone?: string;
   }): Promise<{ created?: boolean; skipped?: boolean; reason?: string }> {
     const { lat, lng, radius, limit, timezone } = params;
-    const bucket = `${lat.toFixed(2)}_${lng.toFixed(2)}`;
+    // ~100 m buckets — toFixed(2) conflated coords <1.1 km apart (SVC-H11)
+    const bucket = `${(lat * 1000).toFixed(0)}_${(lng * 1000).toFixed(0)}`;
     const now = Date.now();
     try {
       const [lastMsRaw, lastBucket] = await AsyncStorage.multiGet([

@@ -35,6 +35,7 @@ export type CustomerReceiptDetail = {
   items: CustomerReceiptLine[];
 };
 
+/** ponytail: errors propagate to apiConfig global handler (SVC-L4) */
 class PurchaseRewardsService {
   private readonly mountPath = "purchases";
 

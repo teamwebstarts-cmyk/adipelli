@@ -15,8 +15,20 @@ import { normalizePhone } from "./helper/otpManager";
 import { normalizePersonName } from "./helper/personName";
 import { assertPasswordStrength } from "./helper/passwordValidation";
 import { trackReferralSignup } from "../../services/src/referralService";
+import { routeParamId } from "../../utils/src/routeParams";
 const crypt = new Crypt();
 const router = express.Router();
+
+function assertSelfOrAdmin(req: Request, targetUserId: string): void {
+  const currentUser = (req as any).user;
+  if (!currentUser?._id) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+  const isAdmin = currentUser.role === UserRole.ADMIN;
+  if (!isAdmin && currentUser._id.toString() !== String(targetUserId)) {
+    throw new Exception("Forbidden", Exception.Type.AuthFailed);
+  }
+}
 
 function getGoogleAudiencesForLinking(): string[] {
   const csvAudiences = (process.env.GOOGLE_ALLOWED_AUDIENCES || '')
@@ -412,11 +424,8 @@ const findCreatedByMe = async (req: Request) => {
 };
 
 const get = async (req: Request) => {
-  const { id } = req.params;
+  const userId = routeParamId(req.params.id);
   const User = (req as any).models.user;
-
-  // Ensure id is a string (not an array)
-  const userId = Array.isArray(id) ? id[0] : id;
 
   // Validate that id is a valid ObjectId to prevent route conflicts
   if (!Types.ObjectId.isValid(userId)) {
@@ -433,7 +442,8 @@ const get = async (req: Request) => {
 };
 
 const update = async (req: Request) => {
-  const { id } = req.params;
+  const id = routeParamId(req.params.id);
+  assertSelfOrAdmin(req, id);
   const { name, phone, email, profile, preferences, inventoryTourViewed } = req.body;
   const User = (req as any).models.user;
 
@@ -458,7 +468,8 @@ const update = async (req: Request) => {
 };
 
 const updatePassword = async (req: Request) => {
-  const { id } = req.params;
+  const id = routeParamId(req.params.id);
+  assertSelfOrAdmin(req, id);
   const { currentPassword, newPassword } = req.body;
   const User = (req as any).models.user;
 
@@ -562,7 +573,8 @@ const updatePhone = async (req: Request) => {
 };
 
 const remove = async (req: Request) => {
-  const { id } = req.params;
+  const id = routeParamId(req.params.id);
+  assertSelfOrAdmin(req, id);
   const User = (req as any).models.user;
   const Store = (req as any).models.store;
   const DeletedStore = (req as any).models.deletedStore;
@@ -834,7 +846,7 @@ const resetPassword = async (req: Request) => {
 };
 
 const addRecentLocation = async (req: Request) => {
-  const { id } = req.params;
+  const id = routeParamId(req.params.id);
   const { location } = req.body;
   const User = (req as any).models.user;
 
@@ -872,7 +884,7 @@ const addRecentLocation = async (req: Request) => {
 };
 
 const getRecentLocations = async (req: Request) => {
-  const { id } = req.params;
+  const id = routeParamId(req.params.id);
   const User = (req as any).models.user;
 
   const user = await User.findById(id).select("recentLocations");
@@ -884,7 +896,8 @@ const getRecentLocations = async (req: Request) => {
 };
 
 const removeRecentLocation = async (req: Request) => {
-  const { id, locationId } = req.params;
+  const id = routeParamId(req.params.id);
+  const locationId = routeParamId(req.params.locationId);
   const User = (req as any).models.user;
 
   const user = await User.findById(id);
@@ -901,7 +914,7 @@ const removeRecentLocation = async (req: Request) => {
 };
 
 const updatePushToken = async (req: Request) => {
-  const { id } = req.params;
+  const id = routeParamId(req.params.id);
   const { pushToken, platform, deviceId } = req.body;
   const User = (req as any).models.user;
 
@@ -930,7 +943,7 @@ const updatePushToken = async (req: Request) => {
 };
 
 const deletePushToken = async (req: Request) => {
-  const { id } = req.params;
+  const id = routeParamId(req.params.id);
   const User = (req as any).models.user;
 
   const user = await User.findById(id);

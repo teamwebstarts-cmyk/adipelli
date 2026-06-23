@@ -150,6 +150,7 @@ function mapFeedToDashboardState(feed: HomeFeedResponse) {
     adBanners,
     storeFilters,
     unreadNotificationCount: feed.rewardsSummary?.unreadNotifications ?? 0,
+    coinAmount: String(feed.rewardsSummary?.coins ?? feed.rewardsSummary?.points ?? 0),
   };
 }
 
@@ -216,7 +217,7 @@ export function useDashboardData() {
   const applyFeedToState = useCallback((feed: HomeFeedResponse) => {
     const mapped = mapFeedToDashboardState(feed);
     setCategories(mapped.categories);
-    setCoinAmount('0');
+    setCoinAmount(mapped.coinAmount);
     setUnreadNotificationCount(mapped.unreadNotificationCount);
     setStoreFilters(mapped.storeFilters);
     setAdBanners(mapped.adBanners);
@@ -259,34 +260,27 @@ export function useDashboardData() {
     };
   }, []);
 
-  useEffect(() => {
-    const unsubscribe = locationService.subscribe((addr) => {
-      if (addr) {
-        setLocationName(addr.address || 'Unknown Address');
-        setLocationLabel(addr.label || addr.type || 'Current Location');
-        setCoordinates({ lat: addr.lat, lng: addr.lng });
-      }
-    });
-    return unsubscribe;
+  const syncLocationState = useCallback(() => {
+    const current = locationService.getCurrentLocation();
+    if (!current) return;
+    setLocationName(current.address || 'Unknown Address');
+    setLocationLabel(current.label || current.type || 'Current Location');
+    setCoordinates({ lat: current.lat, lng: current.lng });
   }, []);
 
   useEffect(() => {
-    const updateLocation = () => {
-      const current = locationService.getCurrentLocation();
-      if (current) {
-        setLocationName(current.address || 'Unknown Address');
-        setLocationLabel(current.label || current.type || 'Current Location');
-        setCoordinates({ lat: current.lat, lng: current.lng });
-      }
-    };
-
-    const unsubFocus = navigation.addListener('focus', updateLocation);
-    const subscription = DeviceEventEmitter.addListener('location_updated', updateLocation);
+    syncLocationState();
+    const unsubscribe = locationService.subscribe((addr) => {
+      if (addr) syncLocationState();
+    });
+    const unsubFocus = navigation.addListener('focus', syncLocationState);
+    const subscription = DeviceEventEmitter.addListener('location_updated', syncLocationState);
     return () => {
+      unsubscribe();
       unsubFocus();
       subscription.remove();
     };
-  }, [navigation]);
+  }, [navigation, syncLocationState]);
 
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(
@@ -313,14 +307,6 @@ export function useDashboardData() {
       },
     );
     return () => subscription.remove();
-  }, []);
-
-  const syncLocationState = useCallback(() => {
-    const current = locationService.getCurrentLocation();
-    if (!current) return;
-    setLocationName(current.address || 'Unknown Address');
-    setLocationLabel(current.label || current.type || 'Current Location');
-    setCoordinates({ lat: current.lat, lng: current.lng });
   }, []);
 
   useEffect(() => {
@@ -360,6 +346,11 @@ export function useDashboardData() {
       cancelled = true;
     };
   }, [syncLocationState]);
+
+  useEffect(() => {
+    if (!locationHydrated) return;
+    syncLocationState();
+  }, [locationHydrated, syncLocationState]);
 
   const loadHomeFeed = useCallback(async () => {
     fetchingRef.current = true;
@@ -481,6 +472,7 @@ export function useDashboardData() {
           stack: err?.stack,
         });
       }
+      lastFetchKeyRef.current = null;
     } finally {
       setIsStationLoading(false);
       setIsFeedRefreshing(false);

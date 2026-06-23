@@ -46,14 +46,18 @@ export function useSearchScreenData(initialQuery = '') {
   const isSearching = trimmedQuery.length > 0;
 
   const popularStoresQuery = useQuery({
-    queryKey: queryKeys.nearestStores({ lat: location?.lat ?? 0, lng: location?.lng ?? 0 }),
+    queryKey: location
+      ? queryKeys.nearestStores({ lat: location.lat, lng: location.lng })
+      : (['stores', 'nearby', 'pending'] as const),
     queryFn: () => storeService.getNearestStores({ lat: location!.lat, lng: location!.lng, radius: 15000, limit: 10 }),
     staleTime: queryTTL.short,
     enabled: !!location?.lat && !!location?.lng && !isSearching,
   });
 
   const popularProductsQuery = useQuery({
-    queryKey: queryKeys.popularProducts({ lat: location?.lat ?? 0, lng: location?.lng ?? 0 }),
+    queryKey: location
+      ? queryKeys.popularProducts({ lat: location.lat, lng: location.lng })
+      : (['products', 'nearby-popular', 'pending'] as const),
     queryFn: () => productService.getPopularNearby({ lat: location!.lat, lng: location!.lng, limit: 5, radius: 5000 }),
     staleTime: queryTTL.short,
     enabled: !!location?.lat && !!location?.lng && !isSearching,
@@ -77,11 +81,11 @@ export function useSearchScreenData(initialQuery = '') {
   const popularLoading = popularStoresQuery.isLoading || popularProductsQuery.isLoading;
 
   const refetchAll = useCallback(() => {
-    if (location?.lat && location?.lng && !isSearching) {
+    if (location?.lat && location?.lng) {
       popularStoresQuery.refetch();
       popularProductsQuery.refetch();
     }
-  }, [location?.lat, location?.lng, isSearching, popularStoresQuery, popularProductsQuery]);
+  }, [location?.lat, location?.lng, popularStoresQuery, popularProductsQuery]);
 
   const isRefetching = popularStoresQuery.isFetching || popularProductsQuery.isFetching;
 
@@ -158,7 +162,8 @@ export function useSearchScreenData(initialQuery = '') {
   }, [navigation, syncLocation]);
 
   useEffect(() => {
-    if (!query.trim()) {
+    const trimmed = query.trim();
+    if (!trimmed) {
       setStations([]);
       setProducts([]);
       setLoading(false);
@@ -169,18 +174,20 @@ export function useSearchScreenData(initialQuery = '') {
     const timer = setTimeout(async () => {
       try {
         const res = await searchService.suggest({
-          q: query,
+          q: trimmed,
           types: 'both',
           lat: location?.lat,
           lng: location?.lng,
         });
+        if (query.trim() !== trimmed) return;
         setProducts((res?.products || []) as ProductSuggestion[]);
         setStations((res?.stations || []) as StationSuggestion[]);
       } catch {
+        if (query.trim() !== trimmed) return;
         setProducts([]);
         setStations([]);
       } finally {
-        setLoading(false);
+        if (query.trim() === trimmed) setLoading(false);
       }
     }, 300);
 

@@ -313,8 +313,9 @@ export default function LocationSelectScreen() {
   }, [loadRecent, refreshCurrentLocationLabel]);
 
   useEffect(() => {
+    const query = searchQuery.trim();
     const timer = setTimeout(async () => {
-      if (trimmedQuery.length <= 2) {
+      if (query.length <= 2) {
         setSearchResults([]);
         setIsSearching(false);
         return;
@@ -339,7 +340,7 @@ export default function LocationSelectScreen() {
     }, 400);
 
     return () => clearTimeout(timer);
-  }, [searchQuery, trimmedQuery]);
+  }, [searchQuery]);
 
   const applyLocation = useCallback(
     (addr: Address) => {

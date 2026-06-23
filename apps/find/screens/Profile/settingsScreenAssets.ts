@@ -143,7 +143,7 @@ export type SettingsMenuItem = {
 };
 
 export const SETTINGS_GENERAL_ITEMS: readonly SettingsMenuItem[] = [
-  { id: 'coffeeStreak', title: 'Coffee Streak', subtitle: 'Track your streak programs', stackRoute: 'CoffeeStreak' },
+  { id: 'coffeeStreak', title: 'Coffee Streak', subtitle: 'Track your streak programs', stackRoute: 'coffee-streak-enrollments' },
   { id: 'interestSelection', title: 'Interest Selection', subtitle: 'Tap to view interest selection', stackRoute: 'InterestSelection' },
   { id: 'terms', title: 'Terms and Conditions', subtitle: 'Tap for details', stackRoute: 'TermsAndConditions' },
   { id: 'privacy', title: 'Privacy Policy', subtitle: 'Tap for details', stackRoute: 'PrivacyPolicy' },

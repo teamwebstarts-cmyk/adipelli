@@ -12,7 +12,9 @@ import {
   unlinkPayPalEmail,
   getPayPalAccountStatus,
   handlePayPalWebhook,
+  cancelWithdrawal,
 } from "../../services/src/walletService";
+import { verifyPayPalWebhookSignature } from "../../services/src/paypalPayoutService";
 import logger from "../../utils/src/logger";
 
 const router = express.Router({ mergeParams: true });
@@ -174,6 +176,15 @@ router.post(
     if (typeof amount !== "number" || amount <= 0) {
       throw new Exception("Valid amount is required", Exception.Type.InvalidParam);
     }
+
+    const minWithdrawal = parseFloat(process.env.MIN_WITHDRAWAL_AMOUNT || "20");
+    const maxWithdrawal = parseFloat(process.env.MAX_WITHDRAWAL_AMOUNT || "50");
+    if (amount < minWithdrawal) {
+      throw new Exception(`Minimum withdrawal amount is $${minWithdrawal}`, Exception.Type.InvalidParam);
+    }
+    if (amount > maxWithdrawal) {
+      throw new Exception(`Maximum withdrawal amount is $${maxWithdrawal}`, Exception.Type.InvalidParam);
+    }
     
     logger.info("[wallet] Withdrawal request", { userId, amount });
     
@@ -223,10 +234,49 @@ router.get(
   })
 );
 
+/**
+ * POST /wallet/withdraw/:id/cancel
+ * Cancel a pending withdrawal (owner only).
+ */
+router.post(
+  "/withdraw/:id/cancel",
+  apiLimiter,
+  json(async (req: Request) => {
+    const user = (req as any).user;
+    const models = (req as any).models;
+    const userId = user._id.toString();
+    const withdrawalId = String(req.params.id ?? "");
+
+    logger.info("[wallet] Withdrawal cancel request", { userId, withdrawalId });
+
+    try {
+      return await cancelWithdrawal(models, userId, withdrawalId);
+    } catch (error) {
+      logger.error("[wallet] Withdrawal cancel failed", { userId, withdrawalId, error });
+      throw error;
+    }
+  })
+);
+
 async function paypalWebhookHandler(req: Request, res: Response) {
   try {
-    const models = (req as any).models;
     const body = (req.body || {}) as Record<string, unknown>;
+    const verified = await verifyPayPalWebhookSignature(
+      {
+        authAlgo: req.header("paypal-auth-algo"),
+        certUrl: req.header("paypal-cert-url"),
+        transmissionId: req.header("paypal-transmission-id"),
+        transmissionSig: req.header("paypal-transmission-sig"),
+        transmissionTime: req.header("paypal-transmission-time"),
+      },
+      body
+    );
+    if (!verified) {
+      logger.warn("[wallet] PayPal webhook rejected — missing credentials or invalid signature");
+      return res.status(401).json({ error: "Invalid webhook signature" });
+    }
+
+    const models = (req as any).models;
     const result = await handlePayPalWebhook(models, body);
     return res.status(200).json({ received: true, ...result });
   } catch (error) {

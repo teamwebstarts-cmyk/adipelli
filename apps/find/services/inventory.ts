@@ -62,8 +62,11 @@ export class Inventory {
       const url = `${this.mountPath}/by-product/${encodeURIComponent(productId)}`;
       const res = await apiWithAuth.get(url);
       return res?.data ?? res;
-    } catch (err) {
-      console.warn("Inventory.getByProduct warning (may not exist on server):", err);
+    } catch (err: any) {
+      if (err?.response?.status === 404) {
+        return { product: null, availability: [] };
+      }
+      console.warn("Inventory.getByProduct error:", err);
       throw err;
     }
   }

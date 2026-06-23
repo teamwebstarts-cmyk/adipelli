@@ -1388,6 +1388,45 @@ const smartBasketSearch = async (req: Request): Promise<ISmartBasketSearchRespon
   };
 };
 
+/** Client contract: `{ offers: [{ storeId, storeName, distanceKm, items: [{ productId, productName, productImage, bestPrice, savingsVsAverage }] }] }` */
+const smartBasketNearby = async (req: Request) => {
+  const { lat, lng, radius, radiusKm, limit, excludeProductIds } = req.body ?? {};
+  if (typeof lat !== "number" || typeof lng !== "number") {
+    throw new Exception("Latitude and longitude are required", Exception.Type.InvalidParam);
+  }
+  const radiusMeters =
+    typeof radius === "number"
+      ? radius
+      : typeof radiusKm === "number"
+        ? radiusKm * 1000
+        : DEFAULT_RADIUS;
+  (req as any).body = {
+    ...((req.body as object) ?? {}),
+    lat,
+    lng,
+    radius: radiusMeters,
+    limit,
+    excludeProductIds,
+  };
+  const result = await smartBasket(req);
+  const offers = result.storeGroups.map((group) => ({
+    storeId: String(group.storeId),
+    storeName: group.storeName,
+    distanceKm:
+      typeof group.storeDistanceMeters === "number"
+        ? group.storeDistanceMeters / 1000
+        : undefined,
+    items: group.items.map((item) => ({
+      productId: String(item.productId),
+      productName: item.productName,
+      productImage: item.productImage,
+      bestPrice: item.dealPrice ?? item.originalPrice ?? 0,
+      savingsVsAverage: item.savingsAmount ?? undefined,
+    })),
+  }));
+  return { offers };
+};
+
 const createSmartBasket = async (req: Request): Promise<ISavedSmartBasket> => {
   const user = (req as any).user;
   const SmartBasketModel = (req as any).models.smartBasket;
@@ -1453,6 +1492,7 @@ export { resolveNearbyDeals };
 router.post("/nearby-deals", json(nearbyDeals));
 router.post("/personalized", json(personalized));
 router.post("/smart-basket", json(smartBasket));
+router.post("/smart-basket/nearby", json(smartBasketNearby));
 router.post("/smart-basket/search", json(smartBasketSearch));
 router.post("/smart-baskets", json(createSmartBasket));
 router.get("/smart-baskets", json(listSmartBaskets));

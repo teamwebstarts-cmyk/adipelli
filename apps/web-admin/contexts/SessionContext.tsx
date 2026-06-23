@@ -1,10 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { session } from '../services';
 
+interface SessionUser {
+    _id?: string;
+    email?: string;
+    name?: string;
+    [key: string]: unknown;
+}
+
 interface SessionContextType {
     isLoggedIn: boolean | null;
     isCheckingSession: boolean;
-    user: any | null; // Add user to context
+    user: SessionUser | null;
     checkSession: () => Promise<void>;
     logout: () => Promise<void>;
 }
@@ -14,7 +21,7 @@ const SessionContext = createContext<SessionContextType | undefined>(undefined);
 export function SessionProvider({ children }: { children: React.ReactNode }) {
     const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
     const [isCheckingSession, setIsCheckingSession] = useState(true);
-    const [user, setUser] = useState<any | null>(null);
+    const [user, setUser] = useState<SessionUser | null>(null);
 
     const checkSession = useCallback(async () => {
         try {

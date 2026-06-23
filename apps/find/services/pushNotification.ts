@@ -82,6 +82,17 @@ export class PushNotificationService {
     }
   }
 
+  /** ponytail: 3 attempts with linear backoff; upgrade path: persist failure for settings UI */
+  async registerPushTokenWithRetry(userId: string, maxAttempts = 3): Promise<boolean> {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (await this.registerPushToken(userId)) return true;
+      if (attempt < maxAttempts - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1000 * (attempt + 1)));
+      }
+    }
+    return false;
+  }
+
   async unregisterPushToken(userId: string): Promise<boolean> {
     try {
       await apiWithAuth.delete(`/users/${userId}/push-token`);

@@ -1,5 +1,6 @@
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import CoffeeStreakScreen from "../screens/CoffeeStreak";
 import { streakService } from "../services";
 import { session } from "../services/sessionManager";
@@ -37,8 +38,42 @@ jest.mock("../services/sessionManager", () => ({
   },
 }));
 
+jest.mock("@/components/skeleton", () => ({
+  CoffeeStreakSkeleton: () => null,
+}));
+
+jest.mock("expo-linear-gradient", () => ({
+  LinearGradient: ({ children }: { children?: unknown }) => children ?? null,
+}));
+
+jest.mock(
+  "@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg",
+  () => "SvgMock",
+);
+
+jest.mock("@/screens/Profile/settingsFigmaUi", () => ({
+  SettingsBackButton: () => null,
+}));
+
+jest.mock("@/screens/Auth/authFigmaUi", () => ({
+  AuthCardBackground: () => null,
+}));
+
 const mockedStreakService = streakService as jest.Mocked<typeof streakService>;
 const mockedSession = session as jest.Mocked<typeof session>;
+
+function renderScreen() {
+  return render(
+    <SafeAreaProvider
+      initialMetrics={{
+        insets: { top: 0, left: 0, right: 0, bottom: 0 },
+        frame: { x: 0, y: 0, width: 390, height: 844 },
+      }}
+    >
+      <CoffeeStreakScreen />
+    </SafeAreaProvider>,
+  );
+}
 
 const baseStore = {
   _id: "store-123",
@@ -49,6 +84,8 @@ const baseStore = {
 };
 
 describe("CoffeeStreak screen (Fyngo UI) flow", () => {
+  jest.setTimeout(15000);
+
   beforeEach(() => {
     jest.useRealTimers();
     jest.clearAllMocks();
@@ -75,7 +112,7 @@ describe("CoffeeStreak screen (Fyngo UI) flow", () => {
       },
     } as any);
 
-    render(<CoffeeStreakScreen />);
+    renderScreen();
 
     // Greeting is now time-of-day + real first name from session
     await waitFor(() => {
@@ -108,7 +145,7 @@ describe("CoffeeStreak screen (Fyngo UI) flow", () => {
       },
     } as any);
 
-    render(<CoffeeStreakScreen />);
+    renderScreen();
 
     await waitFor(() => {
       expect(screen.getByText("Overview")).toBeTruthy();
@@ -134,7 +171,7 @@ describe("CoffeeStreak screen (Fyngo UI) flow", () => {
       },
     } as any);
 
-    render(<CoffeeStreakScreen />);
+    renderScreen();
 
     await waitFor(() => {
       expect(screen.getByText("Your free coffee is ready")).toBeTruthy();

@@ -2,13 +2,10 @@ import rateLimit from "express-rate-limit";
 import { Request, Response } from "express";
 import logger from "../../utils/src/logger";
 
-// Check if we're in development mode
-const isDevelopment = process.env.NODE_ENV === "development" || !process.env.NODE_ENV;
-
-// Skip function to bypass rate limiting in development
+// ponytail: only bypass when explicitly disabled — not in dev by default
 const skipRateLimit = (req: Request) => {
-  if (isDevelopment) {
-    logger.debug(`Rate limiting bypassed in development mode for: ${req.path}`);
+  if (process.env.RATE_LIMIT_DISABLE === "1") {
+    logger.debug(`Rate limiting bypassed (RATE_LIMIT_DISABLE=1) for: ${req.path}`);
     return true;
   }
   return false;

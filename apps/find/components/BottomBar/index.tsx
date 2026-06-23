@@ -30,36 +30,59 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const isLoadingRewardsCountRef = useRef(false);
   const lastRewardsCountRef = useRef<number | null>(null);
   const loadRewardsCountTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scaleAnims = useRef<{ [key: string]: Animated.Value }>(
-    ['home', 'deals', 'rewards', 'wallet', 'profile'].reduce((acc, id) => {
-      acc[id] = new Animated.Value(1);
-      return acc;
-    }, {} as { [key: string]: Animated.Value })
-  ).current;
+  const scaleAnimsRef = useRef<{ [key: string]: Animated.Value }>({});
+  for (const route of state.routes) {
+    if (!scaleAnimsRef.current[route.name]) {
+      scaleAnimsRef.current[route.name] = new Animated.Value(1);
+    }
+  }
+  const scaleAnims = scaleAnimsRef.current;
 
   const userRef = useRef<any>(null);
 
-  // Update ref when user changes
+  // Update ref when user changes (login/logout/invalidation)
   useEffect(() => {
-    const updateUser = async () => {
+    const syncUser = async () => {
       try {
-        const user = await session.getUser();
-        userRef.current = user;
-      } catch (error) {
+        userRef.current = await session.getUser();
+      } catch {
         userRef.current = null;
       }
     };
-    updateUser();
-  }, []);
+    void syncUser();
+    return session.onInvalidation(() => {
+      userRef.current = null;
+    });
+  }, [state.index]);
 
-  // Rewards tab badge (was: couponService.getAvailable) — disabled during Rewards & Offers rework
   const loadRewardsCount = useCallback(async () => {
     if (isLoadingRewardsCountRef.current) {
       return;
     }
-    if (lastRewardsCountRef.current !== 0) {
+    isLoadingRewardsCountRef.current = true;
+    try {
+      const user = userRef.current;
+      if (!user?._id) {
+        lastRewardsCountRef.current = 0;
+        setRewardsBadgeCount(0);
+        return;
+      }
+      const { couponService } = await import('../../services/coupon');
+      const available = await fetchWithCache(
+        queryKeys.availableCoupons(),
+        () => couponService.getAvailable(),
+        { staleTime: queryTTL.short },
+      );
+      const count = Array.isArray(available) ? available.length : 0;
+      if (lastRewardsCountRef.current !== count) {
+        lastRewardsCountRef.current = count;
+        setRewardsBadgeCount(count);
+      }
+    } catch (_) {
       lastRewardsCountRef.current = 0;
       setRewardsBadgeCount(0);
+    } finally {
+      isLoadingRewardsCountRef.current = false;
     }
   }, []);
 
@@ -85,16 +108,6 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   useEffect(() => {
     const t = setTimeout(loadUnreadNotificationCount, 400);
     return () => clearTimeout(t);
-  }, [loadUnreadNotificationCount]);
-
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (next: AppStateStatus) => {
-      if (next === 'active' && lastAppStateRef.current !== 'active') {
-        loadUnreadNotificationCount();
-      }
-      lastAppStateRef.current = next;
-    });
-    return () => sub.remove();
   }, [loadUnreadNotificationCount]);
 
   // Refresh counts when tab / nested navigation state changes (tab bar `navigation` has no typed `state` event)
@@ -162,25 +175,19 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
     };
   }, [loadRewardsCount]);
 
-  // Also load when component mounts
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadRewardsCount();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // Listen for app state changes to refresh rewards count
+  // Single AppState listener refreshes notification + rewards counts on foreground.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextAppState: AppStateStatus) => {
-      const user = userRef.current;
-      if (nextAppState === 'active' && lastAppStateRef.current !== 'active' && user && !isLoadingRewardsCountRef.current) {
-        if (loadRewardsCountTimeoutRef.current) {
-          clearTimeout(loadRewardsCountTimeoutRef.current);
+      if (nextAppState === 'active' && lastAppStateRef.current !== 'active') {
+        loadUnreadNotificationCount();
+        if (!isLoadingRewardsCountRef.current) {
+          if (loadRewardsCountTimeoutRef.current) {
+            clearTimeout(loadRewardsCountTimeoutRef.current);
+          }
+          loadRewardsCountTimeoutRef.current = setTimeout(() => {
+            loadRewardsCount();
+          }, 500);
         }
-        loadRewardsCountTimeoutRef.current = setTimeout(() => {
-          loadRewardsCount();
-        }, 500);
       }
       lastAppStateRef.current = nextAppState;
     });
@@ -191,7 +198,7 @@ const BottomBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
         clearTimeout(loadRewardsCountTimeoutRef.current);
       }
     };
-  }, [loadRewardsCount]);
+  }, [loadUnreadNotificationCount, loadRewardsCount]);
 
   // Navigation items — Rewards stays the elevated center control (index 2 of 4)
   const navItems = [

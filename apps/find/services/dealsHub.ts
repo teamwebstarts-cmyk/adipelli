@@ -40,23 +40,15 @@ export class DealsHubService {
 
   /**
    * Screen C (NearbySmartBasketModal) — best-basket offers within a radius,
-   * grouped by store. Returns a list of stores with their best-priced items.
-   * Falls back gracefully when the endpoint is not yet implemented on the
-   * server (the modal renders an empty state in that case).
+   * grouped by store.
    */
   async getNearbySmartBasket(
     body: SmartBasketParams & { radiusKm?: number }
-  ): Promise<INearbyDealsResponse | { offers: any[] }> {
-    try {
-      return (await apiWithAuth.post(
-        `${this.mountPath}/smart-basket/nearby`,
-        body
-      )) as INearbyDealsResponse;
-    } catch (err) {
-      // Endpoint may not be wired on older backends — return an empty payload
-      // so the modal can render the empty state without crashing.
-      return { offers: [] } as { offers: any[] };
-    }
+  ): Promise<{ offers: any[] }> {
+    return (await apiWithAuth.post(
+      `${this.mountPath}/smart-basket/nearby`,
+      body
+    )) as { offers: any[] };
   }
 
   async searchSmartBasket(body: ISmartBasketSearchRequest): Promise<ISmartBasketSearchResponse> {

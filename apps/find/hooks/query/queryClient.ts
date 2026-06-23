@@ -47,11 +47,12 @@ function stableStringify(key: QueryKey): string {
       return v;
     });
   } catch (err) {
-    // Fallback: use a reference-stable string so we never throw
-    // from a render path. Better to have a noisy cache than a crash.
-    return String(Math.random());
+    // Fallback: stable string so useQuery and queryClient agree (HK-M4).
+    return `__unstable_key__${String(key)}`;
   }
 }
+
+export { stableStringify };
 
 class QueryClientImpl {
   private cache = new Map<string, CacheEntry<unknown>>();
@@ -92,14 +93,18 @@ class QueryClientImpl {
   async runQuery<T>(
     key: QueryKey,
     fetcher: () => Promise<T> | T,
-    opts: { staleTime?: number; gcTime?: number; keepaliveData?: boolean } = {},
+    opts: { staleTime?: number; gcTime?: number; keepaliveData?: boolean; force?: boolean } = {},
   ): Promise<T> {
     const k = stableStringify(key);
     const existing = this.cache.get(k) as CacheEntry<T> | undefined;
     const staleTime = opts.staleTime ?? DEFAULT_STALE_TIME;
     const gcTime = opts.gcTime ?? DEFAULT_GC_TIME;
 
-    if (existing?.inflight) {
+    if (typeof fetcher !== "function") {
+      throw new Error("runQuery: fetcher must be a function");
+    }
+
+    if (existing?.inflight && !opts.force) {
       // Coalesce — return the in-flight promise.
       return existing.inflight;
     }
@@ -125,7 +130,10 @@ class QueryClientImpl {
 
     const starting: CacheEntry<T> = {
       ...(existing ?? defaultEntry<T>()),
-      status: existing?.data !== undefined ? existing.status : "loading",
+      status:
+        existing?.data !== undefined && existing.status === "success"
+          ? existing.status
+          : "loading",
       inflight: runFetcher(),
     };
     this.cache.set(k, starting as CacheEntry<unknown>);
@@ -142,6 +150,7 @@ class QueryClientImpl {
       const prev = (this.cache.get(k) as CacheEntry<T> | undefined) ?? defaultEntry<T>();
       const failed: CacheEntry<T> = {
         ...prev,
+        data: prev.data,
         status: "error",
         error: err,
         inflight: undefined,
@@ -171,10 +180,7 @@ class QueryClientImpl {
     const k = stableStringify(key);
     const existing = this.cache.get(k) as CacheEntry<unknown> | undefined;
     if (!existing) return;
-    this.cache.set(k, {
-      ...existing,
-      staleAt: 0,
-    });
+    existing.staleAt = 0;
     this.notify(k);
   }
 
@@ -184,16 +190,14 @@ class QueryClientImpl {
    * ["favorites","list"], ["favorites","products"], etc.
    */
   invalidatePrefix(prefix: QueryKey): void {
-    const prefixStr = stableStringify(prefix);
     const prefixKey = stableStringify(prefix);
+    if (!prefixKey || prefixKey === "[]") return;
     for (const [k, entry] of this.cache.entries()) {
       if (k.startsWith(prefixKey)) {
-        this.cache.set(k, { ...entry, staleAt: 0 });
+        entry.staleAt = 0;
         this.notify(k);
       }
     }
-    // (prefixStr is only used to validate the input; kept for clarity.)
-    void prefixStr;
   }
 
   /**
@@ -215,13 +219,11 @@ class QueryClientImpl {
     const nextData = typeof data === "function"
       ? (data as (p: T | undefined) => T)(existing.data)
       : data;
-    this.cache.set(k, {
-      ...existing,
-      data: nextData,
-      status: "success",
-      error: undefined,
-      fetchedAt: existing.fetchedAt || Date.now(),
-    });
+    existing.data = nextData;
+    existing.status = "success";
+    existing.error = undefined;
+    // ponytail: optimistic writes must not advance fetchedAt — keeps staleTime honest (HK-M6)
+    this.cache.set(k, existing as CacheEntry<unknown>);
     this.notify(k);
   }
 
@@ -234,7 +236,7 @@ class QueryClientImpl {
     const k = stableStringify(key);
     const existing = this.cache.get(k) as CacheEntry<unknown> | undefined;
     if (!existing) return;
-    this.cache.set(k, { ...existing, inflight: undefined });
+    existing.inflight = undefined;
     this.notify(k);
   }
 
@@ -245,14 +247,15 @@ class QueryClientImpl {
   retain(key: QueryKey): void {
     const k = stableStringify(key);
     const existing = (this.cache.get(k) as CacheEntry<unknown> | undefined) ?? defaultEntry<unknown>();
-    this.cache.set(k, { ...existing, refCount: existing.refCount + 1 });
+    existing.refCount += 1;
+    this.cache.set(k, existing);
   }
 
   release(key: QueryKey): void {
     const k = stableStringify(key);
     const existing = this.cache.get(k) as CacheEntry<unknown> | undefined;
     if (!existing || existing.refCount <= 0) return;
-    this.cache.set(k, { ...existing, refCount: existing.refCount - 1 });
+    existing.refCount -= 1;
   }
 
   // ---------------------------------------------------------------------
@@ -290,6 +293,10 @@ class QueryClientImpl {
   private notify(k: string): void {
     const set = this.listeners.get(k);
     if (set) for (const l of set) l();
+    // ponytail: globalListeners only on clear() — not every slot write (HK-C2/C3)
+  }
+
+  private notifyGlobal(): void {
     for (const l of this.globalListeners) l();
   }
 
@@ -312,7 +319,7 @@ class QueryClientImpl {
   /** Wipe the entire cache. Use on logout / data reset. */
   clear(): void {
     this.cache.clear();
-    for (const l of this.globalListeners) l();
+    this.notifyGlobal();
   }
 
   /** Diagnostics: number of cached entries. */
@@ -323,13 +330,23 @@ class QueryClientImpl {
 
 export const queryClient = new QueryClientImpl();
 
+let gcIntervalId: ReturnType<typeof setInterval> | undefined;
+
+/** Test-only: stop periodic GC (HK-L1). */
+export function __stopQueryClientGcForTests(): void {
+  if (gcIntervalId !== undefined) {
+    clearInterval(gcIntervalId);
+    gcIntervalId = undefined;
+  }
+}
+
 // Light periodic GC. The interval is intentionally long — the only
 // thing this catches is data whose last observer unmounted long ago.
 if (typeof globalThis !== "undefined" && typeof globalThis.setInterval === "function") {
   const interval = (globalThis as { setInterval?: (fn: () => void, ms: number) => unknown }).setInterval;
   if (interval) {
-    interval(() => {
+    gcIntervalId = interval(() => {
       queryClient.gc();
-    }, 60_000);
+    }, 60_000) as ReturnType<typeof setInterval>;
   }
 }

@@ -118,26 +118,32 @@ router.post(
   apiLimiter,
   json(async (req: Request) => {
     const models = (req as any).models;
+    const user = (req as any).user;
     const { referralCode, referredUserId, referredUserName, referredUserPhone, source } = req.body;
-    
+
+    if (!user?._id) {
+      throw new Exception("Authentication required", Exception.Type.AuthFailed);
+    }
+
     if (!referralCode) {
       throw new Exception("Referral code is required", Exception.Type.InvalidParam);
     }
-    
-    if (!referredUserId) {
-      throw new Exception("Referred user ID is required", Exception.Type.InvalidParam);
+
+    const effectiveReferredUserId = referredUserId ?? user._id.toString();
+    if (String(effectiveReferredUserId) !== user._id.toString()) {
+      throw new Exception("Forbidden", Exception.Type.AuthFailed);
     }
-    
-    logger.info("[referral] Track signup request", { referralCode, referredUserId, source });
-    
+
+    logger.info("[referral] Track signup request", { referralCode, referredUserId: effectiveReferredUserId, source });
+
     try {
       // Get device info from request
       const deviceInfo = req.headers["user-agent"] || "";
       const ipAddress = req.ip || req.socket?.remoteAddress || "";
-      
+
       const result = await trackReferralSignup(
         models,
-        referredUserId,
+        effectiveReferredUserId,
         referralCode,
         {
           referredUserName,

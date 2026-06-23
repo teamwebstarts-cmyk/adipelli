@@ -9,6 +9,17 @@ import { getTodayInTimezone } from "../../services/src/streakService";
 const SMART_NEARBY_TITLE = "Nearby Stores";
 const STREAK_REMINDER_TITLE = "Coffee Streak";
 
+function assertOwnUserId(req: Request, requestedUserId: string | undefined): string {
+  const currentUser = (req as any).user?._id?.toString();
+  if (!currentUser) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+  if (requestedUserId && String(requestedUserId) !== currentUser) {
+    throw new Exception("Forbidden", Exception.Type.AuthFailed);
+  }
+  return currentUser;
+}
+
 function buildSmartNearbyBody(stores: any[]): string {
   const sorted = [...stores].sort((a, b) => (a._distanceMeters ?? Infinity) - (b._distanceMeters ?? Infinity));
   const names = sorted.map((s) => String(s.name || "A store")).filter(Boolean);
@@ -197,10 +208,10 @@ const find = async (req: Request) => {
     const teamIds = await getStoreTeamUserIds(req);
     filter.userId = { $in: teamIds };
   } else if (userId) {
+    assertOwnUserId(req, userId as string);
     filter.userId = userId;
   } else {
-    const currentUser = (req as any).user?._id;
-    if (currentUser) filter.userId = currentUser;
+    filter.userId = assertOwnUserId(req, undefined);
   }
   if (channel) filter.channel = channel;
   if (read !== undefined) filter.read = read === "true";
@@ -244,9 +255,10 @@ const getUnread = async (req: Request) => {
     const teamIds = await getStoreTeamUserIds(req);
     filter.userId = { $in: teamIds };
   } else if (userId) {
+    assertOwnUserId(req, userId as string);
     filter.userId = userId;
   } else {
-    throw new Exception("User ID is required when includeStoreTeam is not used", Exception.Type.InvalidParam);
+    filter.userId = assertOwnUserId(req, undefined);
   }
   if (channel) filter.channel = channel;
 
@@ -265,9 +277,10 @@ const getUnreadCount = async (req: Request) => {
     const teamIds = await getStoreTeamUserIds(req);
     filter.userId = { $in: teamIds };
   } else if (userId) {
+    assertOwnUserId(req, userId as string);
     filter.userId = userId;
   } else {
-    throw new Exception("User ID is required when includeStoreTeam is not used", Exception.Type.InvalidParam);
+    filter.userId = assertOwnUserId(req, undefined);
   }
   if (channel) filter.channel = channel;
 

@@ -121,14 +121,13 @@ const SignIn = () => {
 
       void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
       if (user?._id) {
-        pushNotificationService.registerPushToken(user._id).catch((err) =>
+        pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
           console.warn('[SignIn] Push token registration failed:', err),
         );
-      }
-
-      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
-      if (user._id && !(await AsyncStorage.getItem(hasLoggedInKey))) {
-        await AsyncStorage.setItem(hasLoggedInKey, 'true');
+        const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+        if (!(await AsyncStorage.getItem(hasLoggedInKey))) {
+          await AsyncStorage.setItem(hasLoggedInKey, 'true');
+        }
       }
 
       navigateAfterLogin(user);

@@ -100,10 +100,9 @@ export function useDealsHubBanners({
     void loadFavorites();
   }, [loadFavorites]);
 
-  // 3) For-You filter. When the user has zero favorites, fall back to the
-  //    full banner list so the rail isn't empty on first run.
+  // 3) For-You filter — empty when user has no favorites (don't leak all banners).
   const forYouBanners = useMemo<FlashSaleBanner[]>(() => {
-    if (favoriteStoreIds.size === 0) return banners;
+    if (favoriteStoreIds.size === 0) return [];
     return banners.filter(
       (b) => b.storeId && favoriteStoreIds.has(String(b.storeId)),
     );

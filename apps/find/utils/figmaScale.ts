@@ -6,5 +6,7 @@ export function u(n: number, scale: number): number {
 }
 
 export function figmaScale(screenWidth: number, frameWidth = FIGMA_FRAME_WIDTH): number {
-  return screenWidth / frameWidth;
+  const safeFrame = frameWidth > 0 ? frameWidth : FIGMA_FRAME_WIDTH;
+  const safeWidth = screenWidth > 0 ? screenWidth : safeFrame;
+  return safeWidth / safeFrame;
 }

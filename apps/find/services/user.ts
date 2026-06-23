@@ -6,7 +6,7 @@ export class User {
 
   //FIXME: change this to apiWithAuth when selfService is split from userService
   async add(userDetails: { [key: string]: any }, referralCode?: string): Promise<{ user: IUser; referral?: any }> {
-    console.log("userDetails", userDetails, "referralCode", referralCode);
+    if (__DEV__) console.log("userDetails", userDetails, "referralCode", referralCode);
     return await apiWithoutAuth.post(this.mountPath, { userDetails, referralCode });
   }
   async bulkAdd(users: any): Promise<IUser[]> {
@@ -24,7 +24,7 @@ export class User {
   // Email verification methods (public endpoints - for sign-up)
   async sendVerificationCode(email: string): Promise<{ message: string; email: string; expiresIn: number }> {
     const endpoint = `${this.mountPath}/send-verification-code`.replace(/\/+/g, '/'); // Remove double slashes
-    console.log("[UserService] Sending verification code to:", endpoint);
+    if (__DEV__) console.log("[UserService] Sending verification code to:", endpoint);
     return await apiWithoutAuth.post(endpoint, { email });
   }
 
@@ -51,11 +51,10 @@ export class User {
   async verifyEmail(email: string, otp: string): Promise<{ message: string; email: string; verified: boolean }> {
     // Ensure proper endpoint path construction
     const endpoint = `${this.mountPath}/verify-email`.replace(/\/+/g, '/').replace(/^\//, ''); // Remove double slashes and leading slash
-    console.log("[UserService] Verifying email at endpoint:", endpoint);
-    console.log("[UserService] Request payload:", { email, otp: otp.substring(0, 2) + '****' }); // Log partial OTP for security
+    if (__DEV__) console.log("[UserService] Verifying email at endpoint:", endpoint);
     try {
       const result = await apiWithoutAuth.post(endpoint, { email, otp }) as { message: string; email: string; verified: boolean };
-      console.log("[UserService] Email verification successful");
+      if (__DEV__) console.log("[UserService] Email verification successful");
       return result;
     } catch (error: any) {
       const status = error?.response?.status;

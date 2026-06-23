@@ -12,19 +12,20 @@ import {
 
 function logRequestContext(req: Request) {
   const { baseUrl, path, method, query, headers, body, protocol } = req;
+  const isProduction = process.env.NODE_ENV === "production";
   const requestDetails = {
     baseUrl,
     path,
     method,
     query,
     headers: {
-      authorization: headers.authorization,
+      authorization: headers.authorization ? "[present]" : undefined,
       "user-agent": headers["user-agent"],
       origin: headers.origin,
       referrer: headers.referer,
     },
     protocol,
-    body: (JSON.stringify(body, null, 2) || "").slice(0, 500),
+    body: isProduction ? "[redacted]" : (JSON.stringify(body, null, 2) || "").slice(0, 500),
   };
   logger.error("Request Context", requestDetails);
 }

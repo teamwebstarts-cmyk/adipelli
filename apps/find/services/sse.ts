@@ -1,4 +1,4 @@
-import { apiBaseUrl, getAuthToken } from "./apiConfig";
+import { getApiBaseUrl, getAuthToken } from "./apiConfig";
 
 export function makeSseApi(withAuth = true) {
     return async function* api(
@@ -8,7 +8,7 @@ export function makeSseApi(withAuth = true) {
         body?: any
     ): AsyncGenerator<any, void, unknown> {
         const queryString = query ? `?${new URLSearchParams(query).toString()}` : '';
-        const url = `${apiBaseUrl}/${path}${queryString}`;
+        const url = `${getApiBaseUrl()}/${path}${queryString}`;
 
         function processChunk(chunk: string): any[] {
             const results: any[] = [];
@@ -46,6 +46,17 @@ export function makeSseApi(withAuth = true) {
                 yield* (async function* () {
                     const queue: any[] = [];
                     let resolver: (() => void) | null = null;
+                    let closed = false;
+
+                    const finish = () => {
+                        if (closed) return;
+                        closed = true;
+                        if (resolver) {
+                            resolver();
+                            resolver = null;
+                        }
+                        eventSource.close();
+                    };
 
                     eventSource.onmessage = (event) => {
                         const parsedData = processChunk(event.data);
@@ -58,16 +69,17 @@ export function makeSseApi(withAuth = true) {
 
                     eventSource.onerror = (error) => {
                         console.error('SSE error:', error);
-                        eventSource.close();
+                        finish();
                     };
 
                     try {
-                        while (true) {
+                        while (!closed) {
                             while (queue.length) yield queue.shift();
+                            if (closed) break;
                             await new Promise<void>((resolve) => (resolver = resolve));
                         }
                     } finally {
-                        eventSource.close();
+                        finish();
                     }
                 })();
             } catch (error) {
@@ -101,13 +113,22 @@ export function makeSseApi(withAuth = true) {
             if (!reader) return;
 
             const decoder = new TextDecoder();
+            let lineBuffer = "";
             while (true) {
                 const { value, done } = await reader.read();
                 if (done) break;
 
-                const chunk = decoder.decode(value, { stream: true });
-
-                for (const data of processChunk(chunk)) {
+                lineBuffer += decoder.decode(value, { stream: true });
+                const lines = lineBuffer.split("\n");
+                lineBuffer = lines.pop() ?? "";
+                for (const line of lines) {
+                    for (const data of processChunk(line)) {
+                        yield data;
+                    }
+                }
+            }
+            if (lineBuffer.trim()) {
+                for (const data of processChunk(lineBuffer)) {
                     yield data;
                 }
             }

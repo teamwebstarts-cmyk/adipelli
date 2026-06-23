@@ -1,9 +1,12 @@
 import express, { Request, Response } from "express";
 import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
+import { RoleBasedAuthorizer } from "../../middleware/src/roleAuthorizer";
+import { UserRole } from "@adipeli/shared-types/src/user";
 import { IEvent, EVENT_TYPES } from "@adipeli/shared-types/src/event";
 
 const router = express.Router();
+const adminOnly = RoleBasedAuthorizer(UserRole.ADMIN);
 
 const add = async (req: Request) => {
   const { type, refId, userId, storeId, meta } = req.body;
@@ -236,8 +239,8 @@ const bulkDelete = async (req: Request) => {
 
 router.post("/", json(add));
 router.get("/", json(find));
-router.get("/stats", json(getStats));
-router.get("/campaign-stats", json(getCampaignStats));
+router.get("/stats", adminOnly, json(getStats));
+router.get("/campaign-stats", adminOnly, json(getCampaignStats));
 router.get("/:id", json(get));
 router.delete("/bulk", json(bulkDelete));
 router.delete("/:id", json(remove));

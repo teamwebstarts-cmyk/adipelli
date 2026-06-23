@@ -56,22 +56,16 @@ class Session {
     }
 
     /**
-     * Clear session check cache (call this after login/logout)
-     */
-    // clearSessionCache() {
-    //     this.lastSessionCheck = null;
-    // }
-
-
-    /**
      * Clear session without making API call (for 401 errors)
      */
     async clearSession() {
+        if (this.isEndingSession) {
+            console.warn('[Session] Ignoring clearSession while session end is in progress');
+            return;
+        }
         console.info('[Session] Clearing session due to invalidation');
         try {
             localStorage.removeItem(AUTHINFO_KEY);
-            // Clear cache when session is cleared
-            // this.clearSessionCache();
             console.info('[Session] Session cleared from storage');
             this.triggerInvalidation();
         } catch (error) {
@@ -80,11 +74,13 @@ class Session {
     }
 
     async start(authToken: string, user: any) {
+        if (this.isEndingSession) {
+            console.warn('[Session] Ignoring start while session end is in progress');
+            return { token: authToken, user };
+        }
         console.info(`[Session] Starting session`);
         try {
             localStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token: authToken, user }));
-            // Clear cache when session starts
-            // this.clearSessionCache();
             console.info('[Session] Session started successfully');
             return { token: authToken, user };
         } catch (error) {
@@ -109,8 +105,6 @@ class Session {
                 // For now, we surely clear the local state.
 
                 localStorage.removeItem(AUTHINFO_KEY);
-                // Clear cache when session ends
-                // this.clearSessionCache();
                 console.info('[Session] Session removed from storage');
                 this.triggerInvalidation();
             }

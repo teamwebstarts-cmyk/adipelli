@@ -7,16 +7,8 @@ export interface Slide {
   bgColor: string;
 }
 
-export interface Product {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  stock: number;
-  image?: string;
-  description?: string;
-  sku?: string;
-}
+export type { Product, ProductFormData, ShoppingItem, PurchaseOrder, SyncItem } from './product';
+export { PRE_CREATED_PRODUCTS } from './product';
 
 export interface CartItem {
   id: string;

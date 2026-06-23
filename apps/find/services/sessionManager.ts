@@ -1,4 +1,3 @@
-import { Platform } from "react-native";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from "../utils/logger";
 import { User } from "./user";
@@ -10,60 +9,10 @@ const AUTHINFO_KEY = 'authInfo';
 const userService = new User("users");
 const sessionService = new SessionApi("session");
 
-// Storage abstraction for React Native compatibility
-const storage = {
-    getItem: (key: string): string | null => {
-        try {
-            if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
-                return window.sessionStorage.getItem(key);
-            }
-            // For React Native, use in-memory storage
-            return (storage as any)._memoryStorage?.[key] || null;
-        } catch (error) {
-            logger.warn("[Storage] Error reading from storage", { error });
-            return null;
-        }
-    },
-    setItem: (key: string, value: string): void => {
-        try {
-            if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
-                window.sessionStorage.setItem(key, value);
-            } else {
-                // For React Native, use in-memory storage
-                if (!(storage as any)._memoryStorage) {
-                    (storage as any)._memoryStorage = {};
-                }
-                (storage as any)._memoryStorage[key] = value;
-            }
-        } catch (error) {
-            logger.warn("[Storage] Error writing to storage", { error });
-        }
-    },
-    removeItem: (key: string): void => {
-        try {
-            if (Platform.OS === 'web' && typeof window !== 'undefined' && window.sessionStorage) {
-                window.sessionStorage.removeItem(key);
-            } else {
-                // For React Native, remove from in-memory storage
-                if ((storage as any)._memoryStorage) {
-                    delete (storage as any)._memoryStorage[key];
-                }
-            }
-        } catch (error) {
-            logger.warn("[Storage] Error removing from storage", { error });
-        }
-    }
-};
-
 // Session invalidation callback type
 type SessionInvalidationCallback = () => void;
 
 class Session {
-    private get authInfo() {
-        logger.debug("[Session] Reading authInfo from storage");
-        return JSON.parse(storage.getItem(AUTHINFO_KEY) ?? "null");
-    }
-
     private isEndingSession = false;
     private invalidationCallbacks: Set<SessionInvalidationCallback> = new Set();
     private apiInstance: any = null;
@@ -188,8 +137,9 @@ class Session {
                     return true;
                 }
 
-                logger.warn('[Session] Error validating session with server', { message: apiError?.message });
-                return true;
+                logger.warn('[Session] Error validating session with server — treating as invalid', { message: apiError?.message });
+                this.lastSessionCheck = { result: false, timestamp: Date.now() };
+                return false;
             }
         } catch (error) {
             logger.error('[Session] Error checking active session', { error });
@@ -213,8 +163,12 @@ class Session {
         if (!authInfo?.token || !authInfo?.user?._id) return;
         try {
             const freshUser = await userService.get(authInfo.user._id);
-            if (freshUser?._id) {
-                await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token: authInfo.token, user: freshUser }));
+            // ponytail: merge partial payloads — never drop token or overwrite with token-less stub (SVC-C6)
+            if (freshUser?._id && freshUser._id === authInfo.user._id) {
+                await AsyncStorage.setItem(
+                    AUTHINFO_KEY,
+                    JSON.stringify({ token: authInfo.token, user: { ...authInfo.user, ...freshUser } }),
+                );
                 this.clearSessionCache();
             }
         } catch (err) {
@@ -248,27 +202,6 @@ class Session {
             logger.info('[Session] Session started successfully', { hasToken: !!token, hasUser: !!user });
             return { token, user };
         } catch (error) {
-            // Removed log.error here. It is handled below or rethrown.
-            const status = (error as any)?.response?.status;
-            const code = (error as any)?.response?.data?.code;
-
-            // If we received a session conflict (409) from the server and
-            // this attempt was not forced, automatically retry once with
-            // `force=true` to provide a smoother restart/login experience.
-            if (!force && status === 409 && code === 'SESSION_CONFLICT') {
-                logger.warn('[Session] Session conflict detected, retrying with force=true');
-                try {
-                    const { token, user } = await sessionService.add(authToken, true);
-                    await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
-                    this.clearSessionCache();
-                    logger.info('[Session] Session started successfully (forced)', { hasToken: !!token, hasUser: !!user });
-                    return { token, user };
-                } catch (err2) {
-                    logger.error('[Session] Forced start failed', { error: err2 });
-                    throw err2;
-                }
-            }
-
             logger.error('[Session] Failed to start session', { error });
             throw error;
         }

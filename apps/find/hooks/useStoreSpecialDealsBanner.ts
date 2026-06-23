@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
-import { adCampaignService, locationService } from '../services';
+import { adCampaignService } from '../services';
 import type { FlashSaleBanner } from '../screens/StoreDetail/storeDetailMappers';
 import { mapAdCampaignsToFlashSaleBanners } from '../screens/StoreDetail/storeDetailMappers';
 
@@ -36,28 +36,9 @@ let sharedCache: State = {
 let inflight: Promise<void> | null = null;
 
 /**
- * Derive a best-effort "region" hint for the AdCampaign API.
- *
- * NOTE: As of the latest backend, the AdCampaign `getActive` endpoint applies an
- * EXACT-MATCH filter on `target.regions`. The full formatted address
- * (e.g. "123 Main St, Gopal Nagar, Mumbai, India, 400001") almost never matches
- * the campaign's region tokens (e.g. ["Mumbai"]). So we now intentionally skip
- * the server-side `region` parameter and let the client-side distance filter
- * (`filterBannersByNearbyRadius`) handle proximity. This guarantees that any
- * running campaign with `audience: customers|both` is returned, and the user
- * only sees the ones whose store is within the radius.
- *
- * Kept here as a no-op for backward compatibility and for debugging logs.
+ * Region hint was removed from the AdCampaign API — proximity is client-side only (HK-C6).
+ * See `filterBannersByNearbyRadius` below.
  */
-function deriveRegion(): string {
-  const current = locationService.getCurrentLocation();
-  if (!current) return '';
-  const parts: string[] = [];
-  if (current.label) parts.push(current.label);
-  if (current.address) parts.push(current.address);
-  if (current.type) parts.push(current.type);
-  return Array.from(new Set(parts.filter(Boolean))).join(', ');
-}
 
 /** Haversine distance in meters between two lat/lng points. */
 function haversineMeters(
@@ -103,6 +84,8 @@ export function filterBannersByNearbyRadius(
     }
     return banners;
   }
+  // ponytail: radiusMeters=0 would drop every store; treat as "no radius filter"
+  if (radiusMeters <= 0) return banners;
   let kept = 0;
   let dropped = 0;
   let missingCoord = 0;
@@ -151,11 +134,7 @@ async function refresh(): Promise<void> {
   inflight = (async () => {
     sharedCache = { ...sharedCache, loading: true, error: null };
     try {
-      // Intentionally do NOT pass `region` — see `deriveRegion` comment.
-      // The server applies an exact-match filter on `target.regions`, and the
-      // client's region string rarely matches, so the server would return zero
-      // campaigns even when the user's nearby stores have running ones. The
-      // client-side `filterBannersByNearbyRadius` handles proximity correctly.
+      // Intentionally do NOT pass `region` — server exact-match filter drops valid campaigns.
       const campaigns = await adCampaignService.getActive({
         audience: 'customers',
       });
@@ -183,6 +162,7 @@ async function refresh(): Promise<void> {
         error: e?.message ?? 'Failed to load banners',
         fetchedAt: Date.now(),
       };
+      throw e;
     } finally {
       inflight = null;
     }
@@ -215,42 +195,53 @@ export type UseStoreSpecialDealsBannerOptions = {
  */
 export function useStoreSpecialDealsBanner(options: UseStoreSpecialDealsBannerOptions = {}) {
   const { userCoords, storeCoordsById, radiusMeters = DEFAULT_NEARBY_RADIUS_METERS } = options;
+  const forceRefresh = options.forceRefresh ?? false;
+  const storeCoordsSize = storeCoordsById?.size ?? 0;
 
-  const [state, setState] = useState<State>(sharedCache);
-  const [regionKey, setRegionKey] = useState<string>(() => deriveRegion());
-  const lastRegionKeyRef = useRef(regionKey);
+  const [state, setState] = useState<State>(() =>
+    sharedCache.fetchedAt === 0 ? { ...sharedCache, loading: true } : sharedCache,
+  );
 
   useEffect(() => {
-    const update = () => {
-      const nextRegion = deriveRegion();
-      if (lastRegionKeyRef.current !== nextRegion) {
-        lastRegionKeyRef.current = nextRegion;
-        setRegionKey(nextRegion);
-      }
+    let unsubInvalidation: (() => void) | undefined;
+    let cancelled = false;
+    import('../services/sessionManager').then(({ session }) => {
+      if (cancelled) return;
+      unsubInvalidation = session.onInvalidation(() => {
+        __resetStoreSpecialDealsBannerCache();
+        setState({ ...sharedCache, loading: true });
+      });
+    });
+    return () => {
+      cancelled = true;
+      unsubInvalidation?.();
     };
-    const unsub = locationService.subscribe(update);
-    return unsub;
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     const stale = Date.now() - sharedCache.fetchedAt > CACHE_TTL_MS;
-    if (options.forceRefresh || stale || sharedCache.fetchedAt === 0) {
-      refresh().then(() => {
-        if (!cancelled) setState(sharedCache);
-      });
+    if (forceRefresh || stale || sharedCache.fetchedAt === 0) {
+      refresh()
+        .then(() => {
+          if (!cancelled) setState(sharedCache);
+        })
+        .catch(() => {
+          if (!cancelled) setState(sharedCache);
+        });
     } else {
       setState(sharedCache);
     }
     return () => {
       cancelled = true;
     };
-  }, [regionKey, options.forceRefresh]);
+  }, [forceRefresh]);
 
   const refreshNow = useMemo(
-    () => () => {
-      refresh().then(() => setState(sharedCache));
-    },
+    () => () =>
+      refresh()
+        .then(() => setState(sharedCache))
+        .catch(() => setState(sharedCache)),
     [],
   );
 
@@ -261,7 +252,7 @@ export function useStoreSpecialDealsBanner(options: UseStoreSpecialDealsBannerOp
    */
   const banners = useMemo(
     () => filterBannersByNearbyRadius(state.banners, userCoords ?? null, storeCoordsById, radiusMeters),
-    [state.banners, userCoords?.lat, userCoords?.lng, storeCoordsById, radiusMeters],
+    [state.banners, userCoords?.lat, userCoords?.lng, storeCoordsSize, radiusMeters],
   );
 
   return {
@@ -281,7 +272,7 @@ export function useStoreSpecialDealsBanner(options: UseStoreSpecialDealsBannerOp
 export function __resetStoreSpecialDealsBannerCache() {
   sharedCache = {
     banners: [],
-    loading: false,
+    loading: true,
     error: null,
     fetchedAt: 0,
   };

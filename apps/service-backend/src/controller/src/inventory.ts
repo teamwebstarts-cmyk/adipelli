@@ -12,6 +12,7 @@ import {
   sendNotificationToUser,
 } from "./helper/pushNotification";
 import { bucket, bucketName } from "../../config/storage";
+import { routeParamId } from "../../utils/src/routeParams";
 
 const router = express.Router();
 
@@ -638,7 +639,7 @@ const find = async (req: Request) => {
   // Build filter object
   const filter: any = {};
   if (storeId) filter.storeId = storeId;
-  
+
   // Filter by productId in products array - allow both ObjectId and string productId
   if (productId) {
     const pid = productId as string;
@@ -648,7 +649,7 @@ const find = async (req: Request) => {
       filter["products.productId"] = pid;
     }
   }
-  
+
   // Filter by status in products array
   if (status) {
     filter["products.status"] = status;
@@ -664,12 +665,12 @@ const find = async (req: Request) => {
   const inventories = await Inventory.find(filter)
     .populate('storeId', 'name ownerId verified location metadata rating')
     .populate('products.productId', 'name productId price category brand description barcode variants images tag');
-  
+
   // Sign product images for all inventories
   const signedInventories = await Promise.all(
     inventories.map((inv: any) => signInventoryProductImages(inv))
   );
-  
+
   return signedInventories;
 };
 
@@ -880,7 +881,7 @@ const update = async (req: Request) => {
     }
     inventory.products[productIndex].quantity = quantity;
   }
-  
+
   if (thresholdLow !== undefined) {
     inventory.products[productIndex].thresholdLow = thresholdLow;
   }
@@ -889,7 +890,7 @@ const update = async (req: Request) => {
   const currentQuantity = inventory.products[productIndex].quantity;
   const currentThreshold = inventory.products[productIndex].thresholdLow;
   inventory.products[productIndex].status = calculateStatus(currentQuantity, currentThreshold);
-  
+
   inventory.lastUpdatedAt = new Date();
 
   const updatedInventory = await inventory.save();
@@ -906,7 +907,7 @@ const update = async (req: Request) => {
       productEntry.status
     );
   }
-  
+
   // Populate for response
   await updatedInventory.populate('products.productId', 'name productId price category brand description barcode variants images tag');
   await updatedInventory.populate('storeId', 'name ownerId verified location metadata rating');
@@ -956,7 +957,7 @@ const updateQuantity = async (req: Request) => {
   const currentQuantityInDb = inventory.products[productIndex].quantity;
   const thresholdLow = inventory.products[productIndex].thresholdLow;
   const originalProductId = inventory.products[productIndex].productId;
-  
+
   // Get product name from Product collection (more reliable than populate during race conditions)
   let productName = 'Unknown Product';
   try {
@@ -994,9 +995,9 @@ const updateQuantity = async (req: Request) => {
 
   try {
     const updateResult = await Inventory.findOneAndUpdate(
-      { 
-        _id: id, 
-        'products.productId': originalProductId 
+      {
+        _id: id,
+        'products.productId': originalProductId
       },
       {
         $set: {
@@ -1319,9 +1320,31 @@ const getProductHistory = async (req: Request) => {
   return points;
 };
 
+// Get inventory by productId (across all stores that carry this product).
+// Returns the matching product entry per store, with store metadata populated.
+const getByProduct = async (req: Request) => {
+  const Inventory = (req as any).models.inventory;
+  const productId = routeParamId(req.params.productId);
+  if (!productId) {
+    throw new Exception("Product ID is required", Exception.Type.InvalidParam);
+  }
+
+  // Match by ObjectId _id or string productId, mirroring the find handler.
+  const filter: any = Types.ObjectId.isValid(productId)
+    ? { "products.productId": new Types.ObjectId(productId) }
+    : { "products.productId": productId };
+
+  const inventories = await Inventory.find(filter)
+    .populate('storeId', 'name ownerId verified location metadata rating')
+    .populate('products.productId', 'name productId price category brand description barcode variants images tag');
+
+  return Promise.all(inventories.map((inv: any) => signInventoryProductImages(inv)));
+};
+
 router.post("/", json(add));
 router.post("/bulk", json(bulkAdd));
 router.get("/", json(find));
+router.get("/by-product/:productId", json(getByProduct));
 router.get("/store/:storeId/margin-summary", json(getMarginSummary));
 router.get("/store/:storeId", json(getByStore));
 router.get("/:id/products/:productId/history", json(getProductHistory));

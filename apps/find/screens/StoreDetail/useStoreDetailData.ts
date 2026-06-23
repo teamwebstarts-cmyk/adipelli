@@ -141,7 +141,7 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     };
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (options?: { freshCoords?: boolean }) => {
     if (!stationId) {
       setError('No station selected');
       setLoading(false);
@@ -154,7 +154,10 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     setError(null);
 
     try {
-      const { lat, lng } = await resolveUserCoordinates(passedLat, passedLng);
+      const { lat, lng } = await resolveUserCoordinates(
+        options?.freshCoords ? undefined : passedLat,
+        options?.freshCoords ? undefined : passedLng,
+      );
       const resp = (await fetchWithCache(
         queryKeys.store(stationId),
         () => storeService.get(stationId, lat, lng),
@@ -325,13 +328,12 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     const subscription = DeviceEventEmitter.addListener(
       STORE_REVIEW_UPDATED_EVENT,
       (payload: StoreReviewUpdatedPayload) => {
-        if (payload.storeId === stationId) {
-          // Drop any cached review / review-stats for this store so the next
-          // read picks up the freshest values from the server.
-          invalidateQuery(queryKeys.storeReviews(stationId));
-          invalidateQuery(queryKeys.storeReviewStats(stationId));
-          refreshReviewsSummary();
-        }
+        if (!stationId || String(payload.storeId) !== String(stationId)) return;
+        // Drop any cached review / review-stats for this store so the next
+        // read picks up the freshest values from the server.
+        invalidateQuery(queryKeys.storeReviews(stationId));
+        invalidateQuery(queryKeys.storeReviewStats(stationId));
+        refreshReviewsSummary();
       },
     );
     return () => subscription.remove();
@@ -352,6 +354,7 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     setIsFavorite((prev) => !prev);
     try {
       await favoriteService.toggle(stationId);
+      invalidateQuery(queryKeys.storeFavorite(stationId));
     } catch (toggleErr) {
       console.warn('Toggle favorite failed', toggleErr);
       setIsFavorite((prev) => !prev);
@@ -403,6 +406,6 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     rawStation,
     isStreakPartner,
     toggleFavorite,
-    refresh: load,
+    refresh: () => load({ freshCoords: true }),
   };
 }

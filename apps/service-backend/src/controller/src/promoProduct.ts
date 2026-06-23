@@ -6,8 +6,11 @@ import {
 } from "../../services/src/promoProductAdminService";
 import { promoProductService } from "../../services/src/promoProductService";
 import { promoProductAnalyticsService } from "../../services/src/promoProductAnalyticsService";
+import { RoleBasedAuthorizer } from "../../middleware/src/roleAuthorizer";
+import { UserRole } from "@adipeli/shared-types/src/user";
 
 const router = express.Router({ mergeParams: true });
+const adminOnly = RoleBasedAuthorizer(UserRole.ADMIN);
 
 function handleError(next: NextFunction, e: unknown) {
   if (e instanceof AdminPromoValidationError || e instanceof AdminPromoNotFoundError) {
@@ -63,7 +66,7 @@ router.get("/by-product/:productId", async (req: Request, res: Response, next: N
  */
 
 /* Admin list / create. */
-router.get("/", async (req: Request, res: Response, next: NextFunction) => {
+router.get("/", adminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const list = await promoAdminService.list(req, req.query as Record<string, string | undefined>);
     return res.json(list);
@@ -72,7 +75,7 @@ router.get("/", async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
-router.post("/", async (req: Request, res: Response, next: NextFunction) => {
+router.post("/", adminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const doc = await promoAdminService.create(req, req.body);
     return res.status(201).json(doc);
@@ -85,7 +88,7 @@ router.post("/", async (req: Request, res: Response, next: NextFunction) => {
 });
 
 /* Admin per-promo routes. Order: more specific (longer) patterns first. */
-router.get("/:id/admin/progress/users", async (req: Request, res: Response, next: NextFunction) => {
+router.get("/:id/admin/progress/users", adminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = paramString(req.params.id) ?? "";
     const q = req.query as Record<string, string | undefined>;
@@ -104,7 +107,7 @@ router.get("/:id/admin/progress/users", async (req: Request, res: Response, next
   }
 });
 
-router.get("/:id/admin/progress", async (req: Request, res: Response, next: NextFunction) => {
+router.get("/:id/admin/progress", adminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = paramString(req.params.id) ?? "";
     const result = await promoProductAnalyticsService.getAdminProgress(req, id);
@@ -116,7 +119,7 @@ router.get("/:id/admin/progress", async (req: Request, res: Response, next: Next
   }
 });
 
-router.get("/:id/admin", async (req: Request, res: Response, next: NextFunction) => {
+router.get("/:id/admin", adminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = paramString(req.params.id) ?? "";
     const doc = await promoAdminService.getById(req, id);
@@ -127,7 +130,7 @@ router.get("/:id/admin", async (req: Request, res: Response, next: NextFunction)
   }
 });
 
-router.put("/:id", async (req: Request, res: Response, next: NextFunction) => {
+router.put("/:id", adminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = paramString(req.params.id) ?? "";
     const doc = await promoAdminService.update(req, id, req.body);
@@ -139,7 +142,7 @@ router.put("/:id", async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
-router.post("/:id/end", async (req: Request, res: Response, next: NextFunction) => {
+router.post("/:id/end", adminOnly, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = paramString(req.params.id) ?? "";
     const doc = await promoAdminService.end(req, id);

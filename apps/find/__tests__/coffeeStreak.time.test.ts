@@ -39,6 +39,7 @@ describe("Coffee streak with mocked system time", () => {
     for (let day = 1; day <= 7; day += 1) {
       state = applyCoffeeScan(state, {
         now: new Date(),
+        maxDays: 7,
         onRewardUnlocked,
       });
 

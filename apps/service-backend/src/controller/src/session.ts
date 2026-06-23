@@ -3,9 +3,9 @@ import mongoose from 'mongoose';
 import { authTokenizer, accessTokenizer } from '../../auth/src/tokenizers';
 import { json } from '../../middleware/src/middlewareFactory';
 import { Exception } from "../../utils/src/exception";
-import { 
-  addSession, 
-  removeSession, 
+import {
+  addSession,
+  removeSession,
   removeAllUserSessions,
   getSessions,
 } from '../../auth/src/sessionManager';
@@ -31,8 +31,8 @@ async function persistSession(req: Request, sessionId: string, userId: string) {
     if (!Session) return;
 
     const deviceIdHeader = req.headers['device-id'];
-    const deviceId = typeof deviceIdHeader === 'string' 
-      ? deviceIdHeader 
+    const deviceId = typeof deviceIdHeader === 'string'
+      ? deviceIdHeader
       : Array.isArray(deviceIdHeader) ? deviceIdHeader[0] : undefined;
 
     // Get device info from custom headers
@@ -55,7 +55,7 @@ async function persistSession(req: Request, sessionId: string, userId: string) {
       },
       { upsert: true, new: true }
     );
-    
+
     logger.info(`[Session] Persisted session to MongoDB for user ${userId}`);
   } catch (error) {
     logger.warn('Failed to persist session to MongoDB', error);
@@ -94,20 +94,20 @@ const login = async (req: Request) => {
 
     // Get the user's role
     const userRole = user.role || 'customer';
-    
+
     // Create access profile for the user
     const accessProfile: AccessProfile = {
       role: userRole
     };
-      
+
     const userId = user._id.toString();
     const SessionModel = (req as any).models.session;
-    
+
     // CRITICAL: Clean up expired sessions from in-memory store first
     // This ensures we don't count expired sessions as conflicts
     const now = new Date();
     const existingSessions = await getSessions(userId);
-    
+
     // Remove expired sessions from in-memory store
     let expiredCount = 0;
     for (const session of existingSessions) {
@@ -117,13 +117,13 @@ const login = async (req: Request) => {
         logger.info(`[Login] Removed expired in-memory session ${session.sessionId} for user ${userId}`);
       }
     }
-    
+
     // Get fresh list after cleanup
     const freshSessions = await getSessions(userId);
     const activeSessions = freshSessions.filter(s => s.expireAt > now);
-    
+
     logger.info(`[Login] Session check for user ${userId}: Found ${existingSessions.length} total sessions, removed ${expiredCount} expired, ${activeSessions.length} active remaining`);
-    
+
     // If we have active sessions, log their details for debugging
     if (activeSessions.length > 0) {
       logger.info(`[Login] Active session details:`, activeSessions.map(s => ({
@@ -133,7 +133,7 @@ const login = async (req: Request) => {
         device: s.device
       })));
     }
-    
+
     // Also check MongoDB for persisted sessions
     let mongoSessions: any[] = [];
     if (SessionModel) {
@@ -145,15 +145,15 @@ const login = async (req: Request) => {
         logger.warn(`[Login] Failed to convert userId to ObjectId: ${userId}, trying string match`);
         objectIdUserId = userId;
       }
-      
+
       // Query by ObjectId (primary) and string (fallback for legacy data)
-      mongoSessions = await SessionModel.find({ 
+      mongoSessions = await SessionModel.find({
         $or: [
           { userId: objectIdUserId },
           { userId: userId }
         ]
       }).lean();
-      
+
       // Filter out expired sessions from MongoDB (sessions older than 24 hours or expired)
       const now = new Date();
       const maxSessionAge = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
@@ -162,9 +162,9 @@ const login = async (req: Request) => {
         const sessionAge = now.getTime() - new Date(session.lastSeenAt).getTime();
         return sessionAge < maxSessionAge;
       });
-      
+
       // If we found expired sessions, clean them up
-      if (mongoSessions.length < (await SessionModel.countDocuments({ 
+      if (mongoSessions.length < (await SessionModel.countDocuments({
         $or: [
           { userId: objectIdUserId },
           { userId: userId }
@@ -180,25 +180,30 @@ const login = async (req: Request) => {
         });
         logger.info(`[Login] Cleaned up expired MongoDB sessions for user ${userId}`);
       }
-      
+
       logger.info(`[Login] Found ${mongoSessions.length} active MongoDB sessions for user ${userId}`);
     }
-    
+
     // IMPORTANT: If force is false and we have active sessions, we need to decide:
     // - If sessions are very recent (created in last 10 seconds), they might be from /auth route
     // - In that case, we should clear them and proceed with login
     // - Otherwise, throw conflict
     const hasExistingSessions = activeSessions.length > 0 || mongoSessions.length > 0;
-    
+
     // Check if active sessions are very recent (likely from /auth route just called)
-    const veryRecentThreshold = 10000; // 10 seconds
+    const veryRecentThreshold = 3000; // 3s — /auth→login race only, not concurrent devices (BE-H2)
     const veryRecentSessions = activeSessions.filter(s => {
       const age = now.getTime() - s.createdAt.getTime();
       return age < veryRecentThreshold;
     });
-    
-    // If all active sessions are very recent, clear them and proceed (they're likely from /auth)
-    if (veryRecentSessions.length > 0 && veryRecentSessions.length === activeSessions.length && !force) {
+
+    // Only auto-clear when in-memory sessions are all very recent AND no persisted sessions exist
+    if (
+      veryRecentSessions.length > 0 &&
+      veryRecentSessions.length === activeSessions.length &&
+      mongoSessions.length === 0 &&
+      !force
+    ) {
       logger.info(`[Login] Found ${veryRecentSessions.length} very recent session(s) (likely from /auth route), clearing them before login`);
       for (const session of veryRecentSessions) {
         await removeSession(session.sessionId);
@@ -213,7 +218,7 @@ const login = async (req: Request) => {
       activeSessions.length = 0;
       logger.info(`[Login] Cleared very recent sessions, proceeding with login`);
     }
-    
+
     // Now check for conflicts with remaining sessions
     const hasRemainingSessions = activeSessions.length > 0 || mongoSessions.length > 0;
     if (hasRemainingSessions && !force) {
@@ -221,33 +226,35 @@ const login = async (req: Request) => {
       // Get device info for the existing session
       const existingSessionInfo = activeSessions[0] || null;
       const mongoSessionInfo = mongoSessions[0] || null;
-      
+
       logger.warn(`[Login] Session conflict detected for user ${userId}. Active sessions: ${activeSessions.length}, MongoDB sessions: ${mongoSessions.length}`);
-      
+
       throw new Exception(
         'Another session is already active',
         Exception.Type.SessionConflict,
         {
           userId,
           existingSession: existingSessionInfo ? {
-            device: existingSessionInfo.device,
             createdAt: existingSessionInfo.createdAt,
-            expireAt: existingSessionInfo.expireAt
+            expireAt: existingSessionInfo.expireAt,
+            device: existingSessionInfo.device ? {
+              deviceName: existingSessionInfo.device.deviceName,
+              devicePlatform: existingSessionInfo.device.devicePlatform,
+            } : undefined,
           } : mongoSessionInfo ? {
-            deviceId: mongoSessionInfo.deviceId,
-            lastSeenAt: mongoSessionInfo.lastSeenAt
+            lastSeenAt: mongoSessionInfo.lastSeenAt,
           } : null,
           message: 'You are already logged in on another device. Choose an option to continue.'
         }
       );
     }
-    
+
     // If force is true, clear all existing sessions first
     if (force) {
       try {
         // Remove all existing sessions from in-memory store
         await removeAllUserSessions(userId);
-        
+
         // Also remove from MongoDB - ALWAYS do this on force login
         if (SessionModel) {
           // Convert userId to ObjectId - this is critical since MongoDB stores it as ObjectId
@@ -258,8 +265,8 @@ const login = async (req: Request) => {
             logger.warn(`[Login] Force login: Failed to convert userId to ObjectId: ${userId}, trying string match`);
             objectIdUserId = userId;
           }
-          
-          const deleteResult = await SessionModel.deleteMany({ 
+
+          const deleteResult = await SessionModel.deleteMany({
             $or: [
               { userId: objectIdUserId },
               { userId: userId }
@@ -273,14 +280,14 @@ const login = async (req: Request) => {
         logger.warn(`[Login] Error clearing existing sessions for user ${userId}:`, clearError);
       }
     }
-    
+
     // Safely convert MongoDB document to plain JavaScript object
     const plainUser = user && typeof user.toObject === 'function' ? user.toObject() : user;
     const session = await addSession(req, userId, accessProfile, plainUser, force);
-    
+
     // Persist session to MongoDB for management and analytics
     await persistSession(req, session.sessionId, user._id.toString());
-    
+
     // Create the access payload with just the sessionId
     const accessPayload: AccessPayload = {
       sessionId: session.sessionId
@@ -290,8 +297,8 @@ const login = async (req: Request) => {
     const accessToken = accessTokenizer.generate(accessPayload);
 
     logger.info(`Login successful for user ${user._id}`);
-    return { 
-      token: accessToken, 
+    return {
+      token: accessToken,
       user: {
         _id: user._id,
         role: user.role,
@@ -304,7 +311,7 @@ const login = async (req: Request) => {
     logger.warn('Login process: Error during login', err);
     if (err instanceof Exception && err.type === Exception.Type.InvalidData) {
       throw new Exception('authToken has expired', Exception.Type.InvalidData);
-    } 
+    }
     else if (err instanceof Exception) {
       throw err;
     }
@@ -321,12 +328,12 @@ const logout = async (req: Request) => {
   }
 
   // Extract userId from req.user (could be _id or userId field)
-  const userId = (req.user as any)._id?.toString() || 
-                 (req.user as any).userId?.toString() || 
-                 (req.user as any).id?.toString();
-  
+  const userId = (req.user as any)._id?.toString() ||
+    (req.user as any).userId?.toString() ||
+    (req.user as any).id?.toString();
+
   let sessionId: string | null = null;
-  
+
   // Extract sessionId from the JWT token (it's not on req.user)
   if (req.headers.authorization) {
     try {
@@ -340,7 +347,7 @@ const logout = async (req: Request) => {
   }
 
   let removedCount = 0;
-  
+
   // If we have a specific sessionId, remove that one first
   if (sessionId) {
     const success = await removeSession(sessionId);
@@ -353,23 +360,23 @@ const logout = async (req: Request) => {
       logger.warn(`[Logout] Session ${sessionId} not found in in-memory store (may have expired)`);
     }
   }
-  
+
   // CRITICAL: Remove ALL sessions for this user to prevent conflicts on next login
   // This ensures that when they login again, there won't be any leftover sessions
   if (userId) {
     try {
       logger.info(`[Logout] Removing all sessions for user ${userId}`);
-      
+
       // Remove all from in-memory store
       const sessionsBeforeRemoval = await getSessions(userId);
       logger.info(`[Logout] Found ${sessionsBeforeRemoval.length} in-memory sessions before removal for user ${userId}`);
-      
+
       const allRemoved = await removeAllUserSessions(userId);
-      
+
       // Verify removal worked
       const sessionsAfterRemoval = await getSessions(userId);
       logger.info(`[Logout] Removed all sessions from in-memory store for user ${userId}, result: ${allRemoved}, sessions remaining: ${sessionsAfterRemoval.length}`);
-      
+
       if (sessionsAfterRemoval.length > 0) {
         logger.warn(`[Logout] WARNING: ${sessionsAfterRemoval.length} sessions still remain after removal! Force removing them...`);
         // Force remove any remaining sessions
@@ -378,7 +385,7 @@ const logout = async (req: Request) => {
         }
         logger.info(`[Logout] Force removed ${sessionsAfterRemoval.length} remaining sessions`);
       }
-      
+
       // Also remove all from MongoDB
       const Session = (req as any).models.session;
       if (Session) {
@@ -390,26 +397,26 @@ const logout = async (req: Request) => {
           logger.warn(`[Logout] Failed to convert userId to ObjectId: ${userId}, trying string match`);
           objectIdUserId = userId;
         }
-        
+
         // First check how many sessions exist (try both ObjectId and string)
-        const existingCount = await Session.countDocuments({ 
+        const existingCount = await Session.countDocuments({
           $or: [
             { userId: objectIdUserId },
             { userId: userId }
           ]
         });
         logger.info(`[Logout] Found ${existingCount} MongoDB sessions for user ${userId}`);
-        
+
         // Delete using both ObjectId and string to ensure we catch all sessions
         // MongoDB will match ObjectId documents with ObjectId query, and string documents with string query
-        const mongoResult = await Session.deleteMany({ 
+        const mongoResult = await Session.deleteMany({
           $or: [
             { userId: objectIdUserId },
             { userId: userId }
           ]
         });
         logger.info(`[Logout] Deleted ${mongoResult.deletedCount} sessions from MongoDB for user ${userId}`);
-        
+
         // Also delete by jwtId if we have sessionId (extra safety)
         if (sessionId) {
           const jwtIdResult = await Session.deleteMany({ jwtId: sessionId });
@@ -424,11 +431,11 @@ const logout = async (req: Request) => {
   } else {
     logger.warn('[Logout] Could not determine userId, cannot remove all user sessions');
   }
-  
+
   // Always return success if we have a user (even if session wasn't found, we cleared everything)
   if (userId) {
-    return { 
-      message: 'Logout successful', 
+    return {
+      message: 'Logout successful',
       sessionsRemoved: removedCount,
       allSessionsCleared: true
     };
@@ -543,9 +550,9 @@ const revokeAllUserSessions = async (req: Request) => {
   // Remove all from MongoDB
   const result = await Session.deleteMany({ userId });
 
-  return { 
-    message: "All user sessions revoked successfully", 
-    deletedCount: result.deletedCount 
+  return {
+    message: "All user sessions revoked successfully",
+    deletedCount: result.deletedCount
   };
 };
 
@@ -575,9 +582,9 @@ const cleanupExpiredSessions = async (req: Request) => {
     lastSeenAt: { $lt: thirtyDaysAgo }
   });
 
-  return { 
-    message: "Expired sessions cleaned up", 
-    deletedCount: result.deletedCount 
+  return {
+    message: "Expired sessions cleaned up",
+    deletedCount: result.deletedCount
   };
 };
 

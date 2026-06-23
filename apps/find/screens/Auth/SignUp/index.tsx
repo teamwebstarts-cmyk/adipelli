@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -65,6 +65,15 @@ const getErrorMessage = (error: any): string => {
 const SignUp = () => {
   const navigation = useNavigation<NavProp>();
   const { sx, u } = useFigmaScale();
+  const mountedRef = useRef(true);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      mountedRef.current = false;
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    };
+  }, []);
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -221,7 +230,7 @@ const SignUp = () => {
 
           void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
           if (authResponse.user?._id) {
-            pushNotificationService.registerPushToken(authResponse.user._id).catch((err) =>
+            pushNotificationService.registerPushTokenWithRetry(authResponse.user._id).catch((err) =>
               console.warn('[SignUp] Push token registration failed:', err),
             );
           }
@@ -229,7 +238,8 @@ const SignUp = () => {
           const hasLoggedInKey = `user_${authResponse.user._id}_has_logged_in`;
           await AsyncStorage.setItem(hasLoggedInKey, 'true');
 
-          setTimeout(() => {
+          navTimerRef.current = setTimeout(() => {
+            if (!mountedRef.current) return;
             navigation.reset({
               index: 0,
               routes: [{ name: 'AgeVerification' }],
@@ -240,7 +250,10 @@ const SignUp = () => {
       } catch (loginError) {
         const loginErrorMsg = getErrorMessage(loginError);
         showFeedback('error', `Account created but login failed: ${loginErrorMsg}. Please sign in manually.`);
-        setTimeout(() => navigation.navigate('sign-in'), 2000);
+        navTimerRef.current = setTimeout(() => {
+          if (!mountedRef.current) return;
+          navigation.navigate('sign-in');
+        }, 2000);
       }
     } catch (err: any) {
       const errorMsg = getErrorMessage(err);
@@ -251,7 +264,10 @@ const SignUp = () => {
         errorMsg.toLowerCase().includes('sign in instead')
       ) {
         showFeedback('error', 'This email is already registered. Please sign in instead.');
-        setTimeout(() => navigation.navigate('sign-in'), 2000);
+        navTimerRef.current = setTimeout(() => {
+          if (!mountedRef.current) return;
+          navigation.navigate('sign-in');
+        }, 2000);
       } else {
         showFeedback('error', errorMsg);
       }
@@ -292,7 +308,7 @@ const SignUp = () => {
 
       void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
       if (user?._id) {
-        pushNotificationService.registerPushToken(user._id).catch((err) =>
+        pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
           console.warn('[SignUp] Push token registration failed:', err),
         );
       }

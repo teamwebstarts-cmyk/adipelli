@@ -25,10 +25,11 @@ import { router as couponRouter } from "./coupon"; // Import coupon router
 import { router as reviewRouter, publicRoutes as reviewPublicRoutes } from "./review"; // Import review router
 import { setting } from "../../utils/src/setting";
 import { yesno } from "../../utils/src/misc";
+import logger from "../../utils/src/logger";
 import { apiLimiter, authLimiter, passwordResetLimiter } from "../../middleware/src/rateLimiter";
 import { router as demandRouter } from "./demand";
 import { router as issueRouter } from "./issue";
-import { router as streakRouter } from "./streak";
+import { router as streakRouter, listCoffeeStreakEnrollments } from "./streak";
 import { router as referralRouter } from "./referral";
 import { router as walletRouter, publicRouter as walletPublicRouter } from "./wallet";
 import { router as storeProductConfigRouter } from "./storeProductConfig";
@@ -77,8 +78,13 @@ router.use("/reviews", reviewPublicRoutes);
 // PayPal webhook must be public (no JWT) — register BEFORE Authenticator
 router.use("/wallet", walletPublicRouter);
 
-// Apply authentication middleware to all protected routes
-if (!yesno(setting("authentication.disable"))) {
+// Auth ON by default; explicit authentication.disable bypasses JWT (audited warning).
+const authDisabled = yesno(setting("authentication.disable"), false);
+if (authDisabled) {
+  logger.warn(
+    "[security] authentication.disable is enabled — JWT auth is bypassed for all protected routes"
+  );
+} else {
   router.use(Authenticator);
 }
 
@@ -152,6 +158,7 @@ router.use("/upload", uploadRouter); // Use upload router
 
 router.use("/demand", demandRouter);
 router.use("/issues", issueRouter);
+router.get("/coffee-streak-enrollments/enrollments", json(listCoffeeStreakEnrollments));
 router.use("/streak", streakRouter);
 router.use("/referral", referralRouter);
 router.use("/wallet", walletRouter);

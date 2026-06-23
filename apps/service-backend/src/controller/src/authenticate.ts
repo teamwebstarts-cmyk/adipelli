@@ -126,26 +126,28 @@ router.post('/', async (req: Request, res: Response, next) => {
   try {
     switch (authType) {
       case 'local':
-        passport.authenticate('local', { session: false }, async (err: any, user: IUser, info: any) => {
-          if (err || !user) {
+        return passport.authenticate('local', { session: false }, async (err: any, user: IUser, info: any) => {
+          if (err) return next(err);
+          if (!user) {
             return res.status(401).json({ message: 'Invalid username or password' });
           }
 
-          console.log('user', user);
+          try {
+            console.log('user', user);
 
-          // Create a new session for the user
-          const session = await addSession(req, user._id.toString(), { role: user.role }, user);
+            const session = await addSession(req, user._id.toString(), { role: user.role }, user);
 
-          // Generate access token properly signed with accessTokenizer and containing sessionId
-          const authToken = accessTokenizer.generate({
-            sessionId: session.sessionId,
-            userId: user._id,
-            authType: user.authType
-          });
+            const authToken = accessTokenizer.generate({
+              sessionId: session.sessionId,
+              userId: user._id,
+              authType: user.authType
+            });
 
-          res.json({ authToken, user });
+            return res.json({ authToken, user });
+          } catch (sessionErr) {
+            return next(sessionErr);
+          }
         })(req, res, next);
-        break;
 
 
       case 'google': {
@@ -299,11 +301,8 @@ router.get('/google/signup', passport.authenticate('googlesignup', { scope: ['pr
 
 
 // This route will be used to retrieve the user information
-// Authenticator commented out temporarily - no auth required for now
-// router.get('/', Authenticator, (req: Request, res: Response) => {
-router.get('/', (req: Request, res: Response) => {
+router.get('/', Authenticator, (req: Request, res: Response) => {
   try {
-    // Return the user object (will be null/undefined without auth)
     return res.json({ user: req.user || null });
   } catch (err: unknown) {
     const error = err instanceof Error ? err.message : 'Unknown error';

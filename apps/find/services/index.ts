@@ -97,7 +97,7 @@ export const coffeeStreakEnrollmentsService = new CoffeeStreakEnrollmentsService
 );
 export const promoProductService = new PromoProductService("promo-products");
 export { isActivePromo } from "./promoProduct";
-export const cartService = new Cart("cart");
+export const cartService = new Cart("carts");
 
 // Referral & Wallet services
 const referralMountPath = "referral";

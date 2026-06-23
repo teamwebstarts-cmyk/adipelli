@@ -104,7 +104,15 @@ export default function DealsHubScreen() {
    * The same banners that appear on the Home screen carousel are reused
    * here, with the For You variant filtered to the user's favorites.
    */
-  const { banners, forYouBanners } = useDealsHubBanners({ coords });
+  const bannerCoords = useMemo(
+    () =>
+      typeof coords.lat === "number" && typeof coords.lng === "number"
+        ? { lat: coords.lat, lng: coords.lng }
+        : coords,
+    [coords.lat, coords.lng],
+  );
+
+  const { banners, forYouBanners } = useDealsHubBanners({ coords: bannerCoords });
 
   const addToBasket = useCallback((item: IDealCard) => {
     setBasketItems((prev) => {
@@ -148,11 +156,7 @@ export default function DealsHubScreen() {
   }, [navigation]);
 
   const handleBack = useCallback(() => {
-    try {
-      navigation.navigate("home");
-    } catch {
-      navigation.goBack();
-    }
+    navigation.navigate("home");
   }, [navigation]);
 
   const basketCount = basketItems.length;

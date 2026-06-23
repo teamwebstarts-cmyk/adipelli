@@ -22,6 +22,9 @@ const CODE_MESSAGES: Record<string, string> = {
   INVALID_DATA: "Something in the request wasn't valid.",
   VALIDATION_FAILED: "Please fix the highlighted fields.",
   INTERNAL_ERROR: "Something went wrong on our side. Please try again.",
+  RATE_LIMITED: "Too many requests. Please wait a moment.",
+  MAINTENANCE: "We're doing maintenance. Please try again shortly.",
+  MFA_REQUIRED: "Additional verification is required to continue.",
 };
 
 function messageFromValidationErrors(errors: unknown): string | null {
@@ -88,11 +91,16 @@ export function getApiErrorUserMessage(error: AxiosError | undefined | null): st
     case 400:
       return "Invalid request. Please check your input.";
     case 401:
-      return "Your session has expired. Please log in again.";
+      if (code === "TOKEN_EXPIRED" || /session expired|token expired/i.test(serverMessage)) {
+        return CODE_MESSAGES.TOKEN_EXPIRED;
+      }
+      return "Authentication failed. Check your credentials or log in again.";
     case 403:
       return "You don't have permission to do that.";
     case 404:
       return "We couldn't find what you're looking for.";
+    case 408:
+      return "The request took too long. Please try again.";
     case 409:
       return "This action conflicts with the current state. Try refreshing.";
     case 422:

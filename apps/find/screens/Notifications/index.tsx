@@ -25,7 +25,6 @@ import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
 import type { INotification } from '@adipeli/shared-types/src/notification';
 
 import {
-  NOTIFICATIONS_EMPTY_MOCK,
   NOTIFICATIONS_LAYOUT,
   type NotificationItem,
   type NotificationLead,
@@ -130,6 +129,8 @@ export default function NotificationsScreen() {
       const user = await session.getUser();
       if (!user?._id) {
         setItems([]);
+        setIsLoading(false);
+        setIsRefreshing(false);
         return;
       }
 
@@ -184,7 +185,6 @@ export default function NotificationsScreen() {
 
   const handlePress = useCallback(
     async (item: NotificationItem) => {
-      // Optimistic mark-as-read
       if (item.unread) {
         setItems((prev) =>
           prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n)),
@@ -195,7 +195,11 @@ export default function NotificationsScreen() {
             await notificationService.markAsRead(String(raw._id));
             DeviceEventEmitter.emit('notification_updated');
           }
-        } catch (_) {}
+        } catch {
+          setItems((prev) =>
+            prev.map((n) => (n.id === item.id ? { ...n, unread: true } : n)),
+          );
+        }
       }
 
       // Deep-link navigation
@@ -209,7 +213,7 @@ export default function NotificationsScreen() {
     [navigation],
   );
 
-  const handleCancel = useCallback(
+  const handleDelete = useCallback(
     async (item: NotificationItem) => {
       // Optimistic delete
       setItems((prev) => prev.filter((n) => n.id !== item.id));
@@ -235,7 +239,7 @@ export default function NotificationsScreen() {
 
   const displayItems = useMemo<NotificationItem[]>(() => {
     if (isLoading) return [];
-    return items.length > 0 ? items : NOTIFICATIONS_EMPTY_MOCK as NotificationItem[];
+    return items;
   }, [items, isLoading]);
 
   const isEmpty = !isLoading && items.length === 0;
@@ -355,7 +359,7 @@ export default function NotificationsScreen() {
                   u={u}
                   item={item}
                   onPress={() => handlePress(item)}
-                  onCancel={() => handleCancel(item)}
+                  onCancel={() => handleDelete(item)}
                 />
                 {index < displayItems.length - 1 && (
                   <NotificationDivider u={u} screenWidth={screenWidth} />

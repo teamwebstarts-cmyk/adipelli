@@ -395,6 +395,52 @@ const redeemBarcodeRoute = async (req: Request) => {
   return redeemByBarcode(models, rewardCode, user);
 };
 
+/** User's active Coffee Streak enrollments (Find app enrollments list). */
+export const listCoffeeStreakEnrollments = async (req: Request) => {
+  const models = (req as any).models;
+  const user = (req as any).user;
+  if (!user?._id) {
+    throw new Exception("Authentication required", Exception.Type.AuthFailed);
+  }
+
+  const records = await models.streakRecord
+    .find({
+      userId: user._id,
+      status: { $in: ["active", "completed"] },
+    })
+    .sort({ updatedAt: -1 })
+    .lean();
+
+  if (!records.length) {
+    return { enrollments: [] };
+  }
+
+  const storeIds = records.map((r: any) => r.storeId);
+  const stores = await models.store.find({ _id: { $in: storeIds } }).select("name photos").lean();
+  type StoreBrief = { name?: string; photos?: unknown[] };
+  const storeMap = new Map<string, StoreBrief>(
+    stores.map((s: StoreBrief & { _id: unknown }) => [String(s._id), s]),
+  );
+
+  const enrollments = records.map((r: any) => {
+    const store = storeMap.get(String(r.storeId)) as StoreBrief | undefined;
+    const photos = store?.photos;
+    const storeIcon = Array.isArray(photos) && photos.length > 0 ? photos[0] : undefined;
+    return {
+      enrollmentId: String(r._id),
+      storeId: String(r.storeId),
+      storeName: store?.name ?? "Store",
+      storeIcon,
+      completedDays: r.currentStreak ?? 0,
+      streakLength: STREAK_REQUIRED_SCANS,
+      lastReceiptDate: r.lastScanDate ?? undefined,
+    };
+  });
+
+  return { enrollments };
+};
+
+router.get("/enrollments", json(listCoffeeStreakEnrollments));
 router.get("/status/:storeId", json(getStatus));
 router.get("/history/:storeId", json(getHistory));
 router.get("/partner-stores", json(getPartnerStores));
@@ -475,11 +521,11 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
     const extractedData =
       result?.success && aiResult
         ? {
-            storeName: aiResult.storeName,
-            receiptDate: aiResult.receiptDate,
-            itemsCount: Array.isArray(aiResult.items) ? aiResult.items.length : 0,
-            totalAmount: aiResult.totalAmount,
-          }
+          storeName: aiResult.storeName,
+          receiptDate: aiResult.receiptDate,
+          itemsCount: Array.isArray(aiResult.items) ? aiResult.items.length : 0,
+          totalAmount: aiResult.totalAmount,
+        }
         : undefined;
 
     return res.status(result.success ? 200 : 400).json({
@@ -491,13 +537,13 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
       // promo touched the receipt so the happy path stays quiet.
       ...(promoEarnings && (promoEarnings.claimsCompleted > 0 || promoEarnings.coinsCredited > 0)
         ? {
-            promoEarnings: {
-              coinsCredited: promoEarnings.coinsCredited,
-              claimsCompleted: promoEarnings.claimsCompleted,
-              promoProductIds: promoEarnings.promoProductIds,
-              perPromo: promoEarnings.perPromo,
-            },
-          }
+          promoEarnings: {
+            coinsCredited: promoEarnings.coinsCredited,
+            claimsCompleted: promoEarnings.claimsCompleted,
+            promoProductIds: promoEarnings.promoProductIds,
+            perPromo: promoEarnings.perPromo,
+          },
+        }
         : {}),
     });
   } catch (error) {

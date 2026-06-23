@@ -57,19 +57,29 @@ export async function fetchWithCache<T>(
 ): Promise<T> {
   const { staleTime, gcTime, force = false, enabled = true } = options;
   if (!enabled) {
-    throw new Error("fetchWithCache called with enabled=false");
+    const existing = queryClient.getEntry<T>(key);
+    if (existing && existing.data !== undefined) return existing.data;
+    return undefined as T;
   }
 
   const existing = queryClient.getEntry<T>(key);
   const now = Date.now();
   const isFresh = existing && existing.fetchedAt > 0 && now <= existing.staleAt;
 
-  if (isFresh && !force) {
-    return existing.data as T;
+  if (existing?.inflight && !force) {
+    return existing.inflight;
+  }
+
+  if (isFresh && !force && existing?.data !== undefined) {
+    return existing.data;
+  }
+
+  if (force) {
+    queryClient.invalidateKey(key);
   }
 
   // Stale or empty: run (or coalesce with) a fetch.
-  return queryClient.runQuery<T>(key, fetcher, { staleTime, gcTime });
+  return queryClient.runQuery<T>(key, fetcher, { staleTime, gcTime, force });
 }
 
 /**

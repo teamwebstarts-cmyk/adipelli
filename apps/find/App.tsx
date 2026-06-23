@@ -7,6 +7,7 @@ import Constants from "expo-constants";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import SplashScreen from "./components/SplashScreen";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FigmaFontGate } from "./components/FigmaFontGate";
 import { useFigmaFonts } from "./hooks/useFigmaFonts";
 import Toast from "./components/Toast";
@@ -22,6 +23,7 @@ import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
 import { pushNotificationService } from "./services/pushNotification";
 import { setNetworkErrorHandler, setNetworkSuccessHandler } from "./services/apiConfig";
+import { resolveSafeInitialRoute } from "./navigation/resolveInitialRoute";
 // Detail Screens moved to Stack for proper history/back behavior
 import StoreDetailScreen from "./screens/StoreDetail";
 import RouteNavigationScreen from "./screens/StoreDetail/RouteNavigation";
@@ -63,6 +65,41 @@ import WithdrawHistoryScreen from "./screens/WithdrawHistory";
 
 
 const Stack = createNativeStackNavigator();
+
+// ponytail: flat allowlist — push/deep-link targets must match a registered Stack screen
+const NAV_LINKING_SCREEN_NAMES = [
+  "Onboarding", "sign-in", "sign-up", "forget-password", "verify-otp",
+  "create-new-password", "password-changed-success", "AgeVerification", "InterestSelection",
+  "AppTabs", "station-profile", "route-navigation", "ratings-reviews", "coffee-streak",
+  "coffee-streak-dev", "coffee-streak-enrollments", "product-details", "favorites",
+  "product-availability", "location-select", "map-location", "navigation-screen",
+  "search-screen", "top-deals-list", "top-deals-detail", "upc-scanner", "scan-success",
+  "scan-error", "scan-receipt", "smart-basket", "smart-basket-cart", "smart-basket-nearby",
+  "rewards", "rewards-how-it-works", "rewards-locked-tier", "rewards-receipt-scan",
+  "digital-receipts", "receipt-details", "profile", "alerts", "HelpCenter",
+  "ContactSupport", "TermsAndConditions", "PrivacyPolicy", "referral", "ReferralHistory",
+  "wallet", "Withdraw", "WithdrawHistory",
+] as const;
+
+const ALLOWED_NAV_SCREENS = new Set<string>(NAV_LINKING_SCREEN_NAMES);
+
+const navigationLinking = {
+  prefixes: ["find://"],
+  config: {
+    screens: {
+      ...Object.fromEntries(NAV_LINKING_SCREEN_NAMES.map((name) => [name, name])),
+      AppTabs: {
+        screens: {
+          home: "home",
+          deals: "deals",
+          scan: "scan",
+          play: "play",
+          profile: "profile",
+        },
+      },
+    },
+  },
+};
 
 // Duration of the splash when shown on cold start / logout / foreground.
 // On cold start we let it ride while `isReady` / `fontsReady` finish so the
@@ -140,8 +177,12 @@ export default function App() {
   const lastBackgroundedAt = useRef<number | null>(null);
   useEffect(() => {
     const onChange = (next: AppStateStatus) => {
-      if (next === "background" || next === "inactive") {
+      if (next === "background") {
         lastBackgroundedAt.current = Date.now();
+        if (splashMinTimer.current) {
+          clearTimeout(splashMinTimer.current);
+          splashMinTimer.current = null;
+        }
       } else if (next === "active") {
         const went = lastBackgroundedAt.current;
         lastBackgroundedAt.current = null;
@@ -179,7 +220,6 @@ export default function App() {
     }
   }, []);
 
-  // Mock auth bootstrap — when MOCK_CONFIG.enabled is true, write a
   // Global error handlers to prevent app crashes
   useEffect(() => {
     const errorHandler = (error: Error, isFatal: boolean) => {
@@ -203,12 +243,6 @@ export default function App() {
       });
     }
 
-    // Handle unhandled promise rejections
-    if (typeof Promise !== 'undefined' && Promise.reject) {
-      const originalReject = Promise.reject;
-      // Note: We can't easily override Promise.reject, but we can catch errors in our code
-    }
-
     return () => {
       // Cleanup if needed
     };
@@ -216,12 +250,22 @@ export default function App() {
 
   useEffect(() => {
     let isMounted = true;
-    const timeoutId = setTimeout(() => {
+    const timeoutId = setTimeout(async () => {
       if (isMounted && !isReady) {
-        console.warn("Auth check timeout, defaulting to onboarding");
-        setIsLoggedIn(false);
-        setInitialRoute("Onboarding");
-        setIsReady(true);
+        console.warn("Auth check timeout — finishing with conservative logged-out route");
+        try {
+          const hasSeen = await AsyncStorage.getItem("hasSeenOnboarding");
+          if (!isMounted) return;
+          setIsLoggedIn(false);
+          setInitialRoute(hasSeen === "true" ? "sign-in" : "Onboarding");
+          setIsReady(true);
+        } catch {
+          if (isMounted) {
+            setIsLoggedIn(false);
+            setInitialRoute("Onboarding");
+            setIsReady(true);
+          }
+        }
       }
     }, 12000); // Allow backend cold-start / DB retry before falling back
 
@@ -246,7 +290,7 @@ export default function App() {
               const user = await session.getUser();
               if (!isMounted) return;
               if (user?._id) {
-                pushNotificationService.registerPushToken(user._id).catch((err) =>
+                pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
                   console.warn("[App] Push token registration failed:", err)
                 );
               }
@@ -265,7 +309,7 @@ export default function App() {
           } else {
             // Not logged in: show onboarding for first-time users, sign-in if they've already seen onboarding.
             // In Expo Go, always show Onboarding when not logged in so first-time flow can be tested without clearing storage.
-            const isExpoGo = Constants.appOwnership === "expo";
+            const isExpoGo = __DEV__ && Constants.appOwnership === "expo";
             if (isMounted) {
               setInitialRoute(isExpoGo ? "Onboarding" : (hasSeen === "true" ? "sign-in" : "Onboarding"));
             }
@@ -311,8 +355,10 @@ export default function App() {
             if (!data || !navigationRef.current?.isReady()) return;
             // const screen = data.screen ?? (data.type === 'coupon_revealed' || data.type === 'coupon_redeemed' ? 'rewards' : null);
             const screen = data.screen ?? null;
-            if (typeof screen === 'string') {
+            if (typeof screen === 'string' && ALLOWED_NAV_SCREENS.has(screen)) {
               navigationRef.current.navigate(screen as string, data.params ?? undefined);
+            } else if (typeof screen === 'string') {
+              console.warn("[App] Push notification screen not allowlisted:", screen);
             }
           } catch (error) {
             console.warn("Error handling push notification:", error);
@@ -382,7 +428,7 @@ export default function App() {
   }, []);
 
   // Ensure we have a valid initial route
-  const safeInitialRoute = isLoggedIn ? "AppTabs" : (initialRoute || "Onboarding");
+  const safeInitialRoute = resolveSafeInitialRoute(initialRoute, !!isLoggedIn);
 
   return (
     <SafeAreaProvider>
@@ -397,99 +443,101 @@ export default function App() {
             through before the splash covers it on cold start.
           */}
           {!splashActive ? (
-            <NavigationContainer
-              ref={navigationRef}
-              onReady={() => {
-                // Navigation is ready
-              }}
-              onStateChange={() => {
-                // Navigation state changed
-              }}
-              fallback={
-                <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />
-              }
-              key={key}
-            >
-              <Stack.Navigator
-                screenOptions={{ headerShown: false }}
-                initialRouteName={safeInitialRoute}
+            <ErrorBoundary>
+              <NavigationContainer
+                ref={navigationRef}
+                linking={navigationLinking}
+                onReady={() => {
+                  // Navigation is ready
+                }}
+                onStateChange={() => {
+                  // Navigation state changed
+                }}
+                fallback={
+                  <View style={{ flex: 1, backgroundColor: '#FFFFFF' }} />
+                }
+                key={key}
               >
-                <Stack.Screen name="Onboarding" component={Onboarding} />
-                <Stack.Screen name="sign-in" component={SignIn} />
-                <Stack.Screen name="sign-up" component={SignUp} />
-                <Stack.Screen name="forget-password" component={ForgotScreen} />
-                <Stack.Screen name="verify-otp" component={VerifyOtp} />
-                <Stack.Screen name="create-new-password" component={CreateNewPassword} />
-                <Stack.Screen name="password-changed-success" component={PasswordResetSuccess} />
+                <Stack.Navigator
+                  screenOptions={{ headerShown: false }}
+                  initialRouteName={safeInitialRoute}
+                >
+                  <Stack.Screen name="Onboarding" component={Onboarding} />
+                  <Stack.Screen name="sign-in" component={SignIn} />
+                  <Stack.Screen name="sign-up" component={SignUp} />
+                  <Stack.Screen name="forget-password" component={ForgotScreen} />
+                  <Stack.Screen name="verify-otp" component={VerifyOtp} />
+                  <Stack.Screen name="create-new-password" component={CreateNewPassword} />
+                  <Stack.Screen name="password-changed-success" component={PasswordResetSuccess} />
 
-                {/* Onboarding Flow */}
-                <Stack.Screen name="AgeVerification" component={require("./screens/Onboarding/AgeVerification").default} />
-                <Stack.Screen name="InterestSelection" component={require("./screens/Onboarding/InterestSelection").default} />
+                  {/* Onboarding Flow */}
+                  <Stack.Screen name="AgeVerification" component={require("./screens/Onboarding/AgeVerification").default} />
+                  <Stack.Screen name="InterestSelection" component={require("./screens/Onboarding/InterestSelection").default} />
 
-                {/* Main Tab Navigator */}
-                <Stack.Screen name="AppTabs" component={AppTabs} />
+                  {/* Main Tab Navigator */}
+                  <Stack.Screen name="AppTabs" component={AppTabs} />
 
-                {/* Detail Screens (Pushed on top of Tabs) */}
-                <Stack.Screen name="station-profile" component={StoreDetailScreen} />
-                <Stack.Screen name="route-navigation" component={RouteNavigationScreen} />
-                <Stack.Screen name="ratings-reviews" component={RatingsReviewsScreen} />
-                <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} />
-                <Stack.Screen name="coffee-streak-dev" component={CoffeeStreakDevPanel} />
-                <Stack.Screen
-                  name="CoffeeStreak"
-                  component={CoffeeStreakEnrollmentsScreen}
+                  {/* Detail Screens (Pushed on top of Tabs) */}
+                  <Stack.Screen name="station-profile" component={StoreDetailScreen} />
+                  <Stack.Screen name="route-navigation" component={RouteNavigationScreen} />
+                  <Stack.Screen name="ratings-reviews" component={RatingsReviewsScreen} />
+                  <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} />
+                  <Stack.Screen name="coffee-streak-dev" component={CoffeeStreakDevPanel} />
+                  <Stack.Screen
+                    name="coffee-streak-enrollments"
+                    component={CoffeeStreakEnrollmentsScreen}
+                  />
+                  <Stack.Screen name="product-details" component={TopDealsDetailScreen} />
+                  <Stack.Screen name="favorites" component={FavoritesScreen} />
+                  <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} />
+                  <Stack.Screen name="location-select" component={LocationSelectScreen} />
+                  <Stack.Screen name="map-location" component={MapLocationScreen} />
+                  <Stack.Screen name="navigation-screen" component={NavigationScreen} />
+                  <Stack.Screen name="search-screen" component={SearchScreen}
+                    options={{ animation: 'fade_from_bottom' }}
+                  />
+                  <Stack.Screen name="top-deals-list" component={TopDealsListScreen} />
+                  <Stack.Screen name="top-deals-detail" component={TopDealsDetailScreen} />
+                  <Stack.Screen name="upc-scanner" component={ScanMainScreen} />
+                  <Stack.Screen name="scan-success" component={ScanSuccessScreen} />
+                  <Stack.Screen name="scan-error" component={ScanErrorScreen} />
+                  <Stack.Screen name="scan-receipt" component={ScanReceiptScreen} />
+                  <Stack.Screen name="smart-basket" component={SmartBasketScreen} />
+                  <Stack.Screen name="smart-basket-cart" component={SmartBasketCartScreen} />
+
+                  <Stack.Screen
+                    name="smart-basket-nearby"
+                    component={require("./screens/DealsHub/SmartBasket/NearbySmartBasketModal").NearbySmartBasketModal}
+                    options={{ presentation: "transparentModal", animation: "slide_from_bottom" }}
+                  />
+
+                  <Stack.Screen name="rewards" component={RewardsScreen} />
+                  <Stack.Screen name="rewards-how-it-works" component={RewardsHowItWorksScreen} />
+                  <Stack.Screen name="rewards-locked-tier" component={RewardsLockedTierScreen} />
+                  <Stack.Screen name="rewards-receipt-scan" component={RewardsReceiptScanScreen} />
+                  <Stack.Screen name="digital-receipts" component={DigitalReceiptsScreen} />
+                  <Stack.Screen name="receipt-details" component={ReceiptDetailsScreen} />
+                  <Stack.Screen name="profile" component={ProfileScreen} />
+                  <Stack.Screen name="alerts" component={NotificationScreen} />
+                  <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
+                  <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
+                  <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
+                  <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
+                  <Stack.Screen name="referral" component={ReferralScreen} />
+                  <Stack.Screen name="ReferralHistory" component={ReferralHistoryScreen} />
+                  <Stack.Screen name="wallet" component={WalletScreen} />
+                  <Stack.Screen name="Withdraw" component={WithdrawScreen} />
+                  <Stack.Screen name="WithdrawHistory" component={WithdrawHistoryScreen} />
+                </Stack.Navigator>
+                <Toast
+                  visible={networkErrorToast.visible}
+                  message={networkErrorToast.message}
+                  type="warning"
+                  duration={5000}
+                  onHide={() => setNetworkErrorToast((p) => ({ ...p, visible: false }))}
                 />
-                <Stack.Screen name="ProductDetails" component={TopDealsDetailScreen} />
-                <Stack.Screen name="product-details" component={TopDealsDetailScreen} />
-                <Stack.Screen name="favorites" component={FavoritesScreen} />
-                <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} />
-                <Stack.Screen name="location-select" component={LocationSelectScreen} />
-                <Stack.Screen name="map-location" component={MapLocationScreen} />
-                <Stack.Screen name="navigation-screen" component={NavigationScreen} />
-                <Stack.Screen name="search-screen" component={SearchScreen}
-                  options={{ animation: 'fade_from_bottom' }}
-                />
-                <Stack.Screen name="top-deals-list" component={TopDealsListScreen} />
-                <Stack.Screen name="top-deals-detail" component={TopDealsDetailScreen} />
-                <Stack.Screen name="upc-scanner" component={ScanMainScreen} />
-                <Stack.Screen name="scan-success" component={ScanSuccessScreen} />
-                <Stack.Screen name="scan-error" component={ScanErrorScreen} />
-                <Stack.Screen name="scan-receipt" component={ScanReceiptScreen} />
-                <Stack.Screen name="smart-basket" component={SmartBasketScreen} />
-                <Stack.Screen name="smart-basket-cart" component={SmartBasketCartScreen} />
-
-                <Stack.Screen
-                  name="smart-basket-nearby"
-                  component={require("./screens/DealsHub/SmartBasket/NearbySmartBasketModal").NearbySmartBasketModal}
-                  options={{ presentation: "transparentModal", animation: "slide_from_bottom" }}
-                />
-
-                <Stack.Screen name="rewards" component={RewardsScreen} />
-                <Stack.Screen name="rewards-how-it-works" component={RewardsHowItWorksScreen} />
-                <Stack.Screen name="rewards-locked-tier" component={RewardsLockedTierScreen} />
-                <Stack.Screen name="rewards-receipt-scan" component={RewardsReceiptScanScreen} />
-                <Stack.Screen name="digital-receipts" component={DigitalReceiptsScreen} />
-                <Stack.Screen name="receipt-details" component={ReceiptDetailsScreen} />
-                <Stack.Screen name="profile" component={ProfileScreen} />
-                <Stack.Screen name="alerts" component={NotificationScreen} />
-                <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
-                <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
-                <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
-                <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
-                <Stack.Screen name="referral" component={ReferralScreen} />
-                <Stack.Screen name="ReferralHistory" component={ReferralHistoryScreen} />
-                <Stack.Screen name="wallet" component={WalletScreen} />
-                <Stack.Screen name="Withdraw" component={WithdrawScreen} />
-                <Stack.Screen name="WithdrawHistory" component={WithdrawHistoryScreen} />
-              </Stack.Navigator>
-              <Toast
-                visible={networkErrorToast.visible}
-                message={networkErrorToast.message}
-                type="warning"
-                duration={5000}
-                onHide={() => setNetworkErrorToast((p) => ({ ...p, visible: false }))}
-              />
-            </NavigationContainer>
+              </NavigationContainer>
+            </ErrorBoundary>
           ) : (
             // While the splash is active, keep the underlying view opaque
             // in the brand orange so even a brief moment between the

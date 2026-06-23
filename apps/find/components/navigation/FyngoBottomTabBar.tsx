@@ -93,7 +93,7 @@ function ScanCenterButton({
 
 /**
  * FYNGO bottom navigation — wired to Find tab routes (home, deals, scan, play, profile).
- * The center "Play" button opens the Reward & Offers (rewards) screen.
+ * The center button opens the Scan tab.
  * The 4th "Play" tab opens the in-app Play (upcoming soon) screen.
  */
 export default function FyngoBottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
@@ -138,14 +138,10 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
 
   const routeIndex = (name: string) => state.routes.findIndex((r) => r.name === name);
 
-  const openRewards = () => {
-    // Center Play button → Reward & Offers screen (in the root stack).
-    const parent = navigation.getParent();
-    if (parent) {
-      parent.navigate('rewards' as never);
-    } else {
-      navigation.navigate('rewards' as never);
-    }
+  const openScan = () => {
+    const index = routeIndex('scan');
+    if (index < 0) return;
+    pressTab('scan', state.routes[index].key, state.index === index);
   };
 
   return (
@@ -194,7 +190,7 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
           </View>
         </View>
 
-        <ScanCenterButton u={u} onPress={openRewards} />
+        <ScanCenterButton u={u} onPress={openScan} />
       </View>
     </View>
   );

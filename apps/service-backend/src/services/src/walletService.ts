@@ -699,6 +699,54 @@ export async function processPayPalWithdrawal(
 }
 
 /**
+ * Cancel a pending withdrawal. Only the owner of a pending withdrawal can
+ * cancel; reverses the pending-balance hold and marks the linked transaction
+ * as cancelled.
+ */
+export async function cancelWithdrawal(
+  models: Models,
+  userId: string,
+  withdrawalId: string
+): Promise<{ success: boolean; message: string; status: WithdrawalStatus }> {
+  if (!Types.ObjectId.isValid(withdrawalId)) {
+    throw new Exception("Invalid withdrawal id", Exception.Type.InvalidParam);
+  }
+  const uid = toObjectId(userId);
+  const withdrawal = await models.withdrawal.findOne({ _id: withdrawalId, userId: uid });
+  if (!withdrawal) {
+    throw new Exception("Withdrawal not found", Exception.Type.NotFound);
+  }
+  if (withdrawal.status !== "pending") {
+    throw new Exception(`Withdrawal cannot be cancelled (status: ${withdrawal.status})`, Exception.Type.InvalidParam);
+  }
+
+  // Reverse the pending-balance hold so funds return to available balance.
+  await models.wallet.findByIdAndUpdate(withdrawal.walletId, {
+    $inc: {
+      pendingWithdrawals: -withdrawal.amount,
+      dailyWithdrawalUsed: -withdrawal.amount,
+    },
+  });
+
+  await models.withdrawal.findByIdAndUpdate(withdrawalId, {
+    $set: {
+      status: "cancelled",
+      processedAt: new Date(),
+      failureReason: "Cancelled by user",
+    },
+  });
+
+  await models.walletTransaction.findOneAndUpdate(
+    { referenceId: withdrawalId, referenceType: "withdrawal" },
+    { $set: { status: "cancelled" } }
+  );
+
+  logger.info("[wallet] Withdrawal cancelled by user", { userId, withdrawalId });
+
+  return { success: true, message: "Withdrawal cancelled", status: "cancelled" as WithdrawalStatus };
+}
+
+/**
  * Get withdrawal history
  */
 export async function getWithdrawals(

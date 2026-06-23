@@ -24,6 +24,19 @@ import type {
 
 type StoreId = string;
 
+/** ponytail: relative dates so mock streak data stays fresh without manual edits */
+function mockToday(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+function mockDateDaysAgo(days: number): string {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+function mockTimestampDaysAgo(days: number, time = '08:00:00.000Z'): string {
+  return `${mockDateDaysAgo(days)}T${time}`;
+}
+
 const STORE_IDS = {
   active: 'mock-store-active',
   completed: 'mock-store-completed',
@@ -76,7 +89,7 @@ const ACTIVE_STREAK_PAYLOAD: StreakStatusResponse = {
     longestStreak: 5,
     totalCompletedCycles: 0,
     status: 'active',
-    lastScanDate: '2026-06-11',
+    lastScanDate: mockDateDaysAgo(1),
     rewardIssuedAt: null,
     rewardCode: null,
     canScanToday: true,
@@ -84,7 +97,7 @@ const ACTIVE_STREAK_PAYLOAD: StreakStatusResponse = {
     maxDays: 7,
     requiredScans: 6,
     completedDays: [1, 2, 3],
-    today: '2026-06-12',
+    today: mockToday(),
   },
 };
 
@@ -95,15 +108,15 @@ const COMPLETED_STREAK_PAYLOAD: StreakStatusResponse = {
     longestStreak: 7,
     totalCompletedCycles: 1,
     status: 'completed',
-    lastScanDate: '2026-06-12',
-    rewardIssuedAt: '2026-06-12T09:42:00.000Z',
+    lastScanDate: mockToday(),
+    rewardIssuedAt: mockTimestampDaysAgo(0, '09:42:00.000Z'),
     rewardCode: 'COFFEE-FREE-7K2P',
     canScanToday: false,
     daysRemaining: 0,
     maxDays: 7,
     requiredScans: 6,
     completedDays: [1, 2, 3, 4, 5, 6, 7],
-    today: '2026-06-12',
+    today: mockToday(),
   },
 };
 
@@ -121,7 +134,7 @@ const NON_PARTNER_PAYLOAD: StreakStatusResponse = {
     maxDays: 7,
     requiredScans: 6,
     completedDays: [],
-    today: '2026-06-12',
+    today: mockToday(),
   },
 };
 
@@ -129,64 +142,64 @@ const ACTIVE_HISTORY: StreakHistoryItem[] = [
   {
     _id: 'h-active-6',
     merchantName: 'Brew & Beans',
-    receiptDate: '2026-06-12',
+    receiptDate: mockToday(),
     receiptTime: '08:02',
     totalAmount: 295,
     validationStatus: 'valid',
     dayNumber: 3,
-    createdAt: '2026-06-12T08:02:00.000Z',
+    createdAt: mockTimestampDaysAgo(0, '08:02:00.000Z'),
   },
   {
     _id: 'h-active-5',
     merchantName: 'Brew & Beans',
-    receiptDate: '2026-06-12',
+    receiptDate: mockToday(),
     receiptTime: '07:45',
     totalAmount: 0,
     validationStatus: 'rejected',
     rejectionReason: 'DUPLICATE_SCAN',
     dayNumber: 0,
-    createdAt: '2026-06-12T07:45:00.000Z',
+    createdAt: mockTimestampDaysAgo(0, '07:45:00.000Z'),
   },
   {
     _id: 'h-active-1',
     merchantName: 'Brew & Beans',
-    receiptDate: '2026-06-11',
+    receiptDate: mockDateDaysAgo(1),
     receiptTime: '08:14',
     totalAmount: 285,
     validationStatus: 'valid',
     dayNumber: 3,
-    createdAt: '2026-06-11T08:14:00.000Z',
+    createdAt: mockTimestampDaysAgo(1, '08:14:00.000Z'),
   },
   {
     _id: 'h-active-2',
     merchantName: 'Brew & Beans',
-    receiptDate: '2026-06-10',
+    receiptDate: mockDateDaysAgo(2),
     receiptTime: '07:58',
     totalAmount: 240,
     validationStatus: 'valid',
     dayNumber: 2,
-    createdAt: '2026-06-10T07:58:00.000Z',
+    createdAt: mockTimestampDaysAgo(2, '07:58:00.000Z'),
   },
   {
     _id: 'h-active-3',
     merchantName: 'Brew & Beans',
-    receiptDate: '2026-06-09',
+    receiptDate: mockDateDaysAgo(3),
     receiptTime: '09:02',
     totalAmount: 0,
     validationStatus: 'rejected',
     rejectionReason: 'COFFEE_NOT_FOUND',
     dayNumber: 0,
-    createdAt: '2026-06-09T09:02:00.000Z',
+    createdAt: mockTimestampDaysAgo(3, '09:02:00.000Z'),
   },
   {
     _id: 'h-active-4',
     merchantName: 'Brew & Beans',
-    receiptDate: '2026-06-08',
+    receiptDate: mockDateDaysAgo(4),
     receiptTime: '08:21',
     totalAmount: 310,
     validationStatus: 'valid',
     dayNumber: 1,
-    createdAt: '2026-06-08T08:21:00.000Z',
+    createdAt: mockTimestampDaysAgo(4, '08:21:00.000Z'),
   },
 ];
 
@@ -194,83 +207,83 @@ const COMPLETED_HISTORY: StreakHistoryItem[] = [
   {
     _id: 'h-c-7',
     merchantName: 'Latte Loft',
-    receiptDate: '2026-06-12',
+    receiptDate: mockToday(),
     receiptTime: '08:42',
     totalAmount: 350,
     validationStatus: 'valid',
     dayNumber: 7,
-    createdAt: '2026-06-12T08:42:00.000Z',
+    createdAt: mockTimestampDaysAgo(0, '08:42:00.000Z'),
   },
   {
     _id: 'h-c-6',
     merchantName: 'Latte Loft',
-    receiptDate: '2026-06-11',
+    receiptDate: mockDateDaysAgo(1),
     receiptTime: '08:15',
     totalAmount: 290,
     validationStatus: 'valid',
     dayNumber: 6,
-    createdAt: '2026-06-11T08:15:00.000Z',
+    createdAt: mockTimestampDaysAgo(1, '08:15:00.000Z'),
   },
   {
     _id: 'h-c-5',
     merchantName: 'Latte Loft',
-    receiptDate: '2026-06-10',
+    receiptDate: mockDateDaysAgo(2),
     receiptTime: '08:01',
     totalAmount: 320,
     validationStatus: 'valid',
     dayNumber: 5,
-    createdAt: '2026-06-10T08:01:00.000Z',
+    createdAt: mockTimestampDaysAgo(2, '08:01:00.000Z'),
   },
   {
     _id: 'h-c-4',
     merchantName: 'Latte Loft',
-    receiptDate: '2026-06-09',
+    receiptDate: mockDateDaysAgo(3),
     receiptTime: '08:33',
     totalAmount: 0,
     validationStatus: 'rejected',
     rejectionReason: 'DATE_MISMATCH',
     dayNumber: 0,
-    createdAt: '2026-06-09T08:33:00.000Z',
+    createdAt: mockTimestampDaysAgo(3, '08:33:00.000Z'),
   },
   {
     _id: 'h-c-3',
     merchantName: 'Latte Loft',
-    receiptDate: '2026-06-08',
+    receiptDate: mockDateDaysAgo(4),
     receiptTime: '09:10',
     totalAmount: 280,
     validationStatus: 'valid',
     dayNumber: 4,
-    createdAt: '2026-06-08T09:10:00.000Z',
+    createdAt: mockTimestampDaysAgo(4, '09:10:00.000Z'),
   },
   {
     _id: 'h-c-2',
     merchantName: 'Latte Loft',
-    receiptDate: '2026-06-07',
+    receiptDate: mockDateDaysAgo(5),
     receiptTime: '07:55',
     totalAmount: 305,
     validationStatus: 'valid',
     dayNumber: 3,
-    createdAt: '2026-06-07T07:55:00.000Z',
+    createdAt: mockTimestampDaysAgo(5, '07:55:00.000Z'),
   },
   {
     _id: 'h-c-1',
     merchantName: 'Latte Loft',
-    receiptDate: '2026-06-06',
+    receiptDate: mockDateDaysAgo(6),
     receiptTime: '08:21',
     totalAmount: 295,
     validationStatus: 'valid',
     dayNumber: 2,
-    createdAt: '2026-06-06T08:21:00.000Z',
+    createdAt: mockTimestampDaysAgo(6, '08:21:00.000Z'),
   },
   {
     _id: 'h-c-0',
     merchantName: 'Latte Loft',
-    receiptDate: '2026-06-05',
+    receiptDate: mockDateDaysAgo(7),
     receiptTime: '08:04',
     totalAmount: 270,
     validationStatus: 'valid',
     dayNumber: 1,
-    createdAt: '2026-06-05T08:04:00.000Z',
+    createdAt: mockTimestampDaysAgo(7, '08:04:00.000Z'),
   },
 ];
 
@@ -330,7 +343,7 @@ export async function getMockScanResponse(
       message: 'You completed a 7-day streak!',
       extractedData: {
         storeName: 'Brew & Beans',
-        receiptDate: '2026-06-12',
+        receiptDate: mockToday(),
         itemsCount: 3,
         totalAmount: 8.5,
       },
@@ -345,7 +358,7 @@ export async function getMockScanResponse(
       message: 'Receipt counted! 4 scans left to your reward.',
       extractedData: {
         storeName: 'Brew & Beans',
-        receiptDate: '2026-06-12',
+        receiptDate: mockToday(),
         itemsCount: 2,
         totalAmount: 6.25,
       },

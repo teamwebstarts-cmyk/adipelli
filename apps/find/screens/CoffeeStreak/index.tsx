@@ -122,7 +122,10 @@ export default function CoffeeStreakScreen() {
             : undefined;
         const [statusRes, historyRes] = await Promise.all([
           streakService.getStatus(storeId, timezone),
-          streakService.getHistory(storeId).catch(() => ({ history: [] })),
+          streakService.getHistory(storeId).catch((err) => {
+            logger.warn('[CoffeeStreak] History fetch failed', { error: err });
+            return { history: [] as StreakHistoryItem[] };
+          }),
         ]);
         setStatus(statusRes);
         setHistory(historyRes.history ?? []);
@@ -139,7 +142,7 @@ export default function CoffeeStreakScreen() {
 
   useEffect(() => {
     load(true);
-  }, [load, params.refreshToken]);
+  }, [load, storeId, params.refreshToken]);
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -367,10 +370,18 @@ export default function CoffeeStreakScreen() {
   );
 
   const heroStoreName = status?.store?.name ?? storeName ?? 'Store';
-  const isPartner = status?.store?.isStreakPartner ?? true;
+  const isPartner = status?.store?.isStreakPartner === true;
   const historyItems = useMemo(() => buildHistoryItems(history), [history]);
   const firstName = useMemo(() => getUserFirstName(userName), [userName]);
-  const greeting = useMemo(() => `${getGreeting()}, ${firstName}!`, [firstName]);
+  const [greetingTick, setGreetingTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setGreetingTick(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const greeting = useMemo(
+    () => `${getGreeting()}, ${firstName}!`,
+    [firstName, greetingTick],
+  );
 
   const renderHeader = () => (
     <View style={styles.headerBlock}>

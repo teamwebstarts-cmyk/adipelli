@@ -30,7 +30,7 @@
  *   <HeartButton onPress={() => toggleFavorite.mutate(storeId)} />
  */
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { queryClient } from "./queryClient";
 import type { UseMutationOptions, UseMutationResult } from "./types";
@@ -45,10 +45,14 @@ export function useMutation<TData, TVariables, TContext>(options: UseMutationOpt
   // Keep latest options in a ref so mutate() can be called from
   // anywhere (event handlers, effects) without a stale closure.
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  const mutateGenerationRef = useRef(0);
+  useEffect(() => {
+    optionsRef.current = options;
+  });
 
   const mutate = useCallback(async (variables: TVariables): Promise<TData | undefined> => {
     const opts = optionsRef.current;
+    const generation = ++mutateGenerationRef.current;
     setIsLoading(true);
     setIsError(false);
     setIsSuccess(false);
@@ -60,6 +64,7 @@ export function useMutation<TData, TVariables, TContext>(options: UseMutationOpt
         context = await opts.onMutate(variables);
       }
       const result = await Promise.resolve(opts.mutationFn(variables));
+      if (generation !== mutateGenerationRef.current) return undefined;
       setData(result);
       setIsSuccess(true);
       if (opts.onSuccess) {
@@ -70,23 +75,31 @@ export function useMutation<TData, TVariables, TContext>(options: UseMutationOpt
       }
       return result;
     } catch (err) {
+      if (generation !== mutateGenerationRef.current) throw err;
       setError(err);
       setIsError(true);
-      if (opts.onError) {
-        await opts.onError(err, variables, context);
+      try {
+        if (opts.onError) {
+          await opts.onError(err, variables, context);
+        }
+      } catch (callbackErr) {
+        if (__DEV__) console.warn("[useMutation] onError callback threw:", callbackErr);
       }
-      if (opts.onSettled) {
-        await opts.onSettled(undefined, err, variables, context);
+      try {
+        if (opts.onSettled) {
+          await opts.onSettled(undefined, err, variables, context);
+        }
+      } catch (callbackErr) {
+        if (__DEV__) console.warn("[useMutation] onSettled callback threw:", callbackErr);
       }
-      // Note: we do not re-throw — the component reads `error` instead.
-      // Re-throwing would force every caller to wrap with try/catch.
-      return undefined;
+      throw err;
     } finally {
       setIsLoading(false);
     }
   }, []);
 
   const reset = useCallback(() => {
+    mutateGenerationRef.current += 1;
     setIsLoading(false);
     setIsError(false);
     setIsSuccess(false);

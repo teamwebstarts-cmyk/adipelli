@@ -49,13 +49,11 @@ function isNetworkError(error: AxiosError): boolean {
   );
 }
 
-function getNetworkErrorMessage(error: AxiosError): string {
-  const code = (error?.code || "").toLowerCase();
-  if (code === "etimedout" || code === "econnaborted")
-    return "Request timed out. Please check your connection and try again.";
-  if (code === "econnrefused" || code === "enotfound")
-    return "Unable to reach the server. Please try again later.";
-  return "Please check your internet connection and try again.";
+/** Timeouts already waited full budget — retry would double user-visible delay (SVC-M12). */
+function isRetryableNetworkError(error: AxiosError): boolean {
+  if (!isNetworkError(error)) return false;
+  const code = (error.code || "").toLowerCase();
+  return code !== "econnaborted" && code !== "etimedout";
 }
 
 const PROD_API_BASE_URL = "https://api.adipelli.com/api/v1/";
@@ -84,7 +82,7 @@ const REQUEST_TIMEOUT_OVERRIDES: Array<{ match: string; timeoutMs: number }> = [
   // Home feed: rewards + categories + banners + favorites + nearby stores
   // + nearby deals — every screen's first impression. On a cold Mongo
   // connection this easily passes 15s the very first time.
-  { match: "/home/feed", timeoutMs: 30000 },
+  { match: "/home/feed", timeoutMs: 20000 },
   // Deals hub nearby deals: geo-filtered aggregation over deals + stores.
   { match: "/deals-hub/nearby-deals", timeoutMs: 30000 },
   // Deals hub smart-basket search: cross-store price comparison.
@@ -92,10 +90,18 @@ const REQUEST_TIMEOUT_OVERRIDES: Array<{ match: string; timeoutMs: number }> = [
   { match: "/deals-hub/personalized", timeoutMs: 30000 },
 ];
 
+/** ponytail: path-prefix match only — avoids `url.includes('/home/feed')` false positives */
+function requestPath(url: string): string {
+  const bare = url.split("?")[0].replace(/^\//, "");
+  return bare;
+}
+
 function getRequestTimeout(url: string | undefined): number {
   if (typeof url !== "string" || !url) return 20000;
+  const path = requestPath(url);
   for (const override of REQUEST_TIMEOUT_OVERRIDES) {
-    if (url.includes(override.match)) {
+    const needle = override.match.replace(/^\//, "");
+    if (path === needle || path.startsWith(`${needle}/`)) {
       return override.timeoutMs;
     }
   }
@@ -186,22 +192,69 @@ export const getApiBaseUrlCandidates = (): string[] => {
 
 };
 
-export const apiBaseUrl = getApiBaseUrlCandidates()[0];
-export const serverBaseUrl = apiBaseUrl.replace(/\/api\/v1\/?$/, "");
+/** Resolve primary API base per call — env may differ after hot reload (SVC-H3). */
+export function getApiBaseUrl(): string {
+  return getApiBaseUrlCandidates()[0];
+}
+
+/** @deprecated prefer getApiBaseUrl() for fresh resolution */
+export const apiBaseUrl = getApiBaseUrl();
+export const serverBaseUrl = getApiBaseUrl().replace(/\/api\/v1\/?$/, "");
+
+/** ponytail: web-only; Hermes exposes a global sessionStorage that always returns null */
+function hasWebSessionStorage(): boolean {
+  return Platform.OS === "web" && typeof window !== "undefined" && !!window.sessionStorage;
+}
+
+let noTokenInvalidationInFlight = false;
+
+/** ponytail: mutex for parallel no-token clears — tested in P4-17 */
+export async function runOnceNoTokenInvalidation(
+  fn: () => Promise<void>,
+): Promise<void> {
+  if (noTokenInvalidationInFlight) return;
+  noTokenInvalidationInFlight = true;
+  try {
+    await fn();
+  } finally {
+    noTokenInvalidationInFlight = false;
+  }
+}
+
+/** Clears local session when an authed request has no token; dedupes parallel calls. */
+export async function clearSessionWhenNoToken(): Promise<void> {
+  await runOnceNoTokenInvalidation(async () => {
+    const { session } = await import("./sessionManager");
+    session.clearSessionCache();
+    const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
+    await AsyncStorage.removeItem(AUTHINFO_KEY);
+    if (hasWebSessionStorage()) {
+      window.sessionStorage.removeItem(AUTHINFO_KEY);
+    }
+    session.triggerInvalidation();
+  });
+}
 
 export async function getAuthToken(): Promise<string | null> {
   try {
-    if (typeof sessionStorage !== "undefined") {
-      const info = JSON.parse(sessionStorage.getItem(AUTHINFO_KEY) ?? "null");
+    if (hasWebSessionStorage()) {
+      const info = JSON.parse(window.sessionStorage.getItem(AUTHINFO_KEY) ?? "null");
       return info?.token ?? null;
-    } else {
-      const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
-      const json = await AsyncStorage.getItem(AUTHINFO_KEY);
-      return json ? JSON.parse(json).token : null;
     }
+    const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
+    const json = await AsyncStorage.getItem(AUTHINFO_KEY);
+    return json ? JSON.parse(json).token : null;
   } catch {
     return null;
   }
+}
+
+function normalizeRequestPath(url: string, baseURL?: string): string {
+  let path = url || "";
+  if (baseURL && path.startsWith(baseURL)) {
+    path = path.slice(baseURL.length);
+  }
+  return path.split("?")[0].replace(/^\//, "");
 }
 
 function shouldSuppressGlobalApiToast(error: AxiosError): boolean {
@@ -209,13 +262,13 @@ function shouldSuppressGlobalApiToast(error: AxiosError): boolean {
 
   const status = error.response?.status;
   const method = (error.config?.method || "").toLowerCase();
-  const url = error.config?.url || "";
-  const isSessionDelete = url.includes("/session") && method === "delete";
+  const path = normalizeRequestPath(error.config?.url || "", error.config?.baseURL);
+  const isSessionDelete = path.startsWith("session") && method === "delete";
 
   if (status === 401 && isSessionDelete) return true;
 
   // Optional product lookups — missing product must not toast or clear session
-  if (method === "get" && (url.startsWith("products/") || url.startsWith("products?"))) {
+  if (method === "get" && (path.startsWith("products/") || path === "products")) {
     if (status === 404 || status === 401) return true;
   }
 
@@ -239,12 +292,14 @@ export function makeApi(
   withAuth: boolean = true,
   options: { baseUrl?: string; contentType?: string } = {}
 ): AxiosInstance {
-  const { baseUrl = apiBaseUrl, contentType = "application/json" } = options;
+  const { baseUrl = getApiBaseUrl(), contentType = "application/json" } = options;
   const fallbackBaseUrls = [
     baseUrl,
     ...getApiBaseUrlCandidates().filter((candidate) => candidate !== baseUrl),
   ];
-  console.log("[makeApi] Creating API instance, withAuth =", withAuth, "baseUrl =", baseUrl);
+  if (__DEV__) {
+    console.log("[makeApi] Creating API instance, withAuth =", withAuth, "baseUrl =", baseUrl);
+  }
 
   const api = axios.create({
     baseURL: baseUrl,
@@ -278,7 +333,7 @@ export function makeApi(
   });
 
   const tryFallbackRequest = (error: AxiosError) => {
-    if (!isNetworkError(error) || !error.config) {
+    if (!isRetryableNetworkError(error) || !error.config) {
       return null;
     }
 
@@ -318,7 +373,6 @@ export function makeApi(
     requestConfig.__triedBaseUrls = [...alreadyTried, nextBaseUrl];
     requestConfig.__retryAttempt = 0;
     requestConfig.baseURL = nextBaseUrl;
-    api.defaults.baseURL = nextBaseUrl;
 
     console.warn("[API Retry] Network error, switching backend URL", {
       from: alreadyTried[alreadyTried.length - 1],
@@ -330,13 +384,13 @@ export function makeApi(
   };
 
   if (withAuth) {
-    console.log("[makeApi] Adding auth interceptors");
+    if (__DEV__) console.log("[makeApi] Adding auth interceptors");
     api.interceptors.request.use(
       async (config: any) => {
         let token: string | null = null;
         try {
-          if (typeof sessionStorage !== "undefined") {
-            const info = JSON.parse(sessionStorage.getItem(AUTHINFO_KEY) ?? "null");
+          if (hasWebSessionStorage()) {
+            const info = JSON.parse(window.sessionStorage.getItem(AUTHINFO_KEY) ?? "null");
             token = info?.token ?? null;
           } else {
             const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
@@ -347,19 +401,13 @@ export function makeApi(
           console.warn("[API Request] Failed to read token from storage", e);
         };
 
-        console.log("[API Request] URL:", config.url, "Method:", config.method);
-        console.log("[API Request] Token:", !!token);
+        if (__DEV__) {
+          console.log("[API Request] URL:", config.url, "Method:", config.method);
+        }
 
         if (!token) {
           try {
-            const { session } = await import("./sessionManager");
-            session.clearSessionCache();
-            const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
-            await AsyncStorage.removeItem(AUTHINFO_KEY);
-            if (typeof sessionStorage !== "undefined") {
-              sessionStorage.removeItem(AUTHINFO_KEY);
-            }
-            session.triggerInvalidation();
+            await clearSessionWhenNoToken();
           } catch (clearError) {
             console.error("[API Request] Failed to clear session on no-token", clearError);
           }
@@ -378,7 +426,9 @@ export function makeApi(
 
     api.interceptors.response.use(
       (response: AxiosResponse) => {
-        console.log("[API Response] Success:", response.config.url, response.data);
+        if (__DEV__) {
+          console.log("[API Response] Success:", response.config.url, response.data);
+        }
         // A successful response means the network is healthy. Dismiss any
         // stale "Network Error" toast so the user doesn't see a false alarm
         // hanging on screen.
@@ -401,7 +451,7 @@ export function makeApi(
 
         if (isNetErr) {
           const now = Date.now();
-          const userMessage = getNetworkErrorMessage(error);
+          const userMessage = getApiErrorUserMessage(error);
           (error as any).userFriendlyMessage = userMessage;
           (error as any).message = userMessage;
           (error as any).isNetworkError = true;
@@ -440,8 +490,9 @@ export function makeApi(
           const suppress = shouldSuppressGlobalApiToast(error);
 
           if (status === 401) {
+            const path = normalizeRequestPath(error.config?.url || "", error.config?.baseURL);
             const isSessionDelete =
-              (error.config?.url || "").includes("/session") &&
+              path.startsWith("session") &&
               (error.config?.method || "").toLowerCase() === "delete";
 
             if (!isSessionDelete && !suppress) {
@@ -451,11 +502,11 @@ export function makeApi(
                 session.clearSessionCache();
                 const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
                 await AsyncStorage.removeItem(AUTHINFO_KEY);
-                if (typeof sessionStorage !== "undefined") {
-                  sessionStorage.removeItem(AUTHINFO_KEY);
+                if (hasWebSessionStorage()) {
+                  window.sessionStorage.removeItem(AUTHINFO_KEY);
                 }
                 session.triggerInvalidation();
-                console.log("[API Response] Session cleared due to 401 error");
+                if (__DEV__) console.log("[API Response] Session cleared due to 401 error");
               } catch (clearError) {
                 console.error("[API Response] Failed to clear session on 401", clearError);
               }
@@ -470,7 +521,7 @@ export function makeApi(
             }
           } else if (!suppress && __DEV__) {
             console.warn("[API Response]", status, error.response?.data);
-          } else if (suppress) {
+          } else if (suppress && __DEV__) {
             console.log("[API Response] Suppressed toast for handled/expected error", status);
           }
         } else {
@@ -481,10 +532,12 @@ export function makeApi(
       }
     );
   } else {
-    console.log("[makeApi] Adding response interceptor for no-auth API");
+    if (__DEV__) console.log("[makeApi] Adding response interceptor for no-auth API");
     api.interceptors.response.use(
       (response: AxiosResponse) => {
-        console.log("[API Response] Success (no auth):", response.config.url, response.data);
+        if (__DEV__) {
+          console.log("[API Response] Success (no auth):", response.config.url, response.data);
+        }
         if (networkSuccessHandler) {
           try {
             networkSuccessHandler();
@@ -501,7 +554,7 @@ export function makeApi(
         }
 
         if (isNetworkError(error)) {
-          const userMessage = getNetworkErrorMessage(error);
+          const userMessage = getApiErrorUserMessage(error);
           (error as any).userFriendlyMessage = userMessage;
           (error as any).message = userMessage;
           (error as any).isNetworkError = true;
@@ -547,7 +600,7 @@ export function makeApi(
     );
   }
 
-  console.log("[makeApi] API instance created successfully");
+  if (__DEV__) console.log("[makeApi] API instance created successfully");
   return api;
 }
 

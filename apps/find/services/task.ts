@@ -38,7 +38,10 @@ class TaskCustomerService {
    *  is `GET /tasks/customer-available` and requires customer auth. */
   async listAllAvailable(): Promise<TaskWithProgress[]> {
     const data = await apiWithAuth.get(`${this.mountPath}/customer-available`);
-    return Array.isArray(data) ? (data as TaskWithProgress[]) : [];
+    if (!Array.isArray(data)) {
+      throw new Error("Unexpected tasks response: expected an array");
+    }
+    return data as TaskWithProgress[];
   }
 }
 

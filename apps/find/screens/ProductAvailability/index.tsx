@@ -56,6 +56,67 @@ const AvailabilityStoreImage = React.memo(({
   );
 });
 
+type ShimmerProps = {
+  shimmerTranslateX: Animated.AnimatedInterpolation<number>;
+  shimmerOpacity: Animated.AnimatedInterpolation<number>;
+};
+
+function AvailabilitySkeletonCard({ shimmerTranslateX, shimmerOpacity }: ShimmerProps) {
+  return (
+    <View style={styles.storeCard}>
+      <View style={[styles.storeIconBox, styles.skeletonBox]}>
+        <Animated.View
+          style={[
+            styles.shimmerOverlay,
+            { transform: [{ translateX: shimmerTranslateX }], opacity: shimmerOpacity },
+          ]}
+        />
+      </View>
+      <View style={styles.storeInfoColumn}>
+        <View style={styles.storeHeaderRow}>
+          <View style={styles.skeletonLineContainer}>
+            <View style={[styles.skeletonLine, styles.skeletonTitle]} />
+            <Animated.View
+              style={[
+                styles.shimmerOverlay,
+                { transform: [{ translateX: shimmerTranslateX }], opacity: shimmerOpacity },
+              ]}
+            />
+          </View>
+          <View style={[styles.skeletonBadge, styles.skeletonStockBadge]}>
+            <Animated.View
+              style={[
+                styles.shimmerOverlay,
+                { transform: [{ translateX: shimmerTranslateX }], opacity: shimmerOpacity },
+              ]}
+            />
+          </View>
+        </View>
+        <View style={styles.storeMeta}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={[styles.skeletonBadge, styles.skeletonMetaBadge]}>
+              <Animated.View
+                style={[
+                  styles.shimmerOverlay,
+                  { transform: [{ translateX: shimmerTranslateX }], opacity: shimmerOpacity },
+                ]}
+              />
+            </View>
+          ))}
+        </View>
+      </View>
+      <View style={[styles.skeletonArrow, styles.skeletonBox]}>
+        <Animated.View
+          style={[
+            styles.shimmerOverlay,
+            { transform: [{ translateX: shimmerTranslateX }], opacity: shimmerOpacity },
+          ]}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function ProductAvailabilityScreen() {
     const navigation = useNavigation<any>();
     const route = useRoute<any>();
@@ -80,11 +141,6 @@ export default function ProductAvailabilityScreen() {
     useEffect(() => {
         if (typeof paramLat === "number" && typeof paramLng === "number") {
             setLocation({ lat: paramLat, lng: paramLng });
-            Animated.parallel([
-                Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
-                Animated.timing(slideAnim, { toValue: 0, duration: 300, useNativeDriver: true }),
-            ]).start();
-            return;
         }
 
         const updateLocation = () => {
@@ -132,7 +188,10 @@ export default function ProductAvailabilityScreen() {
     }, [navigation, paramLat, paramLng]);
 
     useEffect(() => {
-        if (!productId) return;
+        if (!productId) {
+            setLoading(false);
+            return;
+        }
         // Don't fetch if location is not ready yet
         if (!location || !location.lat || !location.lng) {
             return;
@@ -141,6 +200,7 @@ export default function ProductAvailabilityScreen() {
     }, [productId, location]);
 
     const fetchAvailability = async () => {
+        if (!productId) return;
         // Double check location is available before fetching
         if (!location || !location.lat || !location.lng) {
             return;
@@ -178,18 +238,20 @@ export default function ProductAvailabilityScreen() {
     const shimmerAnim = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
-        if (loading) {
-            Animated.loop(
-                Animated.timing(shimmerAnim, {
-                    toValue: 1,
-                    duration: 1500,
-                    easing: Easing.linear,
-                    useNativeDriver: true,
-                })
-            ).start();
-        }
-    }, [loading]);
+        if (!loading) return;
+        const loop = Animated.loop(
+            Animated.timing(shimmerAnim, {
+                toValue: 1,
+                duration: 1500,
+                easing: Easing.linear,
+                useNativeDriver: true,
+            })
+        );
+        loop.start();
+        return () => loop.stop();
+    }, [loading, shimmerAnim]);
 
+    // Skeleton cards use module-level component so list keys stay stable across renders.
     const shimmerTranslateX = shimmerAnim.interpolate({
         inputRange: [0, 1],
         outputRange: [-200, 200],
@@ -199,99 +261,6 @@ export default function ProductAvailabilityScreen() {
         inputRange: [0, 0.3, 0.5, 0.7, 1],
         outputRange: [0.3, 0.6, 0.9, 0.6, 0.3],
     });
-
-    // Skeleton Loader Component
-    const SkeletonCard = () => {
-
-        return (
-            <View style={styles.storeCard}>
-                <View style={[styles.storeIconBox, styles.skeletonBox]}>
-                    <Animated.View
-                        style={[
-                            styles.shimmerOverlay,
-                            {
-                                transform: [{ translateX: shimmerTranslateX }],
-                                opacity: shimmerOpacity,
-                            },
-                        ]}
-                    />
-                </View>
-                <View style={styles.storeInfoColumn}>
-                    <View style={styles.storeHeaderRow}>
-                        <View style={styles.skeletonLineContainer}>
-                            <View style={[styles.skeletonLine, styles.skeletonTitle]} />
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                        <View style={[styles.skeletonBadge, styles.skeletonStockBadge]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                    </View>
-                    <View style={styles.storeMeta}>
-                        <View style={[styles.skeletonBadge, styles.skeletonMetaBadge]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                        <View style={[styles.skeletonBadge, styles.skeletonMetaBadge]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                        <View style={[styles.skeletonBadge, styles.skeletonMetaBadge]}>
-                            <Animated.View
-                                style={[
-                                    styles.shimmerOverlay,
-                                    {
-                                        transform: [{ translateX: shimmerTranslateX }],
-                                        opacity: shimmerOpacity,
-                                    },
-                                ]}
-                            />
-                        </View>
-                    </View>
-                </View>
-                <View style={[styles.skeletonArrow, styles.skeletonBox]}>
-                    <Animated.View
-                        style={[
-                            styles.shimmerOverlay,
-                            {
-                                transform: [{ translateX: shimmerTranslateX }],
-                                opacity: shimmerOpacity,
-                            },
-                        ]}
-                    />
-                </View>
-            </View>
-        );
-    };
 
     return (
         <View style={styles.container}>
@@ -327,7 +296,11 @@ export default function ProductAvailabilityScreen() {
                                 </View>
                             </View>
                             {[1, 2, 3].map((i) => (
-                                <SkeletonCard key={i} />
+                                <AvailabilitySkeletonCard
+                                    key={i}
+                                    shimmerTranslateX={shimmerTranslateX}
+                                    shimmerOpacity={shimmerOpacity}
+                                />
                             ))}
                         </>
                     ) : !loading && location && availability.length === 0 ? (

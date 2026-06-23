@@ -17,6 +17,7 @@ import type { TaskWithProgress } from '../../services/task';
 import { REWARDS_SHARED_LAYOUT, type RewardTier } from './shared/rewardsSharedAssets';
 import { RewardsFigmaMain } from './RewardsFigmaMain';
 import Toast, { ToastType } from '../../components/Toast';
+import { isLatestRequest } from '@/utils/refreshRace';
 import {
   RewardsTaskDetailSheet,
   type RewardsTaskModalData,
@@ -71,13 +72,15 @@ const RewardsScreen = () => {
     type: ToastType;
   }>({ visible: false, message: '', type: 'info' });
   const hasLoadedRef = useRef(false);
+  const refreshRequestIdRef = useRef(0);
 
   const showFeedback = useCallback((message: string, type: ToastType = 'error') => {
     setToast({ visible: true, message, type });
   }, []);
 
-  const loadWalletAndTasks = useCallback(async () => {
+  const loadWalletAndTasks = useCallback(async (requestId?: number) => {
     const user = await session.getUser();
+    if (requestId != null && !isLatestRequest(requestId, refreshRequestIdRef.current)) return;
     if (!user?._id) {
       setAccessMessage('Sign in to see rewards and cash back.');
       setWallet(null);
@@ -103,6 +106,7 @@ const RewardsScreen = () => {
         { staleTime: queryTTL.short },
       ),
     ]);
+    if (requestId != null && !isLatestRequest(requestId, refreshRequestIdRef.current)) return;
     setWallet(w as RewardsWallet);
     setTasks(list as TaskWithProgress[]);
   }, []);
@@ -111,21 +115,26 @@ const RewardsScreen = () => {
   const activeTier = useMemo(() => getHighestUnlockedTier(wallet), [wallet]);
 
   const refresh = useCallback(async () => {
+    const requestId = ++refreshRequestIdRef.current;
     const user = await session.getUser();
+    if (!isLatestRequest(requestId, refreshRequestIdRef.current)) return;
     if (!user?._id || user.role !== UserRole.CUSTOMER) {
       setLoading(false);
       setRefreshing(false);
       return;
     }
     try {
-      await loadWalletAndTasks();
+      await loadWalletAndTasks(requestId);
+      if (!isLatestRequest(requestId, refreshRequestIdRef.current)) return;
+      hasLoadedRef.current = true;
     } catch (e: unknown) {
+      if (!isLatestRequest(requestId, refreshRequestIdRef.current)) return;
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Unable to load rewards. Please check your connection.';
       showFeedback(msg, 'error');
       setWallet(null);
       setTasks([]);
     } finally {
-      hasLoadedRef.current = true;
+      if (!isLatestRequest(requestId, refreshRequestIdRef.current)) return;
       setLoading(false);
       setRefreshing(false);
     }
@@ -159,7 +168,10 @@ const RewardsScreen = () => {
     setSelectedTask(task);
     setTaskDetailOpen(true);
   }, []);
-  const closeTaskDetail = useCallback(() => setTaskDetailOpen(false), []);
+  const closeTaskDetail = useCallback(() => {
+    setTaskDetailOpen(false);
+    setSelectedTask(null);
+  }, []);
 
   const closeTierModal = useCallback(() => {
     setTierModalOpen(false);

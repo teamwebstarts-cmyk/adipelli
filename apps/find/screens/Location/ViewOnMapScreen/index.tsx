@@ -85,7 +85,7 @@ function ViewOnMapScreen() {
     const { u } = useFigmaScale(VIEW_ON_MAP_LAYOUT.frameWidth);
     const mapRef = useRef<MapView>(null);
 
-    const initialStores = (params.initialStores ?? []) as ViewOnMapStore[];
+    const initialStores = ((params.initialStores ?? []) as ViewOnMapStore[]);
     const stores = useMemo(
         () => initialStores.filter(s => s.latitude != null && s.longitude != null),
         [initialStores]
@@ -121,9 +121,7 @@ function ViewOnMapScreen() {
             mapRef.current?.animateToRegion(nextRegion, 400);
         })();
         return () => { mounted = false; };
-        // ponytail: empty deps intentional — resolve initial center once on mount
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, []);
+    }, [params.initialStores, params.latitude, params.longitude]);
 
     const handleRecenter = () => {
         if (!center) return;

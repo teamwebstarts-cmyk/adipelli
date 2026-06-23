@@ -44,4 +44,5 @@ function getApiBaseUrl(): string {
     return `http://localhost:8000${DEFAULT_API_PATH}`;
 }
 
-export const apiBaseUrl = getApiBaseUrl();
+/** Resolved per call so LAN hostname / env overrides work after module load. */
+export { getApiBaseUrl };

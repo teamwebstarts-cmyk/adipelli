@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, memo, useMemo } from 'react';
+import React, { useState, useEffect, useRef, memo, useMemo, useCallback } from 'react';
 import {
     View,
     Text,
@@ -208,6 +208,13 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
     const insets = useSafeAreaInsets();
     const { sx, u, screenWidth } = useFigmaScale(SELECT_ON_MAP_LAYOUT.frameWidth);
     const mapRef = useRef<MapView>(null);
+    // ponytail: skip one onRegionChangeComplete after programmatic animateToRegion
+    const skipRegionSyncRef = useRef(false);
+    const animateToRegionProgrammatic = useCallback((nextRegion: Region, duration = 400) => {
+        skipRegionSyncRef.current = true;
+        setRegion(nextRegion);
+        mapRef.current?.animateToRegion(nextRegion, duration);
+    }, []);
     const rotateAnim = useRef(new Animated.Value(0)).current;
     const rotateAnimationRef = useRef<Animated.CompositeAnimation | null>(null);
     const { latitude, longitude, name, mode: routeMode, initialStores } = route.params || {};
@@ -291,6 +298,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
     };
 
     useEffect(() => {
+        let mounted = true;
         const initialize = async () => {
             let loc: { lat: number; lng: number } | null = null;
 
@@ -312,6 +320,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
             }
 
             if (loc) {
+                if (!mounted) return;
                 setUserLocation(loc);
                 const userRegion = {
                     latitude: loc.lat,
@@ -319,8 +328,9 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
                     latitudeDelta: 0.05,
                     longitudeDelta: 0.05,
                 };
-                setRegion(userRegion);
-                mapRef.current?.animateToRegion(userRegion, 400);
+                if (mounted) {
+                    animateToRegionProgrammatic(userRegion, 400);
+                }
                 if (mode === 'picker') {
                     await reverseGeocodeCenter(loc.lat, loc.lng);
                 } else if (mode === 'stores') {
@@ -333,7 +343,10 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
             }
         };
         initialize();
-    }, []);
+        return () => {
+            mounted = false;
+        };
+    }, [route.params?.latitude, route.params?.longitude, mode, animateToRegionProgrammatic]);
 
     useEffect(() => {
         if (mode !== 'picker') return;
@@ -392,7 +405,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
         // overrideLocation. Calling it again causes a race condition that can clear markers.
     }, [userLocation]);
 
-    const getUserLocation = async (): Promise<{ lat: number; lng: number } | null> => {
+    const getUserLocation = useCallback(async (): Promise<{ lat: number; lng: number } | null> => {
         try {
             const { status } = await Location.requestForegroundPermissionsAsync();
             if (status !== 'granted') return null;
@@ -413,7 +426,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
             console.warn('Failed to get user location', e);
             return null;
         }
-    };
+    }, []);
 
     const calculateDistance = (lat1: number, lng1: number, lat2: number, lng2: number): string => {
         const R = 6371e3; // Earth's radius in meters
@@ -638,9 +651,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
             latitude,
             longitude,
         };
-        setRegion(nextRegion);
-        setIsMoving(false);
-        mapRef.current?.animateToRegion(
+        animateToRegionProgrammatic(
             {
                 latitude,
                 longitude,
@@ -649,6 +660,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
             },
             300,
         );
+        setIsMoving(false);
 
         const addr = await reverseGeocodeCenter(latitude, longitude);
         Alert.alert(
@@ -711,8 +723,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
                 latitudeDelta: 0.015,
                 longitudeDelta: 0.0121,
             };
-            setRegion(nextRegion);
-            mapRef.current?.animateToRegion(nextRegion, 450);
+            animateToRegionProgrammatic(nextRegion, 450);
             setCenterAddress(details.formattedAddress || item.description);
         } catch {
             /* ignore */
@@ -720,7 +731,11 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
     };
 
     const onRegionChangeComplete = async (newRegion: Region) => {
-        setRegion(newRegion);
+        if (skipRegionSyncRef.current) {
+            skipRegionSyncRef.current = false;
+        } else {
+            setRegion(newRegion);
+        }
         if (mode === 'picker') {
             setIsMoving(false);
             await reverseGeocodeCenter(newRegion.latitude, newRegion.longitude);
@@ -751,7 +766,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
                                     style={styles.headerActionButton}
                                     onPress={async () => {
                                         if (userLocation) {
-                                            mapRef.current?.animateToRegion({
+                                            animateToRegionProgrammatic({
                                                 latitude: userLocation.lat,
                                                 longitude: userLocation.lng,
                                                 latitudeDelta: 0.015,
@@ -1806,10 +1821,11 @@ function MapLocationScreenRouter() {
     const route: any = useRoute();
     const routeMode = route.params?.mode;
     const isPicker = routeMode === 'new' || routeMode === 'picker';
+    const screenKey = String(routeMode ?? 'view');
     if (!isPicker) {
-        return <ViewOnMapScreen />;
+        return <ViewOnMapScreen key={screenKey} />;
     }
-    return <MapLocationPickerScreen />;
+    return <MapLocationPickerScreen key={screenKey} />;
 }
 
 export default MapLocationScreenRouter;

@@ -1,12 +1,16 @@
 import axios, { type AxiosInstance, type AxiosError, type AxiosResponse } from "axios";
 import { session } from "./sessionManager";
-import { apiBaseUrl } from "./config";
+import { getApiBaseUrl } from "./config";
 
 import toast from "react-hot-toast";
 
+let isClearingSessionOn401 = false;
+let lastToastMessage: string | null = null;
+let lastToastAt = 0;
+
 // Simple toast/alert placeholder - replace with actual UI library later
 function showErrorToast(
-    errorCode: "403" | "500",
+    errorCode: "403" | "404" | "422" | "500",
     type: "subscription" | "generic",
     errorMsg?: string
 ) {
@@ -16,9 +20,17 @@ function showErrorToast(
             type === "subscription"
                 ? errorMsg || "Access denied. Check your subscription."
                 : errorMsg || "You don't have permission to access this resource.";
+    } else if (errorCode === "404") {
+        message = errorMsg || "We couldn't find what you're looking for.";
+    } else if (errorCode === "422") {
+        message = errorMsg || "We couldn't process that request. Check your details.";
     } else if (errorCode === "500") {
         message = errorMsg || "Server is currently unavailable. Try again later.";
     }
+    const now = Date.now();
+    if (message === lastToastMessage && now - lastToastAt < 3000) return;
+    lastToastMessage = message;
+    lastToastAt = now;
     console.error("[API ERROR]", { errorCode, type, message });
     toast.error(message);
 }
@@ -27,11 +39,12 @@ export function makeApi(
     withAuth: boolean = true,
     options: { baseUrl?: string; contentType?: string } = {}
 ): AxiosInstance {
-    const { baseUrl = apiBaseUrl, contentType = "application/json" } = options;
-    console.debug("[makeApi] Creating API instance", { withAuth, baseUrl });
+    const { baseUrl, contentType = "application/json" } = options;
+    const resolvedBaseUrl = baseUrl ?? getApiBaseUrl();
+    console.debug("[makeApi] Creating API instance", { withAuth, baseUrl: resolvedBaseUrl });
 
     const api = axios.create({
-        baseURL: baseUrl,
+        baseURL: resolvedBaseUrl,
         headers: { "Content-Type": contentType },
         // withCredentials: withAuth, // Careful with this for CORS if domains differ
         timeout: 30000, // 30 seconds timeout
@@ -46,15 +59,12 @@ export function makeApi(
                 const token = session.getToken();
 
                 if (!token) {
-                    // Should we throw or just let it fail? 
-                    // Often better to let it fail so backend decides 401, but we can fail early.
-                    console.warn('No token found in session, request might fail 401');
+                    return Promise.reject(new Error("No auth token — request aborted"));
                 }
 
                 if (!config.headers) config.headers = {};
-                if (token) {
-                    config.headers['Authorization'] = `Bearer ${token}`;
-                }
+                config.headers['Authorization'] = `Bearer ${token}`;
+                config.baseURL = config.baseURL ?? getApiBaseUrl();
                 return config;
             },
             (error: AxiosError) => Promise.reject(error)
@@ -79,12 +89,22 @@ export function makeApi(
                     // const isSessionEndpoint = error.config?.url?.includes("/session");
 
                     if (status === 401) {
+                        if (isClearingSessionOn401 || !session.active) {
+                            return Promise.reject(error);
+                        }
+                        isClearingSessionOn401 = true;
                         console.warn("[API Response] Session expired (401). clearing session.");
-                        await session.clearSession();
-                        // Optionally redirect here or rely on the UI to react to session.active change
-                        window.location.href = '/login'; // Simple redirect for now
+                        try {
+                            await session.clearSession();
+                        } finally {
+                            isClearingSessionOn401 = false;
+                        }
                     } else if (status === 403) {
-                        showErrorToast("403", "subscription", errorMessage);
+                        showErrorToast("403", "generic", errorMessage);
+                    } else if (status === 404) {
+                        showErrorToast("404", "generic", errorMessage);
+                    } else if (status === 422) {
+                        showErrorToast("422", "generic", errorMessage);
                     } else if (status >= 500) {
                         showErrorToast("500", "generic", errorMessage);
                     }
@@ -112,5 +132,5 @@ export function makeApi(
 export const apiWithAuth = makeApi(true);
 export const apiWithoutAuth = makeApi(false);
 
-// Export session and apiBaseUrl for use in other modules
-export { session, apiBaseUrl };
+// Export session for use in other modules
+export { session, getApiBaseUrl };

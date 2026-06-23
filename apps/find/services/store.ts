@@ -26,7 +26,8 @@ export class Store {
                 const res = await apiWithAuth.get(`${this.mountPath}/${entityId}?lat=${lat}&lng=${lng}`);
                 return res?.data ?? res;
             } catch (err) {
-                console.warn("StoreService.get with location failed, falling back to cache", err);
+                console.warn("StoreService.get with location failed", err);
+                throw err;
             }
         }
         return await this.mget(entityId);
@@ -84,7 +85,7 @@ export class Store {
             return [];
         } catch (err) {
             console.error("StoreService.getNearestStores error:", err);
-            return [];
+            throw err;
         }
     }
 

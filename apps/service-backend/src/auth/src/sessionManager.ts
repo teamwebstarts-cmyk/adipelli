@@ -78,6 +78,53 @@ class InMemorySessionStore implements ISessionStore {
 // Singleton session store
 const sessionStore = new InMemorySessionStore();
 
+// ponytail: hourly sweep; Mongo jwtId records are the durable source after restart
+const expiredSweep = setInterval(() => sessionStore.removeExpired(), 60 * 60 * 1000);
+if (typeof expiredSweep.unref === "function") expiredSweep.unref();
+
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+async function hydrateSessionFromMongo(sessionId: string): Promise<Session | null> {
+  try {
+    const { databaseManager } = await import("../../database/src/index");
+    const models = databaseManager.getModels();
+    const SessionModel = models.session;
+    if (!SessionModel) return null;
+
+    const mongoSession = await SessionModel.findOne({ jwtId: sessionId }).lean();
+    if (!mongoSession?.userId) return null;
+
+    const user = await models.user.findById(mongoSession.userId);
+    if (!user) return null;
+
+    const plainUser = user && typeof user.toObject === "function" ? user.toObject() : user;
+    const expireAt = new Date(
+      mongoSession.lastSeenAt
+        ? new Date(mongoSession.lastSeenAt).getTime() + SESSION_TTL_MS
+        : Date.now() + SESSION_TTL_MS,
+    );
+    if (expireAt <= new Date()) return null;
+
+    const restored: Session = {
+      sessionId,
+      userId: String(mongoSession.userId),
+      accessProfile: { role: plainUser.role },
+      device: {
+        ip: "",
+        userAgent: "",
+        deviceId: mongoSession.deviceId,
+      },
+      expireAt,
+      createdAt: mongoSession.lastSeenAt ? new Date(mongoSession.lastSeenAt) : new Date(),
+      user: plainUser,
+    };
+    sessionStore.add(restored);
+    return restored;
+  } catch {
+    return null;
+  }
+}
+
 // Internal helpers
 function extractDeviceInfo(req: Request): ClientDevice {
   const getHeader = (name: string): string | undefined => {
@@ -148,12 +195,14 @@ export async function removeSession(sessionId: string): Promise<boolean> {
  */
 export async function getSession(sessionId: string): Promise<Session | null> {
   const session = sessionStore.get(sessionId);
-  if (!session) return null;
-  if (session.expireAt <= new Date()) {
-    sessionStore.remove(sessionId);
-    return null;
+  if (session) {
+    if (session.expireAt <= new Date()) {
+      sessionStore.remove(sessionId);
+      return null;
+    }
+    return session;
   }
-  return session;
+  return hydrateSessionFromMongo(sessionId);
 }
 
 /** Re-hydrate an in-memory session after a process restart. */

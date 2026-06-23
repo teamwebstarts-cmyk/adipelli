@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Image,
   Linking,
   Modal,
@@ -362,7 +363,8 @@ export default function CustomerHomeScreen() {
   );
 
   React.useEffect(() => {
-    const interval = setInterval(() => {
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const tick = () => {
       setActiveBannerIndex((prevIndex) => {
         const nextIndex = (prevIndex + 1) % banners.length;
         bannerScrollRef.current?.scrollTo({
@@ -371,8 +373,27 @@ export default function CustomerHomeScreen() {
         });
         return nextIndex;
       });
-    }, 4500);
-    return () => clearInterval(interval);
+    };
+    const start = () => {
+      if (interval || banners.length === 0) return;
+      interval = setInterval(tick, 4500);
+    };
+    const stop = () => {
+      if (interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+    const onAppState = (state: string) => {
+      if (state === 'active') start();
+      else stop();
+    };
+    if (AppState.currentState === 'active') start();
+    const sub = AppState.addEventListener('change', onAppState);
+    return () => {
+      stop();
+      sub.remove();
+    };
   }, [banners.length, contentWidth]);
 
   // Preload banner images as soon as the banners array is known so the first
@@ -579,12 +600,9 @@ export default function CustomerHomeScreen() {
             <View style={styles.whiteCurve}>
               <HomeBannerDots
                 sx={sx}
-                // Show only 3 dots regardless of how many banners exist.
-                // Map the real active index onto the 3 visible positions
-                // so the highlight cycles through the 3 dots as the
-                // user swipes through however many banners are loaded.
-                activeIndex={activeBannerIndex % 3}
-                count={3}
+                // Cap at 3 dots; modulo uses actual dot count so 1–2 banners don't show ghost dots.
+                activeIndex={activeBannerIndex % Math.min(3, banners.length)}
+                count={Math.min(3, banners.length)}
               />
             </View>
           ) : null}

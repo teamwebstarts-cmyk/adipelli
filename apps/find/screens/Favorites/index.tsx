@@ -26,6 +26,7 @@ import { favoriteService, locationService, session } from '../../services';
 import { filterStationsForUser } from '../../services/ageRestriction';
 import { resolveImageUrl } from '../../services/utils';
 import { getStorePlaceholder, getProductPlaceholder } from '../../utils/fallbackImages';
+import { shouldFetchForCoords } from '@/utils/refreshRace';
 import { isGasStationStation } from '../Dashboard/dashboardHelpers';
 import { FyngoShimmerBone } from '@/components/skeleton';
 
@@ -302,7 +303,6 @@ export default function FavoritesScreen() {
       setFavoriteStores([]);
     } finally {
       setLoadingStores(false);
-      setRefreshing(false);
     }
   };
 
@@ -322,37 +322,43 @@ export default function FavoritesScreen() {
       setFavoriteProducts([]);
     } finally {
       setLoadingProducts(false);
-      setRefreshing(false);
     }
   };
+
+  const refreshAllFavorites = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([loadFavoriteStores(true), loadFavoriteProducts(true)]);
+    } finally {
+      setRefreshing(false);
+    }
+  }, [location?.lat, location?.lng]);
 
   // Trigger reload when lat/lng change
   const lastCoordsRef = useRef<string | null>(null);
   useEffect(() => {
     if (!location?.lat || !location?.lng) return;
-    const key = `${location.lat.toFixed(6)}_${location.lng.toFixed(6)}`;
-    if (lastCoordsRef.current === key) return;
-    lastCoordsRef.current = key;
+    if (!shouldFetchForCoords(lastCoordsRef.current, location.lat, location.lng)) return;
+    lastCoordsRef.current = `${location.lat.toFixed(6)}_${location.lng.toFixed(6)}`;
     loadFavoriteStores();
   }, [location?.lat, location?.lng]);
 
-  // Load products and stores on mount and refresh on screen focus
+  // Load products on mount and refresh on screen focus; stores load via coords effect below.
   useEffect(() => {
     loadFavoriteProducts();
-    loadFavoriteStores();
     const unsubscribe = navigation.addListener('focus', () => {
-      loadFavoriteProducts(true);
-      loadFavoriteStores(true);
+      void refreshAllFavorites();
     });
     return unsubscribe;
-  }, [navigation, location?.lat, location?.lng]);
+  }, [navigation, refreshAllFavorites]);
 
   const onRefresh = useCallback(() => {
-    setRefreshing(true);
     if (activeTab === 'stores') {
-      loadFavoriteStores(true);
+      setRefreshing(true);
+      void loadFavoriteStores(true).finally(() => setRefreshing(false));
     } else {
-      loadFavoriteProducts(true);
+      setRefreshing(true);
+      void loadFavoriteProducts(true).finally(() => setRefreshing(false));
     }
   }, [activeTab, location?.lat, location?.lng]);
 
@@ -363,6 +369,8 @@ export default function FavoritesScreen() {
   }, [navigation]);
 
   const removeStoreFavorite = async (stationId: string) => {
+    const hadItem = favoriteStores.some((item) => item.station?._id === stationId);
+    if (!hadItem) return;
     try {
       // Optimistic update
       setFavoriteStores((prev) => prev.filter((item) => item.station?._id !== stationId));

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   Alert,
   ScrollView,
@@ -61,6 +61,15 @@ export default function WalletScreen() {
   const [isEditingPayPal, setIsEditingPayPal] = useState(false);
   const [paypalLoading, setPaypalLoading] = useState(false);
 
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const fetchData = useCallback(async () => {
     try {
       const [info, txRes] = await Promise.all([
@@ -75,6 +84,7 @@ export default function WalletScreen() {
           { staleTime: queryTTL.nearRealtime },
         ),
       ]);
+      if (!mountedRef.current) return;
       setWalletInfo(info as WalletInfoResponse);
       setTransactions(((txRes as { transactions?: BackendTransaction[] })?.transactions) ?? []);
     } catch (err: any) {
@@ -82,6 +92,7 @@ export default function WalletScreen() {
         console.error('[Wallet] Failed to fetch data:', err);
       }
     } finally {
+      if (!mountedRef.current) return;
       setLoading(false);
       setRefreshing(false);
       setHasLoaded(true);
@@ -142,9 +153,11 @@ export default function WalletScreen() {
         setPaypalEmailInput('');
         setIsEditingPayPal(false);
         await fetchData();
+        if (!mountedRef.current) return;
         Alert.alert('Saved', 'PayPal email successfully linked.');
       }
     } catch (err: any) {
+      if (!mountedRef.current) return;
       Alert.alert('Error', err?.message || 'Could not link PayPal email.');
     } finally {
       setPaypalLoading(false);

@@ -11,6 +11,7 @@ class CouponService {
 
     // Customer endpoints (Find app)
     async getAvailable(): Promise<ICoupon[]> {
+        // ponytail: errors propagate to apiConfig global handler (SVC-L4)
         return apiWithAuth.get(`${this.mountPath}/available`);
     }
 

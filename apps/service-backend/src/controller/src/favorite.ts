@@ -69,7 +69,7 @@ const check = async (req: Request) => {
   const { stationId } = req.params;
   const user = (req as any).user;
   // If route is protected, user should be present. If not, just return false.
-  if (!user || !user._id) return { isFavorite: false };
+  if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
 
   const Favorite = (req as any).models.favorite;
   const existing = await Favorite.exists({ user: user._id, station: stationId });
@@ -206,7 +206,7 @@ const toggleProduct = async (req: Request) => {
 const checkProduct = async (req: Request) => {
   const productId = typeof req.params.productId === "string" ? req.params.productId.trim() : "";
   const user = (req as any).user;
-  if (!user || !user._id) return { isFavorite: false };
+  if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
 
   const ProductFavorite = (req as any).models.productFavorite;
   const Product = (req as any).models.product;

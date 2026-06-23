@@ -149,3 +149,63 @@ export async function createPayPalPayout(
 
   return { payoutBatchId, batchStatus };
 }
+
+type PayPalWebhookHeaders = {
+  authAlgo?: string;
+  certUrl?: string;
+  transmissionId?: string;
+  transmissionSig?: string;
+  transmissionTime?: string;
+};
+
+/**
+ * Verify PayPal webhook signature via REST API. Fail closed when credentials
+ * or PAYPAL_WEBHOOK_ID are missing, or when PayPal rejects the signature.
+ */
+export async function verifyPayPalWebhookSignature(
+  headers: PayPalWebhookHeaders,
+  webhookEvent: Record<string, unknown>
+): Promise<boolean> {
+  const webhookId = process.env.PAYPAL_WEBHOOK_ID;
+  if (!isPayPalConfigured() || !webhookId) {
+    return false;
+  }
+  const { authAlgo, certUrl, transmissionId, transmissionSig, transmissionTime } = headers;
+  if (!authAlgo || !certUrl || !transmissionId || !transmissionSig || !transmissionTime) {
+    return false;
+  }
+
+  const token = await getPayPalAccessToken();
+  const res = await fetch(`${getBaseUrl()}/v1/notifications/verify-webhook-signature`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      auth_algo: authAlgo,
+      cert_url: certUrl,
+      transmission_id: transmissionId,
+      transmission_sig: transmissionSig,
+      transmission_time: transmissionTime,
+      webhook_id: webhookId,
+      webhook_event: webhookEvent,
+    }),
+  });
+
+  const text = await res.text();
+  if (!res.ok) {
+    logger.warn("[paypal] Webhook signature verification HTTP error", {
+      status: res.status,
+      body: text.slice(0, 300),
+    });
+    return false;
+  }
+
+  try {
+    const data = JSON.parse(text) as { verification_status?: string };
+    return data.verification_status === "SUCCESS";
+  } catch {
+    return false;
+  }
+}

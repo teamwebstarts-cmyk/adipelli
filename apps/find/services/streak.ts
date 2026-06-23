@@ -1,20 +1,16 @@
-import { IStore } from "@adipeli/shared-types/src/store";
+import type { IStore } from "@adipeli/shared-types/src/store";
 import { apiWithAuth } from "./utils";
-import {
-  getMockHistory,
-  getMockScanResponse,
-  getMockStatus,
-  isMockStreakStore,
-} from "./streakServiceMock";
 
-/** Toggle to short-circuit streak API calls with bundled mock data. */
+/**
+ * Toggle to short-circuit streak API calls with bundled mock data.
+ * Strict equality — default OFF; only flips ON when the env var is exactly "1".
+ * `streakServiceMock.ts` is loaded via dynamic `import()` so the module
+ * (with mock store names + reward codes) is not statically bundled into the
+ * production binary. (Fixes FIND-C17.)
+ */
 const USE_MOCK_STREAK =
   typeof process !== "undefined" &&
-  !!(
-    process.env.EXPO_PUBLIC_USE_MOCK_STREAK &&
-    process.env.EXPO_PUBLIC_USE_MOCK_STREAK !== "0" &&
-    process.env.EXPO_PUBLIC_USE_MOCK_STREAK !== "false"
-  );
+  process.env.EXPO_PUBLIC_USE_MOCK_STREAK === "1";
 
 export interface StreakStatusResponse {
   store: Pick<IStore, "_id" | "name" | "photos" | "location" | "isStreakPartner">;
@@ -79,8 +75,9 @@ export class StreakService {
   constructor(private readonly mountPath: string) { }
 
   async getStatus(storeId: string, timezone?: string): Promise<StreakStatusResponse> {
-    if (USE_MOCK_STREAK && isMockStreakStore(storeId)) {
-      return getMockStatus(storeId);
+    if (USE_MOCK_STREAK) {
+      const { isMockStreakStore, getMockStatus } = await import("./streakServiceMock");
+      if (isMockStreakStore(storeId)) return getMockStatus(storeId);
     }
     const params = new URLSearchParams();
     if (timezone) params.append("timezone", timezone);
@@ -92,8 +89,9 @@ export class StreakService {
   }
 
   async getHistory(storeId: string): Promise<{ history: StreakHistoryItem[] }> {
-    if (USE_MOCK_STREAK && isMockStreakStore(storeId)) {
-      return getMockHistory(storeId);
+    if (USE_MOCK_STREAK) {
+      const { isMockStreakStore, getMockHistory } = await import("./streakServiceMock");
+      if (isMockStreakStore(storeId)) return getMockHistory(storeId);
     }
     const res = await apiWithAuth.get(
       `${this.mountPath}/history/${encodeURIComponent(storeId)}`
@@ -125,8 +123,9 @@ export class StreakService {
     file: ScanReceiptFile,
     timezone?: string
   ): Promise<ScanReceiptResponse> {
-    if (USE_MOCK_STREAK && isMockStreakStore(storeId)) {
-      return getMockScanResponse(storeId, file);
+    if (USE_MOCK_STREAK) {
+      const { isMockStreakStore, getMockScanResponse } = await import("./streakServiceMock");
+      if (isMockStreakStore(storeId)) return getMockScanResponse(storeId, file);
     }
     const formData = new FormData();
     formData.append("storeId", storeId);

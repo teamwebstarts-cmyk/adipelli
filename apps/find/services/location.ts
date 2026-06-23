@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import { apiWithoutAuth } from "./utils";
+import { apiWithoutAuth, apiWithAuth } from "./utils";
+import { session } from "./sessionManager";
 import { memoizeFind, memoizeGet } from "./cache";
 
 const CURRENT_LOCATION_KEY = "fyngo_current_location";
@@ -62,6 +63,10 @@ export class LocationService {
   constructor(private readonly mountPath: string = "/location") {
     this.mfind = memoizeFind<LocationSuggestion[]>(`${this.mountPath}/autocomplete`, { useAuth: true });
     this.mget = memoizeGet<PlaceDetails>(`${this.mountPath}/place-details`, { useAuth: true });
+    session.onInvalidation(() => {
+      this.recentLocations = [];
+      void AsyncStorage.removeItem(RECENT_LOCATIONS_CACHE_KEY);
+    });
   }
 
   subscribe(listener: (addr: Address | null) => void) {
@@ -133,13 +138,11 @@ export class LocationService {
     }
 
     try {
-      const { session } = require("./sessionManager"); // Lazy import to avoid cycle if any
       const user = await session.getUser();
       if (!user?._id) {
         return this.loadRecentLocationsCache();
       }
 
-      const { apiWithAuth } = require("./utils");
       const resp = await apiWithAuth.get(`/users/${user._id}/recent-locations`);
 
       const rows = (Array.isArray(resp) ? resp : resp.data || []).map((row: Address) => ({
@@ -172,11 +175,9 @@ export class LocationService {
 
   async removeRecentLocation(id: string): Promise<void> {
     try {
-      const { session } = require("./sessionManager");
       const user = await session.getUser();
       if (!user?._id) return;
 
-      const { apiWithAuth } = require("./utils");
       await apiWithAuth.delete(`/users/${user._id}/recent-locations/${id}`);
 
       this.recentLocations = this.recentLocations.filter(a => a.id !== id);
@@ -188,7 +189,6 @@ export class LocationService {
 
   async addRecentLocation(addr: Omit<Address, "id">): Promise<Address | null> {
     try {
-      const { session } = require("./sessionManager");
       const user = await session.getUser();
 
       // If no user logic could fallback to local, but requirement says "store in db with user"
@@ -200,9 +200,6 @@ export class LocationService {
         return newAddr;
       }
 
-      const { apiWithAuth } = require("./utils");
-
-      // Address object to send
       const locationData = {
         ...addr,
         id: Math.random().toString(36).substr(2, 9) // ID generated here or backend
@@ -233,53 +230,31 @@ export class LocationService {
   }
 
   async searchOnce(query: string): Promise<LocationSuggestion[]> {
-    try {
-      const { apiWithAuth } = require("./utils");
-      const resp = await apiWithAuth.get(`${this.mountPath}/autocomplete`, {
-        params: { query },
-      });
+    const resp = await apiWithAuth.get(`${this.mountPath}/autocomplete`, {
+      params: { query },
+    });
 
-      console.log("DEBUG raw resp =", resp);
-
-      // case 1: axios-like
-      if (Array.isArray(resp?.data)) {
-        return resp.data;
-      }
-
-      // case 2: custom wrapper returning `{ data: [...] }`
-      if (Array.isArray(resp)) {
-        return resp;
-      }
-
-      // case 3: custom wrapper returning `{ success: true, data: [...] }`
-      if (Array.isArray(resp?.data?.data)) {
-        return resp.data.data;
-      }
-
-      console.warn("Unexpected autocomplete response format:", resp);
-      return [];
-
-    } catch (err) {
-      console.error("LocationService.searchOnce error:", err);
-      return [];
+    if (Array.isArray(resp?.data)) {
+      return resp.data;
     }
+    if (Array.isArray(resp)) {
+      return resp;
+    }
+    if (Array.isArray(resp?.data?.data)) {
+      return resp.data.data;
+    }
+
+    console.warn("Unexpected autocomplete response format:", resp);
+    return [];
   }
 
   async fetchPlaceDetailsOnce(placeId: string): Promise<PlaceDetails | undefined> {
-    try {
-      const { apiWithAuth } = require("./utils");
-      const resp = await apiWithAuth.get(`${this.mountPath}/place-details`, { params: { placeId } });
-      return resp as unknown as PlaceDetails;
-    } catch (err) {
-      console.error("LocationService.fetchPlaceDetailsOnce error:", err);
-      return undefined;
-    }
+    const resp = await apiWithAuth.get(`${this.mountPath}/place-details`, { params: { placeId } });
+    return resp as unknown as PlaceDetails;
   }
 
   async getDirections(origin: string, destination: string, mode: 'driving' | 'walking' | 'bicycling' | 'transit' = 'driving'): Promise<{ points: string, distance: string, duration: string, distanceValue?: number, durationValue?: number, steps?: Array<{ distanceMeters: number; durationSeconds: number; polyline: Array<{ latitude: number; longitude: number }>; startLatLng: { latitude: number; longitude: number }; endLatLng: { latitude: number; longitude: number }; instruction: string; maneuver: string | null; roadName: string | null }> } | null> {
     try {
-      const { apiWithAuth } = require("./utils");
-      console.log(`[LocationService] Fetching directions for ${mode} from ${origin} to ${destination}`);
       const resp = await apiWithAuth.get(`${this.mountPath}/directions`, {
         params: { origin, destination, mode }
       });

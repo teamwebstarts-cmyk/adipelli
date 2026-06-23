@@ -2,6 +2,7 @@ import mongoose, { Connection } from "mongoose";
 import { Models } from "../../models/src";
 import { Exception } from "../../utils/src/exception";
 import { config } from "../../utils/src/config";
+import logger from "../../utils/src/logger";
 
 mongoose.set("runValidators", true);
 mongoose.set("strictQuery", false);
@@ -80,7 +81,8 @@ function resolveMongoEnvKey(): string {
     case "loadtest":
       return "MONGO_LOADTEST_URI";
     default:
-      throw new Exception(`Invalid NODE_ENV: ${process.env.NODE_ENV}`);
+      logger.warn(`Unknown NODE_ENV "${process.env.NODE_ENV}", falling back to MONGO_DEV_URI`);
+      return "MONGO_DEV_URI";
   }
 }
 

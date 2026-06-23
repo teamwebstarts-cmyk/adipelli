@@ -39,7 +39,7 @@ export class CoffeeStreakEnrollmentsService {
     options: { route?: string } = {}
   ): Promise<ICoffeeStreakEnrollment[]> {
     const primary = options.route ?? `${this.mountPath}/enrollments`;
-    const fallback = `${this.mountPath}/coffee-streak/enrollments`;
+    const fallback = "streak/enrollments";
 
     try {
       const res = await apiWithAuth.get(primary);

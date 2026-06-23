@@ -82,7 +82,7 @@ export default function ScanMainScreen() {
   // variant which offers Open Settings + manual entry. Otherwise show the
   // normal "ask" sheet.
   useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => {
+    const unsubscribeFocus = navigation.addListener('focus', () => {
       setUpcInput('');
       scanHandledRef.current = false;
       setCameraFacing('back');
@@ -94,29 +94,21 @@ export default function ScanMainScreen() {
         setPhase('scanning');
         return;
       }
-      // First time: don't auto-prompt. Show the sheet so the user can choose.
-      // iOS won't show the OS dialog until the user taps "Grant permission",
-      // so we keep this explicit.
       setHasConfirmedPermission(false);
       setPhase('permission');
     });
-    return unsubscribe;
-    // We intentionally only react to focus, not to `cameraPermission` changes
-    // — the live UI updates via the `permissionState` derived value above.
+    const unsubscribeBlur = navigation.addListener('blur', () => {
+      scanHandledRef.current = false;
+    });
+    return () => {
+      unsubscribeFocus();
+      unsubscribeBlur();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigation, resetLookupGuard]);
 
-  // The OS permission dialog may resolve while this screen is in the
-  // background (e.g. user went to Settings and flipped the toggle on, then
-  // returned). React Navigation's `focus` event won't always fire on the
-  // very first frame after return, so we also poll on a permissive interval
-  // while the sheet is up. This is a safety net, not the primary trigger.
-  useEffect(() => {
-    if (phase !== 'permission') return;
-    if (permissionState !== 'granted') return;
-    setHasConfirmedPermission(true);
-    setPhase('scanning');
-  }, [permissionState, phase]);
+  // Permission transitions while the sheet is up are handled by the focus
+  // listener above — a second effect here caused duplicate phase updates.
 
   const handleBack = useCallback(() => {
     if (phase === 'manual') {

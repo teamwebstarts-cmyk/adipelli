@@ -10,6 +10,7 @@
     "seed:users": "ts-node scripts/seed-user-profiles.ts",
     "import:products": "ts-node scripts/import-products.ts",
     "test:openrouter-receipt-models": "ts-node scripts/test-openrouter-receipt-models.ts",
+    "test:mistral": "ts-node scripts/test-mistral.ts",
     "load-test": "ts-node scripts/load-test/run-load-test.ts",
     "load-test:seed": "LOAD_TEST_SEED_ONLY=true ts-node scripts/load-test/run-load-test.ts",
     "test": "echo \"Error: no test specified\" && exit 1",

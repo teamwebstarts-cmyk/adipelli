@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { AxiosError } from 'axios';
 
@@ -74,6 +74,14 @@ export function useScanUpcLookup() {
   const navigation = useNavigation<any>();
   const [lookingUp, setLookingUp] = useState(false);
   const inFlightRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const resolveUpcLookup = useCallback(
     async (rawUpc: string) => {
@@ -81,7 +89,9 @@ export function useScanUpcLookup() {
       if (!upc || inFlightRef.current) return;
 
       if (!isLikelyValidUpc(upc)) {
-        navigation.navigate('scan-error', { upc, reason: 'invalid' });
+        if (mountedRef.current) {
+          navigation.navigate('scan-error', { upc, reason: 'invalid' });
+        }
         return;
       }
 
@@ -90,6 +100,7 @@ export function useScanUpcLookup() {
 
       try {
         const result = await searchService.getByUpc(upc);
+        if (!mountedRef.current) return;
         const product = result?.product;
 
         if (product) {
@@ -101,7 +112,7 @@ export function useScanUpcLookup() {
                 type: 'product',
                 targetId: productId,
               })
-              .catch(() => {});
+              .catch(() => { });
           }
 
           navigation.navigate('scan-success', {
@@ -112,13 +123,15 @@ export function useScanUpcLookup() {
           return;
         }
 
-        // Empty product + availability: treat as a clean not-found.
         navigation.navigate('scan-error', { upc, reason: 'not_found' });
       } catch (err) {
+        if (!mountedRef.current) return;
         const reason: ScanErrorReason = looksLikeNotFound(err) ? 'not_found' : 'network';
         navigation.navigate('scan-error', { upc, reason });
       } finally {
-        setLookingUp(false);
+        if (mountedRef.current) {
+          setLookingUp(false);
+        }
         inFlightRef.current = false;
       }
     },

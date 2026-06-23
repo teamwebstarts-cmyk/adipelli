@@ -29,7 +29,7 @@ export const Header: React.FC<HeaderProps> = ({
   const handleBackPress = () => {
     if (onBackPress) {
       onBackPress();
-    } else {
+    } else if (navigation.canGoBack()) {
       navigation.goBack();
     }
   };

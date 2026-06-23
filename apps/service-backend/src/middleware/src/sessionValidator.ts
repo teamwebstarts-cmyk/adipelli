@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from 'express';
 import logger from '../../utils/src/logger';
+import { getSession } from '../../auth/src/sessionManager';
 
-/**
- * Simple function to check if a session is valid
- * Currently a placeholder that always returns true
- */
-export function isSessionValid(sessionId: string): boolean {
-  return true;
+/** Returns false when the session id is missing, expired, or revoked from the store. */
+export async function isSessionValid(sessionId: string): Promise<boolean> {
+  if (!sessionId) return false;
+  const session = await getSession(sessionId);
+  return session !== null;
 }
 
 /**
@@ -28,22 +28,19 @@ export function sessionValidator(req: Request, res: Response, next: NextFunction
     return next();
   }
   
-  // Check if the session is still valid (non-async method for backward compatibility)
-  const isValid = isSessionValid(sessionId);
-  
-  if (!isValid) {
-    // Return 409 error code for invalidated sessions
-    logger.warn(`Session validation: Invalid session detected for user ${userId}`);
-    
-    return res.status(409).json({
-      error: true,
-      code: 'SESSION_CONFLICT',
-      message: 'Your session is no longer valid. Please log in again.'
-    });
-  }
-
-  // Session is valid, continue
-  next();
+  isSessionValid(sessionId)
+    .then((isValid) => {
+      if (!isValid) {
+        logger.warn(`Session validation: Invalid session detected for user ${userId}`);
+        return res.status(409).json({
+          error: true,
+          code: 'SESSION_CONFLICT',
+          message: 'Your session is no longer valid. Please log in again.',
+        });
+      }
+      next();
+    })
+    .catch(next);
 }
 
 export default sessionValidator; 

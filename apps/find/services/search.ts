@@ -196,10 +196,11 @@ export class Search {
     }
 
     // Default Fallback (Indore/Dewas Area) for Development if location fails entirely
-    // Remove this in Production if you want it to fail strictly
     if (!lat || !lng) {
-      lat = 22.7196;
-      lng = 75.8577;
+      if (__DEV__) {
+        lat = 22.7196;
+        lng = 75.8577;
+      }
     }
 
     const query = new URLSearchParams();
@@ -259,8 +260,10 @@ export class Search {
     }
 
     if (!lat || !lng) {
-      lat = 22.7196;
-      lng = 75.8577;
+      if (__DEV__) {
+        lat = 22.7196;
+        lng = 75.8577;
+      }
     }
 
     const query = new URLSearchParams();

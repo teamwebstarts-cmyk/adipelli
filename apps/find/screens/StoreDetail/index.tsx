@@ -118,6 +118,10 @@ export default function StoreDetailScreen() {
 
   const [heroImageError, setHeroImageError] = useState(false);
 
+  useEffect(() => {
+    setHeroImageError(false);
+  }, [store?.id, store?.heroImage]);
+
   const heroSource = useMemo((): ImageSourcePropType => {
     if (!store) return SHOP_DETAIL_IMAGES.hero;
     if (heroImageError) return getStorePlaceholder(store.id ?? store.name);
@@ -173,7 +177,10 @@ export default function StoreDetailScreen() {
   const openOpeningHours = useCallback(() => setOpeningHoursVisible(true), []);
   const closeOpeningHours = useCallback(() => setOpeningHoursVisible(false), []);
   const openRouteOverview = useCallback(() => setRouteOverviewVisible(true), []);
-  const closeRouteOverview = useCallback(() => setRouteOverviewVisible(false), []);
+  const closeRouteOverview = useCallback(() => {
+    setRouteOverviewVisible(false);
+    setRouteQuotesLoading(false);
+  }, []);
 
   useEffect(() => {
     if (!routeOverviewVisible || !coordinates) return;
@@ -264,7 +271,7 @@ export default function StoreDetailScreen() {
     return () => {
       mounted = false;
     };
-  }, [coordinates, routeOverviewVisible, store?.distance, store?.driveTime]);
+  }, [coordinates?.lat, coordinates?.lng, routeOverviewVisible, store?.distance, store?.driveTime]);
 
   const handleShare = useCallback(async () => {
     if (!store) return;
@@ -320,11 +327,7 @@ export default function StoreDetailScreen() {
 
       const googleMode: 'driving' | 'walking' =
         travelMode === 'walking' ? 'walking' : 'driving';
-      const chosenQuote =
-        routeQuote?.[googleMode] ??
-        (travelMode === 'walking'
-          ? routeQuote?.walking
-          : routeQuote?.driving);
+      const chosenQuote = routeQuote?.[googleMode] ?? null;
       const fallbackDuration =
         travelMode === 'walking' ? routeWalkingDuration : routeVehicleDuration;
       const fallbackDistance = routeDistanceValue ?? store?.distance;

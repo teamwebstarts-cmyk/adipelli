@@ -549,6 +549,7 @@ const addStoreManager = async (req: Request) => {
   const { name, email, password } = req.body;
   const Store = (req as any).models.store;
   const User = (req as any).models.user;
+  const user = (req as any).user;
 
   // Validate required fields
   if (!name || !email || !password) {
@@ -561,6 +562,13 @@ const addStoreManager = async (req: Request) => {
   const store = await Store.findById(id);
   if (!store) {
     throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  const ownerId = store.ownerId?.toString?.() ?? String(store.ownerId ?? "");
+  const isOwner = user?._id?.toString?.() === ownerId;
+  const isAdmin = user?.role === UserRole.ADMIN;
+  if (!isOwner && !isAdmin) {
+    throw new Exception("Only the store owner or an admin can add store managers", Exception.Type.AuthFailed);
   }
 
   // Check if user with email already exists
@@ -612,10 +620,18 @@ const addStoreManager = async (req: Request) => {
 const removeStoreManager = async (req: Request) => {
   const { id, managerId } = req.params;
   const Store = (req as any).models.store;
+  const user = (req as any).user;
 
   const store = await Store.findById(id);
   if (!store) {
     throw new Exception("Store not found", Exception.Type.NotFound);
+  }
+
+  const ownerId = store.ownerId?.toString?.() ?? String(store.ownerId ?? "");
+  const isOwner = user?._id?.toString?.() === ownerId;
+  const isAdmin = user?.role === UserRole.ADMIN;
+  if (!isOwner && !isAdmin) {
+    throw new Exception("Only the store owner or an admin can remove store managers", Exception.Type.AuthFailed);
   }
 
   if (store.storeManagers) {

@@ -158,7 +158,11 @@ export default function ReferralScreen() {
         },
         content: {
           flex: 1,
+        },
+        stickyHeaderContainer: {
+          backgroundColor: '#FFF5EE', // soft peach matching the top gradient
           paddingHorizontal: u(layout.contentPadX),
+          paddingBottom: u(12),
         },
         headerBlock: {
           paddingTop: insets.top + u(16),
@@ -215,6 +219,7 @@ export default function ReferralScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces
+        stickyHeaderIndices={[0]}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -224,43 +229,47 @@ export default function ReferralScreen() {
           />
         }
       >
-        {/* ── Header ──────────────────────────────────────────────────── */}
-        <View style={styles.headerBlock}>
-          <View style={styles.headerTopRow}>
-            <SettingsBackButton u={u} onPress={handleBack} />
-            {/* Coin badge: shows total earnings from API */}
-            <ReferralCoinBadge u={u} amount={coinAmount} />
+        <View style={styles.stickyHeaderContainer}>
+          {/* ── Header ──────────────────────────────────────────────────── */}
+          <View style={styles.headerBlock}>
+            <View style={styles.headerTopRow}>
+              <SettingsBackButton u={u} onPress={handleBack} />
+              {/* Coin badge: shows total earnings from API */}
+              <ReferralCoinBadge u={u} amount={coinAmount} />
+            </View>
+            <Text style={styles.title}>{REFERRAL_COPY.title}</Text>
+            <Text style={styles.subtitle}>{REFERRAL_COPY.subtitle}</Text>
           </View>
-          <Text style={styles.title}>{REFERRAL_COPY.title}</Text>
-          <Text style={styles.subtitle}>{REFERRAL_COPY.subtitle}</Text>
+
+          {/* ── Reward Banner ────────────────────────────────────────────── */}
+          <ReferralRewardsBanner
+            u={u}
+            rewardPerReferral={stats?.rewardPerReferral}
+          />
         </View>
 
-        {/* ── Reward Banner ────────────────────────────────────────────── */}
-        <ReferralRewardsBanner
-          u={u}
-          rewardPerReferral={stats?.rewardPerReferral}
-        />
+        <View style={{ paddingHorizontal: u(layout.contentPadX) }}>
+          {/* ── How it Works ─────────────────────────────────────────────── */}
+          <ReferralHowItWorks u={u} />
 
-        {/* ── How it Works ─────────────────────────────────────────────── */}
-        <ReferralHowItWorks u={u} />
+          {/* ── Referral Code Card (real code from API) ───────────────────── */}
+          <ReferralCodeCard
+            u={u}
+            code={referralCode}
+            onCopy={handleCopyCode}
+            onShare={handleShareInvite}
+          />
 
-        {/* ── Referral Code Card (real code from API) ───────────────────── */}
-        <ReferralCodeCard
-          u={u}
-          code={referralCode}
-          onCopy={handleCopyCode}
-          onShare={handleShareInvite}
-        />
+          {/* ── Recent Referrals (real list from API) ─────────────────────── */}
+          <ReferralRecentCard
+            u={u}
+            data={referrals}
+            onViewAll={handleViewAllReferrals}
+          />
 
-        {/* ── Recent Referrals (real list from API) ─────────────────────── */}
-        <ReferralRecentCard
-          u={u}
-          data={referrals}
-          onViewAll={handleViewAllReferrals}
-        />
-
-        {/* ── FAQ ───────────────────────────────────────────────────────── */}
-        <ReferralQuestionsCard u={u} />
+          {/* ── FAQ ───────────────────────────────────────────────────────── */}
+          <ReferralQuestionsCard u={u} />
+        </View>
       </ScrollView>
     </View>
   );

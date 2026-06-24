@@ -19,7 +19,7 @@
  *     `useDealsHubBanners`); if none, the rail is hidden (never a
  *     hardcoded default).
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ImageSourcePropType,
   RefreshControl,
@@ -46,6 +46,7 @@ import { promoProductService } from "../../services";
 import { dealCardToProductCardData } from "./dealCardAdapter";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
 import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
+import { scrollEventAt } from "./dealsHubScroll";
 import { filterOrphanDeals } from "../../utils/dealSanity";
 
 type ForYouTabProps = {
@@ -111,6 +112,21 @@ export function ForYouTab({
   const [refreshing, setRefreshing] = useState(false);
   const [allPromos, setAllPromos] = useState<IDealCard[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const scrollYRef = useRef(0);
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollYRef.current = event.nativeEvent.contentOffset.y;
+      onScroll?.(event);
+    },
+    [onScroll],
+  );
+
+  useEffect(() => {
+    if (isActive && onScroll) {
+      onScroll(scrollEventAt(scrollYRef.current));
+    }
+  }, [isActive, onScroll]);
 
   const load = useCallback(async () => {
     try {
@@ -208,7 +224,7 @@ export function ForYouTab({
 
   const scrollProps =
     isActive && onScroll
-      ? { onScroll, scrollEventThrottle: 16 as const, scrollEnabled: true as const }
+      ? { onScroll: handleScroll, scrollEventThrottle: 16 as const, scrollEnabled: true as const }
       : { scrollEnabled: false as const };
 
   const styles = useMemo(

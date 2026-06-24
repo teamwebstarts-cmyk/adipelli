@@ -40,10 +40,9 @@ import {
   dealCardToShopProductCardData,
   dealCardToStoreDealProductCardData,
 } from "./dealCardAdapter";
-import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
+import { DEALS_CAROUSEL_SPACING, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsBannerCarousel, DealsSectionHeader } from "./dealsFyngoUi";
 import { CoffeeStreakBannerCarousel } from "./CoffeeStreakBannerCarousel";
-import { scrollEventAt } from "./dealsHubScroll";
 import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
 import { hasDisplayableProductName } from "@adipeli/shared-types/src/productNameSanity";
@@ -73,6 +72,9 @@ type StoreDealsTabProps = {
   bannersLoading?: boolean;
   onAddToBasket: (item: IDealCard) => void;
   onOpenStore?: (storeId: string) => void;
+  scrollRef?: React.RefObject<ScrollView | null>;
+  /** Keeps list offset aligned with the shared sticky header when tabs switch. */
+  scrollAnchor?: number;
 };
 
 const DEALS_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
@@ -152,6 +154,8 @@ export function StoreDealsTab({
   bannersLoading,
   onAddToBasket: _onAddToBasket,
   onOpenStore,
+  scrollRef,
+  scrollAnchor = 0,
 }: StoreDealsTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
@@ -166,6 +170,12 @@ export function StoreDealsTab({
   const [visibleSectionCount, setVisibleSectionCount] = useState(LAZY_SECTIONS_INITIAL);
   const [gridVisibleCount, setGridVisibleCount] = useState(GRID_INITIAL);
   const scrollYRef = useRef(0);
+
+  useEffect(() => {
+    if (!isActive) return;
+    scrollRef?.current?.scrollTo({ y: scrollAnchor, animated: false });
+    scrollYRef.current = scrollAnchor;
+  }, [isActive, scrollAnchor, scrollRef]);
 
   const isAllFilter = selectedCategory === "All";
 
@@ -432,14 +442,14 @@ export function StoreDealsTab({
         content: { paddingBottom: bottomScrollPadding + u(16), paddingTop: u(4) },
         sectionBlock: {
           paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
-          marginBottom: u(6),
+          marginBottom: u(DEALS_LAYOUT.sectionBlockMarginBottom),
         },
         dealsSection: {
           marginBottom: u(DEALS_LAYOUT.sectionGap),
         },
         filterRowWrap: {
           paddingLeft: u(DEALS_LAYOUT.contentPadX),
-          marginBottom: u(12),
+          marginBottom: u(8),
         },
         filterPill: {
           paddingHorizontal: u(14),
@@ -507,17 +517,24 @@ export function StoreDealsTab({
 
   if (loading) {
     return (
-      <View style={styles.container}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        scrollEnabled={false}
+        showsVerticalScrollIndicator={false}
+      >
         <DelayedSkeleton isLoading delay={300}>
           <StoreDealsTabSkeleton />
         </DelayedSkeleton>
-      </View>
+      </ScrollView>
     );
   }
 
   if (searchQuery && products.length > 0 && visibleProducts.length === 0) {
     return (
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -536,6 +553,7 @@ export function StoreDealsTab({
   if (!hasAny) {
     return (
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -557,6 +575,7 @@ export function StoreDealsTab({
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
@@ -623,6 +642,7 @@ export function StoreDealsTab({
                   titleBold="Deals"
                   actionLabel="View All"
                   onActionPress={openTopDealsList}
+                  style={{ marginBottom: u(DEALS_LAYOUT.sectionHeaderMarginBottom) }}
                 />
               </View>
               <StoreDealProductCardCarousel
@@ -630,8 +650,8 @@ export function StoreDealsTab({
                 items={toStoreCards(topDealsShown)}
                 paddingLeft={DEALS_LAYOUT.contentPadX}
                 paddingRight={DEALS_LAYOUT.contentPadX}
-                paddingBottom={35}
-                marginBottom={DEALS_LAYOUT.sectionGap}
+                paddingBottom={DEALS_CAROUSEL_SPACING.paddingBottom}
+                marginBottom={DEALS_CAROUSEL_SPACING.marginBottom}
                 onItemPress={handleCarouselPress}
                 onToggleFavorite={handleToggleFavorite}
               />
@@ -671,8 +691,8 @@ export function StoreDealsTab({
                   items={toStoreCards(slice)}
                   paddingLeft={DEALS_LAYOUT.contentPadX}
                   paddingRight={DEALS_LAYOUT.contentPadX}
-                  paddingBottom={35}
-                  marginBottom={DEALS_LAYOUT.sectionGap}
+                  paddingBottom={DEALS_CAROUSEL_SPACING.paddingBottom}
+                  marginBottom={DEALS_CAROUSEL_SPACING.marginBottom}
                   onItemPress={handleCarouselPress}
                   onToggleFavorite={handleToggleFavorite}
                 />

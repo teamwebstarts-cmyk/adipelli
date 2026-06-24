@@ -45,8 +45,7 @@ import { promoProductService } from "../../services";
 
 import { dealCardToProductCardData } from "./dealCardAdapter";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
-import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
-import { scrollEventAt } from "./dealsHubScroll";
+import { DEALS_CAROUSEL_SPACING, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
 
 type ForYouTabProps = {
@@ -59,7 +58,9 @@ type ForYouTabProps = {
   banners?: readonly FlashSaleBanner[];
   bannersLoading?: boolean;
   onOpenStore: (storeId: string) => void;
-  scrollRef?: React.RefObject<ScrollView>;
+  scrollRef?: React.RefObject<ScrollView | null>;
+  /** Keeps list offset aligned with the shared sticky header when tabs switch. */
+  scrollAnchor?: number;
 };
 
 /** Score used to filter the promo feed by free-text query. */
@@ -103,6 +104,7 @@ export function ForYouTab({
   bannersLoading,
   onOpenStore,
   scrollRef,
+  scrollAnchor = 0,
 }: ForYouTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
@@ -115,13 +117,16 @@ export function ForYouTab({
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       scrollYRef.current = event.nativeEvent.contentOffset.y;
-      onScroll?.(event);
+      if (isActive) onScroll?.(event);
     },
-    [onScroll],
+    [isActive, onScroll],
   );
 
-
-
+  useEffect(() => {
+    if (!isActive || loading) return;
+    scrollRef?.current?.scrollTo({ y: scrollAnchor, animated: false });
+    scrollYRef.current = scrollAnchor;
+  }, [isActive, loading, scrollAnchor, scrollRef]);
   const load = useCallback(async () => {
     try {
       // Locked decision: this tab mirrors TopDealsList — same source, same
@@ -229,7 +234,7 @@ export function ForYouTab({
         content: { paddingBottom: bottomScrollPadding + u(16), paddingTop: u(4) },
         sectionBlock: {
           paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
-          marginBottom: u(6),
+          marginBottom: u(DEALS_LAYOUT.sectionBlockMarginBottom),
         },
         dealsSection: {
           marginBottom: u(DEALS_LAYOUT.sectionGap),
@@ -255,11 +260,17 @@ export function ForYouTab({
   // Loading state — skeleton, not spinner.
   if (loading) {
     return (
-      <View style={styles.container}>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        scrollEnabled={false}
+        showsVerticalScrollIndicator={false}
+      >
         <DelayedSkeleton isLoading delay={300}>
           <ForYouTabSkeleton />
         </DelayedSkeleton>
-      </View>
+      </ScrollView>
     );
   }
 
@@ -349,6 +360,7 @@ export function ForYouTab({
               titleBold={bucket.label}
               actionLabel="View All"
               onActionPress={openTopDealsList}
+              style={{ marginBottom: u(DEALS_LAYOUT.sectionHeaderMarginBottom) }}
             />
           </View>
           <ProductCardCarousel
@@ -362,8 +374,8 @@ export function ForYouTab({
             )}
             paddingLeft={DEALS_LAYOUT.contentPadX}
             paddingRight={DEALS_LAYOUT.contentPadX}
-            paddingBottom={35}
-            marginBottom={DEALS_LAYOUT.sectionGap}
+            paddingBottom={DEALS_CAROUSEL_SPACING.paddingBottom}
+            marginBottom={DEALS_CAROUSEL_SPACING.marginBottom}
             onItemPress={handleItemPress}
             onToggleFavorite={handleToggleFavorite}
           />

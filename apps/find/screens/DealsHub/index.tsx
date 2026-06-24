@@ -5,17 +5,16 @@
  * (Figma 527:1774). Source of truth for behavior: existing /deals-hub endpoints
  * + navigation routes — preserved from the previous green DealsHub implementation.
  */
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,6 +38,7 @@ import BasketIcon from "../../assets/icons/deals/basket-icon.svg";
 import { DEALS_COPY, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsSectionHeader, DealsTabSwitcher } from "./dealsFyngoUi";
 import { useDealsHubBanners } from "./useDealsHubBanners";
+import { useDealsHubStickyHeader } from "./useDealsHubStickyHeader";
 
 type DealsHubTab = "store" | "forYou";
 
@@ -164,70 +164,41 @@ export default function DealsHubScreen() {
   const basketCount = basketItems.length;
   const padX = DEALS_LAYOUT.contentPadX;
   const tabWidth = DEALS_LAYOUT.contentWidth;
-  const headerScrollY = useRef(new Animated.Value(0)).current;
-  const storeScrollOffset = useRef(0);
-  const forYouScrollOffset = useRef(0);
-  const activeTabRef = useRef(activeTab);
-  activeTabRef.current = activeTab;
-  const collapseHeight = u(DEALS_LAYOUT.titleSize + 4 + 24 + 16);
+  const storeScrollRef = useRef<ScrollView>(null);
+  const forYouScrollRef = useRef<ScrollView>(null);
+  const [tabScrollAnchor, setTabScrollAnchor] = useState(0);
+  const {
+    headerScrollYRef,
+    titleBlockTranslateY,
+    titleBlockOpacity,
+    titleClipHeight,
+    titleBlockMarginBottom,
+    handleStoreScroll,
+    handleForYouScroll,
+    setActiveTab: setStickyActiveTab,
+  } = useDealsHubStickyHeader(u);
 
-  const handleStoreScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      storeScrollOffset.current = event.nativeEvent.contentOffset.y;
-      if (activeTabRef.current === "store") {
-        headerScrollY.setValue(storeScrollOffset.current);
-      }
-    },
-    [headerScrollY],
-  );
-
-  const handleForYouScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      forYouScrollOffset.current = event.nativeEvent.contentOffset.y;
-      if (activeTabRef.current === "forYou") {
-        headerScrollY.setValue(forYouScrollOffset.current);
-      }
-    },
-    [headerScrollY],
-  );
+  const syncTabScrollToHeader = useCallback((tab: DealsHubTab) => {
+    const y = headerScrollYRef.current;
+    setTabScrollAnchor(y);
+    const ref = tab === "store" ? storeScrollRef : forYouScrollRef;
+    requestAnimationFrame(() => {
+      ref.current?.scrollTo({ y, animated: false });
+    });
+  }, [headerScrollYRef]);
 
   const handleTabChange = useCallback(
     (next: DealsHubTab) => {
-      activeTabRef.current = next;
+      setStickyActiveTab(next);
       setActiveTab(next);
-      const y = next === "store" ? storeScrollOffset.current : forYouScrollOffset.current;
-      headerScrollY.setValue(y);
+      syncTabScrollToHeader(next);
     },
-    [headerScrollY],
+    [setStickyActiveTab, syncTabScrollToHeader],
   );
 
-  useLayoutEffect(() => {
-    activeTabRef.current = activeTab;
-    const y =
-      activeTab === "store" ? storeScrollOffset.current : forYouScrollOffset.current;
-    headerScrollY.setValue(y);
-  }, [activeTab, headerScrollY]);
-
-  const titleBlockTranslateY = headerScrollY.interpolate({
-    inputRange: [0, collapseHeight],
-    outputRange: [0, -collapseHeight],
-    extrapolate: "clamp",
-  });
-  const titleBlockOpacity = headerScrollY.interpolate({
-    inputRange: [0, collapseHeight * 0.55, collapseHeight],
-    outputRange: [1, 0.35, 0],
-    extrapolate: "clamp",
-  });
-  const titleClipHeight = headerScrollY.interpolate({
-    inputRange: [0, collapseHeight],
-    outputRange: [collapseHeight, 0],
-    extrapolate: "clamp",
-  });
-  const titleBlockMarginBottom = headerScrollY.interpolate({
-    inputRange: [0, collapseHeight],
-    outputRange: [u(16), 0],
-    extrapolate: "clamp",
-  });
+  useEffect(() => {
+    setStickyActiveTab(activeTab);
+  }, [activeTab, setStickyActiveTab]);
 
   const styles = useMemo(
     () =>
@@ -470,6 +441,8 @@ export default function DealsHubScreen() {
               onOpenStore={openForYouStore}
               bottomScrollPadding={MAIN_TAB_BAR_OFFSET + insets.bottom}
               onScroll={handleStoreScroll}
+              scrollRef={storeScrollRef}
+              scrollAnchor={tabScrollAnchor}
             />
           </View>
           <View
@@ -489,6 +462,8 @@ export default function DealsHubScreen() {
               onOpenStore={openForYouStore}
               bottomScrollPadding={MAIN_TAB_BAR_OFFSET + insets.bottom}
               onScroll={handleForYouScroll}
+              scrollRef={forYouScrollRef}
+              scrollAnchor={tabScrollAnchor}
             />
           </View>
         </View>

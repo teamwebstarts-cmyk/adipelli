@@ -39,14 +39,27 @@ export const DEALS_LAYOUT = {
    */
   coffeeStreakBannerWidth: 385,
   coffeeStreakBannerGap: 12,
-  sectionMarginBottom: 12,
-  sectionGap: 10,
+  sectionMarginBottom: 8,
+  /** Vertical gap between category sections (Apparel Deals, Bakery Deals, …) */
+  sectionGap: 4,
+  sectionHeaderMarginTop: 2,
+  sectionHeaderMarginBottom: 6,
+  sectionBlockMarginBottom: 2,
+  /** Card shadow room inside horizontal carousel + gap to next section */
+  carouselShadowPad: 14,
+  carouselSectionGap: 4,
   dealsRowHeight: 190,
   /** Coin project is currently undefined; force the displayed value to 0. */
   coinAmount: '0',
   /** Top tab: "Stored Deals". Bottom tab: "For You". */
   tabStored: 'Store Deals',
   tabForYou: 'For You',
+} as const;
+
+/** Shared carousel spacing for Store Deals + For You category rows */
+export const DEALS_CAROUSEL_SPACING = {
+  paddingBottom: DEALS_LAYOUT.carouselShadowPad,
+  marginBottom: DEALS_LAYOUT.carouselShadowPad + DEALS_LAYOUT.carouselSectionGap,
 } as const;
 
 export const DEALS_ICONS = {

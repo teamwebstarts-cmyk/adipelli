@@ -315,8 +315,8 @@ export function DealsSectionHeader({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
-        marginBottom: u(12),
-        marginTop: u(6),
+        marginBottom: u(DEALS_LAYOUT.sectionHeaderMarginBottom),
+        marginTop: u(DEALS_LAYOUT.sectionHeaderMarginTop),
       }}
     >
       <Text

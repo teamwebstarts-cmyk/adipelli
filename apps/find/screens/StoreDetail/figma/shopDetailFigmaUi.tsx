@@ -105,9 +105,16 @@ export function ShopDetailHeroHeader({
   );
 }
 
-export function ShopDetailCarouselDots({ u }: ScaleProps) {
+export function ShopDetailCarouselDots({
+  u,
+  count,
+  activeIndex = 0,
+}: ScaleProps & {
+  count: number;
+  activeIndex?: number;
+}) {
   const L = SHOP_DETAIL_LAYOUT;
-  const Dots = SHOP_DETAIL_ICONS.carouselDots;
+  if (count <= 1) return null;
 
   return (
     <View
@@ -116,12 +123,25 @@ export function ShopDetailCarouselDots({ u }: ScaleProps) {
         left: 0,
         right: 0,
         top: u(L.carouselDotsTop),
+        flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'center',
         zIndex: 5,
       }}
       pointerEvents="none"
     >
-      <Dots width={u(L.carouselDotsWidth)} height={u(L.carouselDotsHeight)} />
+      {Array.from({ length: count }, (_, index) => (
+        <View
+          key={index}
+          style={{
+            width: u(7.37),
+            height: u(7.37),
+            borderRadius: u(3.68),
+            marginHorizontal: u(6.5),
+            backgroundColor: index === activeIndex ? '#fe5200' : '#ffffff',
+          }}
+        />
+      ))}
     </View>
   );
 }
@@ -131,33 +151,39 @@ export function ShopDetailStoreInfo({
   store,
   onOpenHoursPress,
   titleFadeOpacity,
+  showCategory,
 }: ScaleProps & {
   store: ShopDetailStore;
   onOpenHoursPress?: () => void;
   /** Fades category + title while the sticky store-name bar appears on scroll. */
   titleFadeOpacity?: Animated.AnimatedInterpolation<number>;
+  /** Hidden when sticky — category sits under the status bar if left visible. */
+  showCategory?: boolean;
 }) {
   const L = SHOP_DETAIL_LAYOUT;
   const Pin = SHOP_DETAIL_ICONS.locationPin;
   const OpenDot = SHOP_DETAIL_ICONS.openDot;
   const TitleBlock = titleFadeOpacity ? Animated.View : View;
   const TitleText = titleFadeOpacity ? Animated.Text : Text;
+  const showCategoryLabel = showCategory !== false;
 
   return (
     <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(L.categoryMarginTop) }}>
       <TitleBlock style={titleFadeOpacity ? { opacity: titleFadeOpacity } : undefined}>
-        <Text
-          style={[
-            styles.category,
-            {
-              fontSize: u(L.categorySize),
-              lineHeight: u(L.categoryLineHeight),
-              color: L.categoryColor,
-            },
-          ]}
-        >
-          {store.category}
-        </Text>
+        {showCategoryLabel ? (
+          <Text
+            style={[
+              styles.category,
+              {
+                fontSize: u(L.categorySize),
+                lineHeight: u(L.categoryLineHeight),
+                color: L.categoryColor,
+              },
+            ]}
+          >
+            {store.category}
+          </Text>
+        ) : null}
 
         <TitleText
           style={[
@@ -166,7 +192,7 @@ export function ShopDetailStoreInfo({
               fontSize: u(L.titleSize),
               lineHeight: u(L.titleLineHeight),
               color: L.titleColor,
-              marginTop: u(L.categoryToTitleGap),
+              marginTop: showCategoryLabel ? u(L.categoryToTitleGap) : 0,
             },
           ]}
           numberOfLines={1}

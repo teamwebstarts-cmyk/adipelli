@@ -13,8 +13,6 @@ import HeroBackBgIcon from '@/assets/icons/prodcut details icons/hero-back-bg.sv
 import HeroBackArrowIcon from '@/assets/icons/prodcut details icons/Vector.svg';
 import ChallengeStepActiveRing from '@/assets/icons/prodcut details icons/Ellipse 2351.svg';
 import ChallengeStepInactiveRing from '@/assets/icons/prodcut details icons/Ellipse 2351-1.svg';
-import DirectionsIcon from '@/assets/icons/store-details/directions.svg';
-import ShareOrangeIcon from '@/assets/icons/store-details/icon-share-orange.svg';
 
 /** Figma 507:2827 — product / deal detail screen. */
 export const PRODUCT_DETAIL_LAYOUT = {
@@ -106,23 +104,6 @@ export const PRODUCT_DETAIL_LAYOUT = {
    * full interval after they release.
    */
   carouselAutoplayMs: 3500,
-  /** Sticky bottom redeem bar — matches Store Detail action row (758:2868). */
-  actionBarPadX: 21.21,
-  actionBarPadTop: 12,
-  actionBarPadBottom: 12,
-  actionBarPrimaryHeight: 60,
-  actionBarPrimaryRadius: 13,
-  actionBarSecondaryWidth: 63.441,
-  actionBarSecondaryHeight: 60,
-  actionBarSecondaryRadius: 10,
-  actionBarGap: 11,
-  actionBarBorderColor: '#eeeeee',
-  actionBarPrimaryBg: '#fe5200',
-  actionBarLabelSize: 16,
-  actionBarDirectionsIconSize: 22,
-  actionBarShareIconWidth: 22.58,
-  actionBarShareIconHeight: 18.9,
-  actionBarShareBorder: '#ffe6d5',
 } as const;
 
 import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
@@ -145,8 +126,6 @@ export const PRODUCT_DETAIL_ICONS = {
   heroBackArrow: HeroBackArrowIcon,
   challengeStepActiveRing: ChallengeStepActiveRing,
   challengeStepInactiveRing: ChallengeStepInactiveRing,
-  directions: DirectionsIcon,
-  shareOrange: ShareOrangeIcon,
   heart: HOME_ICONS.heart,
   heartOutline: HOME_ICONS.heartOutline,
 } as const;

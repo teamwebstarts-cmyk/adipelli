@@ -108,6 +108,8 @@ export default function StoreDetailScreen() {
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [productFavorites, setProductFavorites] = useState<Record<string, boolean>>({});
+  const [storeHeaderPinned, setStoreHeaderPinned] = useState(false);
+  const storeHeaderPinnedRef = useRef(false);
 
   const loadMoreRef = useRef(loadMoreProducts);
   loadMoreRef.current = loadMoreProducts;
@@ -120,6 +122,16 @@ export default function StoreDetailScreen() {
 
   const layout = SHOP_DETAIL_LAYOUT;
   const heroHeightPx = u(layout.heroHeight);
+
+  const updateStoreHeaderPinned = useCallback(
+    (y: number) => {
+      const pinned = y >= heroHeightPx - u(2);
+      if (pinned === storeHeaderPinnedRef.current) return;
+      storeHeaderPinnedRef.current = pinned;
+      setStoreHeaderPinned(pinned);
+    },
+    [heroHeightPx, u],
+  );
 
   const tryLoadMore = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -140,9 +152,10 @@ export default function StoreDetailScreen() {
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      updateStoreHeaderPinned(event.nativeEvent.contentOffset.y);
       tryLoadMore(event);
     },
-    [tryLoadMore],
+    [tryLoadMore, updateStoreHeaderPinned],
   );
 
   const resolvedFilters = filters.length > 0 ? filters : ['All'];
@@ -159,9 +172,13 @@ export default function StoreDetailScreen() {
   const showFlashSaleCarousel = flashSaleBanners.length > 0;
 
   const [heroImageError, setHeroImageError] = useState(false);
+  const [activeHeroIndex, setActiveHeroIndex] = useState(0);
+  const heroScrollRef = useRef<ScrollView>(null);
 
   useEffect(() => {
     setHeroImageError(false);
+    setActiveHeroIndex(0);
+    heroScrollRef.current?.scrollTo({ x: 0, animated: false });
   }, [store?.id, store?.heroImage]);
 
   const heroSource = useMemo((): ImageSourcePropType => {
@@ -179,6 +196,24 @@ export default function StoreDetailScreen() {
     }
     return img;
   }, [store, heroImageError]);
+
+  const heroImages = useMemo((): ImageSourcePropType[] => {
+    if (!store) return [SHOP_DETAIL_IMAGES.hero];
+    const imgs = store.heroImages?.length ? store.heroImages : [store.heroImage];
+    if (heroImageError && imgs.length === 1) {
+      return [getStorePlaceholder(store.id ?? store.name)];
+    }
+    return imgs;
+  }, [store, heroImageError]);
+
+  const handleHeroScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const slideWidth = event.nativeEvent.layoutMeasurement.width;
+      if (!slideWidth) return;
+      setActiveHeroIndex(Math.round(event.nativeEvent.contentOffset.x / slideWidth));
+    },
+    [],
+  );
 
 
   const beforeFlashSale = useMemo(
@@ -435,9 +470,10 @@ export default function StoreDetailScreen() {
 
   const handleScrollEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      updateStoreHeaderPinned(event.nativeEvent.contentOffset.y);
       tryLoadMore(event);
     },
-    [tryLoadMore],
+    [tryLoadMore, updateStoreHeaderPinned],
   );
 
   const styles = useMemo(
@@ -511,7 +547,7 @@ export default function StoreDetailScreen() {
           color: '#fe5200',
         },
       }),
-    [heroHeightPx, insets.bottom, layout, screenWidth, u],
+    [heroHeightPx, insets.bottom, insets.top, layout, screenWidth, u],
   );
 
   const renderGridRows = useCallback(
@@ -627,18 +663,46 @@ export default function StoreDetailScreen() {
         onMomentumScrollEnd={handleScrollEnd}
       >
         <View style={styles.heroBlock}>
-          <Image
-            source={heroSource}
-            onError={() => setHeroImageError(true)}
-            style={styles.hero}
-            resizeMode="cover"
-            accessibilityLabel={store.name}
-          />
+          {heroImages.length > 1 ? (
+            <ScrollView
+              ref={heroScrollRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={handleHeroScroll}
+              style={{ width: screenWidth, height: heroHeightPx }}
+            >
+              {heroImages.map((source, index) => (
+                <Image
+                  key={`hero-${index}`}
+                  source={index === 0 && heroImageError ? heroSource : source}
+                  onError={() => {
+                    if (index === 0) setHeroImageError(true);
+                  }}
+                  style={styles.hero}
+                  resizeMode="cover"
+                  accessibilityLabel={`${store.name} photo ${index + 1}`}
+                />
+              ))}
+            </ScrollView>
+          ) : (
+            <Image
+              source={heroSource}
+              onError={() => setHeroImageError(true)}
+              style={styles.hero}
+              resizeMode="cover"
+              accessibilityLabel={store.name}
+            />
+          )}
           <LinearGradient
             colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
             style={styles.heroOverlay}
           />
-          <ShopDetailCarouselDots u={u} />
+          <ShopDetailCarouselDots
+            u={u}
+            count={heroImages.length}
+            activeIndex={activeHeroIndex}
+          />
           <ShopDetailHeroHeader
             u={u}
             topInset={insets.top}
@@ -648,8 +712,21 @@ export default function StoreDetailScreen() {
           />
         </View>
 
-        <View style={styles.stickyStoreHeader} collapsable={false}>
-          <ShopDetailStoreInfo u={u} store={store} onOpenHoursPress={openOpeningHours} />
+        <View
+          style={[
+            styles.stickyStoreHeader,
+            storeHeaderPinned
+              ? { paddingTop: insets.top + u(8) }
+              : null,
+          ]}
+          collapsable={false}
+        >
+          <ShopDetailStoreInfo
+            u={u}
+            store={store}
+            onOpenHoursPress={openOpeningHours}
+            showCategory={!storeHeaderPinned}
+          />
           <ShopDetailStatsRow
             u={u}
             store={store}

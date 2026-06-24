@@ -14,5 +14,6 @@ export * from './referral';
 export * from './wallet';
 export * from './dealsHub';
 export * from './dealsHubPromo';
+export * from './productNameSanity';
 export * from './promoProduct';
 export * from './coffeeStreakEnrollment';

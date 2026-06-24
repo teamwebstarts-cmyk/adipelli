@@ -13,6 +13,10 @@ import type {
   ISmartBasketResult,
 } from "@adipeli/shared-types/src/dealsHub";
 import type { TaskLevel } from "@adipeli/shared-types/src/task";
+import {
+  hasDisplayableProductName,
+  normalizeProductName,
+} from "@adipeli/shared-types/src/productNameSanity";
 import { findNearestVerifiedStoreDocs, extractStoreCoords } from "./storeGeoQueries";
 import { formatDistanceMiles } from "./googleMaps";
 import {
@@ -552,6 +556,9 @@ async function resolveNearbyDeals(
     const dealPrice = Number.isFinite(Number(config.dealPrice)) ? Number(config.dealPrice) : null;
     if (dealPrice == null) continue;
 
+    const productName = normalizeProductName(product.name);
+    if (!hasDisplayableProductName(productName)) continue;
+
     const savingsAmount =
       originalPrice != null && originalPrice > dealPrice
         ? Math.round((originalPrice - dealPrice) * 100) / 100
@@ -572,7 +579,7 @@ async function resolveNearbyDeals(
 
     dealCards.push({
       productId,
-      productName: product.name || "Deal",
+      productName,
       productImage: imageUrl,
       storeImage: dealStoreImage,
       brand: product.brand,

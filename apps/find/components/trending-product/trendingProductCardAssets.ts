@@ -72,8 +72,10 @@ export const TRENDING_PRODUCT_CARD_ICONS = {
   heartOutline: HeartOutlineIcon,
 } as const;
 
+import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
+
 export const TRENDING_PRODUCT_IMAGES = {
-  goldCoin: require('../../assets/images/product details images/ChatGPT Image May 21, 2026, 11_08_18 PM 2.png'),
+  goldCoin: FYNGO_COIN_IMAGE,
   fallback: require('../../assets/images/search-trending/donut-box.png'),
 } as const;
 

@@ -38,6 +38,7 @@ export type FyngoSearchBarProps = {
   onScannerPress?: () => void;
   hideScanner?: boolean;
   style?: StyleProp<ViewStyle>;
+  hideShadow?: boolean;
 };
 
 export function FyngoSearchBar({
@@ -54,6 +55,7 @@ export function FyngoSearchBar({
   onScannerPress,
   hideScanner = false,
   style,
+  hideShadow = false,
 }: FyngoSearchBarProps) {
   const L = SEARCH_BAR_LAYOUT;
   const SearchIcon = SEARCH_BAR_ICONS.search;
@@ -207,7 +209,7 @@ export function FyngoSearchBar({
 
   return (
     <View style={containerStyle}>
-      <View style={shadowStyle} />
+      {!hideShadow && <View style={shadowStyle} />}
       {renderContent()}
     </View>
   );

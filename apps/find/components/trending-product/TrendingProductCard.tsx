@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 
 import {
   TRENDING_PRODUCT_CARD_ICONS,
@@ -21,7 +22,8 @@ import {
 
 type Props = TrendingProductCardData & {
   u: (n: number) => number;
-  coinImage: ImageSourcePropType;
+  /** @deprecated Uses canonical FyngoCoinImage; kept for call-site compat. */
+  coinImage?: ImageSourcePropType;
   onToggleFavorite?: () => void;
   onPress?: () => void;
   disabled?: boolean;
@@ -112,7 +114,7 @@ function formatPointsValue(pointsStr?: string): string | undefined {
 
 export function TrendingProductCard({
   u,
-  coinImage,
+  coinImage: _coinImage,
   title,
   description,
   storeName,
@@ -398,11 +400,7 @@ export function TrendingProductCard({
               },
             ]}
           >
-            <Image
-              source={coinImage}
-              style={{ width: u(15.27), height: u(16) }}
-              resizeMode="contain"
-            />
+            <FyngoCoinImage width={u(15.27)} height={u(16)} />
             <Text
               style={{
                 marginLeft: u(L.pointsCoinTextGap),

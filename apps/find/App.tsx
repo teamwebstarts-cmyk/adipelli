@@ -6,7 +6,7 @@ import { AppState, AppStateStatus, Platform, StatusBar as RNStatusBar, View } fr
 import Constants from "expo-constants";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import SplashScreen from "./components/SplashScreen";
+import SplashScreen, { SPLASH_FADE_OUT_MS } from "./components/SplashScreen";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { FigmaFontGate } from "./components/FigmaFontGate";
 import { useFigmaFonts } from "./hooks/useFigmaFonts";
@@ -21,6 +21,8 @@ import PasswordResetSuccess from "./screens/Auth/PasswordResetSuccess";
 import SignIn from "./screens/Auth/SignIn";
 import SignUp from "./screens/Auth/SignUp";
 import { session } from "./services/sessionManager";
+import { homeService, locationService } from "./services";
+import { fetchWithCache, queryKeys, queryTTL } from "./hooks/query";
 import { pushNotificationService } from "./services/pushNotification";
 import { setNetworkErrorHandler, setNetworkSuccessHandler } from "./services/apiConfig";
 import { resolveSafeInitialRoute } from "./navigation/resolveInitialRoute";
@@ -108,6 +110,28 @@ const SPLASH_MIN_DURATION_MS = 1500;
 // Show the splash again after the app has been backgrounded this long.
 const FOREGROUND_SPLASH_THRESHOLD_MS = 2 * 60 * 1000;
 
+/** ponytail: warm AsyncStorage location + home feed SWR cache during splash (best-effort). */
+async function bootstrapDashboardCache(): Promise<void> {
+  try {
+    const cached = await locationService.getCachedCurrentLocation();
+    if (!cached) return;
+    await fetchWithCache(
+      queryKeys.homeFeed({ lat: cached.lat, lng: cached.lng }),
+      () =>
+        homeService.getFeed({
+          lat: cached.lat,
+          lng: cached.lng,
+          radius: 15000,
+          storeLimit: 20,
+          dealLimit: 6,
+        }),
+      { staleTime: queryTTL.short },
+    );
+  } catch {
+    /* prefetch is best-effort */
+  }
+}
+
 export default function App() {
   const { fontsReady } = useFigmaFonts();
   const [isReady, setIsReady] = useState(false);
@@ -121,6 +145,26 @@ export default function App() {
   const [splashVisible, setSplashVisible] = useState(true);
   const [splashActive, setSplashActive] = useState(true);
   const splashMinTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const splashDismissTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const finishSplash = useCallback(() => {
+    setSplashActive(false);
+    if (splashDismissTimer.current) {
+      clearTimeout(splashDismissTimer.current);
+      splashDismissTimer.current = null;
+    }
+  }, []);
+
+  /** Fade out, then always unmount splash even if the animation callback is dropped. */
+  const dismissSplash = useCallback(() => {
+    setSplashVisible(false);
+    if (splashDismissTimer.current) clearTimeout(splashDismissTimer.current);
+    splashDismissTimer.current = setTimeout(finishSplash, SPLASH_FADE_OUT_MS + 120);
+  }, [finishSplash]);
+
+  const handleSplashAnimComplete = useCallback(() => {
+    finishSplash();
+  }, [finishSplash]);
 
   // Manual splash trigger — used by external callers (logout, foreground).
   const triggerSplash = useCallback((durationMs: number = SPLASH_MIN_DURATION_MS) => {
@@ -131,10 +175,10 @@ export default function App() {
       splashMinTimer.current = null;
     }
     splashMinTimer.current = setTimeout(() => {
-      setSplashVisible(false);
+      dismissSplash();
       splashMinTimer.current = null;
     }, durationMs);
-  }, []);
+  }, [dismissSplash]);
 
   // Subscribe external triggers so logout / etc. can flash the splash.
   useEffect(() => subscribeSplashScreen(() => triggerSplash()), [triggerSplash]);
@@ -156,7 +200,7 @@ export default function App() {
   useEffect(() => {
     splashMinTimer.current = setTimeout(() => {
       const ready = isReadyRef.current && fontsReadyRef.current && isLoggedInRef.current !== null;
-      if (ready) setSplashVisible(false);
+      if (ready) dismissSplash();
       splashMinTimer.current = null;
     }, SPLASH_MIN_DURATION_MS);
 
@@ -203,8 +247,15 @@ export default function App() {
     // If the minimum-duration timer is still pending, do nothing — the
     // timer callback will flip `splashVisible` to false when it fires.
     if (splashMinTimer.current) return;
-    setSplashVisible(false);
-  }, [isReady, fontsReady, isLoggedIn]);
+    dismissSplash();
+  }, [isReady, fontsReady, isLoggedIn, dismissSplash]);
+
+  // ponytail: last-resort — never block the app behind splash (e.g. dropped fade callback).
+  useEffect(() => {
+    const watchdog = setTimeout(() => dismissSplash(), 10_000);
+    return () => clearTimeout(watchdog);
+  }, [dismissSplash]);
+
   const navigationRef = useRef<NavigationContainerRef<any>>(null);
   const pushRetriedRef = useRef(false);
   const [key, setKey] = useState(0); // Key to force remount on errors
@@ -286,6 +337,7 @@ export default function App() {
           setIsLoggedIn(hasActiveSession);
 
           if (hasActiveSession) {
+            void bootstrapDashboardCache();
             try {
               const user = await session.getUser();
               if (!isMounted) return;
@@ -549,7 +601,7 @@ export default function App() {
           {splashActive && (
             <SplashScreen
               visible={splashVisible}
-              onAnimComplete={() => setSplashActive(false)}
+              onAnimComplete={handleSplashAnimComplete}
             />
           )}
         </View>

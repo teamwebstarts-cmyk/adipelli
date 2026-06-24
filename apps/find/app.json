@@ -8,7 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/images/flash and onbording images/new iamge of splash Splash.png",
+      "image": "./assets/images/flash and onbording images/Splash.png",
       "resizeMode": "cover",
       "backgroundColor": "#FFF5EB"
     },

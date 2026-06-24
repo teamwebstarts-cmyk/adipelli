@@ -47,14 +47,14 @@ Create local `.env` files in the relevant app folders. The exact variables depen
 
 The backend requires a client URL and a MongoDB URI for the current `NODE_ENV`.
 
-Minimum development setup:
+Minimum development setup: use **`packages/config/.env`** for Mongo and shared secrets. The canonical database is **GCP MongoDB** (`adipally_db`). Whitelist your public IP on GCP so your machine can connect.
+
+Do **not** put `MONGO_*` overrides in `apps/service-backend/.env` pointing at MongoDB Atlas — that causes missing users, empty categories, and duplicate signups.
+
+Optional `apps/service-backend/.env` (non-Mongo only):
 
 ```env
-NODE_ENV=development
-PORT=8000
 CLIENT_URL=http://localhost:5173
-MONGO_DEV_URI=mongodb://127.0.0.1:27017/adipelli
-AUTH_JWT_SECRET=change-me
 ```
 
 Useful optional variables:

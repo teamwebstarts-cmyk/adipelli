@@ -267,6 +267,7 @@ export type SmartBasketCategory = (typeof SMART_BASKET_CATEGORIES)[number];
 /* -------------------------------------------------------------------------- */
 
 export type SmartBasketStorePrice = {
+  storeId: string;
   storeName: string;
   price: string;
 };
@@ -322,9 +323,9 @@ export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
     favorited: false,
     lowestPriceStore: 'Fresh Green Market',
     otherStores: [
-      { storeName: 'Union Square Store', price: '$12.99' },
-      { storeName: 'Heritage Lane', price: '$10.30' },
-      { storeName: 'Urban Crown', price: '$10.00' },
+      { storeId: 'mock-union-square', storeName: 'Union Square Store', price: '$12.99' },
+      { storeId: 'mock-heritage-lane', storeName: 'Heritage Lane', price: '$10.30' },
+      { storeId: 'mock-urban-crown', storeName: 'Urban Crown', price: '$10.00' },
     ],
     subCategory: 'Bread',
     category: 'Bakery',
@@ -407,26 +408,33 @@ export function getProductStorePrices(
   item: SmartBasketProduct,
 ): SmartBasketStorePrice[] {
   const entries: SmartBasketStorePrice[] = [
-    { storeName: item.lowestPriceStore, price: item.lowestPrice },
+    {
+      storeId: item.lowestPriceStore,
+      storeName: item.lowestPriceStore,
+      price: item.lowestPrice,
+    },
     ...(item.otherStores ?? []),
   ];
 
-  const byStore = new Map<string, string>();
+  const byStore = new Map<string, SmartBasketStorePrice>();
   for (const entry of entries) {
-    const existing = byStore.get(entry.storeName);
+    const storeKey = entry.storeId || entry.storeName;
+    const existing = byStore.get(storeKey);
     if (
       !existing ||
-      parseSmartBasketPrice(entry.price) < parseSmartBasketPrice(existing)
+      parseSmartBasketPrice(entry.price) < parseSmartBasketPrice(existing.price)
     ) {
-      byStore.set(entry.storeName, entry.price);
+      byStore.set(storeKey, {
+        storeId: entry.storeId || entry.storeName,
+        storeName: entry.storeName,
+        price: entry.price,
+      });
     }
   }
 
-  return Array.from(byStore.entries())
-    .map(([storeName, price]) => ({ storeName, price }))
-    .sort(
-      (a, b) => parseSmartBasketPrice(a.price) - parseSmartBasketPrice(b.price),
-    );
+  return Array.from(byStore.values()).sort(
+    (a, b) => parseSmartBasketPrice(a.price) - parseSmartBasketPrice(b.price),
+  );
 }
 
 export function filterSmartBasketProducts(
@@ -614,7 +622,11 @@ export function comparisonItemToProduct(
     .filter((o) => String(o.storeId) !== String(best.storeId))
     .sort((a, b) => a.effectivePrice - b.effectivePrice)
     .slice(0, 3)
-    .map((o) => ({ storeName: o.storeName || o.storeId, price: formatMoney(o.effectivePrice) }));
+    .map((o) => ({
+      storeId: String(o.storeId),
+      storeName: o.storeName || o.storeId,
+      price: formatMoney(o.effectivePrice),
+    }));
 
   return {
     id: item.comparisonKey,

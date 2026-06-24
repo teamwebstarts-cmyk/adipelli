@@ -1,14 +1,18 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { Animated, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { SMART_BASKET_LAYOUT } from './smartBasketAssets';
 
 /** Collapsing title/subtitle + pinned search row (DealsHub-style). */
-export function useSmartBasketStickyHeader(u: (n: number) => number) {
+export function useSmartBasketStickyHeader(
+  u: (n: number) => number,
+  titleTrailingGap = 16,
+) {
   const headerScrollY = useRef(new Animated.Value(0)).current;
   const collapseHeight = u(
     SMART_BASKET_LAYOUT.titleSize + 4 + SMART_BASKET_LAYOUT.subtitleLineHeight + 16,
   );
+  const trailingGapPx = u(titleTrailingGap);
 
   const titleBlockTranslateY = headerScrollY.interpolate({
     inputRange: [0, collapseHeight],
@@ -20,6 +24,16 @@ export function useSmartBasketStickyHeader(u: (n: number) => number) {
     outputRange: [1, 0.35, 0],
     extrapolate: 'clamp',
   });
+  const titleClipHeight = headerScrollY.interpolate({
+    inputRange: [0, collapseHeight],
+    outputRange: [collapseHeight, 0],
+    extrapolate: 'clamp',
+  });
+  const titleBlockMarginBottom = headerScrollY.interpolate({
+    inputRange: [0, collapseHeight],
+    outputRange: [trailingGapPx, 0],
+    extrapolate: 'clamp',
+  });
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -28,5 +42,12 @@ export function useSmartBasketStickyHeader(u: (n: number) => number) {
     [headerScrollY],
   );
 
-  return { handleScroll, collapseHeight, titleBlockTranslateY, titleBlockOpacity };
+  return {
+    handleScroll,
+    collapseHeight,
+    titleBlockTranslateY,
+    titleBlockOpacity,
+    titleClipHeight,
+    titleBlockMarginBottom,
+  };
 }

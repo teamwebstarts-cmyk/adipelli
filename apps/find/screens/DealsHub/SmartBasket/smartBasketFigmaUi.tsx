@@ -571,7 +571,7 @@ export function SmartBasketProductCard({
           {isExpandedCompare
             ? alternateStores.map((store: SmartBasketStorePrice) => (
               <View
-                key={store.storeName}
+                key={store.storeId}
                 style={[styles.compareRow, { marginTop: u(10) }]}
               >
                 <Text

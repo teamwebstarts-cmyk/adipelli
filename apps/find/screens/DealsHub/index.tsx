@@ -5,7 +5,7 @@
  * (Figma 527:1774). Source of truth for behavior: existing /deals-hub endpoints
  * + navigation routes — preserved from the previous green DealsHub implementation.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Platform,
@@ -171,18 +171,6 @@ export default function DealsHubScreen() {
   activeTabRef.current = activeTab;
   const collapseHeight = u(DEALS_LAYOUT.titleSize + 4 + 24 + 16);
 
-  const syncHeaderCollapse = useCallback(() => {
-    const y =
-      activeTabRef.current === "store"
-        ? storeScrollOffset.current
-        : forYouScrollOffset.current;
-    headerScrollY.setValue(y);
-  }, [headerScrollY]);
-
-  useEffect(() => {
-    syncHeaderCollapse();
-  }, [activeTab, syncHeaderCollapse]);
-
   const handleStoreScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       storeScrollOffset.current = event.nativeEvent.contentOffset.y;
@@ -202,6 +190,23 @@ export default function DealsHubScreen() {
     },
     [headerScrollY],
   );
+
+  const handleTabChange = useCallback(
+    (next: DealsHubTab) => {
+      activeTabRef.current = next;
+      setActiveTab(next);
+      const y = next === "store" ? storeScrollOffset.current : forYouScrollOffset.current;
+      headerScrollY.setValue(y);
+    },
+    [headerScrollY],
+  );
+
+  useLayoutEffect(() => {
+    activeTabRef.current = activeTab;
+    const y =
+      activeTab === "store" ? storeScrollOffset.current : forYouScrollOffset.current;
+    headerScrollY.setValue(y);
+  }, [activeTab, headerScrollY]);
 
   const titleBlockTranslateY = headerScrollY.interpolate({
     inputRange: [0, collapseHeight],
@@ -419,7 +424,7 @@ export default function DealsHubScreen() {
                 }}
               >
                 <Text style={styles.title}>{DEALS_COPY.title}</Text>
-                <Text style={styles.subtitle}>
+                <Text style={styles.subtitle} numberOfLines={1}>
                   {activeTab === "store" ? DEALS_COPY.storeSubtitle : DEALS_COPY.forYouSubtitle}
                 </Text>
               </Animated.View>
@@ -429,7 +434,7 @@ export default function DealsHubScreen() {
               u={u}
               sx={sx}
               activeTab={activeTab}
-              onTabChange={(next) => setActiveTab(next as DealsHubTab)}
+              onTabChange={(next) => handleTabChange(next as DealsHubTab)}
               width={tabWidth}
             />
 

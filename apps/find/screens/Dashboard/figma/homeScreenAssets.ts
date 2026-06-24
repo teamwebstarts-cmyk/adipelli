@@ -18,12 +18,14 @@ import TimeClockIcon from '../../../assets/icons/home scree/icon-time-clock.svg'
 import CoffeePromoIcon from '../../../assets/icons/home scree/icon-coffee-promo.svg';
 import ChevronRightIcon from '../../../assets/icons/home scree/chevron-right-black.svg';
 
+import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
+
 export const HOME_ASSETS = {
   headerBg: require('../../../assets/images/home screen images/home screeen top to middle backgoruin image.png'),
   /** Figma 440:1313 — fox mascot above search bar. */
   headerFoxMascot: require('../../../assets/images/home screen images/home sceene seache bar charater .png'),
   flashSaleBanner: require('../../../assets/images/home screen images/ed2d44f58fbc61a5f53498b6baf662ebaa8cfdb1.png'),
-  coin: require('../../../assets/images/home screen images/a6e3d410d0e7a27b9fc074d2a06230998824f784.png'),
+  coin: FYNGO_COIN_IMAGE,
   categoryGrocery: require('../../../assets/images/home screen images/5e184d5068e065abe6b6b3189ace8df7f90e0374.png'),
   categorySnacks: require('../../../assets/images/home screen images/bb992050f4f44d1e07b6c8fea0b853e92bc877e8.png'),
   categoryBakery: require('../../../assets/images/home screen images/8a60fea9c12d4f87eff21e6239dcf92cb93e75e5.png'),

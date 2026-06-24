@@ -17,7 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { FIGMA_COLORS } from '../../../theme/figmaTheme';
 import { FIGMA_FONT } from '../../../theme/fonts';
 import { u } from '../../../utils/figmaScale';
-import { REWARDS_IMAGES } from '../../Rewards/shared/rewardsSharedAssets';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import { HOME_ICONS } from './homeScreenAssets';
 import {
   HOME_STORE_CARD_LAYOUT as CARD,
@@ -82,13 +82,9 @@ export function HomeCoinBadge({ sx, amount }: { sx: number; amount: string }) {
         },
       ]}
     >
-      <Image
-        source={REWARDS_IMAGES.coin}
-        style={{
-          width: u(23.542, sx),
-          height: u(24.659, sx),
-        }}
-        resizeMode="contain"
+      <FyngoCoinImage
+        width={u(23.542, sx)}
+        height={u(24.659, sx)}
         accessibilityLabel="Coin balance icon"
       />
       <Text style={[styles.coinAmount, { fontSize: u(13, sx), marginLeft: u(4, sx) }]}>{amount}</Text>

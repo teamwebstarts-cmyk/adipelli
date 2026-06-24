@@ -34,6 +34,18 @@ import {
 } from '../StoreDetail/storeReviewEvents';
 import { filterOrphanDeals } from '../../utils/dealSanity';
 
+/** ponytail: self-check — first paint skips debounce; filter changes keep 150ms coalesce */
+export function homeFeedFetchDelayMs(hasLoadedOnce: boolean, locationChanged: boolean): number {
+  if (!hasLoadedOnce || locationChanged) return 0;
+  return 150;
+}
+
+if (__DEV__) {
+  console.assert(homeFeedFetchDelayMs(false, false) === 0, '[homeFeedFetchDelayMs] first load');
+  console.assert(homeFeedFetchDelayMs(true, false) === 150, '[homeFeedFetchDelayMs] filter debounce');
+  console.assert(homeFeedFetchDelayMs(true, true) === 0, '[homeFeedFetchDelayMs] location change');
+}
+
 type AdBanner = {
   id: string;
   imageUrl?: string;
@@ -216,15 +228,19 @@ export function useDashboardData() {
 
   const applyFeedToState = useCallback((feed: HomeFeedResponse) => {
     const mapped = mapFeedToDashboardState(feed);
+    // Above-the-fold: banner, categories, header badges — commit first.
     setCategories(mapped.categories);
     setCoinAmount(mapped.coinAmount);
     setUnreadNotificationCount(mapped.unreadNotificationCount);
     setStoreFilters(mapped.storeFilters);
     setAdBanners(mapped.adBanners);
-    setTopDeals(mapped.topDeals);
-    setFeedStores(mapped.feedStores);
-    setStations(mapped.stations);
     hasLoadedFeedOnceRef.current = true;
+    // ponytail: one rAF defer so shell paints before heavy lists reconcile
+    requestAnimationFrame(() => {
+      setTopDeals(mapped.topDeals);
+      setFeedStores(mapped.feedStores);
+      setStations(mapped.stations);
+    });
   }, []);
 
   const displayedCategories = useMemo(() => filterCategoriesForUser(categories, user), [categories, user]);
@@ -327,9 +343,6 @@ export function useDashboardData() {
         setLocationHydrated(true);
         return;
       }
-
-      // Ensure session is ready so recent-locations API can run for returning users.
-      await session.getUser().catch(() => null);
 
       const addr = await hydrateUserLocation({ requestPermission: false });
 
@@ -474,9 +487,14 @@ export function useDashboardData() {
       }
       lastFetchKeyRef.current = null;
     } finally {
-      setIsStationLoading(false);
       setIsFeedRefreshing(false);
       fetchingRef.current = false;
+      // Align loading gate with deferred store/deal paint (see applyFeedToState).
+      if (hasLoadedFeedOnceRef.current) {
+        requestAnimationFrame(() => setIsStationLoading(false));
+      } else {
+        setIsStationLoading(false);
+      }
     }
     // We deliberately close over the LATEST `coordinates` via the snapshot
     // inside the function. The dep array below uses individual fields so the
@@ -526,10 +544,11 @@ export function useDashboardData() {
     // reservation if a new key comes in or the fetch fails.
     lastFetchKeyRef.current = fetchKey;
 
+    const fetchDelayMs = homeFeedFetchDelayMs(hasLoadedFeedOnceRef.current, locationChanged);
     fetchTimeoutRef.current = setTimeout(async () => {
       if (fetchingRef.current) return;
       await loadHomeFeed();
-    }, locationChanged ? 0 : 150);
+    }, fetchDelayMs);
 
     return () => {
       if (fetchTimeoutRef.current) clearTimeout(fetchTimeoutRef.current);

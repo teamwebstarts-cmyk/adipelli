@@ -130,6 +130,12 @@ export function dealCardToProductCardData(
     favorited: isFavorited,
     storeId: String(item.storeId),
     dealPrice: item.dealPrice,
+    promoProductId:
+      item.promoProductId != null
+        ? String(item.promoProductId)
+        : item.isPromo === true || item.kind === 'promo' || item.source === 'promo'
+          ? 'promo'
+          : undefined,
   };
 }
 

@@ -257,7 +257,11 @@ export default function WalletScreen() {
         },
         content: {
           flex: 1,
+        },
+        stickyHeaderContainer: {
+          backgroundColor: '#FFF5EE', // soft peach matching the top gradient
           paddingHorizontal: u(layout.contentPadX),
+          paddingBottom: u(12),
         },
         headerBlock: {
           paddingTop: insets.top + u(16),
@@ -352,89 +356,94 @@ export default function WalletScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces
+        stickyHeaderIndices={[0]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#FE5200']} />
         }
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.headerBlock}>
-          <View style={styles.headerTopRow}>
-            <SettingsBackButton u={u} onPress={handleBack} />
-            <WalletHelpButton u={u} onPress={handleHelp} />
+        <View style={styles.stickyHeaderContainer}>
+          <View style={styles.headerBlock}>
+            <View style={styles.headerTopRow}>
+              <SettingsBackButton u={u} onPress={handleBack} />
+              <WalletHelpButton u={u} onPress={handleHelp} />
+            </View>
+            <Text style={styles.title}>{WALLET_COPY.title}</Text>
           </View>
-          <Text style={styles.title}>{WALLET_COPY.title}</Text>
+
+          <WalletBalanceCard u={u} balanceCoins={balanceCoins} />
+
+          <WalletQuickActions
+            u={u}
+            onWithdraw={handleWithdraw}
+            onInviteEarn={handleInviteEarn}
+          />
         </View>
 
-        <WalletBalanceCard u={u} balanceCoins={balanceCoins} />
-
-        <WalletQuickActions
-          u={u}
-          onWithdraw={handleWithdraw}
-          onInviteEarn={handleInviteEarn}
-        />
-
-        <WalletPayoutAccountCard
-          u={u}
-          linked={walletInfo?.paypal?.linked ?? false}
-          payoutsEnabled={walletInfo?.paypal?.payoutsEnabled ?? false}
-          emailMasked={walletInfo?.paypal?.emailMasked}
-          emailInput={paypalEmailInput}
-          onEmailChange={setPaypalEmailInput}
-          onSaveEmail={handleSaveEmail}
-          onDisconnect={handleDisconnect}
-          isEditing={isEditingPayPal}
-          setIsEditing={setIsEditingPayPal}
-          loading={paypalLoading}
-        />
-
-        {transactions.length === 0 && !loading ? (
-          <View
-            style={{
-              paddingHorizontal: u(layout.contentPadX),
-              paddingVertical: u(40),
-              alignItems: 'center',
-            }}
-            accessibilityLabel={WALLET_EMPTY_COPY.title}
-          >
-            <FyngoEmptyState
-              u={u}
-              title={WALLET_EMPTY_COPY.title}
-              description={WALLET_EMPTY_COPY.description}
-            />
-          </View>
-        ) : (
-          <WalletRecentTransactionsCard
+        <View style={{ paddingHorizontal: u(layout.contentPadX) }}>
+          <WalletPayoutAccountCard
             u={u}
-            transactions={mappedTransactions}
-            loading={loading}
+            linked={walletInfo?.paypal?.linked ?? false}
+            payoutsEnabled={walletInfo?.paypal?.payoutsEnabled ?? false}
+            emailMasked={walletInfo?.paypal?.emailMasked}
+            emailInput={paypalEmailInput}
+            onEmailChange={setPaypalEmailInput}
+            onSaveEmail={handleSaveEmail}
+            onDisconnect={handleDisconnect}
+            isEditing={isEditingPayPal}
+            setIsEditing={setIsEditingPayPal}
+            loading={paypalLoading}
           />
-        )}
 
-        <Pressable
-          onPress={handleViewWithdrawHistory}
-          accessibilityRole="link"
-          accessibilityLabel="View withdraw history"
-          style={({ pressed }) => [
-            styles.withdrawHistoryLink,
-            { opacity: pressed ? 0.85 : 1 },
-          ]}
-        >
-          <View style={styles.withdrawHistoryLinkTextWrap}>
-            <Text style={styles.withdrawHistoryLinkTitle}>Withdraw History</Text>
-            <Text style={styles.withdrawHistoryLinkSubtitle}>
-              See all past payouts and cancel pending requests
-            </Text>
-          </View>
-          <Text style={styles.withdrawHistoryLinkAction}>View All →</Text>
-        </Pressable>
+          {transactions.length === 0 && !loading ? (
+            <View
+              style={{
+                paddingHorizontal: u(layout.contentPadX),
+                paddingVertical: u(40),
+                alignItems: 'center',
+              }}
+              accessibilityLabel={WALLET_EMPTY_COPY.title}
+            >
+              <FyngoEmptyState
+                u={u}
+                title={WALLET_EMPTY_COPY.title}
+                description={WALLET_EMPTY_COPY.description}
+              />
+            </View>
+          ) : (
+            <WalletRecentTransactionsCard
+              u={u}
+              transactions={mappedTransactions}
+              loading={loading}
+            />
+          )}
 
-        <WalletWithdrawalLimitsCard
-          u={u}
-          min={limitMin}
-          max={limitMax}
-          dailyLimit={limitDaily}
-          remaining={limitRemaining}
-        />
+          <Pressable
+            onPress={handleViewWithdrawHistory}
+            accessibilityRole="link"
+            accessibilityLabel="View withdraw history"
+            style={({ pressed }) => [
+              styles.withdrawHistoryLink,
+              { opacity: pressed ? 0.85 : 1 },
+            ]}
+          >
+            <View style={styles.withdrawHistoryLinkTextWrap}>
+              <Text style={styles.withdrawHistoryLinkTitle}>Withdraw History</Text>
+              <Text style={styles.withdrawHistoryLinkSubtitle}>
+                See all past payouts and cancel pending requests
+              </Text>
+            </View>
+            <Text style={styles.withdrawHistoryLinkAction}>View All →</Text>
+          </Pressable>
+
+          <WalletWithdrawalLimitsCard
+            u={u}
+            min={limitMin}
+            max={limitMax}
+            dailyLimit={limitDaily}
+            remaining={limitRemaining}
+          />
+        </View>
       </ScrollView>
     </View>
   );

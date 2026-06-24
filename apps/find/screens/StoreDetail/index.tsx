@@ -1,8 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   ImageSourcePropType,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
   ScrollView,
   Share,
   StatusBar,
@@ -25,6 +28,7 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { HomeFilterChip } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { getStorePlaceholder } from '../../utils/fallbackImages';
+import { isActivePromoTrendingProduct } from '@/utils/trendingProductNav';
 
 import {
   ShopDetailActionRow,
@@ -69,6 +73,8 @@ export default function StoreDetailScreen() {
   const {
     loading,
     loadingProducts,
+    loadingMore,
+    hasMore,
     error,
     stationId,
     store,
@@ -79,6 +85,9 @@ export default function StoreDetailScreen() {
     isStreakPartner,
     openingHoursSchedule,
     coordinates,
+    searchQuery,
+    setSearchQuery,
+    loadMoreProducts,
     toggleFavorite,
     refresh,
   } = useStoreDetailData();
@@ -96,18 +105,51 @@ export default function StoreDetailScreen() {
     driving: import('./storeDetailRouteHelpers').RouteQuote | null;
     walking: import('./storeDetailRouteHelpers').RouteQuote | null;
   } | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [productFavorites, setProductFavorites] = useState<Record<string, boolean>>({});
 
+  const loadMoreRef = useRef(loadMoreProducts);
+  loadMoreRef.current = loadMoreProducts;
+  const hasMoreRef = useRef(hasMore);
+  hasMoreRef.current = hasMore;
+  const loadingMoreRef = useRef(loadingMore);
+  loadingMoreRef.current = loadingMore;
+  const loadingProductsRef = useRef(loadingProducts);
+  loadingProductsRef.current = loadingProducts;
+
   const layout = SHOP_DETAIL_LAYOUT;
+  const heroHeightPx = u(layout.heroHeight);
+
+  const tryLoadMore = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+      const distanceFromBottom =
+        contentSize.height - layoutMeasurement.height - contentOffset.y;
+      if (
+        distanceFromBottom < 320 &&
+        hasMoreRef.current &&
+        !loadingMoreRef.current &&
+        !loadingProductsRef.current
+      ) {
+        loadMoreRef.current();
+      }
+    },
+    [],
+  );
+
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      tryLoadMore(event);
+    },
+    [tryLoadMore],
+  );
 
   const resolvedFilters = filters.length > 0 ? filters : ['All'];
 
   const visibleProducts = useMemo(
-    () => filterShopProducts(products, searchQuery, activeFilter),
-    [products, searchQuery, activeFilter],
+    () => filterShopProducts(products, '', activeFilter),
+    [products, activeFilter],
   );
 
   const flashSaleImages = useMemo((): readonly ImageSourcePropType[] => {
@@ -375,19 +417,28 @@ export default function StoreDetailScreen() {
   const openProduct = useCallback(
     (item: ShopProductCardData) => {
       if (!stationId) return;
-      const isPromo = !!item.discountLabel || (!!item.originalPrice && !!item.price && item.originalPrice !== item.price);
-      if (!isPromo) return;
-      navigation.navigate('top-deals-detail', {
-        productId: item.id,
-        storeId: stationId,
-      });
+      const listCard = toShopDetailListCard(item, store?.name ?? '');
+      if (isActivePromoTrendingProduct(listCard)) {
+        navigation.navigate('top-deals-detail', {
+          productId: item.id,
+          storeId: stationId,
+        });
+      }
+      // Already on this store's page — non-promo products need no navigation.
     },
-    [navigation, stationId],
+    [navigation, stationId, store?.name],
   );
 
   const toggleListFavorite = useCallback((id: string) => {
     setProductFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
+
+  const handleScrollEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      tryLoadMore(event);
+    },
+    [tryLoadMore],
+  );
 
   const styles = useMemo(
     () =>
@@ -400,9 +451,16 @@ export default function StoreDetailScreen() {
           ...StyleSheet.absoluteFillObject,
           backgroundColor: '#ffffff',
         },
+        heroFixed: {
+          width: screenWidth,
+          height: heroHeightPx,
+          position: 'relative',
+          backgroundColor: '#000',
+          zIndex: 2,
+        },
         hero: {
           width: screenWidth,
-          height: u(layout.heroHeight),
+          height: heroHeightPx,
         },
         heroOverlay: {
           position: 'absolute',
@@ -410,6 +468,14 @@ export default function StoreDetailScreen() {
           left: 0,
           right: 0,
           height: u(layout.heroOverlayHeight),
+          pointerEvents: 'none',
+        },
+        stickyStoreHeader: {
+          backgroundColor: '#ffffff',
+          zIndex: 2,
+          paddingBottom: u(4),
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: 'rgba(0,0,0,0.08)',
         },
         productsSheet: {
           backgroundColor: '#ffffff',
@@ -448,7 +514,7 @@ export default function StoreDetailScreen() {
           color: '#fe5200',
         },
       }),
-    [insets.bottom, layout, screenWidth, u],
+    [heroHeightPx, insets.bottom, layout, screenWidth, u],
   );
 
   const renderGridRows = useCallback(
@@ -552,45 +618,54 @@ export default function StoreDetailScreen() {
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
+      <View style={styles.heroFixed}>
+        <Image
+          source={heroSource}
+          onError={() => setHeroImageError(true)}
+          style={styles.hero}
+          resizeMode="cover"
+          accessibilityLabel={store.name}
+        />
+        <LinearGradient
+          colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
+          style={styles.heroOverlay}
+        />
+        <ShopDetailCarouselDots u={u} />
+        <ShopDetailHeroHeader
+          u={u}
+          topInset={insets.top}
+          favorited={isFavorite}
+          onBack={handleBack}
+          onToggleFavorite={toggleFavorite}
+        />
+      </View>
+
       <ScrollView
+        style={{ flex: 1, zIndex: 1 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + u(16) }}
+        scrollEventThrottle={16}
+        stickyHeaderIndices={[0]}
+        onScroll={handleScroll}
+        onScrollEndDrag={handleScrollEnd}
+        onMomentumScrollEnd={handleScrollEnd}
       >
-        <View>
-          <Image
-            source={heroSource}
-            onError={() => setHeroImageError(true)}
-            style={styles.hero}
-            resizeMode="cover"
-            accessibilityLabel={store.name}
-          />
-          <LinearGradient
-            colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
-            style={styles.heroOverlay}
-          />
-          <ShopDetailHeroHeader
+        <View style={styles.stickyStoreHeader}>
+          <ShopDetailStoreInfo u={u} store={store} onOpenHoursPress={openOpeningHours} />
+          <ShopDetailStatsRow
             u={u}
-            topInset={insets.top}
-            favorited={isFavorite}
-            onBack={handleBack}
-            onToggleFavorite={toggleFavorite}
+            store={store}
+            screenWidth={screenWidth}
+            onRatingPress={openRatingsReviews}
           />
-          <ShopDetailCarouselDots u={u} />
+          <ShopDetailActionRow
+            u={u}
+            onDirections={openRouteOverview}
+            onShare={handleShare}
+          />
         </View>
 
-        <ShopDetailStoreInfo u={u} store={store} onOpenHoursPress={openOpeningHours} />
-        <ShopDetailStatsRow
-          u={u}
-          store={store}
-          screenWidth={screenWidth}
-          onRatingPress={openRatingsReviews}
-        />
-        <ShopDetailActionRow
-          u={u}
-          onDirections={openRouteOverview}
-          onShare={handleShare}
-        />
         {isStreakPartner ? (
           <ShopDetailRewardsBanner u={u} onGetStarted={openCoffeeStreak} />
         ) : null}
@@ -669,6 +744,12 @@ export default function StoreDetailScreen() {
 
               {afterFlashSale.length > 0 ? (
                 <View style={styles.gridWrap}>{renderGridRows(afterFlashSale)}</View>
+              ) : null}
+
+              {loadingMore ? (
+                <View style={{ alignItems: 'center', paddingVertical: u(16) }}>
+                  <ActivityIndicator color="#fe5200" />
+                </View>
               ) : null}
             </>
           )}

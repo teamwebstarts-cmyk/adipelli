@@ -28,7 +28,6 @@ const PLAY_LAYOUT = {
   contentWidth: 385,
   headerGradientHeight: 280,
   headerGapBelow: 24,
-  subtitleMarginBottom: 18,
 
   titleSize: 22,
   titleLineHeight: 28,
@@ -87,12 +86,11 @@ export default function PlayEmptyScreen() {
           lineHeight: u(L.subtitleLineHeight),
           color: L.subtitleColor,
           marginTop: u(4),
-          marginBottom: u(L.subtitleMarginBottom),
         },
         stateBlock: {
+          flex: 1,
+          justifyContent: 'center',
           alignItems: 'center',
-          paddingTop: u(40),
-          paddingBottom: u(40),
           paddingHorizontal: u(padX),
         },
       }),

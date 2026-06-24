@@ -12,6 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 
 import {
   WALLET_COPY,
@@ -90,12 +91,7 @@ export function WalletBalanceCard({ u, balanceCoins }: ScaleProps & { balanceCoi
           </View>
         </View>
         <View style={[styles.balanceCoinsRow, { paddingLeft: u(20), marginTop: u(8), alignItems: 'flex-end' }]}>
-          <Image
-            source={WALLET_IMAGES.coin}
-            style={{ width: u(28.374), height: u(29.72), marginBottom: u(2) }}
-            resizeMode="contain"
-            accessibilityLabel="Coins"
-          />
+          <FyngoCoinImage width={u(28.374)} height={u(29.72)} style={{ marginBottom: u(2) }} accessibilityLabel="Coins" />
           <Text style={[styles.coinAmount, { fontSize: u(35), lineHeight: u(35), marginLeft: u(8) }]}>
             {balanceCoins}
           </Text>

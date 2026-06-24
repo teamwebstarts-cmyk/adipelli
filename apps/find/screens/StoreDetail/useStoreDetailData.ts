@@ -43,6 +43,13 @@ import {
   type StoreReviewUpdatedPayload,
 } from './storeReviewEvents';
 
+/** Initial window — enough to fill the screen without loading the full catalog. */
+const INITIAL_PAGE_SIZE = 20;
+/** Subsequent pages — triggered when user scrolls near the bottom. */
+const LOAD_MORE_PAGE_SIZE = 15;
+/** ponytail: 300ms coalesce; upgrade path is useDeferredValue if input lag shows up */
+const SEARCH_DEBOUNCE_MS = 300;
+
 type StoreDetailRouteParams = {
   stationId?: string;
   userLat?: number;
@@ -52,6 +59,8 @@ type StoreDetailRouteParams = {
 export type UseStoreDetailDataResult = {
   loading: boolean;
   loadingProducts: boolean;
+  loadingMore: boolean;
+  hasMore: boolean;
   error: string | null;
   stationId: string | undefined;
   store: ShopDetailStore | null;
@@ -65,6 +74,9 @@ export type UseStoreDetailDataResult = {
   rawStation: Record<string, unknown> | null;
   /** True only when the backend says this store is in the Coffee Streak program. */
   isStreakPartner: boolean;
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  loadMoreProducts: () => Promise<void>;
   toggleFavorite: () => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -99,6 +111,20 @@ async function resolveUserCoordinates(
   return {};
 }
 
+function readTotalProducts(
+  inv: unknown,
+  skip: number,
+  pageLen: number,
+  limit: number,
+): number {
+  const record = inv as { totalProducts?: unknown } | null | undefined;
+  const total = Number(record?.totalProducts);
+  if (Number.isFinite(total) && total >= 0) return total;
+  // ponytail: backend omitted total — infer "maybe more" when page is full
+  if (pageLen >= limit) return skip + pageLen + 1;
+  return skip + pageLen;
+}
+
 export function useStoreDetailData(): UseStoreDetailDataResult {
   const route = useRoute();
   const params = (route.params ?? {}) as StoreDetailRouteParams;
@@ -108,11 +134,18 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
 
   const [loading, setLoading] = useState(true);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [store, setStore] = useState<ShopDetailStore | null>(null);
   const [coordinates, setCoordinates] = useState<{ lat: number; lng: number } | null>(null);
   const [rawStation, setRawStation] = useState<Record<string, unknown> | null>(null);
   const [inventoryItems, setInventoryItems] = useState<StoreInventoryItem[]>([]);
+  /** Raw API offset for the next page (unfiltered row count, not age-filtered length). */
+  const [inventorySkip, setInventorySkip] = useState(0);
+  const [totalProducts, setTotalProducts] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [inventoryRefreshKey, setInventoryRefreshKey] = useState(0);
   const [reviewsSummary, setReviewsSummary] = useState<StoreDetailReviewsSummary>({
     rating: 0,
     count: 0,
@@ -123,6 +156,8 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
   const [user, setUser] = useState<unknown>(null);
 
   const mountedRef = useRef(true);
+  const configLoadedIdsRef = useRef(new Set<string>());
+  const loadingMoreRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -141,6 +176,139 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     };
   }, []);
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const fetchInventoryPage = useCallback(
+    async (skip: number, limit: number, search: string) => {
+      if (!stationId) return { baseItems: [] as StoreInventoryItem[], totalProducts: 0 };
+
+      const inv = await fetchWithCache(
+        queryKeys.storeInventoryPage(stationId, { skip, limit, search }),
+        () =>
+          inventoryService.getByStore(stationId, {
+            skip,
+            limit,
+            search: search || undefined,
+          }),
+        { staleTime: queryTTL.short },
+      );
+      const baseItems = mapInventoryResponseToItems(inv);
+      return {
+        baseItems,
+        totalProducts: readTotalProducts(inv, skip, baseItems.length, limit),
+      };
+    },
+    [stationId],
+  );
+
+  const enrichWithConfigs = useCallback(
+    async (baseItems: StoreInventoryItem[]) => {
+      if (!stationId || baseItems.length === 0) return baseItems;
+
+      const newIds = baseItems
+        .map((item) => String(item.id))
+        .filter((id) => !configLoadedIdsRef.current.has(id));
+      if (newIds.length === 0) return baseItems;
+
+      let byCfg: Record<string, Record<string, unknown>> = {};
+      try {
+        byCfg = (await storeProductConfigService.getBatch(
+          String(stationId),
+          newIds,
+        )) as unknown as Record<string, Record<string, unknown>>;
+      } catch {
+        byCfg = {};
+      }
+      newIds.forEach((id) => configLoadedIdsRef.current.add(id));
+      return mergeStoreProductConfig(baseItems, byCfg);
+    },
+    [stationId],
+  );
+
+  const loadInventoryFirstPage = useCallback(
+    async (search: string) => {
+      if (!stationId) {
+        setLoadingProducts(false);
+        return;
+      }
+
+      setLoadingProducts(true);
+      setInventoryItems([]);
+      setInventorySkip(0);
+      configLoadedIdsRef.current.clear();
+
+      try {
+        const { baseItems, totalProducts: total } = await fetchInventoryPage(
+          0,
+          INITIAL_PAGE_SIZE,
+          search,
+        );
+        const merged = await enrichWithConfigs(baseItems);
+        if (!mountedRef.current) return;
+        setInventoryItems(merged);
+        setInventorySkip(baseItems.length);
+        setTotalProducts(total);
+      } catch {
+        if (mountedRef.current) {
+          setInventoryItems([]);
+          setInventorySkip(0);
+          setTotalProducts(0);
+        }
+      } finally {
+        if (mountedRef.current) setLoadingProducts(false);
+      }
+    },
+    [enrichWithConfigs, fetchInventoryPage, stationId],
+  );
+
+  useEffect(() => {
+    if (!stationId) return;
+    loadInventoryFirstPage(debouncedSearch);
+  }, [stationId, debouncedSearch, inventoryRefreshKey, loadInventoryFirstPage]);
+
+  const loadMoreProducts = useCallback(async () => {
+    if (!stationId || loadingMoreRef.current || loadingProducts) return;
+    if (inventorySkip >= totalProducts) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+
+    try {
+      const skip = inventorySkip;
+      const { baseItems, totalProducts: total } = await fetchInventoryPage(
+        skip,
+        LOAD_MORE_PAGE_SIZE,
+        debouncedSearch,
+      );
+      if (baseItems.length === 0) {
+        if (mountedRef.current) setTotalProducts(total);
+        return;
+      }
+
+      const merged = await enrichWithConfigs(baseItems);
+      if (!mountedRef.current) return;
+      setInventoryItems((prev) => [...prev, ...merged]);
+      setInventorySkip(skip + baseItems.length);
+      setTotalProducts(total);
+    } catch (err) {
+      console.warn('loadMoreProducts failed', err);
+    } finally {
+      loadingMoreRef.current = false;
+      if (mountedRef.current) setLoadingMore(false);
+    }
+  }, [
+    debouncedSearch,
+    enrichWithConfigs,
+    fetchInventoryPage,
+    inventorySkip,
+    loadingProducts,
+    stationId,
+    totalProducts,
+  ]);
+
   const load = useCallback(async (options?: { freshCoords?: boolean }) => {
     if (!stationId) {
       setError('No station selected');
@@ -150,7 +318,6 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     }
 
     setLoading(true);
-    setLoadingProducts(true);
     setError(null);
 
     try {
@@ -197,34 +364,6 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
       }));
 
       setLoading(false);
-
-      fetchWithCache(
-        queryKeys.storeInventory(stationId),
-        () => inventoryService.getByStore(stationId),
-        { staleTime: queryTTL.short },
-      )
-        .then(async (inv) => {
-          if (!mountedRef.current) return;
-          const baseItems = mapInventoryResponseToItems(inv);
-          const ids = baseItems.map((item) => String(item.id));
-          let byCfg: Record<string, Record<string, unknown>> = {};
-          try {
-            byCfg = (await fetchWithCache(
-              queryKeys.storeProductConfigs(stationId),
-              () => storeProductConfigService.getBatch(String(stationId), ids) as unknown as Promise<Record<string, Record<string, unknown>>>,
-              { staleTime: queryTTL.short },
-            )) as Record<string, Record<string, unknown>>;
-          } catch {
-            byCfg = {};
-          }
-          setInventoryItems(mergeStoreProductConfig(baseItems, byCfg));
-        })
-        .catch(() => {
-          if (mountedRef.current) setInventoryItems([]);
-        })
-        .finally(() => {
-          if (mountedRef.current) setLoadingProducts(false);
-        });
 
       fetchWithCache(
         queryKeys.storeReviews(stationId),
@@ -329,8 +468,6 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
       STORE_REVIEW_UPDATED_EVENT,
       (payload: StoreReviewUpdatedPayload) => {
         if (!stationId || String(payload.storeId) !== String(stationId)) return;
-        // Drop any cached review / review-stats for this store so the next
-        // read picks up the freshest values from the server.
         invalidateQuery(queryKeys.storeReviews(stationId));
         invalidateQuery(queryKeys.storeReviewStats(stationId));
         refreshReviewsSummary();
@@ -376,6 +513,8 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     [ageFilteredItems],
   );
 
+  const hasMore = inventorySkip < totalProducts;
+
   const openingHoursSchedule = useMemo(
     () =>
       mapOpeningHoursToModalSchedule(
@@ -390,9 +529,16 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     return flag === true;
   }, [rawStation]);
 
+  const refresh = useCallback(async () => {
+    setInventoryRefreshKey((key) => key + 1);
+    await load({ freshCoords: true });
+  }, [load]);
+
   return {
     loading,
     loadingProducts,
+    loadingMore,
+    hasMore,
     error,
     stationId,
     store,
@@ -405,7 +551,10 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     coordinates,
     rawStation,
     isStreakPartner,
+    searchQuery,
+    setSearchQuery,
+    loadMoreProducts,
     toggleFavorite,
-    refresh: () => load({ freshCoords: true }),
+    refresh,
   };
 }

@@ -10,6 +10,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import type { ReferralRecord } from '@/services/referral';
 import { REFERRAL_HISTORY_ICONS, REFERRAL_HISTORY_IMAGES } from '@/screens/ReferralHistory/referralHistoryScreenAssets';
 
@@ -159,13 +160,9 @@ export function ReferralCoinBadge({ u, amount }: ScaleProps & { amount: string }
         },
       ]}
     >
-      <Image
-        source={REFERRAL_IMAGES.coin}
-        style={{
-          width: u(L.coinIconWidth),
-          height: u(L.coinIconHeight),
-        }}
-        resizeMode="contain"
+      <FyngoCoinImage
+        width={u(L.coinIconWidth)}
+        height={u(L.coinIconHeight)}
         accessibilityLabel="Reward coins"
       />
       <Text
@@ -337,12 +334,7 @@ export function ReferralHowItWorks({ u }: ScaleProps) {
                   >
                     {step.subtitlePrefix}{' '}
                   </Text>
-                  <Image
-                    source={REFERRAL_IMAGES.coin}
-                    style={{ width: u(10), height: u(10) }}
-                    resizeMode="contain"
-                    accessibilityLabel="Coins"
-                  />
+                  <FyngoCoinImage size={u(10)} accessibilityLabel="Coins" />
                   <Text
                     style={[
                       styles.stepPointsValue,

@@ -77,6 +77,10 @@ export default function TopDealsListScreen() {
       StyleSheet.create({
         root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
         topToMiddleBg: { position: 'absolute', top: 0, left: 0 },
+        stickyHeader: {
+          paddingHorizontal: u(layout.contentPadX),
+          paddingTop: insets.top + u(16),
+        },
         listContent: {
           paddingHorizontal: u(layout.contentPadX),
           paddingBottom: insets.bottom + u(32),
@@ -91,25 +95,12 @@ export default function TopDealsListScreen() {
         },
         loader: { paddingTop: u(120), alignItems: 'center' },
       }),
-    [insets.bottom, layout, u],
+    [insets.bottom, insets.top, layout, u],
   );
 
-  const renderItem: ListRenderItem<ProductCardData> = useCallback(
-    createProductCardGridRenderer(sx, {
-      onItemPress: openDetail,
-      onToggleFavorite: toggleFavorite,
-    }),
-    [openDetail, sx, toggleFavorite],
-  );
-
-  const columnWrapperStyle = useMemo(
-    () => productCardGridColumnStyle(u, layout.rowGap),
-    [layout.rowGap, u],
-  );
-
-  const listHeader = useMemo(
+  const stickyHeader = useMemo(
     () => (
-      <View style={{ paddingTop: insets.top + u(16) }}>
+      <View style={styles.stickyHeader}>
         <FyngoScreenHeader
           u={u}
           title="Top Deals"
@@ -129,13 +120,27 @@ export default function TopDealsListScreen() {
     ),
     [
       handleBack,
-      insets.top,
       layout.contentWidth,
       layout.searchBarMarginBottom,
       layout.searchBarTop,
       searchQuery,
+      setSearchQuery,
+      styles.stickyHeader,
       u,
     ],
+  );
+
+  const renderItem: ListRenderItem<ProductCardData> = useCallback(
+    createProductCardGridRenderer(sx, {
+      onItemPress: openDetail,
+      onToggleFavorite: toggleFavorite,
+    }),
+    [openDetail, sx, toggleFavorite],
+  );
+
+  const columnWrapperStyle = useMemo(
+    () => productCardGridColumnStyle(u, layout.rowGap),
+    [layout.rowGap, u],
   );
 
   if (loading && visibleDeals.length === 0) {
@@ -160,34 +165,40 @@ export default function TopDealsListScreen() {
       </View>
 
       {isEmpty ? (
-        <ScrollView
-          contentContainerStyle={[styles.listContent, styles.emptyScroll]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FE5200" />}
-        >
-          {listHeader}
-          <View style={styles.emptyBlock}>
-            <FyngoEmptyState
-              u={u}
-              title={TOP_DEALS_EMPTY_COPY.title}
-              description={TOP_DEALS_EMPTY_COPY.description}
-            />
-          </View>
-        </ScrollView>
+        <>
+          {stickyHeader}
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={[styles.listContent, styles.emptyScroll]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FE5200" />}
+          >
+            <View style={styles.emptyBlock}>
+              <FyngoEmptyState
+                u={u}
+                title={TOP_DEALS_EMPTY_COPY.title}
+                description={TOP_DEALS_EMPTY_COPY.description}
+              />
+            </View>
+          </ScrollView>
+        </>
       ) : (
-        <FlatList
-          data={visibleDeals}
-          renderItem={renderItem}
-          keyExtractor={productCardGridKeyExtractor}
-          numColumns={2}
-          ListHeaderComponent={listHeader}
-          columnWrapperStyle={columnWrapperStyle}
-          contentContainerStyle={[styles.listContent, { paddingTop: 0 }]}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FE5200" />}
-        />
+        <>
+          {stickyHeader}
+          <FlatList
+            style={{ flex: 1 }}
+            data={visibleDeals}
+            renderItem={renderItem}
+            keyExtractor={productCardGridKeyExtractor}
+            numColumns={2}
+            columnWrapperStyle={columnWrapperStyle}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FE5200" />}
+          />
+        </>
       )}
     </View>
   );

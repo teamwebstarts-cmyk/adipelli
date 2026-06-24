@@ -21,6 +21,7 @@ import {
   mapStationSuggestions,
 } from './searchDataMappers';
 import type { TrendingProductCardData } from '@/components/trending-product';
+import { navigateFromTrendingProduct } from '../../utils/trendingProductNav';
 import type { HomeStoreCardData } from '../Dashboard/figma/homeStoreCardAssets';
 import {
   STORE_REVIEW_UPDATED_EVENT,
@@ -271,19 +272,11 @@ export function useSearchScreenData(initialQuery = '') {
 
   const openProduct = useCallback(
     (product: TrendingProductCardData) => {
-      const isPromo = !!product.discountBadge || !!product.promoProductId || (!!product.price && !!product.originalPrice && product.price !== product.originalPrice);
-      if (!isPromo) return;
-      searchService.record({ term: product.title, type: 'product', targetId: product.id });
-      navigation.navigate('top-deals-detail', {
-        productId: product.id,
-        storeId: product.storeId,
-        productName: product.title,
-        category: product.description,
-        favorited: product.favorited,
-        dealPrice: parseMoneyParam(product.price),
-        originalPrice: parseMoneyParam(product.originalPrice),
-        badgeLabel: product.discountBadge,
-        rewardPoints: product.points,
+      navigateFromTrendingProduct(navigation, product, {
+        parseMoney: parseMoneyParam,
+        recordSearch: (term, targetId) => {
+          searchService.record({ term, type: 'product', targetId });
+        },
       });
     },
     [navigation],

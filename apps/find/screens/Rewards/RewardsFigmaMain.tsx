@@ -164,6 +164,7 @@ export function RewardsFigmaMain({
         },
         scanBannerWrap: {
           marginBottom: u(layout.scanToTierGap),
+          backgroundColor: FIGMA_COLORS.screenBg,
         },
         tierCardWrap: {
           marginBottom: u(layout.tierToSavedGap),
@@ -220,6 +221,12 @@ export function RewardsFigmaMain({
           <Text style={styles.subtitle}>Cashback & Tasks</Text>
         </View>
 
+        {canUseRewards ? (
+          <View style={styles.scanBannerWrap}>
+            <RewardsScanReceiptBanner u={u} onPress={onScan} />
+          </View>
+        ) : null}
+
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
@@ -240,9 +247,6 @@ export function RewardsFigmaMain({
 
           {canUseRewards ? (
             <>
-              <View style={styles.scanBannerWrap}>
-                <RewardsScanReceiptBanner u={u} onPress={onScan} />
-              </View>
               <View style={styles.tierCardWrap}>
                 <RewardsTierJourneyCard
                   u={u}

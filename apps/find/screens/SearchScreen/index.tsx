@@ -22,7 +22,7 @@ import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { HomeStoreCard } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 
-import { SearchScreenSkeleton, SearchContentSkeleton } from '@/components/skeleton';
+import { SearchContentSkeleton } from '@/components/skeleton';
 import { SEARCH_SCREEN_COPY, SEARCH_SCREEN_LAYOUT } from './searchScreenAssets';
 import { useSearchScreenData } from './useSearchScreenData';
 
@@ -60,9 +60,12 @@ export default function SearchScreen() {
     () =>
       StyleSheet.create({
         root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
-        content: { flexGrow: 1, paddingHorizontal: padX },
-        headerBlock: { paddingTop: insets.top + u(16) },
-        scrollContent: { flexGrow: 1, paddingBottom: insets.bottom + u(40) },
+        stickyHeader: {
+          paddingHorizontal: padX,
+          paddingTop: insets.top + u(16),
+          paddingBottom: u(8),
+        },
+        scrollContent: { flexGrow: 1, paddingHorizontal: padX, paddingBottom: insets.bottom + u(40) },
         sectionBlock: { marginTop: u(layout.sectionGap) },
         emptyBlock: {
           flex: 1,
@@ -99,7 +102,26 @@ export default function SearchScreen() {
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.stickyHeader}>
+          <FyngoScreenHeader
+            u={u}
+            title={SEARCH_SCREEN_COPY.title}
+            onBack={handleBack}
+            titleMarginBottom={layout.titleToSearchGap}
+          />
+          <FyngoSearchBar
+            u={u}
+            width={layout.contentWidth}
+            value={query}
+            onChangeText={setQuery}
+            onScannerPress={openScanner}
+            placeholder={SEARCH_SCREEN_COPY.placeholder}
+            autoFocus
+          />
+        </View>
+
         <ScrollView
+          style={{ flex: 1 }}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -112,85 +134,61 @@ export default function SearchScreen() {
             />
           }
         >
-          <View style={styles.content}>
-            <View style={styles.headerBlock}>
-              <FyngoScreenHeader
+          {loading || popularLoading || isRefetching ? (
+            <SearchContentSkeleton u={u} />
+          ) : showNoResults ? (
+            <View style={styles.emptyBlock}>
+              <FyngoEmptyState u={u} query={query} />
+            </View>
+          ) : showIdleEmpty ? (
+            <View style={styles.emptyBlock}>
+              <FyngoEmptyState
                 u={u}
-                title={SEARCH_SCREEN_COPY.title}
-                onBack={handleBack}
-                titleMarginBottom={layout.titleToSearchGap}
-              />
-              <FyngoSearchBar
-                u={u}
-                width={layout.contentWidth}
-                value={query}
-                onChangeText={setQuery}
-                onScannerPress={openScanner}
-                placeholder={SEARCH_SCREEN_COPY.placeholder}
-                autoFocus
+                title={SEARCH_IDLE_EMPTY_COPY.title}
+                description={SEARCH_IDLE_EMPTY_COPY.description}
               />
             </View>
+          ) : (
+            <>
+              {storeCards.length > 0 ? (
+                <View style={styles.sectionBlock}>
+                  <SearchSectionTitle u={u} light={storesCopy.light} bold={storesCopy.bold} />
+                  {storeCards.map((store, index) => (
+                    <HomeStoreCard
+                      key={`${store.id}-${index}`}
+                      sx={sx}
+                      {...store}
+                      onPress={() => openStation(store.id, store.name)}
+                      onRatingPress={() =>
+                        navigation.navigate('ratings-reviews', {
+                          stationId: store.id,
+                          storeName: store.name,
+                          category: store.category,
+                        })
+                      }
+                      marginBottom={index < storeCards.length - 1 ? layout.storeCardGap : 0}
+                    />
+                  ))}
+                </View>
+              ) : null}
 
-            {showNoResults ? (
-              <View style={styles.emptyBlock}>
-                <FyngoEmptyState u={u} query={query} />
-              </View>
-            ) : showIdleEmpty ? (
-              <View style={styles.emptyBlock}>
-                <FyngoEmptyState
-                  u={u}
-                  title={SEARCH_IDLE_EMPTY_COPY.title}
-                  description={SEARCH_IDLE_EMPTY_COPY.description}
-                />
-              </View>
-            ) : (loading || popularLoading) && storeCards.length === 0 && trendingCards.length === 0 ? (
-              <SearchContentSkeleton u={u} />
-            ) : (
-              <>
-                {storeCards.length > 0 ? (
-                  <View style={styles.sectionBlock}>
-                    <SearchSectionTitle u={u} light={storesCopy.light} bold={storesCopy.bold} />
-                    {storeCards.map((store, index) => (
-                      <HomeStoreCard
-                        key={`${store.id}-${index}`}
-                        sx={sx}
-                        {...store}
-                        onPress={() => openStation(store.id, store.name)}
-                        onRatingPress={() =>
-                          navigation.navigate('ratings-reviews', {
-                            stationId: store.id,
-                            storeName: store.name,
-                            category: store.category,
-                          })
-                        }
-                        marginBottom={index < storeCards.length - 1 ? layout.storeCardGap : 0}
-                      />
-                    ))}
-                  </View>
-                ) : null}
-
-                {trendingCards.length > 0 ? (
-                  <View style={styles.sectionBlock}>
-                    <SearchSectionTitle u={u} light={productsCopy.light} bold={productsCopy.bold} />
-                    {trendingCards.map((product, index) => {
-                      const isPromo = !!product.discountBadge || !!product.promoProductId || (!!product.price && !!product.originalPrice && product.price !== product.originalPrice);
-                      return (
-                        <TrendingProductCard
-                          key={`${product.id}-${index}`}
-                          u={u}
-                          coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
-                          {...product}
-                          disabled={!isPromo}
-                          onToggleFavorite={() => toggleFavorite(product.id)}
-                          onPress={() => openProduct(product)}
-                        />
-                      );
-                    })}
-                  </View>
-                ) : null}
-              </>
-            )}
-          </View>
+              {trendingCards.length > 0 ? (
+                <View style={styles.sectionBlock}>
+                  <SearchSectionTitle u={u} light={productsCopy.light} bold={productsCopy.bold} />
+                  {trendingCards.map((product, index) => (
+                    <TrendingProductCard
+                      key={`${product.id}-${index}`}
+                      u={u}
+                      coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
+                      {...product}
+                      onToggleFavorite={() => toggleFavorite(product.id)}
+                      onPress={() => openProduct(product)}
+                    />
+                  ))}
+                </View>
+              ) : null}
+            </>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

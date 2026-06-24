@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Animated,
   Image,
   ImageSourcePropType,
   Platform,
@@ -129,40 +130,50 @@ export function ShopDetailStoreInfo({
   u,
   store,
   onOpenHoursPress,
-}: ScaleProps & { store: ShopDetailStore; onOpenHoursPress?: () => void }) {
+  titleFadeOpacity,
+}: ScaleProps & {
+  store: ShopDetailStore;
+  onOpenHoursPress?: () => void;
+  /** Fades category + title while the sticky store-name bar appears on scroll. */
+  titleFadeOpacity?: Animated.AnimatedInterpolation<number>;
+}) {
   const L = SHOP_DETAIL_LAYOUT;
   const Pin = SHOP_DETAIL_ICONS.locationPin;
   const OpenDot = SHOP_DETAIL_ICONS.openDot;
+  const TitleBlock = titleFadeOpacity ? Animated.View : View;
+  const TitleText = titleFadeOpacity ? Animated.Text : Text;
 
   return (
     <View style={{ paddingHorizontal: u(L.contentPadX), marginTop: u(L.categoryMarginTop) }}>
-      <Text
-        style={[
-          styles.category,
-          {
-            fontSize: u(L.categorySize),
-            lineHeight: u(L.categoryLineHeight),
-            color: L.categoryColor,
-          },
-        ]}
-      >
-        {store.category}
-      </Text>
+      <TitleBlock style={titleFadeOpacity ? { opacity: titleFadeOpacity } : undefined}>
+        <Text
+          style={[
+            styles.category,
+            {
+              fontSize: u(L.categorySize),
+              lineHeight: u(L.categoryLineHeight),
+              color: L.categoryColor,
+            },
+          ]}
+        >
+          {store.category}
+        </Text>
 
-      <Text
-        style={[
-          styles.title,
-          {
-            fontSize: u(L.titleSize),
-            lineHeight: u(L.titleLineHeight),
-            color: L.titleColor,
-            marginTop: u(L.categoryToTitleGap),
-          },
-        ]}
-        numberOfLines={1}
-      >
-        {store.name}
-      </Text>
+        <TitleText
+          style={[
+            styles.title,
+            {
+              fontSize: u(L.titleSize),
+              lineHeight: u(L.titleLineHeight),
+              color: L.titleColor,
+              marginTop: u(L.categoryToTitleGap),
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {store.name}
+        </TitleText>
+      </TitleBlock>
 
       <View style={[styles.addressRow, { marginTop: u(L.addressMarginTop) }]}>
         <Pin width={u(13)} height={u(16.25)} />

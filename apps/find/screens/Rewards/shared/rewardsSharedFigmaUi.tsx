@@ -7,10 +7,11 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { FIGMA_FONT } from '@/theme/fonts';
 import { ProductCardShadowShell } from '@/components/common';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 
 import {
   REWARDS_CARD_SHADOW,
@@ -38,13 +39,9 @@ export function RewardsCoinBadge({ u, amount }: ScaleProps & { amount: string })
         },
       ]}
     >
-      <Image
-        source={REWARDS_IMAGES.coin}
-        style={{
-          width: u(23.542),
-          height: u(24.659),
-        }}
-        resizeMode="contain"
+      <FyngoCoinImage
+        width={u(23.542)}
+        height={u(24.659)}
         accessibilityLabel="Coin balance icon"
       />
       <Text
@@ -397,8 +394,16 @@ function TaskProgressRing({
   goal,
 }: ScaleProps & { current: number; goal: number }) {
   const L = REWARDS_SHARED_LAYOUT;
-  const ProgressIcon = REWARDS_ICONS.taskProgressRing;
   const size = u(L.taskProgressRingSize);
+  const safeGoal = goal > 0 ? goal : 1;
+  const percent = Math.min(1, Math.max(0, current / safeGoal));
+  const cx = 33.5;
+  const cy = 33.5;
+  const outerRadius = 22;
+  const strokeWidth = 6;
+  const circumference = 2 * Math.PI * outerRadius;
+  const dash = circumference * percent;
+  const gap = circumference - dash;
 
   return (
     <View
@@ -408,19 +413,47 @@ function TaskProgressRing({
         alignItems: 'center',
         justifyContent: 'center',
       }}
+      accessibilityLabel={`Task progress ${current} of ${safeGoal}`}
     >
-      <ProgressIcon width={size} height={size} />
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 67 67"
+        style={{ position: 'absolute', top: 0, left: 0 }}
+      >
+        <G rotation={-90} originX={cx} originY={cy}>
+          <Circle
+            cx={cx}
+            cy={cy}
+            r={outerRadius}
+            stroke="#F3F3F3"
+            strokeWidth={strokeWidth}
+            fill="none"
+          />
+          {percent > 0 ? (
+            <Circle
+              cx={cx}
+              cy={cy}
+              r={outerRadius}
+              stroke="#FE5200"
+              strokeWidth={strokeWidth}
+              fill="none"
+              strokeLinecap="round"
+              strokeDasharray={`${dash} ${gap}`}
+            />
+          ) : null}
+        </G>
+      </Svg>
       <Text
         style={[
           styles.progressRingText,
           {
             fontSize: u(11),
             lineHeight: u(14),
-            position: 'absolute',
           },
         ]}
       >
-        {`${current}/${goal}`}
+        {`${current}/${safeGoal}`}
       </Text>
     </View>
   );

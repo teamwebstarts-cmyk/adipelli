@@ -23,6 +23,7 @@ import IconClose from '../../../assets/images/rewoard and offer icosn/Vector-2.s
 import IconDivider from '../../../assets/images/rewoard and offer icosn/Vector 191.svg';
 import IconReceiptDivider from '../../../assets/images/rewoard and offer icosn/Vector 191.svg';
 import IconBullet from '../../../assets/images/rewoard and offer icosn/Ellipse 2378.svg';
+import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 /** Shared layout tokens for Rewards flow (428×926). */
 export const REWARDS_SHARED_LAYOUT = {
@@ -88,17 +89,17 @@ export const REWARDS_CARD_SHADOW = {
 } as const;
 
 export const REWARDS_IMAGES = {
-  coin: require('../../../assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2.png'),
-  coinSmall: require('../../../assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2-1.png'),
+  coin: FYNGO_COIN_IMAGE,
+  coinSmall: FYNGO_COIN_IMAGE,
   bronzeCoin: require('../../../assets/images/reword and offeres image/33 2.png'),
   silverCoin: require('../../../assets/images/reword and offeres image/2 7.png'),
-  goldCoin: require('../../../assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2-1.png'),
+  goldCoin: FYNGO_COIN_IMAGE,
   /** Figma export — node 534:3188 (saved receipts icon). */
   savedReceiptsIcon: require('../../../assets/images/rewards/saved-receipts-icon.png'),
   rewardSpendStar: require('../../../assets/images/reword and offeres image/source/bg_removal [Background removed].png'),
   receiptScanBg: require('../../../assets/images/scan/camera-preview.png'),
   silverTierCoin: require('../../../assets/images/reword and offeres image/2 7.png'),
-  goldTierCoin: require('../../../assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2-1.png'),
+  goldTierCoin: FYNGO_COIN_IMAGE,
 } as const;
 
 export const REWARDS_ICONS = {

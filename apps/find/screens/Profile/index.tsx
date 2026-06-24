@@ -689,6 +689,7 @@ const ProfileScreen = () => {
           height: u(layout.headerGradientHeight) + insets.top,
         },
         content: { flex: 1, paddingHorizontal: u(layout.contentPadX) },
+        fixedTop: { paddingHorizontal: u(layout.contentPadX) },
         headerBlock: { paddingTop: insets.top + u(16) },
         title: {
           fontFamily: FIGMA_FONT.semibold,
@@ -740,6 +741,40 @@ const ProfileScreen = () => {
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
+      <View style={figmaStyles.fixedTop}>
+        <View style={figmaStyles.headerBlock}>
+          {navigation.canGoBack() && (
+            <View style={{ marginBottom: u(layout.titleGapAfterBackButton) }}>
+              <SettingsBackButton u={u} onPress={handleBack} />
+            </View>
+          )}
+          <Text style={figmaStyles.title}>Settings</Text>
+          <Text style={figmaStyles.subtitle}>Manage your account details</Text>
+        </View>
+
+        <SettingsProfileCard
+          u={u}
+          name={displayName}
+          email={displayEmail}
+          showVerified={!!user?.email}
+          onPress={handleOpenProfileActionModal}
+        />
+
+        <View style={figmaStyles.quickRow}>
+          {SETTINGS_QUICK_ACTIONS.map((action) => (
+            <SettingsQuickActionCard
+              key={action.id}
+              u={u}
+              actionId={action.id}
+              label={action.label}
+              onPress={() => handleQuickActionPress(action.id)}
+            />
+          ))}
+        </View>
+
+        <SettingsDivider u={u} screenWidth={screenWidth} />
+      </View>
+
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={figmaStyles.scrollContent}
@@ -747,38 +782,6 @@ const ProfileScreen = () => {
         bounces
       >
         <View style={figmaStyles.content}>
-          <View style={figmaStyles.headerBlock}>
-            {navigation.canGoBack() && (
-              <View style={{ marginBottom: u(layout.titleGapAfterBackButton) }}>
-                <SettingsBackButton u={u} onPress={handleBack} />
-              </View>
-            )}
-            <Text style={figmaStyles.title}>Settings</Text>
-            <Text style={figmaStyles.subtitle}>Manage your account details</Text>
-          </View>
-
-          <SettingsProfileCard
-            u={u}
-            name={displayName}
-            email={displayEmail}
-            showVerified={!!user?.email}
-            onPress={handleOpenProfileActionModal}
-          />
-
-          <View style={figmaStyles.quickRow}>
-            {SETTINGS_QUICK_ACTIONS.map((action) => (
-              <SettingsQuickActionCard
-                key={action.id}
-                u={u}
-                actionId={action.id}
-                label={action.label}
-                onPress={() => handleQuickActionPress(action.id)}
-              />
-            ))}
-          </View>
-
-          <SettingsDivider u={u} screenWidth={screenWidth} />
-
           <SettingsSectionLabel u={u} title="General" />
           {SETTINGS_GENERAL_ITEMS.map((item) => (
             <SettingsMenuRow key={item.id} u={u} item={item} onPress={() => handleMenuPress(item)} />

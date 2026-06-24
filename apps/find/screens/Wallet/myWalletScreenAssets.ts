@@ -12,6 +12,8 @@ import IconTransactionWithdrawal from '../../assets/icons/my-wallet/Group 117127
 import IconTransactionBgPeach from '../../assets/icons/my-wallet/Ellipse 2380-1.svg';
 import IconTransactionBgGreen from '../../assets/icons/my-wallet/Ellipse 2380.svg';
 
+import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
+
 /** Figma 586:11992 — My Wallet (428×926+ scroll). */
 export const WALLET_LAYOUT = {
   frameWidth: 428,
@@ -61,7 +63,7 @@ export const WALLET_CARD_SHADOW = {
 
 export const WALLET_IMAGES = {
   mascot: require('../../assets/images/my wallet/ChatGPT Image May 31, 2026, 07_28_12 PM 1.png'),
-  coin: require('../../assets/images/my wallet/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2.png'),
+  coin: FYNGO_COIN_IMAGE,
 } as const;
 
 export const WALLET_ICONS = {

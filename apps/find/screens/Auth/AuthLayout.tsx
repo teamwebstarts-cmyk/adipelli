@@ -303,9 +303,10 @@ export default function AuthLayout({
         enableOnAndroid
         enableAutomaticScroll
         enableResetScrollToCoords={false}
-        extraHeight={Platform.OS === 'android' ? 80 : 40}
-        extraScrollHeight={Platform.OS === 'android' ? 24 : 16}
+        extraHeight={Platform.OS === 'android' ? 96 : 40}
+        extraScrollHeight={Platform.OS === 'android' ? 56 : 16}
         keyboardOpeningTime={Platform.OS === 'ios' ? 250 : 0}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}

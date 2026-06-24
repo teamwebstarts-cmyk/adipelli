@@ -37,44 +37,45 @@ export function ShopDetailScreenSkeleton({
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
+      <View style={{ width: screenWidth, height: u(L.heroHeight), backgroundColor: '#000' }}>
+        <FyngoShimmerBone
+          width={screenWidth}
+          height={u(L.heroHeight)}
+          borderRadius={0}
+        />
+        <LinearGradient
+          colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
+          style={[styles.heroOverlay, { height: u(L.heroOverlayHeight) }]}
+        />
+        <ShopDetailHeroHeader
+          u={u}
+          topInset={topInset}
+          favorited={false}
+          onBack={onBack}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: u(L.carouselDotsTop),
+            alignSelf: 'center',
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+          }}
+        >
+          <FyngoShimmerBone
+            width={u(L.carouselDotsWidth)}
+            height={u(L.carouselDotsHeight)}
+            borderRadius={u(4)}
+          />
+        </View>
+      </View>
+
       <ScrollView
+        style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: bottomInset + u(16) }}
       >
-        <View style={{ width: screenWidth, height: u(L.heroHeight) }}>
-          <FyngoShimmerBone
-            width={screenWidth}
-            height={u(L.heroHeight)}
-            borderRadius={0}
-          />
-          <LinearGradient
-            colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
-            style={[styles.heroOverlay, { height: u(L.heroOverlayHeight) }]}
-          />
-          <ShopDetailHeroHeader
-            u={u}
-            topInset={topInset}
-            favorited={false}
-            onBack={onBack}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              top: u(L.carouselDotsTop),
-              alignSelf: 'center',
-              left: 0,
-              right: 0,
-              alignItems: 'center',
-            }}
-          >
-            <FyngoShimmerBone
-              width={u(L.carouselDotsWidth)}
-              height={u(L.carouselDotsHeight)}
-              borderRadius={u(4)}
-            />
-          </View>
-        </View>
-
         <View style={{ paddingHorizontal: padX, marginTop: u(L.categoryMarginTop) }}>
           <FyngoShimmerBone width={u(72)} height={u(14)} borderRadius={u(4)} />
           <FyngoShimmerBone

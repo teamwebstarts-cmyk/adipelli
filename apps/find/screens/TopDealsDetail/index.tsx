@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
 
-  Pressable,
+  Animated,
 
-  ScrollView,
+  Pressable,
 
   StatusBar,
 
@@ -406,8 +406,23 @@ export default function TopDealsDetailScreen() {
   );
 
   const layout = PRODUCT_DETAIL_LAYOUT;
-
-
+  const heroHeightPx = u(layout.heroHeight);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const stickyTitleOpacity = scrollY.interpolate({
+    inputRange: [28, 96],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+  const inlineTitleOpacity = scrollY.interpolate({
+    inputRange: [28, 96],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+  const inlineHeaderOpacity = scrollY.interpolate({
+    inputRange: [12, 72],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
 
   const handleBack = useCallback(() => {
 
@@ -451,7 +466,11 @@ export default function TopDealsDetailScreen() {
 
         root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
 
-        hero: { width: screenWidth, height: u(layout.heroHeight) },
+        heroFixed: {
+          width: screenWidth,
+          height: heroHeightPx,
+          backgroundColor: '#000',
+        },
 
         heroOverlay: {
 
@@ -465,6 +484,48 @@ export default function TopDealsDetailScreen() {
 
           height: u(layout.heroOverlayHeight),
 
+          pointerEvents: 'none',
+
+        },
+
+        stickyTitleBar: {
+          position: 'absolute',
+          top: heroHeightPx,
+          left: 0,
+          right: 0,
+          zIndex: 8,
+          backgroundColor: '#ffffff',
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderBottomColor: 'rgba(0,0,0,0.08)',
+          paddingHorizontal: u(layout.contentPadX),
+          paddingTop: u(10),
+          paddingBottom: u(10),
+        },
+
+        stickyTitleText: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(16),
+          lineHeight: u(22),
+          color: layout.titleColor,
+        },
+
+        stickySpendBadge: {
+          alignSelf: 'flex-start',
+          marginTop: u(6),
+          minWidth: u(layout.badgeSpendMinWidth),
+          height: u(layout.badgeHeight),
+          borderRadius: u(layout.badgeRadius),
+          paddingHorizontal: u(8),
+          backgroundColor: '#fe5200',
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+
+        stickySpendBadgeText: {
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(10),
+          lineHeight: u(12),
+          color: '#ffffff',
         },
 
         body: {
@@ -537,7 +598,7 @@ export default function TopDealsDetailScreen() {
 
       }),
 
-    [insets.bottom, layout, screenWidth, u],
+    [heroHeightPx, insets.bottom, layout, screenWidth, u],
 
   );
 
@@ -628,84 +689,75 @@ export default function TopDealsDetailScreen() {
 
       <StatusBar barStyle="light-content" />
 
+      <View style={styles.heroFixed}>
+        <ProductDetailHeroCarousel
+          u={u}
+          width={screenWidth}
+          height={PRODUCT_DETAIL_LAYOUT.heroHeight}
+          images={deal.heroImages}
+          fallbackLetter={deal.shortTitle ? deal.shortTitle.trim().charAt(0) : ''}
+          fallbackId={deal.id}
+        />
+        <LinearGradient
+          colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
+          style={styles.heroOverlay}
+        />
+      </View>
 
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 12 }} pointerEvents="box-none">
+        <ProductDetailHeroHeader u={u} topInset={insets.top} onBack={handleBack} />
+      </View>
 
-      <ScrollView
-
-        style={{ zIndex: 1, flex: 1 }}
-
-        contentContainerStyle={styles.scrollContent}
-
-        showsVerticalScrollIndicator={false}
-
-        bounces
-
+      <Animated.View
+        style={[styles.stickyTitleBar, { opacity: stickyTitleOpacity }]}
+        pointerEvents="none"
       >
+        <Text style={styles.stickyTitleText} numberOfLines={1} ellipsizeMode="tail">
+          {deal.shortTitle || deal.title}
+        </Text>
+        {deal.spendBadge ? (
+          <View style={styles.stickySpendBadge}>
+            <Text style={styles.stickySpendBadgeText} numberOfLines={1}>
+              {deal.spendBadge}
+            </Text>
+          </View>
+        ) : null}
+      </Animated.View>
 
-        <View>
-
-          <ProductDetailHeroCarousel
-            u={u}
-            width={screenWidth}
-            height={PRODUCT_DETAIL_LAYOUT.heroHeight}
-            images={deal.heroImages}
-            fallbackLetter={deal.shortTitle ? deal.shortTitle.trim().charAt(0) : ''}
-            fallbackId={deal.id}
-          />
-
-          <LinearGradient
-
-            colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
-
-            style={styles.heroOverlay}
-
-          />
-
-          <ProductDetailHeroHeader u={u} topInset={insets.top} onBack={handleBack} />
-
-        </View>
-
-
+      <Animated.ScrollView
+        style={{ flex: 1, zIndex: 1 }}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        bounces
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: true },
+        )}
+      >
 
         <View style={styles.body}>
 
-          {showBadgesRow ? (
+          <Animated.View style={{ opacity: inlineHeaderOpacity }}>
+            {showBadgesRow ? (
+              <ProductDetailBadges
+                u={u}
+                deal={deal}
+                favorited={favorited}
+                onToggleFavorite={toggleFavorite}
+              />
+            ) : null}
 
-            <ProductDetailBadges
+            {deal.category ? <Text style={styles.category}>{deal.category}</Text> : null}
+          </Animated.View>
 
-              u={u}
-
-              deal={deal}
-
-              favorited={favorited}
-
-              onToggleFavorite={toggleFavorite}
-
-            />
-
-          ) : null}
-
-
-
-          {deal.category ? <Text style={styles.category}>{deal.category}</Text> : null}
-
-          {/*
-            v3: the title is now `<product name> · <category>`, which can
-            be quite long for products with verbose names ("Organic fair
-            trade single origin Colombian dark roast ground coffee 32oz
-            · Beverages"). Cap it to two lines with no `…` ellipsis — the
-            user asked for a clean two-line display, with anything beyond
-            that just clipped at the right edge.
-          */}
-          <Text
-            style={styles.title}
+          <Animated.Text
+            style={[styles.title, { opacity: inlineTitleOpacity }]}
             numberOfLines={2}
             ellipsizeMode="clip"
           >
             {deal.shortTitle || deal.title}
-          </Text>
-
-
+          </Animated.Text>
 
           {showPointsBlock ? (
             <ProductDetailPointsProgress
@@ -715,81 +767,45 @@ export default function TopDealsDetailScreen() {
             />
           ) : null}
 
-
-
           <ProductDetailRedemptionInfo u={u} deal={deal} />
 
-
-
           {showChallenge ? (
-
             <ProductDetailChallengeCard u={u} deal={deal} />
-
           ) : null}
-
-
 
           {deal.includes.length > 0 ? (
-
             <ProductDetailSection
-
               u={u}
-
               title="Includes"
-
               items={deal.includes}
-
               Icon={PRODUCT_DETAIL_ICONS.includes}
-
               showLineChecks
-
             />
-
           ) : null}
-
-
 
           {deal.excludes.length > 0 ? (
-
             <ProductDetailSection
-
               u={u}
-
               title="Excludes"
-
               items={deal.excludes}
-
               Icon={PRODUCT_DETAIL_ICONS.excludes}
-
               showLineChecks
-
             />
-
           ) : null}
 
-
-
           {deal.conditions.length > 0 ? (
-
             <ProductDetailSection
-
               u={u}
-
               title="conditions"
-
               items={deal.conditions}
-
               Icon={PRODUCT_DETAIL_ICONS.conditions}
-
               showLineChecks
-
             />
-
           ) : null}
 
         </View>
 
-      </ScrollView>
+      </Animated.ScrollView>
 
     </View>
 

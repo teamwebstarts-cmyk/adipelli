@@ -20,20 +20,28 @@ export type BottomNavIconComponent = ComponentType<{
   color?: string;
 }>;
 
+/** Figma bottom-nav frame (428w) — tab item 80.8×44.16, 6px icon–label gap, 12px side inset. */
 export const BOTTOM_NAV_LAYOUT = {
   frameWidth: 428,
-  barHeight: 100,
-  tabRowHeight: 64.62,
+  horizontalPadding: 12,
+  tabItemWidth: 80.8,
+  tabRowHeight: 44.16,
+  /** Vertical breathing room inside the white bar (Figma bar frame ≈ 100px tall). */
+  barTopPadding: 10,
+  /** Gap between labels and bottom edge / home indicator. */
+  barBottomPadding: 14,
   scanButtonWidth: 80.8,
   scanButtonHeight: 70,
-  scanButtonTop: -18,
+  /** Lift FAB above tab row; tuned for 44.16 row + barTopPadding. */
+  scanButtonTop: -28,
   iconHome: { width: 22.174, height: 22.157 },
   iconDeals: { width: 20, height: 20 },
   iconPlay: { width: 23, height: 23 },
   iconProfile: { width: 18.754, height: 19.587 },
   labelFontSize: 12,
+  labelLineHeight: 14,
   labelLetterSpacing: 0.12,
-  iconToLabelGap: 5,
+  iconToLabelGap: 6,
   labelActiveFontWeight: 600,
 } as const;
 
@@ -43,7 +51,7 @@ export const BOTTOM_NAV_COLORS = {
   iconActive: '#FE5200',
   iconInactive: '#202020',
   labelActive: '#FE5200',
-  labelInactive: '#262626',
+  labelInactive: '#484C52',
 } as const;
 
 export type BottomNavTabId = keyof AppTabParamList;

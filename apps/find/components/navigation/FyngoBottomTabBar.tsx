@@ -18,11 +18,13 @@ function TabItem({
   tab,
   focused,
   u,
+  itemWidth,
   onPress,
 }: {
   tab: BottomNavTabConfig;
   focused: boolean;
   u: (n: number) => number;
+  itemWidth: number;
   onPress: () => void;
 }) {
   const Icon = tab.icon;
@@ -35,7 +37,7 @@ function TabItem({
       accessibilityRole="button"
       accessibilityState={{ selected: focused }}
       accessibilityLabel={tab.label}
-      style={styles.tabItem}
+      style={[styles.tabItem, { width: itemWidth, gap: u(BOTTOM_NAV_LAYOUT.iconToLabelGap) }]}
     >
       <Icon
         width={iconW}
@@ -47,8 +49,8 @@ function TabItem({
           styles.tabLabel,
           {
             fontSize: u(BOTTOM_NAV_LAYOUT.labelFontSize),
+            lineHeight: u(BOTTOM_NAV_LAYOUT.labelLineHeight),
             letterSpacing: u(BOTTOM_NAV_LAYOUT.labelLetterSpacing),
-            marginTop: u(BOTTOM_NAV_LAYOUT.iconToLabelGap),
             fontWeight: focused ? BOTTOM_NAV_LAYOUT.labelActiveFontWeight : '500',
             color: focused ? BOTTOM_NAV_COLORS.labelActive : BOTTOM_NAV_COLORS.labelInactive,
           },
@@ -75,14 +77,13 @@ function ScanCenterButton({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Scan"
+      accessibilityLabel="Rewards and offers"
       style={[
         styles.scanPressable,
         {
           width: buttonW,
           height: buttonH,
-          top: u(BOTTOM_NAV_LAYOUT.scanButtonTop),
-          marginLeft: -buttonW / 2,
+          marginTop: u(BOTTOM_NAV_LAYOUT.scanButtonTop),
         },
       ]}
     >
@@ -91,11 +92,6 @@ function ScanCenterButton({
   );
 }
 
-/**
- * FYNGO bottom navigation — wired to Find tab routes (home, deals, scan, play, profile).
- * The center button opens the Scan tab.
- * The 4th "Play" tab opens the in-app Play (upcoming soon) screen.
- */
 export default function FyngoBottomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { u, screenWidth } = useFigmaScale(BOTTOM_NAV_LAYOUT.frameWidth);
@@ -104,7 +100,6 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
     () => ({
       left: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'home' || t.routeName === 'deals'),
       right: BOTTOM_NAV_TABS.filter((t) => t.routeName === 'play' || t.routeName === 'profile'),
-      center: BOTTOM_NAV_TABS.find((t) => t.isCenterAction)!,
     }),
     [],
   );
@@ -122,8 +117,11 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
     return null;
   }
 
-  const barHeight = u(BOTTOM_NAV_LAYOUT.barHeight);
+  const itemWidth = u(BOTTOM_NAV_LAYOUT.tabItemWidth);
   const tabRowHeight = u(BOTTOM_NAV_LAYOUT.tabRowHeight);
+  const hPad = u(BOTTOM_NAV_LAYOUT.horizontalPadding);
+  const barTopPad = u(BOTTOM_NAV_LAYOUT.barTopPadding);
+  const barBottomPad = u(BOTTOM_NAV_LAYOUT.barBottomPadding);
 
   const pressTab = (routeName: string, routeKey: string, isFocused: boolean) => {
     const event = navigation.emit({
@@ -138,10 +136,14 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
 
   const routeIndex = (name: string) => state.routes.findIndex((r) => r.name === name);
 
-  const openScan = () => {
-    const index = routeIndex('scan');
-    if (index < 0) return;
-    pressTab('scan', state.routes[index].key, state.index === index);
+  /** Center FAB → Rewards & Offers (stack screen), not the empty `scan` tab. */
+  const openCenterAction = () => {
+    const parent = navigation.getParent();
+    if (parent?.navigate) {
+      parent.navigate('rewards' as never);
+      return;
+    }
+    navigation.navigate('rewards' as never);
   };
 
   return (
@@ -150,47 +152,46 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
         styles.root,
         {
           backgroundColor: BOTTOM_NAV_COLORS.barBackground,
-          paddingBottom: insets.bottom,
+          paddingBottom: insets.bottom + barBottomPad,
+          paddingTop: barTopPad,
           width: screenWidth,
         },
       ]}
     >
-      <View style={[styles.bar, { height: barHeight }]}>
-        <View style={[styles.tabRow, { height: tabRowHeight }]}>
-          <View style={styles.sideGroup}>
-            {sideTabs.left.map((tab) => {
-              const index = routeIndex(tab.routeName);
-              return (
-                <TabItem
-                  key={tab.routeName}
-                  tab={tab}
-                  focused={state.index === index}
-                  u={u}
-                  onPress={() => pressTab(tab.routeName, state.routes[index].key, state.index === index)}
-                />
-              );
-            })}
+      <View style={styles.bar}>
+        <View style={[styles.tabRow, { height: tabRowHeight, paddingHorizontal: hPad }]}>
+          {sideTabs.left.map((tab) => {
+            const index = routeIndex(tab.routeName);
+            return (
+              <TabItem
+                key={tab.routeName}
+                tab={tab}
+                focused={state.index === index}
+                u={u}
+                itemWidth={itemWidth}
+                onPress={() => pressTab(tab.routeName, state.routes[index].key, state.index === index)}
+              />
+            );
+          })}
+
+          <View style={[styles.centerSlot, { width: itemWidth }]}>
+            <ScanCenterButton u={u} onPress={openCenterAction} />
           </View>
 
-          <View style={[styles.centerSlot, { width: u(BOTTOM_NAV_LAYOUT.scanButtonWidth) }]} />
-
-          <View style={styles.sideGroup}>
-            {sideTabs.right.map((tab) => {
-              const index = routeIndex(tab.routeName);
-              return (
-                <TabItem
-                  key={tab.routeName}
-                  tab={tab}
-                  focused={state.index === index}
-                  u={u}
-                  onPress={() => pressTab(tab.routeName, state.routes[index].key, state.index === index)}
-                />
-              );
-            })}
-          </View>
+          {sideTabs.right.map((tab) => {
+            const index = routeIndex(tab.routeName);
+            return (
+              <TabItem
+                key={tab.routeName}
+                tab={tab}
+                focused={state.index === index}
+                u={u}
+                itemWidth={itemWidth}
+                onPress={() => pressTab(tab.routeName, state.routes[index].key, state.index === index)}
+              />
+            );
+          })}
         </View>
-
-        <ScanCenterButton u={u} onPress={openScan} />
       </View>
     </View>
   );
@@ -199,27 +200,22 @@ export default function FyngoBottomTabBar({ state, descriptors, navigation }: Bo
 const styles = StyleSheet.create({
   root: {
     alignSelf: 'stretch',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(0,0,0,0.06)',
+    overflow: 'visible',
   },
   bar: {
     position: 'relative',
     width: '100%',
+    overflow: 'visible',
   },
   tabRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
-  },
-  sideGroup: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-  },
-  centerSlot: {
-    flexShrink: 0,
+    position: 'relative',
+    overflow: 'visible',
   },
   tabItem: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -227,10 +223,13 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.medium,
     textAlign: 'center',
   },
-  scanPressable: {
-    position: 'absolute',
-    left: '50%',
+  centerSlot: {
+    alignItems: 'center',
+    justifyContent: 'flex-start',
     zIndex: 10,
+    overflow: 'visible',
+  },
+  scanPressable: {
     alignItems: 'center',
     justifyContent: 'center',
   },

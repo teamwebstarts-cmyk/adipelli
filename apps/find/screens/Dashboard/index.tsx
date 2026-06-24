@@ -13,8 +13,6 @@ import {
   StyleSheet,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,6 +43,7 @@ import {
 } from './figma/homeFigmaUi';
 import { TopDealsCarouselSkeleton, HomeCategoryRowSkeleton, HomeStoreCardListSkeleton, HomeBannerSkeleton } from '@/components/skeleton';
 import { useDashboardData } from './useDashboardData';
+import { useHomeStickyHeader } from './useHomeStickyHeader';
 import { getBannerPlaceholder } from '../../utils/fallbackImages';
 
 const HomeBannerItem = React.memo(({
@@ -134,51 +133,14 @@ export default function CustomerHomeScreen() {
   const [showLocationPrompt, setShowLocationPrompt] = useState(false);
   const bannerScrollRef = useRef<ScrollView>(null);
 
-  const scrollY = useRef(new Animated.Value(0)).current;
-
-  const titleOpacity = scrollY.interpolate({
-    inputRange: [0, 100],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
-
-  // Collapses greeting+headline height to 0 as user scrolls — same pattern as
-  // the Deals screen. This lets the banner rise up cleanly with no blank gap.
-  const greetingLineH = u(20 + 8);          // greeting lineHeight + marginBottom
-  const headlineLineH = u(35 * 2 + 16);     // headline ~2 lines + marginBottom
-  const titleBlockNaturalH = greetingLineH + headlineLineH;
-  const titleBlockTranslateY = scrollY.interpolate({
-    inputRange: [0, 120],
-    outputRange: [0, -titleBlockNaturalH],
-    extrapolate: 'clamp',
-  });
-
-  const foxOpacity = scrollY.interpolate({
-    inputRange: [30, 150],
-    outputRange: [1, 0],
-    extrapolate: 'clamp',
-  });
-
-  const collapsedHeight = insets.top + u(160);
-
-  const searchBarTranslateY = scrollY.interpolate({
-    inputRange: [0, titleBlockNaturalH],
-    outputRange: [titleBlockNaturalH, 0],
-    extrapolateRight: 'clamp',
-  });
-
-  const headerBgOpacity = scrollY.interpolate({
-    inputRange: [0, titleBlockNaturalH],
-    outputRange: [0, 1],
-    extrapolate: 'clamp',
-  });
-
-  const handleDashboardScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollY.setValue(event.nativeEvent.contentOffset.y);
-    },
-    [scrollY],
-  );
+  const {
+    titleBlockTranslateY,
+    titleBlockOpacity,
+    titleClipHeight,
+    titleBlockMarginBottom,
+    foxOpacity,
+    handleScroll: handleDashboardScroll,
+  } = useHomeStickyHeader(u);
 
   const padX = u(HOME_LAYOUT.contentPadX);
   const contentWidth = u(HOME_LAYOUT.contentWidth);
@@ -250,14 +212,12 @@ export default function CustomerHomeScreen() {
           flex: 1,
           backgroundColor: FIGMA_COLORS.screenBg,
         },
-        stickyHeaderContainer: {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 10,
-          paddingHorizontal: padX,
-          paddingBottom: u(8),
+        body: {
+          flex: 1,
+        },
+        stickyHeader: {
+          zIndex: 2,
+          backgroundColor: 'transparent',
         },
         headerBg: {
           position: 'absolute',
@@ -267,7 +227,9 @@ export default function CustomerHomeScreen() {
           height: headerBgHeight,
         },
         scrollContent: {
-          paddingBottom: u(32),
+          flexGrow: 1,
+          paddingTop: u(8),
+          paddingBottom: insets.bottom + u(32),
         },
         headerBlock: {
           paddingTop: insets.top + u(HOME_LAYOUT.headerContentTop),
@@ -335,15 +297,6 @@ export default function CustomerHomeScreen() {
         },
         headlineLight: {
           fontFamily: FIGMA_FONT.regular,
-        },
-        searchBlock: {
-          position: 'relative',
-          overflow: 'visible',
-          zIndex: 1,
-        },
-        searchBarLayer: {
-          position: 'relative',
-          zIndex: 2,
         },
         headerFox: {
           position: 'absolute',
@@ -419,7 +372,7 @@ export default function CustomerHomeScreen() {
           color: '#888888',
         },
       }),
-    [contentWidth, headerBgHeight, insets.top, padX, screenWidth, u],
+    [contentWidth, headerBgHeight, insets.bottom, insets.top, padX, screenWidth, u],
   );
 
   React.useEffect(() => {
@@ -546,145 +499,99 @@ export default function CustomerHomeScreen() {
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      {/* Sticky Header Overlay */}
-      <View
-        style={[
-          styles.stickyHeaderContainer,
-          {
-            paddingTop: insets.top + u(HOME_LAYOUT.headerContentTop),
-            height: collapsedHeight + titleBlockNaturalH,
-          },
-        ]}
-        pointerEvents="box-none"
-      >
-        {/* Background Image of the Sticky Header — aligned pixel-perfectly with main screen bg */}
-        <Animated.View
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: collapsedHeight,
-            opacity: headerBgOpacity,
-            overflow: 'hidden',
-          }}
-          pointerEvents="none"
-        >
-          <Image
-            source={HOME_ASSETS.headerBg}
-            style={{
-              width: screenWidth,
-              height: headerBgHeight,
-              position: 'absolute',
-              top: 0,
-              left: 0,
-            }}
-            resizeMode="cover"
-            accessibilityIgnoresInvertColors
-          />
-        </Animated.View>
-
-        <View style={[styles.topRow, { marginBottom: u(12) }]}>
-          <View style={{ flex: 1, paddingRight: u(8) }}>
-            <Text style={styles.homeLabel}>HOME</Text>
-            <Pressable
-              style={styles.locationRow}
-              accessibilityRole="button"
-              accessibilityLabel="Change location"
-              onPress={openLocation}
-            >
-              <LocationPin width={u(18)} height={u(15)} />
-              <View style={styles.locationAddressGroup}>
-                <Text style={styles.locationText} numberOfLines={1} ellipsizeMode="clip">
-                  {locationDisplay}
-                </Text>
-                <LocationChevron width={u(13)} height={u(8)} />
+      <View style={styles.body}>
+        <View style={styles.stickyHeader}>
+          <View style={styles.headerBlock}>
+            <View style={styles.topRow}>
+              <View style={{ flex: 1, paddingRight: u(8) }}>
+                <Text style={styles.homeLabel}>HOME</Text>
+                <Pressable
+                  style={styles.locationRow}
+                  accessibilityRole="button"
+                  accessibilityLabel="Change location"
+                  onPress={openLocation}
+                >
+                  <LocationPin width={u(18)} height={u(15)} />
+                  <View style={styles.locationAddressGroup}>
+                    <Text style={styles.locationText} numberOfLines={1} ellipsizeMode="clip">
+                      {locationDisplay}
+                    </Text>
+                    <LocationChevron width={u(13)} height={u(8)} />
+                  </View>
+                </Pressable>
               </View>
-            </Pressable>
-          </View>
-          <View style={styles.headerActions}>
-            <HomeCoinBadge sx={sx} amount={coinAmount} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Notifications"
-              hitSlop={8}
-              onPress={openNotifications}
-              style={{
-                width: u(35),
-                height: u(35),
-                borderRadius: u(17.5),
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: 'rgba(255,255,255,0.8)',
-                borderWidth: 1,
-                borderColor: '#ffffff',
-              }}
-            >
-              <NotificationIcon width={u(17)} height={u(20)} />
-              {unreadNotificationCount > 0 ? (
-                <View style={styles.notifBadge}>
-                  <Text style={styles.notifBadgeText}>
-                    {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
-          </View>
-        </View>
+              <View style={styles.headerActions}>
+                <HomeCoinBadge sx={sx} amount={coinAmount} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Notifications"
+                  hitSlop={8}
+                  onPress={openNotifications}
+                  style={{
+                    width: u(35),
+                    height: u(35),
+                    borderRadius: u(17.5),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 'rgba(255,255,255,0.8)',
+                    borderWidth: 1,
+                    borderColor: '#ffffff',
+                  }}
+                >
+                  <NotificationIcon width={u(17)} height={u(20)} />
+                  {unreadNotificationCount > 0 ? (
+                    <View style={styles.notifBadge}>
+                      <Text style={styles.notifBadgeText}>
+                        {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              </View>
+            </View>
 
-        {/* Sticky Search Bar - translated inside the fixed header for 100% clickable iOS compliance */}
-        <Animated.View
-          style={{
-            transform: [{ translateY: searchBarTranslateY }],
-            width: '100%',
-            position: 'relative',
-            zIndex: 2,
-          }}
-        >
-          <FyngoSearchBar u={u} marginBottom={8} onPress={openSearch} hideShadow />
-        </Animated.View>
-      </View>
-
-      <Animated.ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        onScroll={handleDashboardScroll}
-        scrollEventThrottle={16}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />}
-      >
-        <View style={styles.headerBlock}>
-          {/* Spacer to push greeting below the fixed top header */}
-          <View style={{ height: u(64) }} />
-
-          {/* Collapses via translateY clip — height must not be animated with native driver */}
-          <View style={{ height: titleBlockNaturalH, overflow: 'hidden' }}>
             <Animated.View
               style={{
-                opacity: titleOpacity,
-                transform: [{ translateY: titleBlockTranslateY }],
+                height: titleClipHeight,
+                overflow: 'hidden',
+                marginBottom: titleBlockMarginBottom,
               }}
             >
-              <Text style={styles.greeting}>{greetingLine}</Text>
-              <Text style={styles.headline}>
-                Discover stores <Text style={styles.headlineLight}>around you</Text>
-              </Text>
+              <Animated.View
+                style={{
+                  opacity: titleBlockOpacity,
+                  transform: [{ translateY: titleBlockTranslateY }],
+                }}
+              >
+                <Text style={styles.greeting}>{greetingLine}</Text>
+                <Text style={styles.headline}>
+                  Discover stores <Text style={styles.headlineLight}>around you</Text>
+                </Text>
+              </Animated.View>
             </Animated.View>
+
+            <Animated.View pointerEvents="none" style={[styles.headerFox, { opacity: foxOpacity }]}>
+              <Image
+                source={HOME_ASSETS.headerFoxMascot}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="contain"
+                accessibilityLabel="Fyngo fox mascot"
+              />
+            </Animated.View>
+
+            <FyngoSearchBar u={u} marginBottom={8} onPress={openSearch} hideShadow />
           </View>
-
-          {/* Spacer/Placeholder for the search bar which is now in the fixed header */}
-          <View style={{ height: u(HOME_LAYOUT.searchHeight) + u(16) }} />
-
-          <Animated.View pointerEvents="none" style={[styles.headerFox, { opacity: foxOpacity }]}>
-            <Image
-              source={HOME_ASSETS.headerFoxMascot}
-              style={{ width: '100%', height: '100%' }}
-              resizeMode="contain"
-              accessibilityLabel="Fyngo fox mascot"
-            />
-          </Animated.View>
         </View>
 
+        <ScrollView
+          style={{ flex: 1 }}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          onScroll={handleDashboardScroll}
+          scrollEventThrottle={16}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />}
+        >
         {showBannerSkeleton ? (
           <HomeBannerSkeleton u={u} contentWidth={contentWidth} style={{ marginBottom: u(24) }} />
         ) : (
@@ -855,7 +762,8 @@ export default function CustomerHomeScreen() {
             ))
           )}
         </View>
-      </Animated.ScrollView>
+        </ScrollView>
+      </View>
 
       <Modal
         visible={showLocationPrompt}

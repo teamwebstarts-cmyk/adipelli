@@ -36,6 +36,13 @@ export const WITHDRAW_HISTORY_LAYOUT = {
   summaryValueLabelGap: 2,
   summaryIconTextGap: 8,
   summaryDividerColor: '#ffd8c5',
+  /** Total Withdrawn vs Pending column split (60 / 40) */
+  summaryTotalColumnFlex: 6,
+  summaryPendingColumnFlex: 4,
+  summaryTotalColumnPadLeft: 14,
+  summaryTotalColumnPadRight: 6,
+  summaryPendingColumnPadLeft: 10,
+  summaryPendingColumnPadRight: 12,
   // Filter tabs (All / Pending / Completed)
   filterTopGap: 16,
   filterBarHeight: 42,

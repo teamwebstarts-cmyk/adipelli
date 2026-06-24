@@ -55,6 +55,7 @@ import {
   SMART_BASKET_IMAGES,
   SMART_BASKET_LAYOUT,
   comparisonItemsToProducts,
+  cartKeysNewestFirst,
   resolveCartComparisonItems,
   type CartLine,
   type ComparisonItem,
@@ -137,7 +138,7 @@ export default function SmartBasketCartScreen({
    * just added immediately. */
   const cartKeys = useMemo(() => {
     const merged = new Set<string>([...seededKeys, ...cartLineKeys]);
-    return [...merged];
+    return cartKeysNewestFirst([...merged]);
   }, [cartLineKeys, seededKeys]);
 
   const cartComparisonItems = useMemo<ComparisonItem[]>(

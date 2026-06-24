@@ -117,7 +117,7 @@ export function SmartBasketCategoryRow({
   onChange: (value: SmartBasketCategory) => void;
 }) {
   const L = SMART_BASKET_LAYOUT;
-  const chipWidths: Record<SmartBasketCategory, number> = {
+  const figmaChipWidths: Partial<Record<string, number>> = {
     All: 65.285,
     'Limited Deal': 123.999,
     Cigar: 79.779,
@@ -132,6 +132,7 @@ export function SmartBasketCategoryRow({
     >
       {items.map((label) => {
         const selected = label === active;
+        const minWidth = figmaChipWidths[label] ?? Math.min(160, 65 + label.length * 6);
         return (
           <Pressable
             key={label}
@@ -139,7 +140,7 @@ export function SmartBasketCategoryRow({
             accessibilityRole="button"
             accessibilityState={{ selected }}
             style={{
-              minWidth: u(chipWidths[label]),
+              minWidth: u(minWidth),
               height: u(L.categoryChipHeight),
               borderRadius: u(L.categoryChipRadius),
               borderWidth: selected ? 1 : 1,
@@ -537,17 +538,40 @@ export function SmartBasketProductCard({
           </View>
 
           <View style={[styles.compareRow, { marginTop: u(8), alignItems: 'center' }]}>
-            <Text
+            <View
               style={{
-                fontFamily: FIGMA_FONT.semibold,
-                fontSize: u(L.priceSize),
-                lineHeight: u(20),
-                color: L.priceColor,
-                ...androidFont,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: u(8),
+                flexShrink: 0,
               }}
             >
-              {featuredStore.price}
-            </Text>
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(L.priceSize),
+                  lineHeight: u(20),
+                  color: L.priceColor,
+                  ...androidFont,
+                }}
+              >
+                {featuredStore.price}
+              </Text>
+              {item.originalPrice ? (
+                <Text
+                  style={{
+                    fontFamily: FIGMA_FONT.regular,
+                    fontSize: u(L.exclusivePriceStrikeSize),
+                    lineHeight: u(20),
+                    color: L.exclusivePriceStrikeColor,
+                    textDecorationLine: 'line-through',
+                    ...androidFont,
+                  }}
+                >
+                  {item.originalPrice}
+                </Text>
+              ) : null}
+            </View>
 
             <Text
               style={{
@@ -588,18 +612,35 @@ export function SmartBasketProductCard({
                 >
                   {store.storeName}
                 </Text>
-                <Text
-                  style={{
-                    fontFamily: FIGMA_FONT.semibold,
-                    fontSize: u(L.comparePriceSize),
-                    lineHeight: u(20),
-                    color: L.priceColor,
-                    textAlign: 'right',
-                    ...androidFont,
-                  }}
-                >
-                  {store.price}
-                </Text>
+                <View style={{ alignItems: 'flex-end', minWidth: u(72) }}>
+                  {store.originalPrice ? (
+                    <Text
+                      style={{
+                        fontFamily: FIGMA_FONT.regular,
+                        fontSize: u(L.exclusivePriceStrikeSize),
+                        lineHeight: u(16),
+                        color: L.exclusivePriceStrikeColor,
+                        textDecorationLine: 'line-through',
+                        textAlign: 'right',
+                        ...androidFont,
+                      }}
+                    >
+                      {store.originalPrice}
+                    </Text>
+                  ) : null}
+                  <Text
+                    style={{
+                      fontFamily: FIGMA_FONT.semibold,
+                      fontSize: u(L.comparePriceSize),
+                      lineHeight: u(20),
+                      color: L.priceColor,
+                      textAlign: 'right',
+                      ...androidFont,
+                    }}
+                  >
+                    {store.price}
+                  </Text>
+                </View>
               </View>
             ))
             : null}

@@ -103,6 +103,9 @@ function SummaryMetricColumn({
   tileBorder,
   value,
   label,
+  columnFlex = 1,
+  padLeft = 0,
+  padRight = 0,
 }: ScaleProps & {
   Icon: SvgIcon;
   iconWidth: number;
@@ -111,10 +114,23 @@ function SummaryMetricColumn({
   tileBorder: string;
   value: string | number;
   label: string;
+  columnFlex?: number;
+  padLeft?: number;
+  padRight?: number;
 }) {
   const L = WITHDRAW_HISTORY_LAYOUT;
   return (
-    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' }}>
+    <View
+      style={{
+        flex: columnFlex,
+        minWidth: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'flex-start',
+        paddingLeft: u(padLeft),
+        paddingRight: u(padRight),
+      }}
+    >
       <View
         style={{
           width: u(L.summaryIconTileSize),
@@ -125,12 +141,16 @@ function SummaryMetricColumn({
           borderColor: tileBorder,
           alignItems: 'center',
           justifyContent: 'center',
+          flexShrink: 0,
         }}
       >
         <Icon width={u(iconWidth)} height={u(iconHeight)} />
       </View>
-      <View style={{ marginLeft: u(L.summaryIconTextGap) }}>
+      <View style={{ marginLeft: u(L.summaryIconTextGap), flexShrink: 1, minWidth: 0 }}>
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
           style={{
             fontFamily: FIGMA_FONT.semibold,
             fontSize: u(L.summaryValueSize),
@@ -144,6 +164,9 @@ function SummaryMetricColumn({
           {value}
         </Text>
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
           style={{
             marginTop: u(L.summaryValueLabelGap),
             fontFamily: FIGMA_FONT.medium,
@@ -193,7 +216,7 @@ export function WithdrawHistorySummaryCard({
       <View
         style={{
           position: 'absolute',
-          left: '50%',
+          left: `${(L.summaryTotalColumnFlex / (L.summaryTotalColumnFlex + L.summaryPendingColumnFlex)) * 100}%`,
           top: 0,
           bottom: 0,
           width: 1,
@@ -203,6 +226,9 @@ export function WithdrawHistorySummaryCard({
       <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
         <SummaryMetricColumn
           u={u}
+          columnFlex={L.summaryTotalColumnFlex}
+          padLeft={L.summaryTotalColumnPadLeft}
+          padRight={L.summaryTotalColumnPadRight}
           Icon={WITHDRAW_HISTORY_ICONS.totalWithdrawn}
           iconWidth={L.summaryTotalIconWidth}
           iconHeight={L.summaryTotalIconHeight}
@@ -213,6 +239,9 @@ export function WithdrawHistorySummaryCard({
         />
         <SummaryMetricColumn
           u={u}
+          columnFlex={L.summaryPendingColumnFlex}
+          padLeft={L.summaryPendingColumnPadLeft}
+          padRight={L.summaryPendingColumnPadRight}
           Icon={WITHDRAW_HISTORY_ICONS.pendingCount}
           iconWidth={L.summaryPendingIconSize}
           iconHeight={L.summaryPendingIconSize}

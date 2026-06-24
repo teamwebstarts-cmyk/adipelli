@@ -253,14 +253,17 @@ export const SMART_BASKET_SUB_CATEGORIES = [
 ] as const;
 export type SmartBasketSubCategory = (typeof SMART_BASKET_SUB_CATEGORIES)[number];
 
-/** Category chips — used on both the first (Exclusive) and second (Best Price) screens. */
+/** Category chips — "All" plus any category present in live product data. */
+export const SMART_BASKET_CATEGORY_ALL = 'All' as const;
+export type SmartBasketCategory = typeof SMART_BASKET_CATEGORY_ALL | string;
+
+/** Legacy static list (Figma mocks); live UI builds tabs from product data. */
 export const SMART_BASKET_CATEGORIES = [
-  'All',
+  SMART_BASKET_CATEGORY_ALL,
   'Limited Deal',
   'Cigar',
   'Bakery',
 ] as const;
-export type SmartBasketCategory = (typeof SMART_BASKET_CATEGORIES)[number];
 
 /* -------------------------------------------------------------------------- */
 /*  Fyngo UI types — visual contract for SmartBasketProductCard (Screen 1 + 2) */
@@ -270,6 +273,8 @@ export type SmartBasketStorePrice = {
   storeId: string;
   storeName: string;
   price: string;
+  /** Shown with strikethrough when higher than `price`. */
+  originalPrice?: string;
 };
 
 export type SmartBasketProduct = {
@@ -450,7 +455,7 @@ export function filterSmartBasketProducts(
       item.storeName.toLowerCase().includes(q) ||
       item.description.toLowerCase().includes(q);
     const matchesCategory =
-      category === 'All' || item.category === category;
+      category === SMART_BASKET_CATEGORY_ALL || item.category === category;
     return matchesQuery && matchesCategory;
   });
 }
@@ -475,11 +480,15 @@ export type ComparisonItem = {
     storeId: string;
     storeName: string;
     effectivePrice: number;
+    originalPrice?: number | null;
+    dealPrice?: number | null;
   };
   offers: Array<{
     storeId: string;
     storeName: string;
     effectivePrice: number;
+    originalPrice?: number | null;
+    dealPrice?: number | null;
   }>;
 };
 
@@ -498,6 +507,21 @@ export type CartLine = {
 export function formatMoney(value?: number | null): string {
   if (value == null || !Number.isFinite(Number(value))) return '$0.00';
   return `$${Number(value).toFixed(2)}`;
+}
+
+/** List/original price for strikethrough when it beats the effective shelf price. */
+export function resolveOfferOriginalPrice(
+  effectivePrice: number,
+  listOriginal?: number | null,
+): string | undefined {
+  const orig = Number(listOriginal);
+  if (!Number.isFinite(orig) || orig <= effectivePrice) return undefined;
+  return formatMoney(orig);
+}
+
+/** Newest cart additions first (last pushed key wins top). */
+export function cartKeysNewestFirst(keys: readonly string[]): string[] {
+  return [...keys].reverse();
 }
 
 /** Build a comparison row from a Smart Basket cart line (nav params / local cart). */
@@ -591,7 +615,7 @@ export function comparisonItemsToProducts(
  *    card is never rendered with `$0.00`.
  *  - Sorts the other offers ascending (cheapest first) and shows the top
  *    three as alternates.
- *  - Maps a textual `category` to the closest static `SmartBasketCategory`.
+ *  - Preserves the backend `category` label for filter chips (title-cased).
  */
 export function comparisonItemToProduct(
   item: ComparisonItem,
@@ -607,15 +631,17 @@ export function comparisonItemToProduct(
   );
   const bestStoreName = best.storeName || best.storeId || 'Nearby store';
   const priceStr = formatMoney(best.effectivePrice);
-  // Highest reference price among the other offers → used as strike-through.
-  const maxOtherPrice = offerList.length
-    ? offerList.reduce((acc, o) => Math.max(acc, o.effectivePrice), 0)
-    : 0;
-  const originalPriceStr = maxOtherPrice > best.effectivePrice ? formatMoney(maxOtherPrice) : undefined;
+  const maxOtherEffective = offerList
+    .filter((o) => String(o.storeId) !== String(best.storeId))
+    .reduce((acc, o) => Math.max(acc, o.effectivePrice), 0);
+  const originalPriceStr =
+    resolveOfferOriginalPrice(best.effectivePrice, best.originalPrice) ??
+    (maxOtherEffective > best.effectivePrice ? formatMoney(maxOtherEffective) : undefined);
 
   let discountBadge: string | undefined = undefined;
-  if (maxOtherPrice > best.effectivePrice) {
-    const percent = Math.round(((maxOtherPrice - best.effectivePrice) / maxOtherPrice) * 100);
+  const refForBadge = parseSmartBasketPrice(originalPriceStr ?? '');
+  if (refForBadge > best.effectivePrice) {
+    const percent = Math.round(((refForBadge - best.effectivePrice) / refForBadge) * 100);
     if (percent > 0) discountBadge = `${percent}% OFF`;
   }
   const otherStores: SmartBasketStorePrice[] = offerList
@@ -626,6 +652,7 @@ export function comparisonItemToProduct(
       storeId: String(o.storeId),
       storeName: o.storeName || o.storeId,
       price: formatMoney(o.effectivePrice),
+      originalPrice: resolveOfferOriginalPrice(o.effectivePrice, o.originalPrice),
     }));
 
   return {
@@ -649,19 +676,31 @@ export function comparisonItemToProduct(
   };
 }
 
+function normalizeSmartBasketCategory(input?: string | null): SmartBasketCategory {
+  const raw = input?.toString().trim();
+  if (!raw) return SMART_BASKET_CATEGORY_ALL;
+  return raw
+    .split(/\s+/)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}
+
+/** ponytail: pass-through labels; only collapses empty → All (no static bucket list). */
 function mapCategory(input?: string | null): SmartBasketCategory {
-  if (!input) return 'All';
-  const normalized = input.toString().toLowerCase();
-  if (normalized.includes('bakery') || normalized.includes('bread') || normalized.includes('cake')) {
-    return 'Bakery';
+  return normalizeSmartBasketCategory(input);
+}
+
+/** Unique category tabs for chips: All first, then A–Z. */
+export function collectSmartBasketCategoryOptions(
+  products: readonly Pick<SmartBasketProduct, 'category'>[],
+): SmartBasketCategory[] {
+  const cats = new Set<string>();
+  for (const item of products) {
+    const cat = item.category;
+    if (cat && cat !== SMART_BASKET_CATEGORY_ALL) cats.add(cat);
   }
-  if (normalized.includes('cigar') || normalized.includes('tobacco')) {
-    return 'Cigar';
-  }
-  if (normalized.includes('limited') || normalized.includes('deal')) {
-    return 'Limited Deal';
-  }
-  return 'All';
+  if (cats.size === 0) return [];
+  return [SMART_BASKET_CATEGORY_ALL, ...Array.from(cats).sort((a, b) => a.localeCompare(b))];
 }
 
 /** Screen 1 showcase — up to 10 priced products (no compare UI). */
@@ -802,4 +841,28 @@ if (__DEV__) {
     [{ comparisonKey: 'seed:1', productId: 'p9', productName: 'Seeded', storeId: 's1', storeName: 'Store', price: 3, quantity: 1 }],
   );
   console.assert(seeded.length === 1, '[resolveCartComparisonItems] should fall back to nav seed');
+  console.assert(
+    cartKeysNewestFirst(['a', 'b', 'c'])[0] === 'c',
+    '[cartKeysNewestFirst] last added key should be first',
+  );
+  console.assert(
+    resolveOfferOriginalPrice(15, 35) === '$35.00',
+    '[resolveOfferOriginalPrice] should format strikethrough original',
+  );
+  console.assert(
+    resolveOfferOriginalPrice(15, 10) == null,
+    '[resolveOfferOriginalPrice] should skip when original <= effective',
+  );
+  console.assert(
+    mapCategory('apparel') === 'Apparel',
+    '[mapCategory] should preserve API category labels',
+  );
+  console.assert(
+    collectSmartBasketCategoryOptions([
+      { category: 'Bakery' },
+      { category: 'Apparel' },
+      { category: 'All' },
+    ]).join(',') === 'All,Apparel,Bakery',
+    '[collectSmartBasketCategoryOptions] should list All + sorted categories',
+  );
 }

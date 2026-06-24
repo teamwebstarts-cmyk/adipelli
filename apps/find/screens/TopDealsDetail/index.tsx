@@ -6,6 +6,8 @@ import {
 
   Pressable,
 
+  Share,
+
   StatusBar,
 
   StyleSheet,
@@ -35,6 +37,8 @@ import {
   PRODUCT_DETAIL_LAYOUT,
 
   ProductDetailBadges,
+
+  ProductDetailActionBar,
 
   ProductDetailChallengeCard,
   ProductDetailHeroCarousel,
@@ -99,6 +103,14 @@ function mapSearchProductToEntity(raw: unknown): IProduct | null {
     images: Array.isArray(p.images) ? (p.images as string[]) : undefined,
     price: typeof p.price === 'number' ? p.price : undefined,
   } as IProduct;
+}
+
+function buildRedeemLabel(spendBadge: string, progressTarget: number): string {
+  const badge = spendBadge.trim();
+  if (badge && /redeem/i.test(badge)) return badge;
+  if (badge) return `${badge} to Redeem`;
+  if (progressTarget > 0) return `Spend $${progressTarget.toFixed(0)} to Redeem`;
+  return 'Scan Receipt to Redeem';
 }
 
 
@@ -407,6 +419,9 @@ export default function TopDealsDetailScreen() {
 
   const layout = PRODUCT_DETAIL_LAYOUT;
   const heroHeightPx = u(layout.heroHeight);
+  const actionBarHeightPx =
+    u(layout.actionBarPadTop + layout.actionBarPrimaryHeight + layout.actionBarPadBottom) +
+    insets.bottom;
   const scrollY = useRef(new Animated.Value(0)).current;
   const stickyTitleOpacity = scrollY.interpolate({
     inputRange: [28, 96],
@@ -428,6 +443,21 @@ export default function TopDealsDetailScreen() {
 
     if (navigation.canGoBack()) navigation.goBack();
 
+  }, [navigation]);
+
+  const handleShare = useCallback(async () => {
+    const title = deal.shortTitle || deal.title || 'this promo';
+    try {
+      await Share.share({
+        message: `${title} — check out this promo on FYNGO!`,
+      });
+    } catch {
+      // user dismissed
+    }
+  }, [deal.shortTitle, deal.title]);
+
+  const handleRedeem = useCallback(() => {
+    navigation.navigate('rewards-receipt-scan', { rewardsTier: 'bronze' });
   }, [navigation]);
 
 
@@ -467,6 +497,11 @@ export default function TopDealsDetailScreen() {
         root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
 
         heroFixed: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 5,
           width: screenWidth,
           height: heroHeightPx,
           backgroundColor: '#000',
@@ -534,7 +569,7 @@ export default function TopDealsDetailScreen() {
 
           paddingTop: u(layout.bodyTopPad),
 
-          paddingBottom: insets.bottom + u(40),
+          paddingBottom: u(24),
 
           backgroundColor: '#ffffff',
 
@@ -570,7 +605,11 @@ export default function TopDealsDetailScreen() {
 
         },
 
-        scrollContent: { backgroundColor: '#ffffff' },
+        scrollContent: {
+          backgroundColor: '#ffffff',
+          paddingTop: heroHeightPx,
+          paddingBottom: actionBarHeightPx + u(16),
+        },
 
         emptyWrap: {
           backgroundColor: FIGMA_COLORS.screenBg,
@@ -598,7 +637,7 @@ export default function TopDealsDetailScreen() {
 
       }),
 
-    [heroHeightPx, insets.bottom, layout, screenWidth, u],
+    [actionBarHeightPx, heroHeightPx, insets.bottom, layout, screenWidth, u],
 
   );
 
@@ -614,6 +653,8 @@ export default function TopDealsDetailScreen() {
   const showPointsBlock = isPromoActive && Number(deal.points) > 0;
   const showSpendProgress = isPromoActive;
   const showChallenge = isPromoActive;
+  const redeemLabel = buildRedeemLabel(deal.spendBadge, deal.progressTarget);
+  const redeemDisabled = deal.challengeIsComplete;
 
 
 
@@ -689,43 +730,8 @@ export default function TopDealsDetailScreen() {
 
       <StatusBar barStyle="light-content" />
 
-      <View style={styles.heroFixed}>
-        <ProductDetailHeroCarousel
-          u={u}
-          width={screenWidth}
-          height={PRODUCT_DETAIL_LAYOUT.heroHeight}
-          images={deal.heroImages}
-          fallbackLetter={deal.shortTitle ? deal.shortTitle.trim().charAt(0) : ''}
-          fallbackId={deal.id}
-        />
-        <LinearGradient
-          colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
-          style={styles.heroOverlay}
-        />
-      </View>
-
-      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 12 }} pointerEvents="box-none">
-        <ProductDetailHeroHeader u={u} topInset={insets.top} onBack={handleBack} />
-      </View>
-
-      <Animated.View
-        style={[styles.stickyTitleBar, { opacity: stickyTitleOpacity }]}
-        pointerEvents="none"
-      >
-        <Text style={styles.stickyTitleText} numberOfLines={1} ellipsizeMode="tail">
-          {deal.shortTitle || deal.title}
-        </Text>
-        {deal.spendBadge ? (
-          <View style={styles.stickySpendBadge}>
-            <Text style={styles.stickySpendBadgeText} numberOfLines={1}>
-              {deal.spendBadge}
-            </Text>
-          </View>
-        ) : null}
-      </Animated.View>
-
       <Animated.ScrollView
-        style={{ flex: 1, zIndex: 1 }}
+        style={StyleSheet.absoluteFillObject}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces
@@ -806,6 +812,57 @@ export default function TopDealsDetailScreen() {
         </View>
 
       </Animated.ScrollView>
+
+      <View style={styles.heroFixed}>
+        <ProductDetailHeroCarousel
+          u={u}
+          width={screenWidth}
+          height={PRODUCT_DETAIL_LAYOUT.heroHeight}
+          images={deal.heroImages}
+          fallbackLetter={deal.shortTitle ? deal.shortTitle.trim().charAt(0) : ''}
+          fallbackId={deal.id}
+        />
+        <LinearGradient
+          colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
+          style={styles.heroOverlay}
+        />
+      </View>
+
+      <View style={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 12 }} pointerEvents="box-none">
+        <ProductDetailHeroHeader
+          u={u}
+          topInset={insets.top}
+          onBack={handleBack}
+          onShare={handleShare}
+        />
+      </View>
+
+      <Animated.View
+        style={[styles.stickyTitleBar, { opacity: stickyTitleOpacity }]}
+        pointerEvents="none"
+      >
+        <Text style={styles.stickyTitleText} numberOfLines={1} ellipsizeMode="tail">
+          {deal.shortTitle || deal.title}
+        </Text>
+        {deal.spendBadge ? (
+          <View style={styles.stickySpendBadge}>
+            <Text style={styles.stickySpendBadgeText} numberOfLines={1}>
+              {deal.spendBadge}
+            </Text>
+          </View>
+        ) : null}
+      </Animated.View>
+
+      {isPromoActive ? (
+        <ProductDetailActionBar
+          u={u}
+          bottomInset={insets.bottom}
+          label={redeemLabel}
+          onRedeem={handleRedeem}
+          onShare={handleShare}
+          disabled={redeemDisabled}
+        />
+      ) : null}
 
     </View>
 

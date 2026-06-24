@@ -56,6 +56,8 @@ import {
   SMART_BASKET_COPY,
   SMART_BASKET_LAYOUT,
   buildSmartBasketShowcaseProducts,
+  collectSmartBasketCategoryOptions,
+  SMART_BASKET_CATEGORY_ALL,
   type CartLine,
   type ComparisonItem,
   type SmartBasketCategory,
@@ -118,7 +120,7 @@ export default function SmartBasketScreen({
   });
 
   const [compareVisible, setCompareVisible] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<SmartBasketCategory>('All');
+  const [activeCategory, setActiveCategory] = useState<SmartBasketCategory>(SMART_BASKET_CATEGORY_ALL);
   const { handleScroll, titleBlockTranslateY, titleBlockOpacity, titleClipHeight, titleBlockMarginBottom } =
     useSmartBasketStickyHeader(u, 16);
 
@@ -142,18 +144,14 @@ export default function SmartBasketScreen({
     }));
   }, [products, favoritedProductIds, cartLineKeys]);
 
-  const categoryOptions = useMemo((): SmartBasketCategory[] => {
-    const cats = new Set<SmartBasketCategory>();
-    for (const item of visibleProducts) {
-      if (item.category && item.category !== 'All') cats.add(item.category);
-    }
-    if (cats.size === 0) return [];
-    return ['All', ...Array.from(cats)];
-  }, [visibleProducts]);
+  const categoryOptions = useMemo(
+    () => collectSmartBasketCategoryOptions(visibleProducts),
+    [visibleProducts],
+  );
 
   const filteredProducts = useMemo(() => {
     let list = visibleProducts;
-    if (activeCategory !== 'All') {
+    if (activeCategory !== SMART_BASKET_CATEGORY_ALL) {
       list = list.filter((item) => item.category === activeCategory);
     }
     const q = searchQuery.trim().toLowerCase();

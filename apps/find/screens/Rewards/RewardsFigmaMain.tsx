@@ -164,7 +164,7 @@ export function RewardsFigmaMain({
         },
         scanBannerWrap: {
           marginBottom: u(layout.scanToTierGap),
-          backgroundColor: FIGMA_COLORS.screenBg,
+          backgroundColor: 'transparent',
         },
         tierCardWrap: {
           marginBottom: u(layout.tierToSavedGap),

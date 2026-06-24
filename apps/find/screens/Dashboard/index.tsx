@@ -13,6 +13,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -170,6 +172,14 @@ export default function CustomerHomeScreen() {
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
+
+  const handleDashboardScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollY.setValue(event.nativeEvent.contentOffset.y);
+    },
+    [scrollY],
+  );
+
   const padX = u(HOME_LAYOUT.contentPadX);
   const contentWidth = u(HOME_LAYOUT.contentWidth);
   const headerBgHeight = u(HOME_LAYOUT.headerBgHeight) + insets.top;
@@ -639,10 +649,7 @@ export default function CustomerHomeScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
-        onScroll={Animated.event(
-          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-          { useNativeDriver: true }
-        )}
+        onScroll={handleDashboardScroll}
         scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />}
       >

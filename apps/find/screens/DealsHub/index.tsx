@@ -218,7 +218,7 @@ export default function DealsHubScreen() {
     outputRange: [1, 0.35, 0],
     extrapolate: "clamp",
   });
-  const titleBlockHeight = headerScrollY.interpolate({
+  const titleClipHeight = headerScrollY.interpolate({
     inputRange: [0, collapseHeight],
     outputRange: [collapseHeight, 0],
     extrapolate: "clamp",
@@ -412,7 +412,7 @@ export default function DealsHubScreen() {
 
             <Animated.View
               style={{
-                height: titleBlockHeight,
+                height: titleClipHeight,
                 overflow: "hidden",
                 marginBottom: titleBlockMarginBottom,
               }}

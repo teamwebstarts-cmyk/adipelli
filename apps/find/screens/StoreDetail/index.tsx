@@ -451,12 +451,11 @@ export default function StoreDetailScreen() {
           ...StyleSheet.absoluteFillObject,
           backgroundColor: '#ffffff',
         },
-        heroFixed: {
+        heroBlock: {
           width: screenWidth,
           height: heroHeightPx,
           position: 'relative',
           backgroundColor: '#000',
-          zIndex: 2,
         },
         hero: {
           width: screenWidth,
@@ -472,10 +471,8 @@ export default function StoreDetailScreen() {
         },
         stickyStoreHeader: {
           backgroundColor: '#ffffff',
-          zIndex: 2,
           paddingBottom: u(4),
-          borderBottomWidth: StyleSheet.hairlineWidth,
-          borderBottomColor: 'rgba(0,0,0,0.08)',
+          zIndex: 2,
         },
         productsSheet: {
           backgroundColor: '#ffffff',
@@ -618,40 +615,40 @@ export default function StoreDetailScreen() {
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <View style={styles.heroFixed}>
-        <Image
-          source={heroSource}
-          onError={() => setHeroImageError(true)}
-          style={styles.hero}
-          resizeMode="cover"
-          accessibilityLabel={store.name}
-        />
-        <LinearGradient
-          colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
-          style={styles.heroOverlay}
-        />
-        <ShopDetailCarouselDots u={u} />
-        <ShopDetailHeroHeader
-          u={u}
-          topInset={insets.top}
-          favorited={isFavorite}
-          onBack={handleBack}
-          onToggleFavorite={toggleFavorite}
-        />
-      </View>
-
       <ScrollView
         style={{ flex: 1, zIndex: 1 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: insets.bottom + u(16) }}
         scrollEventThrottle={16}
-        stickyHeaderIndices={[0]}
+        stickyHeaderIndices={[1]}
         onScroll={handleScroll}
         onScrollEndDrag={handleScrollEnd}
         onMomentumScrollEnd={handleScrollEnd}
       >
-        <View style={styles.stickyStoreHeader}>
+        <View style={styles.heroBlock}>
+          <Image
+            source={heroSource}
+            onError={() => setHeroImageError(true)}
+            style={styles.hero}
+            resizeMode="cover"
+            accessibilityLabel={store.name}
+          />
+          <LinearGradient
+            colors={['rgba(0,0,0,0.71)', 'rgba(0,0,0,0)']}
+            style={styles.heroOverlay}
+          />
+          <ShopDetailCarouselDots u={u} />
+          <ShopDetailHeroHeader
+            u={u}
+            topInset={insets.top}
+            favorited={isFavorite}
+            onBack={handleBack}
+            onToggleFavorite={toggleFavorite}
+          />
+        </View>
+
+        <View style={styles.stickyStoreHeader} collapsable={false}>
           <ShopDetailStoreInfo u={u} store={store} onOpenHoursPress={openOpeningHours} />
           <ShopDetailStatsRow
             u={u}

@@ -14,11 +14,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { cartService, dealsHubService, favoriteService, searchService } from '../../../services';
+import { dealsHubService, favoriteService, searchService } from '../../../services';
 import { resolveImageUrl } from '../../../services/utils';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 
-import { type ComparisonItem } from './smartBasketAssets';
+import { mergeComparisonItems, type ComparisonItem } from './smartBasketAssets';
 
 const SMART_BASKET_LOCAL_KEY = '@find/smart-basket-v2';
 const SMART_BASKET_CART_LINES_KEY = '@find/smart-basket-cart-lines';
@@ -53,6 +53,7 @@ type SmartBasketState = {
   comparisonItems: ComparisonItem[];
   selectedKeys: string[];
   defaultKeys: string[];
+  showcasePinnedKeys: string[];
   hasManualSelection: boolean;
   savedBasketId: string | null;
   loadedAt: number;
@@ -73,6 +74,7 @@ export type UseSmartBasketResult = {
   comparisonItems: ComparisonItem[];
   selectedKeys: string[];
   defaultKeys: string[];
+  showcasePinnedKeys: string[];
   hasManualSelection: boolean;
   savedBasketId: string | null;
 
@@ -108,6 +110,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
   const [comparisonItems, setComparisonItems] = useState<ComparisonItem[]>([]);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [defaultKeys, setDefaultKeys] = useState<string[]>([]);
+  const [showcasePinnedKeys, setShowcasePinnedKeys] = useState<string[]>([]);
   const [hasManualSelection, setHasManualSelection] = useState(false);
   const [savedBasketId, setSavedBasketId] = useState<string | null>(null);
   const [cartLineKeys, setCartLineKeys] = useState<string[]>([]);
@@ -184,6 +187,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
     setComparisonItems(payload.comparisonItems);
     setSelectedKeys(payload.selectedKeys);
     setDefaultKeys(payload.defaultKeys);
+    setShowcasePinnedKeys(payload.showcasePinnedKeys);
     setHasManualSelection(payload.hasManualSelection);
     setSavedBasketId(payload.savedBasketId);
   }, []);
@@ -206,18 +210,41 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         const response = await dealsHubService.searchSmartBasket({
           lat: lat!,
           lng: lng!,
-          maxComparisons: 18,
+          maxComparisons: 50,
           excludeProductIds: addedItems.map((item) => String(item.productId)),
         });
         const defaults = (response.comparisonItems || []) as ComparisonItem[];
-        const randomTwo = [...defaults]
-          .sort(() => Math.random() - 0.5)
-          .slice(0, 2)
-          .map((item) => item.comparisonKey);
+        const priced = defaults.filter(
+          (item) =>
+            item.bestOffer &&
+            Number.isFinite(item.bestOffer.effectivePrice) &&
+            item.bestOffer.effectivePrice > 0,
+        );
+        const showcaseKeys =
+          Array.isArray(response.showcaseItemKeys) && response.showcaseItemKeys.length > 0
+            ? response.showcaseItemKeys.filter((key) => priced.some((p) => p.comparisonKey === key))
+            : [...priced]
+                .sort(() => Math.random() - 0.5)
+                .slice(0, 10)
+                .map((item) => item.comparisonKey);
+        console.log('[useSmartBasket] searchSmartBasket', {
+          lat,
+          lng,
+          total: defaults.length,
+          priced: priced.length,
+          showcase: showcaseKeys.length,
+          sample: priced.slice(0, 8).map((item) => ({
+            name: item.productName,
+            stores: item.offers?.length ?? 0,
+            price: item.bestOffer?.effectivePrice,
+            category: item.category,
+          })),
+        });
         const payload: SmartBasketState = {
           comparisonItems: defaults,
           selectedKeys: [],
-          defaultKeys: randomTwo,
+          defaultKeys: showcaseKeys,
+          showcasePinnedKeys: [],
           hasManualSelection: false,
           savedBasketId: null,
           loadedAt: Date.now(),
@@ -230,7 +257,13 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         sessionSmartBasketCache = payload;
       };
 
-      if (!force && sessionSmartBasketCache && Date.now() - sessionSmartBasketCache.loadedAt < DEFAULT_CACHE_TTL_MS) {
+      if (
+        !force &&
+        sessionSmartBasketCache &&
+        !sessionSmartBasketCache.hasManualSelection &&
+        sessionSmartBasketCache.comparisonItems.length > 0 &&
+        Date.now() - sessionSmartBasketCache.loadedAt < DEFAULT_CACHE_TTL_MS
+      ) {
         applyState(sessionSmartBasketCache);
         return;
       }
@@ -244,15 +277,23 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
               comparisonItems: Array.isArray(local.comparisonItems) ? local.comparisonItems : [],
               selectedKeys: Array.isArray(local.selectedComparisonKeys) ? local.selectedComparisonKeys : [],
               defaultKeys: Array.isArray(local.defaultKeys) ? local.defaultKeys : [],
+              showcasePinnedKeys: Array.isArray(local.showcasePinnedKeys) ? local.showcasePinnedKeys : [],
               hasManualSelection:
                 Array.isArray(local.selectedComparisonKeys) && local.selectedComparisonKeys.length > 0,
               savedBasketId: typeof local.id === 'string' ? local.id : null,
               loadedAt: Number(local.loadedAt) || Date.now(),
             };
-            applyState(localPayload);
-            sessionSmartBasketCache = localPayload;
-            if (Date.now() - (Number(local.loadedAt) || 0) < DEFAULT_CACHE_TTL_MS) {
-              return;
+            if (localPayload.hasManualSelection) {
+              /* Legacy compare-search cache — refresh showcase from API instead. */
+            } else {
+              applyState(localPayload);
+              sessionSmartBasketCache = localPayload;
+              if (
+                localPayload.comparisonItems.length > 0 &&
+                Date.now() - (Number(local.loadedAt) || 0) < DEFAULT_CACHE_TTL_MS
+              ) {
+                return;
+              }
             }
           }
         } catch (err) {
@@ -263,12 +304,15 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
       try {
         const saved = await dealsHubService.listSavedSmartBaskets();
         const latest = saved[0];
-        if (latest) {
+        const savedItems = (latest?.comparisonItems || []) as ComparisonItem[];
+        const savedIsCompareMode = (latest?.selectedComparisonKeys || []).length > 0;
+        if (latest && savedItems.length > 0 && !savedIsCompareMode) {
           const payload: SmartBasketState = {
-            comparisonItems: (latest.comparisonItems || []) as ComparisonItem[],
+            comparisonItems: savedItems,
             selectedKeys: latest.selectedComparisonKeys || [],
             defaultKeys: [],
-            hasManualSelection: (latest.selectedComparisonKeys || []).length > 0,
+            showcasePinnedKeys: [],
+            hasManualSelection: false,
             savedBasketId: String(latest._id),
             loadedAt: Date.now(),
           };
@@ -383,10 +427,10 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
     async (suggestion: Suggestion) => {
       if (typeof lat !== 'number' || typeof lng !== 'number') return;
       setCompareLoading(true);
-      setCompareSearchTerm(suggestion.productName);
       setSuggestions([]);
       setSearchQuery('');
       setCompareOutcome(null);
+      setCompareSearchTerm('');
       try {
         const response = await dealsHubService.searchSmartBasket({
           lat,
@@ -398,61 +442,43 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         const items = (response.comparisonItems || []) as ComparisonItem[];
 
         if (items.length === 0) {
-          setCompareOutcome({ kind: 'none', productName: suggestion.productName });
-          Alert.alert('Price Unavailable', 'This product does not have any price value so we cannot compare it. Please try another product.');
+          Alert.alert(
+            'Price Unavailable',
+            'This product does not have a price at nearby stores yet. Try another product.',
+          );
           return;
         }
 
-        const allOffers = items.flatMap((i) => i.offers);
-        const uniqueStores = new Set(allOffers.map((o) => String(o.storeId)));
-
-        if (uniqueStores.size <= 1) {
-          const firstOffer = allOffers[0];
-          const hasPrice =
-            firstOffer?.effectivePrice != null &&
-            Number.isFinite(firstOffer.effectivePrice) &&
-            firstOffer.effectivePrice > 0;
-          setCompareOutcome({
-            kind: 'single',
-            productName: suggestion.productName,
-            storeName: firstOffer?.storeName ?? 'Nearby store',
-            storeId: String(firstOffer?.storeId ?? ''),
-            price: hasPrice ? firstOffer.effectivePrice : null,
-          });
-          setComparisonItems(items);
-          setSelectedKeys(items.map((i) => i.comparisonKey));
-          setDefaultKeys([]);
-          setHasManualSelection(true);
-          return;
-        }
-
-        const keys = items.map((item) => item.comparisonKey);
-        setComparisonItems(items);
-        setSelectedKeys(keys);
-        setDefaultKeys([]);
-        setHasManualSelection(true);
-        setCompareOutcome({ kind: 'multi' });
+        const mergedItems = mergeComparisonItems(comparisonItems, items);
+        const newPinned = [
+          ...new Set([...items.map((i) => i.comparisonKey), ...showcasePinnedKeys]),
+        ];
+        setComparisonItems(mergedItems);
+        setShowcasePinnedKeys(newPinned);
+        setHasManualSelection(false);
+        setCompareOutcome(null);
 
         const payload: SmartBasketState = {
-          comparisonItems: items,
-          selectedKeys: keys,
-          defaultKeys: [],
-          hasManualSelection: true,
+          comparisonItems: mergedItems,
+          selectedKeys: [],
+          defaultKeys,
+          showcasePinnedKeys: newPinned,
+          hasManualSelection: false,
           savedBasketId,
           loadedAt: Date.now(),
         };
         sessionSmartBasketCache = payload;
         await AsyncStorage.setItem(
           SMART_BASKET_LOCAL_KEY,
-          JSON.stringify({ ...payload, selectedComparisonKeys: keys, id: savedBasketId }),
+          JSON.stringify({ ...payload, selectedComparisonKeys: [], id: savedBasketId }),
         );
       } catch (error) {
-        console.warn('[DealsHub] smart basket compare error:', error);
+        console.warn('[DealsHub] smart basket add-from-search error:', error);
       } finally {
         setCompareLoading(false);
       }
     },
-    [lat, lng, savedBasketId, addedItems],
+    [lat, lng, savedBasketId, addedItems, comparisonItems, defaultKeys, showcasePinnedKeys],
   );
 
   const clearSearch = useCallback(() => {
@@ -486,6 +512,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
           comparisonItems,
           selectedKeys: nextKeys,
           defaultKeys,
+          showcasePinnedKeys,
           hasManualSelection: nextKeys.length > 0,
           savedBasketId: savedBasketId || sessionSmartBasketCache?.savedBasketId || null,
           loadedAt: Date.now(),
@@ -494,7 +521,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         console.warn('[DealsHub] smart basket save error:', error);
       }
     },
-    [comparisonItems, defaultKeys, savedBasketId, searchQuery],
+    [comparisonItems, defaultKeys, savedBasketId, searchQuery, showcasePinnedKeys],
   );
 
   const toggleSaved = useCallback(
@@ -533,7 +560,12 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         await AsyncStorage.setItem(SMART_BASKET_FAVORITES_KEY, JSON.stringify(nextFavorites));
         // Backend service is the source of truth; pass productId only.
         await favoriteService.toggleProduct(trimmed);
-      } catch (err) {
+      } catch (err: any) {
+        const status = err?.response?.status;
+        if (status === 401) {
+          console.warn('[useSmartBasket] toggleFavorite kept local (401 — sign in to sync)');
+          return;
+        }
         console.warn('[useSmartBasket] toggleFavorite failed, rolling back', err);
         // Rollback on failure
         setFavoritedProductIds(favoritedProductIds);
@@ -544,79 +576,63 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
     [favoritedProductIds],
   );
 
-  /* ---------- Cart line toggle ---------- */
+  /* ---------- Cart line toggle (local Smart Basket list only) ---------- */
   const toggleCartLine = useCallback(
     async (comparisonKey: string) => {
       if (!comparisonKey) return;
       const isAlreadyInCart = cartLineKeys.includes(comparisonKey);
       const item = comparisonItems.find((entry) => entry.comparisonKey === comparisonKey);
-      if (!item) return;
+      if (!item && !isAlreadyInCart) return;
 
-      // Resolve a stable product id. Falls back to the comparison key so the cart
-      // still has a unique reference even if the comparison item has no product.
-      const productId =
-        item.productId && String(item.productId).trim()
-          ? String(item.productId)
-          : comparisonKey;
-
-      // Optimistic update
       const nextCartLineKeys = isAlreadyInCart
         ? cartLineKeys.filter((key) => key !== comparisonKey)
         : [...cartLineKeys, comparisonKey];
       setCartLineKeys(nextCartLineKeys);
       await AsyncStorage.setItem(SMART_BASKET_CART_LINES_KEY, JSON.stringify(nextCartLineKeys));
 
-      try {
-        // Get (or create) the active cart, then PATCH the items array with the new/removed product.
-        const carts = await cartService.find();
-        let cart: any = null;
-        if (Array.isArray(carts) && carts.length > 0) {
-          cart = carts[0];
-        } else {
-          cart = await cartService.add({} as any);
+      if (!isAlreadyInCart && item?.productId && typeof lat === 'number' && typeof lng === 'number') {
+        try {
+          const response = await dealsHubService.searchSmartBasket({
+            lat,
+            lng,
+            productIds: [String(item.productId)],
+            maxComparisons: 20,
+          });
+          const fresh = (response.comparisonItems || []) as ComparisonItem[];
+          if (fresh.length > 0) {
+            const merged = mergeComparisonItems(comparisonItems, fresh);
+            setComparisonItems(merged);
+            const payload: SmartBasketState = {
+              comparisonItems: merged,
+              selectedKeys,
+              defaultKeys,
+              showcasePinnedKeys,
+              hasManualSelection,
+              savedBasketId,
+              loadedAt: Date.now(),
+            };
+            sessionSmartBasketCache = payload;
+            await AsyncStorage.setItem(
+              SMART_BASKET_LOCAL_KEY,
+              JSON.stringify({ ...payload, selectedComparisonKeys: selectedKeys, id: savedBasketId }),
+            );
+          }
+        } catch (err) {
+          console.warn('[useSmartBasket] cart compare refresh failed', err);
         }
-        if (!cart) return;
-
-        const cartId: string = String(cart._id || cart.id || '');
-        if (!cartId) return;
-
-        const existingItems: any[] = Array.isArray(cart.items) ? cart.items : [];
-        const alreadyHasProduct = existingItems.some(
-          (line) => String(line?.productId) === productId,
-        );
-
-        let nextItems: any[];
-        if (isAlreadyInCart) {
-          nextItems = existingItems.filter(
-            (line) => String(line?.productId) !== productId,
-          );
-        } else if (alreadyHasProduct) {
-          nextItems = existingItems;
-        } else {
-          nextItems = [
-            ...existingItems,
-            {
-              productId,
-              qty: 1,
-              status: 'pending',
-              productSnapshot: {
-                name: item.productName,
-                price: item.offers?.[0]?.effectivePrice ?? undefined,
-              },
-              addedAt: new Date().toISOString(),
-            },
-          ];
-        }
-        await cartService.modify(cartId, { items: nextItems });
-      } catch (err) {
-        console.warn('[useSmartBasket] cart mutation failed, rolling back', err);
-        // Rollback
-        setCartLineKeys(cartLineKeys);
-        await AsyncStorage.setItem(SMART_BASKET_CART_LINES_KEY, JSON.stringify(cartLineKeys));
-        throw err;
       }
     },
-    [cartLineKeys, comparisonItems],
+    [
+      cartLineKeys,
+      comparisonItems,
+      lat,
+      lng,
+      selectedKeys,
+      defaultKeys,
+      showcasePinnedKeys,
+      hasManualSelection,
+      savedBasketId,
+    ],
   );
 
   return {
@@ -625,6 +641,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
     comparisonItems,
     selectedKeys,
     defaultKeys,
+    showcasePinnedKeys,
     hasManualSelection,
     savedBasketId,
     cartLineKeys,

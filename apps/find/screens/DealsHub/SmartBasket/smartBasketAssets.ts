@@ -27,6 +27,7 @@ import CompareEmptyIcon from '../../../assets/icons/smart-basket/icon-compare-em
 import CardCartAddIcon from '../../../assets/icons/smart-basket/icon-card-cart-add.svg';
 import CartBadgeIcon from '../../../assets/icons/smart-basket/icon-cart-badge.svg';
 import CartCountBadgeIcon from '../../../assets/icons/smart-basket/icon-cart-count-badge.svg';
+import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 export const SMART_BASKET_LAYOUT = {
   frameWidth: 428,
@@ -192,7 +193,7 @@ export const SMART_BASKET_CARD_SHADOW = {
 } as const;
 
 export const SMART_BASKET_IMAGES = {
-  coin: require('../../../assets/images/smart-basket/coin.png'),
+  coin: FYNGO_COIN_IMAGE,
   productCake: require('../../../assets/images/smart-basket/product-cake.png'),
   productCroissant: require('../../../assets/images/smart-basket/product-croissant.png'),
   productDonut: require('../../../assets/images/smart-basket/product-donut.png'),
@@ -272,6 +273,7 @@ export type SmartBasketStorePrice = {
 
 export type SmartBasketProduct = {
   id: string;
+  productId: string;
   title: string;
   description: string;
   storeName: string;
@@ -291,6 +293,7 @@ export type SmartBasketProduct = {
 export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
   {
     id: 'sb-1',
+    productId: 'sb-1',
     title: 'Chocolate Truffle Cake',
     description: 'Rich chocolate cake with truffle frosting',
     storeName: 'Zenvista Store',
@@ -307,6 +310,7 @@ export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
   },
   {
     id: 'sb-2',
+    productId: 'sb-2',
     title: 'Fresh Croissant Combo',
     description: 'Rich chocolate cake with truffle frosting',
     storeName: 'Zenvista Store',
@@ -327,6 +331,7 @@ export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
   },
   {
     id: 'sb-3',
+    productId: 'sb-3',
     title: 'Donut Box',
     description: 'Assorted glazed donuts - 12 pack',
     storeName: 'Zenvista Store',
@@ -342,6 +347,7 @@ export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
   },
   {
     id: 'sb-4',
+    productId: 'sb-4',
     title: 'Energy Drink Combo',
     description: '4-pack energy drinks - boost your day',
     storeName: 'Zenvista Store',
@@ -361,7 +367,7 @@ export const SMART_BASKET_PRODUCTS: SmartBasketProduct[] = [
 /*  Fyngo UI helpers                                                          */
 /* -------------------------------------------------------------------------- */
 
-/** Figma 534 — text column width; icons overlay on the right (up to ~247px). */
+/** Figma 534 — text column width; reserve space for the heart overlay on the right. */
 export function getExclusiveCardTextWidth(
   layout: typeof SMART_BASKET_LAYOUT = SMART_BASKET_LAYOUT,
 ): number {
@@ -369,8 +375,20 @@ export function getExclusiveCardTextWidth(
     layout.cardWidth -
     layout.cardImageLeft * 2 -
     layout.cardImageWidth -
-    layout.exclusiveContentGap
+    layout.exclusiveContentGap -
+    layout.exclusiveContentPadRight
   );
+}
+
+/** Drop trailing words so the title stays left of the heart — no ellipsis. */
+export function trimSmartBasketCardTitle(title: string, maxChars: number = 22): string {
+  const trimmed = title.trim();
+  if (trimmed.length <= maxChars) return trimmed;
+  const words = trimmed.split(/\s+/);
+  while (words.length > 1 && words.join(' ').length > maxChars) {
+    words.pop();
+  }
+  return words.join(' ');
 }
 
 /** Figma 858 — text column width inside best-price card header. */
@@ -474,6 +492,54 @@ export function formatMoney(value?: number | null): string {
   return `$${Number(value).toFixed(2)}`;
 }
 
+/** Build a comparison row from a Smart Basket cart line (nav params / local cart). */
+export function cartLineToComparisonItem(
+  line: Omit<CartLine, 'quantity'>,
+): ComparisonItem {
+  const price = Number(line.price);
+  const effectivePrice = Number.isFinite(price) && price > 0 ? price : 0;
+  const offer = {
+    storeId: line.storeId || 'unknown',
+    storeName: line.storeName || 'Nearby store',
+    effectivePrice,
+  };
+  return {
+    comparisonKey: line.comparisonKey,
+    productId: line.productId,
+    productName: line.productName,
+    productImage: line.productImage,
+    category: line.category,
+    bestOffer: offer,
+    offers: effectivePrice > 0 ? [offer] : [],
+  };
+}
+
+/** Prefer live API rows; fall back to items passed from Screen 1 navigation. */
+export function resolveCartComparisonItems(
+  cartKeys: readonly string[],
+  comparisonItems: ComparisonItem[],
+  seedLines: Array<Omit<CartLine, 'quantity'>> = [],
+): ComparisonItem[] {
+  const liveByKey = new Map(comparisonItems.map((item) => [item.comparisonKey, item]));
+  const seedByKey = new Map(seedLines.map((line) => [line.comparisonKey, line]));
+  const out: ComparisonItem[] = [];
+  const seen = new Set<string>();
+
+  for (const key of cartKeys) {
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    const live = liveByKey.get(key);
+    if (live) {
+      out.push(live);
+      continue;
+    }
+    const seed = seedByKey.get(key);
+    if (seed) out.push(cartLineToComparisonItem(seed));
+  }
+
+  return out;
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Live-data helpers                                                          */
 /* -------------------------------------------------------------------------- */
@@ -552,6 +618,7 @@ export function comparisonItemToProduct(
 
   return {
     id: item.comparisonKey,
+    productId: String(item.productId || item.comparisonKey),
     title: item.productName || 'Untitled product',
     description: item.brand ? `Brand: ${item.brand}` : item.category || 'Best price comparison',
     storeName: bestStoreName,
@@ -583,4 +650,144 @@ function mapCategory(input?: string | null): SmartBasketCategory {
     return 'Limited Deal';
   }
   return 'All';
+}
+
+/** Screen 1 showcase — up to 10 priced products (no compare UI). */
+export const SMART_BASKET_SHOWCASE_MAX = 10;
+/** @deprecated use SMART_BASKET_SHOWCASE_MAX */
+export const SMART_BASKET_HANDPICKED_TARGET = SMART_BASKET_SHOWCASE_MAX;
+
+export function mergeComparisonItems(
+  existing: ComparisonItem[],
+  incoming: ComparisonItem[],
+): ComparisonItem[] {
+  const map = new Map<string, ComparisonItem>();
+  for (const item of existing) map.set(item.comparisonKey, item);
+  for (const item of incoming) map.set(item.comparisonKey, item);
+  return [...map.values()];
+}
+
+function rankHandPickedProduct(product: SmartBasketProduct, item: ComparisonItem): number {
+  const offers = (item.offers || []).filter(
+    (o) => o && Number.isFinite(o.effectivePrice) && o.effectivePrice > 0,
+  );
+  const distinctPrices = new Set(offers.map((o) => o.effectivePrice)).size;
+  let score = 0;
+  if (product.discountBadge) score += 100;
+  if (offers.length > 1 && distinctPrices > 1) score += 80;
+  else if (offers.length > 1) score += 40;
+  if (product.originalPrice) score += 20;
+  if (product.price && product.price !== '$0.00') score += 10;
+  return score;
+}
+
+/**
+ * Build Screen 1 showcase cards — priced products only, no compare UI.
+ * Priority: user-pinned (search) → backend defaultKeys → promo/deal/multi-store rank.
+ */
+export function buildSmartBasketShowcaseProducts(
+  items: ComparisonItem[],
+  defaultKeys: readonly string[] = [],
+  options?: {
+    max?: number;
+    pinnedKeys?: readonly string[];
+    fallbackImage?: ImageSourcePropType;
+  },
+): SmartBasketProduct[] {
+  return pickSmartBasketHandPickedProducts(items, defaultKeys, {
+    target: options?.max ?? SMART_BASKET_SHOWCASE_MAX,
+    pinnedKeys: options?.pinnedKeys,
+    fallbackImage: options?.fallbackImage,
+  });
+}
+
+/**
+ * Pick showcase cards for Smart Basket screen 1.
+ */
+export function pickSmartBasketHandPickedProducts(
+  items: ComparisonItem[],
+  defaultKeys: readonly string[] = [],
+  options?: {
+    target?: number;
+    pinnedKeys?: readonly string[];
+    fallbackImage?: ImageSourcePropType;
+  },
+): SmartBasketProduct[] {
+  const target = options?.target ?? SMART_BASKET_SHOWCASE_MAX;
+  const pinnedKeys = options?.pinnedKeys ?? [];
+  const fallbackImage = options?.fallbackImage ?? SMART_BASKET_IMAGES.productCake;
+  const byKey = new Map<string, SmartBasketProduct>();
+  const itemByKey = new Map<string, ComparisonItem>();
+
+  for (const item of items) {
+    const mapped = comparisonItemToProduct(item, fallbackImage);
+    if (!mapped) continue;
+    byKey.set(mapped.id, mapped);
+    itemByKey.set(mapped.id, item);
+  }
+
+  const picked: SmartBasketProduct[] = [];
+  const seen = new Set<string>();
+  const take = (key: string) => {
+    if (seen.has(key) || picked.length >= target) return;
+    const product = byKey.get(key);
+    if (!product) return;
+    seen.add(key);
+    picked.push(product);
+  };
+
+  for (const key of pinnedKeys) take(key);
+  for (const key of defaultKeys) take(key);
+
+  const ranked = [...byKey.entries()]
+    .filter(([key]) => !seen.has(key))
+    .map(([key, product]) => ({
+      key,
+      score: rankHandPickedProduct(product, itemByKey.get(key)!),
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  for (const row of ranked) {
+    if (picked.length >= target) break;
+    take(row.key);
+  }
+
+  for (const [key] of byKey) {
+    if (picked.length >= target) break;
+    take(key);
+  }
+
+  return picked;
+}
+
+// ponytail: fails if deal+multi-store items stop ranking above plain price rows
+if (__DEV__) {
+  const sample: ComparisonItem = {
+    comparisonKey: 'dev:deal',
+    productId: 'p1',
+    productName: 'Sample Promo',
+    bestOffer: { storeId: 'a', storeName: 'Store A', effectivePrice: 5 },
+    offers: [
+      { storeId: 'a', storeName: 'Store A', effectivePrice: 5 },
+      { storeId: 'b', storeName: 'Store B', effectivePrice: 8 },
+    ],
+  };
+  const plain: ComparisonItem = {
+    comparisonKey: 'dev:plain',
+    productId: 'p2',
+    productName: 'Plain Item',
+    bestOffer: { storeId: 'c', storeName: 'Store C', effectivePrice: 4 },
+    offers: [{ storeId: 'c', storeName: 'Store C', effectivePrice: 4 }],
+  };
+  const ranked = pickSmartBasketHandPickedProducts([plain, sample], []);
+  console.assert(
+    ranked[0]?.discountBadge != null,
+    '[pickSmartBasketHandPickedProducts] deal row should rank first',
+  );
+  const seeded = resolveCartComparisonItems(
+    ['seed:1'],
+    [],
+    [{ comparisonKey: 'seed:1', productId: 'p9', productName: 'Seeded', storeId: 's1', storeName: 'Store', price: 3, quantity: 1 }],
+  );
+  console.assert(seeded.length === 1, '[resolveCartComparisonItems] should fall back to nav seed');
 }

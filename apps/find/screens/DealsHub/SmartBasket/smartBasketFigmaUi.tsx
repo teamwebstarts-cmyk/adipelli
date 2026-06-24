@@ -29,6 +29,7 @@ import {
 import Svg, { Path } from 'react-native-svg';
 
 import ScannerIcon from '../../../assets/icons/common/search-scanner-icon.svg';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import { FIGMA_FONT } from '../../../theme/fonts';
 import { PRODUCT_CARD_SHADOW } from '../../../components/product/productCardAssets';
 
@@ -40,8 +41,8 @@ import {
   SMART_BASKET_LAYOUT,
   getBestPriceCardTextWidth,
   getExclusiveCardTextWidth,
+  trimSmartBasketCardTitle,
   type SmartBasketCategory,
-  type SmartBasketProduct,
   type SmartBasketStorePrice,
   type SmartBasketSubCategory,
 } from './smartBasketAssets';
@@ -299,7 +300,6 @@ type SmartBasketProductCardProps = ScaleProps & {
   expanded: boolean;
   onToggleExpand: () => void;
   onToggleFavorite: () => void;
-  onPress?: () => void;
 };
 
 /** Figma 850:3037 — cross-store price-compare card (Screen 2). */
@@ -309,7 +309,6 @@ export function SmartBasketProductCard({
   expanded,
   onToggleExpand,
   onToggleFavorite,
-  onPress,
 }: SmartBasketProductCardProps) {
   const L = SMART_BASKET_LAYOUT;
   const textWidth = getBestPriceCardTextWidth(L);
@@ -331,20 +330,14 @@ export function SmartBasketProductCard({
     : L.cardCollapsedHeight;
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}
-      style={({ pressed }) => [
-        {
-          width: u(L.cardWidth),
-          minHeight: u(cardHeight),
-          marginBottom: u(L.cardGap),
-          position: 'relative',
-          overflow: 'visible',
-          opacity: pressed && onPress ? 0.95 : 1,
-        },
-      ]}
+    <View
+      style={{
+        width: u(L.cardWidth),
+        minHeight: u(cardHeight),
+        marginBottom: u(L.cardGap),
+        position: 'relative',
+        overflow: 'visible',
+      }}
     >
       <View
         style={[
@@ -612,7 +605,7 @@ export function SmartBasketProductCard({
             : null}
         </View>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -827,7 +820,6 @@ type SmartBasketExclusiveProductCardProps = ScaleProps & {
   item: SmartBasketProduct;
   onToggleFavorite: () => void;
   onToggleCart: () => void;
-  onPress?: () => void;
 };
 
 /** Figma 534:2363 — compact exclusive deal card (no price-compare section). */
@@ -836,30 +828,25 @@ export function SmartBasketExclusiveProductCard({
   item,
   onToggleFavorite,
   onToggleCart,
-  onPress,
 }: SmartBasketExclusiveProductCardProps) {
   const L = SMART_BASKET_LAYOUT;
   const textWidth = getExclusiveCardTextWidth(L);
   const HeartIcon = item.favorited
     ? SMART_BASKET_ICONS.heartFilled
     : SMART_BASKET_ICONS.heartOutline;
-  const CartIcon = SMART_BASKET_ICONS.cardCartAdd;
+  const CartIcon = item.inCart
+    ? SMART_BASKET_ICONS.cartBadge
+    : SMART_BASKET_ICONS.cardCartAdd;
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={item.title}
-      style={({ pressed }) => [
-        {
-          width: u(L.cardWidth),
-          height: u(L.exclusiveCardHeight),
-          marginBottom: u(L.cardGap),
-          position: 'relative',
-          overflow: 'visible',
-          opacity: pressed && onPress ? 0.95 : 1,
-        },
-      ]}
+    <View
+      style={{
+        width: u(L.cardWidth),
+        height: u(L.exclusiveCardHeight),
+        marginBottom: u(L.cardGap),
+        position: 'relative',
+        overflow: 'visible',
+      }}
     >
       <View
         style={[
@@ -956,7 +943,7 @@ export function SmartBasketExclusiveProductCard({
               numberOfLines={1}
               ellipsizeMode="clip"
             >
-              {item.title}
+              {trimSmartBasketCardTitle(item.title)}
             </Text>
 
             <Text
@@ -1053,7 +1040,7 @@ export function SmartBasketExclusiveProductCard({
           />
         </Pressable>
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -1065,7 +1052,6 @@ export function SmartBasketCartHeaderActions({
   const L = SMART_BASKET_LAYOUT;
   const CartBadgeIcon = SMART_BASKET_ICONS.cartBadge;
   const CartCountBadgeBg = SMART_BASKET_ICONS.cartCountBadge;
-  const CoinImage = SMART_BASKET_IMAGES.coin;
   const showBadge = cartCount > 0;
 
   return (
@@ -1081,12 +1067,7 @@ export function SmartBasketCartHeaderActions({
           },
         ]}
       >
-        <Image
-          source={CoinImage}
-          style={{ width: u(23.542), height: u(24.659) }}
-          resizeMode="contain"
-          accessibilityLabel="Coins"
-        />
+        <FyngoCoinImage width={u(23.542)} height={u(24.659)} accessibilityLabel="Coins" />
         <Text
           style={{
             marginLeft: u(4),
@@ -1149,13 +1130,8 @@ export function SmartBasketCartHeaderActions({
   );
 }
 
-export function SmartBasketHeaderActions({
-  u,
-  onHelpPress,
-}: ScaleProps & { onHelpPress: () => void }) {
+export function SmartBasketHeaderActions({ u }: ScaleProps) {
   const L = SMART_BASKET_LAYOUT;
-  const HelpIcon = SMART_BASKET_ICONS.help;
-  const CoinImage = SMART_BASKET_IMAGES.coin;
 
   return (
     <View style={styles.headerActions}>
@@ -1170,12 +1146,7 @@ export function SmartBasketHeaderActions({
           },
         ]}
       >
-        <Image
-          source={CoinImage}
-          style={{ width: u(23.542), height: u(24.659) }}
-          resizeMode="contain"
-          accessibilityLabel="Coins"
-        />
+        <FyngoCoinImage width={u(23.542)} height={u(24.659)} accessibilityLabel="Coins" />
         <Text
           style={{
             marginLeft: u(4),
@@ -1188,22 +1159,6 @@ export function SmartBasketHeaderActions({
           {L.coinAmount}
         </Text>
       </View>
-
-      <Pressable
-        onPress={onHelpPress}
-        accessibilityRole="button"
-        accessibilityLabel="Compare nearby stores"
-        style={[
-          styles.headerActionButton,
-          {
-            width: u(L.headerActionSize),
-            height: u(L.headerActionSize),
-            borderRadius: u(L.headerActionRadius),
-          },
-        ]}
-      >
-        <HelpIcon width={u(10)} height={u(16)} />
-      </Pressable>
     </View>
   );
 }

@@ -692,6 +692,7 @@ export default function StoreDetailScreen() {
 
           <ScrollView
             horizontal
+            nestedScrollEnabled
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}
           >

@@ -1,4 +1,5 @@
 import IconScanReceipt from '@/assets/images/rewoard and offer icosn/Group 1171278047.svg';
+import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 /** Figma 534:7181 — Scan Receipt banner (385×70), row layout with vertical center align. */
 export const SCAN_RECEIPT_BANNER_LAYOUT = {
@@ -43,7 +44,7 @@ export const SCAN_RECEIPT_BANNER_LAYOUT = {
 } as const;
 
 export const SCAN_RECEIPT_BANNER_IMAGES = {
-  coinSmall: require('@/assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2-1.png'),
+  coinSmall: FYNGO_COIN_IMAGE,
   /** Figma export — node 559:2378 (masked fox tail). */
   foxTailMasked: require('@/assets/images/rewards/scan-receipt/fox-tail-masked.png'),
 } as const;

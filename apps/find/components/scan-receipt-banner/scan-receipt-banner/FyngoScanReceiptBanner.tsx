@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FIGMA_FONT } from '@/theme/fonts';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 
 import {
   SCAN_RECEIPT_BANNER_ICONS,
@@ -126,13 +127,9 @@ export function FyngoScanReceiptBanner({
                 },
               ]}
             >
-              <Image
-                source={SCAN_RECEIPT_BANNER_IMAGES.coinSmall}
-                style={{
-                  width: u(L.coinIconWidth * scale),
-                  height: u(L.coinIconHeight * scale),
-                }}
-                resizeMode="contain"
+              <FyngoCoinImage
+                width={u(L.coinIconWidth * scale)}
+                height={u(L.coinIconHeight * scale)}
               />
               <Text
                 style={[
@@ -172,7 +169,8 @@ export function FyngoScanReceiptBanner({
                 width: '100%',
                 height: u((L.foxTailHeight + L.foxTailBottomBleed) * scale),
               }}
-              resizeMode="cover"
+              resizeMode="contain"
+              resizeMethod="resize"
               accessibilityLabel="Fox mascot tail"
             />
           </View>

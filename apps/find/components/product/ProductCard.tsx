@@ -34,10 +34,11 @@ export type ProductCardProps = ProductCardData & {
 export function ProductCard({
   sx,
   title,
-  points,
+  points = '0',
   badge,
   image,
   favorited = false,
+  promoProductId,
   variant = 'carousel',
   onPress,
   onToggleFavorite,
@@ -49,6 +50,9 @@ export function ProductCard({
   const finalImage = (image && !imageError) ? image : getProductPlaceholder(fallbackId);
 
   const L = PRODUCT_CARD_LAYOUT;
+  const pointsValue = Number(points);
+  const hasAvailableCoins = Number.isFinite(pointsValue) && pointsValue > 0;
+  const showCoinPill = !!promoProductId && hasAvailableCoins;
   const isGrid = variant === 'grid';
   const cardWidth = isGrid ? L.gridWidth : L.carouselWidth;
   const imageHeight = isGrid ? L.gridImageHeight : L.carouselImageHeight;
@@ -185,24 +189,31 @@ export function ProductCard({
         <View style={styles.bottomSpacer} />
 
         <View style={styles.pointsRow}>
-          <View style={styles.pointsLeft}>
-            <FyngoCoinImage size={u(L.coinSize, sx)} accessibilityLabel="Reward points coin" />
-            <Text
-              style={[
-                styles.points,
-                {
-                  fontSize: u(L.pointsSize, sx),
-                  lineHeight: u(L.pointsLineHeight, sx),
-                  marginLeft: u(4, sx),
-                },
-              ]}
-              {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              numberOfLines={1}
-              ellipsizeMode="clip"
-            >
-              {points}
-            </Text>
-          </View>
+          {showCoinPill ? (
+            <View style={styles.pointsLeft}>
+              <FyngoCoinImage
+                size={u(L.coinSize, sx)}
+                accessibilityLabel="Reward points coin"
+              />
+              <Text
+                style={[
+                  styles.points,
+                  {
+                    fontSize: u(L.pointsSize, sx),
+                    lineHeight: u(L.pointsLineHeight, sx),
+                    marginLeft: u(4, sx),
+                  },
+                ]}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                numberOfLines={1}
+                ellipsizeMode="clip"
+              >
+                {points}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.pointsLeft} />
+          )}
           <Pressable
             onPress={onToggleFavorite}
             hitSlop={8}

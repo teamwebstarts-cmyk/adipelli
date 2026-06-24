@@ -48,6 +48,7 @@ import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
 import { hasDisplayableProductName } from "@adipeli/shared-types/src/productNameSanity";
 import {
+  buildCategoryDealSections,
   CATEGORY_SECTION_INITIAL,
   CATEGORY_SECTION_PAGE,
   filterStoreDealProducts,
@@ -164,6 +165,7 @@ export function StoreDealsTab({
   const [sectionItemLimit, setSectionItemLimit] = useState(CATEGORY_SECTION_INITIAL);
   const [visibleSectionCount, setVisibleSectionCount] = useState(LAZY_SECTIONS_INITIAL);
   const [gridVisibleCount, setGridVisibleCount] = useState(GRID_INITIAL);
+  const scrollYRef = useRef(0);
 
   const isAllFilter = selectedCategory === "All";
 

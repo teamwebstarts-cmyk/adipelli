@@ -50,19 +50,16 @@ import { scrollEventAt } from "./dealsHubScroll";
 import { filterOrphanDeals } from "../../utils/dealSanity";
 
 type ForYouTabProps = {
-  /** When false, scroll events are ignored so header collapse stays per-tab. */
   isActive?: boolean;
   lat?: number;
   lng?: number;
   searchQuery?: string;
-  /** Space below scroll content so the last row clears the main tab bar. */
   bottomScrollPadding?: number;
-  /** Drives the collapsing Deals title/subtitle in the parent header. */
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
-  /** Store-special-deal banners, filtered to the user's favorite stores. */
   banners?: readonly FlashSaleBanner[];
   bannersLoading?: boolean;
   onOpenStore: (storeId: string) => void;
+  scrollRef?: React.RefObject<ScrollView>;
 };
 
 /** Score used to filter the promo feed by free-text query. */
@@ -105,6 +102,7 @@ export function ForYouTab({
   banners,
   bannersLoading,
   onOpenStore,
+  scrollRef,
 }: ForYouTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
@@ -122,11 +120,7 @@ export function ForYouTab({
     [onScroll],
   );
 
-  useEffect(() => {
-    if (isActive && onScroll) {
-      onScroll(scrollEventAt(scrollYRef.current));
-    }
-  }, [isActive, onScroll]);
+
 
   const load = useCallback(async () => {
     try {
@@ -222,10 +216,11 @@ export function ForYouTab({
     }
   }, [navigation]);
 
-  const scrollProps =
-    isActive && onScroll
-      ? { onScroll: handleScroll, scrollEventThrottle: 16 as const, scrollEnabled: true as const }
-      : { scrollEnabled: false as const };
+  const scrollProps = {
+    onScroll: handleScroll,
+    scrollEventThrottle: 16 as const,
+    scrollEnabled: true as const,
+  };
 
   const styles = useMemo(
     () =>
@@ -272,6 +267,7 @@ export function ForYouTab({
   if (allPromos.length === 0) {
     return (
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -300,6 +296,7 @@ export function ForYouTab({
   if (searchQuery && visibleDeals.length === 0) {
     return (
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
@@ -329,6 +326,7 @@ export function ForYouTab({
   // banners (mirrors the previous For You visual rhythm).
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}

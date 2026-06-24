@@ -951,7 +951,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
             {/* PICKER MODE — FYNGO map marker */}
             {mode === 'picker' && (
                 <View style={styles.centerPinContainer} pointerEvents="none">
-                    <View style={{ marginLeft: u(SELECT_ON_MAP_LAYOUT.markerCenterOffsetX), opacity: isMoving ? 0.85 : 1 }}>
+                    <View style={{ opacity: isMoving ? 0.85 : 1 }}>
                         <SelectOnMapMarker u={u} />
                     </View>
                 </View>

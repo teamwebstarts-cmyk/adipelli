@@ -74,6 +74,25 @@ export function mapStationToViewOnMapStore(station: StationSuggestion): ViewOnMa
   };
 }
 
+/** Normalize Dashboard/API payloads — flat lat/lng or GeoJSON coordinates. */
+export function mapInitialStores(input: unknown[] | undefined): ViewOnMapStore[] {
+  if (!Array.isArray(input)) return [];
+  const out: ViewOnMapStore[] = [];
+  for (const item of input) {
+    if (!item || typeof item !== 'object') continue;
+    const row = item as ViewOnMapStore & StationSuggestion;
+    const lat = Number(row.latitude);
+    const lng = Number(row.longitude);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+      out.push(row as ViewOnMapStore);
+      continue;
+    }
+    const mapped = mapStationToViewOnMapStore(row as StationSuggestion);
+    if (mapped) out.push(mapped);
+  }
+  return out;
+}
+
 export function mapApiStoreToViewOnMapStore(raw: Record<string, unknown>): ViewOnMapStore | null {
   const coords =
     (raw.location as { geo?: { coordinates?: number[] } } | undefined)?.geo?.coordinates ??
@@ -127,4 +146,15 @@ export function mapApiStoreToViewOnMapStore(raw: Record<string, unknown>): ViewO
     category: station.category,
     categories: station.categories,
   };
+}
+
+// ponytail: dev-only sanity check — GeoJSON is [lng, lat]
+if (__DEV__) {
+  const sample = extractStationCoordinates({
+    location: { geo: { coordinates: [76.03, 22.98] } },
+  } as StationSuggestion);
+  console.assert(
+    sample?.latitude === 22.98 && sample?.longitude === 76.03,
+    'viewOnMapMappers: extractStationCoordinates GeoJSON order',
+  );
 }

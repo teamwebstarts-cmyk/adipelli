@@ -2,6 +2,11 @@ import type { HomeStoreCardData } from '@/screens/Dashboard/figma/homeStoreCardA
 
 import CenterGlowIcon from '@/assets/icons/view-on-map/center-glow.svg';
 import MapRadiusBoundaryIcon from '@/assets/icons/view-on-map/map-radius-boundary.svg';
+import MapMarkerStoreIcon from '@/assets/icons/view-on-map/map-marker-store.svg';
+import MapMarkerGasIcon from '@/assets/icons/view-on-map/map-marker-gas-station.svg';
+import LocationPinGrayIcon from '@/assets/icons/view-on-map/location-pin-gray.svg';
+import MapActionLocateIcon from '@/assets/icons/view-on-map/map-action-locate.svg';
+import MapActionFilterIcon from '@/assets/icons/view-on-map/map-action-filter.svg';
 
 export type ViewOnMapStore = HomeStoreCardData & {
   latitude: number;
@@ -13,12 +18,27 @@ export type ViewOnMapStore = HomeStoreCardData & {
 export const VIEW_ON_MAP_ICONS = {
   centerGlow: CenterGlowIcon,
   radiusBoundary: MapRadiusBoundaryIcon,
+  markerStore: MapMarkerStoreIcon,
+  markerGas: MapMarkerGasIcon,
+  locationPin: LocationPinGrayIcon,
+  locate: MapActionLocateIcon,
+  filter: MapActionFilterIcon,
 } as const;
 
 export const VIEW_ON_MAP_LAYOUT = {
   frameWidth: 428,
-  centerGlowSize: 89.149,
+  centerGlowSize: 90,
   radiusBoundarySize: 336.89,
+  storeMarkerSize: 44,
+  searchRadiusMeters: 15000,
+  /** ~337pt Figma ring at default zoom (0.035 delta) — native Circle avoids marker wedge clipping */
+  visualRadiusMeters: 1800,
+  /** Equal breathing room below status bar and above home indicator */
+  chromeInset: 16,
+  backBtnSize: 35,
+  backBtnRadius: 10,
+  actionBtnSize: 50,
+  searchBarHeight: 44,
 } as const;
 
 export const VIEW_ON_MAP_COPY = {

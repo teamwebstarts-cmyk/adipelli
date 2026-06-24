@@ -16,7 +16,11 @@ type FyngoShimmerBoneProps = {
   height: number;
   borderRadius?: number;
   style?: StyleProp<ViewStyle>;
+  /** Warm peach tones for category chips; default is neutral grey. */
+  tone?: 'default' | 'warm';
 };
+
+const SHIMMER_WARM = ['#f5e6d8', '#fdf5ee', '#f9ebe0', '#fdf5ee', '#f5e6d8'] as const;
 
 /** Single shimmer placeholder block with animated gradient sweep. */
 export function FyngoShimmerBone({
@@ -24,6 +28,7 @@ export function FyngoShimmerBone({
   height,
   borderRadius = 8,
   style,
+  tone = 'default',
 }: FyngoShimmerBoneProps) {
   const progress = useRef(new Animated.Value(0)).current;
 
@@ -66,7 +71,7 @@ export function FyngoShimmerBone({
         ]}
       >
         <LinearGradient
-          colors={[...SHIMMER_COLORS]}
+          colors={tone === 'warm' ? [...SHIMMER_WARM] : [...SHIMMER_COLORS]}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
           style={StyleSheet.absoluteFill}

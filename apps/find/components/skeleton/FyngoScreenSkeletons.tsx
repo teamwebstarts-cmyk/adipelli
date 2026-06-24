@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PRODUCT_CARD_LAYOUT } from '@/components/product/productCardAssets';
@@ -95,6 +96,152 @@ export function TrendingProductSkeleton({ u }: { u: ScaleFn }) {
   );
 }
 
+const CATEGORY_SKELETON_STYLES = [
+  { borderColor: '#ffe6d5', gradient: ['#fefefe', '#fff3ea'] as const },
+  { borderColor: '#d3f3ff', gradient: ['#fefefe', '#f0f9ff'] as const },
+  { borderColor: '#ffe0f0', gradient: ['#fefefe', '#fff5f8'] as const },
+  { borderColor: '#e5f5e8', gradient: ['#fefefe', '#f3fff5'] as const },
+  { borderColor: '#ffe6d5', gradient: ['#fefefe', '#fff8f0'] as const },
+] as const;
+
+export function HomeCategoryChipSkeleton({ u, index = 0 }: { u: ScaleFn; index?: number }) {
+  const { width, height, radius } = HOME_LAYOUT.categoryCardSize;
+  const style = CATEGORY_SKELETON_STYLES[index % CATEGORY_SKELETON_STYLES.length];
+
+  return (
+    <View
+      style={{
+        width: u(width),
+        height: u(height),
+        borderRadius: u(radius),
+        borderWidth: 1,
+        borderColor: style.borderColor,
+        marginRight: u(8),
+        overflow: 'hidden',
+      }}
+    >
+      <LinearGradient
+        colors={[...style.gradient]}
+        style={[StyleSheet.absoluteFillObject, { borderRadius: u(radius) }]}
+      />
+      <View style={{ alignItems: 'center', paddingTop: u(14) }}>
+        <FyngoShimmerBone
+          tone="warm"
+          width={u(35.38)}
+          height={u(32.65)}
+          borderRadius={u(8)}
+          style={{ marginBottom: u(6), backgroundColor: 'rgba(255, 255, 255, 0.55)' }}
+        />
+        <FyngoShimmerBone
+          tone="warm"
+          width={u(48)}
+          height={u(10)}
+          borderRadius={u(5)}
+          style={{ backgroundColor: 'rgba(255, 255, 255, 0.45)' }}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** Promo banner carousel placeholder while feed banners load. */
+export function HomeBannerSkeleton({
+  u,
+  contentWidth,
+  style,
+}: {
+  u: ScaleFn;
+  contentWidth: number;
+  style?: object;
+}) {
+  return (
+    <View
+      style={[
+        {
+          width: contentWidth,
+          height: u(HOME_LAYOUT.bannerHeight),
+          borderRadius: u(HOME_LAYOUT.bannerRadius),
+          overflow: 'hidden',
+          alignSelf: 'center',
+          position: 'relative',
+        },
+        style,
+      ]}
+    >
+      <FyngoShimmerBone
+        width="100%"
+        height={u(HOME_LAYOUT.bannerHeight)}
+        borderRadius={u(HOME_LAYOUT.bannerRadius)}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          bottom: u(8),
+          alignSelf: 'center',
+          left: 0,
+          right: 0,
+          alignItems: 'center',
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: u(6),
+            backgroundColor: 'rgba(255,255,255,0.85)',
+            paddingHorizontal: u(8),
+            paddingVertical: u(4),
+            borderRadius: u(100),
+          }}
+        >
+          {[1, 2, 3].map((i) => (
+            <FyngoShimmerBone
+              key={i}
+              width={i === 1 ? u(20) : u(6)}
+              height={u(6)}
+              borderRadius={u(3)}
+            />
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Nearby store card placeholders while stations load. */
+export function HomeStoreCardListSkeleton({ u, count = 2 }: { u: ScaleFn; count?: number }) {
+  return (
+    <>
+      {Array.from({ length: count }, (_, i) => (
+        <StoreCardSkeleton key={`home-store-${i}`} u={u} />
+      ))}
+    </>
+  );
+}
+
+/** Shop by Categories — horizontal chip row while feed loads. */
+export function HomeCategoryRowSkeleton({
+  u,
+  count = 5,
+  contentContainerStyle,
+}: {
+  u: ScaleFn;
+  count?: number;
+  contentContainerStyle?: object;
+}) {
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={contentContainerStyle}
+    >
+      {Array.from({ length: count }, (_, i) => (
+        <HomeCategoryChipSkeleton key={`home-cat-${i}`} u={u} index={i} />
+      ))}
+    </ScrollView>
+  );
+}
+
 /** Home dashboard — location, search, categories, banner, deals carousel, stores. */
 export function HomeScreenSkeleton() {
   const { u, screenWidth, sx } = useFigmaScale();
@@ -139,62 +286,16 @@ export function HomeScreenSkeleton() {
           <FyngoShimmerBone width={u(74)} height={u(35)} borderRadius={u(20)} />
         </View>
         <FyngoShimmerBone width="100%" height={u(HOME_LAYOUT.searchHeight)} borderRadius={u(HOME_LAYOUT.searchRadius)} style={{ marginBottom: u(20) }} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: u(10) }}>
-          {[1, 2, 3, 4, 5].map((i) => (
-            <FyngoShimmerBone key={i} width={u(90)} height={u(80)} borderRadius={u(12)} />
-          ))}
-        </ScrollView>
       </View>
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: padX, paddingTop: u(20), paddingBottom: insets.bottom + u(32) }}>
-        <View
-          style={{
-            width: contentWidth,
-            height: u(HOME_LAYOUT.bannerHeight),
-            borderRadius: u(HOME_LAYOUT.bannerRadius),
-            overflow: 'hidden',
-            alignSelf: 'center',
-            marginBottom: u(24),
-            position: 'relative',
-          }}
-        >
-          <FyngoShimmerBone
-            width="100%"
-            height={u(HOME_LAYOUT.bannerHeight)}
-            borderRadius={u(HOME_LAYOUT.bannerRadius)}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              bottom: u(8),
-              alignSelf: 'center',
-              left: 0,
-              right: 0,
-              alignItems: 'center',
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: u(6),
-                backgroundColor: 'rgba(255,255,255,0.85)',
-                paddingHorizontal: u(8),
-                paddingVertical: u(4),
-                borderRadius: u(100),
-              }}
-            >
-              {[1, 2, 3].map((i) => (
-                <FyngoShimmerBone
-                  key={i}
-                  width={i === 1 ? u(20) : u(6)}
-                  height={u(6)}
-                  borderRadius={u(3)}
-                />
-              ))}
-            </View>
-          </View>
+        <HomeBannerSkeleton u={u} contentWidth={contentWidth} style={{ marginBottom: u(24) }} />
+
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(12) }}>
+          <FyngoShimmerBone width={u(160)} height={u(18)} borderRadius={u(4)} />
+          <FyngoShimmerBone width={u(60)} height={u(14)} borderRadius={u(4)} />
         </View>
+        <HomeCategoryRowSkeleton u={u} contentContainerStyle={{ marginBottom: u(24) }} />
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: u(12) }}>
           <FyngoShimmerBone width={u(100)} height={u(18)} borderRadius={u(4)} />
@@ -217,9 +318,7 @@ export function HomeScreenSkeleton() {
           ))}
         </ScrollView>
 
-        <StoreCardSkeleton u={u} />
-        <StoreCardSkeleton u={u} />
-        <StoreCardSkeleton u={u} />
+        <HomeStoreCardListSkeleton u={u} count={3} />
       </ScrollView>
     </View>
   );
@@ -331,7 +430,7 @@ export function TopDealsListSkeleton() {
     <View style={{ flex: 1, backgroundColor: FIGMA_COLORS.screenBg }}>
       <TopToMiddleBg
         width={screenWidth}
-        height={u(200)}        preserveAspectRatio="none"
+        height={u(200)} preserveAspectRatio="none"
         style={{ position: 'absolute', top: 0, left: 0 }}
       />
       <View style={{ paddingTop: insets.top + u(16), paddingHorizontal: padX }}>

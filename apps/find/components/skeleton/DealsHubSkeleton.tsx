@@ -48,16 +48,19 @@ function StatusBarPlaceholder() {
   return null;
 }
 
-function BannerRailSkeleton({ u, padX }: { u: ScaleFn; padX: number }) {
+export function BannerRailSkeleton({ u, padX }: { u: ScaleFn; padX: number }) {
   const L = DEALS_LAYOUT;
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={{
+        height: u(L.bannerHeight) + u(L.sectionMarginBottom) + u(4),
+        marginBottom: u(L.sectionMarginBottom),
+      }}
       contentContainerStyle={{
         paddingHorizontal: u(padX),
-        gap: u(L.bannerGap),
-        marginBottom: u(L.sectionMarginBottom),
+        paddingBottom: u(4),
       }}
     >
       {[0, 1, 2].map((i) => (
@@ -66,6 +69,9 @@ function BannerRailSkeleton({ u, padX }: { u: ScaleFn; padX: number }) {
           width={u(L.bannerWidth)}
           height={u(L.bannerHeight)}
           borderRadius={u(L.bannerRadius)}
+          style={{
+            marginRight: i === 2 ? 0 : u(L.bannerGap),
+          }}
         />
       ))}
     </ScrollView>

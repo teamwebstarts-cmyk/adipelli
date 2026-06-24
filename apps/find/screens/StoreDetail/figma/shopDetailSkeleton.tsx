@@ -58,22 +58,6 @@ export function ShopDetailScreenSkeleton({
             favorited={false}
             onBack={onBack}
           />
-          <View
-            style={{
-              position: 'absolute',
-              top: u(L.carouselDotsTop),
-              alignSelf: 'center',
-              left: 0,
-              right: 0,
-              alignItems: 'center',
-            }}
-          >
-            <FyngoShimmerBone
-              width={u(L.carouselDotsWidth)}
-              height={u(L.carouselDotsHeight)}
-              borderRadius={u(4)}
-            />
-          </View>
         </View>
 
         <View style={{ backgroundColor: '#ffffff' }}>

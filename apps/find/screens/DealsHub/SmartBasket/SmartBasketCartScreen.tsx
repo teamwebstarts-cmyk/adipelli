@@ -126,8 +126,8 @@ export default function SmartBasketCartScreen({
   });
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const { handleScroll, collapseHeight, titleBlockTranslateY, titleBlockOpacity } =
-    useSmartBasketStickyHeader(u);
+  const { handleScroll, titleBlockTranslateY, titleBlockOpacity, titleClipHeight, titleBlockMarginBottom } =
+    useSmartBasketStickyHeader(u, layout.bestPriceSubtitleSearchGap);
 
   const comparisonItems: ComparisonItem[] = liveComparisonItems;
 
@@ -236,7 +236,7 @@ export default function SmartBasketCartScreen({
           marginTop: u(4),
         },
         searchBlock: {
-          marginTop: u(layout.bestPriceSubtitleSearchGap),
+          marginTop: 0,
         },
         suggestions: {
           marginTop: u(8),
@@ -378,7 +378,13 @@ export default function SmartBasketCartScreen({
               <SmartBasketHeaderActions u={u} sx={sx} />
             </View>
 
-            <View style={{ height: collapseHeight, overflow: 'hidden' }}>
+            <Animated.View
+              style={{
+                height: titleClipHeight,
+                overflow: 'hidden',
+                marginBottom: titleBlockMarginBottom,
+              }}
+            >
               <Animated.View
                 style={{
                   opacity: titleBlockOpacity,
@@ -390,7 +396,7 @@ export default function SmartBasketCartScreen({
                   {SMART_BASKET_COPY.subtitleBestPrice}
                 </Text>
               </Animated.View>
-            </View>
+            </Animated.View>
 
             <View style={styles.searchBlock}>
               <SmartBasketSearchField

@@ -119,8 +119,8 @@ export default function SmartBasketScreen({
 
   const [compareVisible, setCompareVisible] = useState(false);
   const [activeCategory, setActiveCategory] = useState<SmartBasketCategory>('All');
-  const { handleScroll, collapseHeight, titleBlockTranslateY, titleBlockOpacity } =
-    useSmartBasketStickyHeader(u);
+  const { handleScroll, titleBlockTranslateY, titleBlockOpacity, titleClipHeight, titleBlockMarginBottom } =
+    useSmartBasketStickyHeader(u, 16);
 
   const comparisonItems: ComparisonItem[] = liveComparisonItems;
 
@@ -231,7 +231,7 @@ export default function SmartBasketScreen({
           marginTop: u(4),
         },
         searchBlock: {
-          marginTop: u(16),
+          marginTop: 0,
         },
         listMarginTop: u(16),
         categoryRow: {
@@ -454,7 +454,13 @@ export default function SmartBasketScreen({
               />
             </View>
 
-            <View style={{ height: collapseHeight, overflow: 'hidden' }}>
+            <Animated.View
+              style={{
+                height: titleClipHeight,
+                overflow: 'hidden',
+                marginBottom: titleBlockMarginBottom,
+              }}
+            >
               <Animated.View
                 style={{
                   opacity: titleBlockOpacity,
@@ -466,7 +472,7 @@ export default function SmartBasketScreen({
                   {SMART_BASKET_COPY.subtitleExclusive}
                 </Text>
               </Animated.View>
-            </View>
+            </Animated.View>
 
             <View style={styles.searchBlock}>
               <SmartBasketSearchField

@@ -45,8 +45,8 @@ import { DealsBannerCarousel, DealsSectionHeader } from "./dealsFyngoUi";
 import { CoffeeStreakBannerCarousel } from "./CoffeeStreakBannerCarousel";
 import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
+import { hasDisplayableProductName } from "@adipeli/shared-types/src/productNameSanity";
 import {
-  buildCategoryDealSections,
   CATEGORY_SECTION_INITIAL,
   CATEGORY_SECTION_PAGE,
   filterStoreDealProducts,
@@ -184,13 +184,13 @@ export function StoreDealsTab({
       }
 
       const apiCategory = isAllFilter ? undefined : selectedCategory;
-      const cacheKey = `${lat.toFixed(3)}:${lng.toFixed(3)}:${apiCategory ?? "all"}`;
+      const cacheKey = `v2:${lat.toFixed(3)}:${lng.toFixed(3)}:${apiCategory ?? "all"}`;
       const cached = storeDealsCache.get(cacheKey);
       const now = Date.now();
       const isCacheFresh = !!cached && now - cached.timestamp < DEALS_CACHE_TTL_MS;
 
       if (!forceRefresh && isCacheFresh && cached) {
-        setDeals(cached.deals);
+        setDeals(filterOrphanDeals(cached.deals));
         setCategories(cached.categories);
         setLoading(false);
         setRefreshing(false);
@@ -488,9 +488,19 @@ export function StoreDealsTab({
   );
 
   const mapToStoreCard = useCallback(
-    (item: IDealCard) =>
-      dealCardToStoreDealProductCardData(item, !!item.isFavorited),
+    (item: IDealCard) => {
+      if (!hasDisplayableProductName(item.productName)) return null;
+      return dealCardToStoreDealProductCardData(item, !!item.isFavorited);
+    },
     [],
+  );
+
+  const toStoreCards = useCallback(
+    (items: IDealCard[]) =>
+      items
+        .map(mapToStoreCard)
+        .filter((card): card is NonNullable<ReturnType<typeof mapToStoreCard>> => card != null),
+    [mapToStoreCard],
   );
 
   if (loading) {
@@ -615,7 +625,7 @@ export function StoreDealsTab({
               </View>
               <StoreDealProductCardCarousel
                 sx={sx}
-                items={topDealsShown.map(mapToStoreCard)}
+                items={toStoreCards(topDealsShown)}
                 paddingLeft={DEALS_LAYOUT.contentPadX}
                 paddingRight={DEALS_LAYOUT.contentPadX}
                 paddingBottom={35}
@@ -656,7 +666,7 @@ export function StoreDealsTab({
                 </View>
                 <StoreDealProductCardCarousel
                   sx={sx}
-                  items={slice.map(mapToStoreCard)}
+                  items={toStoreCards(slice)}
                   paddingLeft={DEALS_LAYOUT.contentPadX}
                   paddingRight={DEALS_LAYOUT.contentPadX}
                   paddingBottom={35}
@@ -685,9 +695,11 @@ export function StoreDealsTab({
           ) : (
             <View style={styles.gridWrap}>
               {chunkProducts(
-                gridDealsShown.map((item) =>
-                  dealCardToShopProductCardData(item, !!item.isFavorited),
-                ),
+                gridDealsShown
+                  .filter((item) => hasDisplayableProductName(item.productName))
+                  .map((item) =>
+                    dealCardToShopProductCardData(item, !!item.isFavorited),
+                  ),
                 2,
               ).map((row, rowIndex) => (
                 <View key={`grid-row-${rowIndex}`} style={styles.gridRow}>

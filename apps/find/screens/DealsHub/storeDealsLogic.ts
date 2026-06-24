@@ -1,5 +1,5 @@
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
-import { hasDisplayableProductName } from '../../utils/dealSanity';
+import { hasDisplayableProductName } from '@adipeli/shared-types/src/productNameSanity';
 
 export const TOP_DEALS_INITIAL = 9;
 export const TOP_DEALS_PAGE = 4;
@@ -29,7 +29,7 @@ export function isStoreInventoryDealRow(item: IDealCard): boolean {
   if (!storeId || !productId) return false;
   if (productId.startsWith('campaign:')) return false;
   if (!hasDisplayableProductName(item.productName)) return false;
-  if (item.source != null && item.source !== 'deal') return false;
+  if (item.source !== 'deal') return false;
   const deal = Number(item.dealPrice);
   return Number.isFinite(deal) && deal > 0;
 }

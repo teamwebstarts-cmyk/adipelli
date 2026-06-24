@@ -9,6 +9,7 @@ import type { ImageSourcePropType } from 'react-native';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 import type { ProductCardData } from '../../components/product/productCardAssets';
 import type { StoreDealProductCardData } from '../../components/product/StoreDealProductCard';
+import { hasDisplayableProductName, normalizeProductName } from '@adipeli/shared-types/src/productNameSanity';
 import { resolveImageUrl } from '../../services/utils';
 import { getProductPlaceholder } from '../../utils/fallbackImages';
 
@@ -142,10 +143,11 @@ export function dealCardToStoreDealProductCardData(
   item: IDealCard,
   isFavorited: boolean,
   imageFallback: ImageSourcePropType = PLACEHOLDER_IMAGE
-): StoreDealProductCardData {
+): StoreDealProductCardData | null {
+  if (!hasDisplayableProductName(item.productName)) return null;
   return {
     id: `${String(item.storeId)}:${String(item.productId)}`,
-    title: item.productName,
+    title: normalizeProductName(item.productName),
     badge: formatBadge(item),
     image: resolveProductImage(item) || imageFallback,
     favorited: isFavorited,
@@ -194,7 +196,7 @@ export function dealCardToShopProductCardData(
 
   return {
     id: `${String(item.storeId)}:${String(item.productId)}`,
-    title: item.productName,
+    title: normalizeProductName(item.productName),
     category: formatCategoryLabel(item.category || ''),
     price: formatMoney(display),
     originalPrice: original != null ? formatMoney(original) : '',

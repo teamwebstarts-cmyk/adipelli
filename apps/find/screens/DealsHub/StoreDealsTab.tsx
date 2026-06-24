@@ -7,7 +7,7 @@
  *
  * Filtered category: 2-column product grid (shop-detail style), paginated.
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ImageSourcePropType,
   RefreshControl,
@@ -43,6 +43,7 @@ import {
 import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { DealsBannerCarousel, DealsSectionHeader } from "./dealsFyngoUi";
 import { CoffeeStreakBannerCarousel } from "./CoffeeStreakBannerCarousel";
+import { scrollEventAt } from "./dealsHubScroll";
 import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
 import { hasDisplayableProductName } from "@adipeli/shared-types/src/productNameSanity";
@@ -378,6 +379,7 @@ export function StoreDealsTab({
 
   const handleCombinedScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollYRef.current = event.nativeEvent.contentOffset.y;
       if (isActive && onScroll) onScroll(event);
       const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
       const nearBottom =
@@ -414,6 +416,12 @@ export function StoreDealsTab({
       visibleSectionCount,
     ],
   );
+
+  useEffect(() => {
+    if (isActive && onScroll) {
+      onScroll(scrollEventAt(scrollYRef.current));
+    }
+  }, [isActive, onScroll]);
 
   const scrollProps = isActive
     ? {

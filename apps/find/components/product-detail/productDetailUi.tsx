@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 
 import {
   PRODUCT_DETAIL_ICONS,
@@ -212,12 +213,7 @@ export function ProductDetailPointsProgress({
     <View style={{ marginBottom: u(L.progressSectionMarginBottom) }}>
       {hasPoints ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(6) }}>
-          <Image
-            source={PRODUCT_DETAIL_IMAGES.goldCoin}
-            style={{ width: u(L.coinSize), height: u(L.coinSize) }}
-            resizeMode="contain"
-            accessibilityLabel="Points coin"
-          />
+          <FyngoCoinImage size={u(L.coinSize)} accessibilityLabel="Points coin" />
           <Text
             style={{
               marginLeft: u(4),
@@ -286,14 +282,16 @@ export function ProductDetailPointsProgress({
               overflow: 'hidden',
             }}
           >
-            <View
-              style={{
-                width: u(L.contentWidth * fillRatio),
-                height: '100%',
-                borderRadius: u(L.progressBarRadius),
-                backgroundColor: L.progressFillColor,
-              }}
-            />
+            {fillRatio > 0 ? (
+              <View
+                style={{
+                  width: u(L.contentWidth * fillRatio),
+                  height: '100%',
+                  borderRadius: u(L.progressBarRadius),
+                  backgroundColor: L.progressFillColor,
+                }}
+              />
+            ) : null}
           </View>
         </>
       ) : null}
@@ -427,10 +425,9 @@ export function ProductDetailChallengeCard({
           height={u(L.challengeStepSize)}
           style={StyleSheet.absoluteFillObject}
         />
-        <Image
-          source={active ? PRODUCT_DETAIL_IMAGES.goldCoin : PRODUCT_DETAIL_IMAGES.silverCoin}
-          style={{ width: u(L.challengeCoinSize), height: u(L.challengeCoinSize) }}
-          resizeMode="cover"
+        <FyngoCoinImage
+          size={u(L.challengeCoinSize)}
+          dimmed={!active}
         />
       </View>
     );

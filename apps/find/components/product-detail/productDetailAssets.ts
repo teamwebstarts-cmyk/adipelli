@@ -106,10 +106,12 @@ export const PRODUCT_DETAIL_LAYOUT = {
   carouselAutoplayMs: 3500,
 } as const;
 
+import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
+
 export const PRODUCT_DETAIL_IMAGES = {
   hero: require('../../assets/images/product details images/image.png'),
-  goldCoin: require('../../assets/images/product details images/ChatGPT Image May 21, 2026, 11_08_18 PM 2.png'),
-  silverCoin: require('../../assets/images/product details images/silver_coin 1.png'),
+  goldCoin: FYNGO_COIN_IMAGE,
+  silverCoin: FYNGO_COIN_IMAGE,
 } as const;
 
 export const PRODUCT_DETAIL_ICONS = {

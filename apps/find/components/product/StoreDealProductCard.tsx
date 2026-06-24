@@ -20,7 +20,7 @@
  * Deals tab.
  */
 import React, { useState } from 'react';
-import { getProductPlaceholder } from '../../utils/fallbackImages';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import {
   Image,
   Platform,
@@ -41,6 +41,7 @@ import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
 import StoreBadgeIcon from '@/assets/icons/trending-product/store-icon.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { u } from '@/utils/figmaScale';
+import { getProductPlaceholder } from '@/utils/fallbackImages';
 
 import {
   PRODUCT_CARD_LAYOUT,
@@ -488,13 +489,8 @@ export function StoreDealProductCard({
               ) : null}
               {showCoinPill ? (
                 <View style={styles.coinPill}>
-                  <Image
-                    source={REWARDS_IMAGES.goldCoin}
-                    style={{
-                      width: u(L.coinSize, sx),
-                      height: u(L.coinSize, sx),
-                    }}
-                    resizeMode="contain"
+                  <FyngoCoinImage
+                    size={u(L.coinSize, sx)}
                     accessibilityLabel="Reward points coin"
                   />
                   <Text

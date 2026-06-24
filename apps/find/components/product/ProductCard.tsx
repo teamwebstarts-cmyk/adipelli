@@ -11,7 +11,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import CoinIcon from '@/assets/icons/home scree/coin.svg';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import HeartIcon from '@/assets/icons/home scree/Group.svg';
 import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -186,7 +186,7 @@ export function ProductCard({
 
         <View style={styles.pointsRow}>
           <View style={styles.pointsLeft}>
-            <CoinIcon width={u(L.coinSize, sx)} height={u(L.coinSize, sx)} />
+            <FyngoCoinImage size={u(L.coinSize, sx)} accessibilityLabel="Reward points coin" />
             <Text
               style={[
                 styles.points,

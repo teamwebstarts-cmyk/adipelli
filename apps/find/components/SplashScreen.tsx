@@ -1,10 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Image, StyleSheet } from 'react-native';
 
-const splashImage = require('../assets/images/flash and onbording images/new iamge of splash Splash.png');
+const splashImage = require('../assets/images/flash and onbording images/Splash.png');
 
-const FADE_OUT_MS = 250;
 const SPLASH_BG = '#FFF5EB';
+export const SPLASH_FADE_OUT_MS = 250;
 
 export default function SplashScreen({
   visible,
@@ -14,6 +14,8 @@ export default function SplashScreen({
   onAnimComplete: () => void;
 }) {
   const opacity = useRef(new Animated.Value(1)).current;
+  const onCompleteRef = useRef(onAnimComplete);
+  onCompleteRef.current = onAnimComplete;
 
   useEffect(() => {
     if (visible) {
@@ -22,12 +24,12 @@ export default function SplashScreen({
     }
     Animated.timing(opacity, {
       toValue: 0,
-      duration: FADE_OUT_MS,
+      duration: SPLASH_FADE_OUT_MS,
       useNativeDriver: true,
     }).start(({ finished }) => {
-      if (finished) onAnimComplete();
+      if (finished) onCompleteRef.current();
     });
-  }, [visible, onAnimComplete, opacity]);
+  }, [visible, opacity]);
 
   return (
     <Animated.View

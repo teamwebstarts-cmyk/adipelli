@@ -17,6 +17,8 @@ import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
+import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
+import { HOME_CARD_SHADOW } from '@/screens/Dashboard/figma/homeFigmaUi';
 
 import {
   PRODUCT_DETAIL_ICONS,
@@ -41,6 +43,104 @@ export function ListCrossIcon({ width = 10, height = 10 }: { width?: number; hei
         strokeLinejoin="round"
       />
     </Svg>
+  );
+}
+
+export function ProductDetailActionBar({
+  u,
+  label,
+  bottomInset,
+  onRedeem,
+  onShare,
+  disabled = false,
+}: ScaleProps & {
+  label: string;
+  bottomInset: number;
+  onRedeem: () => void;
+  onShare?: () => void;
+  disabled?: boolean;
+}) {
+  const L = PRODUCT_DETAIL_LAYOUT;
+  const Directions = PRODUCT_DETAIL_ICONS.directions;
+  const Share = PRODUCT_DETAIL_ICONS.shareOrange;
+
+  return (
+    <View
+      style={[
+        styles.actionBar,
+        {
+          paddingHorizontal: u(L.actionBarPadX),
+          paddingTop: u(L.actionBarPadTop),
+          paddingBottom: bottomInset + u(L.actionBarPadBottom),
+          borderTopColor: L.actionBarBorderColor,
+          gap: u(L.actionBarGap),
+        },
+      ]}
+    >
+      <Pressable
+        onPress={onRedeem}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        style={({ pressed }) => [
+          styles.actionPrimary,
+          HOME_CARD_SHADOW,
+          {
+            flex: 1,
+            height: u(L.actionBarPrimaryHeight),
+            borderRadius: u(L.actionBarPrimaryRadius),
+            backgroundColor: L.actionBarPrimaryBg,
+            opacity: disabled ? 0.5 : pressed ? 0.92 : 1,
+          },
+        ]}
+      >
+        <Directions width={u(L.actionBarDirectionsIconSize)} height={u(L.actionBarDirectionsIconSize)} />
+        <Text
+          style={[
+            styles.actionPrimaryText,
+            {
+              fontSize: u(L.actionBarLabelSize),
+              lineHeight: u(23),
+              marginLeft: u(10),
+              letterSpacing: u(1),
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </Pressable>
+
+      {onShare ? (
+        <ProductCardShadowShell
+          u={u}
+          borderRadius={L.actionBarSecondaryRadius}
+          style={{
+            width: u(L.actionBarSecondaryWidth),
+            height: u(L.actionBarSecondaryHeight),
+          }}
+        >
+          <Pressable
+            onPress={onShare}
+            accessibilityRole="button"
+            accessibilityLabel="Share promo"
+            style={({ pressed }) => [
+              styles.actionSecondary,
+              {
+                width: '100%',
+                height: '100%',
+                borderRadius: u(L.actionBarSecondaryRadius),
+                borderColor: L.actionBarShareBorder,
+                opacity: pressed ? 0.92 : 1,
+              },
+            ]}
+          >
+            <Share width={u(L.actionBarShareIconWidth)} height={u(L.actionBarShareIconHeight)} />
+          </Pressable>
+        </ProductCardShadowShell>
+      ) : null}
+    </View>
   );
 }
 
@@ -943,5 +1043,33 @@ const styles = StyleSheet.create({
   infoLabel: {
     fontFamily: FIGMA_FONT.semibold,
     color: '#191818',
+  },
+  actionBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  actionPrimary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionPrimaryText: {
+    fontFamily: FIGMA_FONT.medium,
+    color: '#ffffff',
+    textTransform: 'uppercase',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+  },
+  actionSecondary: {
+    backgroundColor: '#fefefe',
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

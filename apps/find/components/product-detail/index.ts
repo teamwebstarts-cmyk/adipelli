@@ -6,6 +6,7 @@
  */
 
 export {
+  ProductDetailActionBar,
   ProductDetailBadges,
   ProductDetailChallengeCard,
   ProductDetailHeroCarousel,

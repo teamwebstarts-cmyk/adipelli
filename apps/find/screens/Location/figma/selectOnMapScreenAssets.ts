@@ -1,9 +1,6 @@
-export const SELECT_ON_MAP_MARKER_ASSETS = {
-  ringOuter: require('../../../assets/images/select-on-map/marker/ring-outer.png'),
-  ringMid: require('../../../assets/images/select-on-map/marker/ring-mid.png'),
-  ringInner: require('../../../assets/images/select-on-map/marker/ring-inner.png'),
-  dot: require('../../../assets/images/select-on-map/marker/dot.png'),
-} as const;
+import LocationPickerMarkerIcon from '@/assets/icons/select-on-map/location-picker-marker.svg';
+
+export const SELECT_ON_MAP_MARKER_ICON = LocationPickerMarkerIcon;
 
 export const SELECT_ON_MAP_LAYOUT = {
   frameWidth: 428,
@@ -12,11 +9,8 @@ export const SELECT_ON_MAP_LAYOUT = {
   headerGradientHeight: 470,
   titleSize: 24,
   titleColor: '#101010',
-  markerOuterSize: 89.149,
-  markerRing2: 64.213,
-  markerRing3: 36.946,
-  markerDot: 14.787,
-  markerCenterOffsetX: 7,
+  /** Figma location pin — 90×90 SVG with 24% opacity rings + solid center dot */
+  markerSize: 90,
   confirmBottom: 72.71,
 } as const;
 

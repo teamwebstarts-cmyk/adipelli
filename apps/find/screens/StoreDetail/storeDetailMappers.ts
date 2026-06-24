@@ -29,6 +29,7 @@ export type ShopDetailStore = {
   rating: string;
   ratingLabel: string;
   heroImage: ImageSourcePropType;
+  heroImages: ImageSourcePropType[];
 };
 
 export type StoreDetailReview = {
@@ -215,6 +216,8 @@ export function mapStoreResponseToShopDetailStore(
   void lng;
 
   const fallbackId = String(resp._id ?? resp.id ?? resp.name ?? '');
+  const resolvedHeroes =
+    heroImages.length > 0 ? heroImages : [getStorePlaceholder(fallbackId)];
 
   return {
     store: {
@@ -227,7 +230,8 @@ export function mapStoreResponseToShopDetailStore(
       driveTime,
       rating,
       ratingLabel,
-      heroImage: heroImages[0] ?? getStorePlaceholder(fallbackId),
+      heroImages: resolvedHeroes,
+      heroImage: resolvedHeroes[0],
     },
     coordinates: resolveStoreCoordinates(resp),
     isOpen,

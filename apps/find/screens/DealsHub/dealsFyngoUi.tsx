@@ -5,7 +5,7 @@
  * Visual source of truth: Figma node 527:1774 — orange #fe5200.
  * Data source: existing `IDealCard` rows from /deals-hub/* endpoints.
  */
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
   Image,
   type ImageSourcePropType,
@@ -14,6 +14,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -21,6 +23,48 @@ import { FIGMA_FONT } from '@/theme/fonts';
 import { DEALS_ICONS, DEALS_LAYOUT } from './dealsScreenFyngoAssets';
 
 const BANNER_AUTO_SCROLL_MS = 4500;
+
+/** Build loop slides + per-slide snap offsets (no gap before trailing clone). */
+export function buildLoopSnapSlides<T>(
+  items: readonly T[],
+  slideWidth: number,
+  slideGap: number,
+): { slides: T[]; snapOffsets: number[]; realCount: number } {
+  if (items.length <= 1) {
+    const step = slideWidth + slideGap;
+    return {
+      slides: [...items],
+      snapOffsets: items.map((_, i) => i * step),
+      realCount: items.length,
+    };
+  }
+  const slides = [...items, items[0]];
+  const realCount = items.length;
+  const snapOffsets: number[] = [];
+  let x = 0;
+  for (let i = 0; i < slides.length; i++) {
+    snapOffsets.push(x);
+    if (i < slides.length - 1) {
+      // ponytail: zero gap between last real slide and its clone so the
+      // loop transition doesn't flash empty space between last ↔ first.
+      x += slideWidth + (i === realCount - 1 ? 0 : slideGap);
+    }
+  }
+  return { slides, snapOffsets, realCount };
+}
+
+function nearestSnapIndex(x: number, snapOffsets: number[]): number {
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < snapOffsets.length; i++) {
+    const dist = Math.abs(x - snapOffsets[i]!);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  }
+  return best;
+}
 
 type DealsTabId = 'store' | 'forYou';
 
@@ -132,6 +176,7 @@ export function DealsTabSwitcher({
 }
 
 /** Auto-scrolling horizontal banner carousel (315×160, gap 12.52, 4.5s loop). */
+/** Auto-scrolling horizontal banner carousel (315×160, gap 12.52, 4.5s loop). */
 export function DealsBannerCarousel({
   u,
   banners,
@@ -147,41 +192,76 @@ export function DealsBannerCarousel({
   const activeIndexRef = useRef(0);
   const slideWidth = u(L.bannerWidth);
   const slideGap = u(L.bannerGap);
-  const snapInterval = slideWidth + slideGap;
+
+  const { slides, snapOffsets } = useMemo(() => {
+    if (banners.length === 0) {
+      return { slides: [], snapOffsets: [] };
+    }
+    if (banners.length === 1) {
+      return {
+        slides: [...banners],
+        snapOffsets: [0],
+      };
+    }
+    return {
+      slides: [...banners, banners[0]!],
+      snapOffsets: [...banners, banners[0]!].map((_, i) => i * (slideWidth + slideGap)),
+    };
+  }, [banners, slideWidth, slideGap]);
+
+  const handleLoopScrollEnd = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const x = event.nativeEvent.contentOffset.x;
+      let idx = nearestSnapIndex(x, snapOffsets);
+      if (banners.length > 1 && idx >= banners.length) {
+        // We reached the clone, jump back to the first banner
+        scrollRef.current?.scrollTo({ x: 0, animated: false });
+        idx = 0;
+      }
+      activeIndexRef.current = idx;
+    },
+    [banners.length, snapOffsets],
+  );
 
   useEffect(() => {
     if (banners.length <= 1) return undefined;
 
     const interval = setInterval(() => {
-      const nextIndex = (activeIndexRef.current + 1) % banners.length;
+      let nextIndex = activeIndexRef.current + 1;
+      if (nextIndex > banners.length) {
+        nextIndex = 1;
+      }
       activeIndexRef.current = nextIndex;
-      scrollRef.current?.scrollTo({
-        x: nextIndex * snapInterval,
-        animated: true,
-      });
+      const targetX = snapOffsets[nextIndex] ?? 0;
+      scrollRef.current?.scrollTo({ x: targetX, animated: true });
     }, BANNER_AUTO_SCROLL_MS);
 
     return () => clearInterval(interval);
-  }, [banners.length, snapInterval]);
+  }, [banners.length, snapOffsets]);
 
   const bannerSlides = useMemo(
     () =>
-      banners.map((source, index) => (
-        <Image
-          key={`banner-${index}`}
-          source={source}
-          style={{
-            width: slideWidth,
-            height: u(L.bannerHeight),
-            borderRadius: u(L.bannerRadius),
-            marginRight: index < banners.length - 1 ? slideGap : 0,
-          }}
-          resizeMode="cover"
-          accessibilityLabel={`Promotional banner ${index + 1}`}
-        />
-      )),
-    [banners, slideGap, slideWidth, u, L.bannerHeight, L.bannerRadius]
+      slides.map((source, index) => {
+        const isLast = index === slides.length - 1;
+        return (
+          <Image
+            key={`banner-${index}`}
+            source={source}
+            style={{
+              width: slideWidth,
+              height: u(L.bannerHeight),
+              borderRadius: u(L.bannerRadius),
+              marginRight: isLast ? 0 : slideGap,
+            }}
+            resizeMode="cover"
+            accessibilityLabel={`Promotional banner ${index + 1}`}
+          />
+        );
+      }),
+    [slides, slideWidth, u, L.bannerHeight, L.bannerRadius, slideGap]
   );
+
+  if (banners.length === 0) return null;
 
   return (
     <ScrollView
@@ -189,7 +269,13 @@ export function DealsBannerCarousel({
       horizontal
       showsHorizontalScrollIndicator={false}
       decelerationRate="fast"
-      snapToInterval={snapInterval}
+      snapToOffsets={snapOffsets}
+      snapToAlignment="start"
+      disableIntervalMomentum
+      bounces={false}
+      overScrollMode="never"
+      onMomentumScrollEnd={handleLoopScrollEnd}
+      onScrollEndDrag={handleLoopScrollEnd}
       // Pin the rail to the design height so the slot never collapses when
       // banners are still loading or empty. Without this, an empty array
       // would render zero-height blank space at this position.

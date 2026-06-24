@@ -26,6 +26,8 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
@@ -36,7 +38,7 @@ import { resolveImageUrl } from "../../services/utils";
 import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
 import { ProductCardCarousel } from "../../components/product/ProductCardCarousel";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
-import { ForYouTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
+import { ForYouTabSkeleton, BannerRailSkeleton } from "../../components/skeleton/DealsHubSkeleton";
 import { DelayedSkeleton } from "../../components/skeleton";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { promoProductService } from "../../services";
@@ -47,11 +49,18 @@ import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
 
 type ForYouTabProps = {
+  /** When false, scroll events are ignored so header collapse stays per-tab. */
+  isActive?: boolean;
   lat?: number;
   lng?: number;
   searchQuery?: string;
+  /** Space below scroll content so the last row clears the main tab bar. */
+  bottomScrollPadding?: number;
+  /** Drives the collapsing Deals title/subtitle in the parent header. */
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   /** Store-special-deal banners, filtered to the user's favorite stores. */
   banners?: readonly FlashSaleBanner[];
+  bannersLoading?: boolean;
   onOpenStore: (storeId: string) => void;
 };
 
@@ -86,10 +95,14 @@ function titleCaseCategory(raw: string): string {
 }
 
 export function ForYouTab({
+  isActive = true,
   lat,
   lng,
   searchQuery = "",
+  bottomScrollPadding = 0,
+  onScroll,
   banners,
+  bannersLoading,
   onOpenStore,
 }: ForYouTabProps) {
   const navigation = useNavigation<any>();
@@ -193,11 +206,16 @@ export function ForYouTab({
     }
   }, [navigation]);
 
+  const scrollProps =
+    isActive && onScroll
+      ? { onScroll, scrollEventThrottle: 16 as const, scrollEnabled: true as const }
+      : { scrollEnabled: false as const };
+
   const styles = useMemo(
     () =>
       StyleSheet.create({
         container: { flex: 1, backgroundColor: "transparent" },
-        content: { paddingBottom: u(160), paddingTop: u(4) },
+        content: { paddingBottom: bottomScrollPadding + u(16), paddingTop: u(4) },
         sectionBlock: {
           paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
           marginBottom: u(6),
@@ -220,7 +238,7 @@ export function ForYouTab({
           justifyContent: "center",
         },
       }),
-    [u]
+    [bottomScrollPadding, u]
   );
 
   // Loading state — skeleton, not spinner.
@@ -241,6 +259,7 @@ export function ForYouTab({
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        {...scrollProps}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -268,6 +287,7 @@ export function ForYouTab({
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        {...scrollProps}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -296,6 +316,7 @@ export function ForYouTab({
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      {...scrollProps}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -332,14 +353,18 @@ export function ForYouTab({
             onItemPress={handleItemPress}
             onToggleFavorite={handleToggleFavorite}
           />
-          {index === 0 && bannerImages.length > 0 ? (
-            <DealsBannerCarousel
-              u={u}
-              sx={sx}
-              banners={bannerImages}
-              padX={DEALS_LAYOUT.contentPadX}
-            />
-          ) : null}
+          {index === 0 && (
+            bannerImages.length > 0 ? (
+              <DealsBannerCarousel
+                u={u}
+                sx={sx}
+                banners={bannerImages}
+                padX={DEALS_LAYOUT.contentPadX}
+              />
+            ) : bannersLoading ? (
+              <BannerRailSkeleton u={u} padX={DEALS_LAYOUT.contentPadX} />
+            ) : null
+          )}
         </View>
       ))}
     </ScrollView>

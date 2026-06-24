@@ -5,15 +5,17 @@
  * (Figma 527:1774). Source of truth for behavior: existing /deals-hub endpoints
  * + navigation routes — preserved from the previous green DealsHub implementation.
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   Platform,
   Pressable,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
 import { useNavigation, useRoute } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -27,6 +29,7 @@ import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { FIGMA_FONT } from "../../theme/fonts";
 import { FIGMA_COLORS } from "../../theme/figmaTheme";
 import { FyngoSearchBar } from "../../components/search/FyngoSearchBar";
+import { AuthCardBackground } from "../../screens/Auth/authFigmaUi";
 import { HomeCoinBadge } from "../../screens/Dashboard/figma/homeFigmaUi";
 
 import { DealDetailModal } from "./DealDetailModal";
@@ -45,7 +48,6 @@ function itemKey(item: IDealCard): string {
 
 /** Space reserved for the custom glass bottom tab bar (see BottomBar/styles). */
 const MAIN_TAB_BAR_OFFSET = Platform.OS === "ios" ? 96 : 92;
-const SEGMENT_BAR_HEIGHT = 62;
 
 export default function DealsHubScreen() {
   const navigation = useNavigation<any>();
@@ -112,7 +114,7 @@ export default function DealsHubScreen() {
     [coords.lat, coords.lng],
   );
 
-  const { banners, forYouBanners } = useDealsHubBanners({ coords: bannerCoords });
+  const { banners, forYouBanners, loading: bannersLoading } = useDealsHubBanners({ coords: bannerCoords });
 
   const addToBasket = useCallback((item: IDealCard) => {
     setBasketItems((prev) => {
@@ -162,16 +164,96 @@ export default function DealsHubScreen() {
   const basketCount = basketItems.length;
   const padX = DEALS_LAYOUT.contentPadX;
   const tabWidth = DEALS_LAYOUT.contentWidth;
+  const headerScrollY = useRef(new Animated.Value(0)).current;
+  const storeScrollOffset = useRef(0);
+  const forYouScrollOffset = useRef(0);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const collapseHeight = u(DEALS_LAYOUT.titleSize + 4 + 24 + 16);
+
+  const syncHeaderCollapse = useCallback(() => {
+    const y =
+      activeTabRef.current === "store"
+        ? storeScrollOffset.current
+        : forYouScrollOffset.current;
+    headerScrollY.setValue(y);
+  }, [headerScrollY]);
+
+  useEffect(() => {
+    syncHeaderCollapse();
+  }, [activeTab, syncHeaderCollapse]);
+
+  const handleStoreScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      storeScrollOffset.current = event.nativeEvent.contentOffset.y;
+      if (activeTabRef.current === "store") {
+        headerScrollY.setValue(storeScrollOffset.current);
+      }
+    },
+    [headerScrollY],
+  );
+
+  const handleForYouScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      forYouScrollOffset.current = event.nativeEvent.contentOffset.y;
+      if (activeTabRef.current === "forYou") {
+        headerScrollY.setValue(forYouScrollOffset.current);
+      }
+    },
+    [headerScrollY],
+  );
+
+  const titleBlockTranslateY = headerScrollY.interpolate({
+    inputRange: [0, collapseHeight],
+    outputRange: [0, -collapseHeight],
+    extrapolate: "clamp",
+  });
+  const titleBlockOpacity = headerScrollY.interpolate({
+    inputRange: [0, collapseHeight * 0.55, collapseHeight],
+    outputRange: [1, 0.35, 0],
+    extrapolate: "clamp",
+  });
+  const titleBlockHeight = headerScrollY.interpolate({
+    inputRange: [0, collapseHeight],
+    outputRange: [collapseHeight, 0],
+    extrapolate: "clamp",
+  });
+  const titleBlockMarginBottom = headerScrollY.interpolate({
+    inputRange: [0, collapseHeight],
+    outputRange: [u(16), 0],
+    extrapolate: "clamp",
+  });
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
         root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
         topToMiddleBg: { position: "absolute", top: 0, left: 0 },
-        scrollContent: { flexGrow: 1, paddingBottom: MAIN_TAB_BAR_OFFSET + SEGMENT_BAR_HEIGHT + insets.bottom },
+        body: { flex: 1 },
+        stickyHeader: {
+          zIndex: 2,
+          backgroundColor: "transparent",
+        },
+        tabPane: {
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+        },
+        tabPaneHidden: {
+          opacity: 0,
+          zIndex: 0,
+        },
+        tabPaneActive: {
+          opacity: 1,
+          zIndex: 1,
+        },
         headerBlock: {
           paddingHorizontal: u(padX),
           paddingTop: insets.top + u(16),
+          position: "relative",
+          zIndex: 1,
         },
         topRow: {
           flexDirection: "row",
@@ -209,10 +291,10 @@ export default function DealsHubScreen() {
           fontFamily: FIGMA_FONT.regular,
           fontSize: u(DEALS_LAYOUT.subtitleSize),
           lineHeight: u(24),
+          minHeight: u(24),
           color: DEALS_LAYOUT.subtitleColor,
           opacity: DEALS_LAYOUT.subtitleOpacity,
           marginTop: u(4),
-          marginBottom: u(16),
         },
         tabContent: {
           // Children (banner carousel, section headers, deal card rows)
@@ -221,157 +303,191 @@ export default function DealsHubScreen() {
           // would double-pad the banner carousel and push the filter
           // pills and section headers 21.5px to the right of the search
           // bar.
+          flex: 1,
         },
         tabBodyWrap: {
           flex: 1,
-          minHeight: 320,
-        },
-        segmentPosition: {
-          position: "absolute",
-          left: u(16),
-          right: u(16),
+          position: "relative",
         },
         emptyState: {
           flex: 1,
           minHeight: 280,
         },
       }),
-    [insets.bottom, insets.top, padX, u]
+    [insets.top, padX, u]
   );
 
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: "#ffffff" }]}>
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFillObject, { backgroundColor: "#ffffff" }]}
+      >
         <TopToMiddleBg
           width={screenWidth}
           height={u(DEALS_LAYOUT.headerGradientHeight)}
           preserveAspectRatio="none"
           style={styles.topToMiddleBg}
         />
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.headerBlock}>
-          <View style={styles.topRow}>
-            <Pressable
-              onPress={handleBack}
-              accessibilityRole="button"
-              accessibilityLabel="Go back"
-              style={[
-                styles.backButton,
-                {
-                  width: u(35),
-                  height: u(35),
-                  borderRadius: u(10),
-                },
-              ]}
-            >
-              <BackArrowIcon width={u(8)} height={u(13)} />
-            </Pressable>
-
-            <View style={styles.headerActions}>
-              <HomeCoinBadge sx={sx} amount={String(DEALS_LAYOUT.coinAmount)} />
+      <View style={styles.body}>
+        <View style={styles.stickyHeader}>
+          <View style={styles.headerBlock}>
+            <View style={styles.topRow}>
               <Pressable
-                onPress={openSmartBasket}
+                onPress={handleBack}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
                 style={[
-                  styles.cartButton,
+                  styles.backButton,
                   {
                     width: u(35),
                     height: u(35),
-                    borderRadius: u(20),
+                    borderRadius: u(10),
                   },
                 ]}
-                accessibilityRole="button"
-                accessibilityLabel={basketCount ? `Smart basket, ${basketCount} items` : "Smart basket"}
               >
-                <BasketIcon
-                  width={u(18)}
-                  height={u(18)}
-                  color="#fe5200"
-                />
-                {basketCount > 0 ? (
-                  <View
-                    style={{
-                      position: "absolute",
-                      top: u(-2),
-                      right: u(-2),
-                      minWidth: u(18),
-                      height: u(18),
-                      borderRadius: u(9),
-                      backgroundColor: "#fe5200",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      paddingHorizontal: u(4),
-                      borderWidth: 1.5,
-                      borderColor: "#ffffff",
-                    }}
-                  >
-                    <Text
+                <BackArrowIcon width={u(8)} height={u(13)} />
+              </Pressable>
+
+              <View style={styles.headerActions}>
+                <HomeCoinBadge sx={sx} amount={String(DEALS_LAYOUT.coinAmount)} />
+                <Pressable
+                  onPress={openSmartBasket}
+                  style={[
+                    styles.cartButton,
+                    {
+                      width: u(35),
+                      height: u(35),
+                      borderRadius: u(20),
+                    },
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={basketCount ? `Smart basket, ${basketCount} items` : "Smart basket"}
+                >
+                  <BasketIcon
+                    width={u(18)}
+                    height={u(18)}
+                    color="#fe5200"
+                  />
+                  {basketCount > 0 ? (
+                    <View
                       style={{
-                        color: "#ffffff",
-                        fontSize: u(10),
-                        fontFamily: FIGMA_FONT.semibold,
+                        position: "absolute",
+                        top: u(-2),
+                        right: u(-2),
+                        minWidth: u(18),
+                        height: u(18),
+                        borderRadius: u(9),
+                        backgroundColor: "#fe5200",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        paddingHorizontal: u(4),
+                        borderWidth: 1.5,
+                        borderColor: "#ffffff",
                       }}
                     >
-                      {basketCount > 99 ? "99+" : String(basketCount)}
-                    </Text>
-                  </View>
-                ) : null}
-              </Pressable>
+                      <Text
+                        style={{
+                          color: "#ffffff",
+                          fontSize: u(10),
+                          fontFamily: FIGMA_FONT.semibold,
+                        }}
+                      >
+                        {basketCount > 99 ? "99+" : String(basketCount)}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              </View>
             </View>
+
+            <Animated.View
+              style={{
+                height: titleBlockHeight,
+                overflow: "hidden",
+                marginBottom: titleBlockMarginBottom,
+              }}
+            >
+              <Animated.View
+                style={{
+                  opacity: titleBlockOpacity,
+                  transform: [{ translateY: titleBlockTranslateY }],
+                }}
+              >
+                <Text style={styles.title}>{DEALS_COPY.title}</Text>
+                <Text style={styles.subtitle}>
+                  {activeTab === "store" ? DEALS_COPY.storeSubtitle : DEALS_COPY.forYouSubtitle}
+                </Text>
+              </Animated.View>
+            </Animated.View>
+
+            <DealsTabSwitcher
+              u={u}
+              sx={sx}
+              activeTab={activeTab}
+              onTabChange={(next) => setActiveTab(next as DealsHubTab)}
+              width={tabWidth}
+            />
+
+            <FyngoSearchBar
+              u={u}
+              width={tabWidth}
+              value={activeTab === "store" ? storedSearchQuery : forYouSearchQuery}
+              onChangeText={activeTab === "store" ? setStoredSearchQuery : setForYouSearchQuery}
+              hideScanner
+              marginBottom={DEALS_LAYOUT.sectionMarginBottom}
+              placeholder={DEALS_COPY.searchPlaceholder}
+            />
           </View>
-
-          <Text style={styles.title}>{DEALS_COPY.title}</Text>
-          <Text style={styles.subtitle}>
-            {activeTab === "store" ? DEALS_COPY.storeSubtitle : DEALS_COPY.forYouSubtitle}
-          </Text>
-
-          <DealsTabSwitcher
-            u={u}
-            sx={sx}
-            activeTab={activeTab}
-            onTabChange={(next) => setActiveTab(next as DealsHubTab)}
-            width={tabWidth}
-          />
-
-          <FyngoSearchBar
-            u={u}
-            width={tabWidth}
-            value={activeTab === "store" ? storedSearchQuery : forYouSearchQuery}
-            onChangeText={activeTab === "store" ? setStoredSearchQuery : setForYouSearchQuery}
-            hideScanner
-            marginBottom={DEALS_LAYOUT.sectionMarginBottom}
-            placeholder={DEALS_COPY.searchPlaceholder}
-          />
         </View>
 
-        <View style={styles.tabContent}>
-          {activeTab === "store" ? (
+        <View style={[styles.tabContent, styles.tabBodyWrap]}>
+          <View
+            style={[
+              styles.tabPane,
+              activeTab === "store" ? styles.tabPaneActive : styles.tabPaneHidden,
+            ]}
+            pointerEvents={activeTab === "store" ? "auto" : "none"}
+          >
             <StoreDealsTab
+              isActive={activeTab === "store"}
               lat={coords.lat}
               lng={coords.lng}
               basketItems={basketItems}
               searchQuery={storedSearchQuery}
               banners={banners}
+              bannersLoading={bannersLoading}
               onAddToBasket={addToBasket}
               onOpenStore={openForYouStore}
+              bottomScrollPadding={MAIN_TAB_BAR_OFFSET + insets.bottom}
+              onScroll={handleStoreScroll}
             />
-          ) : (
+          </View>
+          <View
+            style={[
+              styles.tabPane,
+              activeTab === "forYou" ? styles.tabPaneActive : styles.tabPaneHidden,
+            ]}
+            pointerEvents={activeTab === "forYou" ? "auto" : "none"}
+          >
             <ForYouTab
+              isActive={activeTab === "forYou"}
               lat={coords.lat}
               lng={coords.lng}
               searchQuery={forYouSearchQuery}
               banners={forYouBanners}
+              bannersLoading={bannersLoading}
               onOpenStore={openForYouStore}
+              bottomScrollPadding={MAIN_TAB_BAR_OFFSET + insets.bottom}
+              onScroll={handleForYouScroll}
             />
-          )}
+          </View>
         </View>
-      </ScrollView>
+      </View>
 
       <DealDetailModal
         visible={!!detailItem}

@@ -1,33 +1,23 @@
 /**
  * Store Deals tab — Fyngo UI rebuild.
  *
- * Source of truth for visuals: Fyngo `DealsStoredTabContent` in
- * `apps/fingo-ui/screens/Deals/DealsStoredTabContent.tsx`.
- * Source of truth for behavior: existing /deals-hub/nearby-deals endpoint.
+ * Screen 1 layout (filter = All):
+ *   Coffee Streak → category pills → Top Deals (high offers, paginated) →
+ *   banner rail → lazy category sections (Candy Deals, …).
  *
- * Pixel-perfect parity with the Fyngo reference:
- *   - Loading → `StoreDealsTabSkeleton` (same `paddingHorizontal` as real
- *     content so the swap doesn't shift the layout).
- *   - Empty state matches the For You tab exactly
- *     (`FyngoEmptyState` with the same title/copy/illustration).
- *   - Banner rail uses the `banners` prop (FlashSaleBanner[] from
- *     `useDealsHubBanners`) — NEVER a hardcoded fallback. If no banners
- *     are passed (or the array is empty), the rail just doesn't render.
- *   - Coffee Streak carousel renders a card per store that has an
- *     active streak program (deal cards with `source: "streak"`), one
- *     card per unique `storeId`, tap → that store's detail page.
+ * Filtered category: 2-column product grid (shop-detail style), paginated.
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ActivityIndicator,
   ImageSourcePropType,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
@@ -37,37 +27,49 @@ import { dealsHubService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
 import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
 import { StoreDealProductCardCarousel } from "../../components/product/StoreDealProductCardCarousel";
+import { ShopProductCard } from "../../components/product/ShopProductCard";
+import { SHOP_PRODUCT_CARD_LAYOUT } from "../../components/product/shopProductCardAssets";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
-import { StoreDealsTabSkeleton } from "../../components/skeleton/DealsHubSkeleton";
+import { StoreDealsTabSkeleton, BannerRailSkeleton } from "../../components/skeleton/DealsHubSkeleton";
 import { DelayedSkeleton } from "../../components/skeleton";
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { FIGMA_FONT } from "../../theme/fonts";
 
-import { dealCardToStoreDealProductCardData } from "./dealCardAdapter";
+import {
+  dealCardToShopProductCardData,
+  dealCardToStoreDealProductCardData,
+} from "./dealCardAdapter";
 import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
-import { DealsBannerCarousel } from "./dealsFyngoUi";
+import { DealsBannerCarousel, DealsSectionHeader } from "./dealsFyngoUi";
 import { CoffeeStreakBannerCarousel } from "./CoffeeStreakBannerCarousel";
 import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
+import {
+  buildCategoryDealSections,
+  CATEGORY_SECTION_INITIAL,
+  CATEGORY_SECTION_PAGE,
+  filterStoreDealProducts,
+  formatCategoryLabel,
+  GRID_INITIAL,
+  GRID_PAGE,
+  LAZY_SECTIONS_INITIAL,
+  sortDealsByOfferDesc,
+  TOP_DEALS_INITIAL,
+  TOP_DEALS_PAGE,
+} from "./storeDealsLogic";
 
 type StoreDealsTabProps = {
+  isActive?: boolean;
   lat?: number;
   lng?: number;
   basketItems: IDealCard[];
   searchQuery?: string;
-  /**
-   * Banners from `useDealsHubBanners` (`FlashSaleBanner[]`). When present
-   * and non-empty, the banner rail is shown with the live images. When
-   * absent or empty, the rail is hidden entirely — no placeholder.
-   */
+  bottomScrollPadding?: number;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   banners?: readonly FlashSaleBanner[];
+  bannersLoading?: boolean;
   onAddToBasket: (item: IDealCard) => void;
-  /**
-   * Called when the user taps a Coffee Streak card. The parent decides
-   * where to navigate (typically `station-profile` with the streak's
-   * `storeId`).
-   */
   onOpenStore?: (storeId: string) => void;
 };
 
@@ -119,7 +121,6 @@ function matchesQuery(item: IDealCard, q: string): boolean {
   ].some((field) => !!field && field.toLowerCase().includes(needle));
 }
 
-/** Convert FlashSaleBanner rows into the `ImageSourcePropType[]` the carousel expects. */
 function bannersToImages(
   banners: readonly FlashSaleBanner[] | undefined,
 ): ImageSourcePropType[] {
@@ -129,13 +130,25 @@ function bannersToImages(
     .map((b) => ({ uri: resolveImageUrl(b.imageUrl) }));
 }
 
+function chunkProducts<T>(items: T[], size: number): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    rows.push(items.slice(i, i + size));
+  }
+  return rows;
+}
+
 export function StoreDealsTab({
+  isActive = true,
   lat,
   lng,
-  basketItems,
+  basketItems: _basketItems,
   searchQuery = "",
+  bottomScrollPadding = 0,
+  onScroll,
   banners,
-  onAddToBasket,
+  bannersLoading,
+  onAddToBasket: _onAddToBasket,
   onOpenStore,
 }: StoreDealsTabProps) {
   const navigation = useNavigation<any>();
@@ -144,39 +157,40 @@ export function StoreDealsTab({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [deals, setDeals] = useState<IDealCard[]>([]);
-  const [apiCoupons, setApiCoupons] = useState<IDealCard[]>([]);
-  const [fallbackCoupons, setFallbackCoupons] = useState<IDealCard[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
+  const [topDealsVisible, setTopDealsVisible] = useState(TOP_DEALS_INITIAL);
+  const [sectionItemLimit, setSectionItemLimit] = useState(CATEGORY_SECTION_INITIAL);
+  const [visibleSectionCount, setVisibleSectionCount] = useState(LAZY_SECTIONS_INITIAL);
+  const [gridVisibleCount, setGridVisibleCount] = useState(GRID_INITIAL);
 
-  const goToStore = useCallback(
-    (item: IDealCard) => {
-      navigation.navigate("station-profile", { stationId: item.storeId });
-    },
-    [navigation]
-  );
+  const isAllFilter = selectedCategory === "All";
+
+  useEffect(() => {
+    setTopDealsVisible(TOP_DEALS_INITIAL);
+    setSectionItemLimit(CATEGORY_SECTION_INITIAL);
+    setVisibleSectionCount(LAZY_SECTIONS_INITIAL);
+    setGridVisibleCount(GRID_INITIAL);
+  }, [selectedCategory, lat, lng]);
 
   const load = useCallback(
     async (forceRefresh = false) => {
       if (typeof lat !== "number" || typeof lng !== "number") {
         setDeals([]);
-        setApiCoupons([]);
-        setFallbackCoupons([]);
         setCategories([]);
         setLoading(false);
         setRefreshing(false);
         return;
       }
 
-      const cacheKey = `${lat.toFixed(3)}:${lng.toFixed(3)}:${selectedCategory}`;
+      const apiCategory = isAllFilter ? undefined : selectedCategory;
+      const cacheKey = `${lat.toFixed(3)}:${lng.toFixed(3)}:${apiCategory ?? "all"}`;
       const cached = storeDealsCache.get(cacheKey);
       const now = Date.now();
       const isCacheFresh = !!cached && now - cached.timestamp < DEALS_CACHE_TTL_MS;
 
       if (!forceRefresh && isCacheFresh && cached) {
         setDeals(cached.deals);
-        setApiCoupons(cached.coupons);
-        setFallbackCoupons(cached.fallbackCoupons);
         setCategories(cached.categories);
         setLoading(false);
         setRefreshing(false);
@@ -188,46 +202,41 @@ export function StoreDealsTab({
           queryKeys.nearbyDeals({
             lat,
             lng,
-            category: selectedCategory !== "All" ? selectedCategory : undefined,
+            category: apiCategory,
           }),
           () =>
             dealsHubService.getNearbyDeals({
               lat,
               lng,
-              category: selectedCategory !== "All" ? selectedCategory : undefined,
+              category: apiCategory,
               sortBy: "savings",
+              limit: 40, // max nearby stores — backend returns all limited deals at those stores
             }),
           { staleTime: queryTTL.long },
         );
         const nextDeals = filterOrphanDeals(response.deals || []);
-        const nextCoupons = filterOrphanDeals(response.coupons || []);
-        const nextFallbackCoupons = filterOrphanDeals(response.fallbackCoupons || []);
         const nextCategories = response.categories || [];
 
         setDeals(nextDeals);
-        setApiCoupons(nextCoupons);
-        setFallbackCoupons(nextFallbackCoupons);
         setCategories(nextCategories);
 
         storeDealsCache.set(cacheKey, {
           deals: nextDeals,
-          coupons: nextCoupons,
-          fallbackCoupons: nextFallbackCoupons,
+          coupons: filterOrphanDeals(response.coupons || []),
+          fallbackCoupons: filterOrphanDeals(response.fallbackCoupons || []),
           categories: nextCategories,
           timestamp: now,
         });
       } catch (error) {
         console.warn("[DealsHub] nearby deals error:", error);
         setDeals([]);
-        setApiCoupons([]);
-        setFallbackCoupons([]);
         setCategories([]);
       } finally {
         setLoading(false);
         setRefreshing(false);
       }
     },
-    [lat, lng, selectedCategory]
+    [isAllFilter, lat, lng, selectedCategory],
   );
 
   useEffect(() => {
@@ -240,43 +249,67 @@ export function StoreDealsTab({
     void load(true);
   }, [load]);
 
-  const categoryOptions = useMemo(() => ["All", ...categories], [categories]);
+  const categoryOptions = useMemo(() => {
+    const fromApi = categories.map((c) => formatCategoryLabel(c));
+    const unique = Array.from(new Set(fromApi.filter(Boolean)));
+    return ["All", ...unique];
+  }, [categories]);
 
-  const { products, hasAny } = useMemo(() => {
+  const { products } = useMemo(() => {
     if (deals.length > 0) {
       const part = partitionBySource(deals);
-      return {
-        products: part.products,
-        hasAny: part.products.length > 0,
-      };
+      return { products: part.products };
     }
-    return { products: [], hasAny: false };
+    return { products: [] as IDealCard[] };
   }, [deals]);
 
   const visibleProducts = useMemo(
     () => products.filter((p) => matchesQuery(p, searchQuery)),
-    [products, searchQuery]
+    [products, searchQuery],
   );
 
-  const sectionDeals = useMemo(() => {
-    if (visibleProducts.length === 0) return [[], [], []] as IDealCard[][];
-    const chunk = Math.max(1, Math.ceil(visibleProducts.length / 3));
-    return [
-      visibleProducts.slice(0, chunk),
-      visibleProducts.slice(chunk, chunk * 2),
-      visibleProducts.slice(chunk * 2),
-    ];
-  }, [visibleProducts]);
+  const dealProducts = useMemo(
+    () => filterStoreDealProducts(visibleProducts),
+    [visibleProducts],
+  );
+
+  const topDealsPool = useMemo(
+    () => sortDealsByOfferDesc(dealProducts),
+    [dealProducts],
+  );
+
+  const topDealsShown = useMemo(
+    () => topDealsPool.slice(0, topDealsVisible),
+    [topDealsPool, topDealsVisible],
+  );
+
+  const categorySections = useMemo(
+    () => buildCategoryDealSections(visibleProducts),
+    [visibleProducts],
+  );
+
+  const visibleCategorySections = useMemo(
+    () => categorySections.slice(0, visibleSectionCount),
+    [categorySections, visibleSectionCount],
+  );
+
+  const filteredGridDeals = useMemo(() => {
+    if (isAllFilter) return [];
+    const needle = selectedCategory.toLowerCase();
+    return sortDealsByOfferDesc(
+      dealProducts.filter(
+        (row) => formatCategoryLabel(row.category || "").toLowerCase() === needle,
+      ),
+    );
+  }, [dealProducts, isAllFilter, selectedCategory]);
+
+  const gridDealsShown = useMemo(
+    () => filteredGridDeals.slice(0, gridVisibleCount),
+    [filteredGridDeals, gridVisibleCount],
+  );
 
   const bannerImages = useMemo(() => bannersToImages(banners), [banners]);
 
-  /**
-   * Coffee Streak carousel data:
-   *   - Filter to deal rows with `source: "streak"` (active coffee streak).
-   *   - Dedupe by `storeId` so each store gets exactly one card even if it
-   *     has multiple streak offers.
-   *   - Sort by distance ascending so the closest streak shop shows first.
-   */
   const streakDeals = useMemo(() => {
     if (deals.length === 0) return [];
     const rows = deals.filter((d) => d.source === "streak");
@@ -289,8 +322,6 @@ export function StoreDealsTab({
         byStore.set(key, row);
         continue;
       }
-      // Keep the row with the smaller distance text if both have it,
-      // otherwise prefer the first seen.
       const existingDist = parseFloat(
         String(existing.storeDistanceText ?? "").replace(/[^\d.]/g, ""),
       );
@@ -304,11 +335,8 @@ export function StoreDealsTab({
     return Array.from(byStore.values());
   }, [deals]);
 
-  /**
-   * Builds the streak carousel press handler. Falls back to navigating
-   * the user directly to the station profile when the parent didn't
-   * pass a custom `onOpenStore`.
-   */
+  const hasAny = dealProducts.length > 0 || streakDeals.length > 0;
+
   const handleStreakCardPress = useCallback(
     (item: IDealCard) => {
       const storeId = String(item.storeId);
@@ -325,27 +353,81 @@ export function StoreDealsTab({
     navigation.navigate("top-deals-list");
   }, [navigation]);
 
-  const handleToggleFavorite = useCallback((id: string) => {
-    // Optimistic toggle only; the Favorites service is the source of truth
-    // and is wired by the product card route. This prevents unhandled errors
-    // when the user taps the heart on a deal card.
-    console.log("[DealsHub] toggle favorite:", id);
+  const handleToggleFavorite = useCallback((_id: string) => {
+    /* wired by favorite service on detail routes */
   }, []);
 
-  const handleItemPress = useCallback(
+  const handleCarouselPress = useCallback(
     (item: { id: string; storeId?: string }) => {
       if (item.storeId) {
         navigation.navigate("station-profile", { stationId: item.storeId });
       }
     },
-    [navigation]
+    [navigation],
   );
+
+  const handleGridProductPress = useCallback(
+    (item: { id: string }) => {
+      const productId = item.id.split(":").pop();
+      if (productId) {
+        navigation.navigate("top-deals-detail", { productId });
+      }
+    },
+    [navigation],
+  );
+
+  const handleCombinedScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (isActive && onScroll) onScroll(event);
+      const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+      const nearBottom =
+        layoutMeasurement.height + contentOffset.y >= contentSize.height - u(220);
+
+      if (!nearBottom) return;
+
+      if (isAllFilter) {
+        if (topDealsVisible < topDealsPool.length) {
+          setTopDealsVisible((prev) =>
+            Math.min(prev + TOP_DEALS_PAGE, topDealsPool.length),
+          );
+        }
+        if (visibleSectionCount < categorySections.length) {
+          setVisibleSectionCount((prev) => Math.min(prev + 1, categorySections.length));
+        }
+        setSectionItemLimit((prev) => prev + CATEGORY_SECTION_PAGE);
+      } else if (gridVisibleCount < filteredGridDeals.length) {
+        setGridVisibleCount((prev) =>
+          Math.min(prev + GRID_PAGE, filteredGridDeals.length),
+        );
+      }
+    },
+    [
+      categorySections.length,
+      filteredGridDeals.length,
+      gridVisibleCount,
+      isActive,
+      isAllFilter,
+      onScroll,
+      topDealsPool.length,
+      topDealsVisible,
+      u,
+      visibleSectionCount,
+    ],
+  );
+
+  const scrollProps = isActive
+    ? {
+        onScroll: handleCombinedScroll,
+        scrollEventThrottle: 16 as const,
+        scrollEnabled: true as const,
+      }
+    : { scrollEnabled: false as const };
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
         container: { flex: 1, backgroundColor: "transparent" },
-        content: { paddingBottom: u(160), paddingTop: u(4) },
+        content: { paddingBottom: bottomScrollPadding + u(16), paddingTop: u(4) },
         sectionBlock: {
           paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
           marginBottom: u(6),
@@ -385,36 +467,42 @@ export function StoreDealsTab({
           alignItems: "center",
           paddingVertical: u(40),
         },
-        stateTitle: {
-          fontFamily: FIGMA_FONT.semibold,
-          color: "#101010",
-          fontSize: u(18),
-          textAlign: "center",
+        gridWrap: {
+          paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
+          marginTop: u(8),
         },
-        stateText: {
-          marginTop: u(6),
-          color: "#020202",
-          opacity: 0.7,
-          fontSize: u(14),
-          textAlign: "center",
-          maxWidth: u(290),
-          lineHeight: u(20),
+        gridRow: {
+          flexDirection: "row",
+          justifyContent: "space-between",
+          marginBottom: u(SHOP_PRODUCT_CARD_LAYOUT.rowGap),
         },
-        stateIcon: {
-          width: u(48),
-          height: u(48),
-          borderRadius: u(24),
-          backgroundColor: "#fff5ee",
-          alignItems: "center",
-          justifyContent: "center",
+        sectionTitle: {
+          color: "#070606",
+          fontSize: u(20),
+          lineHeight: u(35),
+          fontFamily: FIGMA_FONT.regular,
           marginBottom: u(12),
         },
+        sectionTitleBold: {
+          fontFamily: FIGMA_FONT.bold,
+        },
+        loadMoreHint: {
+          textAlign: "center",
+          color: "#808080",
+          fontSize: u(12),
+          fontFamily: FIGMA_FONT.regular,
+          marginVertical: u(12),
+        },
       }),
-    [u]
+    [bottomScrollPadding, u],
   );
 
-  // Loading state — same padding/structure as the real screen so the
-  // skeleton → content transition doesn't shift.
+  const mapToStoreCard = useCallback(
+    (item: IDealCard) =>
+      dealCardToStoreDealProductCardData(item, !!item.isFavorited),
+    [],
+  );
+
   if (loading) {
     return (
       <View style={styles.container}>
@@ -425,20 +513,15 @@ export function StoreDealsTab({
     );
   }
 
-  // Search yielded no matches — same empty state as the For You tab.
   if (searchQuery && products.length > 0 && visibleProducts.length === 0) {
     return (
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        {...scrollProps}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            colors={["#fe5200"]}
-            tintColor="#fe5200"
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
         }
       >
         <View style={styles.stateCard}>
@@ -448,20 +531,15 @@ export function StoreDealsTab({
     );
   }
 
-  // No data ever loaded — match the For You tab's empty state exactly.
   if (!hasAny) {
     return (
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
+        {...scrollProps}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            colors={["#fe5200"]}
-            tintColor="#fe5200"
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
         }
       >
         <View style={styles.stateCard}>
@@ -475,20 +553,14 @@ export function StoreDealsTab({
     );
   }
 
-  // Normal state — 3 sections interleaved with banner carousel (only when
-  // the home feed supplied banners).
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      {...scrollProps}
       refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          colors={["#fe5200"]}
-          tintColor="#fe5200"
-        />
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
       }
     >
       {streakDeals.length > 0 ? (
@@ -514,8 +586,8 @@ export function StoreDealsTab({
           }}
         >
           {categoryOptions.map((category) => {
-            const active = category === selectedCategory;
-            const firstWord = category.trim().split(/\s+/)[0] || '';
+            const active = category === selectedCategory || (category === "All" && isAllFilter);
+            const firstWord = category.trim().split(/\s+/)[0] || "";
             return (
               <TouchableOpacity
                 key={category}
@@ -538,86 +610,114 @@ export function StoreDealsTab({
         </ScrollView>
       </View>
 
-      {sectionDeals[0].length > 0 ? (
-        <View style={styles.dealsSection}>
-          <View style={styles.sectionBlock}>
-            <HomeSectionHeader
-              sx={sx}
-              title="Top "
-              titleBold="Deals"
-              actionLabel="View All"
-              onActionPress={openTopDealsList}
-            />
-          </View>
-          <StoreDealProductCardCarousel
-            sx={sx}
-            items={sectionDeals[0].map((item) => dealCardToStoreDealProductCardData(item, !!item.isFavorited))}
-            paddingLeft={DEALS_LAYOUT.contentPadX}
-            paddingRight={DEALS_LAYOUT.contentPadX}
-            paddingBottom={35}
-            marginBottom={DEALS_LAYOUT.sectionGap}
-            onItemPress={handleItemPress}
-            onToggleFavorite={handleToggleFavorite}
-          />
-        </View>
-      ) : null}
+      {isAllFilter ? (
+        <>
+          {topDealsShown.length > 0 ? (
+            <View style={styles.dealsSection}>
+              <View style={styles.sectionBlock}>
+                <HomeSectionHeader
+                  sx={sx}
+                  title="Top "
+                  titleBold="Deals"
+                  actionLabel="View All"
+                  onActionPress={openTopDealsList}
+                />
+              </View>
+              <StoreDealProductCardCarousel
+                sx={sx}
+                items={topDealsShown.map(mapToStoreCard)}
+                paddingLeft={DEALS_LAYOUT.contentPadX}
+                paddingRight={DEALS_LAYOUT.contentPadX}
+                paddingBottom={35}
+                marginBottom={DEALS_LAYOUT.sectionGap}
+                onItemPress={handleCarouselPress}
+                onToggleFavorite={handleToggleFavorite}
+              />
+            </View>
+          ) : null}
 
-      {bannerImages.length > 0 ? (
-        <DealsBannerCarousel
-          u={u}
-          sx={sx}
-          banners={bannerImages}
-          padX={DEALS_LAYOUT.contentPadX}
-        />
-      ) : null}
-
-      {sectionDeals[1].length > 0 ? (
-        <View style={styles.dealsSection}>
-          <View style={styles.sectionBlock}>
-            <HomeSectionHeader
+          {bannerImages.length > 0 ? (
+            <DealsBannerCarousel
+              u={u}
               sx={sx}
-              title="Top "
-              titleBold="Deals"
-              actionLabel="View All"
-              onActionPress={openTopDealsList}
+              banners={bannerImages}
+              padX={DEALS_LAYOUT.contentPadX}
             />
-          </View>
-          <StoreDealProductCardCarousel
-            sx={sx}
-            items={sectionDeals[1].map((item) => dealCardToStoreDealProductCardData(item, !!item.isFavorited))}
-            paddingLeft={DEALS_LAYOUT.contentPadX}
-            paddingRight={DEALS_LAYOUT.contentPadX}
-            paddingBottom={35}
-            marginBottom={DEALS_LAYOUT.sectionGap}
-            onItemPress={handleItemPress}
-            onToggleFavorite={handleToggleFavorite}
-          />
-        </View>
-      ) : null}
+          ) : bannersLoading ? (
+            <BannerRailSkeleton u={u} padX={DEALS_LAYOUT.contentPadX} />
+          ) : null}
 
-      {sectionDeals[2].length > 0 ? (
-        <View style={styles.dealsSection}>
-          <View style={styles.sectionBlock}>
-            <HomeSectionHeader
-              sx={sx}
-              title="Top "
-              titleBold="Deals"
-              actionLabel="View All"
-              onActionPress={openTopDealsList}
-            />
-          </View>
-          <StoreDealProductCardCarousel
-            sx={sx}
-            items={sectionDeals[2].map((item) => dealCardToStoreDealProductCardData(item, !!item.isFavorited))}
-            paddingLeft={DEALS_LAYOUT.contentPadX}
-            paddingRight={DEALS_LAYOUT.contentPadX}
-            paddingBottom={35}
-            marginBottom={DEALS_LAYOUT.sectionGap}
-            onItemPress={handleItemPress}
-            onToggleFavorite={handleToggleFavorite}
-          />
-        </View>
-      ) : null}
+          {visibleCategorySections.map((section) => {
+            const slice = section.items.slice(0, sectionItemLimit);
+            if (slice.length === 0) return null;
+            const dealSuffix = section.title.endsWith(" Deals")
+              ? section.title.slice(0, -" Deals".length)
+              : section.title;
+            return (
+              <View key={section.category} style={styles.dealsSection}>
+                <View style={styles.sectionBlock}>
+                  <Text style={styles.sectionTitle}>
+                    {dealSuffix}
+                    <Text style={styles.sectionTitleBold}> Deals</Text>
+                  </Text>
+                </View>
+                <StoreDealProductCardCarousel
+                  sx={sx}
+                  items={slice.map(mapToStoreCard)}
+                  paddingLeft={DEALS_LAYOUT.contentPadX}
+                  paddingRight={DEALS_LAYOUT.contentPadX}
+                  paddingBottom={35}
+                  marginBottom={DEALS_LAYOUT.sectionGap}
+                  onItemPress={handleCarouselPress}
+                  onToggleFavorite={handleToggleFavorite}
+                />
+              </View>
+            );
+          })}
+
+          {visibleSectionCount < categorySections.length ? (
+            <Text style={styles.loadMoreHint}>Scroll for more categories…</Text>
+          ) : null}
+        </>
+      ) : (
+        <>
+          {gridDealsShown.length === 0 ? (
+            <View style={styles.stateCard}>
+              <FyngoEmptyState
+                u={u}
+                title={`No ${selectedCategory} deals`}
+                description="Try another category or check back later."
+              />
+            </View>
+          ) : (
+            <View style={styles.gridWrap}>
+              {chunkProducts(
+                gridDealsShown.map((item) =>
+                  dealCardToShopProductCardData(item, !!item.isFavorited),
+                ),
+                2,
+              ).map((row, rowIndex) => (
+                <View key={`grid-row-${rowIndex}`} style={styles.gridRow}>
+                  {row.map((item) => (
+                    <ShopProductCard
+                      key={item.id}
+                      sx={sx}
+                      {...item}
+                      onPress={() => handleGridProductPress(item)}
+                    />
+                  ))}
+                  {row.length === 1 ? (
+                    <View style={{ width: u(SHOP_PRODUCT_CARD_LAYOUT.width) }} />
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
+          {gridVisibleCount < filteredGridDeals.length ? (
+            <Text style={styles.loadMoreHint}>Scroll for more products…</Text>
+          ) : null}
+        </>
+      )}
     </ScrollView>
   );
 }

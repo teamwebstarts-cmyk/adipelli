@@ -42,6 +42,7 @@ import {
 } from "../StoreDetail/figma/shopDetailScreenAssets";
 
 import { DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
+import { buildLoopSnapSlides } from "./dealsFyngoUi";
 
 const AUTO_SCROLL_MS = 5000;
 
@@ -293,37 +294,57 @@ export function CoffeeStreakBannerCarousel({
   // `width + gap` so scrolling lands cleanly on each card edge.
   const slideWidth = u(L.coffeeStreakBannerWidth);
   const slideGap = u(L.coffeeStreakBannerGap);
-  const snapInterval = slideWidth + slideGap;
+  const loops = items.length > 1;
+
+  const { slides: loopItems, snapOffsets, realCount } = useMemo(
+    () => buildLoopSnapSlides(items, slideWidth, slideGap),
+    [items, slideGap, slideWidth],
+  );
 
   useEffect(() => {
-    if (items.length <= 1) return undefined;
+    if (!loops) return undefined;
     const interval = setInterval(() => {
-      const nextIndex = (activeIndexRef.current + 1) % items.length;
+      const nextIndex = activeIndexRef.current + 1;
       activeIndexRef.current = nextIndex;
-      scrollRef.current?.scrollTo({ x: nextIndex * snapInterval, animated: true });
+      const targetX = snapOffsets[Math.min(nextIndex, snapOffsets.length - 1)] ?? 0;
+      scrollRef.current?.scrollTo({ x: targetX, animated: true });
     }, AUTO_SCROLL_MS);
     return () => clearInterval(interval);
-  }, [items.length, snapInterval]);
+  }, [loops, snapOffsets]);
 
   const handleMomentumScrollEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      let best = 0;
+      let bestDist = Infinity;
       const x = event.nativeEvent.contentOffset.x;
-      const idx = Math.max(0, Math.round(x / snapInterval));
-      activeIndexRef.current = Math.min(items.length - 1, Math.max(0, idx));
+      for (let i = 0; i < snapOffsets.length; i++) {
+        const dist = Math.abs(x - snapOffsets[i]!);
+        if (dist < bestDist) {
+          bestDist = dist;
+          best = i;
+        }
+      }
+      if (loops && best >= realCount) {
+        activeIndexRef.current = 0;
+        scrollRef.current?.scrollTo({ x: snapOffsets[0] ?? 0, animated: false });
+        return;
+      }
+      activeIndexRef.current = best;
     },
-    [items.length, snapInterval]
+    [loops, realCount, snapOffsets]
   );
 
   const slides = useMemo(
     () =>
-      items.map((item, index) => {
-        const isLast = index === items.length - 1;
+      loopItems.map((item, index) => {
+        const isLoopJoin = loops && index === realCount - 1;
+        const isLast = index === loopItems.length - 1;
         return (
           <View
             key={`streak-banner-${String(item.storeId)}-${index}`}
             style={{
               width: slideWidth,
-              marginRight: isLast ? 0 : slideGap,
+              marginRight: isLast || isLoopJoin ? 0 : slideGap,
             }}
             accessibilityLabel={`Coffee Streak banner for ${item.storeName ?? "store"}`}
           >
@@ -339,7 +360,7 @@ export function CoffeeStreakBannerCarousel({
           </View>
         );
       }),
-    [items, onPressGetStarted, onPressItem, slideGap, slideWidth, u]
+    [loopItems, loops, onPressGetStarted, onPressItem, realCount, slideGap, slideWidth, u]
   );
 
   if (items.length === 0) return null;
@@ -353,9 +374,13 @@ export function CoffeeStreakBannerCarousel({
         decelerationRate="fast"
         // Snap each banner into view one at a time, with the `slideGap`
         // between adjacent cards matching the `contentPadX` rhythm.
-        snapToInterval={snapInterval}
+        snapToOffsets={snapOffsets}
         snapToAlignment="start"
+        disableIntervalMomentum
+        bounces={false}
+        overScrollMode="never"
         onMomentumScrollEnd={handleMomentumScrollEnd}
+        onScrollEndDrag={handleMomentumScrollEnd}
         contentContainerStyle={{
           paddingHorizontal: u(padX),
         }}

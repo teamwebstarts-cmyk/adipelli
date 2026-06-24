@@ -102,20 +102,15 @@ function formatBadge(item: IDealCard): string | undefined {
   return undefined;
 }
 
-function resolveImage(item: IDealCard): ImageSourcePropType | undefined {
+/** Product image only — never use store logo/banner as the product photo. */
+function resolveProductImage(item: IDealCard): ImageSourcePropType {
   if (item.productImage) {
     const uri = resolveImageUrl(item.productImage);
     if (uri && (uri.startsWith('http') || uri.startsWith('file'))) {
       return { uri };
     }
   }
-  if (item.storeImage) {
-    const uri = resolveImageUrl(item.storeImage);
-    if (uri && (uri.startsWith('http') || uri.startsWith('file'))) {
-      return { uri };
-    }
-  }
-  const fallbackId = String(item.productId ?? item.storeId ?? item.productName ?? '');
+  const fallbackId = String(item.productId ?? item.productName ?? '');
   return getProductPlaceholder(fallbackId);
 }
 
@@ -130,7 +125,7 @@ export function dealCardToProductCardData(
     category: item.brand || item.category,
     points: formatPoints(item),
     badge: formatBadge(item),
-    image: resolveImage(item) || imageFallback,
+    image: resolveProductImage(item) || imageFallback,
     favorited: isFavorited,
     storeId: String(item.storeId),
     dealPrice: item.dealPrice,
@@ -152,14 +147,59 @@ export function dealCardToStoreDealProductCardData(
     id: `${String(item.storeId)}:${String(item.productId)}`,
     title: item.productName,
     badge: formatBadge(item),
-    image: resolveImage(item) || imageFallback,
+    image: resolveProductImage(item) || imageFallback,
     favorited: isFavorited,
     storeName: item.storeName,
     storeId: String(item.storeId),
-    // `originalPrice` is sometimes `null` from the API — pass it through
-    // as-is so the card can decide whether to show the price row.
     originalPrice: item.originalPrice,
     dealPrice: item.dealPrice,
     points: formatPoints(item),
+    promoProductId:
+      item.promoProductId != null
+        ? String(item.promoProductId)
+        : item.isPromo === true || item.kind === 'promo' || item.source === 'promo'
+          ? 'promo'
+          : undefined,
+  };
+}
+
+function formatMoney(value?: number | null): string {
+  if (value == null || !Number.isFinite(Number(value)) || Number(value) <= 0) return '';
+  return `$${Number(value).toFixed(2)}`;
+}
+
+function formatCategoryLabel(cat: string): string {
+  return String(cat)
+    .trim()
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Grid card for filtered Store Deals category view (matches shop detail). */
+export function dealCardToShopProductCardData(
+  item: IDealCard,
+  isFavorited: boolean,
+  imageFallback: ImageSourcePropType = PLACEHOLDER_IMAGE,
+): import('../../components/product/shopProductCardAssets').ShopProductCardData {
+  const price = Number(item.originalPrice);
+  const dealPrice = Number(item.dealPrice);
+  const display = Number.isFinite(dealPrice) && dealPrice > 0 ? dealPrice : price;
+  const original =
+    Number.isFinite(dealPrice) && Number.isFinite(price) && dealPrice < price ? price : null;
+  let discountLabel = formatBadge(item) ?? '';
+  if (!discountLabel && original != null && display < original) {
+    const pct = Math.round(((original - display) / original) * 100);
+    if (pct > 0) discountLabel = `${pct}% OFF`;
+  }
+
+  return {
+    id: `${String(item.storeId)}:${String(item.productId)}`,
+    title: item.productName,
+    category: formatCategoryLabel(item.category || ''),
+    price: formatMoney(display),
+    originalPrice: original != null ? formatMoney(original) : '',
+    discountLabel,
+    image: resolveProductImage(item) || imageFallback,
+    favorited: isFavorited,
   };
 }

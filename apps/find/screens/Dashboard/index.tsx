@@ -157,9 +157,17 @@ export default function CustomerHomeScreen() {
     extrapolate: 'clamp',
   });
 
-  const searchOpacity = scrollY.interpolate({
-    inputRange: [50, 180],
-    outputRange: [1, 0],
+  const collapsedHeight = insets.top + u(160);
+
+  const searchBarTranslateY = scrollY.interpolate({
+    inputRange: [0, titleBlockNaturalH],
+    outputRange: [titleBlockNaturalH, 0],
+    extrapolateRight: 'clamp',
+  });
+
+  const headerBgOpacity = scrollY.interpolate({
+    inputRange: [0, titleBlockNaturalH],
+    outputRange: [0, 1],
     extrapolate: 'clamp',
   });
   const padX = u(HOME_LAYOUT.contentPadX);
@@ -534,11 +542,39 @@ export default function CustomerHomeScreen() {
           styles.stickyHeaderContainer,
           {
             paddingTop: insets.top + u(HOME_LAYOUT.headerContentTop),
+            height: collapsedHeight + titleBlockNaturalH,
           },
         ]}
         pointerEvents="box-none"
       >
-        <View style={styles.topRow}>
+        {/* Background Image of the Sticky Header — aligned pixel-perfectly with main screen bg */}
+        <Animated.View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: collapsedHeight,
+            opacity: headerBgOpacity,
+            overflow: 'hidden',
+          }}
+          pointerEvents="none"
+        >
+          <Image
+            source={HOME_ASSETS.headerBg}
+            style={{
+              width: screenWidth,
+              height: headerBgHeight,
+              position: 'absolute',
+              top: 0,
+              left: 0,
+            }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </Animated.View>
+
+        <View style={[styles.topRow, { marginBottom: u(12) }]}>
           <View style={{ flex: 1, paddingRight: u(8) }}>
             <Text style={styles.homeLabel}>HOME</Text>
             <Pressable
@@ -585,6 +621,18 @@ export default function CustomerHomeScreen() {
             </Pressable>
           </View>
         </View>
+
+        {/* Sticky Search Bar - translated inside the fixed header for 100% clickable iOS compliance */}
+        <Animated.View
+          style={{
+            transform: [{ translateY: searchBarTranslateY }],
+            width: '100%',
+            position: 'relative',
+            zIndex: 2,
+          }}
+        >
+          <FyngoSearchBar u={u} marginBottom={8} onPress={openSearch} hideShadow />
+        </Animated.View>
       </View>
 
       <Animated.ScrollView
@@ -617,11 +665,8 @@ export default function CustomerHomeScreen() {
             </Animated.View>
           </View>
 
-          <Animated.View style={[styles.searchBlock, { opacity: searchOpacity }]}>
-            <View style={styles.searchBarLayer}>
-              <FyngoSearchBar u={u} marginBottom={16} onPress={openSearch} hideShadow />
-            </View>
-          </Animated.View>
+          {/* Spacer/Placeholder for the search bar which is now in the fixed header */}
+          <View style={{ height: u(HOME_LAYOUT.searchHeight) + u(16) }} />
 
           <Animated.View pointerEvents="none" style={[styles.headerFox, { opacity: foxOpacity }]}>
             <Image

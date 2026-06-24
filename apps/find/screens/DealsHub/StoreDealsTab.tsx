@@ -419,19 +419,11 @@ export function StoreDealsTab({
     ],
   );
 
-  useEffect(() => {
-    if (isActive && onScroll) {
-      onScroll(scrollEventAt(scrollYRef.current));
-    }
-  }, [isActive, onScroll]);
-
-  const scrollProps = isActive
-    ? {
-        onScroll: handleCombinedScroll,
-        scrollEventThrottle: 16 as const,
-        scrollEnabled: true as const,
-      }
-    : { scrollEnabled: false as const };
+  const scrollProps = {
+    onScroll: handleCombinedScroll,
+    scrollEventThrottle: 16 as const,
+    scrollEnabled: true as const,
+  };
 
   const styles = useMemo(
     () =>

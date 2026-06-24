@@ -243,7 +243,11 @@ export function ProfileInfoDocumentScreen({ config }: Props) {
         },
         content: {
           flex: 1,
+        },
+        stickyHeaderContainer: {
+          backgroundColor: '#FFF5EE', // soft peach matching the top gradient
           paddingHorizontal: u(L.contentPadX),
+          paddingBottom: u(12),
         },
         headerBlock: {
           paddingTop: insets.top + u(16),
@@ -296,37 +300,42 @@ export function ProfileInfoDocumentScreen({ config }: Props) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        stickyHeaderIndices={[0]}
       >
-        <View style={styles.headerBlock}>
-          <View style={{ marginBottom: u(L.titleGapAfterBackButton) }}>
-            <SettingsBackButton u={u} onPress={handleBack} />
+        <View style={styles.stickyHeaderContainer}>
+          <View style={styles.headerBlock}>
+            <View style={{ marginBottom: u(L.titleGapAfterBackButton) }}>
+              <SettingsBackButton u={u} onPress={handleBack} />
+            </View>
+            <Text style={styles.title}>{config.screenTitle}</Text>
+            <Text style={styles.subtitle}>{config.subtitle}</Text>
           </View>
-          <Text style={styles.title}>{config.screenTitle}</Text>
-          <Text style={styles.subtitle}>{config.subtitle}</Text>
         </View>
 
-        <ProductCardShadowShell
-          u={u}
-          borderRadius={L.cardRadius}
-          style={{
-            width: u(L.contentWidth),
-            alignSelf: 'center',
-          }}
-          contentStyle={{
-            backgroundColor: '#ffffff',
-            borderWidth: 1,
-            borderColor: L.cardBorderColor,
-            paddingHorizontal: u(L.cardPadX),
-            paddingTop: u(L.cardPadTop),
-            paddingBottom: u(L.cardPadBottom),
-          }}
-        >
-          <Text style={docStyles.cardTitle}>{config.cardTitle}</Text>
-          {bodyNodes}
-          {config.lastUpdated ? (
-            <Text style={docStyles.lastUpdated}>{config.lastUpdated}</Text>
-          ) : null}
-        </ProductCardShadowShell>
+        <View style={{ paddingHorizontal: u(L.contentPadX) }}>
+          <ProductCardShadowShell
+            u={u}
+            borderRadius={L.cardRadius}
+            style={{
+              width: u(L.contentWidth),
+              alignSelf: 'center',
+            }}
+            contentStyle={{
+              backgroundColor: '#ffffff',
+              borderWidth: 1,
+              borderColor: L.cardBorderColor,
+              paddingHorizontal: u(L.cardPadX),
+              paddingTop: u(L.cardPadTop),
+              paddingBottom: u(L.cardPadBottom),
+            }}
+          >
+            <Text style={docStyles.cardTitle}>{config.cardTitle}</Text>
+            {bodyNodes}
+            {config.lastUpdated ? (
+              <Text style={docStyles.lastUpdated}>{config.lastUpdated}</Text>
+            ) : null}
+          </ProductCardShadowShell>
+        </View>
       </ScrollView>
     </View>
   );

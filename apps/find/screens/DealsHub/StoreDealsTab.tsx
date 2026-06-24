@@ -476,16 +476,6 @@ export function StoreDealsTab({
           justifyContent: "space-between",
           marginBottom: u(SHOP_PRODUCT_CARD_LAYOUT.rowGap),
         },
-        sectionTitle: {
-          color: "#070606",
-          fontSize: u(20),
-          lineHeight: u(35),
-          fontFamily: FIGMA_FONT.regular,
-          marginBottom: u(12),
-        },
-        sectionTitleBold: {
-          fontFamily: FIGMA_FONT.bold,
-        },
         loadMoreHint: {
           textAlign: "center",
           color: "#808080",
@@ -650,16 +640,19 @@ export function StoreDealsTab({
           {visibleCategorySections.map((section) => {
             const slice = section.items.slice(0, sectionItemLimit);
             if (slice.length === 0) return null;
-            const dealSuffix = section.title.endsWith(" Deals")
-              ? section.title.slice(0, -" Deals".length)
-              : section.title;
             return (
               <View key={section.category} style={styles.dealsSection}>
                 <View style={styles.sectionBlock}>
-                  <Text style={styles.sectionTitle}>
-                    {dealSuffix}
-                    <Text style={styles.sectionTitleBold}> Deals</Text>
-                  </Text>
+                  <DealsSectionHeader
+                    u={u}
+                    sx={sx}
+                    title={
+                      section.title.endsWith(" Deals")
+                        ? `${section.title.slice(0, -" Deals".length)} `
+                        : `${section.title} `
+                    }
+                    titleBold="Deals"
+                  />
                 </View>
                 <StoreDealProductCardCarousel
                   sx={sx}

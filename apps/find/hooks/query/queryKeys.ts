@@ -54,6 +54,10 @@ export const queryKeys = {
   // --- Store Detail ---
   store: (storeId: string) => ["stores", "detail", storeId] as const,
   storeInventory: (storeId: string) => ["inventories", "store", storeId] as const,
+  storeInventoryPage: (
+    storeId: string,
+    params: { skip: number; limit: number; search?: string },
+  ) => ["inventories", "store", storeId, "page", params] as const,
   storeProductConfigs: (storeId: string) =>
     ["store-product-configs", storeId] as const,
   storeReviews: (storeId: string) => ["reviews", "store", storeId] as const,

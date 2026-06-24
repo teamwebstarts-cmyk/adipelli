@@ -2,7 +2,9 @@ import "dotenv/config";
 import { connectDB } from "../src/database/src";
 import mongoose, { Types } from "mongoose";
 
-const MONGO_URI = process.env.MONGO_DEV_URI || "mongodb+srv://adipelliUser:AdipelliUser@adipelli-cluster.lgutrfk.mongodb.net/adipally_db";
+// ponytail: no Atlas fallback — load packages/config/.env before running
+const MONGO_URI = process.env.MONGO_DEV_URI;
+if (!MONGO_URI) throw new Error("Set MONGO_DEV_URI (packages/config/.env GCP)");
 
 async function main() {
   console.log("Connecting to Database...");

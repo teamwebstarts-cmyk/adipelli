@@ -38,11 +38,20 @@ export class Inventory {
   /**
    * Convenience: get inventory for a store by storeId
    * Matches backend route: GET /<mountPath>/store/:storeId
+   * Pass limit+skip for paginated slices; search filters server-side.
    */
-  async getByStore(storeId: string): Promise<IInventory | { storeId: string; products: any[] } | undefined> {
+  async getByStore(
+    storeId: string,
+    query?: { limit?: number; skip?: number; search?: string },
+  ): Promise<IInventory | { storeId: string; products: any[]; totalProducts?: number } | undefined> {
     if (!storeId) return undefined;
     try {
-      const url = `${this.mountPath}/store/${encodeURIComponent(storeId)}`;
+      const params = new URLSearchParams();
+      if (query?.search?.trim()) params.set('search', query.search.trim());
+      if (query?.limit != null) params.set('limit', String(query.limit));
+      if (query?.skip != null) params.set('skip', String(query.skip));
+      const qs = params.toString();
+      const url = `${this.mountPath}/store/${encodeURIComponent(storeId)}${qs ? `?${qs}` : ''}`;
       const res = await apiWithAuth.get(url);
       // attempt to return res.data if present
       return res?.data ?? res;

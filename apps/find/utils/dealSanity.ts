@@ -20,6 +20,21 @@ export function looksLikeJunkStoreName(raw: string | null | undefined): boolean 
   return alpha.length < 2;
 }
 
+/** Backend placeholder when catalog name is missing — not a real product title. */
+const PLACEHOLDER_PRODUCT_NAMES = /^(deal|product|item|unknown|untitled|n\/a)$/i;
+
+/**
+ * True when the row has a real product title worth showing on a card.
+ * Rejects empty strings and generic backend fallbacks like "Deal".
+ */
+export function hasDisplayableProductName(raw: string | null | undefined): boolean {
+  const name = String(raw ?? "").trim();
+  if (name.length < 2) return false;
+  if (PLACEHOLDER_PRODUCT_NAMES.test(name)) return false;
+  const alpha = name.replace(/[^A-Za-z]/g, "");
+  return alpha.length >= 2;
+}
+
 /**
  * Defense-in-depth filter that drops deal cards whose product or store
  * is clearly orphan / junk. The backend already enforces most of these
@@ -39,8 +54,7 @@ export function filterOrphanDeals<T extends Partial<IDealCard>>(deals: T[] | nul
     // Drop fully empty rows.
     if (!deal.productId && !deal.storeId) return false;
 
-    const productName = String(deal.productName ?? "").trim();
-    if (!productName) return false;
+    if (!hasDisplayableProductName(deal.productName)) return false;
 
     if (looksLikeJunkStoreName(deal.storeName)) return false;
 

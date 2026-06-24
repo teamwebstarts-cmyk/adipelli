@@ -91,6 +91,8 @@ export interface ISmartBasketResult<_Id = string> {
   estimatedSavings: number;
   storeGroups: ISmartBasketStoreGroup<_Id>[];
   comparisonItems?: IPriceComparisonItem<_Id>[];
+  /** Screen 1 default showcase ordering (up to 10 keys). */
+  showcaseItemKeys?: string[];
 }
 
 export interface ISmartBasketSearchRequest {

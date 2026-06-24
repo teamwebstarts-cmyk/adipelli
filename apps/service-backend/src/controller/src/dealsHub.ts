@@ -23,17 +23,19 @@ import {
 } from "../../utils/src/customerRewardsTier";
 import { buildUserPurchaseProfile } from "../../services/src/userProfileBuilder";
 import { bucket, bucketName } from "../../config/storage";
-import { sanitizeStoreName } from "../../services/src/promoProductService";
+import { sanitizeStoreName, promoProductService } from "../../services/src/promoProductService";
+import logger from "../../utils/src/logger";
 
 const router = express.Router();
 
 const DEFAULT_RADIUS = 100000;
 const DEFAULT_STORE_LIMIT = 20;
 const MAX_STORE_LIMIT = 40;
-const MAX_DEAL_RESULTS = 60;
+const MAX_DEAL_RESULTS = 250;
 const MAX_FALLBACK_COUPONS = 12;
 const MAX_COUPON_DEALS = 16;
-const SMART_BASKET_LIMIT = 6;
+const SMART_BASKET_LIMIT = 30;
+const SMART_BASKET_SHOWCASE_LIMIT = 10;
 
 type CashbackContext = {
   cashbackRate: number;
@@ -756,31 +758,6 @@ async function resolveNearbyDeals(
     return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
   });
 
-  const sourcePriority = (deal: InternalDealCard) => {
-    if (deal.source === "deal") return 0;
-    if (deal.source === "campaign") return 1;
-    if (deal.source === "streak") return 2;
-    return 3;
-  };
-
-  const combinedDeals = [...dealCards, ...campaignOfferCards, ...streakOfferCards].sort((a, b) => {
-    if (sortBy === "distance") {
-      const distanceDiff = (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
-      if (distanceDiff !== 0) return distanceDiff;
-      const savingsDiff = (b.savingsPercent ?? 0) - (a.savingsPercent ?? 0);
-      if (savingsDiff !== 0) return savingsDiff;
-      return sourcePriority(a) - sourcePriority(b);
-    }
-
-    const savingsDiff = (b.savingsPercent ?? 0) - (a.savingsPercent ?? 0);
-    if (savingsDiff !== 0) return savingsDiff;
-    const priorityDiff = sourcePriority(a) - sourcePriority(b);
-    if (priorityDiff !== 0) return priorityDiff;
-    return (a.storeDistanceMeters ?? Infinity) - (b.storeDistanceMeters ?? Infinity);
-  });
-
-  const trimmedDeals = combinedDeals.slice(0, MAX_DEAL_RESULTS).map(({ storeRatingCount, ...deal }) => deal);
-
   const couponCards = await buildNearbyCouponCards({
     Coupon,
     normalizedCategory,
@@ -796,8 +773,14 @@ async function resolveNearbyDeals(
   });
 
   if (dealCards.length > 0) {
+    const stripMeta = ({ storeRatingCount, ...deal }: InternalDealCard) => deal;
+    // Inventory limited deals first — never let streak/campaign rows displace them.
+    const inventoryDeals = dealCards.slice(0, MAX_DEAL_RESULTS).map(stripMeta);
+    const promoRows = [...campaignOfferCards, ...streakOfferCards]
+      .slice(0, 24)
+      .map(stripMeta);
     return {
-      deals: trimmedDeals,
+      deals: [...inventoryDeals, ...promoRows],
       coupons: couponCards.slice(0, MAX_COUPON_DEALS),
       fallbackCoupons: [],
       categories: [...categorySet].sort(),
@@ -1195,6 +1178,25 @@ const buildSmartBasketResult = async (
       source: item.source || existing.source,
     });
   }
+
+  try {
+    const promoDeals = await promoProductService.listTopDeals(req, {
+      lat,
+      lng,
+      radius,
+      limit: SMART_BASKET_SHOWCASE_LIMIT * 2,
+    });
+    for (const promo of promoDeals) {
+      const card = promo as IDealCard;
+      if (!card?.productId || !card?.storeId) continue;
+      const key = `${String(card.storeId)}:${String(card.productId)}`;
+      const existing = mergedCandidatesMap.get(key);
+      mergedCandidatesMap.set(key, existing ? { ...existing, ...card, source: card.source || "promo" } : { ...card, source: card.source || "promo" });
+    }
+  } catch (err) {
+    logger.warn("[dealsHub/smart-basket] promo top deals merge failed", err);
+  }
+
   const mergedCandidates = [...mergedCandidatesMap.values()].filter((deal) => {
     if (excluded.has(String(deal.productId))) return false;
     if (selectedProducts.size > 0 && !selectedProducts.has(String(deal.productId))) return false;
@@ -1271,7 +1273,7 @@ const buildSmartBasketResult = async (
         }))
         .filter((offer) => offer.effectivePrice != null) as Array<(typeof offers)[number] & { effectivePrice: number }>;
 
-      if (pricedOffers.length < 2) {
+      if (pricedOffers.length < 1) {
         return null;
       }
 
@@ -1289,7 +1291,7 @@ const buildSmartBasketResult = async (
         return String(a.storeName).localeCompare(String(b.storeName));
       });
 
-      if (sortedOffers.length < 2) {
+      if (sortedOffers.length < 1) {
         return null;
       }
 
@@ -1313,6 +1315,21 @@ const buildSmartBasketResult = async (
         : a.bestOffer.effectivePrice - b.bestOffer.effectivePrice
     )
     .slice(0, Math.max(1, Math.min(maxComparisons ?? SMART_BASKET_LIMIT, 100)));
+
+  const showcaseScore = (item: (typeof comparisonItems)[number]) => {
+    let score = 0;
+    if (item.offers.length > 1) score += 100;
+    const maxPrice = item.offers.reduce((mx, o) => Math.max(mx, o.effectivePrice), item.bestOffer.effectivePrice);
+    if (maxPrice > item.bestOffer.effectivePrice) score += 60;
+    if ((item.bestOffer as any).source === "promo") score += 40;
+    if ((item.bestOffer as any).source === "deal" || (item.bestOffer as any).source === "coupon") score += 20;
+    return score;
+  };
+
+  const showcaseItemKeys = [...comparisonItems]
+    .sort((a, b) => showcaseScore(b) - showcaseScore(a) || a.bestOffer.effectivePrice - b.bestOffer.effectivePrice)
+    .slice(0, SMART_BASKET_SHOWCASE_LIMIT)
+    .map((item) => item.comparisonKey);
 
   const selected: IDealCard[] = comparisonItems.map((item) => item.bestOffer);
   const storeGroupsMap = new Map<string, { storeId: string; storeName: string; storeDistanceText?: string; storeDistanceMeters?: number; items: IDealCard[] }>();
@@ -1341,11 +1358,28 @@ const buildSmartBasketResult = async (
     }, 0)
   );
 
+  logger.info("[dealsHub/smart-basket] build result", {
+    lat,
+    lng,
+    nearbyStoreCount: stores.length,
+    mergedCandidateCount: mergedCandidates.length,
+    groupedProductCount: grouped.size,
+    comparisonItemCount: comparisonItems.length,
+    multiStoreCount: comparisonItems.filter((item) => item.offers.length > 1).length,
+    sample: comparisonItems.slice(0, 5).map((item) => ({
+      key: item.comparisonKey,
+      name: item.productName,
+      stores: item.offers.length,
+      price: item.bestOffer.effectivePrice,
+    })),
+  });
+
   return {
     basketItems: selected,
     estimatedSavings,
     storeGroups,
     comparisonItems,
+    showcaseItemKeys,
   };
 };
 
@@ -1375,8 +1409,18 @@ const smartBasket = async (req: Request): Promise<ISmartBasketResult> => {
 };
 
 const smartBasketSearch = async (req: Request): Promise<ISmartBasketSearchResponse> => {
+  const started = Date.now();
+  const { lat, lng, maxComparisons, query, categories, brands } = req.body ?? {};
   const result = await smartBasket(req);
-  const { query, categories, brands } = req.body ?? {};
+  logger.info("[dealsHub/smart-basket/search]", {
+    lat,
+    lng,
+    maxComparisons,
+    query: typeof query === "string" ? query : undefined,
+    comparisonItemCount: result.comparisonItems?.length ?? 0,
+    storeGroupCount: result.storeGroups?.length ?? 0,
+    ms: Date.now() - started,
+  });
   return {
     ...result,
     appliedFilters: {

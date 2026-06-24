@@ -408,7 +408,11 @@ export default function FavoritesScreen() {
         },
         content: {
           flex: 1,
+        },
+        stickyHeaderContainer: {
+          backgroundColor: '#FFF5EE', // soft peach matching the top gradient
           paddingHorizontal: u(layout.contentPadX),
+          paddingBottom: u(4),
         },
         headerBlock: {
           paddingTop: insets.top + u(16),
@@ -466,33 +470,73 @@ export default function FavoritesScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces
+        stickyHeaderIndices={[0]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />
         }
       >
-        <View style={styles.headerBlock}>
-          <SettingsBackButton u={u} onPress={handleBack} />
-          <Text style={styles.title}>{FAVOURITES_COPY.title}</Text>
-          <Text style={styles.subtitle}>{FAVOURITES_COPY.subtitle}</Text>
+        <View style={styles.stickyHeaderContainer}>
+          <View style={styles.headerBlock}>
+            <SettingsBackButton u={u} onPress={handleBack} />
+            <Text style={styles.title}>{FAVOURITES_COPY.title}</Text>
+            <Text style={styles.subtitle}>{FAVOURITES_COPY.subtitle}</Text>
+          </View>
+
+          <View style={styles.tabBlock}>
+            <FavouritesTabSwitcher
+              u={u}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              width={layout.contentWidth}
+            />
+          </View>
         </View>
 
-        <View style={styles.tabBlock}>
-          <FavouritesTabSwitcher
-            u={u}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            width={layout.contentWidth}
-          />
-        </View>
-
-        {activeTab === 'stores' ? (
-          loadingStores ? (
+        <View style={{ paddingHorizontal: u(layout.contentPadX) }}>
+          {activeTab === 'stores' ? (
+            loadingStores ? (
+              <View style={{ gap: u(8) }}>
+                <StoreCardSkeleton u={u} />
+                <StoreCardSkeleton u={u} />
+                <StoreCardSkeleton u={u} />
+              </View>
+            ) : displayedStores.length === 0 ? (
+              <View style={styles.emptyBlock}>
+                <FyngoEmptyState
+                  u={u}
+                  title={FAVOURITES_EMPTY_COPY.title}
+                  description={FAVOURITES_EMPTY_COPY.description}
+                />
+              </View>
+            ) : (
+              displayedStores.map((fav, index) => {
+                const storeData = mapFavoriteStoreToCardData(fav.station);
+                return (
+                  <FavoriteStoreCardRow
+                    key={`${fav.station._id}-${index}`}
+                    u={u}
+                    sx={sx}
+                    store={storeData}
+                    onPress={() => navigation.navigate('station-profile', { stationId: fav.station._id })}
+                    onRatingPress={() =>
+                      navigation.navigate('ratings-reviews', {
+                        stationId: fav.station._id,
+                        storeName: fav.station.name,
+                        category: fav.station.category || fav.station.categories?.[0],
+                      })
+                    }
+                    onRemoveFavorite={() => removeStoreFavorite(fav.station._id)}
+                  />
+                );
+              })
+            )
+          ) : loadingProducts ? (
             <View style={{ gap: u(8) }}>
-              <StoreCardSkeleton u={u} />
-              <StoreCardSkeleton u={u} />
-              <StoreCardSkeleton u={u} />
+              <ProductCardSkeleton u={u} />
+              <ProductCardSkeleton u={u} />
+              <ProductCardSkeleton u={u} />
             </View>
-          ) : displayedStores.length === 0 ? (
+          ) : favoriteProducts.length === 0 ? (
             <View style={styles.emptyBlock}>
               <FyngoEmptyState
                 u={u}
@@ -501,55 +545,20 @@ export default function FavoritesScreen() {
               />
             </View>
           ) : (
-            displayedStores.map((fav, index) => {
-              const storeData = mapFavoriteStoreToCardData(fav.station);
+            favoriteProducts.map((product, index) => {
+              const productData = mapFavoriteProductToCardData(product, index);
               return (
-                <FavoriteStoreCardRow
-                  key={`${fav.station._id}-${index}`}
+                <TrendingProductCard
+                  key={`${product.productId || product._id || index}-${index}`}
                   u={u}
-                  sx={sx}
-                  store={storeData}
-                  onPress={() => navigation.navigate('station-profile', { stationId: fav.station._id })}
-                  onRatingPress={() =>
-                    navigation.navigate('ratings-reviews', {
-                      stationId: fav.station._id,
-                      storeName: fav.station.name,
-                      category: fav.station.category || fav.station.categories?.[0],
-                    })
-                  }
-                  onRemoveFavorite={() => removeStoreFavorite(fav.station._id)}
+                  coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
+                  {...productData}
+                  onToggleFavorite={() => toggleProductFavorite(product.productId || product._id)}
                 />
               );
             })
-          )
-        ) : loadingProducts ? (
-          <View style={{ gap: u(8) }}>
-            <ProductCardSkeleton u={u} />
-            <ProductCardSkeleton u={u} />
-            <ProductCardSkeleton u={u} />
-          </View>
-        ) : favoriteProducts.length === 0 ? (
-          <View style={styles.emptyBlock}>
-            <FyngoEmptyState
-              u={u}
-              title={FAVOURITES_EMPTY_COPY.title}
-              description={FAVOURITES_EMPTY_COPY.description}
-            />
-          </View>
-        ) : (
-          favoriteProducts.map((product, index) => {
-            const productData = mapFavoriteProductToCardData(product, index);
-            return (
-              <TrendingProductCard
-                key={`${product.productId || product._id || index}-${index}`}
-                u={u}
-                coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
-                {...productData}
-                onToggleFavorite={() => toggleProductFavorite(product.productId || product._id)}
-              />
-            );
-          })
-        )}
+          )}
+        </View>
       </ScrollView>
 
       <StandaloneBottomBar />

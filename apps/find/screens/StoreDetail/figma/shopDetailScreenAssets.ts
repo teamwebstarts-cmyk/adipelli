@@ -177,6 +177,7 @@ export type ShopDetailStore = {
   rating: string;
   ratingLabel: string;
   heroImage: ImageSourcePropType;
+  heroImages: ImageSourcePropType[];
 };
 
 export const SHOP_DETAIL_FILTERS = ['All', 'Limited Deal', 'Cigar', 'Bakery'] as const;

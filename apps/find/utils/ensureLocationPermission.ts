@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { Alert, Linking, Platform } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 export type EnsureLocationOptions = {
   showAlerts?: boolean;
@@ -26,22 +26,9 @@ export async function ensureLocationEnabledAndPermissions(
 
     const servicesEnabled = await Location.hasServicesEnabledAsync();
     if (!servicesEnabled) {
-      if (showAlerts) {
-        Alert.alert(
-          'Enable Location Services',
-          'To show stores and deals near you, please enable location services in your device settings.',
-          [
-            { text: 'Not now', style: 'cancel' },
-            {
-              text: 'Open Settings',
-              onPress: () => {
-                Linking.openSettings().catch(() => { });
-              },
-            },
-          ],
-          { cancelable: true },
-        );
-      }
+      // ponytail: never call requestForegroundPermissions when GPS is off — Android shows
+      // the system "No location access / Turn on location" sheet we can't style.
+      return false;
     }
 
     const { status: existingStatus } = await Location.getForegroundPermissionsAsync();

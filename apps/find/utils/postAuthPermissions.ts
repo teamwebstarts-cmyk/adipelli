@@ -3,7 +3,7 @@ import { requestCameraPermissionsAsync } from 'expo-camera';
 import { pushNotificationService } from '../services';
 import { ensureLocationEnabledAndPermissions } from './ensureLocationPermission';
 
-/** ponytail: one bundled permission pass after login/sign-up per app session */
+/** ponytail: one bundled permission pass per app session — triggered from Home, not Sign In */
 let postAuthPermissionsDone = false;
 
 export function resetPostAuthPermissionsGuard(): void {
@@ -11,12 +11,16 @@ export function resetPostAuthPermissionsGuard(): void {
 }
 
 /**
- * Professional post-auth permission pass (Swiggy/Zomato-style):
- * notifications → location → camera. Non-blocking; denials are OK —
- * each feature re-asks in context later.
+ * Post-auth permission pass (Swiggy/Zomato-style): notifications → location → camera.
+ * Runs once when the user lands on Home — not on the sign-in screen.
  */
-export async function requestPostAuthPermissions(): Promise<void> {
-  if (postAuthPermissionsDone) return;
+export async function requestPostAuthPermissions(userId?: string): Promise<void> {
+  if (postAuthPermissionsDone) {
+    if (userId) {
+      await pushNotificationService.registerPushTokenWithRetry(userId).catch(() => { });
+    }
+    return;
+  }
   postAuthPermissionsDone = true;
 
   try {
@@ -35,5 +39,9 @@ export async function requestPostAuthPermissions(): Promise<void> {
     await requestCameraPermissionsAsync();
   } catch {
     /* optional */
+  }
+
+  if (userId) {
+    await pushNotificationService.registerPushTokenWithRetry(userId).catch(() => { });
   }
 }

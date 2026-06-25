@@ -96,6 +96,12 @@ export const ROUTE_NAVIGATION_LAYOUT = {
   statsLabelSize: 12,
   statsValueSize: 16,
   statsTextColor: '#000000',
+  compactHeaderMinHeight: 72,
+  compactHeaderRadius: 16,
+  tripBarBottom: 10,
+  tripBarHeight: 88,
+  tripBarRadius: 16,
+  recenterChipHeight: 44,
 } as const;
 
 export const ROUTE_NAVIGATION_COPY = {

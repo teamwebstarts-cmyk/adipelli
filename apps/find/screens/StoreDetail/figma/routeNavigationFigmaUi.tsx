@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -22,50 +22,11 @@ export function NavigationLiveLocationMarker({ u }: ScaleProps) {
   return <NavigationUserLocationMarker u={u} />;
 }
 
-/** Orange pulsing dot — same graphic as View on Map user centre. */
+/** Orange location dot — same graphic as View on Map user centre. */
 export function NavigationUserLocationMarker({ u }: ScaleProps) {
   const size = u(ROUTE_NAVIGATION_LAYOUT.userMarkerSize);
-  const pulse = useRef(new Animated.Value(0.28)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 0.55,
-          duration: 1100,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 0.28,
-          duration: 1100,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-
-  const pulseSize = size * 1.35;
-  const pulseOffset = (size - pulseSize) / 2;
-
   return (
     <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel="Your location">
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          top: pulseOffset,
-          left: pulseOffset,
-          width: pulseSize,
-          height: pulseSize,
-          borderRadius: pulseSize / 2,
-          backgroundColor: '#FE5200',
-          opacity: pulse,
-        }}
-      />
       <ViewOnMapUserCenterGraphic size={size} />
     </View>
   );

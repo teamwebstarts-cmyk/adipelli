@@ -16,6 +16,7 @@ import {
   session,
 } from '../../services';
 import { hydrateUserLocation } from '../../services/locationHydration';
+import { requestPostAuthPermissions } from '../../utils/postAuthPermissions';
 import { filterCategoriesForUser, filterStationsForUser } from '../../services/ageRestriction';
 import type { StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
@@ -275,6 +276,11 @@ export function useDashboardData() {
       mounted = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?._id) return;
+    void requestPostAuthPermissions(user._id).catch(() => { });
+  }, [user?._id]);
 
   const syncLocationState = useCallback(() => {
     const current = locationService.getCurrentLocation();

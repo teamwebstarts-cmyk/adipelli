@@ -16,31 +16,39 @@ Notifications.setNotificationHandler({
 
 export class PushNotificationService {
   private expoPushToken: string | null = null;
+  private permissionRequestInFlight: Promise<boolean> | null = null;
 
   async requestPermissions(): Promise<boolean> {
+    if (this.permissionRequestInFlight) {
+      return this.permissionRequestInFlight;
+    }
+    this.permissionRequestInFlight = this._requestPermissionsOnce();
+    try {
+      return await this.permissionRequestInFlight;
+    } finally {
+      this.permissionRequestInFlight = null;
+    }
+  }
+
+  private async _requestPermissionsOnce(): Promise<boolean> {
     try {
       if (!Device.isDevice) return false;
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
-      if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync({
-          ios: { allowAlert: true, allowBadge: true, allowSound: true },
-        });
-        finalStatus = status;
-      }
-      return finalStatus === 'granted';
+      if (existingStatus === 'granted') return true;
+      const { status } = await Notifications.requestPermissionsAsync({
+        ios: { allowAlert: true, allowBadge: true, allowSound: true },
+      });
+      return status === 'granted';
     } catch (error) {
       console.error('[PushNotifications] Error requesting permissions:', error);
       return false;
     }
   }
 
-  async getExpoPushToken(): Promise<string | null> {
+  async getExpoPushToken(options?: { requestIfNeeded?: boolean }): Promise<string | null> {
     try {
       if (!Device.isDevice) return null;
 
-      // Android: Create notification channel BEFORE permission request (required for Android 13+)
-      // Channel name "Find" is shown in notification settings; must exist before permission prompt appears
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('default', {
           name: 'Find',
@@ -50,8 +58,12 @@ export class PushNotificationService {
         });
       }
 
-      const hasPermission = await this.requestPermissions();
-      if (!hasPermission) return null;
+      const { status } = await Notifications.getPermissionsAsync();
+      if (status !== 'granted') {
+        if (!options?.requestIfNeeded) return null;
+        const hasPermission = await this.requestPermissions();
+        if (!hasPermission) return null;
+      }
       const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
       if (!projectId) {
         console.error('[PushNotifications] No Expo project ID in app.json');
@@ -68,7 +80,7 @@ export class PushNotificationService {
 
   async registerPushToken(userId: string): Promise<boolean> {
     try {
-      const token = await this.getExpoPushToken();
+      const token = await this.getExpoPushToken({ requestIfNeeded: false });
       if (!token) return false;
       await apiWithAuth.put(`/users/${userId}/push-token`, {
         pushToken: token,
@@ -116,7 +128,7 @@ export class PushNotificationService {
         response.remove();
       };
     } catch (error) {
-      return () => {};
+      return () => { };
     }
   }
 }

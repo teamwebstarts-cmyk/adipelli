@@ -199,16 +199,26 @@ class Session {
     async start(authToken: string, force: boolean = false) {
         logger.info(`[Session] Starting session`, { force });
         try {
-            const { token, user } = await sessionService.add(authToken, force);
-            await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
-            // Clear cache when session starts
-            this.clearSessionCache();
-            logger.info('[Session] Session started successfully', { hasToken: !!token, hasUser: !!user });
-            return { token, user };
-        } catch (error) {
+            return await this._persistSession(authToken, force);
+        } catch (error: any) {
+            const status = error?.response?.status;
+            const code = error?.response?.data?.code;
+            // ponytail: one silent force retry — same device re-login after app kill
+            if (!force && status === 409 && code === 'SESSION_CONFLICT') {
+                logger.info('[Session] Stale server session — retrying with force');
+                return await this._persistSession(authToken, true);
+            }
             logger.error('[Session] Failed to start session', { error });
             throw error;
         }
+    }
+
+    private async _persistSession(authToken: string, force: boolean) {
+        const { token, user } = await sessionService.add(authToken, force);
+        await AsyncStorage.setItem(AUTHINFO_KEY, JSON.stringify({ token, user }));
+        this.clearSessionCache();
+        logger.info('[Session] Session started successfully', { hasToken: !!token, hasUser: !!user });
+        return { token, user };
     }
 
     async end(): Promise<string> {

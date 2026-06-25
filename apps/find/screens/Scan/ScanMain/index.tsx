@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   ImageBackground,
+  Keyboard,
   Linking,
   StatusBar,
   StyleSheet,
@@ -55,47 +56,39 @@ export default function ScanMainScreen() {
   const { u, screenWidth, screenHeight } = useFigmaScale();
   const insets = useSafeAreaInsets();
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
-  const [phase, setPhase] = useState<ScanUiPhase>('permission');
-  const [hasConfirmedPermission, setHasConfirmedPermission] = useState(false);
+  const [phase, setPhase] = useState<ScanUiPhase>('scanning');
   const [upcInput, setUpcInput] = useState('');
   const [cameraFacing, setCameraFacing] = useState<'front' | 'back'>('back');
   const scanHandledRef = useRef(false);
-  // Tracks whether this mount of the screen has already prompted the OS
-  // permission dialog. We re-derive from `cameraPermission` on every focus,
-  // not from this ref, so a hard block becomes visible immediately.
   const hasRequestedRef = useRef(false);
 
   const { resolveUpcLookup, lookingUp, resetLookupGuard } = useScanUpcLookup();
 
   const permissionState = resolveCameraPermissionState(cameraPermission);
-  const showLiveCamera =
-    hasConfirmedPermission && permissionState === 'granted' && phase !== 'permission';
-  const showPermissionSheet = phase === 'permission';
-  const showScannerChrome = phase === 'scanning' || phase === 'manual';
+  // ponytail: if OS already granted, never flash the in-app permission sheet
+  const uiPhase: ScanUiPhase =
+    permissionState === 'granted' && phase === 'permission' ? 'scanning' : phase;
+  const showPermissionSheet = uiPhase === 'permission' && permissionState !== 'granted';
+  const showLiveCamera = permissionState === 'granted' && uiPhase !== 'permission';
+  const showScannerChrome = uiPhase === 'scanning' || uiPhase === 'manual';
   const sheetVariant: 'ask' | 'blocked' =
     permissionState === 'denied_blocked' ? 'blocked' : 'ask';
 
-  // On every focus, re-derive the live camera permission. If the OS has
-  // already granted it (returning to the tab after first accept, or returning
-  // from Settings with the toggle flipped on), skip the sheet and go straight
-  // to the live viewfinder. If it's been hard-blocked, show the "blocked"
-  // variant which offers Open Settings + manual entry. Otherwise show the
-  // normal "ask" sheet.
+  // Skip the in-app sheet when the OS already granted camera access.
+  useEffect(() => {
+    if (permissionState === 'granted') {
+      setPhase((current) => (current === 'manual' ? 'manual' : 'scanning'));
+      return;
+    }
+    setPhase((current) => (current === 'manual' ? 'manual' : 'permission'));
+  }, [permissionState]);
+
   useEffect(() => {
     const unsubscribeFocus = navigation.addListener('focus', () => {
       setUpcInput('');
       scanHandledRef.current = false;
       setCameraFacing('back');
       resetLookupGuard();
-
-      const live = resolveCameraPermissionState(cameraPermission);
-      if (live === 'granted') {
-        setHasConfirmedPermission(true);
-        setPhase('scanning');
-        return;
-      }
-      setHasConfirmedPermission(false);
-      setPhase('permission');
     });
     const unsubscribeBlur = navigation.addListener('blur', () => {
       scanHandledRef.current = false;
@@ -104,18 +97,14 @@ export default function ScanMainScreen() {
       unsubscribeFocus();
       unsubscribeBlur();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigation, resetLookupGuard]);
 
-  // Permission transitions while the sheet is up are handled by the focus
-  // listener above — a second effect here caused duplicate phase updates.
-
   const handleBack = useCallback(() => {
-    if (phase === 'manual') {
+    if (uiPhase === 'manual') {
       setPhase('scanning');
       return;
     }
-    if (phase === 'scanning') {
+    if (uiPhase === 'scanning') {
       // Pop out of the Scan flow entirely instead of dropping the user back
       // into the permission sheet. The single-screen phase model would
       // otherwise reset to "permission" on every back, which is the bug the
@@ -143,10 +132,9 @@ export default function ScanMainScreen() {
     } else {
       parent?.navigate('AppTabs');
     }
-  }, [navigation, phase]);
+  }, [navigation, uiPhase]);
 
   const handleGrantPermission = useCallback(async () => {
-    setHasConfirmedPermission(true);
     hasRequestedRef.current = true;
     try {
       const result = await requestCameraPermission();
@@ -155,10 +143,8 @@ export default function ScanMainScreen() {
         return;
       }
     } catch {
-      // Fall through to the re-render — `cameraPermission` will reflect the
-      // denial and we'll re-derive the correct sheet variant.
+      // `cameraPermission` will reflect denial on re-render.
     }
-    setHasConfirmedPermission(false);
     setPhase('permission');
   }, [requestCameraPermission]);
 
@@ -177,6 +163,7 @@ export default function ScanMainScreen() {
   }, []);
 
   const closeManualEntry = useCallback(() => {
+    Keyboard.dismiss();
     setPhase('scanning');
   }, []);
 
@@ -243,14 +230,14 @@ export default function ScanMainScreen() {
             barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'code39'],
           }}
           onBarcodeScanned={
-            phase === 'scanning' && !lookingUp
+            uiPhase === 'scanning' && !lookingUp
               ? ({ data }) => {
-                  if (scanHandledRef.current) return;
-                  const code = data.trim();
-                  if (!code) return;
-                  scanHandledRef.current = true;
-                  resolveUpcLookup(code);
-                }
+                if (scanHandledRef.current) return;
+                const code = data.trim();
+                if (!code) return;
+                scanHandledRef.current = true;
+                resolveUpcLookup(code);
+              }
               : undefined
           }
         />
@@ -273,7 +260,7 @@ export default function ScanMainScreen() {
           screenWidth={screenWidth}
           topInset={insets.top}
           bottomInset={insets.bottom}
-          phase={phase === 'manual' ? 'manual' : 'scanning'}
+          phase={uiPhase === 'manual' ? 'manual' : 'scanning'}
           onBack={handleBack}
           onEnterUpcManually={openManualEntry}
           manualUpc={upcInput}

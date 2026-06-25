@@ -1,7 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
+  Dimensions,
   Keyboard,
+  type KeyboardEvent,
   Platform,
   Pressable,
   StyleSheet,
@@ -20,6 +22,33 @@ import { SCANNER_COPY, SCANNER_ICONS, SCANNER_LAYOUT } from './scannerAssets';
 
 type ScaleFn = (n: number) => number;
 export type FyngoScannerPhase = 'scanning' | 'manual';
+
+/** Lift only when the keyboard would cover the manual sheet (works with resize + pan). */
+export function manualSheetKeyboardLiftPx(
+  keyboardScreenY: number,
+  windowHeight: number,
+  sheetHeight: number,
+  sheetBottom: number,
+  extraPad = 12,
+): number {
+  const sheetTop = windowHeight - sheetBottom - sheetHeight;
+  const overlap = sheetTop + sheetHeight - keyboardScreenY + extraPad;
+  return Math.max(0, overlap);
+}
+
+if (__DEV__) {
+  const h = 800;
+  const sh = 335;
+  const bottom = 24;
+  console.assert(
+    manualSheetKeyboardLiftPx(h - 100, h, sh, bottom) > 0,
+    '[manualSheetKeyboardLiftPx] overlap when keyboard covers sheet',
+  );
+  console.assert(
+    manualSheetKeyboardLiftPx(h, h, sh, bottom) === 0,
+    '[manualSheetKeyboardLiftPx] no lift when keyboard below sheet',
+  );
+}
 
 export type FyngoProductScannerProps = {
   u: ScaleFn;
@@ -296,6 +325,7 @@ function ScannerManualEntrySheet({
           placeholder={SCANNER_COPY.manualPlaceholder}
           placeholderTextColor="#575757"
           keyboardType="number-pad"
+          autoFocus
           accessibilityLabel="UPC or barcode number"
           style={[
             styles.manualInput,
@@ -386,41 +416,45 @@ export function FyngoProductScanner({
 }: FyngoProductScannerProps) {
   const isManual = phase === 'manual';
 
-  // Track the on-screen keyboard so the manual entry sheet lifts above it.
-  // Platform behavior differs:
-  //   - iOS: the window does NOT resize. The keyboard appears over the app,
-  //     and the sheet at `bottom: bottomInset + 10` would be covered. We
-  //     translate the sheet up by the keyboard height.
-  //   - Android (with `softwareKeyboardLayoutMode: "resize"`): the window
-  //     DOES resize, so the sheet's `bottom` is naturally above the
-  //     keyboard. We must NOT translate or the sheet shoots off-screen.
-  // We use Animated.Value + useNativeDriver so the lift happens on the UI
-  // thread (no jank) and matches the iOS keyboard animation.
   const translateY = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (Platform.OS !== 'ios') {
-      // On Android the OS already handles layout. No transform needed.
+    if (!isManual) {
       translateY.setValue(0);
       return;
     }
-    const animateTo = (height: number) => {
+
+    const layout = SCANNER_LAYOUT;
+    const sheetHeight = u(layout.sheetHeight);
+    const sheetBottom = bottomInset + u(layout.sheetBottom);
+
+    const animateTo = (lift: number) => {
       Animated.timing(translateY, {
-        toValue: -height,
-        duration: 250,
+        toValue: -lift,
+        duration: Platform.OS === 'ios' ? 250 : 200,
         useNativeDriver: true,
       }).start();
     };
-    const showSub = Keyboard.addListener('keyboardWillShow', (e) => {
-      animateTo(e.endCoordinates?.height ?? 0);
-    });
-    const hideSub = Keyboard.addListener('keyboardWillHide', () => {
-      animateTo(0);
-    });
+
+    const onShow = (e: KeyboardEvent) => {
+      const windowHeight = Dimensions.get('window').height;
+      const keyboardTop = e.endCoordinates.screenY;
+      animateTo(
+        manualSheetKeyboardLiftPx(keyboardTop, windowHeight, sheetHeight, sheetBottom),
+      );
+    };
+
+    const onHide = () => animateTo(0);
+
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, onShow);
+    const hideSub = Keyboard.addListener(hideEvent, onHide);
+
     return () => {
       showSub.remove();
       hideSub.remove();
     };
-  }, [translateY]);
+  }, [isManual, bottomInset, translateY, u]);
 
   return (
     <View style={[StyleSheet.absoluteFill, style]} pointerEvents="box-none">
@@ -460,12 +494,8 @@ export function FyngoProductScanner({
       ) : null}
 
       {isManual ? (
-        // The sheet is wrapped in an Animated.View. On iOS we translate the
-        // sheet up by the keyboard height to keep it visible above the
-        // keyboard (iOS doesn't resize the window). On Android the OS
-        // already handles layout via `softwareKeyboardLayoutMode: "resize"`,
-        // so translateY stays at 0. The animation runs on the UI thread
-        // via useNativeDriver for a smooth, jank-free lift.
+        // Overlap-based translateY keeps the sheet above the keyboard on iOS
+        // and Android (resize, pan, or fullscreen camera).
         <Animated.View
           style={[
             StyleSheet.absoluteFill,

@@ -1,4 +1,5 @@
 import { displayStepInstruction } from './navigationInstructionUtils';
+import type { RouteTravelMode } from './figma/routeOverviewModalAssets';
 
 export type LatLng = { latitude: number; longitude: number };
 

@@ -124,7 +124,8 @@ export default function RouteNavigationScreen() {
   const [userPannedState, setUserPannedState] = useState(false);
   const [cameraFollow, setCameraFollow] = useState(false);
   const [arrived, setArrived] = useState(false);
-  const [markerTracks, setMarkerTracks] = useState(true);
+  const [userMarkerTracks, setUserMarkerTracks] = useState(true);
+  const [destMarkerTracks, setDestMarkerTracks] = useState(true);
   const [mapRegion, setMapRegion] = useState<Region>(() =>
     regionFromCoords([
       { latitude: params.latitude, longitude: params.longitude },
@@ -195,14 +196,13 @@ export default function RouteNavigationScreen() {
     setSession(baseSession);
   }, [baseSession]);
 
+  // ponytail: snapshot custom markers once on mount — never re-enable on GPS ticks
+  // (tracksViewChanges + moving coords freezes Android MapView).
   useEffect(() => {
-    setMarkerTracks(true);
-    const t = setTimeout(() => setMarkerTracks(false), 1200);
-    return () => clearTimeout(t);
-  }, [realtime.userLocation.latitude, realtime.userLocation.longitude]);
-
-  useEffect(() => {
-    const t = setTimeout(() => setMarkerTracks(false), 1500);
+    const t = setTimeout(() => {
+      setUserMarkerTracks(false);
+      setDestMarkerTracks(false);
+    }, 2500);
     return () => clearTimeout(t);
   }, []);
 
@@ -516,7 +516,8 @@ export default function RouteNavigationScreen() {
       <Marker
         coordinate={realtime.userLocation}
         anchor={{ x: 0.5, y: 0.5 }}
-        tracksViewChanges={markerTracks}
+        tracksViewChanges={userMarkerTracks}
+        zIndex={10}
       >
         <NavigationUserLocationMarker u={u} />
       </Marker>
@@ -524,7 +525,8 @@ export default function RouteNavigationScreen() {
       <Marker
         coordinate={destination}
         anchor={{ x: 0.5, y: 1 }}
-        tracksViewChanges={markerTracks}
+        tracksViewChanges={destMarkerTracks}
+        zIndex={5}
       >
         <NavigationDestinationStoreMarker u={u} />
       </Marker>

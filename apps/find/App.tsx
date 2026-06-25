@@ -341,11 +341,6 @@ export default function App() {
             try {
               const user = await session.getUser();
               if (!isMounted) return;
-              if (user?._id) {
-                pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
-                  console.warn("[App] Push token registration failed:", err)
-                );
-              }
               if (user?.onboardingCompleted) {
                 setInitialRoute("AppTabs");
               } else {

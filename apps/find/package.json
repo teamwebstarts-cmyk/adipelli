@@ -13,7 +13,8 @@
     "eas:login": "eas login",
     "eas:credentials": "eas credentials",
     "eas:build": "eas build --platform android --profile production",
-    "eas:build:ios": "eas build --platform ios --profile production"
+    "eas:build:ios": "eas build --platform ios --profile production",
+    "eas:build:dev": "eas build --platform android --profile development"
   },
   "dependencies": {
     "@adipeli/shared-types": "workspace:*",

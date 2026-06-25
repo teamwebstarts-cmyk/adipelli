@@ -17,22 +17,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { locationService } from '@/services';
-import { SelectOnMapMarker } from '@/screens/Location/figma/selectOnMapFigmaUi';
 
 import {
   NavigationBottomSheet,
+  NavigationDestinationStoreMarker,
   NavigationFallbackBanner,
-  NavigationLiveLocationMarker,
   NavigationPrimaryInstructionCard,
   NavigationRecenterButton,
-  NavigationSearchRadiusOverlay,
   NavigationSecondaryInstructionCard,
+  NavigationUserLocationMarker,
 } from '../figma/routeNavigationFigmaUi';
 import {
   ROUTE_NAVIGATION_ASSETS,
   ROUTE_NAVIGATION_DEFAULT_REGION,
-  ROUTE_NAVIGATION_MAP_STYLE,
 } from '../figma/routeNavigationScreenAssets';
+import { displayStepInstruction } from '../navigationInstructionUtils';
 import {
   resolveRouteNavigationSession,
   type LatLng,
@@ -49,12 +48,28 @@ import { useRealtimeNavigation } from '../useRealtimeNavigation';
 
 type NavProp = NativeStackNavigationProp<Record<string, object | undefined>>;
 
-function regionFromCenter(latitude: number, longitude: number): Region {
+function regionFromCoords(coords: LatLng[]): Region {
+  if (coords.length === 0) {
+    return {
+      latitude: ROUTE_NAVIGATION_DEFAULT_REGION.latitude,
+      longitude: ROUTE_NAVIGATION_DEFAULT_REGION.longitude,
+      latitudeDelta: ROUTE_NAVIGATION_DEFAULT_REGION.latitudeDelta,
+      longitudeDelta: ROUTE_NAVIGATION_DEFAULT_REGION.longitudeDelta,
+    };
+  }
+  const lats = coords.map((c) => c.latitude);
+  const lngs = coords.map((c) => c.longitude);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+  const latDelta = Math.max(0.012, (maxLat - minLat) * 1.45);
+  const lngDelta = Math.max(0.012, (maxLng - minLng) * 1.45);
   return {
-    latitude,
-    longitude,
-    latitudeDelta: ROUTE_NAVIGATION_DEFAULT_REGION.latitudeDelta,
-    longitudeDelta: ROUTE_NAVIGATION_DEFAULT_REGION.longitudeDelta,
+    latitude: (minLat + maxLat) / 2,
+    longitude: (minLng + maxLng) / 2,
+    latitudeDelta: latDelta,
+    longitudeDelta: lngDelta,
   };
 }
 
@@ -62,6 +77,8 @@ const POLYLINE_STYLES: Record<RouteTravelMode, { color: string; width: number; d
   driving: { color: '#FE5200', width: 5, dash: undefined },
   walking: { color: '#3D7BFE', width: 4, dash: [12, 8] },
 };
+
+const MAP_EDGE_PADDING = { top: 175, right: 48, bottom: 220, left: 48 };
 
 function mapTravelMode(travelMode: RouteNavigationSession['travelMode'] | undefined): RouteTravelMode {
   return travelMode === 'walking' ? 'walking' : 'driving';
@@ -89,6 +106,10 @@ function formatEta(seconds: number): string {
   return `${minutes} min`;
 }
 
+function formatInDistance(meters: number): string {
+  return `In ${formatMeters(meters)}`;
+}
+
 export default function RouteNavigationScreen() {
   const navigation = useNavigation<NavProp>();
   const route = useRoute();
@@ -98,12 +119,23 @@ export default function RouteNavigationScreen() {
   const mapRef = useRef<MapView | null>(null);
   const mapReadyRef = useRef(false);
   const fitDoneRef = useRef(false);
+  const cameraFollowRef = useRef(false);
   const userPannedRef = useRef(false);
   const [userPannedState, setUserPannedState] = useState(false);
+  const [cameraFollow, setCameraFollow] = useState(false);
   const [arrived, setArrived] = useState(false);
+  const [markerTracks, setMarkerTracks] = useState(true);
+  const [mapRegion, setMapRegion] = useState<Region>(() =>
+    regionFromCoords([
+      { latitude: params.latitude, longitude: params.longitude },
+      {
+        latitude: params.originLat ?? ROUTE_NAVIGATION_DEFAULT_REGION.latitude,
+        longitude: params.originLng ?? ROUTE_NAVIGATION_DEFAULT_REGION.longitude,
+      },
+    ]),
+  );
 
   const baseSession = useMemo(() => resolveRouteNavigationSession(params), [params]);
-
   const travelMode = mapTravelMode(params.travelMode);
 
   const initialOrigin = useMemo<LatLng>(() => {
@@ -125,10 +157,6 @@ export default function RouteNavigationScreen() {
     [params.latitude, params.longitude],
   );
 
-  // Pre-fetch the route if the parent didn't pass `routePoints`. This
-  // guarantees we always have a polyline to render and (ideally) step
-  // data for the realtime hook. The hook then takes over with GPS
-  // updates and re-routes as needed.
   const initialRoutePoints = useMemo(() => {
     if (!params.routePoints) return [];
     const decoded = decodePolyline(params.routePoints);
@@ -143,32 +171,48 @@ export default function RouteNavigationScreen() {
   const [loadingRoute, setLoadingRoute] = useState(!params.routePoints);
 
   const initialSteps = useMemo(() => params.routeSteps ?? [], [params.routeSteps]);
-  const initialDurationSeconds = params.routeDurationSeconds ?? 0;
-  const initialDistanceMeters = params.routeDistanceMeters ?? 0;
 
   const realtime = useRealtimeNavigation({
     origin: initialOrigin,
     destination,
     mode: travelMode,
     initialSteps,
-    initialDurationSeconds,
-    initialDistanceMeters,
+    initialRoutePoints: params.routePoints,
+    initialDurationSeconds: params.routeDurationSeconds ?? 0,
+    initialDistanceMeters: params.routeDistanceMeters ?? 0,
     onArrive: () => setArrived(true),
   });
 
   const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
 
-  // Keep the base session in sync if the user backs out and re-enters with new params.
   const [session, setSession] = useState<RouteNavigationSession>(() => ({
     ...baseSession,
     estimatedTime: params.estimatedTime ?? '—',
     remainingDistance: params.remainingDistance ?? '—',
   }));
+
   useEffect(() => {
     setSession(baseSession);
   }, [baseSession]);
 
-  // Re-fetch the route if the parent didn't pre-supply it.
+  useEffect(() => {
+    setMarkerTracks(true);
+    const t = setTimeout(() => setMarkerTracks(false), 1200);
+    return () => clearTimeout(t);
+  }, [realtime.userLocation.latitude, realtime.userLocation.longitude]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setMarkerTracks(false), 1500);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    if (realtime.routePolyline.length > 1) {
+      setRouteCoords(realtime.routePolyline);
+      setIsFallbackRoute(false);
+    }
+  }, [realtime.routePolyline]);
+
   useEffect(() => {
     if (params.routePoints) {
       setLoadingRoute(false);
@@ -197,8 +241,8 @@ export default function RouteNavigationScreen() {
 
         if (quote) {
           const points = decodePolyline(quote.points);
-          setRouteCoords(points);
-          setIsFallbackRoute(false);
+          setRouteCoords(points.length > 1 ? points : [origin, destination]);
+          setIsFallbackRoute(points.length < 3);
         } else {
           setRouteCoords([origin, destination]);
           setIsFallbackRoute(true);
@@ -218,52 +262,59 @@ export default function RouteNavigationScreen() {
     };
   }, [destination.latitude, destination.longitude, initialOrigin, params.routePoints, travelMode]);
 
-  // Fit the map to the route once we have one and the map is ready.
+  const fitTargets = useCallback((): LatLng[] => {
+    const poly = realtime.routePolyline.length > 1 ? realtime.routePolyline : routeCoords;
+    if (poly.length > 1) return poly;
+    return [realtime.userLocation, destination];
+  }, [realtime.routePolyline, realtime.userLocation, routeCoords, destination]);
+
   const fitMapToRoute = useCallback(() => {
     if (!mapReadyRef.current) return false;
-    if (routeCoords.length < 2) return false;
-    mapRef.current?.fitToCoordinates(routeCoords, {
-      edgePadding: { top: 200, right: 48, bottom: 240, left: 48 },
+    const coords = fitTargets();
+    if (coords.length < 2) return false;
+
+    setMapRegion(regionFromCoords(coords));
+    mapRef.current?.fitToCoordinates(coords, {
+      edgePadding: MAP_EDGE_PADDING,
       animated: true,
     });
     fitDoneRef.current = true;
+
+    // ponytail: follow camera only after overview fit — prevents blank first frame
+    setTimeout(() => {
+      cameraFollowRef.current = true;
+      setCameraFollow(true);
+    }, 1200);
+
     return true;
-  }, [routeCoords]);
+  }, [fitTargets]);
 
   useEffect(() => {
     if (fitMapToRoute()) return;
-    // Map may not be ready yet; retry briefly.
-    const t = setTimeout(() => {
-      fitMapToRoute();
-    }, 250);
-    const t2 = setTimeout(() => {
-      fitMapToRoute();
-    }, 700);
+    const t = setTimeout(fitMapToRoute, 300);
+    const t2 = setTimeout(fitMapToRoute, 900);
     return () => {
       clearTimeout(t);
       clearTimeout(t2);
     };
   }, [fitMapToRoute]);
 
-  // Auto-follow the user as the GPS reports new positions, unless the
-  // user has manually panned the map (in which case they want to look
-  // around). When `heading` is available we also rotate the map so the
-  // road is always "up" — the way a real navigation app behaves.
   useEffect(() => {
     if (!mapReadyRef.current) return;
+    if (!cameraFollowRef.current) return;
     if (userPannedRef.current) return;
     if (!realtime.userLocation) return;
 
-    const camera: { center: LatLng; zoom?: number; heading?: number; pitch?: number } = {
-      center: realtime.userLocation,
-      zoom: travelMode === 'walking' ? 17 : 18,
-    };
-    if (typeof realtime.heading === 'number' && realtime.heading >= 0) {
-      camera.heading = realtime.heading;
-      camera.pitch = travelMode === 'walking' ? 45 : 60;
-    }
-    mapRef.current?.animateCamera(camera, { duration: 600 });
-  }, [realtime.userLocation, realtime.heading, travelMode]);
+    mapRef.current?.animateCamera(
+      {
+        center: realtime.userLocation,
+        zoom: travelMode === 'walking' ? 16 : 17,
+        pitch: 0,
+        heading: 0,
+      },
+      { duration: 450 },
+    );
+  }, [realtime.userLocation, travelMode]);
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -272,46 +323,38 @@ export default function RouteNavigationScreen() {
   const handleRecenter = useCallback(() => {
     userPannedRef.current = false;
     setUserPannedState(false);
-    if (routeCoords.length > 1) {
-      fitMapToRoute();
-      return;
-    }
-    mapRef.current?.animateCamera(
-      {
-        center: realtime.userLocation,
-        zoom: travelMode === 'walking' ? 17 : 18,
-      },
-      { duration: 600 },
-    );
-  }, [fitMapToRoute, realtime.userLocation, routeCoords, travelMode]);
+    cameraFollowRef.current = false;
+    setCameraFollow(false);
+    fitMapToRoute();
+  }, [fitMapToRoute]);
 
   const handlePanDrag = useCallback(() => {
     if (!userPannedRef.current) {
       userPannedRef.current = true;
       setUserPannedState(true);
+      cameraFollowRef.current = false;
+      setCameraFollow(false);
     }
   }, []);
 
-  // Build the live session from the realtime hook. The cards and bottom
-  // sheet are all driven off this object, so any GPS update that changes
-  // `currentStep` or `remainingMeters` automatically re-renders the UI.
   useEffect(() => {
-    const distanceToManeuver = realtime.currentStep
+    const instruction = displayStepInstruction(realtime.currentStep);
+    const maneuverMeters = realtime.currentStep
       ? haversineMeters(realtime.userLocation, realtime.currentStep.endLatLng)
       : realtime.remainingMeters;
-    const maneuverDistance = realtime.currentStep
-      ? formatMeters(distanceToManeuver)
-      : '—';
+    const nextMeters = realtime.nextStep?.distanceMeters ?? 0;
+    const nextInstruction = realtime.nextStep
+      ? `${displayStepInstruction(realtime.nextStep)}${nextMeters > 0 ? ` · ${formatInDistance(nextMeters)}` : ''}`
+      : 'Follow the route';
+
     setSession((prev) => ({
       ...prev,
       currentStep: realtime.currentStep,
       nextStep: realtime.nextStep,
       currentManeuver: realtime.currentStep?.maneuver ?? null,
-      primaryInstruction: realtime.currentStep?.instruction ?? prev.primaryInstruction,
-      secondaryAction: realtime.nextStep?.instruction ?? 'Follow the highlighted route',
-      primaryDistance: realtime.currentStep
-        ? `${maneuverDistance} · ${formatEta(realtime.etaSeconds)}`
-        : prev.primaryDistance,
+      primaryInstruction: instruction,
+      primaryInstructionDistance: formatInDistance(maneuverMeters),
+      secondaryAction: nextInstruction,
       remainingDistance: formatMeters(realtime.remainingMeters),
       estimatedTime: formatEta(realtime.etaSeconds),
     }));
@@ -323,15 +366,17 @@ export default function RouteNavigationScreen() {
     realtime.etaSeconds,
   ]);
 
-  // Re-route indicator: when the realtime hook re-pulls a new polyline
-  // (off-route re-route), we don't get a callback, so just trust the
-  // `isRerouting` flag for the banner state.
-  const mapCenter = useMemo(
-    () => ({
-      latitude: (realtime.userLocation.latitude + destination.latitude) / 2,
-      longitude: (realtime.userLocation.longitude + destination.longitude) / 2,
-    }),
-    [destination.latitude, destination.longitude, realtime.userLocation.latitude, realtime.userLocation.longitude],
+  const displayPolyline =
+    realtime.routePolyline.length > 1 ? realtime.routePolyline : routeCoords;
+
+  useEffect(() => {
+    if (userPannedRef.current) return;
+    if (displayPolyline.length < 2) return;
+    fitMapToRoute();
+  }, [displayPolyline.length, fitMapToRoute]);
+
+  const showSecondary = Boolean(
+    realtime.nextStep && session.secondaryAction !== 'Follow the route',
   );
 
   const polylineStyle = POLYLINE_STYLES[travelMode];
@@ -339,7 +384,7 @@ export default function RouteNavigationScreen() {
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        root: { flex: 1, backgroundColor: '#f5f5f5' },
+        root: { flex: 1, backgroundColor: '#e8e8e8' },
         map: { ...StyleSheet.absoluteFillObject },
         loadingOverlay: {
           ...StyleSheet.absoluteFillObject,
@@ -348,46 +393,6 @@ export default function RouteNavigationScreen() {
           backgroundColor: 'rgba(255,255,255,0.35)',
           zIndex: 2,
         },
-        rerouteBanner: {
-          position: 'absolute',
-          alignSelf: 'center',
-          top: undefined,
-          backgroundColor: 'rgba(15,23,42,0.85)',
-          paddingHorizontal: 14,
-          paddingVertical: 8,
-          borderRadius: 999,
-          left: 16,
-          right: 16,
-          zIndex: 5,
-        },
-        rerouteBannerText: {
-          color: '#ffffff',
-          fontWeight: '700',
-          fontSize: 13,
-          textAlign: 'center',
-        },
-        recenterPill: {
-          position: 'absolute',
-          left: 16,
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: '#FE5200',
-          paddingHorizontal: 16,
-          paddingVertical: 10,
-          borderRadius: 999,
-          zIndex: 5,
-          elevation: 6,
-          shadowColor: '#FE5200',
-          shadowOpacity: 0.35,
-          shadowRadius: 10,
-        },
-        recenterPillText: {
-          color: '#ffffff',
-          fontWeight: '800',
-          fontSize: 13,
-          letterSpacing: 0.4,
-        },
-        // Arrival sheet — FYNGO orange / black hero + white stats card.
         arrivalBackdrop: {
           flex: 1,
           backgroundColor: 'rgba(0,0,0,0.55)',
@@ -422,11 +427,7 @@ export default function RouteNavigationScreen() {
           borderWidth: 4,
           borderColor: '#ffffff',
         },
-        arrivalTitle: {
-          fontSize: 24,
-          fontWeight: '900',
-          color: '#ffffff',
-        },
+        arrivalTitle: { fontSize: 24, fontWeight: '900', color: '#ffffff' },
         arrivalDestination: {
           fontSize: 14,
           color: '#ffffff',
@@ -446,16 +447,8 @@ export default function RouteNavigationScreen() {
           borderColor: '#E2E8F0',
           marginBottom: 24,
         },
-        arrivalStat: {
-          alignItems: 'center',
-          flex: 1,
-        },
-        arrivalStatValue: {
-          fontSize: 22,
-          fontWeight: '900',
-          color: '#0F172A',
-          marginTop: 8,
-        },
+        arrivalStat: { alignItems: 'center', flex: 1 },
+        arrivalStatValue: { fontSize: 22, fontWeight: '900', color: '#0F172A', marginTop: 8 },
         arrivalStatLabel: {
           fontSize: 12,
           fontWeight: '600',
@@ -488,21 +481,20 @@ export default function RouteNavigationScreen() {
     [],
   );
 
-  const a11yMapLabel = `Navigation map. ${session.primaryTitle}. ${session.estimatedTime} remaining.`;
+  const a11yMapLabel = `Navigation map. ${session.primaryInstruction ?? session.primaryTitle}. ${session.estimatedTime} remaining.`;
 
   const mapLayer = canUseNativeMap ? (
     <MapView
       ref={mapRef}
       style={styles.map}
       provider={PROVIDER_GOOGLE}
-      initialRegion={regionFromCenter(mapCenter.latitude, mapCenter.longitude)}
+      initialRegion={mapRegion}
       showsUserLocation={false}
       showsMyLocationButton={false}
       showsCompass={false}
       toolbarEnabled={false}
-      rotateEnabled={true}
-      pitchEnabled={true}
-      customMapStyle={[...ROUTE_NAVIGATION_MAP_STYLE] as unknown as MapView['props']['customMapStyle']}
+      rotateEnabled={false}
+      pitchEnabled={false}
       onMapReady={() => {
         mapReadyRef.current = true;
         if (!fitDoneRef.current) fitMapToRoute();
@@ -510,9 +502,9 @@ export default function RouteNavigationScreen() {
       onPanDrag={handlePanDrag}
       accessibilityLabel={a11yMapLabel}
     >
-      {routeCoords.length > 1 ? (
+      {displayPolyline.length > 1 ? (
         <Polyline
-          coordinates={routeCoords}
+          coordinates={displayPolyline}
           strokeColor={polylineStyle.color}
           strokeWidth={polylineStyle.width}
           lineDashPattern={polylineStyle.dash}
@@ -521,16 +513,20 @@ export default function RouteNavigationScreen() {
         />
       ) : null}
 
-      <Marker coordinate={realtime.userLocation} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
-        <NavigationSearchRadiusOverlay u={u} sx={sx} />
+      <Marker
+        coordinate={realtime.userLocation}
+        anchor={{ x: 0.5, y: 0.5 }}
+        tracksViewChanges={markerTracks}
+      >
+        <NavigationUserLocationMarker u={u} />
       </Marker>
 
-      <Marker coordinate={realtime.userLocation} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={false}>
-        <NavigationLiveLocationMarker u={u} sx={sx} />
-      </Marker>
-
-      <Marker coordinate={destination} anchor={{ x: 0.5, y: 1 }} tracksViewChanges={false}>
-        <SelectOnMapMarker u={u} />
+      <Marker
+        coordinate={destination}
+        anchor={{ x: 0.5, y: 1 }}
+        tracksViewChanges={markerTracks}
+      >
+        <NavigationDestinationStoreMarker u={u} />
       </Marker>
     </MapView>
   ) : (
@@ -541,9 +537,6 @@ export default function RouteNavigationScreen() {
       accessibilityLabel={a11yMapLabel}
     />
   );
-
-  // Where to drop the recenter pill relative to the bottom sheet.
-  const recenterBottom = insets.bottom + 16;
 
   return (
     <View style={styles.root}>
@@ -563,58 +556,29 @@ export default function RouteNavigationScreen() {
         screenWidth={screenWidth}
         topInset={insets.top}
         session={session}
-        primaryDistanceOverride={
-          realtime.currentStep
-            ? `${formatMeters(haversineMeters(realtime.userLocation, realtime.currentStep.endLatLng))} · ${session.estimatedTime}`
-            : session.primaryDistance
-        }
+        primaryDistanceOverride={session.primaryInstructionDistance}
         onBack={handleBack}
       />
 
-      <NavigationSecondaryInstructionCard
-        u={u}
-        sx={sx}
-        screenWidth={screenWidth}
-        topInset={insets.top}
-        session={session}
-      />
-
-      {realtime.isOffRoute || realtime.isRerouting ? (
-        <View
-          style={[styles.rerouteBanner, { bottom: recenterBottom + 80 }]}
-          pointerEvents="none"
-          accessibilityLabel="Off route — recalculating"
-        >
-          <Text style={styles.rerouteBannerText}>
-            {realtime.isRerouting ? 'Recalculating route…' : 'You are off the route'}
-          </Text>
-        </View>
-      ) : null}
-
-      {isFallbackRoute ? (
-        <NavigationFallbackBanner
+      {showSecondary ? (
+        <NavigationSecondaryInstructionCard
           u={u}
+          sx={sx}
           screenWidth={screenWidth}
-          bottomInset={insets.bottom}
+          topInset={insets.top}
+          session={session}
         />
       ) : null}
 
-      {userPannedState ? (
-        <Pressable
-          onPress={handleRecenter}
-          style={[styles.recenterPill, { bottom: recenterBottom + 56 }]}
-          accessibilityRole="button"
-          accessibilityLabel="Re-centre map"
-        >
-          <Text style={styles.recenterPillText}>Re-centre</Text>
-        </Pressable>
+      {isFallbackRoute ? (
+        <NavigationFallbackBanner u={u} screenWidth={screenWidth} bottomInset={insets.bottom} />
       ) : null}
 
       <NavigationRecenterButton
         u={u}
         sx={sx}
         bottomInset={insets.bottom}
-        liveTracking={!userPannedState}
+        liveTracking={!userPannedState && cameraFollow}
         onPress={handleRecenter}
       />
 
@@ -627,7 +591,7 @@ export default function RouteNavigationScreen() {
       />
 
       {arrived ? (
-        <View style={styles.arrivalBackdrop}>
+        <View style={[StyleSheet.absoluteFillObject, styles.arrivalBackdrop]}>
           <View style={styles.arrivalSheet}>
             <View style={styles.arrivalHeader}>
               <View style={styles.arrivalBadge}>

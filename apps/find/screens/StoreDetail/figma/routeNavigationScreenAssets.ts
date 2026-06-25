@@ -9,9 +9,6 @@ import {
   ROUTE_OVERVIEW_MODAL_COPY,
   ROUTE_OVERVIEW_MODAL_ICONS,
 } from './routeOverviewModalAssets';
-import {
-  VIEW_ON_MAP_LIGHT_STYLE,
-} from '../../Location/figma/viewOnMapScreenAssets';
 
 const ROUTE_NAVIGATION_FALLBACK_MAP = require('../../../assets/images/select-on-map/map-background.png');
 
@@ -36,7 +33,9 @@ export const ROUTE_NAVIGATION_ICONS = {
   searchRadius: SearchRadiusIcon,
 } as const;
 
-export const ROUTE_NAVIGATION_MAP_STYLE = VIEW_ON_MAP_LIGHT_STYLE;
+/** Default Google tiles — custom light style washed out on first paint. */
+export const ROUTE_NAVIGATION_MAP_STYLE = undefined;
+
 export { ROUTE_NAVIGATION_DEFAULT_REGION };
 
 /** Figma 521:4565 — turn-by-turn navigation map. */
@@ -69,7 +68,9 @@ export const ROUTE_NAVIGATION_LAYOUT = {
   secondaryTextColor: '#101010',
   thenTurnIconWidth: 13,
   thenTurnIconHeight: 16,
-  liveLocationSize: 90,
+  liveLocationSize: 52,
+  userMarkerSize: 52,
+  routeStartDotSize: 18,
   searchRadiusSize: 337,
   recenterWidth: 186.429,
   recenterHeight: 60,

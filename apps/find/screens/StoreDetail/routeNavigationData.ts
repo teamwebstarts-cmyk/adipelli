@@ -1,4 +1,4 @@
-import type { RouteTravelMode } from './figma/routeOverviewModalAssets';
+import { displayStepInstruction } from './navigationInstructionUtils';
 
 export type LatLng = { latitude: number; longitude: number };
 
@@ -118,10 +118,10 @@ export function resolveRouteNavigationSession(
     primaryTitle: params?.destinationName ?? 'Head to destination',
     primaryDistance: params?.remainingDistance ?? 'Calculating route…',
     secondaryPrefix: 'Then',
-    secondaryAction: secondStep?.instruction ?? 'Follow the highlighted route',
+    secondaryAction: secondStep ? displayStepInstruction(secondStep) : 'Follow the route',
     estimatedTime: params?.estimatedTime ?? '—',
     remainingDistance: params?.remainingDistance ?? '—',
-    primaryInstruction: firstStep?.instruction,
+    primaryInstruction: firstStep ? displayStepInstruction(firstStep) : undefined,
     primaryInstructionDistance: undefined,
     primaryHeading: undefined,
     currentStep: firstStep,

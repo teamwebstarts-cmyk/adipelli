@@ -1,0 +1,33 @@
+---
+description: Local dev must use GCP Mongo from packages/config/.env — never Atlas overrides
+alwaysApply: true
+---
+
+# GCP MongoDB only (no local Atlas)
+
+The canonical database for this monorepo is **GCP MongoDB** configured in `packages/config/.env`:
+
+- Host: GCP VM (see `MONGO_DEV_URI` / `MONGO_PROD_URI` in that file)
+- Database: **`adipally_db`**
+- GCS and other GCP settings in the same file are the real production/dev stack.
+
+## Rules for agents
+
+1. **Never** add or restore `MONGO_DEV_URI` (or any `MONGO_*`) pointing at MongoDB Atlas (`adipelli-cluster`, `mongodb+srv://`) in:
+   - `apps/service-backend/.env`
+   - `apps/find/.env.local`
+   - scripts with hardcoded Atlas fallbacks
+2. **Do not** suggest seed/mock databases to “fix” empty categories or missing users when the real issue is wrong Mongo URI.
+3. Local backend loads env in order: `packages/config/.env` then `apps/service-backend/.env` (override). Only put **non-Mongo** overrides in `apps/service-backend/.env` (e.g. `CLIENT_URL`).
+4. Developers reach GCP Mongo from local by **whitelisting their public IP** on GCP — do not substitute Atlas for convenience.
+5. After backend start, verify the log shows the **GCP** host from `packages/config/.env`, not Atlas.
+
+## Symptoms of wrong DB (Atlas vs GCP)
+
+- Existing user “not found” but signup with same email works → backend connected to empty/wrong DB
+- `GET /categories` returns `[]` while prod/home has categories → wrong database
+- User created with recent `createdAt` despite prior account → new row in wrong DB
+
+## Fix
+
+Remove Atlas `MONGO_*` overrides; restart backend; confirm startup URI matches GCP `adipally_db`.

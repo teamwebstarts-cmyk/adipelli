@@ -40,6 +40,7 @@ const MAX_FALLBACK_COUPONS = 12;
 const MAX_COUPON_DEALS = 16;
 const SMART_BASKET_LIMIT = 30;
 const SMART_BASKET_SHOWCASE_LIMIT = 10;
+const SMART_BASKET_SHOWCASE_MIN = 5;
 
 type CashbackContext = {
   cashbackRate: number;
@@ -1191,7 +1192,7 @@ const buildSmartBasketResult = async (
       lat,
       lng,
       radius,
-      limit: SMART_BASKET_SHOWCASE_LIMIT * 2,
+      limit: Math.max(SMART_BASKET_SHOWCASE_LIMIT * 2, SMART_BASKET_SHOWCASE_MIN * 3),
     });
     for (const promo of promoDeals) {
       const card = promo as IDealCard;
@@ -1323,6 +1324,19 @@ const buildSmartBasketResult = async (
     )
     .slice(0, Math.max(1, Math.min(maxComparisons ?? SMART_BASKET_LIMIT, 100)));
 
+  const isShowcaseDealItem = (item: (typeof comparisonItems)[number]) => {
+    const best = item.bestOffer as any;
+    const source = String(best?.source || "").toLowerCase();
+    if (source === "promo" || source === "deal" || source === "coupon") return true;
+    const dealPrice = Number(best?.dealPrice);
+    const originalPrice = Number(best?.originalPrice);
+    if (Number.isFinite(dealPrice) && dealPrice > 0 && Number.isFinite(originalPrice) && originalPrice > dealPrice) {
+      return true;
+    }
+    const maxPrice = item.offers.reduce((mx, o) => Math.max(mx, o.effectivePrice), item.bestOffer.effectivePrice);
+    return maxPrice > item.bestOffer.effectivePrice;
+  };
+
   const showcaseScore = (item: (typeof comparisonItems)[number]) => {
     let score = 0;
     if (item.offers.length > 1) score += 100;
@@ -1334,6 +1348,7 @@ const buildSmartBasketResult = async (
   };
 
   const showcaseItemKeys = [...comparisonItems]
+    .filter(isShowcaseDealItem)
     .sort((a, b) => showcaseScore(b) - showcaseScore(a) || a.bestOffer.effectivePrice - b.bestOffer.effectivePrice)
     .slice(0, SMART_BASKET_SHOWCASE_LIMIT)
     .map((item) => item.comparisonKey);

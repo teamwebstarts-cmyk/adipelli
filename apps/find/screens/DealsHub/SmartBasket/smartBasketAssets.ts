@@ -482,6 +482,7 @@ export type ComparisonItem = {
     effectivePrice: number;
     originalPrice?: number | null;
     dealPrice?: number | null;
+    source?: string;
   };
   offers: Array<{
     storeId: string;
@@ -489,6 +490,7 @@ export type ComparisonItem = {
     effectivePrice: number;
     originalPrice?: number | null;
     dealPrice?: number | null;
+    source?: string;
   }>;
 };
 
@@ -659,7 +661,7 @@ export function comparisonItemToProduct(
     id: item.comparisonKey,
     productId: String(item.productId || item.comparisonKey),
     title: item.productName || 'Untitled product',
-    description: item.brand ? `Brand: ${item.brand}` : item.category || 'Best price comparison',
+    description: normalizeSmartBasketCategory(item.category),
     storeName: bestStoreName,
     image: (() => {
       const resolved = resolveImageUrlHelper(item.productImage);
@@ -703,10 +705,42 @@ export function collectSmartBasketCategoryOptions(
   return [SMART_BASKET_CATEGORY_ALL, ...Array.from(cats).sort((a, b) => a.localeCompare(b))];
 }
 
-/** Screen 1 showcase — up to 10 priced products (no compare UI). */
+/** Screen 1 showcase — up to 10 deal/promo products (no compare UI). */
 export const SMART_BASKET_SHOWCASE_MAX = 10;
+export const SMART_BASKET_SHOWCASE_MIN = 5;
 /** @deprecated use SMART_BASKET_SHOWCASE_MAX */
 export const SMART_BASKET_HANDPICKED_TARGET = SMART_BASKET_SHOWCASE_MAX;
+
+/** True when the row is a promo, deal, coupon, or has measurable savings. */
+export function isSmartBasketDealItem(item: ComparisonItem): boolean {
+  const best = item.bestOffer;
+  if (!best || !Number.isFinite(best.effectivePrice) || best.effectivePrice <= 0) return false;
+
+  const bestSource = String(best.source || '').toLowerCase();
+  if (bestSource === 'promo' || bestSource === 'deal' || bestSource === 'coupon') return true;
+
+  const dealPrice = Number(best.dealPrice);
+  const originalPrice = Number(best.originalPrice);
+  if (Number.isFinite(dealPrice) && dealPrice > 0 && Number.isFinite(originalPrice) && originalPrice > dealPrice) {
+    return true;
+  }
+
+  const maxOfferPrice = (item.offers || []).reduce(
+    (mx, offer) => Math.max(mx, offer.effectivePrice),
+    best.effectivePrice,
+  );
+  if (maxOfferPrice > best.effectivePrice) return true;
+
+  for (const offer of item.offers || []) {
+    const source = String(offer.source || '').toLowerCase();
+    if (source === 'promo' || source === 'deal' || source === 'coupon') return true;
+    const oDeal = Number(offer.dealPrice);
+    const oOrig = Number(offer.originalPrice);
+    if (Number.isFinite(oDeal) && oDeal > 0 && Number.isFinite(oOrig) && oOrig > oDeal) return true;
+  }
+
+  return false;
+}
 
 export function mergeComparisonItems(
   existing: ComparisonItem[],
@@ -724,6 +758,9 @@ function rankHandPickedProduct(product: SmartBasketProduct, item: ComparisonItem
   );
   const distinctPrices = new Set(offers.map((o) => o.effectivePrice)).size;
   let score = 0;
+  const bestSource = String(item.bestOffer?.source || '').toLowerCase();
+  if (bestSource === 'promo') score += 120;
+  else if (bestSource === 'deal' || bestSource === 'coupon') score += 80;
   if (product.discountBadge) score += 100;
   if (offers.length > 1 && distinctPrices > 1) score += 80;
   else if (offers.length > 1) score += 40;
@@ -741,12 +778,16 @@ export function buildSmartBasketShowcaseProducts(
   defaultKeys: readonly string[] = [],
   options?: {
     max?: number;
+    min?: number;
+    dealsOnly?: boolean;
     pinnedKeys?: readonly string[];
     fallbackImage?: ImageSourcePropType;
   },
 ): SmartBasketProduct[] {
   return pickSmartBasketHandPickedProducts(items, defaultKeys, {
     target: options?.max ?? SMART_BASKET_SHOWCASE_MAX,
+    min: options?.min ?? SMART_BASKET_SHOWCASE_MIN,
+    dealsOnly: options?.dealsOnly ?? true,
     pinnedKeys: options?.pinnedKeys,
     fallbackImage: options?.fallbackImage,
   });
@@ -760,17 +801,20 @@ export function pickSmartBasketHandPickedProducts(
   defaultKeys: readonly string[] = [],
   options?: {
     target?: number;
+    min?: number;
+    dealsOnly?: boolean;
     pinnedKeys?: readonly string[];
     fallbackImage?: ImageSourcePropType;
   },
 ): SmartBasketProduct[] {
   const target = options?.target ?? SMART_BASKET_SHOWCASE_MAX;
-  const pinnedKeys = options?.pinnedKeys ?? [];
+  const dealsOnly = options?.dealsOnly ?? true;
   const fallbackImage = options?.fallbackImage ?? SMART_BASKET_IMAGES.productCake;
   const byKey = new Map<string, SmartBasketProduct>();
   const itemByKey = new Map<string, ComparisonItem>();
 
   for (const item of items) {
+    if (dealsOnly && !isSmartBasketDealItem(item)) continue;
     const mapped = comparisonItemToProduct(item, fallbackImage);
     if (!mapped) continue;
     byKey.set(mapped.id, mapped);
@@ -787,7 +831,6 @@ export function pickSmartBasketHandPickedProducts(
     picked.push(product);
   };
 
-  for (const key of pinnedKeys) take(key);
   for (const key of defaultKeys) take(key);
 
   const ranked = [...byKey.entries()]
@@ -803,9 +846,12 @@ export function pickSmartBasketHandPickedProducts(
     take(row.key);
   }
 
-  for (const [key] of byKey) {
-    if (picked.length >= target) break;
-    take(key);
+  // ponytail: no plain-price fallback when dealsOnly — upgrade path is widen radius / promo feed
+  if (!dealsOnly) {
+    for (const [key] of byKey) {
+      if (picked.length >= target) break;
+      take(key);
+    }
   }
 
   return picked;
@@ -817,10 +863,17 @@ if (__DEV__) {
     comparisonKey: 'dev:deal',
     productId: 'p1',
     productName: 'Sample Promo',
-    bestOffer: { storeId: 'a', storeName: 'Store A', effectivePrice: 5 },
+    bestOffer: {
+      storeId: 'a',
+      storeName: 'Store A',
+      effectivePrice: 5,
+      originalPrice: 10,
+      dealPrice: 5,
+      source: 'deal',
+    },
     offers: [
-      { storeId: 'a', storeName: 'Store A', effectivePrice: 5 },
-      { storeId: 'b', storeName: 'Store B', effectivePrice: 8 },
+      { storeId: 'a', storeName: 'Store A', effectivePrice: 5, originalPrice: 10, dealPrice: 5, source: 'deal' },
+      { storeId: 'b', storeName: 'Store B', effectivePrice: 8, originalPrice: 10 },
     ],
   };
   const plain: ComparisonItem = {
@@ -830,11 +883,8 @@ if (__DEV__) {
     bestOffer: { storeId: 'c', storeName: 'Store C', effectivePrice: 4 },
     offers: [{ storeId: 'c', storeName: 'Store C', effectivePrice: 4 }],
   };
-  const ranked = pickSmartBasketHandPickedProducts([plain, sample], []);
-  console.assert(
-    ranked[0]?.discountBadge != null,
-    '[pickSmartBasketHandPickedProducts] deal row should rank first',
-  );
+  const ranked = pickSmartBasketHandPickedProducts([plain, sample], [], { dealsOnly: true });
+  console.assert(ranked.length === 1 && ranked[0]?.id === 'dev:deal', '[pickSmartBasketHandPickedProducts] dealsOnly should drop plain rows');
   const seeded = resolveCartComparisonItems(
     ['seed:1'],
     [],

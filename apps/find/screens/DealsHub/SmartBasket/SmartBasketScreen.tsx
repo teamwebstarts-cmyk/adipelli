@@ -10,9 +10,8 @@
  *  - Renders 2-4 randomly-picked items that have a usable price (per the
  *    user requirement: only show products that have an available price,
  *    and prefer the lowest-priced one).
- *  - The heart icon and the add-to-cart icon are wired to the live
- *    `favoriteService` and `cartService` via the hook (optimistic update
- *    with rollback on failure).
+ *  - The heart icon posts `favoriteService.toggleProduct` on tap (optimistic UI);
+ *    no full favorites list is fetched when the screen opens.
  *  - The search field shows live typeahead suggestions from
  *    `searchService.suggest` and runs the backend compare-search when a
  *    suggestion is tapped.
@@ -58,6 +57,8 @@ import {
   buildSmartBasketShowcaseProducts,
   collectSmartBasketCategoryOptions,
   SMART_BASKET_CATEGORY_ALL,
+  SMART_BASKET_SHOWCASE_MAX,
+  SMART_BASKET_SHOWCASE_MIN,
   type CartLine,
   type ComparisonItem,
   type SmartBasketCategory,
@@ -111,7 +112,6 @@ export default function SmartBasketScreen({
     toggleFavorite,
     toggleCartLine,
     refresh,
-    showcasePinnedKeys,
   } = useSmartBasket({
     visible: true,
     lat,
@@ -129,10 +129,11 @@ export default function SmartBasketScreen({
   const products: SmartBasketProduct[] = useMemo(
     () =>
       buildSmartBasketShowcaseProducts(comparisonItems, defaultKeys, {
-        max: 10,
-        pinnedKeys: showcasePinnedKeys,
+        max: SMART_BASKET_SHOWCASE_MAX,
+        min: SMART_BASKET_SHOWCASE_MIN,
+        dealsOnly: true,
       }),
-    [comparisonItems, defaultKeys, showcasePinnedKeys],
+    [comparisonItems, defaultKeys],
   );
 
   /* Mark favorite / inCart based on the live cache from the hook. */
@@ -157,7 +158,7 @@ export default function SmartBasketScreen({
     const q = searchQuery.trim().toLowerCase();
     if (!q) return list;
     return list.filter((item) =>
-      [item.title, item.storeName, item.description].some((field) =>
+      [item.title, item.category].some((field) =>
         field.toLowerCase().includes(q),
       ),
     );
@@ -356,16 +357,7 @@ export default function SmartBasketScreen({
   }, []);
 
   const openScanner = useCallback(() => {
-    const parent = navigation.getParent?.();
-    try {
-      parent?.navigate?.('ScanTab');
-    } catch {
-      try {
-        navigation.navigate('scan');
-      } catch {
-        /* no-op */
-      }
-    }
+    navigation.navigate('upc-scanner');
   }, [navigation]);
 
   const onHeartPress = useCallback(
@@ -502,7 +494,7 @@ export default function SmartBasketScreen({
                           });
                         }}
                         accessibilityRole="button"
-                        accessibilityLabel={`Add ${s.productName} to showcase`}
+                        accessibilityLabel={`Add ${s.productName} to basket`}
                       >
                         <Text style={styles.suggestionText} numberOfLines={1}>
                           {s.productName}

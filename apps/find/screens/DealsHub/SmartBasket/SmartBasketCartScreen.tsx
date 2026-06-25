@@ -317,16 +317,7 @@ export default function SmartBasketCartScreen({
   );
 
   const openScanner = useCallback(() => {
-    const parent = navigation.getParent?.();
-    try {
-      parent?.navigate?.('ScanTab');
-    } catch {
-      try {
-        navigation.navigate('scan');
-      } catch {
-        /* no-op */
-      }
-    }
+    navigation.navigate('upc-scanner');
   }, [navigation]);
 
   /* ---------- Render the skeleton (first load only) ----------

@@ -275,7 +275,8 @@ export function SmartBasketSearchField({
           </Pressable>
         ) : (
           <Pressable
-            onPress={onScannerPress}
+            onPress={() => onScannerPress?.()}
+            disabled={!onScannerPress}
             accessibilityRole="button"
             accessibilityLabel="Scan barcode"
             hitSlop={8}
@@ -987,21 +988,23 @@ export function SmartBasketExclusiveProductCard({
               {trimSmartBasketCardTitle(item.title)}
             </Text>
 
-            <Text
-              style={{
-                width: u(textWidth),
-                marginTop: u(L.exclusiveTextGap),
-                fontFamily: FIGMA_FONT.regular,
-                fontSize: u(L.descTextSize),
-                lineHeight: u(L.descDisplayLineHeight),
-                color: L.descTextColor,
-                ...androidFont,
-              }}
-              numberOfLines={1}
-              ellipsizeMode="clip"
-            >
-              {item.description}
-            </Text>
+            {item.category && item.category !== 'All' ? (
+              <Text
+                style={{
+                  width: u(textWidth),
+                  marginTop: u(L.exclusiveTextGap),
+                  fontFamily: FIGMA_FONT.regular,
+                  fontSize: u(L.descTextSize),
+                  lineHeight: u(L.descDisplayLineHeight),
+                  color: L.descTextColor,
+                  ...androidFont,
+                }}
+                numberOfLines={1}
+                ellipsizeMode="clip"
+              >
+                {item.category}
+              </Text>
+            ) : null}
 
             <View
               style={{

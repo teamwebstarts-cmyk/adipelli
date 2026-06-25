@@ -3,6 +3,7 @@ import { Platform, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RootStackParamList } from '@adipeli/shared-types/src/navigation';
 import { AuthType, UserRole } from '@adipeli/shared-types/src/user';
 
@@ -11,8 +12,7 @@ import Toast, { ToastType } from '../../../components/Toast';
 import { useFigmaScale } from '../../../hooks/useFigmaScale';
 import { FIGMA_LAYOUT } from '../../../theme/figmaTheme';
 import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
-import { authService, session, pushNotificationService } from '../../../services';
-import { requestPostAuthPermissions } from '../../../utils/postAuthPermissions';
+import { authService, session } from '../../../services';
 import { authenticateWithGoogle } from '../../../utils/googleAuth';
 
 import AuthLayout from '../AuthLayout';
@@ -27,8 +27,14 @@ import {
   PrimaryCta,
 } from '../authFigmaUi';
 import { SIGN_IN_ASSETS, SIGN_IN_LAYOUT } from '../signInAssets';
+import { SessionConflictSheet } from '../SessionConflictSheet';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'sign-in'>;
+
+const isSessionConflict = (err: unknown) => {
+  const e = err as { response?: { status?: number; data?: { code?: string } } };
+  return e?.response?.status === 409 && e?.response?.data?.code === 'SESSION_CONFLICT';
+};
 
 const L = SIGN_IN_LAYOUT;
 
@@ -48,7 +54,8 @@ function FieldIcon({
 
 const SignIn = () => {
   const navigation = useNavigation<NavProp>();
-  const { sx, u } = useFigmaScale();
+  const insets = useSafeAreaInsets();
+  const { sx, u, screenWidth } = useFigmaScale();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -70,6 +77,13 @@ const SignIn = () => {
     type: 'success' | 'error' | 'warning' | 'info' | 'confirm';
     onConfirm?: () => void;
   }>({ visible: false, title: '', message: '', type: 'info' });
+
+  const [sessionConflict, setSessionConflict] = useState<{
+    visible: boolean;
+    authToken: string | null;
+    user: { _id?: string; name?: string; email?: string; onboardingCompleted?: boolean } | null;
+    loading: boolean;
+  }>({ visible: false, authToken: null, user: null, loading: false });
 
   const hideToast = () => setToast((prev) => ({ ...prev, visible: false }));
 
@@ -115,16 +129,11 @@ const SignIn = () => {
     async (
       authToken: string,
       user: { _id?: string; name?: string; email?: string; onboardingCompleted?: boolean },
-      force = false,
     ) => {
-      await session.start(authToken, force);
-
-      void requestPostAuthPermissions().catch(() => { });
+      // ponytail: valid credentials on this device replace any stale server session
+      await session.start(authToken, true);
 
       if (user?._id) {
-        pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
-          console.warn('[SignIn] Push token registration failed:', err),
-        );
         const hasLoggedInKey = `user_${user._id}_has_logged_in`;
         if (!(await AsyncStorage.getItem(hasLoggedInKey))) {
           await AsyncStorage.setItem(hasLoggedInKey, 'true');
@@ -135,6 +144,25 @@ const SignIn = () => {
     },
     [navigateAfterLogin],
   );
+
+  const dismissSessionConflict = () => {
+    setSessionConflict({ visible: false, authToken: null, user: null, loading: false });
+    setIsEmailLoading(false);
+    setIsGoogleLoading(false);
+  };
+
+  const retrySessionConflict = async () => {
+    const { authToken, user } = sessionConflict;
+    if (!authToken || !user) return;
+    try {
+      setSessionConflict((prev) => ({ ...prev, loading: true }));
+      await completeLogin(authToken, user);
+      dismissSessionConflict();
+    } catch (forceErr: any) {
+      showFeedback(forceErr?.message || 'Unable to sign in. Please try again.');
+      setSessionConflict((prev) => ({ ...prev, loading: false }));
+    }
+  };
 
   const handleSubmit = async () => {
     let authToken: string | null = null;
@@ -170,29 +198,8 @@ const SignIn = () => {
     } catch (err: any) {
       const status = err?.response?.status;
 
-      if (status === 409 && err.response.data.code === 'SESSION_CONFLICT') {
-        showAlert(
-          'Session Conflict',
-          'An active session already exists for this account. Do you want to force login and invalidate other sessions?',
-          'confirm',
-          async () => {
-            try {
-              setIsEmailLoading(true);
-              if (!authToken) {
-                throw new Error('Auth token not available to force login');
-              }
-              await completeLogin(authToken, user, true);
-            } catch (forceErr: any) {
-              showFeedback(forceErr?.message || 'Unable to force login');
-            } finally {
-              setIsEmailLoading(false);
-            }
-          },
-        );
-        return;
-      }
-
-      if (err.name === 'SESSION_CONFLICT_USER_CHOICE') {
+      if (isSessionConflict(err) && authToken && user) {
+        setSessionConflict({ visible: true, authToken, user, loading: false });
         return;
       }
 
@@ -246,25 +253,8 @@ const SignIn = () => {
     } catch (err: any) {
       const status = err?.response?.status;
 
-      if (status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {
-        showAlert(
-          'Session Conflict',
-          'An active session already exists for this account. Do you want to force login and invalidate other sessions?',
-          'confirm',
-          async () => {
-            try {
-              setIsGoogleLoading(true);
-              if (!authToken) {
-                throw new Error('Auth token not available to force login');
-              }
-              await completeLogin(authToken, user, true);
-            } catch (forceErr: any) {
-              showFeedback(forceErr?.message || 'Unable to force login');
-            } finally {
-              setIsGoogleLoading(false);
-            }
-          },
-        );
+      if (isSessionConflict(err) && authToken && user) {
+        setSessionConflict({ visible: true, authToken, user, loading: false });
         return;
       }
 
@@ -460,8 +450,17 @@ const SignIn = () => {
         type={alertConfig.type}
         onClose={hideAlert}
         onConfirm={alertConfig.onConfirm}
-        confirmText="Yes, Force Login"
-        cancelText="Cancel"
+      />
+
+      <SessionConflictSheet
+        u={u}
+        sx={sx}
+        screenWidth={screenWidth}
+        bottomInset={insets.bottom}
+        visible={sessionConflict.visible}
+        onCancel={dismissSessionConflict}
+        onConfirm={retrySessionConflict}
+        confirming={sessionConflict.loading}
       />
     </View>
   );

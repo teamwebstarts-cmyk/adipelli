@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Text, TextInput, View, Alert } from 'react-native';
+import { Platform, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -10,8 +10,7 @@ import Toast, { ToastType } from '../../../components/Toast';
 import { useFigmaScale } from '../../../hooks/useFigmaScale';
 import { AUTH_CONTENT_LAYOUT, FIGMA_LAYOUT } from '../../../theme/figmaTheme';
 import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
-import { userService, authService, session, pushNotificationService } from '../../../services';
-import { requestPostAuthPermissions } from '../../../utils/postAuthPermissions';
+import { userService, authService, session } from '../../../services';
 import { authenticateWithGoogle } from '../../../utils/googleAuth';
 
 import AuthLayout from '../AuthLayout';
@@ -125,16 +124,10 @@ const SignUp = () => {
     async (
       authToken: string,
       user: { _id?: string; onboardingCompleted?: boolean },
-      force = false,
     ) => {
-      await session.start(authToken, force);
-
-      void requestPostAuthPermissions().catch(() => { });
+      await session.start(authToken, true);
 
       if (user?._id) {
-        pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
-          console.warn('[SignUp] Push token registration failed:', err),
-        );
         const hasLoggedInKey = `user_${user._id}_has_logged_in`;
         await AsyncStorage.setItem(hasLoggedInKey, 'true');
       }
@@ -154,36 +147,6 @@ const SignUp = () => {
       }, 1000);
     },
     [navigation],
-  );
-
-  const handleSessionConflict = useCallback(
-    (
-      authToken: string,
-      user: { _id?: string; onboardingCompleted?: boolean },
-      onDone: () => void,
-    ) => {
-      Alert.alert(
-        'Session Conflict',
-        'An active session already exists for this account. Continue here and sign out other devices?',
-        [
-          { text: 'Cancel', style: 'cancel', onPress: onDone },
-          {
-            text: 'Continue Here',
-            onPress: async () => {
-              try {
-                await finishAuthSession(authToken, user, true);
-                navigateAfterSignUp(user);
-              } catch (forceErr: any) {
-                showFeedback('error', getErrorMessage(forceErr));
-              } finally {
-                onDone();
-              }
-            },
-          },
-        ],
-      );
-    },
-    [finishAuthSession, navigateAfterSignUp],
   );
 
   const handleBack = useCallback(() => {
@@ -295,15 +258,6 @@ const SignUp = () => {
             await finishAuthSession(authResponse.authToken, authResponse.user);
             navigateAfterSignUp(authResponse.user);
           } catch (loginError: any) {
-            const status = loginError?.response?.status;
-            if (status === 409 && loginError.response?.data?.code === 'SESSION_CONFLICT') {
-              handleSessionConflict(
-                authResponse.authToken,
-                authResponse.user,
-                () => setIsVerifyLoading(false),
-              );
-              return;
-            }
             const loginErrorMsg = getErrorMessage(loginError);
             showFeedback('error', `Account created but login failed: ${loginErrorMsg}. Please sign in manually.`);
             navTimerRef.current = setTimeout(() => {
@@ -372,12 +326,6 @@ const SignUp = () => {
       await finishAuthSession(authToken, user);
       navigateAfterSignUp(user);
     } catch (err: any) {
-      const status = err?.response?.status;
-      if (status === 409 && err.response?.data?.code === 'SESSION_CONFLICT' && authToken && user) {
-        handleSessionConflict(authToken, user, () => setIsGoogleLoading(false));
-        return;
-      }
-
       const errorCode = err?.response?.data?.code;
       const message = err?.response?.data?.message || err?.message || 'Google sign up failed';
       if (String(message).toLowerCase().includes('cancelled')) return;

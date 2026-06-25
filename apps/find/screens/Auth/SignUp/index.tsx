@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Text, TextInput, View } from 'react-native';
+import { Platform, Text, TextInput, View, Alert } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,7 +11,7 @@ import { useFigmaScale } from '../../../hooks/useFigmaScale';
 import { AUTH_CONTENT_LAYOUT, FIGMA_LAYOUT } from '../../../theme/figmaTheme';
 import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
 import { userService, authService, session, pushNotificationService } from '../../../services';
-import { ensureLocationEnabledAndPermissions } from '../../../utils/ensureLocationPermission';
+import { requestPostAuthPermissions } from '../../../utils/postAuthPermissions';
 import { authenticateWithGoogle } from '../../../utils/googleAuth';
 
 import AuthLayout from '../AuthLayout';
@@ -121,6 +121,71 @@ const SignUp = () => {
 
   const hideToast = () => setToast((prev) => ({ ...prev, visible: false }));
 
+  const finishAuthSession = useCallback(
+    async (
+      authToken: string,
+      user: { _id?: string; onboardingCompleted?: boolean },
+      force = false,
+    ) => {
+      await session.start(authToken, force);
+
+      void requestPostAuthPermissions().catch(() => { });
+
+      if (user?._id) {
+        pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
+          console.warn('[SignUp] Push token registration failed:', err),
+        );
+        const hasLoggedInKey = `user_${user._id}_has_logged_in`;
+        await AsyncStorage.setItem(hasLoggedInKey, 'true');
+      }
+    },
+    [],
+  );
+
+  const navigateAfterSignUp = useCallback(
+    (user: { onboardingCompleted?: boolean }) => {
+      navTimerRef.current = setTimeout(() => {
+        if (!mountedRef.current) return;
+        if (user.onboardingCompleted) {
+          navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
+        } else {
+          navigation.reset({ index: 0, routes: [{ name: 'AgeVerification' }] });
+        }
+      }, 1000);
+    },
+    [navigation],
+  );
+
+  const handleSessionConflict = useCallback(
+    (
+      authToken: string,
+      user: { _id?: string; onboardingCompleted?: boolean },
+      onDone: () => void,
+    ) => {
+      Alert.alert(
+        'Session Conflict',
+        'An active session already exists for this account. Continue here and sign out other devices?',
+        [
+          { text: 'Cancel', style: 'cancel', onPress: onDone },
+          {
+            text: 'Continue Here',
+            onPress: async () => {
+              try {
+                await finishAuthSession(authToken, user, true);
+                navigateAfterSignUp(user);
+              } catch (forceErr: any) {
+                showFeedback('error', getErrorMessage(forceErr));
+              } finally {
+                onDone();
+              }
+            },
+          },
+        ],
+      );
+    },
+    [finishAuthSession, navigateAfterSignUp],
+  );
+
   const handleBack = useCallback(() => {
     if (step === 'otp') {
       setStep('form');
@@ -225,26 +290,27 @@ const SignUp = () => {
           password,
         });
 
-        if (authResponse.authToken) {
-          await session.start(authResponse.authToken);
-
-          void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
-          if (authResponse.user?._id) {
-            pushNotificationService.registerPushTokenWithRetry(authResponse.user._id).catch((err) =>
-              console.warn('[SignUp] Push token registration failed:', err),
-            );
+        if (authResponse.authToken && authResponse.user) {
+          try {
+            await finishAuthSession(authResponse.authToken, authResponse.user);
+            navigateAfterSignUp(authResponse.user);
+          } catch (loginError: any) {
+            const status = loginError?.response?.status;
+            if (status === 409 && loginError.response?.data?.code === 'SESSION_CONFLICT') {
+              handleSessionConflict(
+                authResponse.authToken,
+                authResponse.user,
+                () => setIsVerifyLoading(false),
+              );
+              return;
+            }
+            const loginErrorMsg = getErrorMessage(loginError);
+            showFeedback('error', `Account created but login failed: ${loginErrorMsg}. Please sign in manually.`);
+            navTimerRef.current = setTimeout(() => {
+              if (!mountedRef.current) return;
+              navigation.navigate('sign-in');
+            }, 2000);
           }
-
-          const hasLoggedInKey = `user_${authResponse.user._id}_has_logged_in`;
-          await AsyncStorage.setItem(hasLoggedInKey, 'true');
-
-          navTimerRef.current = setTimeout(() => {
-            if (!mountedRef.current) return;
-            navigation.reset({
-              index: 0,
-              routes: [{ name: 'AgeVerification' }],
-            });
-          }, 1000);
           return;
         }
       } catch (loginError) {
@@ -277,6 +343,9 @@ const SignUp = () => {
   };
 
   const handleGoogleSignUp = async () => {
+    let authToken: string | null = null;
+    let user: any = null;
+
     try {
       setIsGoogleLoading(true);
       const googleUser = await authenticateWithGoogle();
@@ -289,8 +358,8 @@ const SignUp = () => {
         clientApp: 'find',
       });
 
-      const authToken = authResponse.authToken;
-      const user = authResponse.user;
+      authToken = authResponse.authToken;
+      user = authResponse.user;
       if (!authToken || !user) {
         throw new Error('Authentication failed');
       }
@@ -300,37 +369,15 @@ const SignUp = () => {
         return;
       }
 
-      if (__DEV__) {
-        await session.start(authToken, true);
-      } else {
-        await session.start(authToken);
-      }
-
-      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
-      if (user?._id) {
-        pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
-          console.warn('[SignUp] Push token registration failed:', err),
-        );
-      }
-
-      const hasLoggedInKey = `user_${user._id}_has_logged_in`;
-      await AsyncStorage.setItem(hasLoggedInKey, 'true');
-
-      if (user.onboardingCompleted) {
-        // Returning user: skip the custom permissions intro. Go
-        // straight to AppTabs. Permissions are requested on demand by
-        // the individual screens that need them — never pre-emptively.
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'AppTabs' }],
-        });
-      } else {
-        navigation.reset({
-          index: 0,
-          routes: [{ name: 'AgeVerification' }],
-        });
-      }
+      await finishAuthSession(authToken, user);
+      navigateAfterSignUp(user);
     } catch (err: any) {
+      const status = err?.response?.status;
+      if (status === 409 && err.response?.data?.code === 'SESSION_CONFLICT' && authToken && user) {
+        handleSessionConflict(authToken, user, () => setIsGoogleLoading(false));
+        return;
+      }
+
       const errorCode = err?.response?.data?.code;
       const message = err?.response?.data?.message || err?.message || 'Google sign up failed';
       if (String(message).toLowerCase().includes('cancelled')) return;
@@ -620,7 +667,7 @@ const SignUp = () => {
             },
           ]}
         >
-          Referral Code (Optional) 
+          Referral Code (Optional)
         </Text>
         <AuthFieldRow sx={sx} iconElement={<FieldIcon Icon={SIGN_UP_ASSETS.iconName} u={u} width={22} height={25} />}>
           <TextInput

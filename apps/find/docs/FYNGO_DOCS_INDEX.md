@@ -1,7 +1,7 @@
 # FYNGO UI Migration — Master Documentation Index
 
 **Project:** Find App (React Native / Expo) → FYNGO UI redesign
-**Last updated:** 2026-06-12
+**Last updated:** 2026-06-23
 **Scope:** Complete pixel-perfect, production-grade migration of every screen, every flow, every service from the legacy green `Find` design to the new orange `FYNGO` design without regressing backend logic, navigation contracts, or session handling.
 
 ---
@@ -26,6 +26,9 @@ Related existing docs (kept for reference):
 | `FYNGO_PROFILE_REWARDS_AUDIT.md` | Detailed Profile + Rewards FYNGO parity audit |
 | `BACKEND_GAPS_FYNGO_UI.md` | Per-section API gap tracker |
 | `FYNGO_PHASE_PROFILE_REWARDS_PLAN.md` | Phased plan for Profile, Rewards, Station, Product Availability |
+| `FIND_COINS_FLOW.md` | Coins/rewards earn → display → cash out; three balance types; known bugs and pending fixes |
+| `FIND_AUTHENTICATION_FLOW.md` | Login → session → app access; timing, 409 conflict, force-login bug, Hindi quick reference |
+| `FIND_LOCATION_FLOW.md` | Permission timing, Select/Map → Home sync, duplicate popups, hydration race, Bhopal fallback |
 
 ---
 

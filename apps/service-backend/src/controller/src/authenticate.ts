@@ -7,8 +7,7 @@ import Crypt from '../../utils/src/crypt';
 import { config } from '../../utils/src/config';
 import { IOrganization } from '@adipeli/shared-types/src/organization';
 import { IUser } from '@adipeli/shared-types/user';
-import { authTokenizer, accessTokenizer } from '../../auth/src/tokenizers';
-import { addSession } from '../../auth/src/sessionManager';
+import { authTokenizer } from '../../auth/src/tokenizers';
 import { generateUserCode } from './helper/userCode';
 import { UserRole } from '@adipeli/shared-types/src/user';
 import { normalizePhone } from './helper/otpManager';
@@ -133,14 +132,10 @@ router.post('/', async (req: Request, res: Response, next) => {
           }
 
           try {
-            console.log('user', user);
-
-            const session = await addSession(req, user._id.toString(), { role: user.role }, user);
-
-            const authToken = accessTokenizer.generate({
-              sessionId: session.sessionId,
-              userId: user._id,
-              authType: user.authType
+            // ponytail: short-lived authToken only — real session is created in POST /session
+            const authToken = authTokenizer.generate({
+              userId: user._id.toString(),
+              authType: user.authType || 'local',
             });
 
             return res.json({ authToken, user });
@@ -263,17 +258,15 @@ router.post('/', async (req: Request, res: Response, next) => {
           throw new Exception('Access denied for Cart-Sync app: customer accounts must use Find app.', Exception.Type.AuthFailed);
         }
 
-        // Create a new session
-        const session = await addSession(req, user._id.toString(), { role: user.role }, user);
-
-        // Generate access token
-        const newAuthToken = accessTokenizer.generate({
-          sessionId: session.sessionId,
-          userId: user._id,
-          authType: user.authType
+        const newAuthToken = authTokenizer.generate({
+          userId: user._id.toString(),
+          authType: user.authType || 'google',
         });
 
-        res.json({ authToken: newAuthToken, user: user && typeof user.toObject === 'function' ? user.toObject() : user });
+        res.json({
+          authToken: newAuthToken,
+          user: user && typeof user.toObject === 'function' ? user.toObject() : user,
+        });
         break;
       }
 

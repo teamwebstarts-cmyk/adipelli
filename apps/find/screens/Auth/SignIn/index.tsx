@@ -12,7 +12,7 @@ import { useFigmaScale } from '../../../hooks/useFigmaScale';
 import { FIGMA_LAYOUT } from '../../../theme/figmaTheme';
 import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
 import { authService, session, pushNotificationService } from '../../../services';
-import { ensureLocationEnabledAndPermissions } from '../../../utils/ensureLocationPermission';
+import { requestPostAuthPermissions } from '../../../utils/postAuthPermissions';
 import { authenticateWithGoogle } from '../../../utils/googleAuth';
 
 import AuthLayout from '../AuthLayout';
@@ -112,14 +112,15 @@ const SignIn = () => {
   );
 
   const completeLogin = useCallback(
-    async (authToken: string, user: { _id?: string; name?: string; email?: string; onboardingCompleted?: boolean }) => {
-      if (__DEV__) {
-        await session.start(authToken, true);
-      } else {
-        await session.start(authToken);
-      }
+    async (
+      authToken: string,
+      user: { _id?: string; name?: string; email?: string; onboardingCompleted?: boolean },
+      force = false,
+    ) => {
+      await session.start(authToken, force);
 
-      void ensureLocationEnabledAndPermissions({ showAlerts: true }).catch(() => { });
+      void requestPostAuthPermissions().catch(() => { });
+
       if (user?._id) {
         pushNotificationService.registerPushTokenWithRetry(user._id).catch((err) =>
           console.warn('[SignIn] Push token registration failed:', err),
@@ -180,7 +181,7 @@ const SignIn = () => {
               if (!authToken) {
                 throw new Error('Auth token not available to force login');
               }
-              await completeLogin(authToken, user);
+              await completeLogin(authToken, user, true);
             } catch (forceErr: any) {
               showFeedback(forceErr?.message || 'Unable to force login');
             } finally {
@@ -214,6 +215,9 @@ const SignIn = () => {
   };
 
   const handleGoogleSignIn = async () => {
+    let authToken: string | null = null;
+    let user: any = null;
+
     try {
       setIsGoogleLoading(true);
       const googleUser = await authenticateWithGoogle();
@@ -227,8 +231,8 @@ const SignIn = () => {
         clientApp: 'find',
       });
 
-      const authToken = authResponse.authToken;
-      const user = authResponse.user;
+      authToken = authResponse.authToken;
+      user = authResponse.user;
       if (!authToken || !user) {
         throw new Error('Authentication failed');
       }
@@ -240,6 +244,30 @@ const SignIn = () => {
 
       await completeLogin(authToken, user);
     } catch (err: any) {
+      const status = err?.response?.status;
+
+      if (status === 409 && err.response?.data?.code === 'SESSION_CONFLICT') {
+        showAlert(
+          'Session Conflict',
+          'An active session already exists for this account. Do you want to force login and invalidate other sessions?',
+          'confirm',
+          async () => {
+            try {
+              setIsGoogleLoading(true);
+              if (!authToken) {
+                throw new Error('Auth token not available to force login');
+              }
+              await completeLogin(authToken, user, true);
+            } catch (forceErr: any) {
+              showFeedback(forceErr?.message || 'Unable to force login');
+            } finally {
+              setIsGoogleLoading(false);
+            }
+          },
+        );
+        return;
+      }
+
       const errorCode = err?.response?.data?.code;
       const errorMessage = err?.response?.data?.message || err?.message || 'Google sign in failed';
 

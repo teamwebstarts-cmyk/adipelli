@@ -15,7 +15,6 @@ import { useNavigation } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { session } from '../../services/sessionManager';
 import { apiWithAuth as api, categoryService } from '../../services';
-import { requestPostAuthPermissions } from '../../utils/postAuthPermissions';
 import { filterCategoriesForUser } from '../../services/ageRestriction';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -237,7 +236,6 @@ export default function InterestSelectionScreen() {
 
             await session.refreshUser();
             await session.hasActiveSession(true);
-            void requestPostAuthPermissions().catch(() => { });
             navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
         } catch (err) {
             console.error("Failed to update interests", err);

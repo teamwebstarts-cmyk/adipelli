@@ -278,25 +278,56 @@ export function useDashboardData() {
 
   const syncLocationState = useCallback(() => {
     const current = locationService.getCurrentLocation();
-    if (!current) return;
+    if (!current) {
+      setLocationName('Explore nearby');
+      setLocationLabel('Set location for local results');
+      setCoordinates(null);
+      return;
+    }
+    const nextCoords = { lat: current.lat, lng: current.lng };
+    const coordKey = `${nextCoords.lat.toFixed(6)}_${nextCoords.lng.toFixed(6)}`;
+    if (
+      lastFeedCoordsKeyRef.current != null &&
+      lastFeedCoordsKeyRef.current !== coordKey
+    ) {
+      lastFetchKeyRef.current = null;
+      invalidateQuery(
+        queryKeys.homeFeed({ lat: nextCoords.lat, lng: nextCoords.lng }),
+      );
+    }
     setLocationName(current.address || 'Unknown Address');
     setLocationLabel(current.label || current.type || 'Current Location');
-    setCoordinates({ lat: current.lat, lng: current.lng });
+    setCoordinates(nextCoords);
   }, []);
+
+  const onLocationUpdated = useCallback(() => {
+    const current = locationService.getCurrentLocation();
+    lastFetchKeyRef.current = null;
+    if (current) {
+      invalidateQuery(queryKeys.homeFeed({ lat: current.lat, lng: current.lng }));
+    }
+    syncLocationState();
+  }, [syncLocationState]);
 
   useEffect(() => {
     syncLocationState();
     const unsubscribe = locationService.subscribe((addr) => {
-      if (addr) syncLocationState();
+      if (addr) onLocationUpdated();
+      else syncLocationState();
     });
-    const unsubFocus = navigation.addListener('focus', syncLocationState);
-    const subscription = DeviceEventEmitter.addListener('location_updated', syncLocationState);
+    const unsubFocus = navigation.addListener('focus', () => {
+      syncLocationState();
+      if (locationService.getCurrentLocation()) {
+        onLocationUpdated();
+      }
+    });
+    const subscription = DeviceEventEmitter.addListener('location_updated', onLocationUpdated);
     return () => {
       unsubscribe();
       unsubFocus();
       subscription.remove();
     };
-  }, [navigation, syncLocationState]);
+  }, [navigation, onLocationUpdated, syncLocationState]);
 
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(
@@ -344,11 +375,11 @@ export function useDashboardData() {
         return;
       }
 
-      const addr = await hydrateUserLocation({ requestPermission: false });
+      await hydrateUserLocation({ requestPermission: false });
 
       if (!cancelled) {
-        if (addr) {
-          syncLocationState();
+        syncLocationState();
+        if (locationService.getCurrentLocation()) {
           DeviceEventEmitter.emit('location_updated');
         }
         setLocationHydrated(true);
@@ -401,7 +432,10 @@ export function useDashboardData() {
             storeFilter: activeFilter !== 'all' ? activeFilter : undefined,
             categoryId: selectedCategoryId || undefined,
           }),
-        { staleTime: queryTTL.short, force: lastFetchKeyRef.current === null },
+        {
+          staleTime: queryTTL.short,
+          force: coordKey !== lastFeedCoordsKeyRef.current || lastFetchKeyRef.current === null,
+        },
       );
 
     try {
@@ -672,6 +706,7 @@ export function useDashboardData() {
     isFeedRefreshing,
     locationHydrated,
     needsLocation: locationHydrated && coordinates == null,
+    hasUserLocation: coordinates != null,
     refreshing,
     onRefresh,
     fetchStationsRef,

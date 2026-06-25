@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Animated,
   AppState,
+  DeviceEventEmitter,
   Image,
   Linking,
   Modal,
@@ -14,6 +15,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import * as Location from 'expo-location';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -45,6 +47,8 @@ import { TopDealsCarouselSkeleton, HomeCategoryRowSkeleton, HomeStoreCardListSke
 import { useDashboardData } from './useDashboardData';
 import { useHomeStickyHeader } from './useHomeStickyHeader';
 import { getBannerPlaceholder } from '../../utils/fallbackImages';
+import { locationService } from '../../services';
+import { requestGpsLocation } from '../../services/locationHydration';
 
 const HomeBannerItem = React.memo(({
   banner,
@@ -131,6 +135,8 @@ export default function CustomerHomeScreen() {
 
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
   const [showLocationPrompt, setShowLocationPrompt] = useState(false);
+  const [locationPromptDismissed, setLocationPromptDismissed] = useState(false);
+  const [isSettingGpsLocation, setIsSettingGpsLocation] = useState(false);
   const bannerScrollRef = useRef<ScrollView>(null);
 
   const {
@@ -416,7 +422,7 @@ export default function CustomerHomeScreen() {
     for (const banner of banners) {
       const uri = (banner.source as any)?.uri;
       if (typeof uri === 'string' && uri) {
-        Image.prefetch(uri).catch(() => {});
+        Image.prefetch(uri).catch(() => { });
       }
     }
   }, [banners]);
@@ -459,6 +465,7 @@ export default function CustomerHomeScreen() {
 
   const greetingLine = `${getGreeting()} ${getUserFirstName(user?.name)}! 👋`;
   const locationDisplay = useMemo(() => {
+    if (needsLocation) return 'Set your location';
     const raw = locationName && locationName !== 'Select Location' ? locationName : 'Choose your location';
     if (raw.length > 23) {
       let truncated = raw.substring(0, 22);
@@ -468,22 +475,52 @@ export default function CustomerHomeScreen() {
       return truncated;
     }
     return raw;
-  }, [locationName]);
+  }, [locationName, needsLocation]);
 
   useEffect(() => {
-    if (!needsLocation) {
+    if (!needsLocation || locationPromptDismissed) {
       setShowLocationPrompt(false);
       return;
     }
 
-    const firstPrompt = setTimeout(() => setShowLocationPrompt(true), 8000);
-    const interval = setInterval(() => setShowLocationPrompt(true), 60_000);
+    let cancelled = false;
+    (async () => {
+      const cached = await locationService.getCachedCurrentLocation();
+      if (cancelled) return;
+      if (cached) {
+        setShowLocationPrompt(false);
+        return;
+      }
+      const { status } = await Location.getForegroundPermissionsAsync();
+      if (status === 'denied') {
+        setShowLocationPrompt(false);
+        return;
+      }
+      setShowLocationPrompt(true);
+    })();
 
     return () => {
-      clearTimeout(firstPrompt);
-      clearInterval(interval);
+      cancelled = true;
     };
-  }, [needsLocation]);
+  }, [needsLocation, locationPromptDismissed]);
+
+  const handleUseCurrentLocationFromHome = useCallback(async () => {
+    setIsSettingGpsLocation(true);
+    try {
+      const addr = await requestGpsLocation();
+      if (!addr) {
+        Linking.openSettings().catch(() => { });
+        return;
+      }
+      locationService.setCurrentLocation(addr);
+      await locationService.addRecentLocation(addr);
+      DeviceEventEmitter.emit('location_updated');
+      setShowLocationPrompt(false);
+      setLocationPromptDismissed(true);
+    } finally {
+      setIsSettingGpsLocation(false);
+    }
+  }, []);
 
   return (
     <View style={styles.root}>
@@ -592,176 +629,176 @@ export default function CustomerHomeScreen() {
           scrollEventThrottle={16}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />}
         >
-        {showBannerSkeleton ? (
-          <HomeBannerSkeleton u={u} contentWidth={contentWidth} style={{ marginBottom: u(24) }} />
-        ) : (
-          <View style={styles.bannerContainer}>
-            <View style={styles.bannerImageLayer}>
-              <ScrollView
-                ref={bannerScrollRef}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={handleBannerScroll}
-                style={{ width: '100%', height: '100%' }}
-              >
-                {banners.map((banner, index) => (
-                  <HomeBannerItem
-                    key={banner.id}
-                    banner={banner}
-                    index={index}
-                    contentWidth={contentWidth}
-                    navigation={navigation}
+          {showBannerSkeleton ? (
+            <HomeBannerSkeleton u={u} contentWidth={contentWidth} style={{ marginBottom: u(24) }} />
+          ) : (
+            <View style={styles.bannerContainer}>
+              <View style={styles.bannerImageLayer}>
+                <ScrollView
+                  ref={bannerScrollRef}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onMomentumScrollEnd={handleBannerScroll}
+                  style={{ width: '100%', height: '100%' }}
+                >
+                  {banners.map((banner, index) => (
+                    <HomeBannerItem
+                      key={banner.id}
+                      banner={banner}
+                      index={index}
+                      contentWidth={contentWidth}
+                      navigation={navigation}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+              {banners.length > 0 ? (
+                <View style={styles.whiteCurve}>
+                  <HomeBannerDots
+                    sx={sx}
+                    // Cap at 3 dots; modulo uses actual dot count so 1–2 banners don't show ghost dots.
+                    activeIndex={activeBannerIndex % Math.min(3, banners.length)}
+                    count={Math.min(3, banners.length)}
                   />
-                ))}
-              </ScrollView>
+                </View>
+              ) : null}
             </View>
-            {banners.length > 0 ? (
-              <View style={styles.whiteCurve}>
-                <HomeBannerDots
+          )}
+
+          <View style={styles.sectionBlock}>
+            <HomeSectionHeader sx={sx} title="Shop by " titleBold="Categories" actionLabel="View All" />
+          </View>
+          {categoryChips.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[styles.horizontalList, { paddingRight: padX, marginBottom: u(24) }]}
+            >
+              {categoryChips.map((category) => (
+                <HomeCategoryChip
+                  key={String(category.id)}
                   sx={sx}
-                  // Cap at 3 dots; modulo uses actual dot count so 1–2 banners don't show ghost dots.
-                  activeIndex={activeBannerIndex % Math.min(3, banners.length)}
-                  count={Math.min(3, banners.length)}
+                  label={category.label}
+                  image={category.image}
+                  borderColor={category.borderColor}
+                  gradient={category.gradient}
+                  selected={selectedCategoryId === String(category.id)}
+                  onPress={() => selectCategory(String(category.id))}
+                />
+              ))}
+            </ScrollView>
+          ) : isStationLoading || isFeedRefreshing ? (
+            <HomeCategoryRowSkeleton
+              u={u}
+              contentContainerStyle={[styles.horizontalList, { paddingRight: padX, marginBottom: u(24) }]}
+            />
+          ) : null}
+
+          {topDeals.length > 0 ? (
+            <>
+              <View style={styles.sectionBlock}>
+                <HomeSectionHeader
+                  sx={sx}
+                  title="Top "
+                  titleBold="Deals"
+                  actionLabel="View All"
+                  onActionPress={openTopDealsList}
                 />
               </View>
-            ) : null}
-          </View>
-        )}
-
-        <View style={styles.sectionBlock}>
-          <HomeSectionHeader sx={sx} title="Shop by " titleBold="Categories" actionLabel="View All" />
-        </View>
-        {categoryChips.length > 0 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.horizontalList, { paddingRight: padX, marginBottom: u(24) }]}
-          >
-            {categoryChips.map((category) => (
-              <HomeCategoryChip
-                key={String(category.id)}
+              <ProductCardCarousel
                 sx={sx}
-                label={category.label}
-                image={category.image}
-                borderColor={category.borderColor}
-                gradient={category.gradient}
-                selected={selectedCategoryId === String(category.id)}
-                onPress={() => selectCategory(String(category.id))}
-              />
-            ))}
-          </ScrollView>
-        ) : isStationLoading || isFeedRefreshing ? (
-          <HomeCategoryRowSkeleton
-            u={u}
-            contentContainerStyle={[styles.horizontalList, { paddingRight: padX, marginBottom: u(24) }]}
-          />
-        ) : null}
-
-        {topDeals.length > 0 ? (
-          <>
-            <View style={styles.sectionBlock}>
-              <HomeSectionHeader
-                sx={sx}
-                title="Top "
-                titleBold="Deals"
-                actionLabel="View All"
-                onActionPress={openTopDealsList}
-              />
-            </View>
-            <ProductCardCarousel
-              sx={sx}
-              u={u}
-              items={topDeals}
-              paddingLeft={HOME_LAYOUT.contentPadX}
-              paddingRight={HOME_LAYOUT.contentPadX}
-              marginBottom={24}
-              onItemPress={(deal) =>
-                navigation.navigate('top-deals-detail', {
-                  productId: deal.productId || deal.id,
-                  storeId: deal.storeId,
-                  productName: deal.title,
-                  category: deal.category,
-                  dealPrice: deal.dealPrice,
-                  originalPrice: deal.originalPrice,
-                  dealDescription: deal.dealDescription,
-                  badgeLabel: deal.badge,
-                  rewardPoints: deal.points,
-                })
-              }
-              onToggleFavorite={toggleDealFavorite}
-            />
-          </>
-        ) : isFeedRefreshing || refreshing ? (
-          // Manual pull-to-refresh: keep the existing platform-native
-          // spinner (the user expects a small spinner when *they* pull).
-          <View style={[styles.sectionBlock, styles.emptyStores, { marginBottom: u(24) }]}>
-            <ActivityIndicator size="small" color="#fe5200" />
-          </View>
-        ) : (
-          // First load (or post-refresh with no data yet): show skeleton
-          // cards in the same horizontal row as the real carousel so
-          // the layout doesn't shift when the data arrives.
-          <>
-            <View style={styles.sectionBlock}>
-              <HomeSectionHeader
-                sx={sx}
-                title="Top "
-                titleBold="Deals"
-                actionLabel="View All"
-                onActionPress={openTopDealsList}
-              />
-            </View>
-            <TopDealsCarouselSkeleton u={u} padX={padX} count={3} />
-          </>
-        )}
-
-        <View style={styles.sectionBlock}>
-          <HomeSectionHeader
-            sx={sx}
-            title="Nearby "
-            titleBold="stores"
-            actionLabel="View on Map"
-            onActionPress={openMap}
-          />
-        </View>
-
-
-        <View style={styles.sectionBlock}>
-          {(isStationLoading || isFeedRefreshing) && storeCards.length === 0 ? (
-            <HomeStoreCardListSkeleton u={u} count={2} />
-          ) : storeCards.length === 0 ? (
-            <View
-              style={{
-                paddingVertical: u(24),
-                alignItems: 'center',
-              }}
-              accessibilityLabel={HOME_STORES_EMPTY_COPY.title}
-            >
-              <FyngoEmptyState
                 u={u}
-                title={HOME_STORES_EMPTY_COPY.title}
-                description={HOME_STORES_EMPTY_COPY.description}
-              />
-            </View>
-          ) : (
-            storeCards.map((store, index) => (
-              <HomeStoreCard
-                key={`${store.id}-${index}`}
-                sx={sx}
-                onPress={() => navigation.navigate('station-profile', { stationId: store.id })}
-                onRatingPress={() =>
-                  navigation.navigate('ratings-reviews', {
-                    stationId: store.id,
-                    storeName: store.name,
-                    category: store.category,
+                items={topDeals}
+                paddingLeft={HOME_LAYOUT.contentPadX}
+                paddingRight={HOME_LAYOUT.contentPadX}
+                marginBottom={24}
+                onItemPress={(deal) =>
+                  navigation.navigate('top-deals-detail', {
+                    productId: deal.productId || deal.id,
+                    storeId: deal.storeId,
+                    productName: deal.title,
+                    category: deal.category,
+                    dealPrice: deal.dealPrice,
+                    originalPrice: deal.originalPrice,
+                    dealDescription: deal.dealDescription,
+                    badgeLabel: deal.badge,
+                    rewardPoints: deal.points,
                   })
                 }
-                {...store}
+                onToggleFavorite={toggleDealFavorite}
               />
-            ))
+            </>
+          ) : isFeedRefreshing || refreshing ? (
+            // Manual pull-to-refresh: keep the existing platform-native
+            // spinner (the user expects a small spinner when *they* pull).
+            <View style={[styles.sectionBlock, styles.emptyStores, { marginBottom: u(24) }]}>
+              <ActivityIndicator size="small" color="#fe5200" />
+            </View>
+          ) : (
+            // First load (or post-refresh with no data yet): show skeleton
+            // cards in the same horizontal row as the real carousel so
+            // the layout doesn't shift when the data arrives.
+            <>
+              <View style={styles.sectionBlock}>
+                <HomeSectionHeader
+                  sx={sx}
+                  title="Top "
+                  titleBold="Deals"
+                  actionLabel="View All"
+                  onActionPress={openTopDealsList}
+                />
+              </View>
+              <TopDealsCarouselSkeleton u={u} padX={padX} count={3} />
+            </>
           )}
-        </View>
+
+          <View style={styles.sectionBlock}>
+            <HomeSectionHeader
+              sx={sx}
+              title="Nearby "
+              titleBold="stores"
+              actionLabel="View on Map"
+              onActionPress={openMap}
+            />
+          </View>
+
+
+          <View style={styles.sectionBlock}>
+            {(isStationLoading || isFeedRefreshing) && storeCards.length === 0 ? (
+              <HomeStoreCardListSkeleton u={u} count={2} />
+            ) : storeCards.length === 0 ? (
+              <View
+                style={{
+                  paddingVertical: u(24),
+                  alignItems: 'center',
+                }}
+                accessibilityLabel={HOME_STORES_EMPTY_COPY.title}
+              >
+                <FyngoEmptyState
+                  u={u}
+                  title={HOME_STORES_EMPTY_COPY.title}
+                  description={HOME_STORES_EMPTY_COPY.description}
+                />
+              </View>
+            ) : (
+              storeCards.map((store, index) => (
+                <HomeStoreCard
+                  key={`${store.id}-${index}`}
+                  sx={sx}
+                  onPress={() => navigation.navigate('station-profile', { stationId: store.id })}
+                  onRatingPress={() =>
+                    navigation.navigate('ratings-reviews', {
+                      stationId: store.id,
+                      storeName: store.name,
+                      category: store.category,
+                    })
+                  }
+                  {...store}
+                />
+              ))
+            )}
+          </View>
         </ScrollView>
       </View>
 
@@ -809,24 +846,35 @@ export default function CustomerHomeScreen() {
                 marginBottom: u(20),
               }}
             >
-              Choose your area to see nearby stores and personalized deals around you.
+              Share your area to see nearby stores and deals. You can also browse featured offers below.
             </Text>
             <PrimaryCta
               sx={sx}
-              label="Choose location"
+              label={isSettingGpsLocation ? 'Detecting…' : 'Use current location'}
               marginTop={0}
+              loading={isSettingGpsLocation}
+              onPress={handleUseCurrentLocationFromHome}
+            />
+            <PrimaryCta
+              sx={sx}
+              label="Search or pick on map"
+              marginTop={u(12)}
+              showGlow={false}
               onPress={() => {
                 setShowLocationPrompt(false);
                 openLocation();
               }}
             />
             <Pressable
-              onPress={() => setShowLocationPrompt(false)}
+              onPress={() => {
+                setLocationPromptDismissed(true);
+                setShowLocationPrompt(false);
+              }}
               accessibilityRole="button"
               style={{ alignItems: 'center', marginTop: u(12), paddingVertical: u(8) }}
             >
               <Text style={{ fontFamily: FIGMA_FONT.medium, fontSize: u(14), color: '#8a8a8a' }}>
-                Not now
+                Browse without location
               </Text>
             </Pressable>
           </Pressable>

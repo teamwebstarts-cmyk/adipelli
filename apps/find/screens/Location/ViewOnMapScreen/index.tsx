@@ -35,7 +35,8 @@ import { mapApiStoreToViewOnMapStore, mapInitialStores } from '../viewOnMapMappe
 import { HomeStoreCard } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { HOME_STORE_CARD_LAYOUT } from '@/screens/Dashboard/figma/homeStoreCardAssets';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
-import { storeService } from '@/services';
+import { locationService, storeService } from '@/services';
+import { ensureLocationEnabledAndPermissions } from '@/utils/ensureLocationPermission';
 
 type RouteParams = {
     initialStores?: unknown[];
@@ -164,13 +165,17 @@ function ViewOnMapScreen() {
         if (params.latitude != null && params.longitude != null) {
             return { latitude: params.latitude, longitude: params.longitude };
         }
+        const saved = locationService.getCurrentLocation();
+        if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
+            return { latitude: saved.lat, longitude: saved.lng };
+        }
         const seeded = mapInitialStores(params.initialStores);
         if (seeded[0]) {
             return { latitude: seeded[0].latitude, longitude: seeded[0].longitude };
         }
         try {
-            const { status } = await Location.requestForegroundPermissionsAsync();
-            if (status !== 'granted') return null;
+            const granted = await ensureLocationEnabledAndPermissions({ showAlerts: false });
+            if (!granted) return null;
             const pos =
                 (await Location.getLastKnownPositionAsync({})) ??
                 (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));

@@ -15,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { session } from '../../services/sessionManager';
 import { apiWithAuth as api, categoryService } from '../../services';
+import { requestPostAuthPermissions } from '../../utils/postAuthPermissions';
 import { filterCategoriesForUser } from '../../services/ageRestriction';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -236,14 +237,7 @@ export default function InterestSelectionScreen() {
 
             await session.refreshUser();
             await session.hasActiveSession(true);
-            // New users land directly on AppTabs. We removed the
-            // custom "Let Fyngo access your device" pre-prompt screen
-            // entirely — location, camera, and photo-library
-            // permissions are now requested on demand by the screens
-            // that need them, using the default OS dialog. Asking
-            // before the user has even reached the home screen felt
-            // intrusive and was triggering the Android "device will
-            // need user location accuracy" prompt on unrelated routes.
+            void requestPostAuthPermissions().catch(() => { });
             navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
         } catch (err) {
             console.error("Failed to update interests", err);

@@ -5,57 +5,66 @@ export type EnsureLocationOptions = {
   showAlerts?: boolean;
 };
 
+/** ponytail: one OS foreground prompt per app session — Swiggy/Zomato-style on-demand */
+let askedForegroundThisSession = false;
+
+export function resetLocationPermissionSessionGuard(): void {
+  askedForegroundThisSession = false;
+}
+
 /**
  * Ensures location permission and that location services are enabled.
  * Mobile OSes don't allow apps to enable GPS directly; we guide users to settings.
  */
 export async function ensureLocationEnabledAndPermissions(
-  options?: EnsureLocationOptions
+  options?: EnsureLocationOptions,
 ): Promise<boolean> {
   const showAlerts = options?.showAlerts ?? true;
 
   try {
     if (Platform.OS === 'web') return true;
 
-    // 1) Check whether device location services are enabled.
     const servicesEnabled = await Location.hasServicesEnabledAsync();
     if (!servicesEnabled) {
       if (showAlerts) {
         Alert.alert(
           'Enable Location Services',
-          'To auto-detect your location and show nearby results, please enable location services in your device settings.',
+          'To show stores and deals near you, please enable location services in your device settings.',
           [
             { text: 'Not now', style: 'cancel' },
             {
-              text: 'Enable',
+              text: 'Open Settings',
               onPress: () => {
-                Linking.openSettings().catch(() => {
-                  // ignore
-                });
+                Linking.openSettings().catch(() => { });
               },
             },
           ],
-          { cancelable: true }
+          { cancelable: true },
         );
       }
-      // Continue; permission may already be granted.
     }
 
-    // 2) Foreground location permission
     const { status: existingStatus } = await Location.getForegroundPermissionsAsync();
-    if (existingStatus !== 'granted') {
-      const { status: requestedStatus } = await Location.requestForegroundPermissionsAsync();
-      if (requestedStatus !== 'granted') {
-        if (showAlerts) {
-          Alert.alert(
-            'Location Permission Needed',
-            'Allow location access so the app can auto-detect your location.',
-            [{ text: 'OK', style: 'default' }],
-            { cancelable: true }
-          );
-        }
-        return false;
+    if (existingStatus === 'granted') {
+      return true;
+    }
+
+    if (askedForegroundThisSession) {
+      return false;
+    }
+    askedForegroundThisSession = true;
+
+    const { status: requestedStatus } = await Location.requestForegroundPermissionsAsync();
+    if (requestedStatus !== 'granted') {
+      if (showAlerts) {
+        Alert.alert(
+          'Location Permission Needed',
+          'Allow location access when you choose "Use current location" so we can show nearby stores and deals.',
+          [{ text: 'OK', style: 'default' }],
+          { cancelable: true },
+        );
       }
+      return false;
     }
 
     return true;
@@ -68,3 +77,9 @@ export async function ensureLocationEnabledAndPermissions(
   }
 }
 
+/** Read permission only — never shows the OS dialog. */
+export async function hasForegroundLocationPermission(): Promise<boolean> {
+  if (Platform.OS === 'web') return true;
+  const { status } = await Location.getForegroundPermissionsAsync();
+  return status === 'granted';
+}

@@ -26,6 +26,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { storeService, locationService, session } from '../../../services';
+import { ensureLocationEnabledAndPermissions } from '../../../utils/ensureLocationPermission';
 import { filterStationsForUser } from '../../../services/ageRestriction';
 import { formatDuration } from '../../../utils/formatters';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -407,8 +408,15 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
 
     const getUserLocation = useCallback(async (): Promise<{ lat: number; lng: number } | null> => {
         try {
-            const { status } = await Location.requestForegroundPermissionsAsync();
-            if (status !== 'granted') return null;
+            const saved = locationService.getCurrentLocation();
+            if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
+                const loc = { lat: saved.lat, lng: saved.lng };
+                setUserLocation(loc);
+                return loc;
+            }
+
+            const granted = await ensureLocationEnabledAndPermissions({ showAlerts: false });
+            if (!granted) return null;
 
             const location = await Location.getLastKnownPositionAsync({}) ||
                 await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });

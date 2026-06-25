@@ -5,7 +5,50 @@ import { IStore } from "@adipeli/shared-types/src/store";
 // NEW IMPORT: Required to fetch location automatically
 import * as Location from 'expo-location';
 
+import { locationService } from './location';
+import { hasForegroundLocationPermission } from '../utils/ensureLocationPermission';
+
 export type SuggestionTypes = "product" | "station" | "both";
+
+async function resolveSearchCoords(
+  lat?: number,
+  lng?: number,
+  options?: { requestIfMissing?: boolean },
+): Promise<{ lat?: number; lng?: number }> {
+  if (lat != null && lng != null) {
+    return { lat, lng };
+  }
+
+  const saved = locationService.getCurrentLocation();
+  if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
+    return { lat: saved.lat, lng: saved.lng };
+  }
+
+  if (!(await hasForegroundLocationPermission())) {
+    if (options?.requestIfMissing) {
+      const req = await Location.requestForegroundPermissionsAsync();
+      if (req.status !== 'granted') return {};
+    } else {
+      return {};
+    }
+  } else if (!options?.requestIfMissing) {
+    // permission granted — fall through to GPS read
+  }
+
+  try {
+    let loc = await Location.getLastKnownPositionAsync({});
+    if (!loc && options?.requestIfMissing) {
+      loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    }
+    if (loc) {
+      return { lat: loc.coords.latitude, lng: loc.coords.longitude };
+    }
+  } catch (err) {
+    console.warn('[SearchService] Location fetch failed:', err);
+  }
+
+  return {};
+}
 
 export type SuggestRequest = {
   q: string;
@@ -165,42 +208,11 @@ export class Search {
     const radius = params?.radius ?? 50000;
     const skipLocation = params?.skipLocation === true;
 
-    // AUTO-FETCH LOCATION IF MISSING
+    // AUTO-FETCH LOCATION IF MISSING — saved picker location first, then GPS if granted
     if (!skipLocation && (lat === undefined || lng === undefined)) {
-      try {
-        // Check permissions (fast check). We deliberately do NOT call
-        // `requestForegroundPermissionsAsync` here — that would surface
-        // the Android system dialog ("improve location accuracy" / "allow
-        // only while using the app") the moment a user taps a deal card.
-        // The product detail screen opts in to `skipLocation: true` and
-        // gets back a coordinate-less result; other callers (search,
-        // scan) get the cached location if already granted, otherwise
-        // the Indore/Dewas fallback below.
-        const { status } = await Location.getForegroundPermissionsAsync();
-        if (status === 'granted') {
-          // Get last known location (faster than current position)
-          let loc = await Location.getLastKnownPositionAsync({});
-          if (!loc) {
-            // Fallback to current position if last known is null
-            loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          }
-
-          if (loc) {
-            lat = loc.coords.latitude;
-            lng = loc.coords.longitude;
-          }
-        }
-      } catch (err) {
-        console.warn("[SearchService] Location fetch failed, using fallback/null:", err);
-      }
-    }
-
-    // Default Fallback (Indore/Dewas Area) for Development if location fails entirely
-    if (!lat || !lng) {
-      if (__DEV__) {
-        lat = 22.7196;
-        lng = 75.8577;
-      }
+      const resolved = await resolveSearchCoords(lat, lng, { requestIfMissing: false });
+      lat = resolved.lat;
+      lng = resolved.lng;
     }
 
     const query = new URLSearchParams();
@@ -235,35 +247,9 @@ export class Search {
     const radius = params?.radius ?? 50000;
 
     if (lat === undefined || lng === undefined) {
-      try {
-        const { status } = await Location.getForegroundPermissionsAsync();
-        if (status === "granted") {
-          let loc = await Location.getLastKnownPositionAsync({});
-          if (!loc) {
-            loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          }
-          if (loc) {
-            lat = loc.coords.latitude;
-            lng = loc.coords.longitude;
-          }
-        } else {
-          const req = await Location.requestForegroundPermissionsAsync();
-          if (req.status === "granted") {
-            const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-            lat = loc.coords.latitude;
-            lng = loc.coords.longitude;
-          }
-        }
-      } catch (err) {
-        console.warn("[SearchService] Location fetch failed for getByUpc:", err);
-      }
-    }
-
-    if (!lat || !lng) {
-      if (__DEV__) {
-        lat = 22.7196;
-        lng = 75.8577;
-      }
+      const resolved = await resolveSearchCoords(lat, lng, { requestIfMissing: true });
+      lat = resolved.lat;
+      lng = resolved.lng;
     }
 
     const query = new URLSearchParams();

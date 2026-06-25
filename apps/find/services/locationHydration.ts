@@ -1,6 +1,10 @@
 import * as Location from 'expo-location';
 
 import { locationService, type Address } from './location';
+import {
+  ensureLocationEnabledAndPermissions,
+  hasForegroundLocationPermission,
+} from '../utils/ensureLocationPermission';
 
 async function reverseGeocodeToAddress(
   latitude: number,
@@ -11,7 +15,8 @@ async function reverseGeocodeToAddress(
     const reverse = await Location.reverseGeocodeAsync({ latitude, longitude });
     if (reverse?.length) {
       const r = reverse[0];
-      addressName = [r.street, r.district, r.city, r.region].filter(Boolean).join(', ');
+      const parts = [r.street, r.district, r.city, r.region, r.postalCode].filter(Boolean);
+      addressName = parts.join(', ') || 'Current Location';
     }
   } catch {
     /* keep default label */
@@ -28,9 +33,16 @@ async function reverseGeocodeToAddress(
   };
 }
 
+/** Never overwrite a location the user (or a parallel flow) already set. */
+function adoptLocation(addr: Address): Address {
+  const existing = locationService.getCurrentLocation();
+  if (existing) return existing;
+  locationService.setCurrentLocation(addr);
+  return addr;
+}
+
 async function hydrateFromGps(): Promise<Address | null> {
-  const permission = await Location.getForegroundPermissionsAsync();
-  if (permission.status !== 'granted') {
+  if (!(await hasForegroundLocationPermission())) {
     return null;
   }
 
@@ -45,8 +57,7 @@ async function hydrateFromGps(): Promise<Address | null> {
       position.coords.latitude,
       position.coords.longitude,
     );
-    locationService.setCurrentLocation(addr);
-    return addr;
+    return adoptLocation(addr);
   } catch (e) {
     console.warn('hydrateFromGps failed', e);
     return null;
@@ -54,7 +65,7 @@ async function hydrateFromGps(): Promise<Address | null> {
 }
 
 export type HydrateLocationOptions = {
-  /** When true, shows the OS permission prompt if not yet granted. Default false. */
+  /** When true, may show the OS permission prompt once per session. Default false. */
   requestPermission?: boolean;
 };
 
@@ -68,10 +79,6 @@ function pickMostRecentAddress(recents: Address[]): Address | null {
   return sorted[0];
 }
 
-/**
- * Restores the user's location without blocking the UI.
- * Order: in-memory → saved recent (API) → GPS (only if permission already granted, or after prompt).
- */
 function normalizeRecentRow(row: Record<string, unknown>): Address | null {
   const lat = Number(row.lat);
   const lng = Number(row.lng);
@@ -87,6 +94,11 @@ function normalizeRecentRow(row: Record<string, unknown>): Address | null {
   };
 }
 
+/**
+ * Restores the user's location without blocking the UI.
+ * Order: in-memory → AsyncStorage cache → recent locations (API) → session recents → optional GPS.
+ * No hardcoded city fallback — user must pick a location for geo content (US-first).
+ */
 export async function hydrateUserLocation(
   options: HydrateLocationOptions = {},
 ): Promise<Address | null> {
@@ -95,16 +107,14 @@ export async function hydrateUserLocation(
 
   const cached = await locationService.getCachedCurrentLocation();
   if (cached) {
-    locationService.setCurrentLocation(cached);
-    return cached;
+    return adoptLocation(cached);
   }
 
   try {
     const recents = await locationService.getRecentLocations();
     const best = pickMostRecentAddress(recents);
     if (best && Number.isFinite(best.lat) && Number.isFinite(best.lng)) {
-      locationService.setCurrentLocation(best);
-      return best;
+      return adoptLocation(best);
     }
   } catch (e) {
     console.warn('hydrateUserLocation: recent locations failed', e);
@@ -119,63 +129,31 @@ export async function hydrateUserLocation(
       .filter(Boolean) as Address[];
     const best = pickMostRecentAddress(normalized);
     if (best) {
-      locationService.setCurrentLocation(best);
-      return best;
+      return adoptLocation(best);
     }
   } catch (e) {
     console.warn('hydrateUserLocation: session recent locations failed', e);
   }
 
   if (options.requestPermission) {
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      // Even without GPS permission, fall back to a default location so the
-      // home screen can still load its feed. The user can change it via the
-      // location picker.
-      const fallback = getDefaultFallbackLocation();
-      if (fallback) {
-        locationService.setCurrentLocation(fallback);
-        return fallback;
-      }
-      return null;
-    }
+    const granted = await ensureLocationEnabledAndPermissions({ showAlerts: true });
+    if (!granted) return null;
     return hydrateFromGps();
   }
 
-  // No GPS requested and no cached/known location — fall back to a default
-  // (Bhopal) so the dashboard's home feed and skeleton-skip work for
-  // brand-new installs. The user can change the location from the location
-  // picker at any time.
-  const fallback = getDefaultFallbackLocation();
-  if (fallback) {
-    locationService.setCurrentLocation(fallback);
-    return fallback;
+  // Already granted at post-auth — silently use GPS when no saved pick exists.
+  if (await hasForegroundLocationPermission()) {
+    return hydrateFromGps();
   }
-  return hydrateFromGps();
+
+  return null;
 }
 
-/**
- * Default fallback location. Used when the user has no cached location, no
- * recent locations, and we haven't been asked to request GPS. Centered on
- * Bhopal, MP, India — the city where the seed data is located — so the
- * dashboard can still load and the user isn't stuck on a "select location"
- * gate after a fresh install.
- */
-function getDefaultFallbackLocation(): Address {
-  return {
-    id: 'default-bhopal',
-    type: 'Other',
-    label: 'Bhopal, MP',
-    address: 'Bhopal, Madhya Pradesh, India',
-    lat: DEFAULT_BHOPAL_LAT,
-    lng: DEFAULT_BHOPAL_LNG,
-  };
-}
-
-const DEFAULT_BHOPAL_LAT = 23.2599;
-const DEFAULT_BHOPAL_LNG = 77.4126;
-
-/** Call when the user explicitly wants GPS (e.g. "Use current location" on select screen). */
+/** Explicit user action — e.g. "Use current location" on the picker screen. */
 export async function requestGpsLocation(): Promise<Address | null> {
   return hydrateUserLocation({ requestPermission: true });
+}
+
+if (__DEV__) {
+  console.assert(typeof hydrateUserLocation === 'function', '[locationHydration] export');
 }

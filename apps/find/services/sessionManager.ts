@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { logger } from "../utils/logger";
 import { User } from "./user";
 import { Session as SessionApi } from "./session";
+import { resetLocationPermissionSessionGuard } from "../utils/ensureLocationPermission";
+import { resetPostAuthPermissionsGuard } from "../utils/postAuthPermissions";
 
 const AUTHINFO_KEY = 'authInfo';
 
@@ -30,6 +32,8 @@ class Session {
     // Trigger session invalidation callbacks
     triggerInvalidation() {
         logger.debug('[Session] Triggering session invalidation callbacks');
+        resetLocationPermissionSessionGuard();
+        resetPostAuthPermissionsGuard();
         this.invalidationCallbacks.forEach(callback => {
             try {
                 callback();

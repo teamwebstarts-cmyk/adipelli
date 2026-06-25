@@ -258,35 +258,13 @@ export default function LocationSelectScreen() {
     try {
       const cur = await Location.getForegroundPermissionsAsync();
       if (cur.status !== 'granted') {
-        // Per-screen on-demand fallback: if the user landed here
-        // without granting location upfront (or denied it), ask
-        // the system once when they first view this screen.
-        if (cur.canAskAgain) {
-          const req = await Location.requestForegroundPermissionsAsync();
-          if (req.status !== 'granted') {
-            setCurrentLocationText('Tap to enable GPS and use your location');
-            return;
-          }
-        } else {
-          setCurrentLocationText('Tap to enable GPS and use your location');
-          return;
-        }
-      }
-
-      // ponytail: use only the cached fix for the initial label. Asking
-      // for a fresh Balanced fix here triggers the OS "Improve location
-      // accuracy" dialog on devices that have never had a high-accuracy
-      // fix — which the user sees as an interruption on first entry to
-      // this screen. A fresh fix is requested only when the user taps
-      // "Use Current Location" (see `handleUseCurrentLocation`).
-      let loc = await Location.getLastKnownPositionAsync({});
-      if (!loc) {
-        setCurrentLocationText('Detecting your area…');
+        setCurrentLocationText('Tap "Use current location" to share your area');
         return;
       }
 
+      let loc = await Location.getLastKnownPositionAsync({});
       if (!loc) {
-        setCurrentLocationText('Location unavailable');
+        setCurrentLocationText('Tap "Use current location" to detect your area');
         return;
       }
 
@@ -343,9 +321,9 @@ export default function LocationSelectScreen() {
   }, [searchQuery]);
 
   const applyLocation = useCallback(
-    (addr: Address) => {
+    async (addr: Address) => {
       locationService.setCurrentLocation(addr);
-      locationService.addRecentLocation(addr);
+      await locationService.addRecentLocation(addr);
       DeviceEventEmitter.emit('location_updated');
       navigation.navigate('AppTabs', { screen: 'home' });
     },

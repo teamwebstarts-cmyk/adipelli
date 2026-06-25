@@ -11,7 +11,7 @@
   "authentication": {
     "authToken": {
       "jwtOptions": {
-        "expiresIn": "2m" // Auth token expiration time
+        "expiresIn": "15m"
       }
     },
     "accessToken": {

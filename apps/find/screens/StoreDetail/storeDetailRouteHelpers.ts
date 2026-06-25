@@ -313,16 +313,26 @@ export function promptShareLiveLocation(): Promise<boolean> {
   });
 }
 
-/** Strictly require live GPS permission and position. */
+/** Prefer saved picker/GPS location, then live GPS with permission. */
 export async function resolveRouteOriginWithPrompt(): Promise<{
   origin: LatLng | null;
   source: RouteOriginSource;
 }> {
-  // First, check if permission is already granted
+  const saved = locationService.getCurrentLocation();
+  if (
+    saved &&
+    Number.isFinite(saved.lat) &&
+    Number.isFinite(saved.lng)
+  ) {
+    return {
+      origin: { latitude: saved.lat, longitude: saved.lng },
+      source: saved.isGps ? 'live' : 'saved',
+    };
+  }
+
   const { status: existingStatus } = await Location.getForegroundPermissionsAsync();
   let status = existingStatus;
 
-  // If not granted, request permission directly from the device
   if (status !== 'granted') {
     const requested = await Location.requestForegroundPermissionsAsync();
     status = requested.status;

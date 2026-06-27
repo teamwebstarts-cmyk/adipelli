@@ -47,6 +47,7 @@ import { dealCardToProductCardData } from "./dealCardAdapter";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
 import { DEALS_CAROUSEL_SPACING, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
+import { findCategoryBucketKey } from "./dealsHubScroll";
 
 type ForYouTabProps = {
   isActive?: boolean;
@@ -61,6 +62,8 @@ type ForYouTabProps = {
   scrollRef?: React.RefObject<ScrollView | null>;
   /** Keeps list offset aligned with the shared sticky header when tabs switch. */
   scrollAnchor?: number;
+  /** When set, scroll to the matching category section after promos load. */
+  scrollToCategory?: string;
 };
 
 /** Score used to filter the promo feed by free-text query. */
@@ -105,6 +108,7 @@ export function ForYouTab({
   onOpenStore,
   scrollRef,
   scrollAnchor = 0,
+  scrollToCategory,
 }: ForYouTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
@@ -113,6 +117,8 @@ export function ForYouTab({
   const [allPromos, setAllPromos] = useState<IDealCard[]>([]);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
   const scrollYRef = useRef(0);
+  const sectionOffsetsRef = useRef<Record<string, number>>({});
+  const lastScrolledCategoryRef = useRef<string | null>(null);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -124,9 +130,11 @@ export function ForYouTab({
 
   useEffect(() => {
     if (!isActive || loading) return;
+    // ponytail: category deep-link wins over tab-switch scroll anchor
+    if (scrollToCategory) return;
     scrollRef?.current?.scrollTo({ y: scrollAnchor, animated: false });
     scrollYRef.current = scrollAnchor;
-  }, [isActive, loading, scrollAnchor, scrollRef]);
+  }, [isActive, loading, scrollAnchor, scrollRef, scrollToCategory]);
   const load = useCallback(async () => {
     try {
       // Locked decision: this tab mirrors TopDealsList — same source, same
@@ -194,6 +202,29 @@ export function ForYouTab({
       return { key, label, items: bucket };
     });
   }, [visibleDeals]);
+
+  const tryScrollToCategory = useCallback(() => {
+    if (!scrollToCategory || !isActive || loading) return;
+    if (scrollToCategory === lastScrolledCategoryRef.current) return;
+    const bucketKey = findCategoryBucketKey(categoryBuckets, scrollToCategory);
+    if (!bucketKey) return;
+    const y = sectionOffsetsRef.current[bucketKey];
+    if (y == null) return;
+    lastScrolledCategoryRef.current = scrollToCategory;
+    requestAnimationFrame(() => {
+      scrollRef?.current?.scrollTo({ y: Math.max(0, y - u(8)), animated: true });
+    });
+  }, [scrollToCategory, isActive, loading, categoryBuckets, scrollRef, u]);
+
+  useEffect(() => {
+    if (scrollToCategory !== lastScrolledCategoryRef.current) {
+      lastScrolledCategoryRef.current = null;
+    }
+  }, [scrollToCategory]);
+
+  useEffect(() => {
+    tryScrollToCategory();
+  }, [tryScrollToCategory]);
 
   const bannerImages = useMemo(() => bannersToImages(banners), [banners]);
 
@@ -352,7 +383,14 @@ export function ForYouTab({
       }
     >
       {categoryBuckets.map((bucket, index) => (
-        <View key={bucket.key} style={styles.dealsSection}>
+        <View
+          key={bucket.key}
+          style={styles.dealsSection}
+          onLayout={(event) => {
+            sectionOffsetsRef.current[bucket.key] = event.nativeEvent.layout.y;
+            tryScrollToCategory();
+          }}
+        >
           <View style={styles.sectionBlock}>
             <HomeSectionHeader
               sx={sx}

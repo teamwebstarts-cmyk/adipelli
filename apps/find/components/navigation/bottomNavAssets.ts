@@ -6,9 +6,18 @@ import PlayIcon from '../../assets/icons/bottom-nav/play-controller.svg';
 import ProfileIcon from '../../assets/icons/bottom-nav/Group.svg';
 import MiddleScanIcon from '../../assets/icons/bottom-nav/middle-scan.svg';
 
+export type DealsRouteParams = {
+  /** Open the For You tab instead of Store Deals. */
+  tab?: 'forYou';
+  /** Lowercase category key to scroll to in For You (matches promo `category`). */
+  scrollToCategory?: string;
+  lat?: number;
+  lng?: number;
+};
+
 export type AppTabParamList = {
   home: undefined;
-  deals: undefined;
+  deals: DealsRouteParams | undefined;
   scan: undefined;
   play: undefined;
   profile: undefined;

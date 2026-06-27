@@ -49,6 +49,7 @@ import { useHomeStickyHeader } from './useHomeStickyHeader';
 import { getBannerPlaceholder } from '../../utils/fallbackImages';
 import { locationService } from '../../services';
 import { requestGpsLocation } from '../../services/locationHydration';
+import { normalizeCategoryKey } from '../DealsHub/dealsHubScroll';
 
 const HomeBannerItem = React.memo(({
   banner,
@@ -123,8 +124,6 @@ export default function CustomerHomeScreen() {
     topDeals,
     coinAmount,
     unreadNotificationCount,
-    selectedCategoryId,
-    selectCategory,
     isStationLoading,
     isFeedRefreshing,
     needsLocation,
@@ -459,6 +458,16 @@ export default function CustomerHomeScreen() {
     navigation.navigate('top-deals-list');
   }, [navigation]);
 
+  const openDealsForYou = useCallback(
+    (scrollToCategory?: string) => {
+      navigation.navigate('deals', {
+        tab: 'forYou',
+        ...(scrollToCategory ? { scrollToCategory } : {}),
+      });
+    },
+    [navigation],
+  );
+
   const LocationPin = HOME_ICONS.locationPin;
   const LocationChevron = HOME_ICONS.locationChevron;
   const NotificationIcon = HOME_ICONS.notification;
@@ -667,7 +676,13 @@ export default function CustomerHomeScreen() {
           )}
 
           <View style={styles.sectionBlock}>
-            <HomeSectionHeader sx={sx} title="Shop by " titleBold="Categories" actionLabel="View All" />
+            <HomeSectionHeader
+              sx={sx}
+              title="Shop by "
+              titleBold="Categories"
+              actionLabel="View All"
+              onActionPress={() => openDealsForYou()}
+            />
           </View>
           {categoryChips.length > 0 ? (
             <ScrollView
@@ -683,8 +698,10 @@ export default function CustomerHomeScreen() {
                   image={category.image}
                   borderColor={category.borderColor}
                   gradient={category.gradient}
-                  selected={selectedCategoryId === String(category.id)}
-                  onPress={() => selectCategory(String(category.id))}
+                  selected={false}
+                  onPress={() =>
+                    openDealsForYou(normalizeCategoryKey(category.filterKey || category.label))
+                  }
                 />
               ))}
             </ScrollView>

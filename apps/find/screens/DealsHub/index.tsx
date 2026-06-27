@@ -16,7 +16,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import BackArrowIcon from "../../assets/icons/auth/sign-in/icon-back-arrow.svg";
@@ -55,7 +55,9 @@ export default function DealsHubScreen() {
   const insets = useSafeAreaInsets();
   const { sx, u, screenWidth } = useFigmaScale();
 
-  const [activeTab, setActiveTab] = useState<DealsHubTab>("store");
+  const [activeTab, setActiveTab] = useState<DealsHubTab>(
+    route.params?.tab === "forYou" ? "forYou" : "store",
+  );
   const [storedSearchQuery, setStoredSearchQuery] = useState("");
   const [forYouSearchQuery, setForYouSearchQuery] = useState("");
   const [detailItem, setDetailItem] = useState<IDealCard | null>(null);
@@ -199,6 +201,19 @@ export default function DealsHubScreen() {
   useEffect(() => {
     setStickyActiveTab(activeTab);
   }, [activeTab, setStickyActiveTab]);
+
+  const scrollToCategory = route.params?.scrollToCategory as string | undefined;
+
+  useFocusEffect(
+    useCallback(() => {
+      if (route.params?.tab !== "forYou") return;
+      if (activeTab === "forYou") return;
+      if (route.params?.scrollToCategory) {
+        setTabScrollAnchor(0);
+      }
+      handleTabChange("forYou");
+    }, [route.params?.tab, route.params?.scrollToCategory, activeTab, handleTabChange]),
+  );
 
   const styles = useMemo(
     () =>
@@ -464,6 +479,7 @@ export default function DealsHubScreen() {
               onScroll={handleForYouScroll}
               scrollRef={forYouScrollRef}
               scrollAnchor={tabScrollAnchor}
+              scrollToCategory={scrollToCategory}
             />
           </View>
         </View>

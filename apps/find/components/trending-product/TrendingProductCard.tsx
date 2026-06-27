@@ -400,7 +400,7 @@ export function TrendingProductCard({
               },
             ]}
           >
-            <FyngoCoinImage width={u(15.27)} height={u(16)} />
+            <FyngoCoinImage width={u(L.heartWidth)} height={u(L.heartHeight)} />
             <Text
               style={{
                 marginLeft: u(L.pointsCoinTextGap),

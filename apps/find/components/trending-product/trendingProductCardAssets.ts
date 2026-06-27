@@ -49,8 +49,9 @@ export const TRENDING_PRODUCT_CARD_LAYOUT = {
   heartTop: 11.68,
   heartWidth: 20,
   heartHeight: 18,
-  pointsCoinWidth: 11.16,
-  pointsCoinHeight: 11.69,
+  /** Match heart icon footprint on the card */
+  pointsCoinWidth: 20,
+  pointsCoinHeight: 18,
   pointsCoinTextGap: 3.18,
   pointsSize: 16,
   pointsLineHeight: 16,

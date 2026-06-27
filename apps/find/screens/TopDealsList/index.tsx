@@ -25,7 +25,11 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 
 import { TopDealsListSkeleton } from '@/components/skeleton';
-import { TOP_DEALS_EMPTY_COPY, TOP_DEALS_LIST_LAYOUT } from './topDealsListAssets';
+import { SmartBasketCategoryRow } from '../DealsHub/SmartBasket/smartBasketFigmaUi';
+import {
+  TOP_DEALS_EMPTY_COPY,
+  TOP_DEALS_LIST_LAYOUT,
+} from './topDealsListAssets';
 import { useTopDealsListData } from './useTopDealsListData';
 
 export default function TopDealsListScreen() {
@@ -36,12 +40,16 @@ export default function TopDealsListScreen() {
   const {
     searchQuery,
     setSearchQuery,
+    activeCategory,
+    setActiveCategory,
+    categoryOptions,
     visibleDeals,
     loading,
     refreshing,
     refresh,
     toggleFavorite,
     isEmpty,
+    hasDeals,
   } = useTopDealsListData();
 
   const layout = TOP_DEALS_LIST_LAYOUT;
@@ -138,6 +146,35 @@ export default function TopDealsListScreen() {
     [openDetail, sx, toggleFavorite],
   );
 
+  const showCategoryFilter = categoryOptions.length > 1;
+
+  const listHeader = useMemo(
+    () =>
+      showCategoryFilter ? (
+        <View style={{ marginBottom: u(layout.categoryRowMarginBottom) }}>
+          <SmartBasketCategoryRow
+            u={u}
+            items={categoryOptions}
+            active={activeCategory}
+            onChange={setActiveCategory}
+          />
+        </View>
+      ) : null,
+    [
+      activeCategory,
+      categoryOptions,
+      layout.categoryRowMarginBottom,
+      setActiveCategory,
+      showCategoryFilter,
+      u,
+    ],
+  );
+
+  const emptyTitle = hasDeals ? 'No matching deals' : TOP_DEALS_EMPTY_COPY.title;
+  const emptyDescription = hasDeals
+    ? 'Try another category or clear your search.'
+    : TOP_DEALS_EMPTY_COPY.description;
+
   const columnWrapperStyle = useMemo(
     () => productCardGridColumnStyle(u, layout.rowGap),
     [layout.rowGap, u],
@@ -164,7 +201,7 @@ export default function TopDealsListScreen() {
         />
       </View>
 
-      {isEmpty ? (
+      {isEmpty && !hasDeals ? (
         <>
           {stickyHeader}
           <ScrollView
@@ -177,8 +214,8 @@ export default function TopDealsListScreen() {
             <View style={styles.emptyBlock}>
               <FyngoEmptyState
                 u={u}
-                title={TOP_DEALS_EMPTY_COPY.title}
-                description={TOP_DEALS_EMPTY_COPY.description}
+                title={emptyTitle}
+                description={emptyDescription}
               />
             </View>
           </ScrollView>
@@ -194,6 +231,18 @@ export default function TopDealsListScreen() {
             numColumns={2}
             columnWrapperStyle={columnWrapperStyle}
             contentContainerStyle={styles.listContent}
+            ListHeaderComponent={listHeader}
+            ListEmptyComponent={
+              isEmpty ? (
+                <View style={styles.emptyBlock}>
+                  <FyngoEmptyState
+                    u={u}
+                    title={emptyTitle}
+                    description={emptyDescription}
+                  />
+                </View>
+              ) : null
+            }
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#FE5200" />}

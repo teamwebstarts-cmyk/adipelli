@@ -14,6 +14,11 @@ import {
 import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
 import { hydrateUserLocation } from '../../services/locationHydration';
 import { mapDealToProductCard, mapPromoDealToProductCard } from '../Dashboard/homeDataMappers';
+import {
+  TOP_DEALS_CATEGORY_ALL,
+  collectTopDealsCategoryOptions,
+  type TopDealsCategory,
+} from './topDealsListAssets';
 
 function filterDeals(deals: ProductCardData[], query: string): ProductCardData[] {
   const q = query.trim().toLowerCase();
@@ -21,9 +26,15 @@ function filterDeals(deals: ProductCardData[], query: string): ProductCardData[]
   return deals.filter((deal) => deal.title.toLowerCase().includes(q));
 }
 
+function filterDealsByCategory(deals: ProductCardData[], category: TopDealsCategory): ProductCardData[] {
+  if (category === TOP_DEALS_CATEGORY_ALL) return deals;
+  return deals.filter((deal) => deal.category === category);
+}
+
 export function useTopDealsListData() {
   const [deals, setDeals] = useState<ProductCardData[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState<TopDealsCategory>(TOP_DEALS_CATEGORY_ALL);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -99,7 +110,18 @@ export function useTopDealsListData() {
     };
   }, [loadDeals]);
 
-  const visibleDeals = useMemo(() => filterDeals(deals, searchQuery), [deals, searchQuery]);
+  const categoryOptions = useMemo(() => collectTopDealsCategoryOptions(deals), [deals]);
+
+  useEffect(() => {
+    if (activeCategory !== TOP_DEALS_CATEGORY_ALL && !categoryOptions.includes(activeCategory)) {
+      setActiveCategory(TOP_DEALS_CATEGORY_ALL);
+    }
+  }, [activeCategory, categoryOptions]);
+
+  const visibleDeals = useMemo(
+    () => filterDeals(filterDealsByCategory(deals, activeCategory), searchQuery),
+    [deals, searchQuery, activeCategory],
+  );
 
   const toggleFavorite = useCallback(async (id: string) => {
     setDeals((prev) =>
@@ -117,11 +139,16 @@ export function useTopDealsListData() {
   return {
     searchQuery,
     setSearchQuery,
+    activeCategory,
+    setActiveCategory,
+    categoryOptions,
+    deals,
     visibleDeals,
     loading,
     refreshing,
     refresh: () => loadDeals(true),
     toggleFavorite,
     isEmpty: !loading && visibleDeals.length === 0,
+    hasDeals: deals.length > 0,
   };
 }

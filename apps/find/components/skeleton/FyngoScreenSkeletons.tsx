@@ -436,7 +436,16 @@ export function TopDealsListSkeleton() {
       <View style={{ paddingTop: insets.top + u(16), paddingHorizontal: padX }}>
         <FyngoShimmerBone width={u(35)} height={u(35)} borderRadius={u(10)} style={{ marginBottom: u(12) }} />
         <FyngoShimmerBone width={u(140)} height={u(28)} borderRadius={u(6)} style={{ marginBottom: u(20) }} />
-        <FyngoShimmerBone width="100%" height={u(52)} borderRadius={u(12)} style={{ marginBottom: u(24) }} />
+        <FyngoShimmerBone width="100%" height={u(52)} borderRadius={u(12)} style={{ marginBottom: u(16) }} />
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: u(10), marginBottom: u(16) }}
+        >
+          {[72, 88, 96, 72].map((w, i) => (
+            <FyngoShimmerBone key={i} width={u(w)} height={u(40)} borderRadius={u(8)} />
+          ))}
+        </ScrollView>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
           {[1, 2, 3, 4, 5, 6].map((i) => (

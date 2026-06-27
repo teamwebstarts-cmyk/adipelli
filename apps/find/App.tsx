@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, NavigationContainerRef } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { createNativeStackNavigator, type NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, AppStateStatus, Platform, StatusBar as RNStatusBar, View } from "react-native";
 import Constants from "expo-constants";
@@ -67,6 +67,85 @@ import WithdrawHistoryScreen from "./screens/WithdrawHistory";
 
 
 const Stack = createNativeStackNavigator();
+
+/**
+ * Screen transition presets (I3 — polished screen switching).
+ *
+ * Consumer-app rules (Swiggy / Google Maps / iOS HIG):
+ * ┌─────────────────────┬──────────────────────────────────────────────┐
+ * │ Full-page drill-down│ Horizontal push (NOT bottom sheet)           │
+ * │ Search overlay      │ fade_from_bottom, still a stack card         │
+ * │ True half-sheet     │ transparentModal + slide_from_bottom ONLY    │
+ * │ Camera / scan       │ Cross-fade                                   │
+ * │ Sign-in → Home      │ Short fade into tabs                         │
+ * └─────────────────────┴──────────────────────────────────────────────┘
+ *
+ * Location select + map are full screens with hero headers — bottom
+ * slide looked like a broken sheet; they use the same push as store detail.
+ */
+const STACK_BASE: NativeStackNavigationOptions = {
+  headerShown: false,
+  contentStyle: { backgroundColor: '#FFFFFF' },
+  statusBarAnimation: 'fade',
+  gestureEnabled: true,
+  fullScreenGestureEnabled: true,
+  animationMatchesGesture: true,
+  freezeOnBlur: true,
+  animationDuration: 320,
+  // iOS: simple_push — no phantom header shadow (we hide the native header).
+  // Android: ios_from_right — same horizontal push feel as iOS on every device.
+  animation: Platform.OS === 'android' ? 'ios_from_right' : 'simple_push',
+};
+
+const STACK_DEFAULT_SCREEN_OPTIONS: NativeStackNavigationOptions = STACK_BASE;
+
+/** Horizontal push + light status icons (orange hero / image header on top). */
+const STACK_PUSH_HERO: NativeStackNavigationOptions = {
+  statusBarStyle: 'light',
+};
+
+/** Horizontal push + dark status icons (white / peach list screens). */
+const STACK_PUSH_LIST: NativeStackNavigationOptions = {
+  statusBarStyle: 'dark',
+};
+
+/** Search floats over home — fade up, not a modal sheet. */
+const STACK_OVERLAY_SEARCH: NativeStackNavigationOptions = {
+  statusBarStyle: 'dark',
+  animation: 'fade_from_bottom',
+  animationDuration: 340,
+};
+
+/** Full-screen location flows — standard push like store detail. */
+const STACK_LOCATION: NativeStackNavigationOptions = {
+  statusBarStyle: 'light',
+};
+
+/** Camera / barcode — cross-fade into/out of lens UI. */
+const STACK_IMMERSIVE_FADE: NativeStackNavigationOptions = {
+  animation: 'fade',
+  animationDuration: 280,
+};
+
+const STACK_IMMERSIVE_FADE_LIGHT: NativeStackNavigationOptions = {
+  ...STACK_IMMERSIVE_FADE,
+  statusBarStyle: 'light',
+};
+
+/** Sign-in complete → main tabs. */
+const STACK_ENTER_MAIN: NativeStackNavigationOptions = {
+  animation: 'fade',
+  animationDuration: 300,
+};
+
+/** Only for real bottom sheets (dimmed backdrop visible behind). */
+const STACK_TRUE_SHEET: NativeStackNavigationOptions = {
+  presentation: 'transparentModal',
+  animation: 'slide_from_bottom',
+  animationDuration: 340,
+  gestureEnabled: true,
+  fullScreenGestureEnabled: true,
+};
 
 // ponytail: flat allowlist — push/deep-link targets must match a registered Stack screen
 const NAV_LINKING_SCREEN_NAMES = [
@@ -506,75 +585,91 @@ export default function App() {
                 key={key}
               >
                 <Stack.Navigator
-                  screenOptions={{ headerShown: false }}
+                  screenOptions={STACK_DEFAULT_SCREEN_OPTIONS}
                   initialRouteName={safeInitialRoute}
                 >
+                  {/* Auth — horizontal push (hero screens use light status bar) */}
                   <Stack.Screen name="Onboarding" component={Onboarding} />
-                  <Stack.Screen name="sign-in" component={SignIn} />
-                  <Stack.Screen name="sign-up" component={SignUp} />
-                  <Stack.Screen name="forget-password" component={ForgotScreen} />
-                  <Stack.Screen name="verify-otp" component={VerifyOtp} />
-                  <Stack.Screen name="create-new-password" component={CreateNewPassword} />
-                  <Stack.Screen name="password-changed-success" component={PasswordResetSuccess} />
+                  <Stack.Screen name="sign-in" component={SignIn} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="sign-up" component={SignUp} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="forget-password" component={ForgotScreen} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="verify-otp" component={VerifyOtp} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="create-new-password" component={CreateNewPassword} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="password-changed-success" component={PasswordResetSuccess} options={STACK_PUSH_LIST} />
 
                   {/* Onboarding Flow */}
                   <Stack.Screen name="AgeVerification" component={require("./screens/Onboarding/AgeVerification").default} />
-                  <Stack.Screen name="InterestSelection" component={require("./screens/Onboarding/InterestSelection").default} />
+                  <Stack.Screen name="InterestSelection" component={require("./screens/Onboarding/InterestSelection").default} options={STACK_PUSH_HERO} />
 
-                  {/* Main Tab Navigator */}
-                  <Stack.Screen name="AppTabs" component={AppTabs} />
+                  {/* Main tabs — fade in after auth */}
+                  <Stack.Screen name="AppTabs" component={AppTabs} options={STACK_ENTER_MAIN} />
 
-                  {/* Detail Screens (Pushed on top of Tabs) */}
-                  <Stack.Screen name="station-profile" component={StoreDetailScreen} />
-                  <Stack.Screen name="route-navigation" component={RouteNavigationScreen} />
-                  <Stack.Screen name="ratings-reviews" component={RatingsReviewsScreen} />
-                  <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} />
+                  {/* Detail / drill-down (horizontal push) */}
+                  <Stack.Screen name="station-profile" component={StoreDetailScreen} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="route-navigation" component={RouteNavigationScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="ratings-reviews" component={RatingsReviewsScreen} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="coffee-streak" component={CoffeeStreakScreen} options={STACK_PUSH_LIST} />
                   <Stack.Screen name="coffee-streak-dev" component={CoffeeStreakDevPanel} />
                   <Stack.Screen
                     name="coffee-streak-enrollments"
                     component={CoffeeStreakEnrollmentsScreen}
+                    options={STACK_PUSH_LIST}
                   />
-                  <Stack.Screen name="product-details" component={TopDealsDetailScreen} />
-                  <Stack.Screen name="favorites" component={FavoritesScreen} />
-                  <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} />
-                  <Stack.Screen name="location-select" component={LocationSelectScreen} />
-                  <Stack.Screen name="map-location" component={MapLocationScreen} />
-                  <Stack.Screen name="navigation-screen" component={NavigationScreen} />
-                  <Stack.Screen name="search-screen" component={SearchScreen}
-                    options={{ animation: 'fade_from_bottom' }}
-                  />
-                  <Stack.Screen name="top-deals-list" component={TopDealsListScreen} />
-                  <Stack.Screen name="top-deals-detail" component={TopDealsDetailScreen} />
-                  <Stack.Screen name="upc-scanner" component={ScanMainScreen} />
-                  <Stack.Screen name="scan-success" component={ScanSuccessScreen} />
-                  <Stack.Screen name="scan-error" component={ScanErrorScreen} />
-                  <Stack.Screen name="scan-receipt" component={ScanReceiptScreen} />
-                  <Stack.Screen name="smart-basket" component={SmartBasketScreen} />
-                  <Stack.Screen name="smart-basket-cart" component={SmartBasketCartScreen} />
+                  <Stack.Screen name="product-details" component={TopDealsDetailScreen} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="favorites" component={FavoritesScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} options={STACK_PUSH_LIST} />
 
+                  {/* Location — full-page push (NOT bottom sheet) */}
+                  <Stack.Screen name="location-select" component={LocationSelectScreen} options={STACK_LOCATION} />
+                  <Stack.Screen name="map-location" component={MapLocationScreen} options={STACK_LOCATION} />
+                  <Stack.Screen name="navigation-screen" component={NavigationScreen} options={STACK_PUSH_LIST} />
+
+                  {/* Search overlay */}
+                  <Stack.Screen name="search-screen" component={SearchScreen} options={STACK_OVERLAY_SEARCH} />
+
+                  {/* Deals / products */}
+                  <Stack.Screen name="top-deals-list" component={TopDealsListScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="top-deals-detail" component={TopDealsDetailScreen} options={STACK_PUSH_HERO} />
+
+                  {/* Scan flow — cross-fade chain */}
+                  <Stack.Screen name="upc-scanner" component={ScanMainScreen} options={STACK_IMMERSIVE_FADE_LIGHT} />
+                  <Stack.Screen name="scan-success" component={ScanSuccessScreen} options={STACK_IMMERSIVE_FADE} />
+                  <Stack.Screen name="scan-error" component={ScanErrorScreen} options={STACK_IMMERSIVE_FADE} />
+                  <Stack.Screen name="scan-receipt" component={ScanReceiptScreen} options={STACK_IMMERSIVE_FADE_LIGHT} />
+
+                  {/* Smart basket */}
+                  <Stack.Screen name="smart-basket" component={SmartBasketScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="smart-basket-cart" component={SmartBasketCartScreen} options={STACK_PUSH_LIST} />
                   <Stack.Screen
                     name="smart-basket-nearby"
                     component={require("./screens/DealsHub/SmartBasket/NearbySmartBasketModal").NearbySmartBasketModal}
-                    options={{ presentation: "transparentModal", animation: "slide_from_bottom" }}
+                    options={STACK_TRUE_SHEET}
                   />
 
-                  <Stack.Screen name="rewards" component={RewardsScreen} />
-                  <Stack.Screen name="rewards-how-it-works" component={RewardsHowItWorksScreen} />
-                  <Stack.Screen name="rewards-locked-tier" component={RewardsLockedTierScreen} />
-                  <Stack.Screen name="rewards-receipt-scan" component={RewardsReceiptScanScreen} />
-                  <Stack.Screen name="digital-receipts" component={DigitalReceiptsScreen} />
-                  <Stack.Screen name="receipt-details" component={ReceiptDetailsScreen} />
-                  <Stack.Screen name="profile" component={ProfileScreen} />
-                  <Stack.Screen name="alerts" component={NotificationScreen} />
-                  <Stack.Screen name="HelpCenter" component={HelpCenterScreen} />
-                  <Stack.Screen name="ContactSupport" component={ContactSupportScreen} />
-                  <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} />
-                  <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} />
-                  <Stack.Screen name="referral" component={ReferralScreen} />
-                  <Stack.Screen name="ReferralHistory" component={ReferralHistoryScreen} />
-                  <Stack.Screen name="wallet" component={WalletScreen} />
-                  <Stack.Screen name="Withdraw" component={WithdrawScreen} />
-                  <Stack.Screen name="WithdrawHistory" component={WithdrawHistoryScreen} />
+                  {/* Rewards */}
+                  <Stack.Screen name="rewards" component={RewardsScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="rewards-how-it-works" component={RewardsHowItWorksScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="rewards-locked-tier" component={RewardsLockedTierScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen
+                    name="rewards-receipt-scan"
+                    component={RewardsReceiptScanScreen}
+                    options={STACK_IMMERSIVE_FADE_LIGHT}
+                  />
+
+                  {/* Receipts / profile / settings */}
+                  <Stack.Screen name="digital-receipts" component={DigitalReceiptsScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="receipt-details" component={ReceiptDetailsScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="profile" component={ProfileScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="alerts" component={NotificationScreen} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="HelpCenter" component={HelpCenterScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="ContactSupport" component={ContactSupportScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="TermsAndConditions" component={TermsAndConditionsScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="PrivacyPolicy" component={PrivacyPolicyScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="referral" component={ReferralScreen} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="ReferralHistory" component={ReferralHistoryScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="wallet" component={WalletScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="Withdraw" component={WithdrawScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="WithdrawHistory" component={WithdrawHistoryScreen} options={STACK_PUSH_HERO} />
                 </Stack.Navigator>
                 <Toast
                   visible={networkErrorToast.visible}

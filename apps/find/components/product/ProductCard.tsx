@@ -192,7 +192,8 @@ export function ProductCard({
           {showCoinPill ? (
             <View style={styles.pointsLeft}>
               <FyngoCoinImage
-                size={u(L.coinSize, sx)}
+                width={u(L.coinWidth, sx)}
+                height={u(L.coinHeight, sx)}
                 accessibilityLabel="Reward points coin"
               />
               <Text
@@ -221,9 +222,9 @@ export function ProductCard({
             accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
           >
             {favorited ? (
-              <HeartIcon width={u(18, sx)} height={u(14.83, sx)} />
+              <HeartIcon width={u(L.heartWidth, sx)} height={u(L.heartHeight, sx)} />
             ) : (
-              <HeartOutlineIcon width={u(18, sx)} height={u(14.83, sx)} />
+              <HeartOutlineIcon width={u(L.heartWidth, sx)} height={u(L.heartHeight, sx)} />
             )}
           </Pressable>
         </View>

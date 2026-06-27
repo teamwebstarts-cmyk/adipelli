@@ -94,7 +94,10 @@ export const STORE_DEAL_PRODUCT_CARD_LAYOUT = {
   // compartment separated by a soft divider.
   priceTopBorderColor: '#ffe6d5',
   priceTopBorderWidth: 1,
-  coinSize: 14,
+  heartWidth: 18,
+  heartHeight: 14.83,
+  coinWidth: 18,
+  coinHeight: 14.83,
   pointsSize: 12,
   pointsColor: '#1f2937',
   // Title row.
@@ -366,9 +369,9 @@ export function StoreDealProductCard({
             accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
           >
             {favorited ? (
-              <HeartIcon width={u(18, sx)} height={u(14.83, sx)} />
+              <HeartIcon width={u(L.heartWidth, sx)} height={u(L.heartHeight, sx)} />
             ) : (
-              <HeartOutlineIcon width={u(18, sx)} height={u(14.83, sx)} />
+              <HeartOutlineIcon width={u(L.heartWidth, sx)} height={u(L.heartHeight, sx)} />
             )}
           </Pressable>
         </View>
@@ -490,7 +493,8 @@ export function StoreDealProductCard({
               {showCoinPill ? (
                 <View style={styles.coinPill}>
                   <FyngoCoinImage
-                    size={u(L.coinSize, sx)}
+                    width={u(L.coinWidth, sx)}
+                    height={u(L.coinHeight, sx)}
                     accessibilityLabel="Reward points coin"
                   />
                   <Text

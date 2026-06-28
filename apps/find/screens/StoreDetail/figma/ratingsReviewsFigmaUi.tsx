@@ -227,8 +227,7 @@ export function RatingsDistributionCard({
 }
 
 /**
- * Mascot mirrored (scaleX) and behind summary card.
- * Summary on top → distribution below → write-review button after stack.
+ * Mascot in front of summary card (zIndex) — PNG transparency reveals card; paws on card top.
  */
 export function RatingsHeroCardsStack({
   u,
@@ -241,7 +240,7 @@ export function RatingsHeroCardsStack({
   distributionRows?: RatingDistributionRow[];
 }) {
   const L = RATINGS_REVIEWS_LAYOUT;
-  const mascotOffsetAboveSummary = L.summaryCardTop - L.mascotTop;
+  const mascotToSummary = L.mascotToSummaryTop;
   const showDistribution = distributionRows.length > 0;
 
   return (
@@ -250,19 +249,21 @@ export function RatingsHeroCardsStack({
         width: u(L.frameWidth),
         alignSelf: 'center',
         position: 'relative',
+        marginTop: u(-L.heroStackPullUp),
         marginBottom: u(L.heroStackMarginBottom),
+        overflow: 'visible',
       }}
     >
       <View
         pointerEvents="none"
         style={{
           position: 'absolute',
+          top: 0,
           left: u(L.mascotLeft),
-          top: u(-mascotOffsetAboveSummary),
           width: u(L.mascotWidth),
           height: u(L.mascotHeight),
           zIndex: L.mascotBehindZIndex,
-          elevation: 5,
+          elevation: L.mascotBehindZIndex,
         }}
       >
         <Image
@@ -276,6 +277,8 @@ export function RatingsHeroCardsStack({
           accessibilityLabel="Fyngo fox mascot behind rating card"
         />
       </View>
+
+      <View style={{ height: u(mascotToSummary), overflow: 'visible' }} />
 
       <View
         style={{

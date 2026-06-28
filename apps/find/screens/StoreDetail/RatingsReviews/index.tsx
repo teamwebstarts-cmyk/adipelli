@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Animated,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -34,6 +36,7 @@ import { RatingsReviewsSkeleton } from '../figma/ratingsReviewsSkeleton';
 import { WriteReviewModal } from '../figma/writeReviewModalFigmaUi';
 import { mapReviewResponse, type StoreDetailReview } from '../storeDetailMappers';
 import { emitStoreReviewUpdated } from '../storeReviewEvents';
+import { useRatingsReviewsStickyHeader } from './useRatingsReviewsStickyHeader';
 
 type NavProp = NativeStackNavigationProp<Record<string, object | undefined>>;
 
@@ -72,6 +75,36 @@ function mapToReviewItem(
   };
 }
 
+function formatReviewCountLabel(total: number): string {
+  return `Based on ${total} Review${total === 1 ? '' : 's'}`;
+}
+
+function summaryFromRatings(ratings: number[]): { score: string; total: number } {
+  const total = ratings.length;
+  if (total === 0) return { score: '0.0', total: 0 };
+  const avg = ratings.reduce((sum, rating) => sum + rating, 0) / total;
+  return { score: avg > 0 ? avg.toFixed(1) : '0.0', total };
+}
+
+async function syncSummaryFromStats(
+  stationId: string,
+  fallbackRatings: number[],
+): Promise<{ score: string; label: string } | null> {
+  try {
+    const stats = await reviewService.getStats(stationId);
+    return {
+      score: stats.averageRating > 0 ? stats.averageRating.toFixed(1) : '0.0',
+      label: formatReviewCountLabel(stats.totalReviews),
+    };
+  } catch {
+    const local = summaryFromRatings(fallbackRatings);
+    return {
+      score: local.score,
+      label: formatReviewCountLabel(local.total),
+    };
+  }
+}
+
 async function publishReviewUpdate(stationId: string): Promise<void> {
   try {
     const stats = await reviewService.getStats(stationId);
@@ -105,43 +138,133 @@ export default function RatingsReviewsScreen() {
   const [existingReviewId, setExistingReviewId] = useState<string | null>(null);
   const [initialReviewRating, setInitialReviewRating] = useState(0);
   const [initialReviewText, setInitialReviewText] = useState('');
+  const [userReviewDraft, setUserReviewDraft] = useState<{
+    id: string;
+    rating: number;
+    text: string;
+  } | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const {
+    collapseHeight,
+    titleTrailingGap,
+    titleBlockTranslateY,
+    titleBlockOpacity,
+    titleClipHeight,
+    titleBlockMarginBottom,
+    handleScroll,
+  } = useRatingsReviewsStickyHeader(u);
+
+  const [expandedHeaderHeight, setExpandedHeaderHeight] = useState<number | null>(null);
+  const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
+    const height = event.nativeEvent?.layout?.height;
+    if (height == null || !Number.isFinite(height)) return;
+    setExpandedHeaderHeight((prev) => prev ?? height);
+  }, []);
+
+  const expandedHeaderEstimate = useMemo(
+    () =>
+      insets.top +
+      u(16) +
+      u(20 + 35) +
+      collapseHeight +
+      titleTrailingGap,
+    [collapseHeight, insets.top, titleTrailingGap, u],
+  );
+  const expandedHeader = expandedHeaderHeight ?? expandedHeaderEstimate;
+  const collapsedHeaderBase = expandedHeader - collapseHeight - titleTrailingGap;
+  const scrollSpacerHeight = expandedHeader;
+  const headerOverlayHeight = useMemo(
+    () =>
+      Animated.add(
+        collapsedHeaderBase,
+        Animated.add(titleClipHeight, titleBlockMarginBottom),
+      ),
+    [collapsedHeaderBase, titleBlockMarginBottom, titleClipHeight],
+  );
+
+  const headerBgHeight = u(layout.headerGradientHeight) + insets.top;
 
   const distributionRows = useMemo(
     () => computeRatingDistribution(rawRatings.map((rating) => ({ rating }))),
     [rawRatings],
   );
 
-  const loadReviews = useCallback(async () => {
+  const loadReviews = useCallback(async (options?: { silent?: boolean }) => {
     if (!stationId) {
       setLoading(false);
       return;
     }
 
-    setLoading(true);
+    const silent = options?.silent === true;
+    if (!silent) {
+      setLoading(true);
+    }
     try {
-      const response = await reviewService.getByStore(stationId, { page: 1, limit: 50 });
+      const [response, existingUserReview] = await Promise.all([
+        reviewService.getByStore(stationId, { page: 1, limit: 50 }),
+        reviewService.getByUserAndStore(stationId).catch(() => null),
+      ]);
       const mapped = mapReviewResponse(response.reviews ?? []);
       const user = await session.getUser();
       const userId = user?._id ? String(user._id) : null;
-      setReviews(mapped.map((review) => mapToReviewItem(review, userId)));
-      setRawRatings(mapped.map((review) => review.rating));
+      const nextReviews = mapped.map((review) => mapToReviewItem(review, userId));
+      const nextRatings = mapped.map((review) => review.rating);
 
-      const total = response.pagination?.total ?? mapped.length;
-      const avg =
-        mapped.length > 0
-          ? mapped.reduce((sum, r) => sum + r.rating, 0) / mapped.length
-          : 0;
-      setSummaryScore(avg > 0 ? avg.toFixed(1) : '0.0');
-      setReviewCountLabel(`Based on ${total} Review${total === 1 ? '' : 's'}`);
+      setReviews(nextReviews);
+      setRawRatings(nextRatings);
+
+      if (existingUserReview?._id) {
+        const draft = {
+          id: String(existingUserReview._id),
+          rating: existingUserReview.rating ?? 0,
+          text: existingUserReview.comment ?? '',
+        };
+        setUserReviewDraft(draft);
+        setExistingReviewId(draft.id);
+      } else {
+        setUserReviewDraft(null);
+        setExistingReviewId(null);
+      }
+
+      const summary = await syncSummaryFromStats(stationId, nextRatings);
+      if (summary) {
+        setSummaryScore(summary.score);
+        setReviewCountLabel(summary.label);
+      } else {
+        const total = response.pagination?.total ?? mapped.length;
+        const local = summaryFromRatings(nextRatings);
+        setSummaryScore(local.score);
+        setReviewCountLabel(formatReviewCountLabel(total));
+      }
     } catch (loadErr) {
       console.error('Failed to load reviews:', loadErr);
-      setReviews([]);
-      setRawRatings([]);
+      if (!silent) {
+        setReviews([]);
+        setRawRatings([]);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [stationId]);
+
+  const applyReviewList = useCallback(
+    async (nextReviews: ReviewItem[]) => {
+      const nextRatings = nextReviews.map((review) => review.rating);
+      setReviews(nextReviews);
+      setRawRatings(nextRatings);
+
+      if (!stationId) return;
+      const summary = await syncSummaryFromStats(stationId, nextRatings);
+      if (summary) {
+        setSummaryScore(summary.score);
+        setReviewCountLabel(summary.label);
+      }
+    },
+    [stationId],
+  );
 
   useEffect(() => {
     loadReviews();
@@ -154,7 +277,7 @@ export default function RatingsReviewsScreen() {
   }, [navigation]);
 
   const openWriteReviewModal = useCallback(
-    async (prefill?: { reviewId: string; rating: number; text: string }) => {
+    (prefill?: { reviewId: string; rating: number; text: string }) => {
       if (!stationId) {
         Alert.alert('Error', 'Store ID is missing.');
         return;
@@ -168,24 +291,19 @@ export default function RatingsReviewsScreen() {
         return;
       }
 
-      setInitialReviewRating(0);
-      setInitialReviewText('');
-      setExistingReviewId(null);
-
-      try {
-        const existing = await reviewService.getByUserAndStore(stationId);
-        if (existing) {
-          setExistingReviewId(String(existing._id));
-          setInitialReviewRating(existing.rating ?? 0);
-          setInitialReviewText(existing.comment ?? '');
-        }
-      } catch {
+      if (userReviewDraft) {
+        setExistingReviewId(userReviewDraft.id);
+        setInitialReviewRating(userReviewDraft.rating);
+        setInitialReviewText(userReviewDraft.text);
+      } else {
         setExistingReviewId(null);
+        setInitialReviewRating(0);
+        setInitialReviewText('');
       }
 
       setWriteReviewVisible(true);
     },
-    [stationId],
+    [stationId, userReviewDraft],
   );
 
   const handleWriteReview = useCallback(() => {
@@ -216,14 +334,48 @@ export default function RatingsReviewsScreen() {
 
       setSubmitting(true);
       try {
+        const user = await session.getUser();
+        const userId = user?._id ? String(user._id) : null;
+
         if (existingReviewId) {
-          await reviewService.update(existingReviewId, payload.rating, payload.review);
+          const updated = await reviewService.update(
+            existingReviewId,
+            payload.rating,
+            payload.review,
+          );
+          const mapped = mapReviewResponse([updated]);
+          const saved = mapped[0];
+          if (saved) {
+            const nextItem = mapToReviewItem(saved, userId);
+            const nextReviews = reviews.map((review) =>
+              review.id === existingReviewId ? nextItem : review,
+            );
+            await applyReviewList(nextReviews);
+            setUserReviewDraft({
+              id: saved.id,
+              rating: payload.rating,
+              text: payload.review,
+            });
+            setExistingReviewId(saved.id);
+          }
         } else {
-          await reviewService.create(stationId, payload.rating, payload.review);
+          const created = await reviewService.create(stationId, payload.rating, payload.review);
+          const mapped = mapReviewResponse([created]);
+          const saved = mapped[0];
+          if (saved) {
+            const nextItem = mapToReviewItem(saved, userId);
+            const withoutOwn = reviews.filter((review) => !review.isOwnReview);
+            await applyReviewList([nextItem, ...withoutOwn]);
+            setUserReviewDraft({
+              id: saved.id,
+              rating: payload.rating,
+              text: payload.review,
+            });
+            setExistingReviewId(saved.id);
+          }
         }
+
         setWriteReviewVisible(false);
-        setExistingReviewId(null);
-        await loadReviews();
         await publishReviewUpdate(stationId);
       } catch (submitErr: unknown) {
         const message =
@@ -236,7 +388,7 @@ export default function RatingsReviewsScreen() {
         setSubmitting(false);
       }
     },
-    [existingReviewId, loadReviews, stationId],
+    [applyReviewList, existingReviewId, reviews, stationId],
   );
 
   const handleDeleteReview = useCallback(
@@ -246,8 +398,10 @@ export default function RatingsReviewsScreen() {
       setSubmitting(true);
       try {
         await reviewService.delete(reviewId);
+        const nextReviews = reviews.filter((review) => review.id !== reviewId);
+        await applyReviewList(nextReviews);
         setExistingReviewId(null);
-        await loadReviews();
+        setUserReviewDraft(null);
         await publishReviewUpdate(stationId);
       } catch (deleteErr: unknown) {
         const message =
@@ -260,7 +414,7 @@ export default function RatingsReviewsScreen() {
         setSubmitting(false);
       }
     },
-    [loadReviews, stationId],
+    [applyReviewList, reviews, stationId],
   );
 
   const handleReviewMenuPress = useCallback(
@@ -312,14 +466,27 @@ export default function RatingsReviewsScreen() {
           top: 0,
           left: 0,
           width: screenWidth,
-          height: u(layout.headerGradientHeight) + insets.top,
+          height: headerBgHeight,
         },
-        content: {
+        body: {
           flex: 1,
+        },
+        stickyHeader: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 3,
+          backgroundColor: '#ffffff',
         },
         headerBlock: {
           paddingHorizontal: u(layout.contentPadX),
           paddingTop: insets.top + u(16),
+          position: 'relative',
+          zIndex: 1,
+        },
+        listScroll: {
+          flex: 1,
         },
         title: {
           fontFamily: FIGMA_FONT.semibold,
@@ -336,10 +503,9 @@ export default function RatingsReviewsScreen() {
           marginTop: u(layout.subtitleMarginTop),
         },
         scrollContent: {
+          flexGrow: 1,
           paddingBottom: insets.bottom + u(32),
-        },
-        heroSpacer: {
-          marginTop: u(54),
+          overflow: 'visible',
         },
         writeReviewWrap: {
           paddingHorizontal: u(layout.contentPadX),
@@ -354,51 +520,45 @@ export default function RatingsReviewsScreen() {
           paddingVertical: u(16),
         },
       }),
-    [insets.top, insets.bottom, layout, screenWidth, u],
+    [headerBgHeight, insets.top, insets.bottom, layout, screenWidth, u],
   );
 
   return (
     <View style={styles.root}>
       <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
 
-      <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
         <TopToMiddleBg
           width={screenWidth}
-          height={u(layout.headerGradientHeight) + insets.top}
+          height={headerBgHeight}
           preserveAspectRatio="none"
           style={styles.headerGradient}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <View style={styles.content}>
+      <View style={styles.body}>
         <ScrollView
+          style={styles.listScroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
           bounces
+          keyboardShouldPersistTaps="handled"
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
         >
-          <View style={styles.headerBlock}>
-            <View style={{ marginBottom: u(20) }}>
-              <SettingsBackButton u={u} onPress={handleBack} />
-            </View>
-            <Text style={styles.title}>Ratings & Reviews</Text>
-            <Text style={styles.subtitle}>{subtitle}</Text>
-          </View>
+          <View style={{ height: scrollSpacerHeight }} />
 
           {loading ? (
-            <View style={styles.heroSpacer}>
-              <RatingsReviewsSkeleton u={u} />
-            </View>
+            <RatingsReviewsSkeleton u={u} />
           ) : (
             <>
-              <View style={styles.heroSpacer}>
-                <RatingsHeroCardsStack
-                  u={u}
-                  score={summaryScore}
-                  reviewCount={reviewCountLabel}
-                  distributionRows={distributionRows}
-                />
-              </View>
+              <RatingsHeroCardsStack
+                u={u}
+                score={summaryScore}
+                reviewCount={reviewCountLabel}
+                distributionRows={distributionRows}
+              />
 
               <View style={styles.writeReviewWrap}>
                 <RatingsWriteReviewButton u={u} onPress={handleWriteReview} />
@@ -427,6 +587,47 @@ export default function RatingsReviewsScreen() {
             </>
           )}
         </ScrollView>
+
+        <Animated.View
+          style={[styles.stickyHeader, { height: headerOverlayHeight, overflow: 'hidden' }]}
+          pointerEvents="box-none"
+        >
+          <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+            <TopToMiddleBg
+              width={screenWidth}
+              height={headerBgHeight}
+              preserveAspectRatio="none"
+              style={styles.headerGradient}
+            />
+            <AuthCardBackground screenW={screenWidth} sx={sx} />
+          </View>
+
+          <View style={styles.headerBlock} onLayout={handleHeaderLayout}>
+            <View style={{ marginBottom: u(20) }}>
+              <SettingsBackButton u={u} onPress={handleBack} />
+            </View>
+
+            <Animated.View
+              style={{
+                height: titleClipHeight,
+                overflow: 'hidden',
+                marginBottom: titleBlockMarginBottom,
+              }}
+            >
+              <Animated.View
+                style={{
+                  opacity: titleBlockOpacity,
+                  transform: [{ translateY: titleBlockTranslateY }],
+                }}
+              >
+                <Text style={styles.title}>Ratings & Reviews</Text>
+                <Text style={styles.subtitle} numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              </Animated.View>
+            </Animated.View>
+          </View>
+        </Animated.View>
       </View>
 
       <WriteReviewModal

@@ -29,7 +29,11 @@ export const RATINGS_REVIEWS_LAYOUT = {
   subtitleColor: 'rgba(2, 2, 2, 0.7)',
   subtitleLineHeight: 24,
   subtitleMarginTop: 6,
-  subtitleToHeroGap: 28,
+  subtitleToHeroGap: 12,
+  /** Paws sit on card top in Figma — card top this far below mascot top. */
+  mascotToSummaryTop: 79.19,
+  /** Pull hero stack up vs subtitle — 0 when sticky header owns the gap. */
+  heroStackPullUp: 0,
   mascotWidth: 174.22,
   mascotHeight: 174.22,
   mascotLeft: 229.56,

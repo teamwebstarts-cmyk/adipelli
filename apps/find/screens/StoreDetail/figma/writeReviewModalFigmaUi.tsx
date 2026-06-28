@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  type KeyboardEvent,
 } from 'react-native';
 
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
@@ -97,6 +98,26 @@ export function WriteReviewModal({
   const copy = WRITE_REVIEW_MODAL_COPY;
   const [rating, setRating] = useState(0);
   const [reviewText, setReviewText] = useState('');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    if (!visible) {
+      setKeyboardHeight(0);
+      return;
+    }
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = (event: KeyboardEvent) => {
+      setKeyboardHeight(event.endCoordinates.height);
+    };
+    const onHide = () => setKeyboardHeight(0);
+    const showSub = Keyboard.addListener(showEvent, onShow);
+    const hideSub = Keyboard.addListener(hideEvent, onHide);
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -122,53 +143,48 @@ export function WriteReviewModal({
   }, [onSubmit, rating, reviewText, submitting]);
 
   const sheetWidth = u(L.sheetWidth);
-  const sheetLeft = (screenWidth - sheetWidth) / 2;
+  const sheetBottom = keyboardHeight > 0 ? keyboardHeight : bottomInset > 0 ? bottomInset : 0;
 
   return (
     <Modal
       visible={visible}
       transparent
       animationType="slide"
+      statusBarTranslucent
       onRequestClose={handleClose}
     >
-      <Pressable
-        style={styles.backdrop}
-        onPress={handleClose}
-        accessibilityLabel="Close write review"
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.sheetHost}
+      <View style={styles.backdrop}>
+        <Pressable
+          style={StyleSheet.absoluteFillObject}
+          onPress={handleClose}
+          accessibilityLabel="Close write review"
+        />
+        <Pressable
+          onPress={(e) => e.stopPropagation()}
+          style={[styles.sheetHost, { marginBottom: sheetBottom }]}
         >
-          <Pressable onPress={(e) => e.stopPropagation()}>
-            <View
-              style={{
-                position: 'absolute',
-                left: sheetLeft,
-                bottom: u(L.sheetBottom),
+          <View
+            style={[
+              styles.sheet,
+              {
                 width: sheetWidth,
-              }}
-            >
-              <View
-                style={[
-                  styles.sheet,
-                  {
-                    borderTopLeftRadius: u(L.sheetRadius),
-                    borderTopRightRadius: u(L.sheetRadius),
-                    minHeight: u(L.sheetMinHeight),
-                    paddingBottom: bottomInset > 0 ? bottomInset : u(12),
-                  },
-                ]}
-              >
-                <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-                  <AuthCardBackground screenW={sheetWidth} sx={sx} />
-                </View>
+                alignSelf: 'center',
+                borderTopLeftRadius: u(L.sheetRadius),
+                borderTopRightRadius: u(L.sheetRadius),
+                paddingBottom: u(12),
+              },
+            ]}
+          >
+            <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+              <AuthCardBackground screenW={sheetWidth} sx={sx} />
+            </View>
 
-                <ScrollView
-                  keyboardShouldPersistTaps="handled"
-                  showsVerticalScrollIndicator={false}
-                  contentContainerStyle={{ paddingBottom: u(8) }}
-                >
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              bounces={false}
+              contentContainerStyle={{ paddingBottom: u(4) }}
+            >
                   <View
                     style={{
                       alignSelf: 'center',
@@ -299,12 +315,10 @@ export function WriteReviewModal({
                       </Text>
                     </Pressable>
                   </View>
-                </ScrollView>
-              </View>
-            </View>
-          </Pressable>
-        </KeyboardAvoidingView>
-      </Pressable>
+            </ScrollView>
+          </View>
+        </Pressable>
+      </View>
     </Modal>
   );
 }
@@ -316,7 +330,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sheetHost: {
-    flex: 1,
     justifyContent: 'flex-end',
   },
   sheet: {

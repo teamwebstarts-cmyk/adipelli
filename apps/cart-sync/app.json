@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Link Stores",
-    "slug": "Link-Store",
+    "slug": "link-store",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -55,7 +55,7 @@
     "extra": {
       "googleMapsApiKey": "AIzaSyBz4gCOQXBA5bW8sgR9HTNJ2Og6TqhRuKw",
       "eas": {
-        "projectId": "d8819a24-48f9-4125-bd4e-f54d6ecf72df"
+        "projectId": "12c9e683-db91-4fbd-aef9-085ef56a2fa2"
       }
     },
     "scheme": "Cart-Sync",
@@ -108,6 +108,6 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "owner": "anuragmourya975"
+    "owner": "l-d"
   }
 }

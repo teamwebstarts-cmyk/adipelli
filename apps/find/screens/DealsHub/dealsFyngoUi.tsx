@@ -211,7 +211,8 @@ export function DealsBannerCarousel({
 
   const handleLoopScrollEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const x = event.nativeEvent.contentOffset.x;
+      const x = event.nativeEvent?.contentOffset?.x;
+      if (x == null || !Number.isFinite(x)) return;
       let idx = nearestSnapIndex(x, snapOffsets);
       if (banners.length > 1 && idx >= banners.length) {
         // We reached the clone, jump back to the first banner

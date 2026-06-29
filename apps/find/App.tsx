@@ -34,6 +34,7 @@ import FavoritesScreen from "./screens/Favorites";
 import SearchScreen from "./screens/SearchScreen";
 import TopDealsListScreen from "./screens/TopDealsList";
 import TopDealsDetailScreen from "./screens/TopDealsDetail";
+import NormalProductDetailScreen from "./screens/NormalProductDetail";
 import ScanMainScreen from "./screens/Scan/ScanMain";
 import ScanSuccessScreen from "./screens/Scan/ScanSuccess";
 import ScanErrorScreen from "./screens/Scan/ScanError";
@@ -152,7 +153,7 @@ const NAV_LINKING_SCREEN_NAMES = [
   "Onboarding", "sign-in", "sign-up", "forget-password", "verify-otp",
   "create-new-password", "password-changed-success", "AgeVerification", "InterestSelection",
   "AppTabs", "station-profile", "route-navigation", "ratings-reviews", "coffee-streak",
-  "coffee-streak-dev", "coffee-streak-enrollments", "product-details", "favorites",
+  "coffee-streak-dev", "coffee-streak-enrollments", "product-details", "normal-product-detail", "favorites",
   "product-availability", "location-select", "map-location", "navigation-screen",
   "search-screen", "top-deals-list", "top-deals-detail", "upc-scanner", "scan-success",
   "scan-error", "scan-receipt", "smart-basket", "smart-basket-cart", "smart-basket-nearby",
@@ -616,6 +617,7 @@ export default function App() {
                     options={STACK_PUSH_LIST}
                   />
                   <Stack.Screen name="product-details" component={TopDealsDetailScreen} options={STACK_PUSH_HERO} />
+                  <Stack.Screen name="normal-product-detail" component={NormalProductDetailScreen} options={STACK_PUSH_HERO} />
                   <Stack.Screen name="favorites" component={FavoritesScreen} options={STACK_PUSH_LIST} />
                   <Stack.Screen name="product-availability" component={ProductAvailabilityScreen} options={STACK_PUSH_LIST} />
 

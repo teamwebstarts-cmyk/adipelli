@@ -14,6 +14,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import DealInfoBannerStar from '@/assets/icons/coffee-streak/icon-hero-star.svg';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
@@ -24,6 +25,7 @@ import {
   PRODUCT_DETAIL_LAYOUT,
   type ProductDetailData,
 } from './productDetailAssets';
+import { NORMAL_PRODUCT_DETAIL_LAYOUT } from './normalProductDetailAssets';
 import { getProductPlaceholder } from '../../utils/fallbackImages';
 
 type ScaleProps = { u: (n: number) => number };
@@ -480,6 +482,8 @@ export function ProductDetailChallengeCard({
   // rely on the active/silver ring state to convey progress as the user
   // scrolls. The non-overflowing variant keeps the orange fill.
   const barFillPercent = isOverflowing ? 0 : progressRatio * 100;
+  const barTrackWidth =
+    steps > 1 ? u((steps - 1) * stepStride) : 0;
 
   const renderStep = (index: number) => {
     const active = index < completed;
@@ -566,7 +570,8 @@ export function ProductDetailChallengeCard({
               style={{
                 position: 'absolute',
                 left: u(L.challengeStepSize / 2),
-                right: u(L.challengeStepSize / 2),
+                width: isOverflowing ? undefined : barTrackWidth,
+                right: isOverflowing ? u(L.challengeStepSize / 2) : undefined,
                 height: 2,
                 borderRadius: 100,
                 backgroundColor: '#efefef',
@@ -601,10 +606,7 @@ export function ProductDetailChallengeCard({
                 contentContainerStyle={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  // Anchor the first coin under the left end of the
-                  // static bar and the last under the right end, so
-                  // the rings line up with the bar's start/stop.
-                  paddingLeft: u(L.challengeStepSize / 2),
+                  // Left edge aligns with title/subtitle — no extra inset.
                   paddingRight: u(L.challengeStepSize / 2),
                 }}
                 accessibilityLabel={`Redemption challenge progress, ${completed} of ${steps} claims earned. Scroll horizontally to see all claims.`}
@@ -622,16 +624,12 @@ export function ProductDetailChallengeCard({
                 ))}
               </ScrollView>
             ) : (
-              /* Static layout: ≤ 5 steps, evenly spaced.
-                 The first coin is anchored at the bar's left end and
-                 the last at its right end, matching the Figma
-                 design. */
+              /* Static layout: ≤ 5 steps, left-aligned with fixed gap (Figma). */
               <View
                 style={{
                   flexDirection: 'row',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  width: '100%',
+                  columnGap: u(L.challengeStepGap),
                 }}
               >
                 {Array.from({ length: steps }).map((_, index) => renderStep(index))}
@@ -641,6 +639,321 @@ export function ProductDetailChallengeCard({
         </View>
       </LinearGradient>
     </View>
+  );
+}
+
+export function ProductDetailNormalHeader({
+  u,
+  category,
+  title,
+  favorited,
+  onToggleFavorite,
+}: ScaleProps & {
+  category?: string;
+  title: string;
+  favorited: boolean;
+  onToggleFavorite?: () => void;
+}) {
+  const L = PRODUCT_DETAIL_LAYOUT;
+  const N = NORMAL_PRODUCT_DETAIL_LAYOUT;
+  const HeartIcon = PRODUCT_DETAIL_ICONS.heart;
+  const HeartOutline = PRODUCT_DETAIL_ICONS.heartOutline;
+
+  return (
+    <View style={{ marginBottom: u(L.titleMarginBottom) }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          minHeight: u(L.categoryLineHeight),
+          marginBottom: u(L.categoryToTitleGap),
+        }}
+      >
+        <Text
+          style={{
+            flex: 1,
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(L.categorySize),
+            lineHeight: u(L.categoryLineHeight),
+            color: L.categoryColor,
+            textTransform: 'uppercase',
+            paddingRight: u(12),
+          }}
+          numberOfLines={1}
+        >
+          {category || ' '}
+        </Text>
+        <Pressable
+          onPress={onToggleFavorite}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
+          style={styles.stickyHeartButton}
+        >
+          {favorited ? (
+            <HeartIcon width={u(N.headerHeartWidth)} height={u(N.headerHeartHeight)} />
+          ) : (
+            <HeartOutline width={u(N.headerHeartWidth)} height={u(N.headerHeartHeight)} />
+          )}
+        </Pressable>
+      </View>
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(L.titleSize),
+          lineHeight: u(33),
+          color: L.titleColor,
+          paddingRight: u(N.headerHeartWidth + 12),
+        }}
+        numberOfLines={2}
+        ellipsizeMode="tail"
+      >
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+export function ProductDetailTitleRow({
+  u,
+  title,
+  favorited,
+  onToggleFavorite,
+}: ScaleProps & {
+  title: string;
+  favorited: boolean;
+  onToggleFavorite?: () => void;
+}) {
+  const L = PRODUCT_DETAIL_LAYOUT;
+  const HeartIcon = PRODUCT_DETAIL_ICONS.heart;
+  const HeartOutline = PRODUCT_DETAIL_ICONS.heartOutline;
+
+  return (
+    <View style={[styles.stickyTitleRow, { marginBottom: u(L.titleMarginBottom) }]}>
+      <View style={styles.stickyTitleMain}>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(L.titleSize),
+            lineHeight: u(33),
+            color: L.titleColor,
+          }}
+          numberOfLines={2}
+          ellipsizeMode="tail"
+        >
+          {title}
+        </Text>
+      </View>
+      <Pressable
+        onPress={onToggleFavorite}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
+        style={styles.stickyHeartButton}
+      >
+        {favorited ? (
+          <HeartIcon width={u(24)} height={u(20)} />
+        ) : (
+          <HeartOutline width={u(24)} height={u(20)} />
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
+export function ProductDetailPointsRow({
+  u,
+  points,
+}: ScaleProps & { points: string }) {
+  const L = PRODUCT_DETAIL_LAYOUT;
+  if (Number(points) <= 0) return null;
+
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: u(L.progressSectionMarginBottom) }}>
+      <FyngoCoinImage size={u(L.coinSize)} accessibilityLabel="Points coin" />
+      <Text
+        style={{
+          marginLeft: u(4),
+          fontFamily: FIGMA_FONT.medium,
+          fontSize: u(L.pointsSize),
+          lineHeight: u(33),
+          color: '#000000',
+        }}
+      >
+        {points}
+      </Text>
+    </View>
+  );
+}
+
+export function ProductDetailSplitSectionTitle({
+  u,
+  titleBold,
+  titleRegular,
+}: ScaleProps & { titleBold: string; titleRegular: string }) {
+  const L = PRODUCT_DETAIL_LAYOUT;
+  return (
+    <Text
+      style={{
+        fontFamily: FIGMA_FONT.semibold,
+        fontSize: u(L.sectionTitleSize),
+        lineHeight: u(33),
+        color: '#000000',
+        marginBottom: u(10),
+      }}
+    >
+      {titleBold}{' '}
+      <Text style={{ fontFamily: FIGMA_FONT.regular }}>{titleRegular}</Text>
+    </Text>
+  );
+}
+
+export function ProductDetailDealInfoCard({
+  u,
+  badge,
+  dealPrice,
+  originalPrice,
+  caption,
+}: ScaleProps & {
+  badge: string;
+  dealPrice: number;
+  originalPrice?: number | null;
+  caption: string;
+}) {
+  const N = NORMAL_PRODUCT_DETAIL_LAYOUT;
+  const offer = `$${dealPrice.toFixed(2)}`;
+  const original =
+    originalPrice != null && originalPrice > dealPrice
+      ? `$${originalPrice.toFixed(2)}`
+      : '';
+  const badgeLabel = /%/.test(badge) ? badge : badge.toUpperCase();
+
+  return (
+    <View
+      style={{
+        width: u(PRODUCT_DETAIL_LAYOUT.contentWidth),
+        minHeight: u(N.dealCardHeight),
+        borderRadius: u(N.dealCardRadius),
+        marginBottom: u(N.sectionGap),
+        borderWidth: 1,
+        borderColor: N.dealCardBorderColor,
+        position: 'relative',
+      }}
+    >
+      <View
+        style={{
+          ...StyleSheet.absoluteFillObject,
+          borderRadius: u(N.dealCardRadius),
+          overflow: 'hidden',
+        }}
+      >
+        <LinearGradient
+          colors={['#fff8f3', '#ffffff']}
+          start={{ x: 0, y: 0.5 }}
+          end={{ x: 1, y: 0.5 }}
+          style={StyleSheet.absoluteFillObject}
+        />
+      </View>
+      <DealInfoBannerStar
+        width={u(N.dealCardStarWidth)}
+        height={u(N.dealCardStarHeight)}
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: u(N.dealCardStarTop),
+          right: u(N.dealCardStarRight),
+          opacity: N.dealCardStarOpacity,
+        }}
+      />
+      <View
+        style={{
+          paddingHorizontal: u(N.dealCardPadX),
+          paddingVertical: u(N.dealCardPadY),
+          zIndex: 1,
+        }}
+      >
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            height: u(N.dealBadgeHeight),
+            borderRadius: u(N.dealBadgeRadius),
+            backgroundColor: '#fe5200',
+            paddingHorizontal: u(10),
+            justifyContent: 'center',
+            marginBottom: u(10),
+          }}
+        >
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.semibold,
+              fontSize: u(10),
+              lineHeight: u(12),
+              color: '#ffffff',
+              letterSpacing: /%/.test(badge) ? 0 : 0.4,
+            }}
+          >
+            {badgeLabel}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: u(8) }}>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.semibold,
+              fontSize: u(N.dealPriceSize),
+              lineHeight: u(30),
+              color: '#141414',
+              marginRight: u(8),
+            }}
+          >
+            {offer}
+          </Text>
+          {original ? (
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.regular,
+                fontSize: u(N.dealOriginalSize),
+                lineHeight: u(20),
+                color: '#808080',
+                textDecorationLine: 'line-through',
+              }}
+            >
+              {original}
+            </Text>
+          ) : null}
+        </View>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(N.dealCaptionSize),
+            lineHeight: u(N.dealCaptionLineHeight),
+            color: '#3f3f3f',
+          }}
+        >
+          {caption}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+export function ProductDetailDescriptionBlock({
+  u,
+  body,
+}: ScaleProps & { body: string }) {
+  const L = PRODUCT_DETAIL_LAYOUT;
+  if (!body.trim()) return null;
+
+  return (
+    <Text
+      style={{
+        fontFamily: FIGMA_FONT.regular,
+        fontSize: u(L.sectionBodySize),
+        lineHeight: u(L.sectionBodyLineHeight),
+        color: L.sectionBodyColor,
+      }}
+    >
+      {body}
+    </Text>
   );
 }
 
@@ -837,22 +1150,18 @@ export function ProductDetailHeroCarousel({
         style={{
           width,
           height: u(height),
-          backgroundColor: '#FFF1E7',
+          backgroundColor: NORMAL_PRODUCT_DETAIL_LAYOUT.heroPlaceholderBg,
           alignItems: 'center',
           justifyContent: 'center',
         }}
         accessibilityLabel="Product image unavailable"
       >
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.semibold,
-            fontSize: u(72),
-            color: '#FE5200',
-            textTransform: 'uppercase',
-          }}
-        >
-          {fallbackLetter}
-        </Text>
+        <Image
+          source={getProductPlaceholder(fallbackId ?? fallbackLetter)}
+          style={{ width, height: u(height) }}
+          resizeMode="contain"
+          accessibilityLabel="Product placeholder"
+        />
       </View>
     );
   }

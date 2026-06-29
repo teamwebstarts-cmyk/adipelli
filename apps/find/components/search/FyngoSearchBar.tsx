@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   Platform,
   Pressable,
@@ -19,6 +19,7 @@ import {
   SEARCH_BAR_LAYOUT,
   SEARCH_BAR_SHADOW,
 } from './searchBarAssets';
+import { useEditableSearchFocus } from './useEditableSearchFocus';
 
 export type FyngoSearchBarProps = {
   u: (n: number) => number;
@@ -57,6 +58,8 @@ export function FyngoSearchBar({
   style,
   hideShadow = false,
 }: FyngoSearchBarProps) {
+  const { inputRef, onFocus: onInputFocus, onBlur: onInputBlur, onPressIn, focusInput } =
+    useEditableSearchFocus();
   const L = SEARCH_BAR_LAYOUT;
   const SearchIcon = SEARCH_BAR_ICONS.search;
   const ScannerIcon = SEARCH_BAR_ICONS.scanner;
@@ -136,43 +139,63 @@ export function FyngoSearchBar({
       );
     }
 
+    const inputPadRight = hasRightIcon
+      ? u(L.scannerPadRight + L.scannerWidth + 8)
+      : u(L.textPadRight);
+
     return (
-      <View style={shellStyle}>
-        {icon}
-        <TextInput
-          value={value}
-          onChangeText={onChangeText}
-          onFocus={onFocus}
-          onBlur={onBlur}
-          placeholder={placeholder}
-          placeholderTextColor={L.placeholderColor}
-          autoFocus={autoFocus}
-          autoCorrect={false}
-          autoCapitalize="none"
-          returnKeyType="search"
-          clearButtonMode={Platform.OS === 'ios' ? 'while-editing' : undefined}
-          style={[
-            styles.input,
-            {
-              left: u(L.textPadLeft),
-              right: u(hasRightIcon ? L.scannerPadRight + L.scannerWidth + 8 : L.textPadRight),
-              fontSize: u(L.placeholderSize),
-              lineHeight: u(20),
-            },
-          ]}
-          {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-        />
+      <View style={[shellStyle, styles.editableRow]}>
+        <View style={styles.inputWrap}>
+          <TextInput
+            ref={inputRef}
+            value={value}
+            onChangeText={onChangeText}
+            onFocus={() => onInputFocus(onFocus)}
+            onBlur={() => onInputBlur(onBlur)}
+            onPressIn={onPressIn}
+            placeholder={placeholder}
+            placeholderTextColor={L.placeholderColor}
+            autoFocus={autoFocus}
+            autoCorrect={false}
+            autoCapitalize="none"
+            returnKeyType="search"
+            showSoftInputOnFocus
+            blurOnSubmit={false}
+            underlineColorAndroid="transparent"
+            clearButtonMode={Platform.OS === 'ios' ? 'while-editing' : undefined}
+            style={[
+              styles.inputField,
+              {
+                height: shellHeight,
+                fontSize: u(L.placeholderSize),
+                lineHeight: u(20),
+                paddingLeft: u(L.textPadLeft),
+                paddingRight: inputPadRight,
+              },
+            ]}
+            {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+          />
+          <View
+            pointerEvents="none"
+            style={[styles.iconOverlay, { left: u(L.iconPadLeft) }]}
+          >
+            <SearchIcon width={u(L.iconSize)} height={u(L.iconSize)} />
+          </View>
+        </View>
         {showClearButton ? (
           <Pressable
-            onPress={() => onChangeText?.('')}
+            onPress={() => {
+              onChangeText?.('');
+              focusInput();
+            }}
             accessibilityRole="button"
             accessibilityLabel="Clear search text"
             hitSlop={8}
             style={[
-              styles.scannerHit,
+              styles.trailingHit,
               {
-                right: u(L.scannerPadRight),
-                width: u(L.scannerWidth),
+                width: u(L.scannerWidth + 8),
+                marginRight: u(L.scannerPadRight),
               },
             ]}
           >
@@ -193,10 +216,10 @@ export function FyngoSearchBar({
             accessibilityLabel="Scan barcode"
             hitSlop={8}
             style={[
-              styles.scannerHit,
+              styles.trailingHit,
               {
-                right: u(L.scannerPadRight),
-                width: u(L.scannerWidth),
+                width: u(L.scannerWidth + 8),
+                marginRight: u(L.scannerPadRight),
               },
             ]}
           >
@@ -209,7 +232,7 @@ export function FyngoSearchBar({
 
   return (
     <View style={containerStyle}>
-      {!hideShadow && <View style={shadowStyle} />}
+      {!hideShadow && <View style={shadowStyle} pointerEvents="none" />}
       {renderContent()}
     </View>
   );
@@ -251,13 +274,33 @@ const styles = StyleSheet.create({
     textTransform: 'lowercase',
     textAlignVertical: 'center',
   },
-  input: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
+  editableRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  inputWrap: {
+    flex: 1,
+    minWidth: 0,
+    position: 'relative',
+  },
+  inputField: {
+    width: '100%',
     fontFamily: FIGMA_FONT.regular,
     color: SEARCH_BAR_LAYOUT.textColor,
     paddingVertical: 0,
+  },
+  iconOverlay: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  trailingHit: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    flexShrink: 0,
+    zIndex: 3,
   },
   scannerHit: {
     position: 'absolute',

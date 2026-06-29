@@ -44,9 +44,10 @@ export const ROUTE_NAVIGATION_LAYOUT = {
   frameHeight: 926,
   contentPadX: 9.67,
   headerTopGap: 10,
-  primaryCardGap: 5,
+  liveHeaderTopGap: 4,
+  primaryCardGap: 4,
   primaryCardWidth: 410,
-  primaryCardHeight: 107.346,
+  primaryCardHeight: 88,
   primaryCardRadius: 20,
   primaryGradientFrom: '#ffffff',
   primaryGradientTo: '#ffdec8',
@@ -102,6 +103,9 @@ export const ROUTE_NAVIGATION_LAYOUT = {
   tripBarHeight: 88,
   tripBarRadius: 16,
   recenterChipHeight: 44,
+  /** Live nav compact bottom bar (Maps-style) */
+  liveTripAccent: '#FE5200',
+  liveTripBarHeight: 68,
 } as const;
 
 export const ROUTE_NAVIGATION_COPY = {

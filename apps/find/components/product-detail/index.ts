@@ -12,10 +12,24 @@ export {
   ProductDetailHeroCarousel,
   ProductDetailHeroHeader,
   ProductDetailPointsProgress,
+  ProductDetailPointsRow,
+  ProductDetailTitleRow,
+  ProductDetailNormalHeader,
+  ProductDetailSplitSectionTitle,
+  ProductDetailDealInfoCard,
+  ProductDetailDescriptionBlock,
   ProductDetailRedemptionInfo,
   ProductDetailSection,
   ListCrossIcon,
 } from './productDetailUi';
+
+export {
+  NORMAL_PRODUCT_DETAIL_COPY,
+  NORMAL_PRODUCT_DETAIL_LAYOUT,
+  type NormalProductDetailData,
+} from './normalProductDetailAssets';
+
+export { mapNormalProductRouteToDetail } from './normalProductDetailMappers';
 
 export {
   DEFAULT_PRODUCT_DETAIL,

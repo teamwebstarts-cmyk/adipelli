@@ -551,9 +551,9 @@ function StoreRow({ u, styles, offer, onOpenStore, onOpenProduct }: StoreRowProp
 
       <View style={styles.divider} />
 
-      {offer.items.slice(0, 3).map((item) => (
+      {offer.items.slice(0, 3).map((item, index) => (
         <BasketItemRow
-          key={item.productId}
+          key={`${item.productId}-${index}`}
           item={item}
           offer={offer}
           onOpenProduct={onOpenProduct}

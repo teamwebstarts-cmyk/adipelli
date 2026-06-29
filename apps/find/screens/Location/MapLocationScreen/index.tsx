@@ -38,6 +38,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
 import SelectOnMapTopGradient from '@/assets/images/select-on-map/top-gradient.svg';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { FyngoSearchBar } from '@/components/search';
 import { PrimaryCta } from '@/screens/Auth/authFigmaUi';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -223,6 +224,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
 
     const [centerAddress, setCenterAddress] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
+    const debouncedSearchQuery = useDebouncedValue(searchQuery);
     const [searchResults, setSearchResults] = useState<LocationSuggestion[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [showSuggestions, setShowSuggestions] = useState(false);
@@ -352,27 +354,32 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
     useEffect(() => {
         if (mode !== 'picker') return;
 
-        const trimmed = searchQuery.trim();
-        const timer = setTimeout(async () => {
-            if (trimmed.length <= 2) {
-                setSearchResults([]);
-                setIsSearching(false);
-                return;
-            }
+        const trimmed = debouncedSearchQuery.trim();
+        if (trimmed.length <= 2) {
+            setSearchResults([]);
+            setIsSearching(false);
+            return;
+        }
 
-            setIsSearching(true);
+        let cancelled = false;
+        setIsSearching(true);
+
+        (async () => {
             try {
-                const results = await locationService.searchOnce(searchQuery);
+                const results = await locationService.searchOnce(trimmed);
+                if (cancelled) return;
                 setSearchResults(results || []);
             } catch {
-                setSearchResults([]);
+                if (!cancelled) setSearchResults([]);
             } finally {
-                setIsSearching(false);
+                if (!cancelled) setIsSearching(false);
             }
-        }, 400);
+        })();
 
-        return () => clearTimeout(timer);
-    }, [mode, searchQuery]);
+        return () => {
+            cancelled = true;
+        };
+    }, [mode, debouncedSearchQuery]);
 
     useEffect(() => {
         if (showStoreModal) {

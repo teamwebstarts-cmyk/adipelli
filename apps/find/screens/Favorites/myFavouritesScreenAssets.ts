@@ -17,8 +17,9 @@ export const FAVOURITES_LAYOUT = {
   subtitleColor: '#191818',
   subtitleLineHeight: 24,
   subtitleMarginTop: 6,
-  subtitleMarginBottom: 16,
-  tabMarginBottom: 24,
+  subtitleMarginBottom: 15,
+  tabMarginTop: 12,
+  tabMarginBottom: 16,
   titleGapAfterBackButton: 23.74,
   storeCardGap: 10,
   emptyMarginTop: 48,
@@ -30,7 +31,7 @@ export const FAVOURITES_LAYOUT = {
 
 export const FAVOURITES_COPY = {
   title: 'My Favourites',
-  subtitle: 'Manage your account details',
+  subtitle: 'Stores & products you\'ve saved',
   tabStores: 'Stores',
   tabProducts: 'Products',
 } as const;

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   Animated,
+  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -167,12 +168,11 @@ export default function RatingsReviewsScreen() {
       insets.top +
       u(16) +
       u(20 + 35) +
-      collapseHeight +
-      titleTrailingGap,
-    [collapseHeight, insets.top, titleTrailingGap, u],
+      collapseHeight,
+    [collapseHeight, insets.top, u],
   );
   const expandedHeader = expandedHeaderHeight ?? expandedHeaderEstimate;
-  const collapsedHeaderBase = expandedHeader - collapseHeight - titleTrailingGap;
+  const collapsedHeaderBase = expandedHeader - collapseHeight;
   const scrollSpacerHeight = expandedHeader;
   const headerOverlayHeight = useMemo(
     () =>
@@ -183,7 +183,16 @@ export default function RatingsReviewsScreen() {
     [collapsedHeaderBase, titleBlockMarginBottom, titleClipHeight],
   );
 
-  const headerBgHeight = u(layout.headerGradientHeight) + insets.top;
+  // Gradient must cover title + fox head — fixed 470pt left a visible seam on the hero.
+  const headerBgHeight = useMemo(() => {
+    const mascotOffsetAboveSummary = layout.summaryCardTop - layout.mascotTop;
+    const heroZone =
+      expandedHeader +
+      u(layout.heroSpacer) -
+      u(mascotOffsetAboveSummary) +
+      u(layout.mascotHeight * 0.62);
+    return Math.max(u(layout.headerGradientHeight), heroZone) + insets.top;
+  }, [expandedHeader, insets.top, layout, u]);
 
   const distributionRows = useMemo(
     () => computeRatingDistribution(rawRatings.map((rating) => ({ rating }))),
@@ -470,30 +479,45 @@ export default function RatingsReviewsScreen() {
         },
         body: {
           flex: 1,
+          overflow: 'visible',
         },
         stickyHeader: {
           position: 'absolute',
           top: 0,
           left: 0,
           right: 0,
-          zIndex: 3,
-          backgroundColor: '#ffffff',
+          width: screenWidth,
+          zIndex: 10,
+          elevation: 10,
+          backgroundColor: 'transparent',
+          overflow: 'visible',
         },
         headerBlock: {
+          width: screenWidth,
           paddingHorizontal: u(layout.contentPadX),
           paddingTop: insets.top + u(16),
           position: 'relative',
-          zIndex: 1,
+          zIndex: 10,
+          elevation: 10,
         },
-        listScroll: {
-          flex: 1,
+        titleClip: {
+          width: '100%',
+          overflow: 'hidden',
+        },
+        titleInner: {
+          width: '100%',
+          paddingLeft: u(4),
         },
         title: {
           fontFamily: FIGMA_FONT.semibold,
           fontSize: u(layout.titleSize),
           lineHeight: u(layout.titleLineHeight),
           color: layout.titleColor,
-          textTransform: 'capitalize',
+          ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
+        },
+        listScroll: {
+          flex: 1,
+          overflow: 'visible',
         },
         subtitle: {
           fontFamily: FIGMA_FONT.regular,
@@ -501,6 +525,10 @@ export default function RatingsReviewsScreen() {
           lineHeight: u(layout.subtitleLineHeight),
           color: layout.subtitleColor,
           marginTop: u(layout.subtitleMarginTop),
+          marginBottom: u(layout.subtitleMarginBottom),
+          alignSelf: 'stretch',
+          paddingRight: u(4),
+          ...(Platform.OS === 'android' ? { includeFontPadding: false } : null),
         },
         scrollContent: {
           flexGrow: 1,
@@ -546,6 +574,7 @@ export default function RatingsReviewsScreen() {
           keyboardShouldPersistTaps="handled"
           onScroll={handleScroll}
           scrollEventThrottle={16}
+          removeClippedSubviews={false}
         >
           <View style={{ height: scrollSpacerHeight }} />
 
@@ -553,12 +582,14 @@ export default function RatingsReviewsScreen() {
             <RatingsReviewsSkeleton u={u} />
           ) : (
             <>
-              <RatingsHeroCardsStack
-                u={u}
-                score={summaryScore}
-                reviewCount={reviewCountLabel}
-                distributionRows={distributionRows}
-              />
+              <View style={{ marginTop: u(layout.heroSpacer), overflow: 'visible', zIndex: 8, elevation: 8 }}>
+                <RatingsHeroCardsStack
+                  u={u}
+                  score={summaryScore}
+                  reviewCount={reviewCountLabel}
+                  distributionRows={distributionRows}
+                />
+              </View>
 
               <View style={styles.writeReviewWrap}>
                 <RatingsWriteReviewButton u={u} onPress={handleWriteReview} />
@@ -589,39 +620,36 @@ export default function RatingsReviewsScreen() {
         </ScrollView>
 
         <Animated.View
-          style={[styles.stickyHeader, { height: headerOverlayHeight, overflow: 'hidden' }]}
+          style={[styles.stickyHeader, { height: headerOverlayHeight }]}
           pointerEvents="box-none"
         >
-          <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-            <TopToMiddleBg
-              width={screenWidth}
-              height={headerBgHeight}
-              preserveAspectRatio="none"
-              style={styles.headerGradient}
-            />
-            <AuthCardBackground screenW={screenWidth} sx={sx} />
-          </View>
-
           <View style={styles.headerBlock} onLayout={handleHeaderLayout}>
             <View style={{ marginBottom: u(20) }}>
               <SettingsBackButton u={u} onPress={handleBack} />
             </View>
 
             <Animated.View
-              style={{
-                height: titleClipHeight,
-                overflow: 'hidden',
-                marginBottom: titleBlockMarginBottom,
-              }}
+              style={[
+                styles.titleClip,
+                {
+                  height: titleClipHeight,
+                  marginBottom: titleBlockMarginBottom,
+                },
+              ]}
             >
               <Animated.View
-                style={{
-                  opacity: titleBlockOpacity,
-                  transform: [{ translateY: titleBlockTranslateY }],
-                }}
+                style={[
+                  styles.titleInner,
+                  {
+                    opacity: titleBlockOpacity,
+                    transform: [{ translateY: titleBlockTranslateY }],
+                  },
+                ]}
               >
-                <Text style={styles.title}>Ratings & Reviews</Text>
-                <Text style={styles.subtitle} numberOfLines={1}>
+                <Text style={styles.title} numberOfLines={2}>
+                  Ratings & Reviews
+                </Text>
+                <Text style={styles.subtitle} numberOfLines={1} ellipsizeMode="tail">
                   {subtitle}
                 </Text>
               </Animated.View>

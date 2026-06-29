@@ -91,15 +91,15 @@ export const REWARDS_CARD_SHADOW = {
 export const REWARDS_IMAGES = {
   coin: FYNGO_COIN_IMAGE,
   coinSmall: FYNGO_COIN_IMAGE,
-  bronzeCoin: require('../../../assets/images/reword and offeres image/33 2.png'),
-  silverCoin: require('../../../assets/images/reword and offeres image/2 7.png'),
-  goldCoin: FYNGO_COIN_IMAGE,
+  bronzeCoin: require('../../../assets/images/reword and offeres image/bronze coins.png'),
+  silverCoin: require('../../../assets/images/reword and offeres image/silver coin.png'),
+  goldCoin: require('../../../assets/images/reword and offeres image/gole coins.png'),
   /** Figma export — node 534:3188 (saved receipts icon). */
   savedReceiptsIcon: require('../../../assets/images/rewards/saved-receipts-icon.png'),
   rewardSpendStar: require('../../../assets/images/reword and offeres image/source/bg_removal [Background removed].png'),
   receiptScanBg: require('../../../assets/images/scan/camera-preview.png'),
-  silverTierCoin: require('../../../assets/images/reword and offeres image/2 7.png'),
-  goldTierCoin: FYNGO_COIN_IMAGE,
+  silverTierCoin: require('../../../assets/images/reword and offeres image/silver coin.png'),
+  goldTierCoin: require('../../../assets/images/reword and offeres image/gole coins.png'),
 } as const;
 
 export const REWARDS_ICONS = {

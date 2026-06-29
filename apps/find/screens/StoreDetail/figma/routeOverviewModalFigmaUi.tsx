@@ -29,6 +29,7 @@ type RouteStatsRowProps = ScaleProps & {
   timeValue: string;
   distanceValue: string;
   width?: number;
+  accentColor?: string;
 };
 
 export function RouteStatsRow({
@@ -38,6 +39,7 @@ export function RouteStatsRow({
   timeValue,
   distanceValue,
   width,
+  accentColor,
 }: RouteStatsRowProps) {
   const L = ROUTE_OVERVIEW_MODAL_LAYOUT;
   const ClockIcon = ROUTE_OVERVIEW_MODAL_ICONS.clock;
@@ -87,7 +89,7 @@ export function RouteStatsRow({
               marginTop: u(2),
               fontFamily: FIGMA_FONT.semibold,
               fontSize: u(L.statsValueSize),
-              color: L.statsTextColor,
+              color: accentColor ?? L.statsTextColor,
               textTransform: 'capitalize',
             }}
           >

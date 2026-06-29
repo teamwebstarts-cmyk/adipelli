@@ -45,6 +45,8 @@ type RealtimeNavOptions = {
   stepEndThresholdMeters?: number;
   arrivalThresholdMeters?: number;
   onArrive?: () => void;
+  /** When false, no GPS watch / off-route / arrival (route preview). */
+  enabled?: boolean;
 };
 
 const DEFAULTS = {
@@ -84,6 +86,8 @@ function buildRoutePolyline(steps: RouteStep[], encodedFallback?: string): LatLn
   return merged;
 }
 
+const EMPTY_ROUTE_STEPS: RouteStep[] = [];
+
 export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavState {
   const {
     origin,
@@ -94,6 +98,7 @@ export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavStat
     initialDurationSeconds,
     initialDistanceMeters,
     onArrive,
+    enabled = true,
   } = opts;
 
   const rerouteDebounceMs = opts.rerouteDebounceMs ?? DEFAULTS.rerouteDebounceMs;
@@ -130,6 +135,19 @@ export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavStat
   const hasArrivedRef = useRef(false);
   hasArrivedRef.current = hasArrived;
   const latestLocationRef = useRef<LatLng | null>(null);
+  /** Arrival only after a real GPS watch fix — avoids false arrive on stale origin. */
+  const gotLiveFixRef = useRef(false);
+
+  useEffect(() => {
+    if (!enabled) {
+      gotLiveFixRef.current = false;
+      return;
+    }
+    gotLiveFixRef.current = false;
+    hasArrivedRef.current = false;
+    setHasArrived(false);
+    setUserLocation(origin);
+  }, [enabled, origin.latitude, origin.longitude]);
 
   const applyQuote = useCallback((quote: Awaited<ReturnType<typeof fetchRouteQuote>>) => {
     if (quote?.steps && quote.steps.length > 0) {
@@ -174,7 +192,19 @@ export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavStat
     }, rerouteDebounceMs);
   }, [applyQuote, destination, mode, origin, rerouteCooldownMs, rerouteDebounceMs]);
 
+  const initialStepsLen = initialSteps.length;
   useEffect(() => {
+    if (!enabled && initialStepsLen === 0) return;
+    setSteps(initialSteps);
+    setRoutePolyline(buildRoutePolyline(initialSteps, initialRoutePoints));
+    setCurrentStepIndex(0);
+    idxRef.current = 0;
+    hasArrivedRef.current = false;
+    setHasArrived(false);
+  }, [initialStepsLen, initialRoutePoints, enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     let posSub: Location.LocationSubscription | null = null;
     let headSub: Location.LocationSubscription | null = null;
@@ -186,9 +216,9 @@ export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavStat
 
         posSub = await Location.watchPositionAsync(
           {
-            accuracy: Location.Accuracy.Balanced,
-            timeInterval: 2000,
-            distanceInterval: 8,
+            accuracy: Location.Accuracy.BestForNavigation,
+            timeInterval: 1000,
+            distanceInterval: mode === 'walking' ? 8 : 5,
           },
           (position) => {
             if (cancelled) return;
@@ -197,6 +227,7 @@ export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavStat
               longitude: position.coords.longitude,
             };
             latestLocationRef.current = loc;
+            gotLiveFixRef.current = true;
             if (typeof position.coords.heading === 'number' && position.coords.heading >= 0) {
               setHeading(position.coords.heading);
             }
@@ -226,9 +257,10 @@ export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavStat
       posSub?.remove();
       headSub?.remove();
     };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     const stepsNow = stepsRef.current;
     const polyline =
       routePolylineRef.current.length > 1
@@ -268,7 +300,11 @@ export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavStat
     }
 
     const distanceToDest = haversineMeters(userLocation, destination);
-    if (distanceToDest <= arrivalThresholdMeters && !hasArrivedRef.current) {
+    if (
+      gotLiveFixRef.current &&
+      distanceToDest <= arrivalThresholdMeters &&
+      !hasArrivedRef.current
+    ) {
       hasArrivedRef.current = true;
       setHasArrived(true);
       onArriveRef.current?.();
@@ -282,6 +318,7 @@ export function useRealtimeNavigation(opts: RealtimeNavOptions): RealtimeNavStat
     stepEndThresholdMeters,
     arrivalThresholdMeters,
     scheduleReroute,
+    enabled,
   ]);
 
   useEffect(

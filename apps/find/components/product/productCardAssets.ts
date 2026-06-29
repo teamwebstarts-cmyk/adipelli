@@ -8,17 +8,13 @@ import type { ImageSourcePropType } from 'react-native';
 export const PRODUCT_CARD_LAYOUT = {
   carouselWidth: 180,
   gridWidth: 185,
-  // The card has a fixed height (`height` / `carouselHeight`). The vertical
-  // flow inside is:
-  //   padding-top (10) → image (96) → bottomSpacer (flex: 1) → pointsRow →
-  //   marginTop (4) → title (1 or 2 lines, hard-clipped at the 2nd-line edge) →
-  //   padding-bottom (10).
-  // The bottomSpacer absorbs the remaining height so all cards in a row are
-  // exactly the same height. A short single-line title therefore visually
-  // occupies the same space as a two-line title — the empty band appears
-  // above the points row, not below the title. Long titles clip at the
-  // second line. `height` is the value applied to the card; `carouselHeight`
-  // is a legacy alias (same value) that some old callers still reference.
+  // Fixed footer stack below the image (coin row + 2-line title slot):
+  //   image → contentGapAfterImage → pointsRow → titleGap → title (2 lines max)
+  // Single-line titles leave empty space on line 2; coin row Y stays identical.
+  contentGapAfterImage: 12,
+  pointsRowHeight: 18,
+  titleGap: 6,
+  titleLineCount: 2,
   height: 186,
   carouselHeight: 182,
   radius: 15,

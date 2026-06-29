@@ -129,7 +129,10 @@ export function dealCardToProductCardData(
     image: resolveProductImage(item) || imageFallback,
     favorited: isFavorited,
     storeId: String(item.storeId),
+    productId: item.productId != null ? String(item.productId) : undefined,
     dealPrice: item.dealPrice,
+    originalPrice: item.originalPrice,
+    dealDescription: item.dealDescription ?? item.productDescription,
     promoProductId:
       item.promoProductId != null
         ? String(item.promoProductId)

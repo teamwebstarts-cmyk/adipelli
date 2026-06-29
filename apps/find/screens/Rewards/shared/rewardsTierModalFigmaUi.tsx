@@ -64,11 +64,13 @@ export const GOLD_TIER_MODAL: TierModalContent = {
 
 export function RewardsTierModalContent({
   u,
+  bottomInset = 0,
   content,
   onEarnCoins,
   onExclusiveOffers,
   onGotIt,
 }: ScaleProps & {
+  bottomInset?: number;
   content: TierModalContent;
   onEarnCoins: () => void;
   onExclusiveOffers: () => void;
@@ -80,7 +82,7 @@ export function RewardsTierModalContent({
     content.tier === 'gold' ? REWARDS_IMAGES.goldTierCoin : REWARDS_IMAGES.silverTierCoin;
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { paddingBottom: bottomInset }]}>
       <View style={[styles.handleWrap, { paddingTop: u(12) }]}>
         <View
           style={[
@@ -119,8 +121,9 @@ export function RewardsTierModalContent({
         >
           <Image
             source={coinImage}
-            style={{ width: u(64), height: u(68), alignSelf: 'center' }}
+            style={{ width: Math.round(u(64)), height: Math.round(u(68)), alignSelf: 'center' }}
             resizeMode="contain"
+            fadeDuration={0}
             accessibilityLabel={`${content.tier} tier coin`}
           />
           <Text
@@ -358,14 +361,15 @@ export function RewardsTierDetailSheet({
           accessibilityRole="button"
           accessibilityLabel="Close tier details"
         />
-        <View style={[sheetStyles.host, { paddingBottom: Math.max(bottomInset, 12) }]}>
+        <View style={sheetStyles.host}>
           {loading || !content ? (
-            <View style={sheetStyles.loader}>
+            <View style={[sheetStyles.loader, { paddingBottom: bottomInset }]}>
               <ActivityIndicator color="#FE5200" />
             </View>
           ) : (
             <RewardsTierModalContent
               u={u}
+              bottomInset={bottomInset}
               content={content}
               onEarnCoins={onEarnCoins}
               onExclusiveOffers={onExclusiveOffers}

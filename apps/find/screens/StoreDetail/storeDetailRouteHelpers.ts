@@ -42,6 +42,11 @@ export type LatLng = { latitude: number; longitude: number };
 /** Origin considered fresh if it was resolved less than this many ms ago. */
 export const ROUTE_ORIGIN_FRESH_MS = 60_000;
 
+export type PreviewOrigin = {
+  origin: LatLng | null;
+  label: string;
+};
+
 /** Decode Google encoded polyline into map coordinates. */
 export function decodePolyline(encoded: string): LatLng[] {
   if (!encoded) return [];
@@ -90,8 +95,8 @@ function bearingToCompass(bearing: number): string {
   return points[idx];
 }
 
-/** Initial bearing in degrees from p1 → p2. */
-function bearingDegrees(p1: LatLng, p2: LatLng): number {
+/** Initial bearing in degrees from p1 → p2 (0 = north, clockwise). */
+export function bearingDegrees(p1: LatLng, p2: LatLng): number {
   const toRad = (d: number) => (d * Math.PI) / 180;
   const toDeg = (r: number) => (r * 180) / Math.PI;
   const φ1 = toRad(p1.latitude);
@@ -103,6 +108,121 @@ function bearingDegrees(p1: LatLng, p2: LatLng): number {
     Math.cos(φ1) * Math.sin(φ2) -
     Math.sin(φ1) * Math.cos(φ2) * Math.cos(λ2 - λ1);
   return (toDeg(Math.atan2(y, x)) + 360) % 360;
+}
+
+function projectOntoSegment(p: LatLng, a: LatLng, b: LatLng): LatLng {
+  const φm = ((a.latitude + b.latitude) / 2) * (Math.PI / 180);
+  const cosφ = Math.cos(φm);
+  const ax = (a.longitude - p.longitude) * cosφ;
+  const ay = a.latitude - p.latitude;
+  const bx = (b.longitude - p.longitude) * cosφ;
+  const by = b.latitude - p.latitude;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return a;
+  let t = -(ax * dx + ay * dy) / lenSq;
+  if (t < 0) t = 0;
+  if (t > 1) t = 1;
+  return {
+    latitude: a.latitude + dy * t,
+    longitude: a.longitude + (dx * t) / cosφ,
+  };
+}
+
+/** Snap GPS to the nearest point on the route (within maxSnapMeters). */
+export function snapToPolyline(point: LatLng, polyline: LatLng[], maxSnapMeters = 100): LatLng {
+  if (!polyline?.length) return point;
+  if (polyline.length === 1) return polyline[0];
+  let best = point;
+  let bestDist = Infinity;
+  for (let i = 1; i < polyline.length; i += 1) {
+    const proj = projectOntoSegment(point, polyline[i - 1], polyline[i]);
+    const d = haversineMeters(point, proj);
+    if (d < bestDist) {
+      bestDist = d;
+      best = proj;
+    }
+  }
+  return bestDist <= maxSnapMeters ? best : point;
+}
+
+/** Split route at user for traversed (muted) vs ahead (active) polylines. */
+export function splitPolylineAtUser(
+  polyline: LatLng[],
+  user: LatLng,
+): { behind: LatLng[]; ahead: LatLng[] } {
+  if (polyline.length < 2) return { behind: [], ahead: polyline };
+  let bestSeg = 0;
+  let bestDist = Infinity;
+  let bestProj = user;
+  for (let i = 1; i < polyline.length; i += 1) {
+    const proj = projectOntoSegment(user, polyline[i - 1], polyline[i]);
+    const d = haversineMeters(user, proj);
+    if (d < bestDist) {
+      bestDist = d;
+      bestSeg = i;
+      bestProj = proj;
+    }
+  }
+  const behind = [...polyline.slice(0, bestSeg), bestProj];
+  const ahead = [bestProj, ...polyline.slice(bestSeg)];
+  return { behind, ahead };
+}
+
+/** Bearing of the route segment the user is on (direction of travel). */
+export function bearingAlongPolyline(point: LatLng, polyline: LatLng[]): number | null {
+  if (polyline.length < 2) return null;
+  let bestSeg = 1;
+  let bestDist = Infinity;
+  for (let i = 1; i < polyline.length; i += 1) {
+    const proj = projectOntoSegment(point, polyline[i - 1], polyline[i]);
+    const d = haversineMeters(point, proj);
+    if (d < bestDist) {
+      bestDist = d;
+      bestSeg = i;
+    }
+  }
+  return bearingDegrees(polyline[bestSeg - 1], polyline[bestSeg]);
+}
+
+/** Move a point forward along a compass bearing (meters). */
+export function offsetByBearing(origin: LatLng, bearingDeg: number, distanceM: number): LatLng {
+  if (distanceM <= 0) return origin;
+  const R = 6371000;
+  const δ = distanceM / R;
+  const θ = (bearingDeg * Math.PI) / 180;
+  const φ1 = (origin.latitude * Math.PI) / 180;
+  const λ1 = (origin.longitude * Math.PI) / 180;
+  const φ2 = Math.asin(
+    Math.sin(φ1) * Math.cos(δ) + Math.cos(φ1) * Math.sin(δ) * Math.cos(θ),
+  );
+  const λ2 =
+    λ1 +
+    Math.atan2(
+      Math.sin(θ) * Math.sin(δ) * Math.cos(φ1),
+      Math.cos(δ) - Math.sin(φ1) * Math.sin(φ2),
+    );
+  return {
+    latitude: (φ2 * 180) / Math.PI,
+    longitude: (λ2 * 180) / Math.PI,
+  };
+}
+
+/** Resolve camera heading: route direction first so the map points "up" along the path. */
+export function resolveNavHeading(
+  location: LatLng,
+  deviceHeading: number | null,
+  polyline: LatLng[],
+  stepEnd: LatLng | null,
+): number {
+  if (stepEnd && haversineMeters(location, stepEnd) > 6) {
+    return bearingDegrees(location, stepEnd);
+  }
+  const along = bearingAlongPolyline(location, polyline);
+  if (along != null) return along;
+  if (deviceHeading != null && deviceHeading >= 0) return deviceHeading;
+  return 0;
 }
 
 /** Haversine distance in meters. */
@@ -313,6 +433,28 @@ export function promptShareLiveLocation(): Promise<boolean> {
   });
 }
 
+/** Saved app area only — no GPS permission (route preview). */
+export async function resolvePreviewOrigin(): Promise<PreviewOrigin> {
+  const cached = await locationService.getCachedCurrentLocation();
+  const saved = cached ?? locationService.getCurrentLocation();
+  if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) {
+    const label =
+      saved.label?.trim() ||
+      saved.address?.split(',')[0]?.trim() ||
+      'Your area';
+    return {
+      origin: { latitude: saved.lat, longitude: saved.lng },
+      label,
+    };
+  }
+  return { origin: null, label: '' };
+}
+
+/** Live GPS only — call when user taps Start navigation. */
+export async function requestLiveOriginForNavigation(): Promise<LatLng | null> {
+  return requestLiveLocationPermission();
+}
+
 /** Prefer saved picker/GPS location, then live GPS with permission. */
 export async function resolveRouteOriginWithPrompt(): Promise<{
   origin: LatLng | null;
@@ -377,25 +519,8 @@ export function perpendicularDistanceMeters(
   // Local equirectangular projection around the midpoint of the segment —
   // accurate to a few cm over short segments, which is all we need for
   // off-route detection.
-  const φm = ((a.latitude + b.latitude) / 2) * (Math.PI / 180);
-  const cosφ = Math.cos(φm);
-  const ax = (a.longitude - p.longitude) * cosφ;
-  const ay = a.latitude - p.latitude;
-  const bx = (b.longitude - p.longitude) * cosφ;
-  const by = b.latitude - p.latitude;
-  const dx = bx - ax;
-  const dy = by - ay;
-  const lenSq = dx * dx + dy * dy;
-  if (lenSq === 0) {
-    // Degenerate segment — treat as point distance.
-    return haversineMeters(a, p);
-  }
-  let t = -(ax * dx + ay * dy) / lenSq;
-  if (t < 0) t = 0;
-  if (t > 1) t = 1;
-  const projLat = a.latitude + dy * t;
-  const projLng = a.longitude + (dx * t) / cosφ;
-  return haversineMeters(p, { latitude: projLat, longitude: projLng });
+  const proj = projectOntoSegment(p, a, b);
+  return haversineMeters(p, proj);
 }
 
 /**
@@ -424,4 +549,20 @@ export function stepEndReached(
   thresholdMeters: number = 20,
 ): boolean {
   return haversineMeters(user, stepEnd) <= thresholdMeters;
+}
+
+if (__DEV__) {
+  const a = { latitude: 23.25, longitude: 77.4 };
+  const b = { latitude: 23.251, longitude: 77.401 };
+  const mid = snapToPolyline(
+    { latitude: 23.2505, longitude: 77.4005 },
+    [a, b],
+    500,
+  );
+  console.assert(
+    haversineMeters(mid, { latitude: 23.2505, longitude: 77.4005 }) < 30,
+    '[snapToPolyline] projects onto segment',
+  );
+  const ahead = offsetByBearing(a, 90, 100);
+  console.assert(ahead.longitude > a.longitude, '[offsetByBearing] moves east at 90°');
 }

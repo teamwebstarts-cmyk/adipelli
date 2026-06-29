@@ -31,6 +31,7 @@ import {
   TOP_DEALS_LIST_LAYOUT,
 } from './topDealsListAssets';
 import { useTopDealsListData } from './useTopDealsListData';
+import { openProductDetail } from '@/utils/productDetailNav';
 
 export default function TopDealsListScreen() {
   const navigation = useNavigation<any>();
@@ -60,11 +61,7 @@ export default function TopDealsListScreen() {
 
   const openDetail = useCallback(
     (item: ProductCardData) => {
-      // The detail screen calls `promoProductService.getByProductId(productId)`,
-      // which takes the underlying Product ObjectId — not the PromoProduct's
-      // own id (that's stored in `item.promoProductId`). The card now carries
-      // both, and the router consumes the one the backend actually wants.
-      navigation.navigate('top-deals-detail', {
+      openProductDetail(navigation, {
         productId: item.productId || item.id,
         storeId: item.storeId,
         productName: item.title,
@@ -75,6 +72,7 @@ export default function TopDealsListScreen() {
         badgeLabel: item.badge,
         rewardPoints: item.points,
         favorited: item.favorited,
+        promoProductId: item.promoProductId,
       });
     },
     [navigation],

@@ -977,11 +977,17 @@ const reportGasPrice = async (req: Request) => {
     { key: "dieselCredit", reportKey: "dieselCredit", storeKey: "gasStationPriceDieselCredit" },
   ];
   for (const { reportKey, storeKey } of fields) {
-    const byVal = new Map<number, number>();
+    const values: number[] = [];
     for (const r of reports) {
       const v = r[reportKey] ?? (reportKey === "regularCash" ? r.price : undefined);
       const n = Number(v);
       if (!Number.isFinite(n) || n < 0) continue;
+      values.push(n);
+    }
+    if (values.length < CONSENSUS_THRESHOLD) continue;
+
+    const byVal = new Map<number, number>();
+    for (const n of values) {
       byVal.set(n, (byVal.get(n) ?? 0) + 1);
     }
     let consensus: number | undefined;
@@ -992,7 +998,11 @@ const reportGasPrice = async (req: Request) => {
         consensus = v;
       }
     }
-    if (consensus != null) (store as any)[storeKey] = consensus;
+    // ponytail: 3+ matching reports → that price; else average of all reports for this grade
+    const next =
+      consensus ??
+      Number((values.reduce((sum, n) => sum + n, 0) / values.length).toFixed(2));
+    (store as any)[storeKey] = next;
   }
   const newRegularCash = (store as any).gasStationPriceRegularCash ?? (store as any).gasStationPrice;
   if (newRegularCash != null) (store as any).gasStationPrice = newRegularCash;

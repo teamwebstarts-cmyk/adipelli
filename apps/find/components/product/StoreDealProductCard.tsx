@@ -80,6 +80,8 @@ export const STORE_DEAL_PRODUCT_CARD_LAYOUT = {
   storeNameSize: 12,
   storeNameColor: '#1f2937',
   storeNameLineHeight: 14,
+  storeRowGap: 6,
+  titleMarginTop: 6,
   // Price row.
   priceOfferSize: 14,
   priceOfferLineHeight: 17,
@@ -336,7 +338,7 @@ export function StoreDealProductCard({
             spec is "show the name if it fits, hide it if it
             doesn't". The store icon is always shown so the row
             keeps its visual structure even when the name is hidden. */}
-        <View style={[styles.storeRow, { marginTop: u(L.badgeOffset, sx) }]}>
+        <View style={[styles.storeRow, { marginTop: u(L.storeRowGap, sx) }]}>
           <View style={styles.storeLeft}>
             <StoreBadgeIcon
               width={u(L.storeIconSize, sx)}
@@ -383,7 +385,7 @@ export function StoreDealProductCard({
               {
                 fontSize: u(L.titleSize, sx),
                 lineHeight: u(L.titleLineHeight, sx),
-                marginTop: u(4, sx),
+                marginTop: u(L.titleMarginTop, sx),
                 ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
               },
             ]}
@@ -417,7 +419,7 @@ export function StoreDealProductCard({
             Long price values ellipsize cleanly so the offer and the
             strikethrough never overlap. */}
         {hasPrice ? (
-          <View style={[styles.priceRowContainer, { marginTop: u(6, sx) }]}>
+          <View style={[styles.priceRowContainer, { marginTop: u(8, sx) }]}>
             <View
               style={[
                 styles.priceDividerLine,

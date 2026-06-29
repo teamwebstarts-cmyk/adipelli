@@ -227,7 +227,7 @@ export function RatingsDistributionCard({
 }
 
 /**
- * Mascot in front of summary card (zIndex) — PNG transparency reveals card; paws on card top.
+ * Mascot mirrored (scaleX) and in front of summary card — matches fingo-ui RatingsHeroCardsStack.
  */
 export function RatingsHeroCardsStack({
   u,
@@ -240,8 +240,9 @@ export function RatingsHeroCardsStack({
   distributionRows?: RatingDistributionRow[];
 }) {
   const L = RATINGS_REVIEWS_LAYOUT;
-  const mascotToSummary = L.mascotToSummaryTop;
+  const mascotOffsetAboveSummary = L.summaryCardTop - L.mascotTop;
   const showDistribution = distributionRows.length > 0;
+  const mascotSlotWidth = u(L.mascotWidth + L.mascotBleedLeft + L.mascotBleedRight);
 
   return (
     <View
@@ -249,7 +250,6 @@ export function RatingsHeroCardsStack({
         width: u(L.frameWidth),
         alignSelf: 'center',
         position: 'relative',
-        marginTop: u(-L.heroStackPullUp),
         marginBottom: u(L.heroStackMarginBottom),
         overflow: 'visible',
       }}
@@ -258,27 +258,29 @@ export function RatingsHeroCardsStack({
         pointerEvents="none"
         style={{
           position: 'absolute',
-          top: 0,
-          left: u(L.mascotLeft),
-          width: u(L.mascotWidth),
+          left: u(L.mascotLeft - L.mascotBleedLeft),
+          top: u(-mascotOffsetAboveSummary),
+          width: mascotSlotWidth,
           height: u(L.mascotHeight),
           zIndex: L.mascotBehindZIndex,
           elevation: L.mascotBehindZIndex,
+          overflow: 'visible',
         }}
       >
         <Image
           source={RATINGS_REVIEWS_IMAGES.mascot}
           style={{
-            width: '100%',
+            position: 'absolute',
+            left: u(L.mascotBleedLeft),
+            width: u(L.mascotWidth),
             height: '100%',
             transform: [{ scaleX: -1 }],
           }}
           resizeMode="contain"
+          fadeDuration={0}
           accessibilityLabel="Fyngo fox mascot behind rating card"
         />
       </View>
-
-      <View style={{ height: u(mascotToSummary), overflow: 'visible' }} />
 
       <View
         style={{

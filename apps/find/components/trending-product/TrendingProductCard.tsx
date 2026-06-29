@@ -286,7 +286,8 @@ export function TrendingProductCard({
             paddingBottom: u(L.imageBottom),
             minWidth: 0,
             paddingRight: u(36),
-            justifyContent: 'space-between',
+            justifyContent: 'center',
+            gap: u(L.contentToPriceGap),
             zIndex: 2,
           }}
         >

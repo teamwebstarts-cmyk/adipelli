@@ -28,16 +28,19 @@ export const RATINGS_REVIEWS_LAYOUT = {
   subtitleSize: 16,
   subtitleColor: 'rgba(2, 2, 2, 0.7)',
   subtitleLineHeight: 24,
-  subtitleMarginTop: 6,
-  subtitleToHeroGap: 12,
-  /** Paws sit on card top in Figma — card top this far below mascot top. */
-  mascotToSummaryTop: 79.19,
-  /** Pull hero stack up vs subtitle — 0 when sticky header owns the gap. */
-  heroStackPullUp: 0,
+  subtitleMarginTop: 0,
+  /** Small breathing room below store name before hero. */
+  subtitleMarginBottom: 10,
+  subtitleToHeroGap: 0,
+  /** Gap between header block and hero stack (fingo-ui uses 54). */
+  heroSpacer: 50,
   mascotWidth: 174.22,
   mascotHeight: 174.22,
   mascotLeft: 229.56,
   mascotTop: 120.64,
+  /** Room for scaleX flip — left paw/tail must not clip (fingo slot is tight). */
+  mascotBleedLeft: 44,
+  mascotBleedRight: 56,
   summaryCardWidth: 319.3,
   summaryCardHeight: 156.65,
   summaryCardLeft: 54.2,

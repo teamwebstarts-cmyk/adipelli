@@ -1,0 +1,17 @@
+<svg width="512" height="512" viewBox="0 0 682.667 682.667" fill="none" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<clipPath id="clip_tobacco_misc" clipPathUnits="userSpaceOnUse">
+<path d="M0 512h512V0H0Z"/>
+</clipPath>
+</defs>
+<g clip-path="url(#clip_tobacco_misc)" transform="matrix(1.33333 0 0 -1.33333 0 682.667)">
+<path d="M0 0v-26.479c0-14.557-11.934-26.479-26.504-26.479h-384.172c-14.57 0-26.503 11.922-26.503 26.479V0" transform="translate(474.59 73.959)" fill="none" stroke="#FE5200" stroke-width="20.176" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/>
+<path d="m0 0 350.242 106.059c7.597 2.294 15.676-2.011 17.972-9.601l10.459-34.437c2.297-7.589-2.04-15.661-9.609-17.955L18.822-61.992c-7.597-2.294-15.676 2.01-17.971 9.6l-10.46 34.437C-11.905-10.365-7.597-2.294 0 0Z" transform="translate(122.703 347.247)" fill="none" stroke="#FE5200" stroke-width="20.176" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/>
+<path d="m0 0 18.793-61.993" transform="translate(158.42 358.065)" fill="none" stroke="#FE5200" stroke-width="20.176" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/>
+<path d="m0 0 18.794-62.021" transform="translate(378.071 424.59)" fill="none" stroke="#FE5200" stroke-width="20.176" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/>
+<path d="M0 0c-.936-1.161-7.937-8.666-7.597-22.515C-7.937-36.335-.936-43.868 0-45c.907-1.162 7.909-8.667 7.568-22.515C7.909-81.335.907-88.869 0-90.001" transform="translate(67.287 445.122)" fill="none" stroke="#FE5200" stroke-width="20.176" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/>
+<path d="M0 0c-.907-1.133-7.909-8.666-7.568-22.486C-7.909-36.334-.907-43.839 0-45c.936-1.133 7.937-8.638 7.597-22.487C7.937-81.335.936-88.84 0-90.001" transform="translate(121.966 491)" fill="none" stroke="#FE5200" stroke-width="20.176" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/>
+<path d="M0 0h-89.375c-15.08 0-27.41 12.319-27.41 27.386v92.096c0 15.067 12.33 27.386 27.41 27.386h54.821V121.38c0-18.522 15.194-33.701 33.761-33.701 18.566 0 33.759 15.179 33.759 33.701v25.488h192.497V121.38c0-18.522 15.194-33.701 33.732-33.701 18.567 0 33.76 15.179 33.76 33.701v25.488h54.85c15.051 0 27.41-12.319 27.41-27.386V27.386C375.215 12.319 362.856 0 347.805 0H89.8" transform="translate(126.785 73.959)" fill="none" stroke="#FE5200" stroke-width="20.176" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/>
+<path d="M0 0h-.057" transform="translate(171.742 73.959)" fill="none" stroke="#FE5200" stroke-width="20.176" stroke-linecap="round" stroke-linejoin="round" stroke-miterlimit="10"/>
+</g>
+</svg>

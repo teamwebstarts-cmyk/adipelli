@@ -158,24 +158,63 @@ function isAndroidEmulatorHost(url: string): boolean {
   return url.includes("10.0.2.2");
 }
 
-/** Merge env + runtime dev URLs: Expo LAN host first; drop 10.0.2.2 on physical devices. */
-export function finalizeDevApiCandidates(urls: string[]): string[] {
+/** Hyper-V / WSL / Docker bridge — reachable on PC, not from phone on Wi-Fi. */
+function isVirtualDevHost(url: string): boolean {
+  const host = url.replace(/^[^:]+:\/\//, "").split("/")[0].split(":")[0];
+  const m = /^172\.(\d+)\./.exec(host);
+  if (!m) return false;
+  const second = Number(m[1]);
+  return second >= 16 && second <= 31;
+}
+
+/** ponytail: session pin — after first success, stop retrying dead dev IPs */
+let pinnedDevBaseUrl: string | null = null;
+
+export function pinDevBaseUrl(url: string | undefined): void {
+  if (!__DEV__ || !url?.trim()) return;
+  const normalized = normalizeApiBaseUrl(url);
+  if (pinnedDevBaseUrl === normalized) return;
+  pinnedDevBaseUrl = normalized;
+  if (__DEV__) console.log("[API] Pinned dev base URL:", normalized);
+}
+
+function hasExplicitDevApiEnv(): boolean {
+  const urls =
+    typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URLS : undefined;
+  if (urls && String(urls).trim()) return true;
+  const single =
+    typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URL : undefined;
+  return !!(single && String(single).trim());
+}
+
+/** Merge env + runtime dev URLs. Explicit .env.local → use only those (no auto IP guessing). */
+export function finalizeDevApiCandidates(
+  urls: string[],
+  options?: { preferExplicitOrder?: boolean },
+): string[] {
   let list = unique(urls.map(normalizeApiBaseUrl));
 
-  const expoHost = getExpoHost();
-  if (expoHost) {
-    const expoUrl = normalizeApiBaseUrl(`http://${expoHost}:${LOCAL_API_PORT}/api/v1/`);
-    if (!list.includes(expoUrl)) {
-      list = [expoUrl, ...list];
+  if (Constants.isDevice) {
+    list = list.filter((url) => !isAndroidEmulatorHost(url) && !isVirtualDevHost(url));
+  }
+
+  if (!options?.preferExplicitOrder) {
+    const expoHost = getExpoHost();
+    if (expoHost) {
+      const expoUrl = normalizeApiBaseUrl(`http://${expoHost}:${LOCAL_API_PORT}/api/v1/`);
+      if (!list.includes(expoUrl)) {
+        list = [expoUrl, ...list];
+      }
     }
   }
 
-  // ponytail: 10.0.2.2 is AVD-only; physical Expo Go on Wi-Fi must use LAN IP from getExpoHost
-  if (Constants.isDevice) {
-    list = list.filter((url) => !isAndroidEmulatorHost(url));
+  list = orderApiBaseUrlCandidates(list, Platform.OS, Constants.isDevice);
+
+  if (pinnedDevBaseUrl && list.includes(pinnedDevBaseUrl)) {
+    list = [pinnedDevBaseUrl, ...list.filter((u) => u !== pinnedDevBaseUrl)];
   }
 
-  return orderApiBaseUrlCandidates(list, Platform.OS, Constants.isDevice);
+  return list;
 }
 
 function getDevApiBaseUrlCandidates() {
@@ -202,14 +241,14 @@ export const getApiBaseUrlCandidates = (): string[] => {
       .map((value) => value.trim())
       .filter(Boolean);
     if (parsed.length > 0) {
-      return finalizeDevApiCandidates(parsed);
+      return finalizeDevApiCandidates(parsed, { preferExplicitOrder: true });
     }
   }
 
   const envUrl =
     typeof process !== "undefined" ? process.env?.EXPO_PUBLIC_API_BASE_URL : undefined;
   if (envUrl && String(envUrl).trim()) {
-    return finalizeDevApiCandidates([String(envUrl).trim()]);
+    return finalizeDevApiCandidates([String(envUrl).trim()], { preferExplicitOrder: true });
   }
 
   if (typeof __DEV__ !== "undefined" && __DEV__) {
@@ -250,7 +289,7 @@ export async function runOnceNoTokenInvalidation(
 }
 
 /** Clears local session when an authed request has no token; dedupes parallel calls. */
-export async function clearSessionWhenNoToken(): Promise<void> {
+export async function clearSessionOnAuthFailure(): Promise<void> {
   await runOnceNoTokenInvalidation(async () => {
     const { session } = await import("./sessionManager");
     session.clearSessionCache();
@@ -261,6 +300,10 @@ export async function clearSessionWhenNoToken(): Promise<void> {
     }
     session.triggerInvalidation();
   });
+}
+
+export async function clearSessionWhenNoToken(): Promise<void> {
+  await clearSessionOnAuthFailure();
 }
 
 export async function getAuthToken(): Promise<string | null> {
@@ -320,18 +363,19 @@ export function makeApi(
   withAuth: boolean = true,
   options: { baseUrl?: string; contentType?: string } = {}
 ): AxiosInstance {
-  const { baseUrl = getApiBaseUrl(), contentType = "application/json" } = options;
-  const fallbackBaseUrls = [
-    baseUrl,
-    ...getApiBaseUrlCandidates().filter((candidate) => candidate !== baseUrl),
-  ];
+  const { contentType = "application/json" } = options;
+  const resolveCandidates = () => {
+    const primary = options.baseUrl ? normalizeApiBaseUrl(options.baseUrl) : getApiBaseUrl();
+    return unique([primary, ...getApiBaseUrlCandidates().filter((c) => c !== primary)]);
+  };
+
   if (__DEV__) {
-    console.log("[makeApi] Creating API instance, withAuth =", withAuth, "baseUrl =", baseUrl);
-    console.log("[makeApi] Fallback URLs:", fallbackBaseUrls);
+    console.log("[makeApi] Creating API instance, withAuth =", withAuth);
+    console.log("[makeApi] Dev API URLs:", resolveCandidates());
   }
 
   const api = axios.create({
-    baseURL: baseUrl,
+    baseURL: getApiBaseUrl(),
     headers: {
       "Content-Type": contentType,
       // Disable HTTP keep-alive: React Native's HTTP stack (and many middleboxes
@@ -354,6 +398,9 @@ export function makeApi(
   // exceed the 20s default. We do this in a request interceptor (not at
   // call site) so service code stays simple.
   api.interceptors.request.use((config) => {
+    config.baseURL = options.baseUrl
+      ? normalizeApiBaseUrl(options.baseUrl)
+      : getApiBaseUrl();
     const resolved = getRequestTimeout(config.url);
     if (config.timeout !== resolved) {
       config.timeout = resolved;
@@ -366,18 +413,16 @@ export function makeApi(
       return null;
     }
 
+    const fallbackBaseUrls = resolveCandidates();
     const requestConfig = error.config as any;
     const alreadyTried: string[] = Array.isArray(requestConfig.__triedBaseUrls)
       ? requestConfig.__triedBaseUrls
-      : [requestConfig.baseURL || baseUrl];
+      : [requestConfig.baseURL || getApiBaseUrl()];
 
-    // Retry the same URL once before switching base URLs. Why: a single
-    // transient ECONNRESET / "Network Error" is usually a dropped keep-alive
-    // socket on the previous request, and the next attempt over a fresh
-    // socket succeeds. We don't want to flip to a (potentially wrong) fallback
-    // IP just because of a one-off packet loss.
     const retryAttempt: number = Number(requestConfig.__retryAttempt) || 0;
-    if (retryAttempt < 1) {
+    // ponytail: single explicit dev URL — skip same-URL retry (saves ~500ms per call)
+    const skipSameUrlRetry = hasExplicitDevApiEnv() && fallbackBaseUrls.length <= 1;
+    if (!skipSameUrlRetry && retryAttempt < 1) {
       requestConfig.__retryAttempt = retryAttempt + 1;
       const retryBaseUrl = alreadyTried[alreadyTried.length - 1];
       console.warn(
@@ -456,6 +501,7 @@ export function makeApi(
     api.interceptors.response.use(
       (response: AxiosResponse) => {
         if (__DEV__) {
+          pinDevBaseUrl(response.config.baseURL);
           console.log("[API Response] Success:", response.config.url, response.data);
         }
         // A successful response means the network is healthy. Dismiss any
@@ -527,14 +573,7 @@ export function makeApi(
             if (!isSessionDelete && !suppress) {
               console.warn("[API Response] Session expired. Navigate to login.");
               try {
-                const { session } = await import("./sessionManager");
-                session.clearSessionCache();
-                const AsyncStorage = (await import("@react-native-async-storage/async-storage")).default;
-                await AsyncStorage.removeItem(AUTHINFO_KEY);
-                if (hasWebSessionStorage()) {
-                  window.sessionStorage.removeItem(AUTHINFO_KEY);
-                }
-                session.triggerInvalidation();
+                await clearSessionOnAuthFailure();
                 if (__DEV__) console.log("[API Response] Session cleared due to 401 error");
               } catch (clearError) {
                 console.error("[API Response] Failed to clear session on 401", clearError);
@@ -565,6 +604,7 @@ export function makeApi(
     api.interceptors.response.use(
       (response: AxiosResponse) => {
         if (__DEV__) {
+          pinDevBaseUrl(response.config.baseURL);
           console.log("[API Response] Success (no auth):", response.config.url, response.data);
         }
         if (networkSuccessHandler) {
@@ -635,3 +675,15 @@ export function makeApi(
 
 export const apiWithAuth = makeApi(true);
 export const apiWithoutAuth = makeApi(false);
+
+// ponytail: self-check — Hyper-V range filtered on device
+if (__DEV__) {
+  console.assert(
+    isVirtualDevHost("http://172.29.160.1:8000/api/v1/"),
+    "[apiConfig] 172.29.x should be virtual dev host",
+  );
+  console.assert(
+    !isVirtualDevHost("http://10.172.247.60:8000/api/v1/"),
+    "[apiConfig] Wi-Fi LAN 10.x must not be virtual",
+  );
+}

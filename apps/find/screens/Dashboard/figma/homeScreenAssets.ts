@@ -23,7 +23,7 @@ import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 export const HOME_ASSETS = {
   headerBg: require('../../../assets/images/home screen images/home screeen top to middle backgoruin image.png'),
   /** Figma 440:1313 — fox mascot above search bar. */
-  headerFoxMascot: require('../../../assets/images/home screen images/home sceene seache bar charater .png'),
+  headerFoxMascot: require('../../../assets/images/home sceens seach inpur up word image righ side.png'),
   flashSaleBanner: require('../../../assets/images/home screen images/ed2d44f58fbc61a5f53498b6baf662ebaa8cfdb1.png'),
   coin: FYNGO_COIN_IMAGE,
   categoryGrocery: require('../../../assets/images/home screen images/5e184d5068e065abe6b6b3189ace8df7f90e0374.png'),
@@ -70,7 +70,8 @@ export const HOME_LAYOUT = {
   /** Figma 440:1313 — fox mascot (113.41×111.54 @ left 284.85, top 139.09). */
   headerFoxWidth: 113.41,
   headerFoxHeight: 111.54,
-  headerFoxTop: 189.09,
+  /** Nudge down — new mascot PNG has transparent padding above paws. */
+  headerFoxTop: 203,
   headerFoxLeft: 306.45,
   /** headerBlock paddingTop uses headerContentTop + safe area inset. */
   headerContentTop: 28,

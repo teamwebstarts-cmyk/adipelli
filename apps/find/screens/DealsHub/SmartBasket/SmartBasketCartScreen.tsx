@@ -37,6 +37,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -127,8 +128,43 @@ export default function SmartBasketCartScreen({
   });
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const { handleScroll, titleBlockTranslateY, titleBlockOpacity, titleClipHeight, titleBlockMarginBottom } =
-    useSmartBasketStickyHeader(u, layout.bestPriceSubtitleSearchGap);
+  const {
+    collapseHeight,
+    titleTrailingGap,
+    handleScroll,
+    titleBlockTranslateY,
+    titleBlockOpacity,
+    titleClipHeight,
+    titleBlockMarginBottom,
+  } = useSmartBasketStickyHeader(u, layout.bestPriceSubtitleSearchGap);
+
+  const [expandedHeaderHeight, setExpandedHeaderHeight] = useState<number | null>(null);
+  const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
+    const height = event.nativeEvent.layout.height;
+    setExpandedHeaderHeight((prev) => (prev == null ? height : Math.max(prev, height)));
+  }, []);
+
+  const expandedHeaderEstimate = useMemo(
+    () =>
+      insets.top +
+      u(16) +
+      u(20 + 35) +
+      collapseHeight +
+      titleTrailingGap +
+      u(layout.searchHeight),
+    [collapseHeight, insets.top, layout.searchHeight, titleTrailingGap, u],
+  );
+  const expandedHeader = expandedHeaderHeight ?? expandedHeaderEstimate;
+  const collapsedHeaderBase = expandedHeader - collapseHeight - titleTrailingGap;
+  const scrollSpacerHeight = expandedHeader;
+  const headerOverlayHeight = useMemo(
+    () =>
+      Animated.add(
+        collapsedHeaderBase,
+        Animated.add(titleClipHeight, titleBlockMarginBottom),
+      ),
+    [collapsedHeaderBase, titleBlockMarginBottom, titleClipHeight],
+  );
 
   const comparisonItems: ComparisonItem[] = liveComparisonItems;
 
@@ -195,8 +231,12 @@ export default function SmartBasketCartScreen({
           flex: 1,
         },
         stickyHeader: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
           zIndex: 2,
-          backgroundColor: 'transparent',
+          backgroundColor: '#ffffff',
         },
         scrollContent: {
           flexGrow: 1,
@@ -348,8 +388,55 @@ export default function SmartBasketCartScreen({
       </View>
 
       <View style={styles.body}>
-        <View style={styles.stickyHeader}>
-          <View style={styles.headerBlock}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+        >
+          <View style={{ height: scrollSpacerHeight }} />
+          <View style={styles.listBlock}>
+            {isEmpty ? (
+              <View style={styles.emptyBlock}>
+                <FyngoEmptyState
+                  u={u}
+                  title={SMART_BASKET_COPY.cartEmptyTitle}
+                  description={SMART_BASKET_EMPTY_COPY.description}
+                />
+              </View>
+            ) : (
+              visibleProducts.map((item) => (
+                <SmartBasketProductCard
+                  key={item.id}
+                  u={u}
+                  sx={sx}
+                  item={item}
+                  expanded={expandedId === item.id}
+                  onToggleExpand={() => toggleExpand(item.id)}
+                  onToggleFavorite={() => onHeartPress(item.id)}
+                />
+              ))
+            )}
+          </View>
+        </ScrollView>
+
+        <Animated.View
+          style={[styles.stickyHeader, { height: headerOverlayHeight, overflow: 'hidden' }]}
+          pointerEvents="box-none"
+        >
+          <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+            <TopToMiddleBg
+              width={screenWidth}
+              height={u(layout.headerGradientHeight)}
+              preserveAspectRatio="none"
+              style={styles.topToMiddleBg}
+            />
+            <AuthCardBackground screenW={screenWidth} sx={sx} />
+          </View>
+
+          <View style={styles.headerBlock} onLayout={handleHeaderLayout}>
             <View style={styles.topRow}>
               <Pressable
                 onPress={handleBack}
@@ -442,40 +529,7 @@ export default function SmartBasketCartScreen({
               ) : null}
             </View>
           </View>
-        </View>
-
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-        >
-          <View style={styles.listBlock}>
-            {isEmpty ? (
-              <View style={styles.emptyBlock}>
-                <FyngoEmptyState
-                  u={u}
-                  title={SMART_BASKET_COPY.cartEmptyTitle}
-                  description={SMART_BASKET_EMPTY_COPY.description}
-                />
-              </View>
-            ) : (
-              visibleProducts.map((item) => (
-                <SmartBasketProductCard
-                  key={item.id}
-                  u={u}
-                  sx={sx}
-                  item={item}
-                  expanded={expandedId === item.id}
-                  onToggleExpand={() => toggleExpand(item.id)}
-                  onToggleFavorite={() => onHeartPress(item.id)}
-                />
-              ))
-            )}
-          </View>
-        </ScrollView>
+        </Animated.View>
       </View>
     </View>
   );

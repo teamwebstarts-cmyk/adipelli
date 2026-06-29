@@ -7,9 +7,13 @@ import { RATINGS_REVIEWS_LAYOUT } from '../figma/ratingsReviewsScreenAssets';
 export function useRatingsReviewsStickyHeader(u: (n: number) => number) {
   const headerScrollY = useRef(new Animated.Value(0)).current;
   const layout = RATINGS_REVIEWS_LAYOUT;
+  const titleClipSlack = u(4);
   const collapseHeight = u(
-    layout.titleLineHeight + layout.subtitleMarginTop + layout.subtitleLineHeight,
-  );
+    layout.titleLineHeight +
+      layout.subtitleMarginTop +
+      layout.subtitleLineHeight +
+      layout.subtitleMarginBottom,
+  ) + titleClipSlack;
   const titleTrailingGap = u(layout.subtitleToHeroGap);
 
   const titleBlockTranslateY = headerScrollY.interpolate({

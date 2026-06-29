@@ -15,6 +15,7 @@ import { fetchWithCache, queryKeys, queryTTL, useQuery } from '../../hooks/query
 import { filterProductsForUser, filterStationsForUser } from '../../services/ageRestriction';
 import type { ProductSuggestion, StationSuggestion } from '../../services/search';
 
+import { useDebouncedValue, SEARCH_DEBOUNCE_MS } from '../../hooks/useDebouncedValue';
 import {
   mapPopularProductToTrending,
   mapProductSuggestionToTrending,
@@ -32,6 +33,7 @@ export function useSearchScreenData(initialQuery = '') {
   const navigation = useNavigation<any>();
 
   const [query, setQuery] = useState(initialQuery);
+  const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
   const [loading, setLoading] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -163,7 +165,7 @@ export function useSearchScreenData(initialQuery = '') {
   }, [navigation, syncLocation]);
 
   useEffect(() => {
-    const trimmed = query.trim();
+    const trimmed = debouncedQuery.trim();
     if (!trimmed) {
       setStations([]);
       setProducts([]);
@@ -171,8 +173,10 @@ export function useSearchScreenData(initialQuery = '') {
       return;
     }
 
+    let cancelled = false;
     setLoading(true);
-    const timer = setTimeout(async () => {
+
+    (async () => {
       try {
         const res = await searchService.suggest({
           q: trimmed,
@@ -180,20 +184,23 @@ export function useSearchScreenData(initialQuery = '') {
           lat: location?.lat,
           lng: location?.lng,
         });
-        if (query.trim() !== trimmed) return;
+        if (cancelled) return;
         setProducts((res?.products || []) as ProductSuggestion[]);
         setStations((res?.stations || []) as StationSuggestion[]);
       } catch {
-        if (query.trim() !== trimmed) return;
-        setProducts([]);
-        setStations([]);
+        if (!cancelled) {
+          setProducts([]);
+          setStations([]);
+        }
       } finally {
-        if (query.trim() === trimmed) setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    }, 300);
+    })();
 
-    return () => clearTimeout(timer);
-  }, [query, location]);
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedQuery, location?.lat, location?.lng]);
 
   const displayedStations = useMemo(() => {
     const filtered = filterStationsForUser(isSearching ? stations : popularStores, user) as StationSuggestion[];

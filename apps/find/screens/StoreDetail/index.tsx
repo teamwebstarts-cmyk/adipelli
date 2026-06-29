@@ -28,7 +28,8 @@ import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { HomeFilterChip } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { getStorePlaceholder } from '../../utils/fallbackImages';
-import { isActivePromoTrendingProduct } from '@/utils/trendingProductNav';
+import { openProductDetail, pricesFromShopCard } from '@/utils/productDetailNav';
+import { promoProductService } from '../../services';
 
 import {
   ShopDetailActionRow,
@@ -42,9 +43,7 @@ import {
 } from './figma/shopDetailFigmaUi';
 import { OpeningHoursModal } from './figma/openingHoursModalFigmaUi';
 import { OPENING_HOURS_MODAL_COPY } from './figma/openingHoursModalAssets';
-import { RouteOverviewModal } from './figma/routeOverviewModalFigmaUi';
 import { ShopDetailScreenSkeleton } from './figma/shopDetailSkeleton';
-import type { RouteTravelMode } from './figma/routeOverviewModalAssets';
 import {
   SHOP_DETAIL_FLASH_SALE_AFTER_INDEX,
   SHOP_DETAIL_IMAGES,
@@ -52,8 +51,10 @@ import {
   toShopDetailListCard,
 } from './figma/shopDetailScreenAssets';
 import { filterShopProducts } from './storeDetailMappers';
-import { fetchRouteQuotes, resolveRouteOriginWithPrompt, haversineMeters, type LatLng } from './storeDetailRouteHelpers';
 import { useStoreDetailData } from './useStoreDetailData';
+import { mapFuelPricesFromStore } from './storeDetailFuelHelpers';
+import { ShopDetailFuelPricesPanel } from './figma/fuelPricesFigmaUi';
+import { FuelPriceUpdateModal } from './figma/fuelPriceUpdateModalFigmaUi';
 
 type NavProp = NativeStackNavigationProp<Record<string, object | undefined>>;
 
@@ -90,21 +91,11 @@ export default function StoreDetailScreen() {
     loadMoreProducts,
     toggleFavorite,
     refresh,
+    rawStation,
   } = useStoreDetailData();
 
   const [openingHoursVisible, setOpeningHoursVisible] = useState(false);
-  const [routeOverviewVisible, setRouteOverviewVisible] = useState(false);
-  const [routeQuotesLoading, setRouteQuotesLoading] = useState(false);
-  const [routeTimeValue, setRouteTimeValue] = useState<string | undefined>();
-  const [routeDistanceValue, setRouteDistanceValue] = useState<string | undefined>();
-  const [routeVehicleDuration, setRouteVehicleDuration] = useState<string | undefined>();
-  const [routeWalkingDuration, setRouteWalkingDuration] = useState<string | undefined>();
-  const [routeOrigin, setRouteOrigin] = useState<LatLng | null>(null);
-  const [routeOriginResolvedAt, setRouteOriginResolvedAt] = useState<number>(0);
-  const [routeQuote, setRouteQuote] = useState<{
-    driving: import('./storeDetailRouteHelpers').RouteQuote | null;
-    walking: import('./storeDetailRouteHelpers').RouteQuote | null;
-  } | null>(null);
+  const [fuelModalVisible, setFuelModalVisible] = useState(false);
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [productFavorites, setProductFavorites] = useState<Record<string, boolean>>({});
@@ -122,6 +113,10 @@ export default function StoreDetailScreen() {
 
   const layout = SHOP_DETAIL_LAYOUT;
   const heroHeightPx = u(layout.heroHeight);
+  const fuelData = useMemo(
+    () => mapFuelPricesFromStore(rawStation),
+    [rawStation],
+  );
 
   const updateStoreHeaderPinned = useCallback(
     (y: number) => {
@@ -253,102 +248,21 @@ export default function StoreDetailScreen() {
 
   const openOpeningHours = useCallback(() => setOpeningHoursVisible(true), []);
   const closeOpeningHours = useCallback(() => setOpeningHoursVisible(false), []);
-  const openRouteOverview = useCallback(() => setRouteOverviewVisible(true), []);
-  const closeRouteOverview = useCallback(() => {
-    setRouteOverviewVisible(false);
-    setRouteQuotesLoading(false);
-  }, []);
 
-  useEffect(() => {
-    if (!routeOverviewVisible || !coordinates) return;
-
-    let mounted = true;
-    setRouteQuotesLoading(true);
-
-    async function loadQuotes() {
-      const resolved = await resolveRouteOriginWithPrompt();
-      if (!mounted) return;
-
-      if (!resolved.origin) {
-        Alert.alert(
-          'Location Required',
-          'GPS/Location permission is required to calculate directions. Please make sure location services are enabled.',
-          [{ text: 'OK', onPress: () => {
-            if (mounted) {
-              setRouteOverviewVisible(false);
-            }
-          }}]
-        );
-        setRouteTimeValue(store?.driveTime);
-        setRouteDistanceValue(store?.distance);
-        setRouteVehicleDuration(store?.driveTime);
-        setRouteWalkingDuration('—');
-        setRouteQuote(null);
-        setRouteQuotesLoading(false);
-        return;
-      }
-
-      // Validate distance is between 10 km and 30 km
-      const distMeters = haversineMeters(resolved.origin, {
-        latitude: coordinates!.lat,
-        longitude: coordinates!.lng,
-      });
-      const distKm = distMeters / 1000;
-
-      if (distKm > 30) {
-        Alert.alert(
-          'Out of Range',
-          `Directions are only available if you are within 30 km of the store. Your current distance is ${distKm.toFixed(1)} km.`,
-          [{ text: 'OK', onPress: () => {
-            if (mounted) {
-              setRouteOverviewVisible(false);
-            }
-          }}]
-        );
-        setRouteTimeValue(store?.driveTime);
-        setRouteDistanceValue(store?.distance);
-        setRouteVehicleDuration(store?.driveTime);
-        setRouteWalkingDuration('—');
-        setRouteQuote(null);
-        setRouteQuotesLoading(false);
-        return;
-      }
-
-      setRouteOrigin(resolved.origin);
-      setRouteOriginResolvedAt(Date.now());
-
-      const destination: LatLng = {
-        latitude: coordinates!.lat,
-        longitude: coordinates!.lng,
-      };
-
-      try {
-        const { driving, walking } = await fetchRouteQuotes(resolved.origin, destination);
-        if (!mounted) return;
-
-        const activeQuote = driving ?? walking;
-        setRouteQuote({ driving, walking });
-        setRouteVehicleDuration(driving?.duration ?? store?.driveTime);
-        setRouteWalkingDuration(walking?.duration ?? '—');
-        setRouteTimeValue(activeQuote?.duration ?? store?.driveTime);
-        setRouteDistanceValue(activeQuote?.distance ?? store?.distance);
-      } catch {
-        if (!mounted) return;
-        setRouteTimeValue(store?.driveTime);
-        setRouteDistanceValue(store?.distance);
-        setRouteVehicleDuration(store?.driveTime);
-        setRouteWalkingDuration('—');
-        setRouteQuote(null);
-      } finally {
-        if (mounted) setRouteQuotesLoading(false);
-      }
+  const openRoutePreview = useCallback(() => {
+    if (!coordinates || !stationId) {
+      Alert.alert('Location not available', 'Unable to get directions for this store.');
+      return;
     }
-
-    loadQuotes();
-    return () => {
-      mounted = false;
-    };
-  }, [coordinates?.lat, coordinates?.lng, routeOverviewVisible, store?.distance, store?.driveTime]);
+    navigation.navigate('route-navigation', {
+      storeId: stationId,
+      destinationName: store?.name,
+      destinationAddress: store?.address,
+      latitude: coordinates.lat,
+      longitude: coordinates.lng,
+      preview: true,
+    });
+  }, [coordinates, navigation, stationId, store?.address, store?.name]);
 
   const handleShare = useCallback(async () => {
     if (!store) return;
@@ -361,107 +275,37 @@ export default function StoreDetailScreen() {
     }
   }, [store]);
 
-  const handleStartNavigation = useCallback(
-    async (travelMode: RouteTravelMode) => {
-      setRouteOverviewVisible(false);
-      if (!coordinates || !stationId) {
-        Alert.alert('Location not available', 'Unable to get directions for this store.');
-        return;
-      }
-
-      // Re-resolve origin if the modal has been open for a while; otherwise
-      // reuse the GPS we already grabbed so the navigation screen doesn't
-      // prompt for permission twice.
-      const ageMs = Date.now() - routeOriginResolvedAt;
-      let origin = routeOrigin;
-      if (!origin || ageMs > 60_000) {
-        const refreshed = await resolveRouteOriginWithPrompt();
-        if (refreshed.origin) {
-          // Double check distance limit on refreshed location
-          const distMeters = haversineMeters(refreshed.origin, {
-            latitude: coordinates.lat,
-            longitude: coordinates.lng,
-          });
-          const distKm = distMeters / 1000;
-          if (distKm > 30) {
-            Alert.alert(
-              'Out of Range',
-              `Directions are only available if you are within 30 km of the store. Your current distance is ${distKm.toFixed(1)} km.`
-            );
-            return;
-          }
-          origin = refreshed.origin;
-          setRouteOrigin(origin);
-          setRouteOriginResolvedAt(Date.now());
-        } else {
-          Alert.alert(
-            'Location Required',
-            'GPS/Location permission is required to calculate directions.'
-          );
-          return;
-        }
-      }
-
-      const googleMode: 'driving' | 'walking' =
-        travelMode === 'walking' ? 'walking' : 'driving';
-      const chosenQuote = routeQuote?.[googleMode] ?? null;
-      const fallbackDuration =
-        travelMode === 'walking' ? routeWalkingDuration : routeVehicleDuration;
-      const fallbackDistance = routeDistanceValue ?? store?.distance;
-
-      navigation.navigate('route-navigation', {
-        storeId: stationId,
-        destinationName: store?.name,
-        destinationAddress: store?.address,
-        latitude: coordinates.lat,
-        longitude: coordinates.lng,
-        travelMode,
-        estimatedTime: chosenQuote?.duration ?? fallbackDuration ?? store?.driveTime ?? '—',
-        remainingDistance: chosenQuote?.distance ?? fallbackDistance ?? '—',
-        originLat: origin?.latitude,
-        originLng: origin?.longitude,
-        originResolvedAt: origin ? Date.now() : routeOriginResolvedAt,
-        routePoints: chosenQuote?.points,
-        routeDistance: chosenQuote?.distance,
-        routeDuration: chosenQuote?.duration,
-        // Numeric values + per-step instructions feed the realtime
-        // navigation hook (auto-follow camera, live ETA, off-route
-        // detection) without forcing the navigation screen to refetch.
-        routeDistanceMeters: chosenQuote?.distanceMeters,
-        routeDurationSeconds: chosenQuote?.durationSeconds,
-        routeSteps: chosenQuote?.steps,
-      });
-    },
-    [
-      coordinates,
-      navigation,
-      routeDistanceValue,
-      routeOrigin,
-      routeOriginResolvedAt,
-      routeQuote,
-      routeVehicleDuration,
-      routeWalkingDuration,
-      stationId,
-      store?.address,
-      store?.distance,
-      store?.driveTime,
-      store?.name,
-    ],
-  );
-
   const openProduct = useCallback(
     (item: ShopProductCardData) => {
       if (!stationId) return;
-      const listCard = toShopDetailListCard(item, store?.name ?? '');
-      if (isActivePromoTrendingProduct(listCard)) {
-        navigation.navigate('top-deals-detail', {
-          productId: item.id,
-          storeId: stationId,
-        });
-      }
-      // Already on this store's page — non-promo products need no navigation.
+      const { dealPrice, originalPrice } = pricesFromShopCard(item);
+      const payload = {
+        productId: item.id,
+        storeId: stationId,
+        productName: item.title,
+        category: item.category,
+        dealPrice,
+        originalPrice,
+        dealDescription: item.description,
+        productDescription: item.description,
+        badgeLabel: item.discountLabel || 'Limited Deal',
+        favorited: item.favorited,
+      };
+
+      void (async () => {
+        try {
+          const promo = await promoProductService.getByProductId(item.id);
+          if (promo?._id) {
+            openProductDetail(navigation, { ...payload, promoProductId: String(promo._id) });
+            return;
+          }
+        } catch {
+          /* non-promo product */
+        }
+        openProductDetail(navigation, payload);
+      })();
     },
-    [navigation, stationId, store?.name],
+    [navigation, stationId],
   );
 
   const toggleListFavorite = useCallback((id: string) => {
@@ -555,13 +399,13 @@ export default function StoreDetailScreen() {
       if (!store) return null;
 
       if (viewMode === 'list') {
-        return items.map((item) => {
+        return items.map((item, index) => {
           const listItem = toShopDetailListCard(
             { ...item, favorited: productFavorites[item.id] ?? item.favorited },
             store.name,
           );
           return (
-            <View key={item.id} style={styles.listItem}>
+            <View key={`${item.id}-${index}`} style={styles.listItem}>
               <TrendingProductCard
                 u={u}
                 coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
@@ -576,9 +420,9 @@ export default function StoreDetailScreen() {
 
       return chunkProducts(items, 2).map((row, rowIndex) => (
         <View key={`row-${rowIndex}`} style={styles.gridRow}>
-          {row.map((item) => (
+          {row.map((item, colIndex) => (
             <ShopProductCard
-              key={item.id}
+              key={`${item.id}-${rowIndex}-${colIndex}`}
               sx={sx}
               {...item}
               onPress={() => openProduct(item)}
@@ -733,9 +577,16 @@ export default function StoreDetailScreen() {
             screenWidth={screenWidth}
             onRatingPress={openRatingsReviews}
           />
+          {fuelData ? (
+            <ShopDetailFuelPricesPanel
+              u={u}
+              fuel={fuelData}
+              onUpdatePress={() => setFuelModalVisible(true)}
+            />
+          ) : null}
           <ShopDetailActionRow
             u={u}
-            onDirections={openRouteOverview}
+            onDirections={openRoutePreview}
             onShare={handleShare}
           />
         </View>
@@ -846,20 +697,21 @@ export default function StoreDetailScreen() {
         }
       />
 
-      <RouteOverviewModal
-        u={u}
-        sx={sx}
-        screenWidth={screenWidth}
-        bottomInset={insets.bottom}
-        visible={routeOverviewVisible}
-        onClose={closeRouteOverview}
-        onStartNavigation={handleStartNavigation}
-        loading={routeQuotesLoading}
-        timeValue={routeTimeValue ?? store.driveTime}
-        distanceValue={routeDistanceValue ?? store.distance}
-        vehicleDuration={routeVehicleDuration ?? store.driveTime}
-        walkingDuration={routeWalkingDuration ?? '—'}
-      />
+      {fuelData && stationId ? (
+        <FuelPriceUpdateModal
+          u={u}
+          visible={fuelModalVisible}
+          screenWidth={screenWidth}
+          bottomInset={insets.bottom}
+          storeId={stationId}
+          fuel={fuelData}
+          onClose={() => setFuelModalVisible(false)}
+          onUpdated={() => {
+            void refresh();
+          }}
+        />
+      ) : null}
+
     </View>
   );
 }

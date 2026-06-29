@@ -14,6 +14,9 @@ import {
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import * as Location from 'expo-location';
 import { useNavigation } from '@react-navigation/native';
@@ -48,8 +51,12 @@ import { useDashboardData } from './useDashboardData';
 import { useHomeStickyHeader } from './useHomeStickyHeader';
 import { getBannerPlaceholder } from '../../utils/fallbackImages';
 import { locationService } from '../../services';
+
+/** Nearby stores revealed per scroll batch (client-side from home feed). */
+const HOME_STORES_BATCH_SIZE = 5;
 import { requestGpsLocation } from '../../services/locationHydration';
 import { normalizeCategoryKey } from '../DealsHub/dealsHubScroll';
+import { openProductDetail } from '@/utils/productDetailNav';
 
 const HomeBannerItem = React.memo(({
   banner,
@@ -138,22 +145,102 @@ export default function CustomerHomeScreen() {
   const [isSettingGpsLocation, setIsSettingGpsLocation] = useState(false);
   const bannerScrollRef = useRef<ScrollView>(null);
 
+  const padX = u(HOME_LAYOUT.contentPadX);
+  const contentWidth = u(HOME_LAYOUT.contentWidth);
+  const headerBgHeight = u(HOME_LAYOUT.headerBgHeight) + insets.top;
+
+  const allStoreCards = useMemo(
+    () => displayedStations.map(mapStationToHomeStoreCard),
+    [displayedStations],
+  );
+
+  const [visibleStoreCount, setVisibleStoreCount] = useState(HOME_STORES_BATCH_SIZE);
+  const [loadingMoreStores, setLoadingMoreStores] = useState(false);
+  const loadingMoreStoresRef = useRef(false);
+  const visibleStoreCountRef = useRef(visibleStoreCount);
+  visibleStoreCountRef.current = visibleStoreCount;
+  const allStoreCardsRef = useRef(allStoreCards);
+  allStoreCardsRef.current = allStoreCards;
+
+  useEffect(() => {
+    setVisibleStoreCount(HOME_STORES_BATCH_SIZE);
+    setLoadingMoreStores(false);
+    loadingMoreStoresRef.current = false;
+  }, [displayedStations]);
+
+  const storeCards = useMemo(
+    () => allStoreCards.slice(0, visibleStoreCount),
+    [allStoreCards, visibleStoreCount],
+  );
+
+  const hasMoreStores = visibleStoreCount < allStoreCards.length;
+  const hasMoreStoresRef = useRef(hasMoreStores);
+  hasMoreStoresRef.current = hasMoreStores;
+
+  const loadMoreStores = useCallback(() => {
+    if (loadingMoreStoresRef.current || !hasMoreStoresRef.current) return;
+    loadingMoreStoresRef.current = true;
+    setLoadingMoreStores(true);
+    // ponytail: client-side batch from cached feed — skeleton beat before reveal
+    setTimeout(() => {
+      const total = allStoreCardsRef.current.length;
+      setVisibleStoreCount((count) => Math.min(count + HOME_STORES_BATCH_SIZE, total));
+      setLoadingMoreStores(false);
+      loadingMoreStoresRef.current = false;
+    }, 180);
+  }, []);
+
+  const tryLoadMoreStores = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+    const distanceFromBottom =
+      contentSize.height - layoutMeasurement.height - contentOffset.y;
+    if (
+      distanceFromBottom < 320 &&
+      hasMoreStoresRef.current &&
+      !loadingMoreStoresRef.current
+    ) {
+      loadMoreStores();
+    }
+  }, [loadMoreStores]);
+
   const {
+    collapseHeight,
+    titleTrailingGap,
     titleBlockTranslateY,
     titleBlockOpacity,
     titleClipHeight,
     titleBlockMarginBottom,
     foxOpacity,
-    handleScroll: handleDashboardScroll,
-  } = useHomeStickyHeader(u);
+    handleScroll,
+  } = useHomeStickyHeader(u, tryLoadMoreStores);
 
-  const padX = u(HOME_LAYOUT.contentPadX);
-  const contentWidth = u(HOME_LAYOUT.contentWidth);
-  const headerBgHeight = u(HOME_LAYOUT.headerBgHeight) + insets.top;
+  const [expandedHeaderHeight, setExpandedHeaderHeight] = useState<number | null>(null);
+  const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
+    const height = event.nativeEvent.layout.height;
+    setExpandedHeaderHeight((prev) => prev ?? height);
+  }, []);
 
-  const storeCards = useMemo(
-    () => displayedStations.slice(0, 2).map(mapStationToHomeStoreCard),
-    [displayedStations],
+  const expandedHeaderEstimate = useMemo(
+    () =>
+      insets.top +
+      u(HOME_LAYOUT.headerContentTop) +
+      u(22 + 6 + 20 + 24) +
+      collapseHeight +
+      titleTrailingGap +
+      u(HOME_LAYOUT.searchHeight) +
+      u(8),
+    [collapseHeight, insets.top, titleTrailingGap, u],
+  );
+  const expandedHeader = expandedHeaderHeight ?? expandedHeaderEstimate;
+  const collapsedHeaderBase = expandedHeader - collapseHeight - titleTrailingGap;
+  const scrollSpacerHeight = expandedHeader + u(8);
+  const headerOverlayHeight = useMemo(
+    () =>
+      Animated.add(
+        collapsedHeaderBase,
+        Animated.add(titleClipHeight, titleBlockMarginBottom),
+      ),
+    [collapsedHeaderBase, titleBlockMarginBottom, titleClipHeight],
   );
 
   const categoryChips = useMemo(
@@ -221,8 +308,12 @@ export default function CustomerHomeScreen() {
           flex: 1,
         },
         stickyHeader: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
           zIndex: 2,
-          backgroundColor: 'transparent',
+          backgroundColor: '#ffffff',
         },
         headerBg: {
           position: 'absolute',
@@ -233,7 +324,6 @@ export default function CustomerHomeScreen() {
         },
         scrollContent: {
           flexGrow: 1,
-          paddingTop: u(8),
           paddingBottom: insets.bottom + u(32),
         },
         headerBlock: {
@@ -546,98 +636,16 @@ export default function CustomerHomeScreen() {
       </View>
 
       <View style={styles.body}>
-        <View style={styles.stickyHeader}>
-          <View style={styles.headerBlock}>
-            <View style={styles.topRow}>
-              <View style={{ flex: 1, paddingRight: u(8) }}>
-                <Text style={styles.homeLabel}>HOME</Text>
-                <Pressable
-                  style={styles.locationRow}
-                  accessibilityRole="button"
-                  accessibilityLabel="Change location"
-                  onPress={openLocation}
-                >
-                  <LocationPin width={u(18)} height={u(15)} />
-                  <View style={styles.locationAddressGroup}>
-                    <Text style={styles.locationText} numberOfLines={1} ellipsizeMode="clip">
-                      {locationDisplay}
-                    </Text>
-                    <LocationChevron width={u(13)} height={u(8)} />
-                  </View>
-                </Pressable>
-              </View>
-              <View style={styles.headerActions}>
-                <HomeCoinBadge sx={sx} amount={coinAmount} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Notifications"
-                  hitSlop={8}
-                  onPress={openNotifications}
-                  style={{
-                    width: u(35),
-                    height: u(35),
-                    borderRadius: u(17.5),
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: 'rgba(255,255,255,0.8)',
-                    borderWidth: 1,
-                    borderColor: '#ffffff',
-                  }}
-                >
-                  <NotificationIcon width={u(17)} height={u(20)} />
-                  {unreadNotificationCount > 0 ? (
-                    <View style={styles.notifBadge}>
-                      <Text style={styles.notifBadgeText}>
-                        {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
-                      </Text>
-                    </View>
-                  ) : null}
-                </Pressable>
-              </View>
-            </View>
-
-            <Animated.View
-              style={{
-                height: titleClipHeight,
-                overflow: 'hidden',
-                marginBottom: titleBlockMarginBottom,
-              }}
-            >
-              <Animated.View
-                style={{
-                  opacity: titleBlockOpacity,
-                  transform: [{ translateY: titleBlockTranslateY }],
-                }}
-              >
-                <Text style={styles.greeting}>{greetingLine}</Text>
-                <Text style={styles.headline}>
-                  Discover stores <Text style={styles.headlineLight}>around you</Text>
-                </Text>
-              </Animated.View>
-            </Animated.View>
-
-            <Animated.View pointerEvents="none" style={[styles.headerFox, { opacity: foxOpacity }]}>
-              <Image
-                source={HOME_ASSETS.headerFoxMascot}
-                style={{ width: '100%', height: '100%' }}
-                resizeMode="contain"
-                accessibilityLabel="Fyngo fox mascot"
-              />
-            </Animated.View>
-
-            <FyngoSearchBar u={u} marginBottom={8} onPress={openSearch} hideShadow />
-          </View>
-        </View>
-
         <ScrollView
           style={{ flex: 1 }}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
-          onScroll={handleDashboardScroll}
+          onScroll={handleScroll}
           scrollEventThrottle={16}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />}
         >
+          <View style={{ height: scrollSpacerHeight }} />
           {showBannerSkeleton ? (
             <HomeBannerSkeleton u={u} contentWidth={contentWidth} style={{ marginBottom: u(24) }} />
           ) : (
@@ -731,7 +739,7 @@ export default function CustomerHomeScreen() {
                 paddingRight={HOME_LAYOUT.contentPadX}
                 marginBottom={24}
                 onItemPress={(deal) =>
-                  navigation.navigate('top-deals-detail', {
+                  openProductDetail(navigation, {
                     productId: deal.productId || deal.id,
                     storeId: deal.storeId,
                     productName: deal.title,
@@ -741,6 +749,7 @@ export default function CustomerHomeScreen() {
                     dealDescription: deal.dealDescription,
                     badgeLabel: deal.badge,
                     rewardPoints: deal.points,
+                    promoProductId: deal.promoProductId,
                   })
                 }
                 onToggleFavorite={toggleDealFavorite}
@@ -799,24 +808,125 @@ export default function CustomerHomeScreen() {
                 />
               </View>
             ) : (
-              storeCards.map((store, index) => (
-                <HomeStoreCard
-                  key={`${store.id}-${index}`}
-                  sx={sx}
-                  onPress={() => navigation.navigate('station-profile', { stationId: store.id })}
-                  onRatingPress={() =>
-                    navigation.navigate('ratings-reviews', {
-                      stationId: store.id,
-                      storeName: store.name,
-                      category: store.category,
-                    })
-                  }
-                  {...store}
-                />
-              ))
+              <>
+                {storeCards.map((store) => (
+                  <HomeStoreCard
+                    key={store.id}
+                    sx={sx}
+                    onPress={() => navigation.navigate('station-profile', { stationId: store.id })}
+                    onRatingPress={() =>
+                      navigation.navigate('ratings-reviews', {
+                        stationId: store.id,
+                        storeName: store.name,
+                        category: store.category,
+                      })
+                    }
+                    {...store}
+                  />
+                ))}
+                {loadingMoreStores ? (
+                  <HomeStoreCardListSkeleton u={u} count={2} />
+                ) : null}
+              </>
             )}
           </View>
         </ScrollView>
+
+        <Animated.View
+          style={[styles.stickyHeader, { height: headerOverlayHeight, overflow: 'hidden' }]}
+          pointerEvents="box-none"
+        >
+          <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+            <Image
+              source={HOME_ASSETS.headerBg}
+              style={styles.headerBg}
+              resizeMode="cover"
+              accessibilityIgnoresInvertColors
+            />
+            <AuthCardBackground screenW={screenWidth} sx={sx} />
+          </View>
+
+          <View style={[styles.headerBlock, { zIndex: 1 }]} onLayout={handleHeaderLayout}>
+            <View style={styles.topRow}>
+              <View style={{ flex: 1, paddingRight: u(8) }}>
+                <Text style={styles.homeLabel}>HOME</Text>
+                <Pressable
+                  style={styles.locationRow}
+                  accessibilityRole="button"
+                  accessibilityLabel="Change location"
+                  onPress={openLocation}
+                >
+                  <LocationPin width={u(18)} height={u(15)} />
+                  <View style={styles.locationAddressGroup}>
+                    <Text style={styles.locationText} numberOfLines={1} ellipsizeMode="clip">
+                      {locationDisplay}
+                    </Text>
+                    <LocationChevron width={u(13)} height={u(8)} />
+                  </View>
+                </Pressable>
+              </View>
+              <View style={styles.headerActions}>
+                <HomeCoinBadge sx={sx} amount={coinAmount} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Notifications"
+                  hitSlop={8}
+                  onPress={openNotifications}
+                  style={{
+                    width: u(35),
+                    height: u(35),
+                    borderRadius: u(17.5),
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 'rgba(255,255,255,0.8)',
+                    borderWidth: 1,
+                    borderColor: '#ffffff',
+                  }}
+                >
+                  <NotificationIcon width={u(17)} height={u(20)} />
+                  {unreadNotificationCount > 0 ? (
+                    <View style={styles.notifBadge}>
+                      <Text style={styles.notifBadgeText}>
+                        {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              </View>
+            </View>
+
+            <Animated.View
+              style={{
+                height: titleClipHeight,
+                overflow: 'hidden',
+                marginBottom: titleBlockMarginBottom,
+              }}
+            >
+              <Animated.View
+                style={{
+                  opacity: titleBlockOpacity,
+                  transform: [{ translateY: titleBlockTranslateY }],
+                }}
+              >
+                <Text style={styles.greeting}>{greetingLine}</Text>
+                <Text style={styles.headline}>
+                  Discover stores <Text style={styles.headlineLight}>around you</Text>
+                </Text>
+              </Animated.View>
+            </Animated.View>
+
+            <Animated.View pointerEvents="none" style={[styles.headerFox, { opacity: foxOpacity }]}>
+              <Image
+                source={HOME_ASSETS.headerFoxMascot}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="contain"
+                accessibilityLabel="Fyngo fox mascot"
+              />
+            </Animated.View>
+
+            <FyngoSearchBar u={u} marginBottom={8} onPress={openSearch} hideShadow />
+          </View>
+        </Animated.View>
       </View>
 
       <Modal

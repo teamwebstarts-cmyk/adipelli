@@ -1,4 +1,4 @@
-import { requestCameraPermissionsAsync } from 'expo-camera';
+import { Camera } from 'expo-camera';
 
 import { pushNotificationService } from '../services';
 import { ensureLocationEnabledAndPermissions } from './ensureLocationPermission';
@@ -36,7 +36,7 @@ export async function requestPostAuthPermissions(userId?: string): Promise<void>
   }
 
   try {
-    await requestCameraPermissionsAsync();
+    await Camera.requestCameraPermissionsAsync();
   } catch {
     /* optional */
   }

@@ -91,16 +91,17 @@ function TierCoinImage({
 
   const size =
     tier === 'bronze'
-      ? { width: u(51.119), height: u(54.962) }
+      ? { width: Math.round(u(51.119)), height: Math.round(u(54.962)) }
       : tier === 'silver'
-        ? { width: u(52.38), height: u(55.274) }
-        : { width: u(52.77), height: u(55.274) };
+        ? { width: Math.round(u(52.38)), height: Math.round(u(55.274)) }
+        : { width: Math.round(u(52.77)), height: Math.round(u(55.274)) };
 
   return (
     <Image
       source={source}
       style={size}
       resizeMode="contain"
+      fadeDuration={0}
       accessibilityLabel={`${tier} tier coin`}
     />
   );

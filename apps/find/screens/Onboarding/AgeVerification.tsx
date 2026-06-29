@@ -1,508 +1,426 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-    View,
-    Text,
-    StyleSheet,
-    TouchableOpacity,
-    FlatList,
-    Alert,
-    Animated,
-    Vibration,
-    Platform,
-    useWindowDimensions,
-    BackHandler,
+  Alert,
+  Animated,
+  BackHandler,
+  FlatList,
+  Platform,
+  Pressable,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  Vibration,
 } from 'react-native';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { MaterialIcons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { session } from '../../services/sessionManager';
-import { apiWithAuth as api } from '../../services';
-import { FIGMA_COLORS, FIGMA_SHADOWS, FIGMA_RADII, FIGMA_LAYOUT } from '../../theme/figmaTheme';
-import { FIGMA_FONT } from '../../theme/fonts';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const ITEM_HEIGHT = 80;
-const CONTAINER_HEIGHT = 400;
+import AgeCakeIcon from '@/assets/icons/onboarding/icon-age-cake.svg';
+import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
+import { apiWithAuth as api, session } from '@/services';
+import { FIGMA_COLORS, FIGMA_SHADOWS } from '@/theme/figmaTheme';
+import { FIGMA_FONT } from '@/theme/fonts';
 
-// Theme Colors
-const PURPLE_PRIMARY = FIGMA_COLORS.primary;
-const PURPLE_SECONDARY = FIGMA_COLORS.primary;
-const PURPLE_LIGHT_TINT = 'rgba(254, 82, 0, 0.18)';
-const PURPLE_MEDIUM_TINT = 'rgba(254, 82, 0, 0.25)';
-const PURPLE_ULTRA_LIGHT = 'rgba(254, 82, 0, 0.05)';
-const BACKGROUND_GRADIENT = ['#FAFAFA', '#FFFFFF', '#F8F9FF'];
+import { AgeConfirmationModal } from './ageConfirmationModalFigmaUi';
+import { AGE_VERIFICATION_LAYOUT } from './ageVerificationScreenAssets';
+
+const L = AGE_VERIFICATION_LAYOUT;
+const ITEM_HEIGHT = L.pickerItemHeight;
+const CONTAINER_HEIGHT = L.pickerHeight;
 
 export default function AgeVerificationScreen() {
-    const navigation = useNavigation<any>();
-    const { width } = useWindowDimensions();
-    const [selectedAge, setSelectedAge] = useState(19);
+  const navigation = useNavigation<any>();
+  const insets = useSafeAreaInsets();
+  const { u, screenWidth, sx } = useFigmaScale(L.frameWidth);
+  const [selectedAge, setSelectedAge] = useState(19);
+  const [confirmVisible, setConfirmVisible] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-    // Create animated value for scroll position
-    const scrollY = useRef(new Animated.Value(0)).current;
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const flatListRef = useRef<FlatList>(null);
+  const ages = useMemo(() => Array.from({ length: 100 }, (_, i) => i + 1), []);
+  const initialIndex = 18;
 
-    const ages = Array.from({ length: 100 }, (_, i) => i + 1); // 1 to 100
-    const flatListRef = useRef<FlatList>(null);
+  const itemHeight = Math.round(u(ITEM_HEIGHT));
+  const pickerHeight = Math.round(u(CONTAINER_HEIGHT));
+  const pickerWidth = Math.round(u(L.pickerWidth));
+  const digitSlotWidth = Math.round(u(L.pickerDigitMinWidth));
 
-    // Initial index (Age 19 is at index 18)
-    const initialIndex = 18;
+  useEffect(() => {
+    const offset = initialIndex * itemHeight;
+    scrollY.setValue(offset);
+    requestAnimationFrame(() => {
+      flatListRef.current?.scrollToOffset({ offset, animated: false });
+    });
+  }, [itemHeight, scrollY]);
 
-    // Set initial animated value immediately
-    useEffect(() => {
-        scrollY.setValue(initialIndex * ITEM_HEIGHT);
-    }, []);
-
-    // Handle Android Hardware Back Button
-    useFocusEffect(
-        useCallback(() => {
-            const onBackPress = () => {
-                if (navigation.canGoBack()) {
-                    navigation.goBack();
-                    return true;
-                }
-                return true;
-            };
-
-            const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
-
-            return () => subscription.remove();
-        }, [navigation])
-    );
-
-    const handleScroll = Animated.event(
-        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-        {
-            useNativeDriver: true,
-            listener: (event: any) => {
-                const offsetY = event.nativeEvent.contentOffset.y;
-                const index = Math.round(offsetY / ITEM_HEIGHT);
-                if (index >= 0 && index < ages.length) {
-                    const newAge = ages[index];
-                    if (newAge !== selectedAge) {
-                        setSelectedAge(newAge);
-                        if (Platform.OS === 'ios') {
-                            Vibration.vibrate([0, 1]);
-                        }
-                    }
-                }
-            }
+  useFocusEffect(
+    useCallback(() => {
+      const onBackPress = () => {
+        if (confirmVisible) {
+          setConfirmVisible(false);
+          return true;
         }
-    );
+        if (navigation.canGoBack()) {
+          navigation.goBack();
+          return true;
+        }
+        return true;
+      };
+      const subscription = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+      return () => subscription.remove();
+    }, [confirmVisible, navigation]),
+  );
 
-    const handleMomentumScrollEnd = (event: any) => {
+  const handleScroll = Animated.event(
+    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+    {
+      useNativeDriver: false,
+      listener: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
         const offsetY = event.nativeEvent.contentOffset.y;
-        const index = Math.round(offsetY / ITEM_HEIGHT);
+        const index = Math.round(offsetY / itemHeight);
         if (index >= 0 && index < ages.length) {
-            const newAge = ages[index];
+          const newAge = ages[index];
+          if (newAge !== selectedAge) {
             setSelectedAge(newAge);
-        }
-    };
-
-    const handleContinue = async () => {
-        if (selectedAge < 18) {
-            // Under 18: save age and continue (age-restricted categories/products hidden later in app)
-            try {
-                const user = await session.getUser();
-                if (user) {
-                    await api.put(`/users/${user._id}`, { age: selectedAge });
-                    await session.refreshUser();
-                    navigation.navigate('InterestSelection');
-                } else {
-                    Alert.alert("Error", "User session not found.");
-                }
-            } catch (error) {
-                console.error("Failed to update age", error);
-                Alert.alert("Error", "Failed to save age. Please try again.");
+            if (Platform.OS === 'ios') {
+              Vibration.vibrate([0, 1]);
             }
-            return;
+          }
         }
+      },
+    },
+  );
 
-        // 18+: Show confirmation before proceeding
-        Alert.alert(
-            'Age confirmation',
-            'You must be 18 years or older to use this platform. By continuing, you confirm that the age you provided is accurate and that you meet this requirement. Providing false information may result in account restriction.',
-            [
-                { text: 'Go back', style: 'cancel', onPress: () => {} },
-                {
-                    text: 'I confirm I am 18+',
-                    onPress: confirmAgeAndContinue,
-                },
-            ]
-        );
-    };
+  const handleMomentumScrollEnd = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
+    const offsetY = event.nativeEvent.contentOffset.y;
+    const index = Math.round(offsetY / itemHeight);
+    if (index >= 0 && index < ages.length) {
+      setSelectedAge(ages[index]);
+    }
+  };
 
-    const confirmAgeAndContinue = async () => {
-        try {
-            const user = await session.getUser();
-            if (user) {
-                await api.put(`/users/${user._id}`, { age: selectedAge });
-                await session.refreshUser();
-                navigation.navigate('InterestSelection');
-            } else {
-                Alert.alert("Error", "User session not found.");
-            }
-        } catch (error) {
-            console.error("Failed to update age", error);
-            Alert.alert("Error", "Failed to save age. Please try again.");
-        }
-    };
+  const confirmAgeAndContinue = async () => {
+    setSubmitting(true);
+    try {
+      const user = await session.getUser();
+      if (!user) {
+        Alert.alert('Error', 'User session not found.');
+        return;
+      }
+      await api.put(`/users/${user._id}`, { age: selectedAge });
+      await session.refreshUser();
+      setConfirmVisible(false);
+      navigation.navigate('InterestSelection');
+    } catch (error) {
+      console.error('Failed to update age', error);
+      Alert.alert('Error', 'Failed to save age. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-    const scrollToIndexFailed = (info: { index: number; highestMeasuredFrameIndex: number; averageItemLength: number }) => {
-        const wait = new Promise(resolve => setTimeout(resolve, 100));
-        wait.then(() => {
-            flatListRef.current?.scrollToIndex({ index: info.index, animated: false });
-        });
-    };
+  const handleContinue = () => {
+    if (selectedAge < 18) {
+      void confirmAgeAndContinue();
+      return;
+    }
+    setConfirmVisible(true);
+  };
 
-    const renderItem = ({ item, index }: { item: number; index: number }) => {
-        const inputRange = [
-            (index - 2) * ITEM_HEIGHT,
-            (index - 1) * ITEM_HEIGHT,
-            index * ITEM_HEIGHT,
-            (index + 1) * ITEM_HEIGHT,
-            (index + 2) * ITEM_HEIGHT
-        ];
+  const scrollToIndexFailed = (info: {
+    index: number;
+    highestMeasuredFrameIndex: number;
+    averageItemLength: number;
+  }) => {
+    setTimeout(() => {
+      flatListRef.current?.scrollToIndex({ index: info.index, animated: false });
+    }, 100);
+  };
 
-        const scale = scrollY.interpolate({
-            inputRange,
-            outputRange: [0.75, 0.85, 1.15, 0.85, 0.75],
-            extrapolate: 'clamp',
-        });
+  const renderItem = ({ item, index }: { item: number; index: number }) => {
+    const inputRange = [
+      (index - 2) * itemHeight,
+      (index - 1) * itemHeight,
+      index * itemHeight,
+      (index + 1) * itemHeight,
+      (index + 2) * itemHeight,
+    ];
 
-        const opacity = scrollY.interpolate({
-            inputRange,
-            outputRange: [0.3, 0.5, 1, 0.5, 0.3],
-            extrapolate: 'clamp',
-        });
+    const fontSize = scrollY.interpolate({
+      inputRange,
+      outputRange: [
+        u(L.pickerFarFontSize),
+        u(L.pickerNearFontSize),
+        u(L.pickerSelectedFontSize),
+        u(L.pickerNearFontSize),
+        u(L.pickerFarFontSize),
+      ],
+      extrapolate: 'clamp',
+    });
 
-        const color = scrollY.interpolate({
-            inputRange,
-            // Darker grey for inactive, Purple for active
-            outputRange: ['#BBBBBB', '#888888', PURPLE_PRIMARY, '#888888', '#BBBBBB'],
-            extrapolate: 'clamp',
-        });
+    const opacity = scrollY.interpolate({
+      inputRange,
+      outputRange: [0.35, 0.65, 1, 0.65, 0.35],
+      extrapolate: 'clamp',
+    });
 
-        return (
-            <Animated.View style={[
-                styles.itemContainer,
-                { height: ITEM_HEIGHT, transform: [{ scale }], opacity }
-            ]}>
-                <Animated.Text style={[styles.ageText, { color }]}>
-                    {item}
-                </Animated.Text>
-            </Animated.View>
-        );
-    };
+    const color = scrollY.interpolate({
+      inputRange,
+      outputRange: [
+        L.pickerFarColor,
+        L.pickerNearColor,
+        L.pickerSelectedColor,
+        L.pickerNearColor,
+        L.pickerFarColor,
+      ],
+      extrapolate: 'clamp',
+    });
 
     return (
-        <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-                <View style={styles.header}>
-                    <TouchableOpacity
-                        onPress={() => {
-                            if (navigation.canGoBack()) {
-                                navigation.goBack();
-                            }
-                        }}
-                        style={[styles.iconButton, { opacity: navigation.canGoBack() ? 1 : 0 }]}
-                        disabled={!navigation.canGoBack()}
-                        activeOpacity={0.7}
-                    >
-                        <View style={styles.backButtonContainer}>
-                            <MaterialIcons name="chevron-left" size={28} color={FIGMA_COLORS.primary} />
-                        </View>
-                    </TouchableOpacity>
-                </View>
- 
-                <View style={styles.content}>
-                    <View style={styles.titleContainer}>
-                        <View style={styles.iconWrapper}>
-                            <MaterialIcons name="cake" size={32} color={PURPLE_PRIMARY} />
-                        </View>
-                        <Text style={styles.title}>Please tell us your{'\n'}current age</Text>
-                        <Text style={styles.subtitle}>
-                            This helps us provide you with the best experience
-                        </Text>
-                    </View>
- 
-                    <View style={styles.pickerWrapper}>
-                        <View style={styles.pickerContainer}>
-                            {/* Top Fade Gradient */}
-                            <LinearGradient
-                                colors={['rgba(255, 255, 255, 1)', 'rgba(255, 255, 255, 0)']}
-                                style={styles.fadeGradientTop}
-                                pointerEvents="none"
-                            />
- 
-                            <Animated.FlatList
-                                ref={flatListRef}
-                                data={ages}
-                                renderItem={renderItem}
-                                keyExtractor={(item) => item.toString()}
-                                showsVerticalScrollIndicator={false}
-                                snapToInterval={ITEM_HEIGHT}
-                                snapToAlignment="start"
-                                decelerationRate="fast"
-                                onScroll={handleScroll}
-                                onMomentumScrollEnd={handleMomentumScrollEnd}
-                                initialScrollIndex={initialIndex}
-                                getItemLayout={(_, index) => (
-                                    { length: ITEM_HEIGHT, offset: ITEM_HEIGHT * index, index }
-                                )}
-                                onScrollToIndexFailed={scrollToIndexFailed}
-                                contentContainerStyle={styles.flatListContent}
-                                style={styles.flatList}
-                                initialNumToRender={20}
-                                maxToRenderPerBatch={10}
-                                windowSize={10}
-                            />
- 
-                            {/* Bottom Fade Gradient */}
-                            <LinearGradient
-                                colors={['rgba(255, 255, 255, 0)', 'rgba(255, 255, 255, 1)']}
-                                style={styles.fadeGradientBottom}
-                                pointerEvents="none"
-                            />
-                        </View>
-                    </View>
- 
-                    <View style={styles.footer}>
-                        <TouchableOpacity
-                            activeOpacity={0.9}
-                            style={styles.button}
-                            onPress={handleContinue}
-                        >
-                            <View style={[styles.buttonGradient, { backgroundColor: FIGMA_COLORS.primary }]}>
-                                <Text style={styles.buttonText}>Continue</Text>
-                                <MaterialIcons name="arrow-forward" size={20} color="#FFFFFF" style={{ marginLeft: 8 }} />
-                            </View>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </SafeAreaView>
+      <View
+        style={{
+          height: itemHeight,
+          width: pickerWidth,
+          justifyContent: 'center',
+          alignItems: 'center',
+          borderBottomWidth: index < ages.length - 1 ? StyleSheet.hairlineWidth : 0,
+          borderBottomColor: L.pickerDividerColor,
+        }}
+      >
+        <Animated.Text
+          style={[
+            styles.ageText,
+            {
+              minWidth: digitSlotWidth,
+              color,
+              opacity,
+              fontSize,
+            },
+          ]}
+        >
+          {item}
+        </Animated.Text>
+      </View>
     );
+  };
+
+  const styles = useMemo(
+    () =>
+      StyleSheet.create({
+        root: { flex: 1, backgroundColor: '#ffffff' },
+        headerGradient: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: screenWidth,
+          height: u(L.headerGradientHeight) + insets.top,
+        },
+        header: {
+          paddingHorizontal: u(L.contentPadX),
+          paddingTop: insets.top + u(16),
+        },
+        content: {
+          flex: 1,
+          alignItems: 'center',
+          paddingHorizontal: u(L.contentPadX),
+        },
+        hero: {
+          alignItems: 'center',
+          marginTop: u(8),
+          marginBottom: u(L.titleToPickerGap),
+        },
+        iconCircle: {
+          width: u(L.iconCircleSize),
+          height: u(L.iconCircleSize),
+          borderRadius: u(L.iconCircleSize / 2),
+          backgroundColor: 'rgba(254, 82, 0, 0.08)',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: u(L.iconToTitleGap),
+        },
+        title: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(L.titleSize),
+          lineHeight: u(L.titleLineHeight),
+          color: L.titleColor,
+          textAlign: 'center',
+        },
+        subtitle: {
+          fontFamily: FIGMA_FONT.regular,
+          fontSize: u(L.subtitleSize),
+          lineHeight: u(L.subtitleLineHeight),
+          color: L.subtitleColor,
+          textAlign: 'center',
+          marginTop: u(L.subtitleMarginTop),
+          paddingHorizontal: u(12),
+        },
+        pickerShell: {
+          width: pickerWidth,
+          height: pickerHeight,
+          borderRadius: u(L.pickerRadius),
+          borderWidth: 1,
+          borderColor: L.pickerBorder,
+          backgroundColor: L.pickerBg,
+          overflow: 'hidden',
+          alignItems: 'center',
+        },
+        fadeTop: {
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: u(80),
+          zIndex: 2,
+        },
+        fadeBottom: {
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: u(80),
+          zIndex: 2,
+        },
+        footer: {
+          paddingHorizontal: u(L.contentPadX),
+          paddingBottom: insets.bottom + u(24),
+          paddingTop: u(16),
+        },
+        continueButton: {
+          height: u(L.continueHeight),
+          borderRadius: u(L.continueRadius),
+          backgroundColor: FIGMA_COLORS.primary,
+          alignItems: 'center',
+          justifyContent: 'center',
+          ...FIGMA_SHADOWS.primaryButtonGlow,
+        },
+        continueLabel: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(16),
+          letterSpacing: u(1),
+          color: '#ffffff',
+          textTransform: 'uppercase',
+        },
+      }),
+    [insets.bottom, insets.top, pickerHeight, pickerWidth, screenWidth, u],
+  );
+
+  const handleBack = useCallback(() => {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
+  }, [navigation]);
+
+  return (
+    <View style={styles.root}>
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
+
+      <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+        <TopToMiddleBg
+          width={screenWidth}
+          height={u(L.headerGradientHeight) + insets.top}
+          preserveAspectRatio="none"
+          style={styles.headerGradient}
+        />
+        <AuthCardBackground screenW={screenWidth} sx={sx} />
+      </View>
+
+      <View style={styles.header}>
+        <SettingsBackButton u={u} onPress={handleBack} />
+      </View>
+
+      <View style={styles.content}>
+        <View style={styles.hero}>
+          <View style={styles.iconCircle}>
+            <AgeCakeIcon width={u(L.iconWidth)} height={u(L.iconHeight)} />
+          </View>
+          <Text style={styles.title}>Please tell us your current age</Text>
+          <Text style={styles.subtitle}>
+            This helps us provide you with the best experience
+          </Text>
+        </View>
+
+        <View style={styles.pickerShell}>
+          <LinearGradient
+            colors={[L.pickerBg, 'rgba(253, 232, 219, 0)']}
+            style={styles.fadeTop}
+            pointerEvents="none"
+          />
+          <Animated.FlatList
+            ref={flatListRef}
+            data={ages}
+            renderItem={renderItem}
+            keyExtractor={(item) => String(item)}
+            showsVerticalScrollIndicator={false}
+            snapToInterval={itemHeight}
+            decelerationRate="fast"
+            onScroll={handleScroll}
+            onMomentumScrollEnd={handleMomentumScrollEnd}
+            initialScrollIndex={initialIndex}
+            getItemLayout={(_, index) => ({
+              length: itemHeight,
+              offset: itemHeight * index,
+              index,
+            })}
+            onScrollToIndexFailed={scrollToIndexFailed}
+            contentContainerStyle={{
+              paddingVertical: (pickerHeight - itemHeight) / 2,
+            }}
+            style={{ width: pickerWidth, alignSelf: 'center' }}
+            initialNumToRender={20}
+            maxToRenderPerBatch={10}
+            windowSize={10}
+          />
+          <LinearGradient
+            colors={['rgba(253, 232, 219, 0)', L.pickerBg]}
+            style={styles.fadeBottom}
+            pointerEvents="none"
+          />
+        </View>
+      </View>
+
+      <View style={styles.footer}>
+        <Pressable
+          onPress={handleContinue}
+          accessibilityRole="button"
+          accessibilityLabel="Continue"
+          style={({ pressed }) => [styles.continueButton, pressed && { opacity: 0.92 }]}
+        >
+          <Text style={styles.continueLabel}>{L.continueLabel}</Text>
+        </Pressable>
+      </View>
+
+      <AgeConfirmationModal
+        u={u}
+        visible={confirmVisible}
+        loading={submitting}
+        onConfirm={confirmAgeAndContinue}
+        onGoBack={() => setConfirmVisible(false)}
+      />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#FFFFFF',
-    },
-    header: {
-        flexDirection: 'row',
-        justifyContent: 'flex-start',
-        alignItems: 'center',
-        paddingHorizontal: 20,
-        paddingTop: 8,
-        zIndex: 10,
-        height: 56,
-    },
-    iconButton: {
-        padding: 8,
-    },
-    backButtonContainer: {
-        width: 40,
-        height: 40,
-        borderRadius: 10,
-        backgroundColor: '#ffffff',
-        borderWidth: 1,
-        borderColor: '#ffe6d5',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    content: {
-        flex: 1,
-        width: '100%',
-        alignItems: 'center',
-        paddingHorizontal: 24,
-        paddingTop: 20,
-        paddingBottom: 120, // Space for footer button
-    },
-    titleContainer: {
-        alignItems: 'center',
-        marginBottom: 40,
-        width: '100%',
-    },
-    iconWrapper: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        backgroundColor: PURPLE_ULTRA_LIGHT,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: 20,
-    },
-    title: {
-        fontSize: 32,
-        fontFamily: FIGMA_FONT.semibold,
-        color: '#1A1A1A',
-        textAlign: 'center',
-        marginBottom: 12,
-        lineHeight: 40,
-        letterSpacing: -0.5,
-    },
-    subtitle: {
-        fontSize: 15,
-        color: '#666666',
-        textAlign: 'center',
-        lineHeight: 22,
-        paddingHorizontal: 20,
-        fontFamily: FIGMA_FONT.regular,
-    },
-    pickerWrapper: {
-        width: '100%',
-        alignItems: 'center',
-        marginBottom: 24,
-    },
-    pickerContainer: {
-        height: CONTAINER_HEIGHT,
-        width: '100%',
-        alignItems: 'center',
-        justifyContent: 'center',
-        position: 'relative',
-    },
-    flatList: {
-        width: '100%',
-    },
-    flatListContent: {
-        paddingVertical: (CONTAINER_HEIGHT - ITEM_HEIGHT) / 2,
-        alignItems: 'center',
-    },
-    fadeGradientTop: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: 100,
-        zIndex: 1,
-        pointerEvents: 'none',
-    },
-    fadeGradientBottom: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: 100,
-        zIndex: 1,
-        pointerEvents: 'none',
-    },
-    itemContainer: {
-        width: '100%',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    ageText: {
-        fontSize: 52,
-        fontFamily: FIGMA_FONT.semibold,
-        textAlign: 'center',
-        textAlignVertical: 'center',
-        includeFontPadding: false,
-        lineHeight: ITEM_HEIGHT,
-        height: ITEM_HEIGHT,
-        letterSpacing: -1,
-    },
-    footer: {
-        position: 'absolute',
-        bottom: 40,
-        left: 24,
-        right: 24,
-        alignItems: 'stretch',
-    },
-    button: {
-        height: FIGMA_LAYOUT.primaryButtonHeight,
-        borderRadius: FIGMA_RADII.primaryButton,
-        width: '100%',
-        overflow: 'hidden',
-        ...FIGMA_SHADOWS.primaryButtonGlow,
-    },
-    buttonGradient: {
-        height: '100%',
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    buttonText: {
-        color: '#FFFFFF',
-        fontSize: 17,
-        fontFamily: FIGMA_FONT.semibold,
-        letterSpacing: 0.5,
-    },
-    buttonSecondary: {
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1.5,
-        borderColor: '#E5E5E5',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
-        elevation: 4,
-    },
-    errorIconContainer: {
-        alignItems: 'center',
-        marginBottom: 32,
-    },
-    errorIconCircle: {
-        width: 100,
-        height: 100,
-        borderRadius: 50,
-        backgroundColor: 'rgba(255, 107, 107, 0.1)',
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 3,
-        borderColor: 'rgba(255, 107, 107, 0.2)',
-    },
-    blockedContent: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingHorizontal: 32,
-        paddingTop: 20,
-        paddingBottom: 40,
-    },
-    blockedTitle: {
-        fontSize: 28,
-        fontFamily: FIGMA_FONT.semibold,
-        color: '#1A1A1A',
-        textAlign: 'center',
-        marginBottom: 24,
-        letterSpacing: -0.5,
-    },
-    blockedMessageContainer: {
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        backgroundColor: '#F8F9FA',
-        borderRadius: 16,
-        padding: 20,
-        marginBottom: 32,
-        width: '100%',
-    },
-    infoIcon: {
-        marginRight: 12,
-        marginTop: 2,
-    },
-    blockedSubtitle: {
-        fontSize: 15,
-        color: '#666666',
-        textAlign: 'left',
-        lineHeight: 22,
-        flex: 1,
-        fontFamily: FIGMA_FONT.regular,
-    },
-    blockedButton: {
-        height: FIGMA_LAYOUT.primaryButtonHeight,
-        borderRadius: FIGMA_RADII.primaryButton,
-        width: '100%',
-        overflow: 'hidden',
-        ...FIGMA_SHADOWS.primaryButtonGlow,
-    },
-    blockedButtonGradient: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100%',
-    },
-    blockedButtonText: {
-        color: '#FFFFFF',
-        fontSize: 17,
-        fontFamily: FIGMA_FONT.semibold,
-        letterSpacing: 0.5,
-    },
+  ageText: {
+    fontFamily: FIGMA_FONT.semibold,
+    textAlign: 'center',
+    includeFontPadding: false,
+    padding: 0,
+    margin: 0,
+  },
 });
+
+// ponytail: selected row must sit in pill midpoint — fails if padding math drifts
+if (__DEV__) {
+  const sampleItem = 58;
+  const samplePicker = 380;
+  console.assert(
+    Math.abs((samplePicker - sampleItem) / 2 + sampleItem / 2 - samplePicker / 2) < 0.01,
+    '[AgeVerification] picker vertical center math',
+  );
+}

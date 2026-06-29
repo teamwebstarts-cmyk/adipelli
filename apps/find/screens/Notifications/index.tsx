@@ -142,7 +142,16 @@ export default function NotificationsScreen() {
 
       const mapped: NotificationItem[] = (list || [])
         .map(apiNotificationToItem)
-        .sort((a, b) => {
+        .filter((item) => item.id.length > 0);
+
+      const seen = new Set<string>();
+      const unique = mapped.filter((item) => {
+        if (seen.has(item.id)) return false;
+        seen.add(item.id);
+        return true;
+      });
+
+      unique.sort((a, b) => {
           const tA = (a._raw as INotification)?.createdAt
             ? new Date((a._raw as INotification).createdAt!).getTime()
             : 0;
@@ -152,7 +161,7 @@ export default function NotificationsScreen() {
           return tB - tA;
         });
 
-      setItems(mapped);
+      setItems(unique);
       DeviceEventEmitter.emit('notification_updated');
     } catch (err) {
       console.warn('[Notifications] Fetch error:', err);
@@ -262,7 +271,11 @@ export default function NotificationsScreen() {
         },
         content: {
           flex: 1,
+        },
+        stickyHeaderContainer: {
+          backgroundColor: '#FFF5EE',
           paddingHorizontal: u(layout.contentPadX),
+          paddingBottom: u(8),
         },
         headerBlock: {
           paddingTop: insets.top + u(16),
@@ -285,6 +298,9 @@ export default function NotificationsScreen() {
         scrollContent: {
           flexGrow: 1,
           paddingBottom: insets.bottom + u(32),
+        },
+        listBlock: {
+          paddingHorizontal: u(layout.contentPadX),
         },
         emptyWrap: {
           flex: 1,
@@ -319,6 +335,7 @@ export default function NotificationsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces
+        stickyHeaderIndices={[0]}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -328,46 +345,45 @@ export default function NotificationsScreen() {
           />
         }
       >
-        {/* ── Header ────────────────────────────────────────────────────── */}
-        <View style={styles.headerBlock}>
-          <View style={{ marginBottom: u(20) }}>
-            <SettingsBackButton u={u} onPress={handleBack} />
+        <View style={styles.stickyHeaderContainer}>
+          <View style={styles.headerBlock}>
+            <View style={{ marginBottom: u(20) }}>
+              <SettingsBackButton u={u} onPress={handleBack} />
+            </View>
+            <Text style={styles.title}>Notifications</Text>
+            <Text style={styles.subtitle}>Alerts & milestone updates</Text>
           </View>
-          <Text style={styles.title}>Notifications</Text>
-          <Text style={styles.subtitle}>Alerts & milestone updates</Text>
         </View>
 
-        {/* ── Body ──────────────────────────────────────────────────────── */}
-        {isLoading ? (
-          /* Skeleton shimmer — shown on first load only */
-          <NotificationsSkeleton u={u} screenWidth={screenWidth} />
-        ) : isEmpty ? (
-          /* Truly empty — no notifications at all */
-          <View style={styles.emptyWrap}>
-            <FyngoEmptyState
-              u={u}
-              title="No Notifications"
-              description="You're all caught up! We'll alert you when something new arrives."
-            />
-          </View>
-        ) : (
-          /* Real or mock notification rows */
-          <View style={{ flex: 1 }}>
-            {displayItems.map((item, index) => (
-              <View key={item.id}>
-                <NotificationRow
-                  u={u}
-                  item={item}
-                  onPress={() => handlePress(item)}
-                  onCancel={() => handleDelete(item)}
-                />
-                {index < displayItems.length - 1 && (
-                  <NotificationDivider u={u} screenWidth={screenWidth} />
-                )}
-              </View>
-            ))}
-          </View>
-        )}
+        <View style={styles.listBlock}>
+          {isLoading ? (
+            <NotificationsSkeleton u={u} screenWidth={screenWidth} />
+          ) : isEmpty ? (
+            <View style={styles.emptyWrap}>
+              <FyngoEmptyState
+                u={u}
+                title="No Notifications"
+                description="You're all caught up! We'll alert you when something new arrives."
+              />
+            </View>
+          ) : (
+            <View style={{ flex: 1 }}>
+              {displayItems.map((item, index) => (
+                <View key={`${item.id}-${index}`}>
+                  <NotificationRow
+                    u={u}
+                    item={item}
+                    onPress={() => handlePress(item)}
+                    onCancel={() => handleDelete(item)}
+                  />
+                  {index < displayItems.length - 1 && (
+                    <NotificationDivider u={u} screenWidth={screenWidth} />
+                  )}
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
       </ScrollView>
     </View>
   );

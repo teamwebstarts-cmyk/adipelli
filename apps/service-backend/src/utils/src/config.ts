@@ -24,10 +24,22 @@ envFiles.forEach((file) => {
   const envPath = configPath(file);
   dotenv.config({ path: envPath, override: true });
 
-  // 2. CWD .env (e.g. monorepo root or apps/service-backend) — wins over shared for local overrides
+  // 2. Per-developer overrides (packages/config/.env.local, gitignored)
+  const sharedLocalPath = configPath(`${file}.local`);
+  if (fs.existsSync(sharedLocalPath)) {
+    dotenv.config({ path: sharedLocalPath, override: true });
+  }
+
+  // 3. CWD .env (e.g. monorepo root or apps/service-backend) — wins over shared for local overrides
   const localEnvPath = path.resolve(process.cwd(), file);
   if (fs.existsSync(localEnvPath)) {
     dotenv.config({ path: localEnvPath, override: true });
+  }
+
+  // 4. CWD .env.local
+  const cwdLocalPath = path.resolve(process.cwd(), `${file}.local`);
+  if (fs.existsSync(cwdLocalPath)) {
+    dotenv.config({ path: cwdLocalPath, override: true });
   }
 });
 

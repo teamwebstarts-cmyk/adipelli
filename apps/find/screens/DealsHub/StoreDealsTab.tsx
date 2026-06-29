@@ -9,6 +9,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   ImageSourcePropType,
   RefreshControl,
   ScrollView,
@@ -67,7 +68,9 @@ type StoreDealsTabProps = {
   basketItems: IDealCard[];
   searchQuery?: string;
   bottomScrollPadding?: number;
-  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  headerScrollY: Animated.Value;
+  headerScrollYRef: React.MutableRefObject<number>;
+  scrollSpacerHeight: number;
   banners?: readonly FlashSaleBanner[];
   bannersLoading?: boolean;
   onAddToBasket: (item: IDealCard) => void;
@@ -149,7 +152,9 @@ export function StoreDealsTab({
   basketItems: _basketItems,
   searchQuery = "",
   bottomScrollPadding = 0,
-  onScroll,
+  headerScrollY,
+  headerScrollYRef,
+  scrollSpacerHeight,
   banners,
   bannersLoading,
   onAddToBasket: _onAddToBasket,
@@ -391,9 +396,12 @@ export function StoreDealsTab({
 
   const handleCombinedScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollYRef.current = event.nativeEvent.contentOffset.y;
-      if (isActive && onScroll) onScroll(event);
-      const { layoutMeasurement, contentOffset, contentSize } = event.nativeEvent;
+      const nativeEvent = event.nativeEvent;
+      if (!nativeEvent) return;
+      const y = nativeEvent.contentOffset.y;
+      scrollYRef.current = y;
+      if (isActive) headerScrollYRef.current = y;
+      const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
       const nearBottom =
         layoutMeasurement.height + contentOffset.y >= contentSize.height - u(220);
 
@@ -419,9 +427,9 @@ export function StoreDealsTab({
       categorySections.length,
       filteredGridDeals.length,
       gridVisibleCount,
+      headerScrollYRef,
       isActive,
       isAllFilter,
-      onScroll,
       topDealsPool.length,
       topDealsVisible,
       u,
@@ -429,17 +437,30 @@ export function StoreDealsTab({
     ],
   );
 
+  const onScroll = useMemo(
+    () =>
+      isActive
+        ? Animated.event([{ nativeEvent: { contentOffset: { y: headerScrollY } } }], {
+            useNativeDriver: false,
+            listener: handleCombinedScroll,
+          })
+        : undefined,
+    [handleCombinedScroll, headerScrollY, isActive],
+  );
+
   const scrollProps = {
-    onScroll: handleCombinedScroll,
+    onScroll,
     scrollEventThrottle: 16 as const,
     scrollEnabled: true as const,
   };
+
+  const scrollSpacer = <View style={{ height: scrollSpacerHeight }} />;
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
         container: { flex: 1, backgroundColor: "transparent" },
-        content: { paddingBottom: bottomScrollPadding + u(16), paddingTop: u(4) },
+        content: { paddingBottom: bottomScrollPadding + u(16) },
         sectionBlock: {
           paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
           marginBottom: u(DEALS_LAYOUT.sectionBlockMarginBottom),
@@ -524,6 +545,7 @@ export function StoreDealsTab({
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
       >
+        {scrollSpacer}
         <DelayedSkeleton isLoading delay={300}>
           <StoreDealsTabSkeleton />
         </DelayedSkeleton>
@@ -543,6 +565,7 @@ export function StoreDealsTab({
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
         }
       >
+        {scrollSpacer}
         <View style={styles.stateCard}>
           <FyngoEmptyState u={u} title="No deals yet" query={searchQuery} />
         </View>
@@ -562,6 +585,7 @@ export function StoreDealsTab({
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
         }
       >
+        {scrollSpacer}
         <View style={styles.stateCard}>
           <FyngoEmptyState
             u={u}
@@ -584,6 +608,7 @@ export function StoreDealsTab({
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
       }
     >
+      {scrollSpacer}
       {streakDeals.length > 0 ? (
         <View style={{ marginBottom: u(16) }}>
           <CoffeeStreakBannerCarousel

@@ -21,6 +21,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Animated,
   ImageSourcePropType,
   RefreshControl,
   ScrollView,
@@ -44,6 +45,7 @@ import { HomeSectionHeader } from "../../screens/Dashboard/figma/homeFigmaUi";
 import { promoProductService } from "../../services";
 
 import { dealCardToProductCardData } from "./dealCardAdapter";
+import type { ProductCardData } from "../../components/product/productCardAssets";
 import { DealsBannerCarousel } from "./dealsFyngoUi";
 import { DEALS_CAROUSEL_SPACING, DEALS_LAYOUT } from "./dealsScreenFyngoAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
@@ -55,7 +57,9 @@ type ForYouTabProps = {
   lng?: number;
   searchQuery?: string;
   bottomScrollPadding?: number;
-  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  headerScrollY: Animated.Value;
+  headerScrollYRef: React.MutableRefObject<number>;
+  scrollSpacerHeight: number;
   banners?: readonly FlashSaleBanner[];
   bannersLoading?: boolean;
   onOpenStore: (storeId: string) => void;
@@ -102,7 +106,9 @@ export function ForYouTab({
   lng,
   searchQuery = "",
   bottomScrollPadding = 0,
-  onScroll,
+  headerScrollY,
+  headerScrollYRef,
+  scrollSpacerHeight,
   banners,
   bannersLoading,
   onOpenStore,
@@ -120,12 +126,26 @@ export function ForYouTab({
   const sectionOffsetsRef = useRef<Record<string, number>>({});
   const lastScrolledCategoryRef = useRef<string | null>(null);
 
-  const handleScroll = useCallback(
+  const handleScrollListener = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      scrollYRef.current = event.nativeEvent.contentOffset.y;
-      if (isActive) onScroll?.(event);
+      const nativeEvent = event.nativeEvent;
+      if (!nativeEvent) return;
+      const y = nativeEvent.contentOffset.y;
+      scrollYRef.current = y;
+      if (isActive) headerScrollYRef.current = y;
     },
-    [isActive, onScroll],
+    [headerScrollYRef, isActive],
+  );
+
+  const onScroll = useMemo(
+    () =>
+      isActive
+        ? Animated.event([{ nativeEvent: { contentOffset: { y: headerScrollY } } }], {
+            useNativeDriver: false,
+            listener: handleScrollListener,
+          })
+        : undefined,
+    [handleScrollListener, headerScrollY, isActive],
   );
 
   useEffect(() => {
@@ -229,10 +249,26 @@ export function ForYouTab({
   const bannerImages = useMemo(() => bannersToImages(banners), [banners]);
 
   const handleItemPress = useCallback(
-    (item: { id: string; storeId?: string }) => {
-      if (item.storeId) onOpenStore(item.storeId);
+    (item: ProductCardData) => {
+      // ponytail: For You promos → product detail (same route as Home Top Deals),
+      // not store profile.
+      const productId =
+        item.productId ||
+        (item.id.includes(":") ? item.id.split(":")[1] : item.id);
+      navigation.navigate("top-deals-detail", {
+        productId,
+        storeId: item.storeId,
+        productName: item.title,
+        category: item.category,
+        dealPrice: item.dealPrice,
+        originalPrice: item.originalPrice,
+        dealDescription: item.dealDescription,
+        badgeLabel: item.badge,
+        rewardPoints: item.points,
+        favorited: item.favorited,
+      });
     },
-    [onOpenStore]
+    [navigation],
   );
 
   const handleToggleFavorite = useCallback((id: string) => {
@@ -253,16 +289,18 @@ export function ForYouTab({
   }, [navigation]);
 
   const scrollProps = {
-    onScroll: handleScroll,
+    onScroll,
     scrollEventThrottle: 16 as const,
     scrollEnabled: true as const,
   };
+
+  const scrollSpacer = <View style={{ height: scrollSpacerHeight }} />;
 
   const styles = useMemo(
     () =>
       StyleSheet.create({
         container: { flex: 1, backgroundColor: "transparent" },
-        content: { paddingBottom: bottomScrollPadding + u(16), paddingTop: u(4) },
+        content: { paddingBottom: bottomScrollPadding + u(16) },
         sectionBlock: {
           paddingHorizontal: u(DEALS_LAYOUT.contentPadX),
           marginBottom: u(DEALS_LAYOUT.sectionBlockMarginBottom),
@@ -298,6 +336,7 @@ export function ForYouTab({
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
       >
+        {scrollSpacer}
         <DelayedSkeleton isLoading delay={300}>
           <ForYouTabSkeleton />
         </DelayedSkeleton>
@@ -323,6 +362,7 @@ export function ForYouTab({
           />
         }
       >
+        {scrollSpacer}
         <View style={styles.emptyWrap}>
           <FyngoEmptyState
             u={u}
@@ -352,6 +392,7 @@ export function ForYouTab({
           />
         }
       >
+        {scrollSpacer}
         <View style={styles.emptyWrap}>
           <FyngoEmptyState
             u={u}
@@ -382,12 +423,15 @@ export function ForYouTab({
         />
       }
     >
+      {scrollSpacer}
       {categoryBuckets.map((bucket, index) => (
         <View
           key={bucket.key}
           style={styles.dealsSection}
           onLayout={(event) => {
-            sectionOffsetsRef.current[bucket.key] = event.nativeEvent.layout.y;
+            const y = event.nativeEvent?.layout?.y;
+            if (y == null || !Number.isFinite(y)) return;
+            sectionOffsetsRef.current[bucket.key] = y;
             tryScrollToCategory();
           }}
         >

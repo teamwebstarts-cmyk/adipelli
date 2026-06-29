@@ -63,6 +63,8 @@ export type RouteNavigationParams = {
    * because the older field mask only returned the top-level polyline.
    */
   routeSteps?: RouteStep[];
+  /** Map-first preview before live GPS navigation (default true from store detail). */
+  preview?: boolean;
 };
 
 export type RouteNavigationSession = {

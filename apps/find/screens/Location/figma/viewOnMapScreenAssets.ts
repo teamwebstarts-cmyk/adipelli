@@ -39,6 +39,9 @@ export const VIEW_ON_MAP_LAYOUT = {
   backBtnRadius: 10,
   actionBtnSize: 50,
   searchBarHeight: 44,
+  /** Visible neighbour-card edge on each side of the store carousel */
+  carouselPeek: 32,
+  locationSuggestionsMax: 3,
 } as const;
 
 export const VIEW_ON_MAP_COPY = {
@@ -46,6 +49,8 @@ export const VIEW_ON_MAP_COPY = {
   noStores: 'No stations found nearby',
   recenterAria: 'Recenter on your location',
   backAria: 'Go back',
+  locationPlaceholder: 'Search area or address',
+  locationSearching: 'Searching…',
 } as const;
 
 export const VIEW_ON_MAP_LIGHT_STYLE = [

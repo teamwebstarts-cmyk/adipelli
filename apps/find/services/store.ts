@@ -43,7 +43,7 @@ export class Store {
         return await apiWithAuth.patch(`${this.mountPath}/${entityId}`, properties) as IStore;
     }
 
-    /** Report gas station prices (US: Regular + Midgrade + Diesel, Cash + Credit). When 3+ users report same price it becomes the store price. */
+    /** Report gas station prices. Store price updates when 3+ users report: same value wins, else average. */
     async reportGasStationPrice(storeId: string, prices: {
         price?: number;
         regularCash?: number;

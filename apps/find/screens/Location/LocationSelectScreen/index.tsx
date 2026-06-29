@@ -1,10 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   DeviceEventEmitter,
   Keyboard,
-  KeyboardAvoidingView,
   Linking,
   Platform,
   Pressable,
@@ -28,6 +26,9 @@ import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { SEARCH_EMPTY_LAYOUT, SELECT_LOCATION_EMPTY_COPY } from '@/components/common/emptyStateAssets';
 import { FyngoSearchBar } from '@/components/search';
 import { SEARCH_BAR_SHADOW } from '@/components/search/searchBarAssets';
+import { FyngoShimmerBone } from '@/components/skeleton';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -65,7 +66,11 @@ function LocationCard({
   const cardContent = (
     <>
       <View style={styles.iconContainer}>
-        {loading ? <ActivityIndicator size="small" color="#FE5200" /> : icon}
+        {loading ? (
+          <FyngoShimmerBone width={u(36)} height={u(36)} borderRadius={u(8)} />
+        ) : (
+          icon
+        )}
       </View>
       <View style={styles.cardContent}>
         <Text style={styles.cardTitle}>{title}</Text>
@@ -218,25 +223,65 @@ function createStyles(u: (n: number) => number, insetsTop: number) {
   });
 }
 
+function LocationCardSkeleton({ u, styles }: { u: (n: number) => number; styles: ReturnType<typeof createStyles> }) {
+  return (
+    <View style={styles.cardContainer}>
+      <View
+        style={[
+          styles.shadowLayer,
+          SEARCH_BAR_SHADOW,
+          {
+            borderRadius: u(15),
+            top: u(10),
+            left: u(10),
+            right: u(10),
+            bottom: u(10),
+          },
+        ]}
+      />
+      <View style={[styles.cardBody, { alignItems: 'center' }]}>
+        <FyngoShimmerBone width={u(70)} height={u(70)} borderRadius={u(15)} />
+        <View style={{ flex: 1, marginLeft: u(12), marginRight: u(8) }}>
+          <FyngoShimmerBone width="55%" height={u(16)} borderRadius={u(4)} style={{ marginBottom: u(8) }} />
+          <FyngoShimmerBone width="85%" height={u(13)} borderRadius={u(4)} />
+        </View>
+        <FyngoShimmerBone width={u(9)} height={u(15)} borderRadius={u(4)} />
+      </View>
+    </View>
+  );
+}
+
 export default function LocationSelectScreen() {
   const navigation = useNavigation<any>();
   const { sx, u, screenWidth } = useFigmaScale();
   const insets = useSafeAreaInsets();
+  const keyboardInset = useKeyboardInset();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedQuery = useDebouncedValue(searchQuery);
   const [recentLocations, setRecentLocations] = useState<LocationCardItem[]>([]);
   const [searchResults, setSearchResults] = useState<LocationCardItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadingRecent, setLoadingRecent] = useState(true);
   const [locating, setLocating] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
   const [currentLocationText, setCurrentLocationText] = useState('Fetching location...');
 
   const styles = useMemo(() => createStyles(u, insets.top), [u, insets.top]);
+  const scrollContentStyle = useMemo(
+    () => [
+      styles.scrollContent,
+      keyboardInset > 0 && { paddingBottom: keyboardInset + u(24) },
+    ],
+    [styles.scrollContent, keyboardInset, u],
+  );
   const trimmedQuery = searchQuery.trim();
-  const showSearchMatches = trimmedQuery.length > 2 && searchResults.length > 0;
+  const trimmedDebounced = debouncedQuery.trim();
+  const isTypingSearch = trimmedQuery.length > 2 && trimmedQuery !== trimmedDebounced;
+  const showSearchLoading = isSearching || isTypingSearch;
+  const showSearchMatches = trimmedDebounced.length > 2 && searchResults.length > 0 && !showSearchLoading;
 
   const loadRecent = useCallback(async () => {
-    setLoading(true);
+    setLoadingRecent(true);
     try {
       const recent = await locationService.getRecentLocations();
       setRecentLocations(
@@ -250,7 +295,7 @@ export default function LocationSelectScreen() {
     } catch {
       setRecentLocations([]);
     } finally {
-      setLoading(false);
+      setLoadingRecent(false);
     }
   }, []);
 
@@ -291,17 +336,20 @@ export default function LocationSelectScreen() {
   }, [loadRecent, refreshCurrentLocationLabel]);
 
   useEffect(() => {
-    const query = searchQuery.trim();
-    const timer = setTimeout(async () => {
-      if (query.length <= 2) {
-        setSearchResults([]);
-        setIsSearching(false);
-        return;
-      }
+    const query = trimmedDebounced;
+    if (query.length <= 2) {
+      setSearchResults([]);
+      setIsSearching(false);
+      return;
+    }
 
-      setIsSearching(true);
+    let cancelled = false;
+    setIsSearching(true);
+
+    (async () => {
       try {
-        const results = await locationService.searchOnce(searchQuery);
+        const results = await locationService.searchOnce(query);
+        if (cancelled) return;
         setSearchResults(
           (results || []).map((item) => ({
             id: item.placeId,
@@ -311,14 +359,16 @@ export default function LocationSelectScreen() {
           })),
         );
       } catch {
-        setSearchResults([]);
+        if (!cancelled) setSearchResults([]);
       } finally {
-        setIsSearching(false);
+        if (!cancelled) setIsSearching(false);
       }
-    }, 400);
+    })();
 
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+    return () => {
+      cancelled = true;
+    };
+  }, [trimmedDebounced]);
 
   const applyLocation = useCallback(
     async (addr: Address) => {
@@ -366,6 +416,7 @@ export default function LocationSelectScreen() {
 
   const handleSelectRecent = useCallback(
     (item: LocationCardItem) => {
+      Keyboard.dismiss();
       if (item.source) {
         applyLocation(item.source);
       }
@@ -461,8 +512,7 @@ export default function LocationSelectScreen() {
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.content}>
+      <View style={styles.content}>
           <View style={styles.headerContainer}>
             <Pressable
               onPress={() => navigation.goBack()}
@@ -475,20 +525,25 @@ export default function LocationSelectScreen() {
 
             <Text style={styles.title}>Select Location</Text>
 
-            <FyngoSearchBar
-              u={u}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="search for area, street name..."
-              marginBottom={0}
-            />
+            <View style={{ zIndex: 10, elevation: 10 }}>
+              <FyngoSearchBar
+                u={u}
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                placeholder="search for area, street name..."
+                marginBottom={0}
+              />
+            </View>
           </View>
 
           <ScrollView
             style={styles.scrollArea}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={scrollContentStyle}
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
+            keyboardShouldPersistTaps="always"
+            keyboardDismissMode="on-drag"
+            onScrollBeginDrag={Keyboard.dismiss}
+            automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
           >
             <LocationCard
               u={u}
@@ -511,20 +566,22 @@ export default function LocationSelectScreen() {
               rightElement={<ChevronRightBlack width={u(9)} height={u(15)} />}
             />
 
-            {isSearching ? (
-              <View style={{ alignItems: 'center', paddingVertical: u(24) }}>
-                <ActivityIndicator size="small" color="#FE5200" />
-              </View>
-            ) : null}
-
-            {showSearchMatches ? (
+            {showSearchLoading ? (
+              <>
+                <Text style={styles.sectionTitle}>
+                  Search <Text style={styles.sectionTitleBold}>Results</Text>
+                </Text>
+                <LocationCardSkeleton u={u} styles={styles} />
+                <LocationCardSkeleton u={u} styles={styles} />
+              </>
+            ) : showSearchMatches ? (
               <>
                 <Text style={styles.sectionTitle}>
                   Search <Text style={styles.sectionTitleBold}>Results</Text>
                 </Text>
                 {searchResults.map((item) => renderLocationCard(item))}
               </>
-            ) : trimmedQuery.length > 2 && !isSearching && searchResults.length === 0 ? (
+            ) : trimmedDebounced.length > 2 && !showSearchLoading && searchResults.length === 0 ? (
               <View style={{ paddingTop: u(32), paddingBottom: u(32) }}>
                 <FyngoEmptyState
                   u={u}
@@ -534,14 +591,22 @@ export default function LocationSelectScreen() {
               </View>
             ) : null}
 
-            {filteredRecent.length > 0 ? (
+            {loadingRecent && trimmedQuery.length === 0 ? (
+              <>
+                <Text style={styles.sectionTitle}>
+                  Recent <Text style={styles.sectionTitleBold}>Locations</Text>
+                </Text>
+                <LocationCardSkeleton u={u} styles={styles} />
+                <LocationCardSkeleton u={u} styles={styles} />
+              </>
+            ) : filteredRecent.length > 0 ? (
               <>
                 <Text style={styles.sectionTitle}>
                   Recent <Text style={styles.sectionTitleBold}>Locations</Text>
                 </Text>
                 {filteredRecent.map((item) => renderLocationCard(item, { deletable: true }))}
               </>
-            ) : !loading && trimmedQuery.length === 0 ? (
+            ) : !loadingRecent && trimmedQuery.length === 0 ? (
               <View style={{ paddingTop: u(24) }}>
                 <FyngoEmptyState
                   u={u}
@@ -551,8 +616,7 @@ export default function LocationSelectScreen() {
               </View>
             ) : null}
           </ScrollView>
-        </View>
-      </KeyboardAvoidingView>
+      </View>
     </View>
   );
 }

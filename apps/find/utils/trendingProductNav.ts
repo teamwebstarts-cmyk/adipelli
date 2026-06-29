@@ -1,6 +1,7 @@
 import type { NavigationProp } from '@react-navigation/native';
 
 import type { TrendingProductCardData } from '@/components/trending-product';
+import { openProductDetail } from '@/utils/productDetailNav';
 
 /** True only for active PromoProduct rows (coin reward), not plain store deals. */
 export function isActivePromoTrendingProduct(
@@ -22,7 +23,7 @@ export function navigateFromTrendingProduct(
   extras?.recordSearch?.(product.title, product.id);
 
   if (isActivePromoTrendingProduct(product)) {
-    navigation.navigate('top-deals-detail', {
+    openProductDetail(navigation, {
       productId: product.id,
       storeId: product.storeId,
       productName: product.title,
@@ -32,14 +33,22 @@ export function navigateFromTrendingProduct(
       originalPrice: extras?.parseMoney?.(product.originalPrice),
       badgeLabel: product.discountBadge,
       rewardPoints: product.points,
+      promoProductId: product.promoProductId,
     });
     return;
   }
 
-  const storeId = product.storeId?.trim();
-  if (storeId) {
-    navigation.navigate('station-profile', { stationId: storeId });
-  }
+  openProductDetail(navigation, {
+    productId: product.id,
+    storeId: product.storeId,
+    productName: product.title,
+    category: product.description,
+    favorited: product.favorited,
+    dealPrice: extras?.parseMoney?.(product.price),
+    originalPrice: extras?.parseMoney?.(product.originalPrice),
+    badgeLabel: product.discountBadge,
+    rewardPoints: product.points,
+  });
 }
 
 if (__DEV__) {

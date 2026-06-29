@@ -28,7 +28,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import ScannerIcon from '../../../assets/icons/common/search-scanner-icon.svg';
+import { useEditableSearchFocus } from '@/components/search/useEditableSearchFocus';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import { FIGMA_FONT } from '../../../theme/fonts';
 import { PRODUCT_CARD_SHADOW } from '../../../components/product/productCardAssets';
@@ -183,6 +183,7 @@ export function SmartBasketSearchField({
   onScannerPress?: () => void;
 }) {
   const L = SMART_BASKET_LAYOUT;
+  const { inputRef, onFocus, onBlur, onPressIn, focusInput } = useEditableSearchFocus();
   const SearchIcon = SMART_BASKET_ICONS.search;
   const showClearButton = value.length > 0;
 
@@ -230,12 +231,20 @@ export function SmartBasketSearchField({
           <SearchIcon width={u(L.searchIconSize)} height={u(L.searchIconSize)} />
         </View>
         <TextInput
+          ref={inputRef}
           value={value}
           onChangeText={onChangeText}
+          onFocus={() => onFocus()}
+          onBlur={() => onBlur()}
+          onPressIn={onPressIn}
           placeholder={SMART_BASKET_COPY.searchPlaceholder}
           placeholderTextColor="#c7c7c7"
           autoCapitalize="none"
           autoCorrect={false}
+          showSoftInputOnFocus
+          blurOnSubmit={false}
+          returnKeyType="search"
+          underlineColorAndroid="transparent"
           style={{
             flex: 1,
             marginLeft: u(40),
@@ -250,7 +259,10 @@ export function SmartBasketSearchField({
         />
         {showClearButton ? (
           <Pressable
-            onPress={() => onChangeText('')}
+            onPress={() => {
+              onChangeText('');
+              focusInput();
+            }}
             accessibilityRole="button"
             accessibilityLabel="Clear search text"
             hitSlop={8}

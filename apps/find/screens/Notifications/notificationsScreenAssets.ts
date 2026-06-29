@@ -16,7 +16,7 @@ export const NOTIFICATIONS_LAYOUT = {
   subtitleColor: '#191818',
   subtitleLineHeight: 24,
   subtitleMarginTop: 6,
-  subtitleMarginBottom: 24,
+  subtitleMarginBottom: 15,
   /** Figma 559:10349 — notification row. */
   rowMinHeight: 65.45,
   rowPadVertical: 10,

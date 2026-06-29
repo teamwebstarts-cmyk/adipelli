@@ -17,6 +17,17 @@ Notifications.setNotificationHandler({
 export class PushNotificationService {
   private expoPushToken: string | null = null;
   private permissionRequestInFlight: Promise<boolean> | null = null;
+  /** ponytail: skip retries when FCM/Firebase isn't configured in this build */
+  private pushTokenUnavailable = false;
+
+  private isPushUnavailableError(error: unknown): boolean {
+    const msg = error instanceof Error ? error.message : String(error);
+    return (
+      msg.includes('FirebaseApp is not initialized') ||
+      msg.includes('FCM') ||
+      msg.includes('fcm-credentials')
+    );
+  }
 
   async requestPermissions(): Promise<boolean> {
     if (this.permissionRequestInFlight) {
@@ -46,6 +57,7 @@ export class PushNotificationService {
   }
 
   async getExpoPushToken(options?: { requestIfNeeded?: boolean }): Promise<string | null> {
+    if (this.pushTokenUnavailable) return null;
     try {
       if (!Device.isDevice) return null;
 
@@ -72,7 +84,16 @@ export class PushNotificationService {
       const tokenData = await Notifications.getExpoPushTokenAsync({ projectId });
       this.expoPushToken = tokenData.data;
       return this.expoPushToken;
-    } catch (error: any) {
+    } catch (error: unknown) {
+      if (this.isPushUnavailableError(error)) {
+        this.pushTokenUnavailable = true;
+        if (__DEV__) {
+          console.warn(
+            '[PushNotifications] Push token skipped — configure FCM/google-services.json for production builds.',
+          );
+        }
+        return null;
+      }
       console.error('[PushNotifications] Error getting push token:', error);
       return null;
     }

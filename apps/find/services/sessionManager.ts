@@ -119,7 +119,8 @@ class Session {
 
                 if (status === 401 || status === 403) {
                     logger.warn('[Session] Session validation failed - 401/403 received');
-                    await this.clearSession();
+                    const { clearSessionOnAuthFailure } = await import('./apiConfig');
+                    await clearSessionOnAuthFailure();
                     this.lastSessionCheck = { result: false, timestamp: Date.now() };
                     return false;
                 }

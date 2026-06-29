@@ -119,6 +119,18 @@ async function hydrateSessionFromMongo(sessionId: string): Promise<Session | nul
       user: plainUser,
     };
     sessionStore.add(restored);
+    // ponytail: fire-and-forget — keeps Mongo session alive for post-restart JWT hydrate
+    void (async () => {
+      try {
+        const { databaseManager } = await import("../../database/src/index");
+        const SessionModel = databaseManager.getModels().session;
+        if (SessionModel) {
+          await SessionModel.updateOne({ jwtId: sessionId }, { lastSeenAt: new Date() });
+        }
+      } catch {
+        /* non-fatal */
+      }
+    })();
     return restored;
   } catch {
     return null;

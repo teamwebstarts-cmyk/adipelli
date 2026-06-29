@@ -60,6 +60,12 @@ export function ProductCard({
   const cWidth = u(cardWidth, sx);
   const cRadius = u(L.radius, sx);
   const cHeight = u(L.height, sx);
+  const titleBlockHeight = u(L.titleLineHeight * L.titleLineCount, sx);
+  const titleGap = u(L.titleGap, sx);
+  const pointsRowHeight = u(L.pointsRowHeight, sx);
+  const footerHeight = pointsRowHeight + titleGap + titleBlockHeight;
+  const innerHeight = cHeight - u(L.padding, sx) * 2;
+  const gapAfterImage = Math.max(0, innerHeight - u(imageHeight, sx) - footerHeight);
 
   const containerStyle: StyleProp<ViewStyle> = [
     {
@@ -176,19 +182,12 @@ export function ProductCard({
         </View>
 
         {/*
-          The card has a fixed height (PRODUCT_CARD_LAYOUT.height). The vertical
-          flow inside is:
-            padding-top (10) → image (96) → bottomSpacer (flex: 1, absorbs the
-            remaining space so 1-line and 2-line titles both end at the same y)
-            → pointsRow → marginTop (4) → title (1 or 2 lines, hard-clipped at
-            the 2nd-line edge) → padding-bottom (10).
-          This guarantees all cards in a row are exactly the same height, and a
-          short single-line title still visually occupies two lines of space at
-          the bottom (the spacer fills the gap above the points row).
+          Fixed footer: coin row + 2-line title slot always sit at the same Y.
+          A single-line title leaves blank space on line 2 — that is intentional.
         */}
-        <View style={styles.bottomSpacer} />
+        {gapAfterImage > 0 ? <View style={{ height: gapAfterImage }} /> : null}
 
-        <View style={styles.pointsRow}>
+        <View style={[styles.pointsRow, { minHeight: pointsRowHeight }]}>
           {showCoinPill ? (
             <View style={styles.pointsLeft}>
               <FyngoCoinImage
@@ -230,21 +229,24 @@ export function ProductCard({
         </View>
 
         {title ? (
-          <Text
-            style={[
-              styles.title,
-              {
-                fontSize: u(L.titleSize, sx),
-                lineHeight: u(L.titleLineHeight, sx),
-                marginTop: u(4, sx),
-              },
-            ]}
-            numberOfLines={2}
-            ellipsizeMode="clip"
-          >
-            {title}
-          </Text>
-        ) : null}
+          <View style={{ marginTop: titleGap, minHeight: titleBlockHeight }}>
+            <Text
+              style={[
+                styles.title,
+                {
+                  fontSize: u(L.titleSize, sx),
+                  lineHeight: u(L.titleLineHeight, sx),
+                },
+              ]}
+              numberOfLines={L.titleLineCount}
+              ellipsizeMode="clip"
+            >
+              {title}
+            </Text>
+          </View>
+        ) : (
+          <View style={{ marginTop: titleGap, minHeight: titleBlockHeight }} />
+        )}
       </View>
     </View>
   );
@@ -318,9 +320,5 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.medium,
     color: PRODUCT_CARD_LAYOUT.titleColor,
     textTransform: 'capitalize',
-    overflow: 'hidden',
-  },
-  bottomSpacer: {
-    flex: 1,
   },
 });

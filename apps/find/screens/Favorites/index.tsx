@@ -399,23 +399,20 @@ export default function FavoritesScreen() {
           flex: 1,
           backgroundColor: FIGMA_COLORS.screenBg,
         },
-        headerGradient: {
+        topToMiddleBg: {
           position: 'absolute',
           top: 0,
           left: 0,
-          width: screenWidth,
-          height: u(layout.headerGradientHeight) + insets.top,
         },
-        content: {
+        body: {
           flex: 1,
         },
-        stickyHeaderContainer: {
-          backgroundColor: '#FFF5EE', // soft peach matching the top gradient
+        stickyHeader: {
+          zIndex: 2,
+          backgroundColor: 'transparent',
           paddingHorizontal: u(layout.contentPadX),
-          paddingBottom: u(4),
-        },
-        headerBlock: {
           paddingTop: insets.top + u(16),
+          paddingBottom: u(layout.subtitleMarginBottom),
         },
         title: {
           fontFamily: FIGMA_FONT.semibold,
@@ -431,10 +428,13 @@ export default function FavoritesScreen() {
           lineHeight: u(layout.subtitleLineHeight),
           color: layout.subtitleColor,
           marginTop: u(layout.subtitleMarginTop),
-          marginBottom: u(layout.subtitleMarginBottom),
         },
         tabBlock: {
+          marginTop: u(layout.tabMarginTop),
           marginBottom: u(layout.tabMarginBottom),
+        },
+        listScroll: {
+          flex: 1,
         },
         emptyBlock: {
           flex: 1,
@@ -445,6 +445,7 @@ export default function FavoritesScreen() {
         },
         scrollContent: {
           flexGrow: 1,
+          paddingHorizontal: u(layout.contentPadX),
           paddingBottom: insets.bottom + u(32),
         },
       }),
@@ -458,37 +459,39 @@ export default function FavoritesScreen() {
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
         <TopToMiddleBg
           width={screenWidth}
-          height={u(layout.headerGradientHeight) + insets.top}
+          height={u(layout.headerGradientHeight)}
           preserveAspectRatio="none"
-          style={styles.headerGradient}
+          style={styles.topToMiddleBg}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <ScrollView
-        style={styles.content}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        bounces
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />
-        }
-      >
-        <View style={styles.headerBlock}>
+      <View style={styles.body}>
+        <View style={styles.stickyHeader}>
           <SettingsBackButton u={u} onPress={handleBack} />
           <Text style={styles.title}>{FAVOURITES_COPY.title}</Text>
-          <Text style={styles.subtitle}>{FAVOURITES_COPY.subtitle}</Text>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {FAVOURITES_COPY.subtitle}
+          </Text>
+          <View style={styles.tabBlock}>
+            <FavouritesTabSwitcher
+              u={u}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              width={layout.contentWidth}
+            />
+          </View>
         </View>
 
-        <View style={styles.tabBlock}>
-          <FavouritesTabSwitcher
-            u={u}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            width={layout.contentWidth}
-          />
-        </View>
-
+        <ScrollView
+          style={styles.listScroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          bounces
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />
+          }
+        >
         {activeTab === 'stores' ? (
           loadingStores ? (
             <View style={{ gap: u(8) }}>
@@ -554,7 +557,8 @@ export default function FavoritesScreen() {
             );
           })
         )}
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       <StandaloneBottomBar />
     </View>

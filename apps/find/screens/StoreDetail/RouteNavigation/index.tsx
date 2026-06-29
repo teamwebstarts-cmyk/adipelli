@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   ImageBackground,
+  Keyboard,
   Platform,
   Pressable,
   StatusBar,
@@ -15,21 +17,28 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { locationService } from '@/services';
 
 import {
   NavigationBottomSheet,
+  NavigationCompactHeader,
   NavigationDestinationStoreMarker,
   NavigationFallbackBanner,
   NavigationPrimaryInstructionCard,
+  NavigationPreviewCompactBar,
+  NavigationPreviewSearchPanel,
+  type PreviewSheetMode,
   NavigationRecenterButton,
   NavigationSecondaryInstructionCard,
   NavigationUserLocationMarker,
 } from '../figma/routeNavigationFigmaUi';
+import type { RouteTravelMode } from '../figma/routeOverviewModalAssets';
 import {
   ROUTE_NAVIGATION_ASSETS,
   ROUTE_NAVIGATION_DEFAULT_REGION,
+  ROUTE_NAVIGATION_LAYOUT,
 } from '../figma/routeNavigationScreenAssets';
 import { displayStepInstruction } from '../navigationInstructionUtils';
 import {
@@ -37,12 +46,20 @@ import {
   type LatLng,
   type RouteNavigationParams,
   type RouteNavigationSession,
+  type RouteStep,
 } from '../routeNavigationData';
 import {
   decodePolyline,
   fetchRouteQuote,
+  fetchRouteQuotes,
   haversineMeters,
-  type RouteTravelMode,
+  requestLiveOriginForNavigation,
+  offsetByBearing,
+  resolveNavHeading,
+  resolvePreviewOrigin,
+  snapToPolyline,
+  splitPolylineAtUser,
+  type RouteQuote,
 } from '../storeDetailRouteHelpers';
 import { useRealtimeNavigation } from '../useRealtimeNavigation';
 
@@ -63,8 +80,8 @@ function regionFromCoords(coords: LatLng[]): Region {
   const maxLat = Math.max(...lats);
   const minLng = Math.min(...lngs);
   const maxLng = Math.max(...lngs);
-  const latDelta = Math.max(0.012, (maxLat - minLat) * 1.45);
-  const lngDelta = Math.max(0.012, (maxLng - minLng) * 1.45);
+  const latDelta = Math.max(0.018, (maxLat - minLat) * 2.85);
+  const lngDelta = Math.max(0.018, (maxLng - minLng) * 2.85);
   return {
     latitude: (minLat + maxLat) / 2,
     longitude: (minLng + maxLng) / 2,
@@ -73,15 +90,19 @@ function regionFromCoords(coords: LatLng[]): Region {
   };
 }
 
-const POLYLINE_STYLES: Record<RouteTravelMode, { color: string; width: number; dash: number[] | undefined }> = {
-  driving: { color: '#FE5200', width: 5, dash: undefined },
-  walking: { color: '#3D7BFE', width: 4, dash: [12, 8] },
+const POLYLINE_STYLES = {
+  driving: { color: '#FE5200', width: 5, dash: undefined as number[] | undefined },
+  walking: { color: '#3D7BFE', width: 4, dash: [12, 8] as number[] },
 };
 
-const MAP_EDGE_PADDING = { top: 175, right: 48, bottom: 220, left: 48 };
+const LIVE_NAV_ZOOM = { driving: 18, walking: 17 } as const;
+const LIVE_NAV_PITCH = { driving: 55, walking: 0 } as const;
+/** Camera center sits ahead of the user so the dot reads in the lower third (Google Maps style). */
+const LIVE_NAV_LOOK_AHEAD_M = { driving: 140, walking: 45 } as const;
+const EMPTY_ROUTE_STEPS: RouteStep[] = [];
 
-function mapTravelMode(travelMode: RouteNavigationSession['travelMode'] | undefined): RouteTravelMode {
-  return travelMode === 'walking' ? 'walking' : 'driving';
+function apiMode(mode: RouteTravelMode): 'driving' | 'walking' {
+  return mode === 'walking' ? 'walking' : 'driving';
 }
 
 function formatMeters(meters: number): string {
@@ -92,6 +113,28 @@ function formatMeters(meters: number): string {
   }
   const miles = meters / 1609.344;
   return `${miles.toFixed(miles < 10 ? 1 : 0)} mi`;
+}
+
+/** Metric distance for route preview header — m under 1 km, else km. */
+function formatMetricDistance(meters: number): string {
+  if (!Number.isFinite(meters) || meters <= 0) return '0 m';
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  const km = meters / 1000;
+  return `${km.toFixed(km < 10 ? 1 : 0)} km`;
+}
+
+function formatPreviewDistance(quote: RouteQuote | null): string {
+  if (quote?.distanceMeters != null && Number.isFinite(quote.distanceMeters)) {
+    return formatMetricDistance(quote.distanceMeters);
+  }
+  return quote?.distance ?? '—';
+}
+
+function formatPreviewDuration(quote: RouteQuote | null): string {
+  if (quote?.durationSeconds != null && Number.isFinite(quote.durationSeconds)) {
+    return formatEta(quote.durationSeconds);
+  }
+  return quote?.duration ?? '—';
 }
 
 function formatEta(seconds: number): string {
@@ -107,7 +150,29 @@ function formatEta(seconds: number): string {
 }
 
 function formatInDistance(meters: number): string {
-  return `In ${formatMeters(meters)}`;
+  return `In ${formatMetricDistance(meters)}`;
+}
+
+function quoteForMode(
+  quotes: { driving: RouteQuote | null; walking: RouteQuote | null } | null,
+  mode: RouteTravelMode,
+): RouteQuote | null {
+  if (!quotes) return null;
+  return mode === 'walking' ? quotes.walking : quotes.driving;
+}
+
+function applyQuoteToRoute(
+  quote: RouteQuote | null,
+  origin: LatLng,
+  destination: LatLng,
+): { coords: LatLng[]; fallback: boolean } {
+  if (quote?.points) {
+    const decoded = decodePolyline(quote.points);
+    if (decoded.length > 1) {
+      return { coords: decoded, fallback: decoded.length < 3 };
+    }
+  }
+  return { coords: [origin, destination], fallback: true };
 }
 
 export default function RouteNavigationScreen() {
@@ -121,70 +186,68 @@ export default function RouteNavigationScreen() {
   const fitDoneRef = useRef(false);
   const cameraFollowRef = useRef(false);
   const userPannedRef = useRef(false);
-  const [userPannedState, setUserPannedState] = useState(false);
-  const [cameraFollow, setCameraFollow] = useState(false);
-  const [arrived, setArrived] = useState(false);
-  const [userMarkerTracks, setUserMarkerTracks] = useState(true);
-  const [destMarkerTracks, setDestMarkerTracks] = useState(true);
-  const [mapRegion, setMapRegion] = useState<Region>(() =>
-    regionFromCoords([
-      { latitude: params.latitude, longitude: params.longitude },
-      {
-        latitude: params.originLat ?? ROUTE_NAVIGATION_DEFAULT_REGION.latitude,
-        longitude: params.originLng ?? ROUTE_NAVIGATION_DEFAULT_REGION.longitude,
-      },
-    ]),
-  );
-
-  const baseSession = useMemo(() => resolveRouteNavigationSession(params), [params]);
-  const travelMode = mapTravelMode(params.travelMode);
-
-  const initialOrigin = useMemo<LatLng>(() => {
-    if (params.originLat != null && params.originLng != null) {
-      return { latitude: params.originLat, longitude: params.originLng };
-    }
-    const stored = locationService.getCurrentLocation();
-    if (stored?.lat != null && stored?.lng != null) {
-      return { latitude: stored.lat, longitude: stored.lng };
-    }
-    return {
-      latitude: ROUTE_NAVIGATION_DEFAULT_REGION.latitude,
-      longitude: ROUTE_NAVIGATION_DEFAULT_REGION.longitude,
-    };
-  }, [params.originLat, params.originLng]);
 
   const destination = useMemo(
     () => ({ latitude: params.latitude, longitude: params.longitude }),
     [params.latitude, params.longitude],
   );
 
-  const initialRoutePoints = useMemo(() => {
-    if (!params.routePoints) return [];
-    const decoded = decodePolyline(params.routePoints);
-    if (decoded.length > 1) return decoded;
-    return [initialOrigin, destination];
-  }, [params.routePoints, initialOrigin, destination]);
+  const startInPreview = params.preview !== false;
 
-  const [routeCoords, setRouteCoords] = useState<LatLng[]>(initialRoutePoints);
-  const [isFallbackRoute, setIsFallbackRoute] = useState(
-    !params.routePoints || initialRoutePoints.length < 3,
+  const [liveNavActive, setLiveNavActive] = useState(!startInPreview);
+  const [previewOrigin, setPreviewOrigin] = useState<LatLng | null>(null);
+  const [previewOriginLabel, setPreviewOriginLabel] = useState('');
+  const [previewTravelMode, setPreviewTravelMode] = useState<RouteTravelMode>(
+    params.travelMode ?? 'vehicle',
   );
-  const [loadingRoute, setLoadingRoute] = useState(!params.routePoints);
+  const [previewQuotes, setPreviewQuotes] = useState<{
+    driving: RouteQuote | null;
+    walking: RouteQuote | null;
+  } | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(startInPreview);
+  const [startingLive, setStartingLive] = useState(false);
+  const [previewSheetMode, setPreviewSheetMode] = useState<PreviewSheetMode>('compact');
 
-  const initialSteps = useMemo(() => params.routeSteps ?? [], [params.routeSteps]);
+  const [originQuery, setOriginQuery] = useState('');
+  const debouncedOriginQuery = useDebouncedValue(originQuery);
+  const [originResults, setOriginResults] = useState<
+    { id: string; title: string; subtitle: string }[]
+  >([]);
+
+  const [liveOrigin, setLiveOrigin] = useState<LatLng | null>(() => {
+    if (params.originLat != null && params.originLng != null && !startInPreview) {
+      return { latitude: params.originLat, longitude: params.originLng };
+    }
+    return null;
+  });
+  const [routeCoords, setRouteCoords] = useState<LatLng[]>([]);
+  const [isFallbackRoute, setIsFallbackRoute] = useState(false);
+  const [liveSteps, setLiveSteps] = useState<RouteStep[]>(params.routeSteps ?? []);
+  const [liveRoutePoints, setLiveRoutePoints] = useState<string | undefined>(params.routePoints);
+  const [liveDurationSeconds, setLiveDurationSeconds] = useState(params.routeDurationSeconds ?? 0);
+  const [liveDistanceMeters, setLiveDistanceMeters] = useState(params.routeDistanceMeters ?? 0);
+
+  const [userPannedState, setUserPannedState] = useState(false);
+  const [cameraFollow, setCameraFollow] = useState(false);
+  const [arrived, setArrived] = useState(false);
+  const [userMarkerTracks, setUserMarkerTracks] = useState(true);
+  const [destMarkerTracks, setDestMarkerTracks] = useState(true);
+
+  const navOrigin = liveNavActive ? liveOrigin : previewOrigin;
+
+  const baseSession = useMemo(() => resolveRouteNavigationSession(params), [params]);
 
   const realtime = useRealtimeNavigation({
-    origin: initialOrigin,
+    origin: navOrigin ?? destination,
     destination,
-    mode: travelMode,
-    initialSteps,
-    initialRoutePoints: params.routePoints,
-    initialDurationSeconds: params.routeDurationSeconds ?? 0,
-    initialDistanceMeters: params.routeDistanceMeters ?? 0,
+    mode: apiMode(previewTravelMode),
+    initialSteps: liveNavActive ? liveSteps : EMPTY_ROUTE_STEPS,
+    initialRoutePoints: liveNavActive ? liveRoutePoints : undefined,
+    initialDurationSeconds: liveNavActive ? liveDurationSeconds : 0,
+    initialDistanceMeters: liveNavActive ? liveDistanceMeters : 0,
+    enabled: liveNavActive && navOrigin != null,
     onArrive: () => setArrived(true),
   });
-
-  const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
 
   const [session, setSession] = useState<RouteNavigationSession>(() => ({
     ...baseSession,
@@ -192,12 +255,163 @@ export default function RouteNavigationScreen() {
     remainingDistance: params.remainingDistance ?? '—',
   }));
 
+  const activePreviewQuote = quoteForMode(previewQuotes, previewTravelMode);
+
+  const previewTime = formatPreviewDuration(activePreviewQuote);
+  const previewDistance = formatPreviewDistance(activePreviewQuote);
+  const vehicleDuration = previewQuotes?.driving?.duration ?? '—';
+  const walkingDuration = previewQuotes?.walking?.duration ?? '—';
+
+  const mapRegion = useMemo(
+    () =>
+      regionFromCoords([
+        destination,
+        navOrigin ?? {
+          latitude: ROUTE_NAVIGATION_DEFAULT_REGION.latitude,
+          longitude: ROUTE_NAVIGATION_DEFAULT_REGION.longitude,
+        },
+      ]),
+    [destination, navOrigin],
+  );
+
+  const loadPreviewRoutes = useCallback(
+    async (origin: LatLng) => {
+      setLoadingPreview(true);
+      try {
+        const quotes = await fetchRouteQuotes(origin, destination);
+        setPreviewQuotes(quotes);
+        const chosen = quoteForMode(quotes, previewTravelMode);
+        const { coords, fallback } = applyQuoteToRoute(chosen, origin, destination);
+        setRouteCoords(coords);
+        setIsFallbackRoute(fallback);
+      } catch {
+        setPreviewQuotes(null);
+        setRouteCoords([origin, destination]);
+        setIsFallbackRoute(true);
+      } finally {
+        setLoadingPreview(false);
+      }
+    },
+    [destination],
+  );
+
+  useEffect(() => {
+    if (!startInPreview || liveNavActive) return;
+    let mounted = true;
+    (async () => {
+      const { origin, label } = await resolvePreviewOrigin();
+      if (!mounted) return;
+      if (origin) {
+        setPreviewOrigin(origin);
+        setPreviewOriginLabel(label);
+        await loadPreviewRoutes(origin);
+      } else {
+        setLoadingPreview(false);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [liveNavActive, loadPreviewRoutes, startInPreview]);
+
+  useEffect(() => {
+    if (liveNavActive || !previewOrigin || !previewQuotes) return;
+    const chosen = quoteForMode(previewQuotes, previewTravelMode);
+    const { coords, fallback } = applyQuoteToRoute(chosen, previewOrigin, destination);
+    setRouteCoords(coords);
+    setIsFallbackRoute(fallback);
+  }, [previewTravelMode, previewOrigin, previewQuotes, liveNavActive, destination]);
+
+  useEffect(() => {
+    const q = debouncedOriginQuery.trim();
+    if (q.length <= 2) {
+      setOriginResults([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const rows = await locationService.searchOnce(q);
+        if (cancelled) return;
+        setOriginResults(
+          (rows ?? []).slice(0, 4).map((item) => ({
+            id: item.placeId,
+            title: item.description?.split(',')[0]?.trim() || 'Location',
+            subtitle: item.description,
+          })),
+        );
+      } catch {
+        if (!cancelled) setOriginResults([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedOriginQuery]);
+
+  const handleSelectOrigin = useCallback(
+    async (placeId: string) => {
+      setOriginQuery('');
+      setOriginResults([]);
+      setPreviewSheetMode('compact');
+      try {
+        const details = await locationService.fetchPlaceDetailsOnce(placeId);
+        if (!details) return;
+        const origin: LatLng = { latitude: details.lat, longitude: details.lng };
+        const label = details.formattedAddress?.split(',')[0]?.trim() || 'Custom start';
+        setPreviewOrigin(origin);
+        setPreviewOriginLabel(label);
+        fitDoneRef.current = false;
+        await loadPreviewRoutes(origin);
+      } catch {
+        /* ignore */
+      }
+    },
+    [loadPreviewRoutes],
+  );
+
+  const handleOriginAtCoord = useCallback(
+    async (coord: LatLng) => {
+      setPreviewOrigin(coord);
+      setPreviewOriginLabel('Custom start');
+      setPreviewSheetMode('compact');
+      fitDoneRef.current = false;
+      try {
+        const rev = await Location.reverseGeocodeAsync(coord);
+        const first = rev?.[0];
+        if (first) {
+          const name = [first.district, first.city, first.subregion].filter(Boolean).join(', ');
+          if (name) setPreviewOriginLabel(name.split(',')[0]?.trim() || 'Custom start');
+        }
+      } catch {
+        /* ignore */
+      }
+      await loadPreviewRoutes(coord);
+    },
+    [loadPreviewRoutes],
+  );
+
+  useEffect(() => {
+    if (liveNavActive && realtime.routePolyline.length > 1) {
+      setRouteCoords(realtime.routePolyline);
+      setIsFallbackRoute(false);
+    }
+  }, [liveNavActive, realtime.routePolyline]);
+
+  useEffect(() => {
+    if (!liveNavActive && params.routePoints && !startInPreview) {
+      const decoded = decodePolyline(params.routePoints);
+      if (decoded.length > 1) {
+        setRouteCoords(decoded);
+        setIsFallbackRoute(decoded.length < 3);
+      }
+    }
+  }, [liveNavActive, params.routePoints, startInPreview]);
+
   useEffect(() => {
     setSession(baseSession);
   }, [baseSession]);
 
-  // ponytail: snapshot custom markers once on mount — never re-enable on GPS ticks
-  // (tracksViewChanges + moving coords freezes Android MapView).
   useEffect(() => {
     const t = setTimeout(() => {
       setUserMarkerTracks(false);
@@ -206,138 +420,152 @@ export default function RouteNavigationScreen() {
     return () => clearTimeout(t);
   }, []);
 
-  useEffect(() => {
-    if (realtime.routePolyline.length > 1) {
-      setRouteCoords(realtime.routePolyline);
-      setIsFallbackRoute(false);
-    }
-  }, [realtime.routePolyline]);
-
-  useEffect(() => {
-    if (params.routePoints) {
-      setLoadingRoute(false);
-      return;
-    }
-    let mounted = true;
-    async function loadRoute() {
-      setLoadingRoute(true);
-      try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        let origin = initialOrigin;
-        if (status === 'granted') {
-          const position =
-            (await Location.getLastKnownPositionAsync({})) ||
-            (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
-          if (position && mounted) {
-            origin = {
-              latitude: position.coords.latitude,
-              longitude: position.coords.longitude,
-            };
-          }
-        }
-
-        const quote = await fetchRouteQuote(origin, destination, travelMode);
-        if (!mounted) return;
-
-        if (quote) {
-          const points = decodePolyline(quote.points);
-          setRouteCoords(points.length > 1 ? points : [origin, destination]);
-          setIsFallbackRoute(points.length < 3);
-        } else {
-          setRouteCoords([origin, destination]);
-          setIsFallbackRoute(true);
-        }
-      } catch {
-        if (mounted) {
-          setRouteCoords([initialOrigin, destination]);
-          setIsFallbackRoute(true);
-        }
-      } finally {
-        if (mounted) setLoadingRoute(false);
-      }
-    }
-    loadRoute();
-    return () => {
-      mounted = false;
+  const previewEdgePadding = useMemo(() => {
+    const L = ROUTE_NAVIGATION_LAYOUT;
+    const side = u(56);
+    const breathe = u(52);
+    const headerBlock =
+      insets.top + u(L.headerTopGap) + u(L.compactHeaderMinHeight) + u(32) + breathe;
+    const searchTopExtra = previewSheetMode === 'search' ? u(100) : 0;
+    const compactBarBlock = insets.bottom + u(8) + u(156) + breathe;
+    return {
+      top: headerBlock + searchTopExtra,
+      right: side + breathe,
+      bottom: compactBarBlock,
+      left: side + breathe,
     };
-  }, [destination.latitude, destination.longitude, initialOrigin, params.routePoints, travelMode]);
+  }, [u, insets.top, insets.bottom, previewSheetMode]);
 
   const fitTargets = useCallback((): LatLng[] => {
-    const poly = realtime.routePolyline.length > 1 ? realtime.routePolyline : routeCoords;
-    if (poly.length > 1) return poly;
-    return [realtime.userLocation, destination];
-  }, [realtime.routePolyline, realtime.userLocation, routeCoords, destination]);
+    if (liveNavActive) return [];
+    const start = navOrigin ?? (routeCoords.length > 0 ? routeCoords[0] : null);
+    if (start) return [start, destination];
+    return [destination];
+  }, [routeCoords, navOrigin, destination, liveNavActive]);
 
-  const fitMapToRoute = useCallback(() => {
-    if (!mapReadyRef.current) return false;
-    const coords = fitTargets();
-    if (coords.length < 2) return false;
+  const animateNavCamera = useCallback(
+    (userPoint: LatLng, heading: number, duration = 600) => {
+      if (!mapReadyRef.current || !mapRef.current) return;
+      const mode = apiMode(previewTravelMode);
+      const lookAhead = LIVE_NAV_LOOK_AHEAD_M[mode];
+      const center = offsetByBearing(userPoint, heading, lookAhead);
+      mapRef.current.animateCamera(
+        {
+          center,
+          zoom: LIVE_NAV_ZOOM[mode],
+          pitch: LIVE_NAV_PITCH[mode],
+          heading,
+        },
+        { duration },
+      );
+    },
+    [previewTravelMode],
+  );
 
-    setMapRegion(regionFromCoords(coords));
-    mapRef.current?.fitToCoordinates(coords, {
-      edgePadding: MAP_EDGE_PADDING,
-      animated: true,
-    });
-    fitDoneRef.current = true;
-
-    // ponytail: follow camera only after overview fit — prevents blank first frame
-    setTimeout(() => {
+  const beginLiveCameraFollow = useCallback(
+    (center: LatLng, heading: number) => {
       cameraFollowRef.current = true;
       setCameraFollow(true);
-    }, 1200);
+      fitDoneRef.current = true;
+      animateNavCamera(center, heading, 800);
+    },
+    [animateNavCamera],
+  );
 
-    return true;
-  }, [fitTargets]);
+  const fitMapToRoute = useCallback(
+    (enableFollow = false) => {
+      if (!mapReadyRef.current) return false;
+
+      if (liveNavActive) {
+        if (enableFollow && navOrigin) {
+          const poly =
+            realtime.routePolyline.length > 1 ? realtime.routePolyline : routeCoords;
+          const snapped = poly.length > 1 ? snapToPolyline(navOrigin, poly) : navOrigin;
+          const heading = resolveNavHeading(
+            snapped,
+            null,
+            poly,
+            realtime.currentStep?.endLatLng ?? null,
+          );
+          beginLiveCameraFollow(snapped, heading);
+        }
+        return true;
+      }
+
+      const coords = fitTargets();
+      if (coords.length < 1) return false;
+
+      const previewPadding = previewEdgePadding;
+
+      if (coords.length >= 2) {
+        mapRef.current?.fitToCoordinates(coords, {
+          edgePadding: previewPadding,
+          animated: true,
+        });
+      } else {
+        mapRef.current?.animateToRegion(regionFromCoords(coords), 400);
+      }
+      fitDoneRef.current = true;
+      return true;
+    },
+    [
+      beginLiveCameraFollow,
+      fitTargets,
+      liveNavActive,
+      navOrigin,
+      previewEdgePadding,
+      realtime.currentStep?.endLatLng,
+      realtime.routePolyline,
+      routeCoords,
+    ],
+  );
 
   useEffect(() => {
-    if (fitMapToRoute()) return;
-    const t = setTimeout(fitMapToRoute, 300);
-    const t2 = setTimeout(fitMapToRoute, 900);
+    if (liveNavActive) return;
+    fitDoneRef.current = false;
+    const t = setTimeout(() => fitMapToRoute(false), 80);
+    return () => clearTimeout(t);
+  }, [previewSheetMode, liveNavActive, fitMapToRoute]);
+
+  useEffect(() => {
+    if (liveNavActive) return;
+    if (fitMapToRoute(false)) return;
+    const t = setTimeout(() => fitMapToRoute(false), 300);
+    const t2 = setTimeout(() => fitMapToRoute(false), 900);
     return () => {
       clearTimeout(t);
       clearTimeout(t2);
     };
-  }, [fitMapToRoute]);
+  }, [fitMapToRoute, liveNavActive, routeCoords.length, previewOrigin?.latitude]);
 
   useEffect(() => {
-    if (!mapReadyRef.current) return;
+    if (!liveNavActive || !mapReadyRef.current) return;
     if (!cameraFollowRef.current) return;
     if (userPannedRef.current) return;
-    if (!realtime.userLocation) return;
 
-    mapRef.current?.animateCamera(
-      {
-        center: realtime.userLocation,
-        zoom: travelMode === 'walking' ? 16 : 17,
-        pitch: 0,
-        heading: 0,
-      },
-      { duration: 450 },
+    const poly =
+      realtime.routePolyline.length > 1 ? realtime.routePolyline : routeCoords;
+    const snapped = poly.length > 1 ? snapToPolyline(realtime.userLocation, poly) : realtime.userLocation;
+    const heading = resolveNavHeading(
+      snapped,
+      realtime.heading,
+      poly,
+      realtime.currentStep?.endLatLng ?? null,
     );
-  }, [realtime.userLocation, travelMode]);
-
-  const handleBack = useCallback(() => {
-    if (navigation.canGoBack()) navigation.goBack();
-  }, [navigation]);
-
-  const handleRecenter = useCallback(() => {
-    userPannedRef.current = false;
-    setUserPannedState(false);
-    cameraFollowRef.current = false;
-    setCameraFollow(false);
-    fitMapToRoute();
-  }, [fitMapToRoute]);
-
-  const handlePanDrag = useCallback(() => {
-    if (!userPannedRef.current) {
-      userPannedRef.current = true;
-      setUserPannedState(true);
-      cameraFollowRef.current = false;
-      setCameraFollow(false);
-    }
-  }, []);
+    animateNavCamera(snapped, heading, 450);
+  }, [
+    liveNavActive,
+    previewTravelMode,
+    realtime.userLocation,
+    realtime.heading,
+    realtime.routePolyline,
+    realtime.currentStep?.endLatLng,
+    routeCoords,
+    animateNavCamera,
+  ]);
 
   useEffect(() => {
+    if (!liveNavActive) return;
     const instruction = displayStepInstruction(realtime.currentStep);
     const maneuverMeters = realtime.currentStep
       ? haversineMeters(realtime.userLocation, realtime.currentStep.endLatLng)
@@ -355,10 +583,11 @@ export default function RouteNavigationScreen() {
       primaryInstruction: instruction,
       primaryInstructionDistance: formatInDistance(maneuverMeters),
       secondaryAction: nextInstruction,
-      remainingDistance: formatMeters(realtime.remainingMeters),
+      remainingDistance: formatMetricDistance(realtime.remainingMeters),
       estimatedTime: formatEta(realtime.etaSeconds),
     }));
   }, [
+    liveNavActive,
     realtime.currentStep,
     realtime.nextStep,
     realtime.userLocation,
@@ -366,20 +595,182 @@ export default function RouteNavigationScreen() {
     realtime.etaSeconds,
   ]);
 
-  const displayPolyline =
-    realtime.routePolyline.length > 1 ? realtime.routePolyline : routeCoords;
+  const handleBack = useCallback(() => {
+    if (liveNavActive && !arrived) {
+      setLiveNavActive(false);
+      userPannedRef.current = false;
+      setUserPannedState(false);
+      cameraFollowRef.current = false;
+      setCameraFollow(false);
+      setPreviewSheetMode('compact');
+      fitDoneRef.current = false;
+      if (previewOrigin && previewQuotes) {
+        const chosen = quoteForMode(previewQuotes, previewTravelMode);
+        const { coords, fallback } = applyQuoteToRoute(chosen, previewOrigin, destination);
+        setRouteCoords(coords);
+        setIsFallbackRoute(fallback);
+      }
+      setTimeout(() => fitMapToRoute(false), 80);
+      return;
+    }
+    if (navigation.canGoBack()) navigation.goBack();
+  }, [
+    arrived,
+    destination,
+    fitMapToRoute,
+    liveNavActive,
+    navigation,
+    previewOrigin,
+    previewQuotes,
+    previewTravelMode,
+  ]);
 
-  useEffect(() => {
-    if (userPannedRef.current) return;
-    if (displayPolyline.length < 2) return;
-    fitMapToRoute();
-  }, [displayPolyline.length, fitMapToRoute]);
+  const handleRecenter = useCallback(() => {
+    userPannedRef.current = false;
+    setUserPannedState(false);
+    if (liveNavActive) {
+      const poly =
+        realtime.routePolyline.length > 1 ? realtime.routePolyline : routeCoords;
+      const snapped =
+        poly.length > 1 ? snapToPolyline(realtime.userLocation, poly) : realtime.userLocation;
+      const heading = resolveNavHeading(
+        snapped,
+        realtime.heading,
+        poly,
+        realtime.currentStep?.endLatLng ?? null,
+      );
+      beginLiveCameraFollow(snapped, heading);
+      return;
+    }
+    cameraFollowRef.current = false;
+    setCameraFollow(false);
+    fitMapToRoute(false);
+  }, [
+    beginLiveCameraFollow,
+    fitMapToRoute,
+    liveNavActive,
+    realtime.currentStep?.endLatLng,
+    realtime.heading,
+    realtime.routePolyline,
+    realtime.userLocation,
+    routeCoords,
+  ]);
+
+  const handleMapPress = useCallback(() => {
+    Keyboard.dismiss();
+    setPreviewSheetMode('compact');
+  }, []);
+
+  const handlePreviewModePress = useCallback((mode: RouteTravelMode) => {
+    setPreviewTravelMode(mode);
+  }, []);
+
+  const handleOpenSearch = useCallback(() => {
+    setPreviewSheetMode('search');
+  }, []);
+  const handlePanDrag = useCallback(() => {
+    if (liveNavActive) {
+      if (!userPannedRef.current) {
+        userPannedRef.current = true;
+        setUserPannedState(true);
+        cameraFollowRef.current = false;
+        setCameraFollow(false);
+      }
+      return;
+    }
+    if (!userPannedRef.current) {
+      userPannedRef.current = true;
+      setUserPannedState(true);
+      cameraFollowRef.current = false;
+      setCameraFollow(false);
+    }
+    setPreviewSheetMode('compact');
+  }, [liveNavActive]);
+
+  const handleStartLiveNav = useCallback(async () => {
+    if (!previewOrigin) {
+      Alert.alert('Choose a start point', 'Search for your starting area above.');
+      return;
+    }
+
+    setStartingLive(true);
+    try {
+      const gps = await requestLiveOriginForNavigation();
+      if (!gps) {
+        Alert.alert(
+          'Location required',
+          'Allow location access to start turn-by-turn navigation to this store.',
+        );
+        return;
+      }
+
+      const quote = await fetchRouteQuote(gps, destination, apiMode(previewTravelMode));
+      if (!quote) {
+        Alert.alert('Route unavailable', 'Could not load a route. Try again.');
+        return;
+      }
+
+      const { coords, fallback } = applyQuoteToRoute(quote, gps, destination);
+      setArrived(false);
+      setLiveOrigin(gps);
+      setLiveSteps(quote.steps ?? []);
+      setLiveRoutePoints(quote.points);
+      setLiveDurationSeconds(quote.durationSeconds ?? 0);
+      setLiveDistanceMeters(quote.distanceMeters ?? 0);
+      setRouteCoords(coords);
+      setIsFallbackRoute(fallback);
+      userPannedRef.current = false;
+      setUserPannedState(false);
+      fitDoneRef.current = false;
+      setLiveNavActive(true);
+      setTimeout(() => {
+        if (!mapReadyRef.current) return;
+        const heading = resolveNavHeading(gps, null, coords, quote.steps?.[0]?.endLatLng ?? null);
+        beginLiveCameraFollow(gps, heading);
+      }, 200);
+    } finally {
+      setStartingLive(false);
+    }
+  }, [beginLiveCameraFollow, destination, previewOrigin, previewTravelMode]);
+
+  const activePolyline =
+    liveNavActive && realtime.routePolyline.length > 1 ? realtime.routePolyline : routeCoords;
+
+  const snappedUserLocation = useMemo(() => {
+    if (!liveNavActive) return previewOrigin;
+    if (activePolyline.length > 1) {
+      return snapToPolyline(realtime.userLocation, activePolyline);
+    }
+    return realtime.userLocation;
+  }, [liveNavActive, previewOrigin, activePolyline, realtime.userLocation]);
+
+  const routeSplit = useMemo(() => {
+    if (!liveNavActive || activePolyline.length < 2 || !snappedUserLocation) {
+      return { behind: [] as LatLng[], ahead: activePolyline };
+    }
+    return splitPolylineAtUser(activePolyline, snappedUserLocation);
+  }, [liveNavActive, activePolyline, snappedUserLocation]);
+
+  const userMarkerCoord = liveNavActive ? snappedUserLocation : previewOrigin;
+
+  const polylineStyle = POLYLINE_STYLES[apiMode(previewTravelMode)];
+  const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
 
   const showSecondary = Boolean(
-    realtime.nextStep && session.secondaryAction !== 'Follow the route',
+    liveNavActive &&
+      realtime.nextStep &&
+      session.secondaryAction !== 'Follow the route',
   );
 
-  const polylineStyle = POLYLINE_STYLES[travelMode];
+  const liveMapPadding = useMemo(
+    () => ({
+      top: u(196),
+      right: u(28),
+      bottom: u(112) + insets.bottom,
+      left: u(28),
+    }),
+    [u, insets.bottom],
+  );
 
   const styles = useMemo(
     () =>
@@ -397,6 +788,7 @@ export default function RouteNavigationScreen() {
           flex: 1,
           backgroundColor: 'rgba(0,0,0,0.55)',
           justifyContent: 'flex-end',
+          zIndex: 10,
         },
         arrivalSheet: {
           backgroundColor: '#ffffff',
@@ -464,7 +856,6 @@ export default function RouteNavigationScreen() {
           backgroundColor: '#FE5200',
           alignItems: 'center',
           justifyContent: 'center',
-          flexDirection: 'row',
           elevation: 4,
           shadowColor: '#FE5200',
           shadowOpacity: 0.35,
@@ -475,13 +866,14 @@ export default function RouteNavigationScreen() {
           fontWeight: '900',
           fontSize: 17,
           letterSpacing: 0.4,
-          marginLeft: 8,
         },
       }),
     [],
   );
 
-  const a11yMapLabel = `Navigation map. ${session.primaryInstruction ?? session.primaryTitle}. ${session.estimatedTime} remaining.`;
+  const a11yMapLabel = liveNavActive
+    ? `Navigation map. ${session.primaryInstruction ?? session.primaryTitle}. ${session.estimatedTime} remaining.`
+    : `Route preview to ${params.destinationName ?? 'store'}.`;
 
   const mapLayer = canUseNativeMap ? (
     <MapView
@@ -493,18 +885,36 @@ export default function RouteNavigationScreen() {
       showsMyLocationButton={false}
       showsCompass={false}
       toolbarEnabled={false}
-      rotateEnabled={false}
-      pitchEnabled={false}
+      rotateEnabled={liveNavActive}
+      pitchEnabled={liveNavActive}
+      mapPadding={liveNavActive ? liveMapPadding : undefined}
       onMapReady={() => {
         mapReadyRef.current = true;
-        if (!fitDoneRef.current) fitMapToRoute();
+        if (!fitDoneRef.current && !liveNavActive) fitMapToRoute(false);
       }}
       onPanDrag={handlePanDrag}
+      onPress={!liveNavActive ? handleMapPress : undefined}
+      onLongPress={
+        !liveNavActive
+          ? (e) => handleOriginAtCoord(e.nativeEvent.coordinate)
+          : undefined
+      }
       accessibilityLabel={a11yMapLabel}
     >
-      {displayPolyline.length > 1 ? (
+      {liveNavActive && routeSplit.behind.length > 1 ? (
         <Polyline
-          coordinates={displayPolyline}
+          coordinates={routeSplit.behind}
+          strokeColor="rgba(254,82,0,0.35)"
+          strokeWidth={polylineStyle.width}
+          lineDashPattern={polylineStyle.dash}
+          lineCap="round"
+          lineJoin="round"
+        />
+      ) : null}
+
+      {(liveNavActive ? routeSplit.ahead : activePolyline).length > 1 ? (
+        <Polyline
+          coordinates={liveNavActive ? routeSplit.ahead : activePolyline}
           strokeColor={polylineStyle.color}
           strokeWidth={polylineStyle.width}
           lineDashPattern={polylineStyle.dash}
@@ -513,14 +923,22 @@ export default function RouteNavigationScreen() {
         />
       ) : null}
 
-      <Marker
-        coordinate={realtime.userLocation}
-        anchor={{ x: 0.5, y: 0.5 }}
-        tracksViewChanges={userMarkerTracks}
-        zIndex={10}
-      >
-        <NavigationUserLocationMarker u={u} />
-      </Marker>
+      {userMarkerCoord ? (
+        <Marker
+          coordinate={userMarkerCoord}
+          anchor={{ x: 0.5, y: 0.5 }}
+          tracksViewChanges={userMarkerTracks}
+          zIndex={10}
+          draggable={!liveNavActive}
+          onDragEnd={
+            !liveNavActive
+              ? (e) => handleOriginAtCoord(e.nativeEvent.coordinate)
+              : undefined
+          }
+        >
+          <NavigationUserLocationMarker u={u} />
+        </Marker>
+      ) : null}
 
       <Marker
         coordinate={destination}
@@ -546,51 +964,97 @@ export default function RouteNavigationScreen() {
 
       {mapLayer}
 
-      {loadingRoute ? (
+      {(loadingPreview && !liveNavActive) || startingLive ? (
         <View style={styles.loadingOverlay} pointerEvents="none">
           <ActivityIndicator size="large" color="#fe5200" />
         </View>
       ) : null}
 
-      <NavigationPrimaryInstructionCard
-        u={u}
-        sx={sx}
-        screenWidth={screenWidth}
-        topInset={insets.top}
-        session={session}
-        primaryDistanceOverride={session.primaryInstructionDistance}
-        onBack={handleBack}
-      />
-
-      {showSecondary ? (
-        <NavigationSecondaryInstructionCard
+      {!liveNavActive ? (
+        <NavigationCompactHeader
           u={u}
-          sx={sx}
           screenWidth={screenWidth}
           topInset={insets.top}
-          session={session}
+          destinationLabel={params.destinationName}
+          instruction="Route preview"
+          distanceToManeuver={previewDistance}
+          tripEta={previewTime}
+          onBack={handleBack}
+          onSearchPress={handleOpenSearch}
+          previewMode
         />
+      ) : liveNavActive && !arrived ? (
+        <>
+          <NavigationPrimaryInstructionCard
+            u={u}
+            sx={sx}
+            screenWidth={screenWidth}
+            topInset={insets.top}
+            session={session}
+            primaryDistanceOverride={session.primaryInstructionDistance}
+            onBack={handleBack}
+          />
+          {showSecondary ? (
+            <NavigationSecondaryInstructionCard
+              u={u}
+              screenWidth={screenWidth}
+              topInset={insets.top}
+              session={session}
+            />
+          ) : null}
+        </>
       ) : null}
 
       {isFallbackRoute ? (
         <NavigationFallbackBanner u={u} screenWidth={screenWidth} bottomInset={insets.bottom} />
       ) : null}
 
-      <NavigationRecenterButton
-        u={u}
-        sx={sx}
-        bottomInset={insets.bottom}
-        liveTracking={!userPannedState && cameraFollow}
-        onPress={handleRecenter}
-      />
+      {liveNavActive && !arrived ? (
+        <>
+          {userPannedState ? (
+            <NavigationRecenterButton
+              u={u}
+              bottomInset={insets.bottom}
+              onPress={handleRecenter}
+            />
+          ) : null}
 
-      <NavigationBottomSheet
-        u={u}
-        sx={sx}
-        screenWidth={screenWidth}
-        bottomInset={insets.bottom}
-        session={session}
-      />
+          <NavigationBottomSheet
+            u={u}
+            bottomInset={insets.bottom}
+            session={session}
+            onExit={handleBack}
+          />
+        </>
+      ) : !liveNavActive ? (
+        <>
+          <NavigationPreviewCompactBar
+            u={u}
+            screenWidth={screenWidth}
+            bottomInset={insets.bottom}
+            travelMode={previewTravelMode}
+            vehicleDuration={vehicleDuration}
+            walkingDuration={walkingDuration}
+            startingLive={startingLive}
+            canStart={Boolean(previewOrigin)}
+            onModePress={handlePreviewModePress}
+            onStart={handleStartLiveNav}
+          />
+          {previewSheetMode === 'search' ? (
+            <NavigationPreviewSearchPanel
+              u={u}
+              screenWidth={screenWidth}
+              topInset={insets.top}
+              originLabel={previewOriginLabel}
+              originQuery={originQuery}
+              onOriginQueryChange={setOriginQuery}
+              originResults={originResults}
+              onSelectOrigin={handleSelectOrigin}
+              onClose={() => setPreviewSheetMode('compact')}
+            />
+          ) : null}
+        </>
+      ) : null}
 
       {arrived ? (
         <View style={[StyleSheet.absoluteFillObject, styles.arrivalBackdrop]}>
@@ -627,8 +1091,7 @@ export default function RouteNavigationScreen() {
               accessibilityRole="button"
               accessibilityLabel="Done"
             >
-              <Text style={{ color: '#ffffff', fontSize: 18, fontWeight: '900' }}>Done</Text>
-              <Text style={styles.arrivalDoneText}>Go back</Text>
+              <Text style={styles.arrivalDoneText}>Done</Text>
             </Pressable>
           </View>
         </View>

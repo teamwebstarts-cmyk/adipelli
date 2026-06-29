@@ -15,6 +15,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type LayoutChangeEvent,
 } from "react-native";
 import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -170,24 +171,58 @@ export default function DealsHubScreen() {
   const forYouScrollRef = useRef<ScrollView>(null);
   const [tabScrollAnchor, setTabScrollAnchor] = useState(0);
   const {
+    headerScrollY,
     headerScrollYRef,
+    collapseHeight,
+    titleTrailingGap,
     titleBlockTranslateY,
     titleBlockOpacity,
     titleClipHeight,
     titleBlockMarginBottom,
-    handleStoreScroll,
-    handleForYouScroll,
     setActiveTab: setStickyActiveTab,
   } = useDealsHubStickyHeader(u);
+
+  const [expandedHeaderHeight, setExpandedHeaderHeight] = useState<number | null>(null);
+  const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
+    const height = event.nativeEvent?.layout?.height;
+    if (height == null || !Number.isFinite(height)) return;
+    setExpandedHeaderHeight((prev) => prev ?? height);
+  }, []);
+
+  const expandedHeaderEstimate = useMemo(
+    () =>
+      insets.top +
+      u(16) +
+      u(20 + 35) +
+      collapseHeight +
+      titleTrailingGap +
+      u(DEALS_LAYOUT.tabSwitcherHeight) +
+      u(DEALS_LAYOUT.searchHeight) +
+      u(DEALS_LAYOUT.sectionMarginBottom) +
+      u(4),
+    [collapseHeight, insets.top, titleTrailingGap, u],
+  );
+  const expandedHeader = expandedHeaderHeight ?? expandedHeaderEstimate;
+  const collapsedHeaderBase = expandedHeader - collapseHeight - titleTrailingGap;
+  const scrollSpacerHeight = expandedHeader;
+  const headerOverlayHeight = useMemo(
+    () =>
+      Animated.add(
+        collapsedHeaderBase,
+        Animated.add(titleClipHeight, titleBlockMarginBottom),
+      ),
+    [collapsedHeaderBase, titleBlockMarginBottom, titleClipHeight],
+  );
 
   const syncTabScrollToHeader = useCallback((tab: DealsHubTab) => {
     const y = headerScrollYRef.current;
     setTabScrollAnchor(y);
+    headerScrollY.setValue(y);
     const ref = tab === "store" ? storeScrollRef : forYouScrollRef;
     requestAnimationFrame(() => {
       ref.current?.scrollTo({ y, animated: false });
     });
-  }, [headerScrollYRef]);
+  }, [headerScrollY, headerScrollYRef]);
 
   const handleTabChange = useCallback(
     (next: DealsHubTab) => {
@@ -222,8 +257,12 @@ export default function DealsHubScreen() {
         topToMiddleBg: { position: "absolute", top: 0, left: 0 },
         body: { flex: 1 },
         stickyHeader: {
-          zIndex: 2,
-          backgroundColor: "transparent",
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 3,
+          backgroundColor: "#ffffff",
         },
         tabPane: {
           position: "absolute",
@@ -325,8 +364,73 @@ export default function DealsHubScreen() {
       </View>
 
       <View style={styles.body}>
-        <View style={styles.stickyHeader}>
-          <View style={styles.headerBlock}>
+        <View style={[styles.tabContent, styles.tabBodyWrap]}>
+          <View
+            style={[
+              styles.tabPane,
+              activeTab === "store" ? styles.tabPaneActive : styles.tabPaneHidden,
+            ]}
+            pointerEvents={activeTab === "store" ? "auto" : "none"}
+          >
+            <StoreDealsTab
+              isActive={activeTab === "store"}
+              lat={coords.lat}
+              lng={coords.lng}
+              basketItems={basketItems}
+              searchQuery={storedSearchQuery}
+              banners={banners}
+              bannersLoading={bannersLoading}
+              onAddToBasket={addToBasket}
+              onOpenStore={openForYouStore}
+              bottomScrollPadding={MAIN_TAB_BAR_OFFSET + insets.bottom}
+              headerScrollY={headerScrollY}
+              headerScrollYRef={headerScrollYRef}
+              scrollSpacerHeight={scrollSpacerHeight}
+              scrollRef={storeScrollRef}
+              scrollAnchor={tabScrollAnchor}
+            />
+          </View>
+          <View
+            style={[
+              styles.tabPane,
+              activeTab === "forYou" ? styles.tabPaneActive : styles.tabPaneHidden,
+            ]}
+            pointerEvents={activeTab === "forYou" ? "auto" : "none"}
+          >
+            <ForYouTab
+              isActive={activeTab === "forYou"}
+              lat={coords.lat}
+              lng={coords.lng}
+              searchQuery={forYouSearchQuery}
+              banners={forYouBanners}
+              bannersLoading={bannersLoading}
+              onOpenStore={openForYouStore}
+              bottomScrollPadding={MAIN_TAB_BAR_OFFSET + insets.bottom}
+              headerScrollY={headerScrollY}
+              headerScrollYRef={headerScrollYRef}
+              scrollSpacerHeight={scrollSpacerHeight}
+              scrollRef={forYouScrollRef}
+              scrollAnchor={tabScrollAnchor}
+              scrollToCategory={scrollToCategory}
+            />
+          </View>
+        </View>
+
+        <Animated.View
+          style={[styles.stickyHeader, { height: headerOverlayHeight, overflow: "hidden" }]}
+          pointerEvents="box-none"
+        >
+          <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
+            <TopToMiddleBg
+              width={screenWidth}
+              height={u(DEALS_LAYOUT.headerGradientHeight)}
+              preserveAspectRatio="none"
+              style={styles.topToMiddleBg}
+            />
+            <AuthCardBackground screenW={screenWidth} sx={sx} />
+          </View>
+
+          <View style={[styles.headerBlock, { zIndex: 1 }]} onLayout={handleHeaderLayout}>
             <View style={styles.topRow}>
               <Pressable
                 onPress={handleBack}
@@ -434,55 +538,7 @@ export default function DealsHubScreen() {
               placeholder={DEALS_COPY.searchPlaceholder}
             />
           </View>
-        </View>
-
-        <View style={[styles.tabContent, styles.tabBodyWrap]}>
-          <View
-            style={[
-              styles.tabPane,
-              activeTab === "store" ? styles.tabPaneActive : styles.tabPaneHidden,
-            ]}
-            pointerEvents={activeTab === "store" ? "auto" : "none"}
-          >
-            <StoreDealsTab
-              isActive={activeTab === "store"}
-              lat={coords.lat}
-              lng={coords.lng}
-              basketItems={basketItems}
-              searchQuery={storedSearchQuery}
-              banners={banners}
-              bannersLoading={bannersLoading}
-              onAddToBasket={addToBasket}
-              onOpenStore={openForYouStore}
-              bottomScrollPadding={MAIN_TAB_BAR_OFFSET + insets.bottom}
-              onScroll={handleStoreScroll}
-              scrollRef={storeScrollRef}
-              scrollAnchor={tabScrollAnchor}
-            />
-          </View>
-          <View
-            style={[
-              styles.tabPane,
-              activeTab === "forYou" ? styles.tabPaneActive : styles.tabPaneHidden,
-            ]}
-            pointerEvents={activeTab === "forYou" ? "auto" : "none"}
-          >
-            <ForYouTab
-              isActive={activeTab === "forYou"}
-              lat={coords.lat}
-              lng={coords.lng}
-              searchQuery={forYouSearchQuery}
-              banners={forYouBanners}
-              bannersLoading={bannersLoading}
-              onOpenStore={openForYouStore}
-              bottomScrollPadding={MAIN_TAB_BAR_OFFSET + insets.bottom}
-              onScroll={handleForYouScroll}
-              scrollRef={forYouScrollRef}
-              scrollAnchor={tabScrollAnchor}
-              scrollToCategory={scrollToCategory}
-            />
-          </View>
-        </View>
+        </Animated.View>
       </View>
 
       <DealDetailModal

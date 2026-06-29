@@ -1,8 +1,11 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { Animated, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
-/** Collapsing Home header — same clip-height pattern as Deals (in-flow, not overlay). */
-export function useHomeStickyHeader(u: (n: number) => number) {
+/** Collapsing Home header — absolute overlay; scroll uses a fixed spacer (no flex resize). */
+export function useHomeStickyHeader(
+  u: (n: number) => number,
+  onScrollExtra?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void,
+) {
   const headerScrollY = useRef(new Animated.Value(0)).current;
   const greetingLineH = u(20 + 8);
   const headlineLineH = u(35 * 2 + 16);
@@ -35,16 +38,23 @@ export function useHomeStickyHeader(u: (n: number) => number) {
     extrapolate: 'clamp',
   });
 
-  const handleScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      headerScrollY.setValue(event.nativeEvent.contentOffset.y);
-    },
-    [headerScrollY],
-  );
+  const onScrollExtraRef = useRef(onScrollExtra);
+  onScrollExtraRef.current = onScrollExtra;
+
+  // Layout props (height, marginBottom, paddingTop) require JS-thread Animated.
+  const handleScroll = useRef(
+    Animated.event([{ nativeEvent: { contentOffset: { y: headerScrollY } } }], {
+      useNativeDriver: false,
+      listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+        onScrollExtraRef.current?.(event);
+      },
+    }),
+  ).current;
 
   return useMemo(
     () => ({
       collapseHeight,
+      titleTrailingGap,
       titleBlockTranslateY,
       titleBlockOpacity,
       titleClipHeight,
@@ -60,6 +70,7 @@ export function useHomeStickyHeader(u: (n: number) => number) {
       titleBlockOpacity,
       titleBlockTranslateY,
       titleClipHeight,
+      titleTrailingGap,
     ],
   );
 }

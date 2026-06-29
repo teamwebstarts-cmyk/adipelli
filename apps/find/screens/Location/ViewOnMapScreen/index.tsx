@@ -3,9 +3,12 @@ import {
     ActivityIndicator,
     Dimensions,
     FlatList,
+    Keyboard,
     Platform,
+    Pressable,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
     type NativeScrollEvent,
@@ -35,7 +38,9 @@ import { mapApiStoreToViewOnMapStore, mapInitialStores } from '../viewOnMapMappe
 import { HomeStoreCard } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { HOME_STORE_CARD_LAYOUT } from '@/screens/Dashboard/figma/homeStoreCardAssets';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { locationService, storeService } from '@/services';
+import type { LocationSuggestion } from '@/services/location';
 import { ensureLocationEnabledAndPermissions } from '@/utils/ensureLocationPermission';
 
 type RouteParams = {
@@ -52,7 +57,26 @@ const FALLBACK_REGION: Region = {
     longitudeDelta: 0.05,
 };
 
+/** First segment before comma — avoids TextInput scrolling to the tail of long addresses. */
+function locationPrimaryName(description: string): string {
+    const trimmed = description.trim();
+    if (!trimmed || trimmed === 'Select Location') return 'Current location';
+    return trimmed.split(',')[0]?.trim() || trimmed;
+}
+
+if (__DEV__) {
+    console.assert(
+        locationPrimaryName('Bhopal, Madhya Pradesh, India') === 'Bhopal',
+        '[ViewOnMap] locationPrimaryName',
+    );
+}
+
 const TRACKS_VIEW_CHANGE_WINDOW_MS = 2500;
+
+/** Shared left chrome so the search pin and dropdown row pins stay aligned. */
+const LOCATION_SEARCH_PAD_X = 12;
+const LOCATION_PIN_COL = 18;
+const LOCATION_PIN_GAP = 10;
 
 /**
  * User location dot — placed at the app's stored/selected location (center),
@@ -142,6 +166,7 @@ function ViewOnMapScreen() {
     const { u, sx } = useFigmaScale(VIEW_ON_MAP_LAYOUT.frameWidth);
     const mapRef = useRef<MapView>(null);
     const carouselRef = useRef<FlatList<ViewOnMapStore>>(null);
+    const locationInputRef = useRef<TextInput>(null);
 
     const [stores, setStores] = useState<ViewOnMapStore[]>(() =>
         mapInitialStores(params.initialStores),
@@ -150,16 +175,46 @@ function ViewOnMapScreen() {
     const [center, setCenter] = useState<{ latitude: number; longitude: number } | null>(null);
     const [region, setRegion] = useState<Region>(FALLBACK_REGION);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [locationCommitted, setLocationCommitted] = useState('Current location');
+    const [locationDraft, setLocationDraft] = useState('');
+    const [locationSuggestions, setLocationSuggestions] = useState<LocationSuggestion[]>([]);
+    const [searchingLocation, setSearchingLocation] = useState(false);
+    const [locationInputFocused, setLocationInputFocused] = useState(false);
 
-    const cardWidth = u(HOME_STORE_CARD_LAYOUT.width);
+    const debouncedLocationQuery = useDebouncedValue(locationInputFocused ? locationDraft : '');
+    const trimmedLocationDraft = locationDraft.trim();
+    const trimmedDebouncedLocation = debouncedLocationQuery.trim();
+
+    const figmaCardWidth = u(HOME_STORE_CARD_LAYOUT.width);
+    const carouselPeek = u(VIEW_ON_MAP_LAYOUT.carouselPeek);
+    const carouselCardWidth = SCREEN_WIDTH - carouselPeek * 2;
+    const carouselSx = sx * (carouselCardWidth / figmaCardWidth);
     const cardGap = u(12);
-    const carouselItemWidth = cardWidth + cardGap;
+    const carouselItemWidth = carouselCardWidth + cardGap;
 
-    const addressLabel = useMemo(() => {
+    const initialAddressLabel = useMemo(() => {
         const raw = params.address?.trim();
         if (raw && raw !== 'Select Location') return raw;
         return 'Current location';
     }, [params.address]);
+
+    useEffect(() => {
+        setLocationCommitted(locationPrimaryName(initialAddressLabel));
+    }, [initialAddressLabel]);
+
+    useEffect(() => {
+        const closeSearchChrome = () => {
+            setLocationInputFocused(false);
+            setLocationDraft('');
+            setLocationSuggestions([]);
+            locationInputRef.current?.blur();
+        };
+        const subs = [
+            Keyboard.addListener('keyboardDidHide', closeSearchChrome),
+            Keyboard.addListener('keyboardWillHide', closeSearchChrome),
+        ];
+        return () => subs.forEach((sub) => sub.remove());
+    }, []);
 
     const resolveCenter = useCallback(async (): Promise<{ latitude: number; longitude: number } | null> => {
         if (params.latitude != null && params.longitude != null) {
@@ -193,20 +248,83 @@ function ViewOnMapScreen() {
         );
     }, []);
 
-    const carouselSidePad = Math.max(0, (SCREEN_WIDTH - cardWidth) / 2);
+    const fetchStoresAtCenter = useCallback(
+        async (origin: { latitude: number; longitude: number }, seeded: ViewOnMapStore[]) => {
+            try {
+                const results = await storeService.getNearestStores({
+                    lat: origin.latitude,
+                    lng: origin.longitude,
+                    radius: VIEW_ON_MAP_LAYOUT.searchRadiusMeters,
+                    limit: 50,
+                });
+                const fetched = results
+                    .map((row) => mapApiStoreToViewOnMapStore(row as unknown as Record<string, unknown>))
+                    .filter((s): s is ViewOnMapStore => s != null);
+                if (fetched.length > 0) {
+                    setStores(fetched);
+                    setSelectedId(fetched[0]?.id ?? null);
+                    focusOnUser(origin);
+                    return fetched;
+                }
+                if (seeded.length > 0) {
+                    setStores(seeded);
+                    return seeded;
+                }
+                setStores([]);
+                setSelectedId(null);
+                return [] as ViewOnMapStore[];
+            } catch {
+                if (seeded.length > 0) {
+                    setStores(seeded);
+                    return seeded;
+                }
+                setStores([]);
+                setSelectedId(null);
+                return [] as ViewOnMapStore[];
+            }
+        },
+        [focusOnUser],
+    );
+
+    const applyMapCenter = useCallback(
+        async (lat: number, lng: number, label: string) => {
+            const next = { latitude: lat, longitude: lng };
+            setCenter(next);
+            setRegion({ ...next, latitudeDelta: 0.05, longitudeDelta: 0.05 });
+            setLocationCommitted(locationPrimaryName(label));
+            setLocationDraft('');
+            setLocationInputFocused(false);
+            Keyboard.dismiss();
+            focusOnUser(next);
+            setLoading(true);
+            const seeded = mapInitialStores(params.initialStores);
+            const fetched = await fetchStoresAtCenter(next, seeded);
+            setLoading(false);
+            if (fetched.length > 0) {
+                requestAnimationFrame(() => {
+                    carouselRef.current?.scrollToOffset({ offset: 0, animated: false });
+                });
+            }
+            locationService.setCurrentLocation({
+                id: Math.random().toString(36).slice(2, 11),
+                type: 'Other',
+                label: label.split(',')[0]?.trim() || 'Selected area',
+                address: label,
+                lat,
+                lng,
+            });
+        },
+        [fetchStoresAtCenter, focusOnUser, params.initialStores],
+    );
 
     const scrollCarouselToIndex = useCallback(
         (index: number) => {
             if (index < 0) return;
             requestAnimationFrame(() => {
-                try {
-                    carouselRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
-                } catch {
-                    carouselRef.current?.scrollToOffset({
-                        offset: index * carouselItemWidth,
-                        animated: true,
-                    });
-                }
+                carouselRef.current?.scrollToOffset({
+                    offset: index * carouselItemWidth,
+                    animated: true,
+                });
             });
         },
         [carouselItemWidth],
@@ -250,6 +368,55 @@ function ViewOnMapScreen() {
     );
 
     useEffect(() => {
+        const query = trimmedDebouncedLocation;
+        if (query.length <= 2) {
+            setLocationSuggestions([]);
+            setSearchingLocation(false);
+            return;
+        }
+
+        let cancelled = false;
+        setSearchingLocation(true);
+
+        (async () => {
+            try {
+                const results = await locationService.searchOnce(query);
+                if (cancelled) return;
+                setLocationSuggestions(
+                    (results || []).slice(0, VIEW_ON_MAP_LAYOUT.locationSuggestionsMax),
+                );
+            } catch {
+                if (!cancelled) setLocationSuggestions([]);
+            } finally {
+                if (!cancelled) setSearchingLocation(false);
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [trimmedDebouncedLocation]);
+
+    const handleSelectLocationSuggestion = useCallback(
+        async (item: LocationSuggestion) => {
+            try {
+                const details = await locationService.fetchPlaceDetailsOnce(item.placeId);
+                if (!details) return;
+                const label = details.formattedAddress || item.description;
+                await applyMapCenter(details.lat, details.lng, label);
+            } catch {
+                /* ponytail: keep current map center on place-details failure */
+            }
+        },
+        [applyMapCenter],
+    );
+
+    const locationDropdownVisible =
+        locationInputFocused &&
+        trimmedLocationDraft.length > 2 &&
+        (searchingLocation || locationSuggestions.length > 0);
+
+    useEffect(() => {
         let mounted = true;
         (async () => {
             const c = await resolveCenter();
@@ -273,26 +440,13 @@ function ViewOnMapScreen() {
             }
 
             try {
-                const results = await storeService.getNearestStores({
-                    lat: c.latitude,
-                    lng: c.longitude,
-                    radius: VIEW_ON_MAP_LAYOUT.searchRadiusMeters,
-                    limit: 50,
-                });
+                const fetched = await fetchStoresAtCenter(c, seeded);
                 if (!mounted) return;
-                const fetched = results
-                    .map((row) => mapApiStoreToViewOnMapStore(row as unknown as Record<string, unknown>))
-                    .filter((s): s is ViewOnMapStore => s != null);
                 if (fetched.length > 0) {
-                    setStores(fetched);
-                    setSelectedId(fetched[0]?.id ?? null);
-                    focusOnUser(c);
                     scrollCarouselToIndex(0);
                 } else if (seeded.length === 0) {
                     setStores([]);
                 }
-            } catch {
-                /* ponytail: keep seeded stores on API failure */
             } finally {
                 if (mounted) setLoading(false);
             }
@@ -300,7 +454,7 @@ function ViewOnMapScreen() {
         return () => {
             mounted = false;
         };
-    }, [params.initialStores, params.latitude, params.longitude, resolveCenter, focusOnUser, scrollCarouselToIndex]);
+    }, [params.initialStores, params.latitude, params.longitude, resolveCenter, focusOnUser, fetchStoresAtCenter, scrollCarouselToIndex]);
 
     const handleRecenter = () => {
         if (!center) return;
@@ -358,42 +512,122 @@ function ViewOnMapScreen() {
 
             <SafeAreaView style={styles.topBarWrap} edges={['top']} pointerEvents="box-none">
                 <View style={[styles.topBar, { paddingTop: chromeInset, paddingBottom: chromeInset }]}>
-                    <TouchableOpacity
-                        style={[
-                            styles.backBtn,
-                            {
-                                width: backBtnSize,
-                                height: backBtnSize,
-                                borderRadius: u(VIEW_ON_MAP_LAYOUT.backBtnRadius),
-                            },
-                        ]}
-                        onPress={() => navigation.goBack()}
-                        accessibilityRole="button"
-                        accessibilityLabel={VIEW_ON_MAP_COPY.backAria}
-                    >
-                        <BackArrowIcon width={u(8)} height={u(13)} />
-                    </TouchableOpacity>
-                    <View style={[styles.searchPill, { height: searchBarHeight, borderRadius: searchBarHeight / 2 }]}>
-                        <LocationPin width={u(18)} height={u(18)} />
-                        <Text style={styles.searchText} numberOfLines={1}>
-                            {addressLabel}
-                        </Text>
+                    <View style={[styles.topChromeRail, { height: searchBarHeight }]}>
+                        <TouchableOpacity
+                            style={[
+                                styles.backBtn,
+                                {
+                                    width: backBtnSize,
+                                    height: backBtnSize,
+                                    borderRadius: u(VIEW_ON_MAP_LAYOUT.backBtnRadius),
+                                },
+                            ]}
+                            onPress={() => navigation.goBack()}
+                            accessibilityRole="button"
+                            accessibilityLabel={VIEW_ON_MAP_COPY.backAria}
+                        >
+                            <BackArrowIcon width={u(8)} height={u(13)} />
+                        </TouchableOpacity>
                     </View>
-                    <TouchableOpacity
-                        onPress={handleRecenter}
-                        accessibilityRole="button"
-                        accessibilityLabel={VIEW_ON_MAP_COPY.recenterAria}
-                        hitSlop={4}
-                    >
-                        <LocateIcon width={actionBtnSize} height={actionBtnSize} />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        accessibilityRole="button"
-                        accessibilityLabel="Map filters"
-                        hitSlop={4}
-                    >
-                        <FilterIcon width={actionBtnSize} height={actionBtnSize} />
-                    </TouchableOpacity>
+                    <View style={styles.searchColumn}>
+                        <View
+                            style={[
+                                styles.searchCard,
+                                {
+                                    borderRadius: locationDropdownVisible
+                                        ? u(12)
+                                        : searchBarHeight / 2,
+                                },
+                            ]}
+                        >
+                            <View style={[styles.searchRow, { height: searchBarHeight }]}>
+                                <View style={styles.pinCol}>
+                                    <LocationPin width={u(18)} height={u(18)} />
+                                </View>
+                                <TextInput
+                                    ref={locationInputRef}
+                                    style={styles.searchInput}
+                                    value={locationInputFocused ? locationDraft : locationCommitted}
+                                    onChangeText={(text) => {
+                                        setLocationDraft(text);
+                                        setLocationInputFocused(true);
+                                    }}
+                                    onFocus={() => {
+                                        setLocationInputFocused(true);
+                                        setLocationDraft((prev) => {
+                                            if (prev.trim()) return prev;
+                                            return locationCommitted === 'Current location'
+                                                ? ''
+                                                : locationCommitted;
+                                        });
+                                    }}
+                                    onBlur={() => {
+                                        setLocationInputFocused(false);
+                                        setLocationDraft('');
+                                    }}
+                                    placeholder={VIEW_ON_MAP_COPY.locationPlaceholder}
+                                    placeholderTextColor="#9ca3af"
+                                    returnKeyType="search"
+                                    autoCorrect={false}
+                                    textAlign="left"
+                                    scrollEnabled={locationInputFocused}
+                                    accessibilityLabel="Search location"
+                                />
+                                {searchingLocation ? (
+                                    <ActivityIndicator size="small" color="#FE5200" style={styles.searchSpinner} />
+                                ) : null}
+                            </View>
+                            {locationDropdownVisible ? (
+                                <View style={styles.dropdownSection}>
+                                    {searchingLocation && locationSuggestions.length === 0 ? (
+                                        <Text style={styles.locationDropdownHint}>
+                                            {VIEW_ON_MAP_COPY.locationSearching}
+                                        </Text>
+                                    ) : null}
+                                    {locationSuggestions.map((item) => (
+                                        <Pressable
+                                            key={item.placeId}
+                                            style={({ pressed }) => [
+                                                styles.locationDropdownRow,
+                                                pressed && styles.locationDropdownRowPressed,
+                                            ]}
+                                            onPressIn={() => {
+                                                void handleSelectLocationSuggestion(item);
+                                            }}
+                                        >
+                                            <View style={styles.pinCol}>
+                                                <LocationPin width={u(18)} height={u(18)} />
+                                            </View>
+                                            <Text
+                                                style={styles.locationDropdownText}
+                                                numberOfLines={1}
+                                                ellipsizeMode="tail"
+                                            >
+                                                {item.description}
+                                            </Text>
+                                        </Pressable>
+                                    ))}
+                                </View>
+                            ) : null}
+                        </View>
+                    </View>
+                    <View style={[styles.topChromeRail, { height: searchBarHeight }]}>
+                        <TouchableOpacity
+                            onPress={handleRecenter}
+                            accessibilityRole="button"
+                            accessibilityLabel={VIEW_ON_MAP_COPY.recenterAria}
+                            hitSlop={4}
+                        >
+                            <LocateIcon width={actionBtnSize} height={actionBtnSize} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            accessibilityRole="button"
+                            accessibilityLabel="Map filters"
+                            hitSlop={4}
+                        >
+                            <FilterIcon width={actionBtnSize} height={actionBtnSize} />
+                        </TouchableOpacity>
+                    </View>
                 </View>
             </SafeAreaView>
 
@@ -429,14 +663,14 @@ function ViewOnMapScreen() {
                             index,
                         })}
                         contentContainerStyle={{
-                            paddingHorizontal: carouselSidePad,
+                            paddingHorizontal: carouselPeek,
                             paddingTop: chromeInset,
                             paddingBottom: chromeInset,
                         }}
                         renderItem={({ item, index }) => (
                             <View style={{ width: carouselItemWidth, alignItems: 'flex-start' }}>
                                 <HomeStoreCard
-                                    sx={sx}
+                                    sx={carouselSx}
                                     marginBottom={0}
                                     {...item}
                                     onPress={() =>
@@ -471,8 +705,14 @@ const styles = StyleSheet.create({
     },
     topBar: {
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: 'flex-start',
         paddingHorizontal: 12,
+        gap: 8,
+    },
+    topChromeRail: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 0,
         gap: 8,
     },
     backBtn: {
@@ -491,13 +731,11 @@ const styles = StyleSheet.create({
             },
         }),
     },
-    searchPill: {
-        flex: 1,
-        flexDirection: 'row',
-        alignItems: 'center',
+    searchCard: {
         backgroundColor: '#ffffff',
-        paddingHorizontal: 14,
-        gap: 8,
+        borderWidth: 1,
+        borderColor: '#ffe6d5',
+        overflow: 'hidden',
         ...Platform.select({
             android: { elevation: 3 },
             ios: {
@@ -508,11 +746,67 @@ const styles = StyleSheet.create({
             },
         }),
     },
-    searchText: {
+    searchRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingLeft: LOCATION_SEARCH_PAD_X,
+        paddingRight: 10,
+    },
+    pinCol: {
+        width: LOCATION_PIN_COL,
+        marginRight: LOCATION_PIN_GAP,
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+    },
+    searchColumn: {
         flex: 1,
+        zIndex: 60,
+        minWidth: 0,
+        alignSelf: 'flex-start',
+    },
+    searchInput: {
+        flex: 1,
+        minWidth: 0,
         fontSize: 15,
         color: '#484C52',
         fontWeight: '500',
+        paddingVertical: 0,
+        textAlign: 'left',
+        ...Platform.select({ android: { includeFontPadding: false } }),
+    },
+    searchSpinner: {
+        marginLeft: 6,
+        flexShrink: 0,
+    },
+    dropdownSection: {
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: '#f0f0f0',
+    },
+    locationDropdownRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingLeft: LOCATION_SEARCH_PAD_X,
+        paddingRight: 10,
+        paddingVertical: 12,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: '#f0f0f0',
+    },
+    locationDropdownRowPressed: {
+        backgroundColor: '#fff7f2',
+    },
+    locationDropdownText: {
+        flex: 1,
+        minWidth: 0,
+        fontSize: 14,
+        lineHeight: 20,
+        color: '#484C52',
+    },
+    locationDropdownHint: {
+        paddingHorizontal: LOCATION_SEARCH_PAD_X,
+        paddingVertical: 12,
+        fontSize: 14,
+        color: '#8a8a8a',
     },
     loadingOverlay: {
         ...StyleSheet.absoluteFillObject,

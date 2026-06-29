@@ -433,7 +433,7 @@ export function useDashboardData() {
               ? { lat: coordsSnapshot.lat, lng: coordsSnapshot.lng }
               : {}),
             radius: 15000,
-            storeLimit: 20,
+            storeLimit: 50,
             dealLimit: 6,
             storeFilter: activeFilter !== 'all' ? activeFilter : undefined,
             categoryId: selectedCategoryId || undefined,

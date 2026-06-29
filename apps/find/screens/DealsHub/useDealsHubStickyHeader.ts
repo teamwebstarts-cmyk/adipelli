@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { Animated, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Animated } from 'react-native';
 
 import { DEALS_LAYOUT } from './dealsScreenFyngoAssets';
 
@@ -14,6 +14,7 @@ export function useDealsHubStickyHeader(u: (n: number) => number) {
   const headerScrollYRef = useRef(0);
   const activeTabRef = useRef<DealsHubTab>('store');
   const collapseHeight = u(DEALS_LAYOUT.titleSize + 4 + 24 + 16);
+  const titleTrailingGap = u(16);
 
   const titleBlockTranslateY = headerScrollY.interpolate({
     inputRange: [0, collapseHeight],
@@ -32,33 +33,9 @@ export function useDealsHubStickyHeader(u: (n: number) => number) {
   });
   const titleBlockMarginBottom = headerScrollY.interpolate({
     inputRange: [0, collapseHeight],
-    outputRange: [u(16), 0],
+    outputRange: [titleTrailingGap, 0],
     extrapolate: 'clamp',
   });
-
-  const driveHeaderFromScroll = useCallback(
-    (y: number) => {
-      headerScrollYRef.current = y;
-      headerScrollY.setValue(y);
-    },
-    [headerScrollY],
-  );
-
-  const handleStoreScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (activeTabRef.current !== 'store') return;
-      driveHeaderFromScroll(event.nativeEvent.contentOffset.y);
-    },
-    [driveHeaderFromScroll],
-  );
-
-  const handleForYouScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (activeTabRef.current !== 'forYou') return;
-      driveHeaderFromScroll(event.nativeEvent.contentOffset.y);
-    },
-    [driveHeaderFromScroll],
-  );
 
   const setActiveTab = useCallback((next: DealsHubTab) => {
     activeTabRef.current = next;
@@ -66,25 +43,25 @@ export function useDealsHubStickyHeader(u: (n: number) => number) {
 
   return useMemo(
     () => ({
+      headerScrollY,
       headerScrollYRef,
       collapseHeight,
+      titleTrailingGap,
       titleBlockTranslateY,
       titleBlockOpacity,
       titleClipHeight,
       titleBlockMarginBottom,
-      handleStoreScroll,
-      handleForYouScroll,
       setActiveTab,
     }),
     [
       collapseHeight,
-      handleForYouScroll,
-      handleStoreScroll,
+      headerScrollY,
       setActiveTab,
       titleBlockMarginBottom,
       titleBlockOpacity,
       titleBlockTranslateY,
       titleClipHeight,
+      titleTrailingGap,
     ],
   );
 }

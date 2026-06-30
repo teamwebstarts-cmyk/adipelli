@@ -1,6 +1,8 @@
 import React from 'react';
 import type { ListRenderItem, StyleProp, ViewStyle } from 'react-native';
 
+import { resolveFavoriteProductId } from '@/utils/favoriteProductId';
+
 import { ProductCard } from './ProductCard';
 import { PRODUCT_CARD_LAYOUT, type ProductCardData } from './productCardAssets';
 
@@ -28,7 +30,7 @@ export function createProductCardGridRenderer(
         onPress={handlers.onItemPress ? () => handlers.onItemPress!(item) : undefined}
         onToggleFavorite={
           handlers.onToggleFavorite
-            ? () => handlers.onToggleFavorite!(item.id)
+            ? () => handlers.onToggleFavorite!(resolveFavoriteProductId(item))
             : undefined
         }
       />

@@ -9,6 +9,8 @@ import * as Location from 'expo-location';
 import { locationService } from '../../../services';
 import { Header } from '../../../components/Header';
 import { Navigation } from 'lucide-react-native';
+import { UserLocationPulseMapCircles } from '../figma/userLocationPulseMapCircles';
+import { VIEW_ON_MAP_LAYOUT } from '../figma/viewOnMapScreenAssets';
 
 const { width, height } = Dimensions.get('window');
 
@@ -69,6 +71,7 @@ const NavigationScreen = () => {
     const locationSubscription = useRef<Location.LocationSubscription | null>(null);
     const [hasArrived, setHasArrived] = useState(false);
     const [isPreviewOnly, setIsPreviewOnly] = useState(false);
+    const [mapZoomDelta, setMapZoomDelta] = useState(VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta);
 
     useEffect(() => {
         if (origin && destination) {
@@ -497,6 +500,12 @@ const NavigationScreen = () => {
         );
     };
 
+    const userCoord = currentLocation
+        ? { latitude: currentLocation.latitude, longitude: currentLocation.longitude }
+        : origin?.lat != null && origin?.lng != null
+          ? { latitude: origin.lat, longitude: origin.lng }
+          : null;
+
     return (
         <View style={styles.container}>
             <StatusBar barStyle="light-content" backgroundColor="#166534" />
@@ -511,26 +520,19 @@ const NavigationScreen = () => {
                     longitudeDelta: 0.05,
                 }}
                 provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
-                showsUserLocation={true}
+                showsUserLocation={false}
                 showsMyLocationButton={false}
                 onPanDrag={onRegionChange}
-            // Optimization: removing liteMode as we need interactivity, but could consider for static preview
+                onRegionChange={(r) => setMapZoomDelta(r.latitudeDelta)}
+                onRegionChangeComplete={(r) => setMapZoomDelta(r.latitudeDelta)}
             >
-                {/* User Puck - Dynamic or Origin */}
-                <Marker
-                    coordinate={currentLocation
-                        ? { latitude: currentLocation.latitude, longitude: currentLocation.longitude }
-                        : { latitude: origin?.lat || 0, longitude: origin?.lng || 0 }
-                    }
-                    title="You"
-                    anchor={{ x: 0.5, y: 0.5 }}
-                    flat // Flat against map
-                    tracksViewChanges={false} // Optimization: Prevent unnecessary redraws
-                >
-                    <View style={styles.puckOuter}>
-                        <View style={styles.puckInner} />
-                    </View>
-                </Marker>
+                {userCoord ? (
+                    <UserLocationPulseMapCircles
+                        center={userCoord}
+                        latitudeDelta={mapZoomDelta}
+                        zIndex={10}
+                    />
+                ) : null}
 
                 {destination && <Marker
                     coordinate={{ latitude: destination.lat, longitude: destination.lng }}

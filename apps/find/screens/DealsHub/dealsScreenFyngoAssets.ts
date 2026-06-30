@@ -15,6 +15,8 @@ export const DEALS_LAYOUT = {
   contentPadX: 21.5,
   contentWidth: 385,
   headerGradientHeight: 470,
+  /** Matches Referral / Wallet sticky header — peach band under gradient */
+  stickyHeaderBg: '#FFF5EE',
   titleSize: 24,
   titleColor: '#101010',
   subtitleSize: 16,

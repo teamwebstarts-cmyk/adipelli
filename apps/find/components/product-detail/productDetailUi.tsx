@@ -486,8 +486,9 @@ export function ProductDetailChallengeCard({
     steps > 1 ? u((steps - 1) * stepStride) : 0;
 
   const renderStep = (index: number) => {
-    const active = index < completed;
-    const Ring = active ? ActiveRing : InactiveRing;
+    const claimed = index < completed;
+    const Ring = claimed ? ActiveRing : InactiveRing;
+    const coinSize = u(L.challengeCoinSize);
     return (
       <View
         key={`step-${index}`}
@@ -503,9 +504,12 @@ export function ProductDetailChallengeCard({
           height={u(L.challengeStepSize)}
           style={StyleSheet.absoluteFillObject}
         />
-        <FyngoCoinImage
-          size={u(L.challengeCoinSize)}
-          dimmed={!active}
+        <Image
+          source={claimed ? PRODUCT_DETAIL_IMAGES.goldCoin : PRODUCT_DETAIL_IMAGES.silverCoin}
+          style={{ width: coinSize, height: coinSize }}
+          resizeMode="contain"
+          fadeDuration={0}
+          accessibilityLabel={claimed ? 'Claimed coin reward' : 'Unclaimed coin reward'}
         />
       </View>
     );

@@ -64,6 +64,8 @@ export type FlashSaleBanner = {
 
 export type StoreInventoryItem = {
   id: string;
+  /** Product slug when available — preferred key for favorites. */
+  productId?: string;
   name: string;
   category: string;
   imageUrl?: string;
@@ -274,11 +276,14 @@ export function mapInventoryResponseToItems(inv: unknown): StoreInventoryItem[] 
     }
 
     const id = String(productObj?._id ?? row.productId ?? `${Date.now()}-${idx}`);
+    const productSlug =
+      productObj?.productId != null ? String(productObj.productId).trim() : '';
     if (seenIds.has(id)) return;
     seenIds.add(id);
 
     items.push({
       id,
+      productId: productSlug || undefined,
       name: pName,
       category,
       imageUrl: imageUrl || undefined,
@@ -328,6 +333,7 @@ export function mapInventoryItemToShopProduct(
 
   return {
     id: item.id,
+    productId: item.productId,
     title: item.name,
     category: formatCategoryLabel(item.category),
     price: formatMoney(displayPrice),

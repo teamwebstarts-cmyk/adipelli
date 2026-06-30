@@ -121,6 +121,8 @@ export type StoreDealProductCardData = {
    * to the store from a press handler without parsing the composite id.
    */
   storeId?: string;
+  /** Slug or Mongo id for favorites toggle — not the composite carousel id. */
+  productId?: string;
   /** Original (pre-deal) price. When omitted/null the price row is hidden. */
   originalPrice?: number | null;
   /** Discounted (deal) price. When omitted/null the price row is hidden. */

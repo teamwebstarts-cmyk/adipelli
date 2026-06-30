@@ -1,6 +1,8 @@
 import React from 'react';
 import { ScrollView, type StyleProp, type ViewStyle } from 'react-native';
 
+import { resolveFavoriteProductId } from '@/utils/favoriteProductId';
+
 import { ProductCard } from './ProductCard';
 import { type ProductCardData } from './productCardAssets';
 
@@ -53,7 +55,9 @@ export function ProductCardCarousel({
           {...item}
           onPress={onItemPress ? () => onItemPress(item) : undefined}
           onToggleFavorite={
-            onToggleFavorite ? () => onToggleFavorite(item.id) : undefined
+            onToggleFavorite
+              ? () => onToggleFavorite(resolveFavoriteProductId(item))
+              : undefined
           }
         />
       ))}

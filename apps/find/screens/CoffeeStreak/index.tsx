@@ -524,7 +524,6 @@ export default function CoffeeStreakScreen() {
                   u={u}
                   currentStreak={streak.currentStreak}
                   bestStreak={streak.longestStreak}
-                  guideRewards={streak.totalCompletedCycles}
                 />
                 <CoffeeStreakJourneyCard
                   u={u}

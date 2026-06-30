@@ -67,6 +67,29 @@ function toObjectId(v: string | Types.ObjectId | undefined): Types.ObjectId | un
   return undefined;
 }
 
+/** Mongo filter: status active and within startsAt/endsAt window. */
+function activePromoMongoFilter(now = new Date()) {
+  return {
+    status: "active" as const,
+    $and: [
+      {
+        $or: [
+          { startsAt: { $exists: false } },
+          { startsAt: null },
+          { startsAt: { $lte: now } },
+        ],
+      },
+      {
+        $or: [
+          { endsAt: { $exists: false } },
+          { endsAt: null },
+          { endsAt: { $gte: now } },
+        ],
+      },
+    ],
+  };
+}
+
 /**
  * Replace junk-looking store names with a neutral placeholder so the
  * frontend never has to render "Nh", "Nhh", "pepos11159@dyleris.com",
@@ -113,7 +136,7 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
   const userId = user?._id ? String(user._id) : undefined;
   const limit = Math.min(Math.max(Number(params.limit) || 12, 1), 50);
 
-  const promos = await promoProduct.find({ status: "active" }).lean();
+  const promos = await promoProduct.find(activePromoMongoFilter()).lean();
   if (!promos.length) return [];
 
   // Pull linked products in one shot.
@@ -381,7 +404,7 @@ export async function getPromoByProductId(req: Request, productId: string) {
   const { promoProduct } = readModels(req);
   if (!Types.ObjectId.isValid(productId)) return null;
   const promo = await promoProduct
-    .findOne({ productId: new Types.ObjectId(productId), status: "active" })
+    .findOne({ productId: new Types.ObjectId(productId), ...activePromoMongoFilter() })
     .lean();
   return promo ?? null;
 }

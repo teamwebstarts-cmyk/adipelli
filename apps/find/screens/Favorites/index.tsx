@@ -21,11 +21,12 @@ import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  wi
 import { SettingsBackButton } from '../Profile/settingsFigmaUi';
 import StandaloneBottomBar from '../../components/StandaloneBottomBar';
 
-import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
+import { fetchWithCache, queryKeys, queryTTL, useToggleFavoriteProduct } from '../../hooks/query';
 import { favoriteService, locationService, session } from '../../services';
 import { filterStationsForUser } from '../../services/ageRestriction';
 import { resolveImageUrl } from '../../services/utils';
 import { getStorePlaceholder, getProductPlaceholder } from '../../utils/fallbackImages';
+import { resolveFavoriteProductId } from '../../utils/favoriteProductId';
 import { shouldFetchForCoords } from '@/utils/refreshRace';
 import { isGasStationStation } from '../Dashboard/dashboardHelpers';
 import { FyngoShimmerBone } from '@/components/skeleton';

@@ -122,7 +122,6 @@ describe("CoffeeStreak screen (Fyngo UI) flow", () => {
     // Stat columns rendered
     expect(screen.getByText("Current Streak")).toBeTruthy();
     expect(screen.getByText("Best Streak")).toBeTruthy();
-    expect(screen.getByText("Guide Rewards")).toBeTruthy();
     // Journey card title
     expect(screen.getByText("Your Streak Journey")).toBeTruthy();
     // Scan CTA exists

@@ -9,6 +9,7 @@
 import React from 'react';
 import { ScrollView, type StyleProp, type ViewStyle } from 'react-native';
 
+import { resolveFavoriteProductId } from '@/utils/favoriteProductId';
 import { u } from '@/utils/figmaScale';
 
 import {
@@ -63,7 +64,9 @@ export function StoreDealProductCardCarousel({
           {...item}
           onPress={onItemPress ? () => onItemPress(item) : undefined}
           onToggleFavorite={
-            onToggleFavorite ? () => onToggleFavorite(item.id) : undefined
+            onToggleFavorite
+              ? () => onToggleFavorite(resolveFavoriteProductId(item))
+              : undefined
           }
         />
       ))}

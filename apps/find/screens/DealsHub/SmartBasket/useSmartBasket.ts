@@ -16,7 +16,7 @@ import { Alert } from 'react-native';
 
 import { dealsHubService, favoriteService, searchService } from '../../../services';
 import { queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from '../../../hooks/query';
-import { collectFavoriteProductIds } from '../../../utils/favoriteProductId';
+import { resolveFavoriteProductId } from '../../../utils/favoriteProductId';
 import { resolveImageUrl } from '../../../services/utils';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 
@@ -142,6 +142,10 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
   );
 
   const applyFavoriteIds = useCallback((ids: string[]) => {
+    const prev = favoritedIdsRef.current;
+    const same =
+      prev.length === ids.length && prev.every((id, i) => id === ids[i]);
+    if (same) return;
     favoritedIdsRef.current = ids;
     setFavoritedProductIds(ids);
     void AsyncStorage.setItem(SMART_BASKET_FAVORITES_KEY, JSON.stringify(ids));
@@ -171,7 +175,10 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
   useEffect(() => {
     if (!visible) return;
     if (favoriteProductsQuery.data !== undefined) {
-      applyFavoriteIds(Array.from(collectFavoriteProductIds(favoriteProductsQuery.data)));
+      const ids = (favoriteProductsQuery.data as Array<{ productId?: string; _id?: string }>)
+        .map((row) => resolveFavoriteProductId(row))
+        .filter(Boolean);
+      applyFavoriteIds(ids);
       return;
     }
     if (favoriteProductsQuery.isError) {

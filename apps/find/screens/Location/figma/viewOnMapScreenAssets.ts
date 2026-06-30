@@ -31,8 +31,21 @@ export const VIEW_ON_MAP_LAYOUT = {
   radiusBoundarySize: 336.89,
   storeMarkerSize: 44,
   searchRadiusMeters: 15000,
-  /** ~337pt Figma ring at default zoom (0.035 delta) — native Circle avoids marker wedge clipping */
-  visualRadiusMeters: 1800,
+  /** Default zoom when focusing on user */
+  defaultMapLatitudeDelta: 0.035,
+  /**
+   * Search ring fills this fraction of half the visible map (meters scale with pinch-zoom).
+   * Zoom out → larger meter radius → circle stays visible on screen.
+   */
+  visualRadiusViewportFraction: 0.9,
+  /**
+   * User pulse outer ring — fraction of half-viewport (scales with pinch-zoom).
+   * Figma icon ≈90pt; tuned so pulse stays visible zoomed in or out.
+   */
+  userPulseOuterViewportFraction: 0.12,
+  /** Ring radii relative to outer pulse (location-picker-marker.svg) */
+  userPulseRingRadiiRatios: [1, 32.1064 / 44.5745, 18.4729 / 44.5745] as const,
+  userPulseDotRatio: 7.39331 / 44.5745,
   /** Equal breathing room below status bar and above home indicator */
   chromeInset: 16,
   backBtnSize: 35,
@@ -43,6 +56,36 @@ export const VIEW_ON_MAP_LAYOUT = {
   carouselPeek: 32,
   locationSuggestionsMax: 3,
 } as const;
+
+const METERS_PER_DEGREE_LAT = 111_320;
+
+export type ViewOnMapZoomRadii = {
+  visualRadiusMeters: number;
+  pulseRingRadiiMeters: readonly [number, number, number];
+  pulseDotRadiusMeters: number;
+};
+
+/** Search ring + user pulse both scale with pinch-zoom (stay visible on screen). */
+export function viewOnMapRadiiForZoom(latitudeDelta: number): ViewOnMapZoomRadii {
+  const safeDelta = Math.max(latitudeDelta, 0.002);
+  const halfViewMeters = (safeDelta * METERS_PER_DEGREE_LAT) / 2;
+  const visual = halfViewMeters * VIEW_ON_MAP_LAYOUT.visualRadiusViewportFraction;
+  const pulseOuter = halfViewMeters * VIEW_ON_MAP_LAYOUT.userPulseOuterViewportFraction;
+  const pulseRingRadiiMeters = VIEW_ON_MAP_LAYOUT.userPulseRingRadiiRatios.map((ratio) =>
+    Math.max(pulseOuter * ratio, 4),
+  ) as [number, number, number];
+  const pulseDotRadiusMeters = Math.max(
+    pulseOuter * VIEW_ON_MAP_LAYOUT.userPulseDotRatio,
+    3,
+  );
+  return { visualRadiusMeters: visual, pulseRingRadiiMeters, pulseDotRadiusMeters };
+}
+
+if (__DEV__) {
+  const atDefault = viewOnMapRadiiForZoom(VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta);
+  console.assert(atDefault.visualRadiusMeters > 1000, '[viewOnMapRadii] default visual');
+  console.assert(atDefault.pulseRingRadiiMeters[0] > 50, '[viewOnMapRadii] default pulse');
+}
 
 export const VIEW_ON_MAP_COPY = {
   title: 'Stations Nearby',

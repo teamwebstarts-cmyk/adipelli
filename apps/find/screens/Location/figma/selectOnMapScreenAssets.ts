@@ -1,6 +1,6 @@
-import LocationPickerMarkerIcon from '@/assets/icons/select-on-map/location-picker-marker.svg';
+import { USER_LOCATION_MAP_MARKER } from './userLocationMapMarkerAssets';
 
-export const SELECT_ON_MAP_MARKER_ICON = LocationPickerMarkerIcon;
+export const SELECT_ON_MAP_MARKER_ICON = USER_LOCATION_MAP_MARKER.icon;
 
 export const SELECT_ON_MAP_LAYOUT = {
   frameWidth: 428,
@@ -9,8 +9,8 @@ export const SELECT_ON_MAP_LAYOUT = {
   headerGradientHeight: 470,
   titleSize: 24,
   titleColor: '#101010',
-  /** Figma location pin — 90×90 SVG with 24% opacity rings + solid center dot */
-  markerSize: 90,
+  /** Figma user-location pulse — rings + centre dot; see userLocationMapMarkerAssets */
+  markerSize: USER_LOCATION_MAP_MARKER.figmaSize,
   confirmBottom: 72.71,
 } as const;
 

@@ -8,7 +8,6 @@ import type { IStore } from '@adipeli/shared-types/src/store';
 import type { ProductCardData } from '@/components/product';
 
 import {
-  favoriteService,
   homeService,
   locationService,
   notificationService,
@@ -25,7 +24,8 @@ import {
   useStoreSpecialDealsBanner,
   type NearbyStoreCoordinate,
 } from '../../hooks/useStoreSpecialDealsBanner';
-import { fetchWithCache, invalidateQuery, queryClient, queryKeys, queryTTL } from '../../hooks/query';
+import { fetchWithCache, invalidateQuery, queryClient, queryKeys, queryTTL, useToggleFavoriteProduct } from '../../hooks/query';
+import { productCardFavoriteKeyMatches } from '../../utils/favoriteProductId';
 
 import { computeOpenNow } from './dashboardHelpers';
 import { mapCategoryToHomeChip, mapDealToProductCard, mapPromoDealToProductCard, mapStationToHomeStoreCard, resolveStoreImageUri } from './homeDataMappers';
@@ -169,6 +169,7 @@ function mapFeedToDashboardState(feed: HomeFeedResponse) {
 
 export function useDashboardData() {
   const navigation = useNavigation<any>();
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
 
   const [user, setUser] = useState<any>(null);
   const [categories, setCategories] = useState<ICategory[]>([]);
@@ -669,16 +670,19 @@ export function useDashboardData() {
     setRefreshing(false);
   }, [loadHomeFeed, refreshStoreSpecialBanners]);
 
-  const toggleDealFavorite = useCallback(async (productId: string) => {
-    try {
-      await favoriteService.toggleProduct(productId);
+  const toggleDealFavorite = useCallback(
+    (productKey: string) => {
+      toggleFavoriteMutation.mutate(productKey);
       setTopDeals((prev) =>
-        prev.map((deal) => (deal.id === productId ? { ...deal, favorited: !deal.favorited } : deal)),
+        prev.map((deal) =>
+          productCardFavoriteKeyMatches(productKey, deal)
+            ? { ...deal, favorited: !deal.favorited }
+            : deal,
+        ),
       );
-    } catch (e) {
-      console.warn('Failed to toggle product favorite', e);
-    }
-  }, []);
+    },
+    [toggleFavoriteMutation],
+  );
 
   const selectCategory = useCallback((categoryId: string | null) => {
     setSelectedCategoryId((prev) => (prev === categoryId ? null : categoryId));

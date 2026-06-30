@@ -24,9 +24,10 @@ import { useNavigation } from "@react-navigation/native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappers";
 
-import { dealsHubService } from "../../services";
+import { dealsHubService, favoriteService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
-import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
+import { fetchWithCache, queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from "../../hooks/query";
+import { collectFavoriteProductIds, isProductFavorited } from "../../utils/favoriteProductId";
 import { StoreDealProductCardCarousel } from "../../components/product/StoreDealProductCardCarousel";
 import { ShopProductCard } from "../../components/product/ShopProductCard";
 import { SHOP_PRODUCT_CARD_LAYOUT } from "../../components/product/shopProductCardAssets";
@@ -164,6 +165,16 @@ export function StoreDealsTab({
 }: StoreDealsTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const favoriteProductsQuery = useQuery({
+    queryKey: queryKeys.favoriteProducts(),
+    queryFn: () => favoriteService.listProducts(),
+    staleTime: queryTTL.medium,
+  });
+  const favoriteIdSet = useMemo(
+    () => collectFavoriteProductIds(favoriteProductsQuery.data),
+    [favoriteProductsQuery.data],
+  );
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -371,9 +382,12 @@ export function StoreDealsTab({
     navigation.navigate("top-deals-list");
   }, [navigation]);
 
-  const handleToggleFavorite = useCallback((_id: string) => {
-    /* wired by favorite service on detail routes */
-  }, []);
+  const handleToggleFavorite = useCallback(
+    (productKey: string) => {
+      toggleFavoriteMutation.mutate(productKey);
+    },
+    [toggleFavoriteMutation],
+  );
 
   const handleCarouselPress = useCallback(
     (item: { id: string; storeId?: string }) => {
@@ -523,9 +537,16 @@ export function StoreDealsTab({
   const mapToStoreCard = useCallback(
     (item: IDealCard) => {
       if (!hasDisplayableProductName(item.productName)) return null;
-      return dealCardToStoreDealProductCardData(item, !!item.isFavorited);
+      return dealCardToStoreDealProductCardData(
+        item,
+        isProductFavorited(
+          favoriteIdSet,
+          { productId: item.productId, id: item.productId },
+          !!item.isFavorited,
+        ),
+      );
     },
-    [],
+    [favoriteIdSet],
   );
 
   const toStoreCards = useCallback(
@@ -745,7 +766,14 @@ export function StoreDealsTab({
                 gridDealsShown
                   .filter((item) => hasDisplayableProductName(item.productName))
                   .map((item) =>
-                    dealCardToShopProductCardData(item, !!item.isFavorited),
+                    dealCardToShopProductCardData(
+                      item,
+                      isProductFavorited(
+                        favoriteIdSet,
+                        { productId: item.productId, id: item.productId },
+                        !!item.isFavorited,
+                      ),
+                    ),
                   ),
                 2,
               ).map((row, rowIndex) => (

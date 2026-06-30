@@ -101,8 +101,7 @@ export const SMART_BASKET_LAYOUT = {
   storeNameColor: '#141414',
   titleTextSize: 16,
   titleTextLineHeight: 20,
-  /** Max lines before tail ellipsis on product name. */
-  titleMaxLines: 2,
+  titleMaxLines: 1,
   titleTextColor: '#070606',
   descTextSize: 12,
   descTextColor: '#070606',

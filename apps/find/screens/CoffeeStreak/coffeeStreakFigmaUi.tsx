@@ -273,19 +273,22 @@ function StatColumn({
   icon,
   roundedLeft,
   roundedRight,
+  flexFill,
 }: ScaleProps & {
   value: number;
   label: string;
   icon?: React.ReactNode;
   roundedLeft?: boolean;
   roundedRight?: boolean;
+  /** Split row evenly — keeps full card width with fewer columns. */
+  flexFill?: boolean;
 }) {
   const L = COFFEE_STREAK_LAYOUT;
 
   return (
     <View
       style={{
-        width: u(L.statColumnWidth),
+        ...(flexFill ? { flex: 1 } : { width: u(L.statColumnWidth) }),
         height: u(L.statColumnHeight),
         backgroundColor: '#ffffff',
         borderWidth: 1,
@@ -335,11 +338,9 @@ export function CoffeeStreakStatsRow({
   u,
   currentStreak,
   bestStreak,
-  guideRewards,
 }: ScaleProps & {
   currentStreak: number;
   bestStreak: number;
-  guideRewards: number;
 }) {
   const L = COFFEE_STREAK_LAYOUT;
   const Flame = COFFEE_STREAK_ICONS.flame;
@@ -369,8 +370,9 @@ export function CoffeeStreakStatsRow({
       <View
         style={{
           flexDirection: 'row',
-          justifyContent: 'center',
           alignItems: 'center',
+          alignSelf: 'stretch',
+          paddingHorizontal: u(L.statsRowPadX),
           paddingVertical: u(20),
         }}
       >
@@ -379,19 +381,16 @@ export function CoffeeStreakStatsRow({
           value={currentStreak}
           label={copy.statCurrent}
           roundedLeft
+          flexFill
           icon={<Flame width={u(18)} height={u(22)} />}
         />
         <StatColumn
           u={u}
           value={bestStreak}
           label={copy.statBest}
-          icon={<Trophy width={u(24)} height={u(24)} />}
-        />
-        <StatColumn
-          u={u}
-          value={guideRewards}
-          label={copy.statGuide}
           roundedRight
+          flexFill
+          icon={<Trophy width={u(24)} height={u(24)} />}
         />
       </View>
     </View>

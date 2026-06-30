@@ -467,7 +467,7 @@ export function SmartBasketProductCard({
                   textTransform: 'capitalize',
                   ...androidFont,
                 }}
-                numberOfLines={L.titleMaxLines}
+                numberOfLines={1}
                 ellipsizeMode="clip"
               >
                 {item.title}
@@ -990,11 +990,12 @@ export function SmartBasketExclusiveProductCard({
                 fontFamily: FIGMA_FONT.semibold,
                 fontSize: u(L.titleTextSize),
                 lineHeight: u(L.titleTextLineHeight),
+                maxHeight: u(L.titleTextLineHeight),
                 color: L.titleTextColor,
                 textTransform: 'capitalize',
                 ...androidFont,
               }}
-              numberOfLines={L.titleMaxLines}
+              numberOfLines={1}
               ellipsizeMode="clip"
             >
               {item.title}

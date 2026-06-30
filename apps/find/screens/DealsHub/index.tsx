@@ -161,8 +161,12 @@ export default function DealsHubScreen() {
   }, [navigation]);
 
   const handleBack = useCallback(() => {
-    navigation.navigate("home");
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+    }
   }, [navigation]);
+
+  const showBack = navigation.canGoBack();
 
   const basketCount = basketItems.length;
   const padX = DEALS_LAYOUT.contentPadX;
@@ -254,15 +258,28 @@ export default function DealsHubScreen() {
     () =>
       StyleSheet.create({
         root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
-        topToMiddleBg: { position: "absolute", top: 0, left: 0 },
+        headerGradient: {
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: screenWidth,
+        },
         body: { flex: 1 },
+        headerThemeUnderlay: {
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          backgroundColor: DEALS_LAYOUT.stickyHeaderBg,
+          zIndex: 0,
+        },
         stickyHeader: {
           position: "absolute",
           top: 0,
           left: 0,
           right: 0,
           zIndex: 3,
-          backgroundColor: "#ffffff",
+          backgroundColor: DEALS_LAYOUT.stickyHeaderBg,
         },
         tabPane: {
           position: "absolute",
@@ -325,6 +342,7 @@ export default function DealsHubScreen() {
           color: DEALS_LAYOUT.subtitleColor,
           opacity: DEALS_LAYOUT.subtitleOpacity,
           marginTop: u(4),
+          marginBottom: u(16),
         },
         tabContent: {
           // Children (banner carousel, section headers, deal card rows)
@@ -344,8 +362,11 @@ export default function DealsHubScreen() {
           minHeight: 280,
         },
       }),
-    [insets.top, padX, u]
+    [insets.top, padX, screenWidth, u]
   );
+
+  const headerGradientHeight = u(DEALS_LAYOUT.headerGradientHeight) + insets.top;
+  const headerThemeUnderlayHeight = scrollSpacerHeight + u(56);
 
   return (
     <View style={styles.root}>
@@ -356,15 +377,19 @@ export default function DealsHubScreen() {
       >
         <TopToMiddleBg
           width={screenWidth}
-          height={u(DEALS_LAYOUT.headerGradientHeight)}
+          height={headerGradientHeight}
           preserveAspectRatio="none"
-          style={styles.topToMiddleBg}
+          style={styles.headerGradient}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
       <View style={styles.body}>
         <View style={[styles.tabContent, styles.tabBodyWrap]}>
+          <View
+            pointerEvents="none"
+            style={[styles.headerThemeUnderlay, { height: headerThemeUnderlayHeight }]}
+          />
           <View
             style={[
               styles.tabPane,
@@ -423,30 +448,34 @@ export default function DealsHubScreen() {
           <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
             <TopToMiddleBg
               width={screenWidth}
-              height={u(DEALS_LAYOUT.headerGradientHeight)}
+              height={headerGradientHeight}
               preserveAspectRatio="none"
-              style={styles.topToMiddleBg}
+              style={styles.headerGradient}
             />
             <AuthCardBackground screenW={screenWidth} sx={sx} />
           </View>
 
           <View style={[styles.headerBlock, { zIndex: 1 }]} onLayout={handleHeaderLayout}>
             <View style={styles.topRow}>
-              <Pressable
-                onPress={handleBack}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                style={[
-                  styles.backButton,
-                  {
-                    width: u(35),
-                    height: u(35),
-                    borderRadius: u(10),
-                  },
-                ]}
-              >
-                <BackArrowIcon width={u(8)} height={u(13)} />
-              </Pressable>
+              {showBack ? (
+                <Pressable
+                  onPress={handleBack}
+                  accessibilityRole="button"
+                  accessibilityLabel="Go back"
+                  style={[
+                    styles.backButton,
+                    {
+                      width: u(35),
+                      height: u(35),
+                      borderRadius: u(10),
+                    },
+                  ]}
+                >
+                  <BackArrowIcon width={u(8)} height={u(13)} />
+                </Pressable>
+              ) : (
+                <View style={{ width: u(35), height: u(35) }} />
+              )}
 
               <View style={styles.headerActions}>
                 <HomeCoinBadge sx={sx} amount={String(DEALS_LAYOUT.coinAmount)} />
@@ -515,7 +544,7 @@ export default function DealsHubScreen() {
               >
                 <Text style={styles.title}>{DEALS_COPY.title}</Text>
                 <Text style={styles.subtitle} numberOfLines={1}>
-                  {activeTab === "store" ? DEALS_COPY.storeSubtitle : DEALS_COPY.forYouSubtitle}
+                  {DEALS_COPY.subtitle}
                 </Text>
               </Animated.View>
             </Animated.View>
@@ -534,6 +563,7 @@ export default function DealsHubScreen() {
               value={activeTab === "store" ? storedSearchQuery : forYouSearchQuery}
               onChangeText={activeTab === "store" ? setStoredSearchQuery : setForYouSearchQuery}
               hideScanner
+              hideShadow
               marginBottom={DEALS_LAYOUT.sectionMarginBottom}
               placeholder={DEALS_COPY.searchPlaceholder}
             />

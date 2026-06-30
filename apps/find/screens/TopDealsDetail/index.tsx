@@ -27,43 +27,27 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 
 import { TopDealsDetailSkeleton } from '@/components/skeleton';
-
 import {
-
   mapDealRouteToProductDetail,
-
   PRODUCT_DETAIL_ICONS,
-
   PRODUCT_DETAIL_LAYOUT,
-
   ProductDetailBadges,
-
   ProductDetailChallengeCard,
   ProductDetailHeroCarousel,
   ProductDetailHeroHeader,
   ProductDetailStickyTitleBar,
-
   ProductDetailPointsProgress,
-
   ProductDetailRedemptionInfo,
-
   ProductDetailSection,
-
   type ProductDetailData,
-
 } from '@/components/product-detail';
-
 import { useFigmaScale } from '@/hooks/useFigmaScale';
-
 import { favoriteService, productService, searchService, storeProductConfigService, promoProductService } from '../../services';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 import type { IPromoProduct } from '@adipeli/shared-types/src/promoProduct';
-
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
-
 import { FIGMA_FONT } from '@/theme/fonts';
-
-import { FyngoEmptyState } from '@/components/common';
+import { normalDetailParamsFromRoute } from '@/utils/productDetailNav';
 
 
 
@@ -389,12 +373,25 @@ export default function TopDealsDetailScreen() {
   }, [loadAll]);
 
   useEffect(() => {
-    if (gate === "none") {
-      if (navigation.canGoBack()) {
-        navigation.goBack();
-      }
+    if (gate !== 'none') return;
+    const normalParams = normalDetailParamsFromRoute({
+      productId: params.productId ?? '',
+      storeId: params.storeId,
+      productName: params.productName,
+      category: params.category,
+      dealPrice: params.dealPrice,
+      originalPrice: params.originalPrice,
+      dealDescription: params.dealDescription,
+      badgeLabel: params.badgeLabel,
+      rewardPoints: params.rewardPoints,
+      favorited: params.favorited,
+    });
+    if (!normalParams) {
+      if (navigation.canGoBack()) navigation.goBack();
+      return;
     }
-  }, [gate, navigation]);
+    navigation.replace('normal-product-detail', normalParams);
+  }, [gate, navigation, params]);
 
   // Re-fetch the progress (and the rest of the screen) every time the
   // screen regains focus. This is the cheapest way to reflect a
@@ -624,52 +621,14 @@ export default function TopDealsDetailScreen() {
 
   }
 
-  // Q2 gate: when no active promo exists for this product, render the
-  // FyngoEmptyState (mascot + heading + helper text) instead of the
-  // rich detail. This is the "app-wide" promise: every product-detail
-  // open runs the same gate.
-  if (gate === "none") {
-
+  // No active promo — fall through to normal product detail (brief skeleton while replacing).
+  if (gate === 'none') {
     return (
-
-      <View style={[styles.root, styles.emptyWrap]}>
-
+      <View style={styles.root}>
         <StatusBar barStyle="dark-content" />
-
-        <View style={styles.emptyBackRow}>
-
-          <Pressable
-
-            onPress={handleBack}
-
-            accessibilityRole="button"
-
-            accessibilityLabel="Go back"
-
-            style={[styles.emptyBackButton, { width: u(35), height: u(35), borderRadius: u(10) }]}
-
-          >
-
-            <Text style={styles.emptyBackArrow}>{"\u2039"}</Text>
-
-          </Pressable>
-
-        </View>
-
-        <FyngoEmptyState
-
-          u={u}
-
-          title="No active promo"
-
-          description={`"${params.productName || "This product"}" isn't part of an active FYNGO promo right now. Browse Top Deals to see what's on offer.`}
-
-        />
-
+        <TopDealsDetailSkeleton />
       </View>
-
     );
-
   }
 
 

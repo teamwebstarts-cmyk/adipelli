@@ -36,7 +36,9 @@ import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappe
 
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { resolveImageUrl } from "../../services/utils";
-import { fetchWithCache, queryKeys, queryTTL } from "../../hooks/query";
+import { fetchWithCache, queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from "../../hooks/query";
+import { favoriteService } from "../../services";
+import { collectFavoriteProductIds, isProductFavorited } from "../../utils/favoriteProductId";
 import { ProductCardCarousel } from "../../components/product/ProductCardCarousel";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { ForYouTabSkeleton, BannerRailSkeleton } from "../../components/skeleton/DealsHubSkeleton";
@@ -121,7 +123,16 @@ export function ForYouTab({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [allPromos, setAllPromos] = useState<IDealCard[]>([]);
-  const [favorites, setFavorites] = useState<Set<string>>(new Set());
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const favoriteProductsQuery = useQuery({
+    queryKey: queryKeys.favoriteProducts(),
+    queryFn: () => favoriteService.listProducts(),
+    staleTime: queryTTL.medium,
+  });
+  const favoriteIdSet = useMemo(
+    () => collectFavoriteProductIds(favoriteProductsQuery.data),
+    [favoriteProductsQuery.data],
+  );
   const scrollYRef = useRef(0);
   const sectionOffsetsRef = useRef<Record<string, number>>({});
   const lastScrolledCategoryRef = useRef<string | null>(null);
@@ -271,14 +282,12 @@ export function ForYouTab({
     [navigation],
   );
 
-  const handleToggleFavorite = useCallback((id: string) => {
-    setFavorites((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+  const handleToggleFavorite = useCallback(
+    (productKey: string) => {
+      toggleFavoriteMutation.mutate(productKey);
+    },
+    [toggleFavoriteMutation],
+  );
 
   const openTopDealsList = useCallback(() => {
     if (navigation.getParent) {
@@ -451,7 +460,11 @@ export function ForYouTab({
             items={bucket.items.map((item) =>
               dealCardToProductCardData(
                 item,
-                favorites.has(`${String(item.storeId)}:${String(item.productId)}`),
+                isProductFavorited(
+                  favoriteIdSet,
+                  { productId: item.productId, id: item.productId },
+                  !!item.isFavorited,
+                ),
               ),
             )}
             paddingLeft={DEALS_LAYOUT.contentPadX}

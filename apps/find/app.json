@@ -57,7 +57,7 @@
       "package": "com.anonymous.find",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#061a10"
+        "backgroundColor": "#FE5200"
       },
       "permissions": [
         "ACCESS_FINE_LOCATION",

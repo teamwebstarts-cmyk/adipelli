@@ -529,6 +529,7 @@ export default function LocationSelectScreen() {
               <FyngoSearchBar
                 u={u}
                 value={searchQuery}
+                pinTextToStart
                 onChangeText={setSearchQuery}
                 placeholder="search for area, street name..."
                 marginBottom={0}

@@ -110,8 +110,8 @@ import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 export const PRODUCT_DETAIL_IMAGES = {
   hero: require('../../assets/images/product details images/image.png'),
-  goldCoin: FYNGO_COIN_IMAGE,
-  silverCoin: FYNGO_COIN_IMAGE,
+  goldCoin: require('../../assets/images/reword and offeres image/gole coins.png'),
+  silverCoin: require('../../assets/images/reword and offeres image/silver coin.png'),
 } as const;
 
 export const PRODUCT_DETAIL_ICONS = {

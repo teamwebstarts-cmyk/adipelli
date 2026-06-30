@@ -901,6 +901,7 @@ function MapLocationPickerScreen({ navigation: navProp }: MapLocationScreenProps
                             u={u}
                             width={SELECT_ON_MAP_LAYOUT.contentWidth}
                             value={searchQuery}
+                            pinTextToStart
                             onChangeText={(text) => {
                                 setSearchQuery(text);
                                 setShowSuggestions(text.trim().length > 2);

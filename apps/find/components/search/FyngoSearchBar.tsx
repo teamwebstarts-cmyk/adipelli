@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Platform,
   Pressable,
@@ -40,6 +40,8 @@ export type FyngoSearchBarProps = {
   hideScanner?: boolean;
   style?: StyleProp<ViewStyle>;
   hideShadow?: boolean;
+  /** Keep long values scrolled to the start (address fields); tail is clipped. */
+  pinTextToStart?: boolean;
 };
 
 export function FyngoSearchBar({
@@ -57,9 +59,26 @@ export function FyngoSearchBar({
   hideScanner = false,
   style,
   hideShadow = false,
+  pinTextToStart = false,
 }: FyngoSearchBarProps) {
   const { inputRef, onFocus: onInputFocus, onBlur: onInputBlur, onPressIn, focusInput } =
     useEditableSearchFocus();
+  const [isFocused, setIsFocused] = useState(false);
+  const [selection, setSelection] = useState<{ start: number; end: number } | undefined>(undefined);
+  const userEditingRef = useRef(false);
+
+  const pinSelectionToStart = useCallback(() => {
+    if (!pinTextToStart || !value) return;
+    setSelection({ start: 0, end: 0 });
+  }, [pinTextToStart, value]);
+
+  useEffect(() => {
+    if (!pinTextToStart || userEditingRef.current) {
+      userEditingRef.current = false;
+      return;
+    }
+    pinSelectionToStart();
+  }, [value, pinTextToStart, pinSelectionToStart]);
   const L = SEARCH_BAR_LAYOUT;
   const SearchIcon = SEARCH_BAR_ICONS.search;
   const ScannerIcon = SEARCH_BAR_ICONS.scanner;
@@ -149,10 +168,29 @@ export function FyngoSearchBar({
           <TextInput
             ref={inputRef}
             value={value}
-            onChangeText={onChangeText}
-            onFocus={() => onInputFocus(onFocus)}
-            onBlur={() => onInputBlur(onBlur)}
+            onChangeText={(text) => {
+              userEditingRef.current = true;
+              onChangeText?.(text);
+            }}
+            onFocus={() => {
+              setIsFocused(true);
+              if (pinTextToStart) {
+                requestAnimationFrame(() => pinSelectionToStart());
+              }
+              onInputFocus(onFocus);
+            }}
+            onBlur={() => {
+              setIsFocused(false);
+              onInputBlur(onBlur);
+              pinSelectionToStart();
+            }}
             onPressIn={onPressIn}
+            onSelectionChange={
+              pinTextToStart && isFocused
+                ? (e) => setSelection(e.nativeEvent.selection)
+                : undefined
+            }
+            selection={pinTextToStart ? selection : undefined}
             placeholder={placeholder}
             placeholderTextColor={L.placeholderColor}
             autoFocus={autoFocus}
@@ -162,6 +200,8 @@ export function FyngoSearchBar({
             showSoftInputOnFocus
             blurOnSubmit={false}
             underlineColorAndroid="transparent"
+            textAlign="left"
+            scrollEnabled={!pinTextToStart || isFocused}
             clearButtonMode={Platform.OS === 'ios' ? 'while-editing' : undefined}
             style={[
               styles.inputField,

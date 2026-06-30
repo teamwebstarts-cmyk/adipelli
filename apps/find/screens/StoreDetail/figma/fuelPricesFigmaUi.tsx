@@ -1,8 +1,6 @@
 import React, { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pencil } from 'lucide-react-native';
-
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {
@@ -22,6 +20,7 @@ type ScaleProps = { u: (n: number) => number };
 const GRADE_ORDER: FuelGradeKey[] = ['regular', 'midgrade', 'diesel'];
 const FuelIcon = FUEL_PRICES_ICONS.fuelPrices;
 const ChevronIcon = FUEL_PRICES_ICONS.chevron;
+const UpdateIcon = FUEL_PRICES_ICONS.update;
 
 export function ShopDetailFuelPricesPanel({
   u,
@@ -104,14 +103,14 @@ export function ShopDetailFuelPricesPanel({
               },
             ]}
           >
-            <Pencil size={u(11)} color={L.updateBtnColor} strokeWidth={2.2} />
+            <UpdateIcon width={u(L.updateBtnIconSize)} height={u(L.updateBtnIconSize)} />
             <Text
               style={[
                 styles.updateBtnText,
                 {
                   fontSize: u(L.updateBtnSize),
                   color: L.updateBtnColor,
-                  marginLeft: u(4),
+                  marginLeft: u(5),
                   ...androidText,
                 },
               ]}

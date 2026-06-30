@@ -7,7 +7,7 @@ import { SEARCH_BAR_ICONS } from '@/components/search/searchBarAssets';
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 import { PRODUCT_CARD_LAYOUT } from '@/components/product/productCardAssets';
 import { FIGMA_FONT } from '@/theme/fonts';
-import { ViewOnMapUserCenterGraphic } from '@/screens/Location/figma/viewOnMapFigmaUi';
+import { UserLocationPulseGraphic } from '@/screens/Location/figma/viewOnMapFigmaUi';
 import {
   VIEW_ON_MAP_ICONS,
   VIEW_ON_MAP_LAYOUT,
@@ -27,12 +27,12 @@ export function NavigationLiveLocationMarker({ u }: ScaleProps) {
   return <NavigationUserLocationMarker u={u} />;
 }
 
-/** Orange location dot — same graphic as View on Map user centre. */
+/** @deprecated On-map use UserLocationPulseMapCircles — Marker child wedges on Android. */
 export function NavigationUserLocationMarker({ u }: ScaleProps) {
   const size = u(ROUTE_NAVIGATION_LAYOUT.userMarkerSize);
   return (
     <View style={{ width: size, height: size }} collapsable={false} accessibilityLabel="Your location">
-      <ViewOnMapUserCenterGraphic size={size} />
+      <UserLocationPulseGraphic size={size} />
     </View>
   );
 }

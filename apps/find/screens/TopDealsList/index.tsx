@@ -62,7 +62,7 @@ export default function TopDealsListScreen() {
   const openDetail = useCallback(
     (item: ProductCardData) => {
       openProductDetail(navigation, {
-        productId: item.productId || item.id,
+        productId: item.productId!,
         storeId: item.storeId,
         productName: item.title,
         category: item.category,

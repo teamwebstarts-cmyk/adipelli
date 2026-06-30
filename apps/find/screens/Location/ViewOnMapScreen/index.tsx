@@ -32,10 +32,12 @@ import {
     VIEW_ON_MAP_ICONS,
     VIEW_ON_MAP_LAYOUT,
     VIEW_ON_MAP_LIGHT_STYLE,
+    viewOnMapRadiiForZoom,
     type ViewOnMapStore,
 } from '../figma/viewOnMapScreenAssets';
 
 import { mapApiStoreToViewOnMapStore, mapInitialStores } from '../viewOnMapMappers';
+import { UserLocationPulseMapCircles } from '../figma/userLocationPulseMapCircles';
 import { HomeStoreCard } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { HOME_STORE_CARD_LAYOUT } from '@/screens/Dashboard/figma/homeStoreCardAssets';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
@@ -54,8 +56,8 @@ type RouteParams = {
 const FALLBACK_REGION: Region = {
     latitude: 22.9802424,
     longitude: 76.0340977,
-    latitudeDelta: 0.05,
-    longitudeDelta: 0.05,
+    latitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta,
+    longitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta,
 };
 
 /** First segment before comma — avoids TextInput scrolling to the tail of long addresses. */
@@ -78,47 +80,6 @@ const TRACKS_VIEW_CHANGE_WINDOW_MS = 2500;
 const LOCATION_SEARCH_PAD_X = 12;
 const LOCATION_PIN_COL = 18;
 const LOCATION_PIN_GAP = 10;
-
-/**
- * User location dot — placed at the app's stored/selected location (center),
- * NOT live GPS. Works whether or not the user has granted location permission.
- *
- * Android fix: tracksViewChanges={false} is set immediately (never true) so
- * react-native-maps never takes a layout snapshot of the child Views. The
- * width/height of the container is pre-declared on the Marker itself via the
- * "image" prop workaround — we skip that and just keep tracksViewChanges off,
- * which causes the native renderer to use the already-laid-out bitmap. Each
- * concentric ring is placed with explicit top/left offsets (not Flexbox
- * centering) so they are correct before any layout pass.
- */
-const UserLocationDot = React.memo(function UserLocationDot({
-    coordinate,
-    u,
-}: {
-    coordinate: { latitude: number; longitude: number };
-    u: (n: number) => number;
-}) {
-    const dot = u(24); // Increased size from ~14 to 24 pixels
-
-    return (
-        <Marker
-            coordinate={coordinate}
-            anchor={{ x: 0.5, y: 0.5 }}
-            tracksViewChanges={false}
-            zIndex={5}
-        >
-            {/* collapsable=false prevents Android from flattening the view tree */}
-            <View style={{ width: dot, height: dot }} collapsable={false}>
-                {/* Centre dot with white border */}
-                <View style={{
-                    width: dot, height: dot, borderRadius: dot / 2,
-                    backgroundColor: '#FE5200',
-                    borderWidth: 2.5, borderColor: '#FFFFFF',
-                }} />
-            </View>
-        </Marker>
-    );
-});
 
 const ViewOnMapStorePin = React.memo(function ViewOnMapStorePin({
     store,
@@ -193,6 +154,11 @@ function ViewOnMapScreen() {
     const cardGap = u(12);
     const carouselItemWidth = carouselCardWidth + cardGap;
 
+    const mapRadii = useMemo(
+        () => viewOnMapRadiiForZoom(region.latitudeDelta),
+        [region.latitudeDelta],
+    );
+
     const initialAddressLabel = useMemo(() => {
         const raw = params.address?.trim();
         if (raw && raw !== 'Select Location') return raw;
@@ -244,7 +210,7 @@ function ViewOnMapScreen() {
 
     const focusOnUser = useCallback((origin: { latitude: number; longitude: number }) => {
         mapRef.current?.animateToRegion(
-            { ...origin, latitudeDelta: 0.035, longitudeDelta: 0.035 },
+            { ...origin, latitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta, longitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta },
             400,
         );
     }, []);
@@ -291,7 +257,7 @@ function ViewOnMapScreen() {
         async (lat: number, lng: number, label: string) => {
             const next = { latitude: lat, longitude: lng };
             setCenter(next);
-            setRegion({ ...next, latitudeDelta: 0.05, longitudeDelta: 0.05 });
+            setRegion({ ...next, latitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta, longitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta });
             setLocationCommitted(locationPrimaryName(label));
             setLocationDraft('');
             setLocationInputFocused(false);
@@ -424,7 +390,11 @@ function ViewOnMapScreen() {
             if (!mounted) return;
             if (c) {
                 setCenter(c);
-                const nextRegion: Region = { ...c, latitudeDelta: 0.05, longitudeDelta: 0.05 };
+                const nextRegion: Region = {
+                    ...c,
+                    latitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta,
+                    longitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta,
+                };
                 setRegion(nextRegion);
                 mapRef.current?.animateToRegion(nextRegion, 400);
             }
@@ -460,7 +430,7 @@ function ViewOnMapScreen() {
     const handleRecenter = () => {
         if (!center) return;
         mapRef.current?.animateToRegion(
-            { ...center, latitudeDelta: 0.035, longitudeDelta: 0.035 },
+            { ...center, latitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta, longitudeDelta: VIEW_ON_MAP_LAYOUT.defaultMapLatitudeDelta },
             400,
         );
     };
@@ -481,8 +451,12 @@ function ViewOnMapScreen() {
                 style={styles.map}
                 provider={PROVIDER_GOOGLE}
                 initialRegion={region}
+                onRegionChange={(r) => setRegion(r)}
+                onRegionChangeComplete={setRegion}
                 showsUserLocation={false}
                 showsMyLocationButton={false}
+                zoomEnabled
+                zoomTapEnabled
                 rotateEnabled={false}
                 customMapStyle={VIEW_ON_MAP_LIGHT_STYLE as unknown as MapStyleElement[]}
                 mapPadding={{ top: 0, right: 0, bottom: u(150), left: 0 }}
@@ -491,13 +465,16 @@ function ViewOnMapScreen() {
                     <>
                         <Circle
                             center={center}
-                            radius={VIEW_ON_MAP_LAYOUT.visualRadiusMeters}
+                            radius={mapRadii.visualRadiusMeters}
                             fillColor="rgba(254, 82, 0, 0.08)"
                             strokeColor="rgba(254, 82, 0, 0.45)"
                             strokeWidth={2}
                             zIndex={1}
                         />
-                        <UserLocationDot coordinate={center} u={u} />
+                        <UserLocationPulseMapCircles
+                            center={center}
+                            latitudeDelta={region.latitudeDelta}
+                        />
                     </>
                 ) : null}
                 {stores.map((store, index) => (

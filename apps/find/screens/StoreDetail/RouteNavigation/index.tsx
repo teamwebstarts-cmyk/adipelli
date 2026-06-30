@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { locationService } from '@/services';
+import { UserLocationPulseMapCircles } from '@/screens/Location/figma/userLocationPulseMapCircles';
 
 import {
   NavigationBottomSheet,
@@ -32,7 +33,6 @@ import {
   type PreviewSheetMode,
   NavigationRecenterButton,
   NavigationSecondaryInstructionCard,
-  NavigationUserLocationMarker,
 } from '../figma/routeNavigationFigmaUi';
 import type { RouteTravelMode } from '../figma/routeOverviewModalAssets';
 import {
@@ -230,8 +230,8 @@ export default function RouteNavigationScreen() {
   const [userPannedState, setUserPannedState] = useState(false);
   const [cameraFollow, setCameraFollow] = useState(false);
   const [arrived, setArrived] = useState(false);
-  const [userMarkerTracks, setUserMarkerTracks] = useState(true);
   const [destMarkerTracks, setDestMarkerTracks] = useState(true);
+  const [mapZoomDelta, setMapZoomDelta] = useState(ROUTE_NAVIGATION_DEFAULT_REGION.latitudeDelta);
 
   const navOrigin = liveNavActive ? liveOrigin : previewOrigin;
 
@@ -273,6 +273,10 @@ export default function RouteNavigationScreen() {
       ]),
     [destination, navOrigin],
   );
+
+  useEffect(() => {
+    setMapZoomDelta(mapRegion.latitudeDelta);
+  }, [mapRegion.latitudeDelta]);
 
   const loadPreviewRoutes = useCallback(
     async (origin: LatLng) => {
@@ -413,10 +417,7 @@ export default function RouteNavigationScreen() {
   }, [baseSession]);
 
   useEffect(() => {
-    const t = setTimeout(() => {
-      setUserMarkerTracks(false);
-      setDestMarkerTracks(false);
-    }, 2500);
+    const t = setTimeout(() => setDestMarkerTracks(false), 2500);
     return () => clearTimeout(t);
   }, []);
 
@@ -893,6 +894,8 @@ export default function RouteNavigationScreen() {
         if (!fitDoneRef.current && !liveNavActive) fitMapToRoute(false);
       }}
       onPanDrag={handlePanDrag}
+      onRegionChange={(r) => setMapZoomDelta(r.latitudeDelta)}
+      onRegionChangeComplete={(r) => setMapZoomDelta(r.latitudeDelta)}
       onPress={!liveNavActive ? handleMapPress : undefined}
       onLongPress={
         !liveNavActive
@@ -924,20 +927,25 @@ export default function RouteNavigationScreen() {
       ) : null}
 
       {userMarkerCoord ? (
-        <Marker
-          coordinate={userMarkerCoord}
-          anchor={{ x: 0.5, y: 0.5 }}
-          tracksViewChanges={userMarkerTracks}
-          zIndex={10}
-          draggable={!liveNavActive}
-          onDragEnd={
-            !liveNavActive
-              ? (e) => handleOriginAtCoord(e.nativeEvent.coordinate)
-              : undefined
-          }
-        >
-          <NavigationUserLocationMarker u={u} />
-        </Marker>
+        <>
+          <UserLocationPulseMapCircles
+            center={userMarkerCoord}
+            latitudeDelta={mapZoomDelta}
+            zIndex={10}
+          />
+          {!liveNavActive ? (
+            <Marker
+              coordinate={userMarkerCoord}
+              anchor={{ x: 0.5, y: 0.5 }}
+              tracksViewChanges={false}
+              zIndex={11}
+              draggable
+              onDragEnd={(e) => handleOriginAtCoord(e.nativeEvent.coordinate)}
+            >
+              <View style={{ width: u(48), height: u(48) }} collapsable={false} />
+            </Marker>
+          ) : null}
+        </>
       ) : null}
 
       <Marker

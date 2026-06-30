@@ -322,8 +322,8 @@ export function TrendingProductCard({
                   alignSelf: 'stretch',
                   ...androidFont,
                 }}
-                numberOfLines={L.titleMaxLines}
-                ellipsizeMode="tail"
+                numberOfLines={1}
+                ellipsizeMode="clip"
               >
                 {toSentenceCase(title)}
               </Text>

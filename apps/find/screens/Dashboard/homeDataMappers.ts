@@ -8,6 +8,7 @@ import { formatSpendBadge } from '@/components/product/productCardAssets';
 import type { StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
 import { getStorePlaceholder, getProductPlaceholder } from '../../utils/fallbackImages';
+import { isActivePromo } from '../../services/promoProduct';
 import { isGasStationStation } from './dashboardHelpers';
 import type { CategoryIllustrationKey } from '@adipeli/shared-types/src/category';
 import { HOME_ASSETS, HOME_CATEGORIES } from './figma/homeScreenAssets';
@@ -208,6 +209,7 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
     dealPrice: deal.dealPrice ?? undefined,
     originalPrice: deal.originalPrice ?? undefined,
     dealDescription: deal.dealDescription,
+    productId: String(deal.productId ?? ''),
   };
 }
 
@@ -221,7 +223,14 @@ export function mapDealToProductCard(deal: IDealCard, index: number): ProductCar
  * while the new `productId` field carries the underlying Product ObjectId
  * that the detail screen passes to `promoProductService.getByProductId`.
  */
-export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number): ProductCardData {
+export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number): ProductCardData | null {
+  const productId = String(promo.productId ?? '').trim();
+  const promoProductId = String(promo.promoProductId ?? '').trim();
+  if (!productId || !promoProductId) return null;
+  if (!isActivePromo({ status: 'active', endsAt: promo.endsAt, startsAt: (promo as { startsAt?: string }).startsAt })) {
+    return null;
+  }
+
   const fallbackId = String(promo.productId ?? promo.promoProductId ?? promo.productName ?? 'promo');
   const resolvedImage = toRemoteImageSource(
     resolveProductImageUri({
@@ -299,8 +308,8 @@ export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number):
     dealPrice: promo.dealPrice ?? undefined,
     originalPrice: promo.originalPrice ?? undefined,
     dealDescription: promo.dealDescription,
-    productId: String(promo.productId ?? ''),
-    promoProductId: String(promo.promoProductId ?? ''),
+    productId,
+    promoProductId,
   };
 }
 

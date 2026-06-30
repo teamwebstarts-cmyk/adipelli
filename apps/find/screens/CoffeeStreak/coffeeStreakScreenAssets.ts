@@ -61,6 +61,8 @@ export const COFFEE_STREAK_LAYOUT = {
   tabActiveHeight: 50,
   statsCardHeight: 113.31,
   statsCardRadius: 10,
+  /** Horizontal inset for the white stat pills — same total width as the old 3-column row. */
+  statsRowPadX: 17,
   statColumnWidth: 117,
   statColumnHeight: 74.02,
   statValueSize: 26,
@@ -185,7 +187,6 @@ export const COFFEE_STREAK_COPY = {
   body: 'Buy coffee or tea, then scan today\'s receipt.',
   statCurrent: 'Current Streak',
   statBest: 'Best Streak',
-  statGuide: 'Guide Rewards',
   legendComplete: 'Complete',
   legendToday: 'Today',
   legendUpcoming: 'Upcoming',

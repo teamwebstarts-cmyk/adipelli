@@ -59,4 +59,6 @@ export type ShopProductCardData = {
   image?: ImageSourcePropType;
   description?: string;
   favorited?: boolean;
+  /** Slug for favorites API when distinct from `id` (Mongo _id). */
+  productId?: string;
 };

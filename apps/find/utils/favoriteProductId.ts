@@ -9,6 +9,30 @@ export function resolveFavoriteProductId(
   return record?.id != null ? String(record.id).trim() : '';
 }
 
+/** True when a carousel/grid card row matches the id passed to toggle. */
+export function productCardFavoriteKeyMatches(
+  productKey: string,
+  item: { productId?: string | null; id?: string | null; _id?: string | null },
+): boolean {
+  const key = String(productKey).trim();
+  if (!key) return false;
+  if (resolveFavoriteProductId(item) === key) return true;
+  const cardId = item.id != null ? String(item.id).trim() : '';
+  return cardId === key;
+}
+
+export function isProductFavorited(
+  favoriteIds: Set<string>,
+  item: { productId?: string | null; id?: string | null; _id?: string | null },
+  serverFavorited = false,
+): boolean {
+  if (serverFavorited) return true;
+  const key = resolveFavoriteProductId(item);
+  if (key && favoriteIds.has(key)) return true;
+  const cardId = item.id != null ? String(item.id).trim() : '';
+  return cardId ? favoriteIds.has(cardId) : false;
+}
+
 export function collectFavoriteProductIds(list: unknown): Set<string> {
   const set = new Set<string>();
   if (!Array.isArray(list)) return set;
@@ -30,4 +54,6 @@ if (__DEV__) {
   );
   console.assert(collectFavoriteProductIds([{ productId: 'a', _id: 'b' }]).has('a'));
   console.assert(collectFavoriteProductIds([{ productId: 'a', _id: 'b' }]).has('b'));
+  console.assert(productCardFavoriteKeyMatches('winter-wear-hats', { productId: 'winter-wear-hats', id: 'x-0' }));
+  console.assert(isProductFavorited(new Set(['slug']), { productId: 'slug', id: 'other' }));
 }

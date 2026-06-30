@@ -34,13 +34,15 @@ export function pricesFromShopCard(item: {
   return { originalPrice: display ?? original ?? null, dealPrice: null };
 }
 
-/** Promo products → `top-deals-detail`; everything else → `normal-product-detail`. */
-export function openProductDetail(
-  navigation: NavigationProp<Record<string, object | undefined>>,
-  params: ProductDetailNavParams,
-): void {
-  const payload = {
-    productId: params.productId,
+/** Catalog product ObjectId — never the composite FlatList `id` (`promoId-index`). */
+export function resolveDetailProductId(item: { productId?: string }): string | undefined {
+  const pid = item.productId?.trim();
+  return pid || undefined;
+}
+
+function buildDetailPayload(params: ProductDetailNavParams, productId: string) {
+  return {
+    productId,
     storeId: params.storeId,
     productName: params.productName,
     category: params.category,
@@ -52,8 +54,20 @@ export function openProductDetail(
     rewardPoints: params.rewardPoints,
     favorited: params.favorited,
   };
+}
 
-  if (params.promoProductId) {
+/** Promo products → `top-deals-detail`; everything else → `normal-product-detail`. */
+export function openProductDetail(
+  navigation: NavigationProp<Record<string, object | undefined>>,
+  params: ProductDetailNavParams,
+): void {
+  const productId = resolveDetailProductId(params);
+  if (!productId) return;
+
+  const payload = buildDetailPayload(params, productId);
+  const promoProductId = params.promoProductId?.trim();
+
+  if (promoProductId) {
     navigation.navigate('top-deals-detail', payload);
     return;
   }
@@ -61,6 +75,15 @@ export function openProductDetail(
   navigation.navigate('normal-product-detail', payload);
 }
 
+/** Params for `normal-product-detail` when promo gate fails or card is stale. */
+export function normalDetailParamsFromRoute(params: ProductDetailNavParams) {
+  const productId = resolveDetailProductId(params);
+  if (!productId) return null;
+  return buildDetailPayload(params, productId);
+}
+
 if (__DEV__) {
   console.assert(parsePriceLabel('$5.00') === 5, '[productDetailNav] parsePriceLabel');
+  console.assert(resolveDetailProductId({ productId: '  abc  ' }) === 'abc');
+  console.assert(resolveDetailProductId({ productId: '' }) === undefined);
 }

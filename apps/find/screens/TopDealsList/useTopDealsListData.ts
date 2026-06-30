@@ -5,13 +5,18 @@ import type { ProductCardData } from '@/components/product';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 import type { IPromoDealCard } from '@adipeli/shared-types/src/dealsHubPromo';
 
+import { fetchWithCache, queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from '../../hooks/query';
 import {
   favoriteService,
   homeService,
   locationService,
   promoProductService,
 } from '../../services';
-import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
+import {
+  collectFavoriteProductIds,
+  isProductFavorited,
+  productCardFavoriteKeyMatches,
+} from '../../utils/favoriteProductId';
 import { hydrateUserLocation } from '../../services/locationHydration';
 import { mapDealToProductCard, mapPromoDealToProductCard } from '../Dashboard/homeDataMappers';
 import {
@@ -37,6 +42,26 @@ export function useTopDealsListData() {
   const [activeCategory, setActiveCategory] = useState<TopDealsCategory>(TOP_DEALS_CATEGORY_ALL);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
+
+  const favoriteProductsQuery = useQuery({
+    queryKey: queryKeys.favoriteProducts(),
+    queryFn: () => favoriteService.listProducts(),
+    staleTime: queryTTL.medium,
+  });
+  const favoriteIdSet = useMemo(
+    () => collectFavoriteProductIds(favoriteProductsQuery.data),
+    [favoriteProductsQuery.data],
+  );
+
+  const applyFavoriteHydration = useCallback(
+    (rows: ProductCardData[]) =>
+      rows.map((deal) => ({
+        ...deal,
+        favorited: isProductFavorited(favoriteIdSet, deal, deal.favorited),
+      })),
+    [favoriteIdSet],
+  );
 
   const loadDeals = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -86,19 +111,31 @@ export function useTopDealsListData() {
         const mapped = (feed.topDeals || [])
           .map((deal: IDealCard, index: number) => mapDealToProductCard(deal, index))
           .filter((deal): deal is ProductCardData => deal != null);
-        setDeals(mapped);
+        setDeals(applyFavoriteHydration(mapped));
         return;
       }
 
-      const mappedPromos = promos.map((promo, index) => mapPromoDealToProductCard(promo, index));
-      setDeals(mappedPromos);
+      const mappedPromos = promos
+        .map((promo, index) => mapPromoDealToProductCard(promo, index))
+        .filter((deal): deal is ProductCardData => deal != null);
+      setDeals(applyFavoriteHydration(mappedPromos));
     } catch {
       setDeals([]);
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [applyFavoriteHydration]);
+
+  useEffect(() => {
+    if (favoriteIdSet.size === 0) return;
+    setDeals((prev) => {
+      if (prev.length === 0) return prev;
+      const next = applyFavoriteHydration(prev);
+      const changed = next.some((deal, i) => deal.favorited !== prev[i]?.favorited);
+      return changed ? next : prev;
+    });
+  }, [applyFavoriteHydration, favoriteIdSet]);
 
   useEffect(() => {
     loadDeals();
@@ -123,18 +160,19 @@ export function useTopDealsListData() {
     [deals, searchQuery, activeCategory],
   );
 
-  const toggleFavorite = useCallback(async (id: string) => {
-    setDeals((prev) =>
-      prev.map((deal) => (deal.id === id ? { ...deal, favorited: !deal.favorited } : deal)),
-    );
-    try {
-      await favoriteService.toggleProduct(id);
-    } catch {
+  const toggleFavorite = useCallback(
+    (productKey: string) => {
+      toggleFavoriteMutation.mutate(productKey);
       setDeals((prev) =>
-        prev.map((deal) => (deal.id === id ? { ...deal, favorited: !deal.favorited } : deal)),
+        prev.map((deal) =>
+          productCardFavoriteKeyMatches(productKey, deal)
+            ? { ...deal, favorited: !deal.favorited }
+            : deal,
+        ),
       );
-    }
-  }, []);
+    },
+    [toggleFavoriteMutation],
+  );
 
   return {
     searchQuery,

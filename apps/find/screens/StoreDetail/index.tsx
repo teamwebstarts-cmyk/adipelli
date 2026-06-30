@@ -25,6 +25,13 @@ import { FyngoSearchBar } from '@/components/search';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { ShopDetailProductsSkeleton } from '@/components/skeleton/FyngoScreenSkeletons';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useQuery, useToggleFavoriteProduct, queryKeys, queryTTL } from '../../hooks/query';
+import { favoriteService } from '../../services';
+import {
+  collectFavoriteProductIds,
+  isProductFavorited,
+  resolveFavoriteProductId,
+} from '../../utils/favoriteProductId';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { HomeFilterChip } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { getStorePlaceholder } from '../../utils/fallbackImages';
@@ -98,7 +105,16 @@ export default function StoreDetailScreen() {
   const [fuelModalVisible, setFuelModalVisible] = useState(false);
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [productFavorites, setProductFavorites] = useState<Record<string, boolean>>({});
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const favoriteProductsQuery = useQuery({
+    queryKey: queryKeys.favoriteProducts(),
+    queryFn: () => favoriteService.listProducts(),
+    staleTime: queryTTL.medium,
+  });
+  const favoriteIdSet = useMemo(
+    () => collectFavoriteProductIds(favoriteProductsQuery.data),
+    [favoriteProductsQuery.data],
+  );
   const [storeHeaderPinned, setStoreHeaderPinned] = useState(false);
   const storeHeaderPinnedRef = useRef(false);
 
@@ -308,9 +324,14 @@ export default function StoreDetailScreen() {
     [navigation, stationId],
   );
 
-  const toggleListFavorite = useCallback((id: string) => {
-    setProductFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
-  }, []);
+  const toggleListFavorite = useCallback(
+    (item: ShopProductCardData) => {
+      const key = resolveFavoriteProductId(item);
+      if (!key) return;
+      toggleFavoriteMutation.mutate(key);
+    },
+    [toggleFavoriteMutation],
+  );
 
   const handleScrollEnd = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -401,7 +422,10 @@ export default function StoreDetailScreen() {
       if (viewMode === 'list') {
         return items.map((item, index) => {
           const listItem = toShopDetailListCard(
-            { ...item, favorited: productFavorites[item.id] ?? item.favorited },
+            {
+              ...item,
+              favorited: isProductFavorited(favoriteIdSet, item, item.favorited),
+            },
             store.name,
           );
           return (
@@ -410,7 +434,7 @@ export default function StoreDetailScreen() {
                 u={u}
                 coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
                 {...listItem}
-                onToggleFavorite={() => toggleListFavorite(item.id)}
+                onToggleFavorite={() => toggleListFavorite(item)}
                 onPress={() => openProduct(item)}
               />
             </View>
@@ -436,7 +460,7 @@ export default function StoreDetailScreen() {
     },
     [
       openProduct,
-      productFavorites,
+      favoriteIdSet,
       store,
       styles.gridRow,
       styles.listItem,

@@ -6,6 +6,7 @@ import { mapStationToHomeStoreCard, resolveProductImageUri } from '../Dashboard/
 import type { ProductSuggestion, StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
 import { getProductPlaceholder } from '../../utils/fallbackImages';
+import { resolveFavoriteProductId } from '../../utils/favoriteProductId';
 
 function toProductImage(uri?: string | null): ImageSourcePropType | undefined {
   const resolved = uri ? resolveImageUrl(uri) : null;
@@ -47,8 +48,9 @@ export function mapProductSuggestionToTrending(
   const price = formatMoney(extras?.price);
   const originalPrice = formatMoney(extras?.originalPrice);
 
+  const favId = resolveFavoriteProductId({ productId: product.productId, id: product.id });
   return {
-    id: product.id || product.productId || String(index),
+    id: favId || String(index),
     title,
     description: product.category || product.brand || 'Product',
     storeName: extras?.storeName || 'Nearby store',
@@ -76,7 +78,7 @@ export function mapPopularProductToTrending(product: IProduct & Record<string, u
   const storeName = (product as { storeName?: string }).storeName || 'Nearby store';
 
   return {
-    id: String(product._id ?? product.productId ?? index),
+    id: resolveFavoriteProductId(product as { productId?: string; _id?: string }) || String(index),
     title: [product.brand, product.name, product.sizeOrVariant].filter(Boolean).join(' ') || product.name,
     description: String(product.category || product.description || 'Product').slice(0, 48),
     storeName,
@@ -93,7 +95,7 @@ export function mapPopularProductToTrending(product: IProduct & Record<string, u
         : undefined,
     promoProductId:
       (product as { coins?: number }).coins != null && (product as { coins?: number }).coins! > 0
-        ? String(product._id ?? product.productId ?? index)
+        ? resolveFavoriteProductId(product as { productId?: string; _id?: string }) || String(index)
         : undefined,
     favorited: !!(product as { isFavorited?: boolean }).isFavorited,
     storeId: String((product as { storeId?: string }).storeId ?? ''),

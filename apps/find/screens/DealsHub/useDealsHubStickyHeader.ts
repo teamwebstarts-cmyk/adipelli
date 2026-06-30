@@ -13,7 +13,7 @@ export function useDealsHubStickyHeader(u: (n: number) => number) {
   const headerScrollY = useRef(new Animated.Value(0)).current;
   const headerScrollYRef = useRef(0);
   const activeTabRef = useRef<DealsHubTab>('store');
-  const collapseHeight = u(DEALS_LAYOUT.titleSize + 4 + 24 + 16);
+  const collapseHeight = u(DEALS_LAYOUT.titleSize + 4 + 24 + 16 + 16);
   const titleTrailingGap = u(16);
 
   const titleBlockTranslateY = headerScrollY.interpolate({

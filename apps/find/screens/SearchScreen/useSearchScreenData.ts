@@ -22,6 +22,7 @@ import {
   mapStationSuggestions,
 } from './searchDataMappers';
 import type { TrendingProductCardData } from '@/components/trending-product';
+import { collectFavoriteProductIds } from '../../utils/favoriteProductId';
 import { navigateFromTrendingProduct } from '../../utils/trendingProductNav';
 import type { HomeStoreCardData } from '../Dashboard/figma/homeStoreCardAssets';
 import {
@@ -47,14 +48,10 @@ export function useSearchScreenData(initialQuery = '') {
     staleTime: queryTTL.medium,
   });
   const toggleFavoriteMutation = useToggleFavoriteProduct();
-  const favoriteIdSet = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of favoriteProductsQuery.data || []) {
-      const id = String((p as { productId?: string; _id?: string }).productId ?? (p as { _id?: string })._id ?? '');
-      if (id) set.add(id);
-    }
-    return set;
-  }, [favoriteProductsQuery.data]);
+  const favoriteIdSet = useMemo(
+    () => collectFavoriteProductIds(favoriteProductsQuery.data),
+    [favoriteProductsQuery.data],
+  );
 
   // Local overrides for review updates
   const [localStoreUpdates, setLocalStoreUpdates] = useState<Record<string, Partial<StationSuggestion>>>({});
@@ -80,6 +77,10 @@ export function useSearchScreenData(initialQuery = '') {
     enabled: !!location?.lat && !!location?.lng && !isSearching,
   });
 
+  const refetchFavorites = favoriteProductsQuery.refetch;
+  const refetchPopularStores = popularStoresQuery.refetch;
+  const refetchPopularProducts = popularProductsQuery.refetch;
+
   const popularStores = useMemo(() => {
     const stores = popularStoresQuery.data || [];
     return stores.map((s: any) => {
@@ -98,23 +99,27 @@ export function useSearchScreenData(initialQuery = '') {
   const popularLoading = popularStoresQuery.isLoading || popularProductsQuery.isLoading;
 
   const refetchAll = useCallback(() => {
+    void refetchFavorites();
     if (location?.lat && location?.lng) {
-      popularStoresQuery.refetch();
-      popularProductsQuery.refetch();
+      void refetchPopularStores();
+      void refetchPopularProducts();
     }
-  }, [location?.lat, location?.lng, popularStoresQuery, popularProductsQuery]);
+  }, [location?.lat, location?.lng, refetchFavorites, refetchPopularStores, refetchPopularProducts]);
 
-  const isRefetching = popularStoresQuery.isFetching || popularProductsQuery.isFetching;
+  const isRefetching =
+    favoriteProductsQuery.isFetching ||
+    popularStoresQuery.isFetching ||
+    popularProductsQuery.isFetching;
 
   // Background auto-refresh (every 2 mins)
   useEffect(() => {
     if (!location?.lat || !location?.lng || isSearching) return;
     const interval = setInterval(() => {
-      popularStoresQuery.refetch();
-      popularProductsQuery.refetch();
+      void refetchPopularStores();
+      void refetchPopularProducts();
     }, 120000);
     return () => clearInterval(interval);
-  }, [location?.lat, location?.lng, isSearching, popularStoresQuery, popularProductsQuery]);
+  }, [location?.lat, location?.lng, isSearching, refetchPopularStores, refetchPopularProducts]);
 
   useEffect(() => {
     let mounted = true;
@@ -172,7 +177,7 @@ export function useSearchScreenData(initialQuery = '') {
     const focusUnsub = navigation.addListener('focus', syncLocation);
     const eventSub = DeviceEventEmitter.addListener('location_updated', syncLocation);
     const favFocusUnsub = navigation.addListener('focus', () => {
-      void favoriteProductsQuery.refetch();
+      void refetchFavorites();
     });
     return () => {
       unsub();
@@ -180,7 +185,7 @@ export function useSearchScreenData(initialQuery = '') {
       eventSub.remove();
       favFocusUnsub();
     };
-  }, [navigation, syncLocation, favoriteProductsQuery]);
+  }, [navigation, syncLocation, refetchFavorites]);
 
   useEffect(() => {
     const trimmed = debouncedQuery.trim();
@@ -260,10 +265,8 @@ export function useSearchScreenData(initialQuery = '') {
   const trendingCards: TrendingProductCardData[] = useMemo(() => {
     if (isSearching) {
       return displayedSearchProducts.map((p, index) => {
-        const id = p.id || p.productId || String(index);
-        return mapProductSuggestionToTrending(p, index, {
-          favorited: favoriteIdSet.has(String(id)),
-        });
+        const card = mapProductSuggestionToTrending(p, index);
+        return { ...card, favorited: favoriteIdSet.has(card.id) };
       });
     }
     return displayedPopularProducts.map((p, index) => {

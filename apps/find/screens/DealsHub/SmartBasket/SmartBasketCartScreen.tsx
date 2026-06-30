@@ -415,7 +415,7 @@ export default function SmartBasketCartScreen({
                   item={item}
                   expanded={expandedId === item.id}
                   onToggleExpand={() => toggleExpand(item.id)}
-                  onToggleFavorite={() => onHeartPress(item.id)}
+                  onToggleFavorite={() => onHeartPress(item.productId)}
                 />
               ))
             )}

@@ -737,7 +737,7 @@ export default function CustomerHomeScreen() {
                 marginBottom={24}
                 onItemPress={(deal) =>
                   openProductDetail(navigation, {
-                    productId: deal.productId || deal.id,
+                    productId: deal.productId!,
                     storeId: deal.storeId,
                     productName: deal.title,
                     category: deal.category,

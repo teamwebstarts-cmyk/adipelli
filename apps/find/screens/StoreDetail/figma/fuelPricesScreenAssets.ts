@@ -2,10 +2,12 @@ import type { FuelGradeKey } from '../storeDetailFuelHelpers';
 
 import FuelPricesIcon from '../../../assets/icons/store-details/icon-fuel-prices.svg';
 import FuelChevronIcon from '../../../assets/icons/store-details/icon-fuel-chevron.svg';
+import FuelUpdateIcon from '../../../assets/icons/store-details/icon-fuel-update.svg';
 
 export const FUEL_PRICES_ICONS = {
   fuelPrices: FuelPricesIcon,
   chevron: FuelChevronIcon,
+  update: FuelUpdateIcon,
 } as const;
 
 /** FYNGO store-detail fuel prices section + update sheet tokens. */
@@ -24,8 +26,9 @@ export const FUEL_PRICES_LAYOUT = {
   subtitleSize: 11,
   subtitleLineHeight: 14,
   updateBtnHeight: 28,
-  updateBtnRadius: 8,
+  updateBtnRadius: 14,
   updateBtnPadX: 10,
+  updateBtnIconSize: 10,
   updateBtnBg: '#fff3eb',
   updateBtnColor: '#fe5200',
   updateBtnSize: 11,

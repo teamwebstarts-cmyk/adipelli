@@ -1,27 +1,14 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { USER_LOCATION_MAP_MARKER } from './userLocationMapMarkerAssets';
 import { VIEW_ON_MAP_ICONS, VIEW_ON_MAP_LAYOUT } from './viewOnMapScreenAssets';
 
 type ScaleProps = { u: (n: number) => number };
 
 /**
- * User location center glow rendered inside a react-native-maps Marker.
- *
- * WHY EXPLICIT top/left INSTEAD OF Flexbox centering:
- * On Android, react-native-maps converts each Marker's view hierarchy into
- * a static native bitmap before rendering it on the map canvas. During that
- * snapshot pass the native layout engine processes the views once, but
- * Flexbox centering (alignItems/justifyContent) relies on a second layout
- * pass that never fires in the snapshot context. The result: every
- * absolutely-positioned child lands at (0, 0) — the top-left corner — and
- * only the quadrant that overlaps the container bounds is visible, producing
- * the characteristic "90-degree wedge / triangle" artefact.
- *
- * FIX: manually derive each ring's top/left offset as (parentSize - childSize) / 2,
- * which positions every layer at the exact centre of the container before the
- * snapshot is taken, ensuring full 360-degree circles regardless of the
- * native renderer.
+ * User location centre graphic — orange pulse rings + #FE5200 dot.
+ * Matches USER_LOCATION_MAP_MARKER.icon; explicit top/left layout for Android MapView snapshots.
  */
 export function ViewOnMapUserCenterGraphic({ size }: { size: number }) {
   const mid = size * ((32.1064 * 2) / 90);
@@ -84,8 +71,11 @@ export function ViewOnMapUserCenterGraphic({ size }: { size: number }) {
   );
 }
 
+/** Alias — import this for any react-native-maps user-location Marker child. */
+export const UserLocationPulseGraphic = ViewOnMapUserCenterGraphic;
+
 export function ViewOnMapCenterGlow({ u }: ScaleProps) {
-  const size = u(VIEW_ON_MAP_LAYOUT.centerGlowSize);
+  const size = u(USER_LOCATION_MAP_MARKER.figmaSize);
   return (
     <View
       style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}

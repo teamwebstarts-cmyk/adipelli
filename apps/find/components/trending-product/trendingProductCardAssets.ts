@@ -35,9 +35,10 @@ export const TRENDING_PRODUCT_CARD_LAYOUT = {
   titleWidth: 210,
   titleSize: 16,
   titleColor: '#070606',
-  titleLineHeight: 20,
-  /** Max lines before tail ellipsis on product name. */
-  titleMaxLines: 2,
+  // ponytail: 16px semibold needs >20px line box or descenders (g,y) clip on Android
+  titleLineHeight: 22,
+  /** Product name: single line, clip overflow (no ellipsis). */
+  titleMaxLines: 1,
   descWidth: 247.95,
   descSize: 12,
   descColor: '#070606',

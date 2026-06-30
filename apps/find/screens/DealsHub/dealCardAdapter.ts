@@ -162,6 +162,7 @@ export function dealCardToStoreDealProductCardData(
     favorited: isFavorited,
     storeName: item.storeName,
     storeId: String(item.storeId),
+    productId: item.productId != null ? String(item.productId) : undefined,
     originalPrice: item.originalPrice,
     dealPrice: item.dealPrice,
     points: formatPoints(item),
@@ -212,5 +213,6 @@ export function dealCardToShopProductCardData(
     discountLabel,
     image: resolveProductImage(item) || imageFallback,
     favorited: isFavorited,
+    productId: item.productId != null ? String(item.productId) : undefined,
   };
 }

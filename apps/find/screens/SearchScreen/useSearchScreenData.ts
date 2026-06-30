@@ -171,12 +171,16 @@ export function useSearchScreenData(initialQuery = '') {
     });
     const focusUnsub = navigation.addListener('focus', syncLocation);
     const eventSub = DeviceEventEmitter.addListener('location_updated', syncLocation);
+    const favFocusUnsub = navigation.addListener('focus', () => {
+      void favoriteProductsQuery.refetch();
+    });
     return () => {
       unsub();
       focusUnsub();
       eventSub.remove();
+      favFocusUnsub();
     };
-  }, [navigation, syncLocation]);
+  }, [navigation, syncLocation, favoriteProductsQuery]);
 
   useEffect(() => {
     const trimmed = debouncedQuery.trim();

@@ -16,6 +16,7 @@ import { Alert } from 'react-native';
 
 import { dealsHubService, favoriteService, searchService } from '../../../services';
 import { queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from '../../../hooks/query';
+import { collectFavoriteProductIds } from '../../../utils/favoriteProductId';
 import { resolveImageUrl } from '../../../services/utils';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 
@@ -170,10 +171,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
   useEffect(() => {
     if (!visible) return;
     if (favoriteProductsQuery.data !== undefined) {
-      const serverIds = ((favoriteProductsQuery.data as Array<{ productId?: string; _id?: string }>) || [])
-        .map((p) => String(p.productId ?? p._id ?? ''))
-        .filter(Boolean);
-      applyFavoriteIds(serverIds);
+      applyFavoriteIds(Array.from(collectFavoriteProductIds(favoriteProductsQuery.data)));
       return;
     }
     if (favoriteProductsQuery.isError) {

@@ -211,6 +211,7 @@ export default function FavoritesScreen() {
   const { u, sx, screenWidth } = useFigmaScale();
   const insets = useSafeAreaInsets();
   const layout = FAVOURITES_LAYOUT;
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
 
   const [activeTab, setActiveTab] = useState<FavouritesTabId>('stores');
   const [favoriteStores, setFavoriteStores] = useState<any[]>([]);
@@ -381,16 +382,15 @@ export default function FavoritesScreen() {
     }
   };
 
-  const toggleProductFavorite = async (productId: string) => {
-    // Optimistic update
-    setFavoriteProducts((prev) => prev.filter((p) => String(p.productId) !== String(productId)));
-    try {
-      await favoriteService.toggleProduct(productId);
-    } catch (error) {
-      console.error('Failed to toggle product favorite', error);
-      loadFavoriteProducts(); // Revert on error
-    }
-  };
+  const toggleProductFavorite = useCallback(
+    (productKey: string) => {
+      setFavoriteProducts((prev) =>
+        prev.filter((p) => resolveFavoriteProductId(p) !== productKey),
+      );
+      toggleFavoriteMutation.mutate(productKey);
+    },
+    [toggleFavoriteMutation],
+  );
 
   const styles = useMemo(
     () =>
@@ -552,7 +552,7 @@ export default function FavoritesScreen() {
                 u={u}
                 coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
                 {...productData}
-                onToggleFavorite={() => toggleProductFavorite(product.productId || product._id)}
+                onToggleFavorite={() => toggleProductFavorite(resolveFavoriteProductId(product))}
               />
             );
           })

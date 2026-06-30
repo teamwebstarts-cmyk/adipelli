@@ -468,7 +468,7 @@ export function SmartBasketProductCard({
                   ...androidFont,
                 }}
                 numberOfLines={L.titleMaxLines}
-                ellipsizeMode="tail"
+                ellipsizeMode="clip"
               >
                 {item.title}
               </Text>
@@ -995,7 +995,7 @@ export function SmartBasketExclusiveProductCard({
                 ...androidFont,
               }}
               numberOfLines={L.titleMaxLines}
-              ellipsizeMode="tail"
+              ellipsizeMode="clip"
             >
               {item.title}
             </Text>

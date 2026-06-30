@@ -55,15 +55,21 @@ function readStoreFavorite(storeId: string): boolean | undefined {
   return data?.isFavorite;
 }
 
+function favoriteRowMatches(
+  row: { productId?: string; _id?: string; id?: string },
+  productKey: string,
+): boolean {
+  const key = String(productKey);
+  return [row.productId, row._id, row.id].some((v) => v != null && String(v) === key);
+}
+
 function setProductFavorited(productId: string, isFavorite: boolean): void {
   // The product-favorite state lives inside the "favorites:products" list
   // cache. We rewrite the list by toggling membership for this productId.
   const list = queryClient.getData<unknown>(queryKeys.favoriteProducts());
   if (Array.isArray(list)) {
-    const rows = list as Array<{ productId?: string; id?: string }>;
-    const present = rows.some(
-      (r) => (r.productId ?? r.id) === productId,
-    );
+    const rows = list as Array<{ productId?: string; id?: string; _id?: string }>;
+    const present = rows.some((r) => favoriteRowMatches(r, productId));
     if (isFavorite && !present) {
       queryClient.setData(queryKeys.favoriteProducts(), [
         ...rows,
@@ -72,21 +78,19 @@ function setProductFavorited(productId: string, isFavorite: boolean): void {
     } else if (!isFavorite && present) {
       queryClient.setData(
         queryKeys.favoriteProducts(),
-        rows.filter((r) => (r.productId ?? r.id) !== productId),
+        rows.filter((r) => !favoriteRowMatches(r, productId)),
       );
     }
     return;
   }
   if (list && typeof list === "object") {
-    const obj = list as { products?: Array<{ productId?: string; id?: string }> };
+    const obj = list as { products?: Array<{ productId?: string; id?: string; _id?: string }> };
     if (Array.isArray(obj.products)) {
-      const present = obj.products.some(
-        (p) => (p.productId ?? p.id) === productId,
-      );
+      const present = obj.products.some((p) => favoriteRowMatches(p, productId));
       const nextProducts = isFavorite && !present
         ? [...obj.products, { productId }]
         : !isFavorite && present
-          ? obj.products.filter((p) => (p.productId ?? p.id) !== productId)
+          ? obj.products.filter((p) => !favoriteRowMatches(p, productId))
           : obj.products;
       queryClient.setData(queryKeys.favoriteProducts(), {
         ...obj,
@@ -99,14 +103,14 @@ function setProductFavorited(productId: string, isFavorite: boolean): void {
 function readProductFavorited(productId: string): boolean | undefined {
   const list = queryClient.getData<unknown>(queryKeys.favoriteProducts());
   if (Array.isArray(list)) {
-    return (list as Array<{ productId?: string; id?: string }>).some(
-      (r) => (r.productId ?? r.id) === productId,
+    return (list as Array<{ productId?: string; id?: string; _id?: string }>).some((r) =>
+      favoriteRowMatches(r, productId),
     );
   }
   if (list && typeof list === "object") {
-    const obj = list as { products?: Array<{ productId?: string; id?: string }> };
+    const obj = list as { products?: Array<{ productId?: string; id?: string; _id?: string }> };
     if (Array.isArray(obj.products)) {
-      return obj.products.some((p) => (p.productId ?? p.id) === productId);
+      return obj.products.some((p) => favoriteRowMatches(p, productId));
     }
   }
   return undefined;

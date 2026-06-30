@@ -2,8 +2,8 @@ import SearchIcon from '@/assets/icons/home scree/Vector-1.svg';
 import ScannerIcon from '@/assets/icons/common/search-scanner-icon.svg';
 
 /**
- * FYNGO search field — Figma node 555:7706.
- * Border + shadow match product cards (507:2374).
+ * FYNGO search field — Figma home search bar (385×60).
+ * Border #FFE6D5 inside 1px; fill #FEFEFE; placeholder #C7C7C7.
  */
 export const SEARCH_BAR_LAYOUT = {
   width: 385,
@@ -11,7 +11,7 @@ export const SEARCH_BAR_LAYOUT = {
   radius: 15,
   background: '#fefefe',
   borderWidth: 1,
-  borderColor: '#ffe6d5',
+  borderColor: '#FFE6D5',
   iconSize: 20,
   iconPadLeft: 21.5,
   textPadLeft: 59.7,
@@ -42,3 +42,6 @@ export const SEARCH_BAR_ICONS = {
 } as const;
 
 export const SEARCH_BAR_DEFAULT_PLACEHOLDER = 'search stores,products...';
+
+/** Shared 1px #FFE6D5 border — use on every app search field. */
+export const SEARCH_BAR_BORDER = SEARCH_BAR_LAYOUT.borderColor;

@@ -356,6 +356,15 @@ function shouldSuppressGlobalApiToast(error: AxiosError): boolean {
     }
   }
 
+  // Localized flows (auth/login, user registration, password resets) handle their own error UI
+  if (
+    path.startsWith("auth") ||
+    path.startsWith("users") ||
+    path.startsWith("password-reset")
+  ) {
+    return true;
+  }
+
   return false;
 }
 

@@ -52,8 +52,9 @@ Adipelli Team`;
   try {
     await sendEmail(normalizedEmail, subject, emailText);
   } catch (error: any) {
+    if (error instanceof Exception) throw error;
     throw new Exception(
-      `Failed to send verification email: ${error.message}`,
+      error?.message || "Unable to send verification email right now. Please try again in a few minutes.",
       Exception.Type.InternalError
     );
   }
@@ -89,8 +90,9 @@ Adipelli Team`;
   try {
     await sendEmail(normalizedEmail, subject, emailText);
   } catch (error: any) {
+    if (error instanceof Exception) throw error;
     throw new Exception(
-      `Failed to send verification email: ${error.message}`,
+      error?.message || "Unable to send verification email right now. Please try again in a few minutes.",
       Exception.Type.InternalError
     );
   }

@@ -1,6 +1,101 @@
 import nodemailer from "nodemailer";
+import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import logger from "../../../utils/src/logger";
 import { Exception } from "../../../utils/src/exception";
+
+const USER_FACING_EMAIL_ERROR =
+  "Unable to send email right now. Please try again in a few minutes.";
+
+function buildTransporterConfig(
+  smtpHost: string,
+  smtpPort: number,
+  smtpUser: string,
+  smtpPass: string
+): SMTPTransport.Options {
+  const isGmail = smtpHost.includes("gmail.com");
+  const isElasticEmail = smtpHost.includes("elasticemail.com");
+  const isZoho = smtpHost.includes("zoho.com");
+
+  const config: SMTPTransport.Options = {
+    host: smtpHost,
+    port: smtpPort,
+    auth: { user: smtpUser, pass: smtpPass },
+    connectionTimeout: 15000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
+  };
+
+  if (isGmail) {
+    if (smtpPort === 465) {
+      config.secure = true;
+      config.requireTLS = false;
+    } else if (smtpPort === 587) {
+      config.secure = false;
+      config.requireTLS = true;
+      config.tls = { rejectUnauthorized: false };
+    }
+  } else if (isZoho) {
+    if (smtpPort === 465) {
+      config.secure = true;
+      config.requireTLS = false;
+    } else if (smtpPort === 587) {
+      config.secure = false;
+      config.requireTLS = true;
+    }
+  } else if (isElasticEmail && smtpPort === 2525) {
+    config.secure = false;
+    config.requireTLS = false;
+  } else {
+    config.secure = smtpPort === 465;
+    config.requireTLS = smtpPort === 587;
+  }
+
+  return config;
+}
+
+function portsToTry(configuredPort: number): number[] {
+  // ponytail: Hostinger often blocks 465 locally; auto-fallback to 587 before giving up
+  if (configuredPort === 465) return [465, 587];
+  return [configuredPort];
+}
+
+function isRetryableSmtpError(error: { code?: string; message?: string }): boolean {
+  const code = String(error.code || "").toUpperCase();
+  const message = String(error.message || "").toLowerCase();
+  return (
+    code === "ETIMEDOUT" ||
+    code === "ECONNREFUSED" ||
+    code === "ESOCKET" ||
+    message.includes("timeout") ||
+    message.includes("connect")
+  );
+}
+
+async function deliverViaSmtp(
+  smtpHost: string,
+  port: number,
+  smtpUser: string,
+  smtpPass: string,
+  emailFrom: string,
+  to: string,
+  subject: string,
+  text: string
+): Promise<void> {
+  const transporter = nodemailer.createTransport(
+    buildTransporterConfig(smtpHost, port, smtpUser, smtpPass)
+  );
+
+  logger.info(`Attempting to send email to ${to} via ${smtpHost}:${port}`);
+
+  const info = await transporter.sendMail({
+    from: emailFrom,
+    to,
+    subject,
+    text,
+  });
+
+  logger.info(`Email sent successfully to ${to}`, { messageId: info.messageId, port });
+}
 
 export async function sendEmail(
   to: string,
@@ -8,10 +103,16 @@ export async function sendEmail(
   text: string
 ): Promise<void> {
   const smtpHost = process.env.SMTP_HOST;
-  const smtpPort = parseInt(process.env.SMTP_PORT || "587");
+  const smtpPort = parseInt(process.env.SMTP_PORT || "587", 10);
   const smtpUser = process.env.SMTP_USER;
   const smtpPass = process.env.SMTP_PASS;
   const emailFrom = process.env.EMAIL_FROM || process.env.TO_EMAIL || smtpUser;
+
+  if (process.env.SMTP_DEV_LOG_ONLY === "1") {
+    // ponytail: explicit dev bypass — OTP lands in server logs; never set in production
+    logger.warn("[SMTP_DEV_LOG_ONLY] Skipping send", { to, subject, text });
+    return;
+  }
 
   if (!smtpHost || !smtpUser || !smtpPass) {
     logger.error("SMTP configuration is missing", {
@@ -22,89 +123,43 @@ export async function sendEmail(
     throw new Exception("SMTP configuration is incomplete", Exception.Type.InternalError);
   }
 
-  // Create a transporter object using environment variables
-  // Auto-detect settings based on host and port
-  const isGmail = smtpHost?.includes('gmail.com');
-  const isElasticEmail = smtpHost?.includes('elasticemail.com');
-  const isZoho = smtpHost?.includes('zoho.com');
-  
-  // Configure transporter based on email service
-  const transporterConfig: any = {
-    host: smtpHost,
-    port: smtpPort,
-    auth: {
-      user: smtpUser,
-      pass: smtpPass,
-    },
-    connectionTimeout: 15000, // 15 seconds connection timeout
-    greetingTimeout: 10000, // 10 seconds greeting timeout
-    socketTimeout: 15000, // 15 seconds socket timeout
-  };
+  let lastError: { code?: string; message?: string } | null = null;
 
-  // Gmail SMTP settings
-  if (isGmail) {
-    if (smtpPort === 465) {
-      // Port 465 uses SSL
-      transporterConfig.secure = true;
-      transporterConfig.requireTLS = false;
-    } else if (smtpPort === 587) {
-      // Port 587 uses TLS
-      transporterConfig.secure = false;
-      transporterConfig.requireTLS = true;
-      transporterConfig.tls = {
-        rejectUnauthorized: false, // Allow self-signed certificates if needed
-      };
+  for (const port of portsToTry(smtpPort)) {
+    try {
+      await deliverViaSmtp(
+        smtpHost,
+        port,
+        smtpUser,
+        smtpPass,
+        emailFrom!,
+        to,
+        subject,
+        text
+      );
+      return;
+    } catch (error: any) {
+      lastError = error;
+      logger.error(`Failed to send email to ${to} on port ${port}`, {
+        error: error.message,
+        code: error.code,
+        host: smtpHost,
+        port,
+      });
+      if (!isRetryableSmtpError(error)) break;
     }
   }
-  // Zoho SMTP settings
-  else if (isZoho) {
-    if (smtpPort === 465) {
-      // Port 465 uses SSL
-      transporterConfig.secure = true;
-      transporterConfig.requireTLS = false;
-    } else if (smtpPort === 587) {
-      // Port 587 uses TLS
-      transporterConfig.secure = false;
-      transporterConfig.requireTLS = true;
-    }
-  }
-  // ElasticEmail settings (for port 2525)
-  else if (isElasticEmail && smtpPort === 2525) {
-    transporterConfig.secure = false;
-    transporterConfig.requireTLS = false;
-  }
-  // Standard SMTP settings
-  else {
-    transporterConfig.secure = smtpPort === 465; // SSL for port 465
-    transporterConfig.requireTLS = smtpPort === 587; // TLS for port 587
-  }
 
-  const transporter = nodemailer.createTransport(transporterConfig);
-
-  try {
-    logger.info(`Attempting to send email to ${to} via ${smtpHost}:${smtpPort}`);
-    
-    // Send the email with timeout
-    const mailOptions = {
-      from: emailFrom,
-      to: to,
-      subject: subject,
-      text: text,
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    
-    logger.info(`Email sent successfully to ${to}`, { messageId: info.messageId });
-  } catch (error: any) {
-    logger.error(`Failed to send email to ${to}`, {
-      error: error.message,
-      code: error.code,
-      host: smtpHost,
-      port: smtpPort,
+  const isNonProd = process.env.NODE_ENV !== "production";
+  if (isNonProd && lastError && isRetryableSmtpError(lastError)) {
+    // ponytail: dev-only fallback when SMTP is unreachable; upgrade path = fix SMTP_* env
+    logger.warn("[dev] SMTP unreachable — logging email body to console instead of sending", {
+      to,
+      subject,
+      text,
     });
-    throw new Exception(
-      `Failed to send email to ${to}: ${error.message || "Unknown error"}`,
-      Exception.Type.InternalError
-    );
+    return;
   }
+
+  throw new Exception(USER_FACING_EMAIL_ERROR, Exception.Type.InternalError);
 }

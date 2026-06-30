@@ -6,7 +6,7 @@
  *  - Hydrates from session cache → AsyncStorage → saved basket → default load.
  *  - Persists `selectedComparisonKeys` to the saved basket on every toggle.
  *  - Exposes the typeahead / compare-search flow exactly as before.
- *  - Heart icon: optimistic flip on tap; debounced sync (check + at most one toggle).
+ *  - Heart icon: same favorites cache as Favorites screen (`useToggleFavoriteProduct`).
  *  - Tracks which comparison lines the user has added to cart via `cartService`.
  *  - `refresh()` re-pulls defaults from the backend ignoring any local cache.
  */
@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { dealsHubService, favoriteService, searchService } from '../../../services';
+import { queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from '../../../hooks/query';
 import { resolveImageUrl } from '../../../services/utils';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 
@@ -24,8 +25,6 @@ const SMART_BASKET_LOCAL_KEY = '@find/smart-basket-v2';
 const SMART_BASKET_CART_LINES_KEY = '@find/smart-basket-cart-lines';
 const SMART_BASKET_FAVORITES_KEY = '@find/smart-basket-favorites';
 const DEFAULT_CACHE_TTL_MS = 60 * 60 * 1000;
-/** Wait for rapid heart taps to settle before syncing server (optimistic UI). */
-const FAVORITE_SYNC_DEBOUNCE_MS = 400;
 
 type Suggestion = {
   comparisonKey: string;
@@ -82,7 +81,7 @@ export type UseSmartBasketResult = {
 
   /** Comparison keys for products the user added to cart. */
   cartLineKeys: string[];
-  /** Product ids favorited on this screen (local cache + POST toggle on heart tap). */
+  /** Product ids favorited (shared favorites cache + local fallback when logged out). */
   favoritedProductIds: string[];
 
   searchQuery: string;
@@ -97,7 +96,7 @@ export type UseSmartBasketResult = {
   compareOutcome: CompareOutcome | null;
 
   toggleSaved: (key: string) => void;
-  /** Toggle favorite — optimistic UI; server sync is debounced per product. */
+  /** Toggle favorite — optimistic UI; syncs via shared favorites mutation. */
   toggleFavorite: (productId: string) => void;
   /** Add/remove a comparison line from the local cart. */
   toggleCartLine: (key: string) => Promise<void>;
@@ -107,6 +106,13 @@ export type UseSmartBasketResult = {
 };
 
 export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasketArgs): UseSmartBasketResult {
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const favoriteProductsQuery = useQuery({
+    queryKey: queryKeys.favoriteProducts(),
+    queryFn: () => favoriteService.listProducts(),
+    staleTime: queryTTL.medium,
+    enabled: visible,
+  });
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [comparisonItems, setComparisonItems] = useState<ComparisonItem[]>([]);
@@ -129,12 +135,16 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
   const searchDebounce = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const favoritedIdsRef = useRef<string[]>([]);
-  const favoriteDebounceRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  const favoriteSyncingRef = useRef<Set<string>>(new Set());
   const addedItemsKey = useMemo(
     () => addedItems.map((item) => String(item.productId)).join(','),
     [addedItems],
   );
+
+  const applyFavoriteIds = useCallback((ids: string[]) => {
+    favoritedIdsRef.current = ids;
+    setFavoritedProductIds(ids);
+    void AsyncStorage.setItem(SMART_BASKET_FAVORITES_KEY, JSON.stringify(ids));
+  }, []);
 
   /* ---------- Local persistence: cart lines + favorites ---------- */
   useEffect(() => {
@@ -142,21 +152,14 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
     let cancelled = false;
     (async () => {
       try {
-        const [cartRaw, favRaw] = await Promise.all([
-          AsyncStorage.getItem(SMART_BASKET_CART_LINES_KEY),
-          AsyncStorage.getItem(SMART_BASKET_FAVORITES_KEY),
-        ]);
+        const cartRaw = await AsyncStorage.getItem(SMART_BASKET_CART_LINES_KEY);
         if (cancelled) return;
         if (cartRaw) {
           const parsed = JSON.parse(cartRaw);
           if (Array.isArray(parsed)) setCartLineKeys(parsed.filter((k) => typeof k === 'string'));
         }
-        if (favRaw) {
-          const parsed = JSON.parse(favRaw);
-          if (Array.isArray(parsed)) setFavoritedProductIds(parsed.filter((k) => typeof k === 'string'));
-        }
       } catch (err) {
-        console.warn('[useSmartBasket] hydrate local storage failed', err);
+        console.warn('[useSmartBasket] hydrate cart lines failed', err);
       }
     })();
     return () => {
@@ -165,93 +168,30 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
   }, [visible]);
 
   useEffect(() => {
-    favoritedIdsRef.current = favoritedProductIds;
-  }, [favoritedProductIds]);
+    if (!visible) return;
+    if (favoriteProductsQuery.data !== undefined) {
+      const serverIds = ((favoriteProductsQuery.data as Array<{ productId?: string; _id?: string }>) || [])
+        .map((p) => String(p.productId ?? p._id ?? ''))
+        .filter(Boolean);
+      applyFavoriteIds(serverIds);
+      return;
+    }
+    if (favoriteProductsQuery.isError) {
+      void AsyncStorage.getItem(SMART_BASKET_FAVORITES_KEY).then((favRaw) => {
+        if (!favRaw) return;
+        try {
+          const parsed = JSON.parse(favRaw);
+          if (Array.isArray(parsed)) applyFavoriteIds(parsed.filter((k) => typeof k === 'string'));
+        } catch {
+          /* noop */
+        }
+      });
+    }
+  }, [visible, favoriteProductsQuery.data, favoriteProductsQuery.isError, applyFavoriteIds]);
 
   useEffect(() => {
-    if (visible) return;
-    favoriteDebounceRef.current.forEach((timer) => clearTimeout(timer));
-    favoriteDebounceRef.current.clear();
-  }, [visible]);
-
-  const applyFavoriteIds = useCallback((ids: string[]) => {
-    favoritedIdsRef.current = ids;
-    setFavoritedProductIds(ids);
-    void AsyncStorage.setItem(SMART_BASKET_FAVORITES_KEY, JSON.stringify(ids));
-  }, []);
-
-  const setProductFavorited = useCallback(
-    (productId: string, favorited: boolean) => {
-      const prev = favoritedIdsRef.current;
-      const has = prev.includes(productId);
-      if (favorited === has) return;
-      const next = favorited ? [...prev, productId] : prev.filter((id) => id !== productId);
-      applyFavoriteIds(next);
-    },
-    [applyFavoriteIds],
-  );
-
-  const syncFavoriteToServer = useCallback(
-    async (productId: string) => {
-      if (favoriteSyncingRef.current.has(productId)) return;
-      favoriteSyncingRef.current.add(productId);
-      try {
-        const want = favoritedIdsRef.current.includes(productId);
-        let { isFavorite } = await favoriteService.checkProduct(productId);
-        if (isFavorite === want) return;
-
-        const first = await favoriteService.toggleProduct(productId);
-        isFavorite = first.status === 'added';
-        if (isFavorite !== want) {
-          const second = await favoriteService.toggleProduct(productId);
-          isFavorite = second.status === 'added';
-        }
-        if (isFavorite !== want) {
-          const checked = await favoriteService.checkProduct(productId);
-          setProductFavorited(productId, checked.isFavorite);
-        }
-      } catch (err: any) {
-        const status = err?.response?.status;
-        if (status === 401) {
-          console.warn('[useSmartBasket] favorite sync kept local (401 — sign in to sync)');
-          return;
-        }
-        if (status === 409) {
-          // ponytail: concurrent toggle race — reconcile once, no rollback toast
-          try {
-            const { isFavorite } = await favoriteService.checkProduct(productId);
-            setProductFavorited(productId, isFavorite);
-          } catch {
-            /* keep optimistic */
-          }
-          return;
-        }
-        console.warn('[useSmartBasket] favorite sync failed', err);
-        try {
-          const { isFavorite } = await favoriteService.checkProduct(productId);
-          setProductFavorited(productId, isFavorite);
-        } catch {
-          /* keep optimistic */
-        }
-      } finally {
-        favoriteSyncingRef.current.delete(productId);
-      }
-    },
-    [setProductFavorited],
-  );
-
-  const scheduleFavoriteSync = useCallback(
-    (productId: string) => {
-      const pending = favoriteDebounceRef.current.get(productId);
-      if (pending) clearTimeout(pending);
-      const timer = setTimeout(() => {
-        favoriteDebounceRef.current.delete(productId);
-        void syncFavoriteToServer(productId);
-      }, FAVORITE_SYNC_DEBOUNCE_MS);
-      favoriteDebounceRef.current.set(productId, timer);
-    },
-    [syncFavoriteToServer],
-  );
+    favoritedIdsRef.current = favoritedProductIds;
+  }, [favoritedProductIds]);
 
   const applyState = useCallback((payload: SmartBasketState) => {
     setComparisonItems(payload.comparisonItems);
@@ -623,7 +563,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
     [comparisonItems, saveSelection, selectedKeys],
   );
 
-  /* ---------- Favorite (heart) toggle — optimistic + debounced server sync ---------- */
+  /* ---------- Favorite (heart) toggle — optimistic + shared favorites mutation ---------- */
   const toggleFavorite = useCallback(
     (productId: string) => {
       const trimmed = String(productId);
@@ -633,9 +573,9 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         ? favoritedIdsRef.current.filter((id) => id !== trimmed)
         : [...favoritedIdsRef.current, trimmed];
       applyFavoriteIds(next);
-      scheduleFavoriteSync(trimmed);
+      toggleFavoriteMutation.mutate(trimmed);
     },
-    [applyFavoriteIds, scheduleFavoriteSync],
+    [applyFavoriteIds, toggleFavoriteMutation],
   );
 
   /* ---------- Cart line toggle (local Smart Basket list only) ---------- */

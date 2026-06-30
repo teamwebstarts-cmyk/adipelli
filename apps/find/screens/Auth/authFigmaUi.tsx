@@ -452,7 +452,16 @@ export function OtpInputRow({
 
   const updateDigit = useCallback(
     (index: number, text: string) => {
-      const digit = text.replace(/\D/g, '').slice(-1);
+      const cleanText = text.replace(/\D/g, '');
+      if (cleanText.length > 1) {
+        const pastedOtp = cleanText.slice(0, length);
+        onChange(pastedOtp);
+        const nextFocusIndex = Math.min(pastedOtp.length, length - 1);
+        focusIndex(nextFocusIndex);
+        return;
+      }
+
+      const digit = cleanText.slice(-1);
       const nextDigits = value.split('');
       while (nextDigits.length < length) {
         nextDigits.push('');
@@ -526,14 +535,13 @@ export function OtpInputRow({
             onKeyPress={(event) => handleKeyPress(index, event)}
             onFocus={() => setFocusedIndex(index)}
             keyboardType="number-pad"
-            maxLength={1}
+            maxLength={length}
             // Disable `selectTextOnFocus` — combined with Android's
             // long-press cut/copy toolbar, it takes 3 taps to clear a
             // digit. With it off, one Backspace press clears the current
             // digit; a second Backspace on an empty box moves back and
             // clears the previous digit (see `handleKeyPress`).
             selectTextOnFocus={false}
-            contextMenuHidden
             accessibilityLabel={`OTP digit ${index + 1}`}
             style={[
               authStyles.otpDigit,

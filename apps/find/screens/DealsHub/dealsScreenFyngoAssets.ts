@@ -8,6 +8,7 @@
 import BasketIcon from '../../assets/icons/deals/basket-icon.svg';
 import ForYouTabIcon from '../../assets/icons/deals/for-you-icon.svg';
 import StoredDealsTabIcon from '../../assets/icons/deals/stored-deals-icon.svg';
+import { SEARCH_BAR_BORDER } from '../../components/search/searchBarAssets';
 
 export const DEALS_LAYOUT = {
   frameWidth: 428,
@@ -26,7 +27,7 @@ export const DEALS_LAYOUT = {
   tabActiveBg: '#fe5200',
   searchHeight: 60,
   searchRadius: 15,
-  searchBorder: '#ffe6d5',
+  searchBorder: SEARCH_BAR_BORDER,
   bannerHeight: 160,
   bannerWidth: 315,
   bannerRadius: 18,

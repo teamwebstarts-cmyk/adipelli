@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 
 import AgeConfirmCheckIcon from '@/assets/icons/onboarding/icon-age-confirm-check.svg';
-import { FIGMA_COLORS, FIGMA_SHADOWS } from '@/theme/figmaTheme';
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {
@@ -22,6 +22,7 @@ type ScaleProps = { u: (n: number) => number };
 type AgeConfirmationModalProps = ScaleProps & {
   visible: boolean;
   loading?: boolean;
+  bottomInset?: number;
   onConfirm: () => void;
   onGoBack: () => void;
 };
@@ -30,6 +31,7 @@ export function AgeConfirmationModal({
   u,
   visible,
   loading = false,
+  bottomInset = 0,
   onConfirm,
   onGoBack,
 }: AgeConfirmationModalProps) {
@@ -37,7 +39,7 @@ export function AgeConfirmationModal({
   const copy = AGE_CONFIRMATION_COPY;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onGoBack}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onGoBack}>
       <View style={styles.backdrop}>
         <Pressable
           style={StyleSheet.absoluteFillObject}
@@ -47,12 +49,12 @@ export function AgeConfirmationModal({
         <View
           onStartShouldSetResponder={() => true}
           style={[
-            styles.card,
+            styles.sheet,
             {
-              width: u(L.modalCardWidth),
-              borderRadius: u(L.modalCardRadius),
+              borderTopLeftRadius: u(L.modalCardRadius),
+              borderTopRightRadius: u(L.modalCardRadius),
               paddingHorizontal: u(L.modalPadX),
-              paddingBottom: u(28),
+              paddingBottom: bottomInset + u(24),
             },
           ]}
         >
@@ -80,7 +82,7 @@ export function AgeConfirmationModal({
               lineHeight: u(L.modalTitleLineHeight),
               color: '#101010',
               textAlign: 'center',
-              marginBottom: u(12),
+              marginBottom: u(10),
             }}
           >
             {copy.title}
@@ -93,7 +95,7 @@ export function AgeConfirmationModal({
               lineHeight: u(L.modalBodyLineHeight),
               color: 'rgba(2, 2, 2, 0.7)',
               textAlign: 'center',
-              marginBottom: u(24),
+              marginBottom: u(20),
             }}
           >
             {copy.body}
@@ -127,7 +129,7 @@ export function AgeConfirmationModal({
             accessibilityLabel={copy.back}
             style={({ pressed }) => [
               styles.backButton,
-              { marginTop: u(16), opacity: pressed ? 0.7 : 1 },
+              { marginTop: u(14), opacity: pressed ? 0.7 : 1 },
             ]}
           >
             <Text style={styles.backLabel}>{copy.back}</Text>
@@ -142,14 +144,12 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 24,
+    justifyContent: 'flex-end',
   },
-  card: {
+  sheet: {
+    width: '100%',
     backgroundColor: '#ffffff',
     alignItems: 'stretch',
-    ...FIGMA_SHADOWS.primaryButtonGlow,
   },
   handleWrap: {
     alignItems: 'center',

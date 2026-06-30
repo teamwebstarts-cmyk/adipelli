@@ -6,7 +6,7 @@ import { RootStackParamList } from '@adipeli/shared-types/src/navigation';
 
 import Toast, { ToastType } from '../../../components/Toast';
 import { useFigmaScale } from '../../../hooks/useFigmaScale';
-import { FIGMA_LAYOUT } from '../../../theme/figmaTheme';
+import { FIGMA_LAYOUT, FIGMA_COLORS } from '../../../theme/figmaTheme';
 import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
 import { passwordResetService } from '../../../services';
 
@@ -18,6 +18,7 @@ import {
   PrimaryCta,
 } from '../authFigmaUi';
 import { SIGN_UP_ASSETS, SIGN_UP_LAYOUT } from '../signUpAssets';
+import { getAuthErrorMessage } from '../authErrors';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'create-new-password'>;
 type CreateNewPasswordRouteProp = RouteProp<RootStackParamList, 'create-new-password'>;
@@ -60,6 +61,10 @@ export default function CreateNewPassword() {
       showFeedback('error', 'Password must be at least 6 characters long');
       return;
     }
+    if (!/[A-Z]/.test(password)) {
+      showFeedback('error', 'Password must contain at least one uppercase letter');
+      return;
+    }
     if (password !== confirmPassword) {
       showFeedback('error', 'Passwords do not match');
       return;
@@ -79,7 +84,7 @@ export default function CreateNewPassword() {
       });
       navigation.navigate('password-changed-success');
     } catch (err: any) {
-      showFeedback('error', err?.response?.data?.message || err?.message || 'Failed to reset password');
+      showFeedback('error', getAuthErrorMessage(err));
     } finally {
       setIsLoading(false);
     }
@@ -157,6 +162,20 @@ export default function CreateNewPassword() {
             {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
           />
         </AuthFieldRow>
+        {password.length > 0 && (
+          <View style={{ marginTop: u(4), paddingHorizontal: u(4), gap: u(2) }}>
+            {password.length < 6 && (
+              <Text style={{ fontSize: u(12), color: FIGMA_COLORS.primary }}>
+                • Min 6 characters
+              </Text>
+            )}
+            {!/[A-Z]/.test(password) && (
+              <Text style={{ fontSize: u(12), color: FIGMA_COLORS.primary }}>
+                • At least 1 uppercase letter
+              </Text>
+            )}
+          </View>
+        )}
 
         <Text
           style={[

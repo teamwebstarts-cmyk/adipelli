@@ -70,6 +70,7 @@ import { formatDuration } from "../../utils/formatters";
 import { resolveImageUrl, calculateStockStatus } from "../../services/utils";
 import { filterProductsForUser } from "../../services/ageRestriction";
 import { StationProfileScreenSkeleton } from "../../components/skeleton/FyngoScreenSkeletons";
+import { SEARCH_BAR_LAYOUT } from "@/components/search/searchBarAssets";
 import { getStorePlaceholder, getProductPlaceholder } from "../../utils/fallbackImages";
 
 
@@ -1675,7 +1676,7 @@ const StationProfile: React.FC = () => {
             <TextInput
               style={styles.searchInput}
               placeholder="Search products..."
-              placeholderTextColor="#94A3B8"
+              placeholderTextColor={SEARCH_BAR_LAYOUT.placeholderColor}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />

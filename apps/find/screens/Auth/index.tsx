@@ -273,6 +273,7 @@ const AuthScreens = () => {
 
     } catch (e: any) {
       console.error(e);
+      setOtp(["", "", "", ""]);
       const errorMsg = e?.response?.data?.message || e?.message || "Registration failed";
       showToast(errorMsg, 'error');
     } finally {

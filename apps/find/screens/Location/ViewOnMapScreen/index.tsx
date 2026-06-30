@@ -25,6 +25,7 @@ import MapView, {
     type Region,
 } from 'react-native-maps';
 import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import { SEARCH_BAR_BORDER } from '@/components/search/searchBarAssets';
 
 import {
     VIEW_ON_MAP_COPY,
@@ -720,7 +721,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: '#ffe6d5',
+        borderColor: SEARCH_BAR_BORDER,
         ...Platform.select({
             android: { elevation: 3 },
             ios: {
@@ -734,7 +735,7 @@ const styles = StyleSheet.create({
     searchCard: {
         backgroundColor: '#ffffff',
         borderWidth: 1,
-        borderColor: '#ffe6d5',
+        borderColor: SEARCH_BAR_BORDER,
         overflow: 'hidden',
         ...Platform.select({
             android: { elevation: 3 },

@@ -30,6 +30,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useEditableSearchFocus } from '@/components/search/useEditableSearchFocus';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
+import ScannerIcon from '@/assets/icons/common/search-scanner-icon.svg';
 import { FIGMA_FONT } from '../../../theme/fonts';
 import { PRODUCT_CARD_SHADOW } from '../../../components/product/productCardAssets';
 
@@ -41,7 +42,6 @@ import {
   SMART_BASKET_LAYOUT,
   getBestPriceCardTextWidth,
   getExclusiveCardTextWidth,
-  trimSmartBasketCardTitle,
   type SmartBasketCategory,
   type SmartBasketStorePrice,
   type SmartBasketSubCategory,
@@ -438,7 +438,7 @@ export function SmartBasketProductCard({
               style={{
                 width: u(textWidth),
                 marginLeft: u(L.exclusiveContentGap),
-                overflow: 'hidden',
+                gap: u(L.exclusiveTextGap),
               }}
             >
               <Text
@@ -446,13 +446,13 @@ export function SmartBasketProductCard({
                   width: u(textWidth),
                   fontFamily: FIGMA_FONT.medium,
                   fontSize: u(L.storeNameSize),
-                  lineHeight: u(16),
+                  lineHeight: u(L.storeNameLineHeight),
                   color: L.storeNameColor,
                   textTransform: 'capitalize',
                   ...androidFont,
                 }}
                 numberOfLines={1}
-                ellipsizeMode="clip"
+                ellipsizeMode="tail"
               >
                 {item.storeName}
               </Text>
@@ -460,16 +460,15 @@ export function SmartBasketProductCard({
               <Text
                 style={{
                   width: u(textWidth),
-                  marginTop: u(8),
                   fontFamily: FIGMA_FONT.semibold,
                   fontSize: u(L.titleTextSize),
-                  lineHeight: u(16),
+                  lineHeight: u(L.titleTextLineHeight),
                   color: L.titleTextColor,
                   textTransform: 'capitalize',
                   ...androidFont,
                 }}
-                numberOfLines={1}
-                ellipsizeMode="clip"
+                numberOfLines={L.titleMaxLines}
+                ellipsizeMode="tail"
               >
                 {item.title}
               </Text>
@@ -477,7 +476,6 @@ export function SmartBasketProductCard({
               <Text
                 style={{
                   width: u(textWidth),
-                  marginTop: u(L.exclusiveTextGap),
                   fontFamily: FIGMA_FONT.regular,
                   fontSize: u(L.descTextSize),
                   lineHeight: u(L.descDisplayLineHeight),
@@ -485,7 +483,7 @@ export function SmartBasketProductCard({
                   ...androidFont,
                 }}
                 numberOfLines={1}
-                ellipsizeMode="clip"
+                ellipsizeMode="tail"
               >
                 {item.description}
               </Text>
@@ -980,8 +978,10 @@ export function SmartBasketExclusiveProductCard({
 
           <View
             style={{
+              flex: 1,
               width: u(textWidth),
               marginLeft: u(L.exclusiveContentGap),
+              gap: u(L.exclusiveTextGap),
             }}
           >
             <Text
@@ -989,22 +989,21 @@ export function SmartBasketExclusiveProductCard({
                 width: u(textWidth),
                 fontFamily: FIGMA_FONT.semibold,
                 fontSize: u(L.titleTextSize),
-                lineHeight: u(16),
+                lineHeight: u(L.titleTextLineHeight),
                 color: L.titleTextColor,
                 textTransform: 'capitalize',
                 ...androidFont,
               }}
-              numberOfLines={1}
-              ellipsizeMode="clip"
+              numberOfLines={L.titleMaxLines}
+              ellipsizeMode="tail"
             >
-              {trimSmartBasketCardTitle(item.title)}
+              {item.title}
             </Text>
 
             {item.category && item.category !== 'All' ? (
               <Text
                 style={{
                   width: u(textWidth),
-                  marginTop: u(L.exclusiveTextGap),
                   fontFamily: FIGMA_FONT.regular,
                   fontSize: u(L.descTextSize),
                   lineHeight: u(L.descDisplayLineHeight),
@@ -1012,7 +1011,7 @@ export function SmartBasketExclusiveProductCard({
                   ...androidFont,
                 }}
                 numberOfLines={1}
-                ellipsizeMode="clip"
+                ellipsizeMode="tail"
               >
                 {item.category}
               </Text>
@@ -1023,7 +1022,6 @@ export function SmartBasketExclusiveProductCard({
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: u(8),
-                marginTop: u(12),
               }}
             >
               <Text

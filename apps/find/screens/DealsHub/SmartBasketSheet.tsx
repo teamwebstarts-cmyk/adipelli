@@ -22,6 +22,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScanSearch, Heart, ChevronDown, ChevronUp, Search, Sparkles, Store, X, Tag, MapPin, Fuel, Clock, Star, Info, Navigation, Package } from "lucide-react-native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
+import { SEARCH_BAR_LAYOUT } from "@/components/search/searchBarAssets";
 import { dealsHubService, searchService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
 import { getProductPlaceholder } from "../../utils/fallbackImages";
@@ -1168,9 +1169,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 46,
     borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#FFFFFF",
+    borderWidth: SEARCH_BAR_LAYOUT.borderWidth,
+    borderColor: SEARCH_BAR_LAYOUT.borderColor,
+    backgroundColor: SEARCH_BAR_LAYOUT.background,
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 12,
@@ -1178,7 +1179,7 @@ const styles = StyleSheet.create({
   },
   searchInputWrapFocused: {
     borderColor: "#fe5200",
-    borderWidth: 1.5,
+    borderWidth: SEARCH_BAR_LAYOUT.borderWidth,
   },
   searchInput: {
     flex: 1,

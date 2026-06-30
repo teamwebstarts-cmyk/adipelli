@@ -1,16 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  Animated,
   BackHandler,
-  FlatList,
-  Platform,
   Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
-  Vibration,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -31,32 +30,79 @@ import { AGE_VERIFICATION_LAYOUT } from './ageVerificationScreenAssets';
 const L = AGE_VERIFICATION_LAYOUT;
 const ITEM_HEIGHT = L.pickerItemHeight;
 const CONTAINER_HEIGHT = L.pickerHeight;
+const AGES = Array.from({ length: 100 }, (_, i) => i + 1);
+const INITIAL_INDEX = 18;
+
+type AgePickerRowProps = {
+  age: number;
+  itemHeight: number;
+  pickerWidth: number;
+  fontSize: number;
+  showDivider: boolean;
+};
+
+/** Static rows — no scroll-driven animation (keeps fast flick at 60fps). */
+const AgePickerRow = React.memo(function AgePickerRow({
+  age,
+  itemHeight,
+  pickerWidth,
+  fontSize,
+  showDivider,
+}: AgePickerRowProps) {
+  return (
+    <View
+      style={{
+        height: itemHeight,
+        width: pickerWidth,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderBottomWidth: showDivider ? StyleSheet.hairlineWidth : 0,
+        borderBottomColor: L.pickerDividerColor,
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: FIGMA_FONT.regular,
+          fontSize,
+          color: L.pickerNearColor,
+          textAlign: 'center',
+          includeFontPadding: false,
+        }}
+      >
+        {age}
+      </Text>
+    </View>
+  );
+});
+
+function indexFromOffset(offsetY: number, itemHeight: number, maxIndex: number): number {
+  return Math.max(0, Math.min(maxIndex, Math.round(offsetY / itemHeight)));
+}
 
 export default function AgeVerificationScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { u, screenWidth, sx } = useFigmaScale(L.frameWidth);
-  const [selectedAge, setSelectedAge] = useState(19);
+  const [selectedAge, setSelectedAge] = useState(AGES[INITIAL_INDEX]);
+  const [displayAge, setDisplayAge] = useState(AGES[INITIAL_INDEX]);
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const flatListRef = useRef<FlatList>(null);
-  const ages = useMemo(() => Array.from({ length: 100 }, (_, i) => i + 1), []);
-  const initialIndex = 18;
+  const scrollRef = useRef<ScrollView>(null);
+  const isSnapping = useRef(false);
+  const displayAgeRef = useRef(AGES[INITIAL_INDEX]);
 
   const itemHeight = Math.round(u(ITEM_HEIGHT));
   const pickerHeight = Math.round(u(CONTAINER_HEIGHT));
   const pickerWidth = Math.round(u(L.pickerWidth));
-  const digitSlotWidth = Math.round(u(L.pickerDigitMinWidth));
+  const pickerPadY = (pickerHeight - itemHeight) / 2;
 
   useEffect(() => {
-    const offset = initialIndex * itemHeight;
-    scrollY.setValue(offset);
+    const offset = INITIAL_INDEX * itemHeight;
     requestAnimationFrame(() => {
-      flatListRef.current?.scrollToOffset({ offset, animated: false });
+      scrollRef.current?.scrollTo({ y: offset, animated: false });
     });
-  }, [itemHeight, scrollY]);
+  }, [itemHeight]);
 
   useFocusEffect(
     useCallback(() => {
@@ -76,32 +122,51 @@ export default function AgeVerificationScreen() {
     }, [confirmVisible, navigation]),
   );
 
-  const handleScroll = Animated.event(
-    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-    {
-      useNativeDriver: false,
-      listener: (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-        const offsetY = event.nativeEvent.contentOffset.y;
-        const index = Math.round(offsetY / itemHeight);
-        if (index >= 0 && index < ages.length) {
-          const newAge = ages[index];
-          if (newAge !== selectedAge) {
-            setSelectedAge(newAge);
-            if (Platform.OS === 'ios') {
-              Vibration.vibrate([0, 1]);
-            }
-          }
-        }
-      },
+  const syncDisplayAge = useCallback(
+    (offsetY: number) => {
+      const age = AGES[indexFromOffset(offsetY, itemHeight, AGES.length - 1)];
+      if (age === displayAgeRef.current) return;
+      displayAgeRef.current = age;
+      setDisplayAge(age);
     },
+    [itemHeight],
   );
 
-  const handleMomentumScrollEnd = (event: { nativeEvent: { contentOffset: { y: number } } }) => {
-    const offsetY = event.nativeEvent.contentOffset.y;
-    const index = Math.round(offsetY / itemHeight);
-    if (index >= 0 && index < ages.length) {
-      setSelectedAge(ages[index]);
+  const snapToCenter = useCallback(
+    (offsetY: number, animated = true) => {
+      if (isSnapping.current) return;
+      const index = indexFromOffset(offsetY, itemHeight, AGES.length - 1);
+      const targetOffset = index * itemHeight;
+      isSnapping.current = animated;
+      scrollRef.current?.scrollTo({ y: targetOffset, animated });
+      const age = AGES[index];
+      displayAgeRef.current = age;
+      setDisplayAge(age);
+      setSelectedAge(age);
+      if (animated) {
+        setTimeout(() => {
+          isSnapping.current = false;
+        }, 260);
+      } else {
+        isSnapping.current = false;
+      }
+    },
+    [itemHeight],
+  );
+
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    syncDisplayAge(event.nativeEvent.contentOffset.y);
+  };
+
+  const handleScrollEndDrag = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const velocityY = event.nativeEvent.velocity?.y ?? 0;
+    if (Math.abs(velocityY) < 0.08) {
+      snapToCenter(event.nativeEvent.contentOffset.y, true);
     }
+  };
+
+  const handleMomentumScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    snapToCenter(event.nativeEvent.contentOffset.y, true);
   };
 
   const confirmAgeAndContinue = async () => {
@@ -132,82 +197,20 @@ export default function AgeVerificationScreen() {
     setConfirmVisible(true);
   };
 
-  const scrollToIndexFailed = (info: {
-    index: number;
-    highestMeasuredFrameIndex: number;
-    averageItemLength: number;
-  }) => {
-    setTimeout(() => {
-      flatListRef.current?.scrollToIndex({ index: info.index, animated: false });
-    }, 100);
-  };
-
-  const renderItem = ({ item, index }: { item: number; index: number }) => {
-    const inputRange = [
-      (index - 2) * itemHeight,
-      (index - 1) * itemHeight,
-      index * itemHeight,
-      (index + 1) * itemHeight,
-      (index + 2) * itemHeight,
-    ];
-
-    const fontSize = scrollY.interpolate({
-      inputRange,
-      outputRange: [
-        u(L.pickerFarFontSize),
-        u(L.pickerNearFontSize),
-        u(L.pickerSelectedFontSize),
-        u(L.pickerNearFontSize),
-        u(L.pickerFarFontSize),
-      ],
-      extrapolate: 'clamp',
-    });
-
-    const opacity = scrollY.interpolate({
-      inputRange,
-      outputRange: [0.35, 0.65, 1, 0.65, 0.35],
-      extrapolate: 'clamp',
-    });
-
-    const color = scrollY.interpolate({
-      inputRange,
-      outputRange: [
-        L.pickerFarColor,
-        L.pickerNearColor,
-        L.pickerSelectedColor,
-        L.pickerNearColor,
-        L.pickerFarColor,
-      ],
-      extrapolate: 'clamp',
-    });
-
-    return (
-      <View
-        style={{
-          height: itemHeight,
-          width: pickerWidth,
-          justifyContent: 'center',
-          alignItems: 'center',
-          borderBottomWidth: index < ages.length - 1 ? StyleSheet.hairlineWidth : 0,
-          borderBottomColor: L.pickerDividerColor,
-        }}
-      >
-        <Animated.Text
-          style={[
-            styles.ageText,
-            {
-              minWidth: digitSlotWidth,
-              color,
-              opacity,
-              fontSize,
-            },
-          ]}
-        >
-          {item}
-        </Animated.Text>
-      </View>
-    );
-  };
+  const pickerRows = useMemo(
+    () =>
+      AGES.map((age, index) => (
+        <AgePickerRow
+          key={age}
+          age={age}
+          itemHeight={itemHeight}
+          pickerWidth={pickerWidth}
+          fontSize={u(L.pickerNearFontSize)}
+          showDivider={index < AGES.length - 1}
+        />
+      )),
+    [itemHeight, pickerWidth, u],
+  );
 
   const styles = useMemo(
     () =>
@@ -269,13 +272,37 @@ export default function AgeVerificationScreen() {
           overflow: 'hidden',
           alignItems: 'center',
         },
+        pickerScroll: {
+          width: pickerWidth,
+          alignSelf: 'center',
+        },
+        centerSlot: {
+          position: 'absolute',
+          top: pickerPadY - StyleSheet.hairlineWidth,
+          left: 0,
+          right: 0,
+          height: itemHeight + StyleSheet.hairlineWidth * 2,
+          backgroundColor: L.pickerBg,
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 3,
+        },
+        centerAge: {
+          fontFamily: FIGMA_FONT.semibold,
+          fontSize: u(L.pickerSelectedFontSize),
+          letterSpacing: u(L.pickerLetterSpacing),
+          color: L.pickerSelectedColor,
+          textAlign: 'center',
+          includeFontPadding: false,
+          backgroundColor: L.pickerBg,
+        },
         fadeTop: {
           position: 'absolute',
           top: 0,
           left: 0,
           right: 0,
           height: u(80),
-          zIndex: 2,
+          zIndex: 4,
         },
         fadeBottom: {
           position: 'absolute',
@@ -283,7 +310,7 @@ export default function AgeVerificationScreen() {
           left: 0,
           right: 0,
           height: u(80),
-          zIndex: 2,
+          zIndex: 4,
         },
         footer: {
           paddingHorizontal: u(L.contentPadX),
@@ -306,7 +333,7 @@ export default function AgeVerificationScreen() {
           textTransform: 'uppercase',
         },
       }),
-    [insets.bottom, insets.top, pickerHeight, pickerWidth, screenWidth, u],
+    [insets.bottom, insets.top, itemHeight, pickerHeight, pickerPadY, pickerWidth, screenWidth, u],
   );
 
   const handleBack = useCallback(() => {
@@ -345,35 +372,35 @@ export default function AgeVerificationScreen() {
         </View>
 
         <View style={styles.pickerShell}>
+          <ScrollView
+            ref={scrollRef}
+            style={styles.pickerScroll}
+            contentContainerStyle={{ paddingVertical: pickerPadY }}
+            showsVerticalScrollIndicator={false}
+            snapToInterval={itemHeight}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum
+            scrollEventThrottle={16}
+            bounces={false}
+            overScrollMode="never"
+            nestedScrollEnabled
+            onScroll={handleScroll}
+            onScrollEndDrag={handleScrollEndDrag}
+            onMomentumScrollEnd={handleMomentumScrollEnd}
+          >
+            {pickerRows}
+          </ScrollView>
+
+          {/* ponytail: cinema overlay — one label updates, not 100 Animated rows */}
+          <View style={styles.centerSlot} pointerEvents="none">
+            <Text style={styles.centerAge}>{displayAge}</Text>
+          </View>
+
           <LinearGradient
             colors={[L.pickerBg, 'rgba(253, 232, 219, 0)']}
             style={styles.fadeTop}
             pointerEvents="none"
-          />
-          <Animated.FlatList
-            ref={flatListRef}
-            data={ages}
-            renderItem={renderItem}
-            keyExtractor={(item) => String(item)}
-            showsVerticalScrollIndicator={false}
-            snapToInterval={itemHeight}
-            decelerationRate="fast"
-            onScroll={handleScroll}
-            onMomentumScrollEnd={handleMomentumScrollEnd}
-            initialScrollIndex={initialIndex}
-            getItemLayout={(_, index) => ({
-              length: itemHeight,
-              offset: itemHeight * index,
-              index,
-            })}
-            onScrollToIndexFailed={scrollToIndexFailed}
-            contentContainerStyle={{
-              paddingVertical: (pickerHeight - itemHeight) / 2,
-            }}
-            style={{ width: pickerWidth, alignSelf: 'center' }}
-            initialNumToRender={20}
-            maxToRenderPerBatch={10}
-            windowSize={10}
           />
           <LinearGradient
             colors={['rgba(253, 232, 219, 0)', L.pickerBg]}
@@ -398,22 +425,13 @@ export default function AgeVerificationScreen() {
         u={u}
         visible={confirmVisible}
         loading={submitting}
+        bottomInset={insets.bottom}
         onConfirm={confirmAgeAndContinue}
         onGoBack={() => setConfirmVisible(false)}
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  ageText: {
-    fontFamily: FIGMA_FONT.semibold,
-    textAlign: 'center',
-    includeFontPadding: false,
-    padding: 0,
-    margin: 0,
-  },
-});
 
 // ponytail: selected row must sit in pill midpoint — fails if padding math drifts
 if (__DEV__) {

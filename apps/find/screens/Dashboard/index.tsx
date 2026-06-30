@@ -43,6 +43,7 @@ import {
   HomeBannerDots,
   HomeCategoryChip,
   HomeCoinBadge,
+  HomeHeadline,
   HomeSectionHeader,
   HomeStoreCard,
 } from './figma/homeFigmaUi';
@@ -380,18 +381,6 @@ export default function CustomerHomeScreen() {
           color: '#ffffff',
           textTransform: 'capitalize',
           marginBottom: u(8),
-        },
-        headline: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(30),
-          lineHeight: u(35),
-          color: '#ffffff',
-          textTransform: 'capitalize',
-          marginBottom: u(16),
-          maxWidth: u(283),
-        },
-        headlineLight: {
-          fontFamily: FIGMA_FONT.regular,
         },
         headerFox: {
           position: 'absolute',
@@ -909,9 +898,7 @@ export default function CustomerHomeScreen() {
                 }}
               >
                 <Text style={styles.greeting}>{greetingLine}</Text>
-                <Text style={styles.headline}>
-                  Discover stores <Text style={styles.headlineLight}>around you</Text>
-                </Text>
+                <HomeHeadline sx={sx} />
               </Animated.View>
             </Animated.View>
 

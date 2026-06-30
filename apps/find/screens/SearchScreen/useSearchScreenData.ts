@@ -11,7 +11,7 @@ import {
   session,
   storeService,
 } from '../../services';
-import { fetchWithCache, queryKeys, queryTTL, useQuery } from '../../hooks/query';
+import { fetchWithCache, queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from '../../hooks/query';
 import { filterProductsForUser, filterStationsForUser } from '../../services/ageRestriction';
 import type { ProductSuggestion, StationSuggestion } from '../../services/search';
 
@@ -40,7 +40,21 @@ export function useSearchScreenData(initialQuery = '') {
 
   const [stations, setStations] = useState<StationSuggestion[]>([]);
   const [products, setProducts] = useState<ProductSuggestion[]>([]);
-  const [favoriteIds, setFavoriteIds] = useState<Record<string, boolean>>({});
+
+  const favoriteProductsQuery = useQuery({
+    queryKey: queryKeys.favoriteProducts(),
+    queryFn: () => favoriteService.listProducts(),
+    staleTime: queryTTL.medium,
+  });
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const favoriteIdSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of favoriteProductsQuery.data || []) {
+      const id = String((p as { productId?: string; _id?: string }).productId ?? (p as { _id?: string })._id ?? '');
+      if (id) set.add(id);
+    }
+    return set;
+  }, [favoriteProductsQuery.data]);
 
   // Local overrides for review updates
   const [localStoreUpdates, setLocalStoreUpdates] = useState<Record<string, Partial<StationSuggestion>>>({});
@@ -241,18 +255,18 @@ export function useSearchScreenData(initialQuery = '') {
 
   const trendingCards: TrendingProductCardData[] = useMemo(() => {
     if (isSearching) {
-      return displayedSearchProducts.map((p, index) =>
-        mapProductSuggestionToTrending(p, index, {
-          favorited: favoriteIds[p.id || p.productId || String(index)],
-        }),
-      );
+      return displayedSearchProducts.map((p, index) => {
+        const id = p.id || p.productId || String(index);
+        return mapProductSuggestionToTrending(p, index, {
+          favorited: favoriteIdSet.has(String(id)),
+        });
+      });
     }
     return displayedPopularProducts.map((p, index) => {
       const card = mapPopularProductToTrending(p as IProduct & Record<string, unknown>, index);
-      const id = card.id;
-      return { ...card, favorited: favoriteIds[id] ?? card.favorited };
+      return { ...card, favorited: favoriteIdSet.has(card.id) };
     });
-  }, [displayedPopularProducts, displayedSearchProducts, favoriteIds, isSearching]);
+  }, [displayedPopularProducts, displayedSearchProducts, favoriteIdSet, isSearching]);
 
   const showNoResults =
     isSearching && !loading && storeCards.length === 0 && trendingCards.length === 0;
@@ -289,14 +303,14 @@ export function useSearchScreenData(initialQuery = '') {
     [navigation],
   );
 
-  const toggleFavorite = useCallback(async (productId: string) => {
-    setFavoriteIds((prev) => ({ ...prev, [productId]: !prev[productId] }));
-    try {
-      await favoriteService.toggleProduct(productId);
-    } catch {
-      setFavoriteIds((prev) => ({ ...prev, [productId]: !prev[productId] }));
-    }
-  }, []);
+  const toggleFavorite = useCallback(
+    (productId: string) => {
+      const id = String(productId);
+      if (!id) return;
+      toggleFavoriteMutation.mutate(id);
+    },
+    [toggleFavoriteMutation],
+  );
 
   const openScanner = useCallback(() => {
     navigation.navigate('upc-scanner');

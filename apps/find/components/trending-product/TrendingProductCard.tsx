@@ -286,8 +286,6 @@ export function TrendingProductCard({
             paddingBottom: u(L.imageBottom),
             minWidth: 0,
             paddingRight: u(36),
-            justifyContent: 'center',
-            gap: u(L.contentToPriceGap),
             zIndex: 2,
           }}
         >
@@ -307,7 +305,7 @@ export function TrendingProductCard({
                     ...androidFont,
                   }}
                   numberOfLines={1}
-                  ellipsizeMode="clip"
+                  ellipsizeMode="tail"
                 >
                   {storeName}
                 </Text>
@@ -320,10 +318,12 @@ export function TrendingProductCard({
                   fontSize: u(L.titleSize),
                   lineHeight: u(L.titleLineHeight),
                   color: L.titleColor,
+                  flexShrink: 1,
+                  alignSelf: 'stretch',
                   ...androidFont,
                 }}
-                numberOfLines={1}
-                ellipsizeMode="clip"
+                numberOfLines={L.titleMaxLines}
+                ellipsizeMode="tail"
               >
                 {toSentenceCase(title)}
               </Text>
@@ -337,22 +337,18 @@ export function TrendingProductCard({
                 ...androidFont,
               }}
               numberOfLines={1}
-              ellipsizeMode="clip"
+              ellipsizeMode="tail"
             >
               {description}
             </Text>
-          </View>
-
-          <View
-            style={[
-              styles.bottomRow,
-              {
-                minHeight: u(L.bottomRowMinHeight),
-                paddingRight: showCoinRow ? u(70) : u(L.heartRight + L.heartWidth),
-              },
-            ]}
-          >
-            <View style={styles.priceRow}>
+            <View
+              style={[
+                styles.priceRow,
+                {
+                  paddingRight: showCoinRow ? u(70 - L.heartRight - L.heartWidth) : 0,
+                },
+              ]}
+            >
               {formattedPrice ? (
                 <Text
                   style={{
@@ -463,13 +459,6 @@ const styles = StyleSheet.create({
   storeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  bottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-    justifyContent: 'space-between',
-    zIndex: 2,
   },
   priceRow: {
     flexDirection: 'row',

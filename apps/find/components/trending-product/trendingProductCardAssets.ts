@@ -24,10 +24,8 @@ export const TRENDING_PRODUCT_CARD_LAYOUT = {
   badgeRadius: 3,
   badgeBg: 'rgba(254,82,0,0.83)',
   badgeBorder: 'rgba(254,82,0,0.13)',
-  /** Vertical gap between store / title / category text rows */
-  contentRowGap: 5,
-  /** Gap between the text block and the price row */
-  contentToPriceGap: 8,
+  /** Uniform vertical gap between store, title, category, and price rows. */
+  contentRowGap: 2,
   storeIconWidth: 12,
   storeIconHeight: 10,
   storeIconGap: 3.25,
@@ -37,11 +35,13 @@ export const TRENDING_PRODUCT_CARD_LAYOUT = {
   titleWidth: 210,
   titleSize: 16,
   titleColor: '#070606',
-  titleLineHeight: 18,
+  titleLineHeight: 20,
+  /** Max lines before tail ellipsis on product name. */
+  titleMaxLines: 2,
   descWidth: 247.95,
   descSize: 12,
   descColor: '#070606',
-  descLineHeight: 14,
+  descLineHeight: 16,
   priceSize: 16,
   priceLineHeight: 20,
   strikeSize: 12,
@@ -58,7 +58,6 @@ export const TRENDING_PRODUCT_CARD_LAYOUT = {
   pointsCoinTextGap: 3.18,
   pointsSize: 16,
   pointsLineHeight: 16,
-  bottomRowMinHeight: 20,
   cardGap: 12,
 } as const;
 

@@ -296,7 +296,7 @@ export default function AuthLayout({
           // under the keyboard. The CTA is 60 pt + 16 pt of internal
           // margin, so we add that to the bottom padding. If the CTA
           // height changes, this number must change too.
-          paddingBottom: insets.bottom + u(48, sx) + u(60, sx) + u(16, sx),
+          paddingBottom: insets.bottom + u(24, sx),
           flexGrow: 1,
           backgroundColor: 'transparent',
         }}

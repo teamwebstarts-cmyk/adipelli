@@ -14,6 +14,7 @@
  */
 import type { ImageSourcePropType } from 'react-native';
 
+import { SEARCH_BAR_BORDER } from '@/components/search/searchBarAssets';
 import BackArrowIcon from '../../../assets/icons/auth/sign-in/icon-back-arrow.svg';
 import ExpandDownIcon from '../../../assets/icons/smart-basket/icon-expand-down.svg';
 import ExpandUpIcon from '../../../assets/icons/smart-basket/icon-expand-up.svg';
@@ -53,7 +54,7 @@ export const SMART_BASKET_LAYOUT = {
   coinBadgeHeight: 35,
   searchHeight: 60,
   searchRadius: 15,
-  searchBorder: '#ffe6d5',
+  searchBorder: SEARCH_BAR_BORDER,
   searchIconSize: 15,
   subCategoryPillHeight: 35,
   subCategoryPillWidth: 85.87,
@@ -96,8 +97,12 @@ export const SMART_BASKET_LAYOUT = {
   badgeBorder: 'rgba(254,82,0,0.13)',
   badgeTextSize: 10,
   storeNameSize: 12,
+  storeNameLineHeight: 14,
   storeNameColor: '#141414',
   titleTextSize: 16,
+  titleTextLineHeight: 20,
+  /** Max lines before tail ellipsis on product name. */
+  titleMaxLines: 2,
   titleTextColor: '#070606',
   descTextSize: 12,
   descTextColor: '#070606',
@@ -128,11 +133,11 @@ export const SMART_BASKET_LAYOUT = {
   exclusiveHeartTop: 0,
   exclusiveCartBottom: 2,
   /** Figma 534:2499 — description box; line-height matches visible row. */
-  descDisplayLineHeight: 15,
+  descDisplayLineHeight: 16,
   exclusiveContentGap: 12,
   /** Right inset so text clears overlay heart/cart icons. */
   exclusiveContentPadRight: 26,
-  exclusiveTextGap: 4,
+  exclusiveTextGap: 2,
   /** Figma Ellipse 2377 — 12×12, frame top 62.13 / left 394.5 on 428px */
   headerCartBadgeSize: 12,
   headerCartBadgeTop: -0.87,
@@ -386,7 +391,7 @@ export function getExclusiveCardTextWidth(
   );
 }
 
-/** Drop trailing words so the title stays left of the heart — no ellipsis. */
+/** @deprecated Use `numberOfLines` + `ellipsizeMode="tail"` on the card Text instead. */
 export function trimSmartBasketCardTitle(title: string, maxChars: number = 22): string {
   const trimmed = title.trim();
   if (trimmed.length <= maxChars) return trimmed;

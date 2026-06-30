@@ -19,6 +19,7 @@ import {
   ResendCodeRow,
 } from '../authFigmaUi';
 import { VERIFY_OTP_ASSETS, VERIFY_OTP_LAYOUT } from '../verifyOtpAssets';
+import { getAuthErrorMessage } from '../authErrors';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'verify-otp'>;
 type VerifyOtpRouteProp = RouteProp<RootStackParamList, 'verify-otp'>;
@@ -94,7 +95,7 @@ export default function VerifyOtp() {
       setOtp('');
       setSecondsLeft(RESEND_SECONDS);
     } catch (err: any) {
-      showFeedback('error', err?.response?.data?.message || err?.message || 'Failed to send code');
+      showFeedback('error', getAuthErrorMessage(err));
     } finally {
       setIsResending(false);
     }

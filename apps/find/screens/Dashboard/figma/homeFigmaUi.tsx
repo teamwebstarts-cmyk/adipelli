@@ -18,7 +18,59 @@ import { FIGMA_COLORS } from '../../../theme/figmaTheme';
 import { FIGMA_FONT } from '../../../theme/fonts';
 import { u } from '../../../utils/figmaScale';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
-import { HOME_ICONS } from './homeScreenAssets';
+import { HOME_HEADLINE, HOME_ICONS } from './homeScreenAssets';
+
+/** ponytail: RN has no outside text stroke — 8 offsets simulate Figma 0.5 #FF7F26. */
+const HOME_HEADLINE_STROKE_OFFSETS = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
+
+export function HomeHeadline({ sx }: { sx: number }) {
+  const stroke = u(HOME_HEADLINE.strokeWidth, sx);
+  const baseTextStyle = {
+    fontFamily: FIGMA_FONT.semibold,
+    fontSize: u(HOME_HEADLINE.fontSize, sx),
+    lineHeight: u(HOME_HEADLINE.lineHeight, sx),
+    textTransform: 'capitalize' as const,
+  };
+  const lightStyle = { fontFamily: FIGMA_FONT.regular };
+  const label = (
+    <>
+      Discover stores <Text style={lightStyle}>around you</Text>
+    </>
+  );
+
+  return (
+    <View style={{ maxWidth: u(HOME_HEADLINE.maxWidth, sx), marginBottom: u(HOME_HEADLINE.marginBottom, sx) }}>
+      {HOME_HEADLINE_STROKE_OFFSETS.map(([dx, dy], i) => (
+        <Text
+          key={i}
+          accessible={false}
+          importantForAccessibility="no"
+          style={[
+            baseTextStyle,
+            {
+              position: 'absolute',
+              color: HOME_HEADLINE.stroke,
+              left: dx * stroke,
+              top: dy * stroke,
+            },
+          ]}
+        >
+          {label}
+        </Text>
+      ))}
+      <Text style={[baseTextStyle, { color: HOME_HEADLINE.fill }]}>{label}</Text>
+    </View>
+  );
+}
 import {
   HOME_STORE_CARD_LAYOUT as CARD,
   HOME_STORE_CARD_SHADOW,

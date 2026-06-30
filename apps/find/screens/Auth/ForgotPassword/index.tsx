@@ -18,16 +18,9 @@ import {
   PrimaryCta,
 } from '../authFigmaUi';
 import { FORGOT_PASSWORD_ASSETS, FORGOT_PASSWORD_LAYOUT } from '../forgotPasswordAssets';
+import { getAuthErrorMessage } from '../authErrors';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'forget-password'>;
-
-const getErrorMessage = (error: any): string => {
-  if (!error) return 'Something went wrong. Please try again.';
-  const responseMessage = error?.response?.data?.message;
-  if (responseMessage) return responseMessage;
-  if (error?.message) return error.message;
-  return 'Something went wrong. Please try again.';
-};
 
 const ForgotScreen = () => {
   const navigation = useNavigation<NavProp>();
@@ -77,7 +70,7 @@ const ForgotScreen = () => {
         navigation.navigate('verify-otp', { email: normalizedEmail });
       }, 500);
     } catch (e: any) {
-      showFeedback('error', getErrorMessage(e));
+      showFeedback('error', getAuthErrorMessage(e));
     } finally {
       setIsLoading(false);
     }
@@ -151,7 +144,7 @@ const ForgotScreen = () => {
 
         <PrimaryCta
           sx={sx}
-          label="Sign in"
+          label="Send code"
           marginTop={FORGOT_PASSWORD_LAYOUT.primaryCtaMarginTop}
           onPress={handleSendCode}
           loading={isLoading}

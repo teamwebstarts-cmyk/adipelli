@@ -8,7 +8,7 @@ import { AuthType, UserRole } from '@adipeli/shared-types/src/user';
 
 import Toast, { ToastType } from '../../../components/Toast';
 import { useFigmaScale } from '../../../hooks/useFigmaScale';
-import { AUTH_CONTENT_LAYOUT, FIGMA_LAYOUT } from '../../../theme/figmaTheme';
+import { AUTH_CONTENT_LAYOUT, FIGMA_LAYOUT, FIGMA_COLORS } from '../../../theme/figmaTheme';
 import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
 import { userService, authService, session } from '../../../services';
 import { authenticateWithGoogle } from '../../../utils/googleAuth';
@@ -28,6 +28,7 @@ import {
 } from '../authFigmaUi';
 import { SIGN_UP_ASSETS, SIGN_UP_LAYOUT } from '../signUpAssets';
 import { VERIFY_OTP_ASSETS, VERIFY_OTP_LAYOUT } from '../verifyOtpAssets';
+import { getAuthErrorMessage, isAlreadyRegisteredMessage } from '../authErrors';
 
 type NavProp = NativeStackNavigationProp<RootStackParamList, 'sign-up'>;
 
@@ -47,19 +48,6 @@ function FieldIcon({
 }) {
   return <Icon width={u(width)} height={u(height)} />;
 }
-
-const getErrorMessage = (error: any): string => {
-  if (!error) return 'Something went wrong. Please try again.';
-  const responseMessage = error?.response?.data?.message;
-  if (responseMessage) return responseMessage;
-  if (error?.message) {
-    if (error.message.includes('Network Error') || error.message.includes('network')) {
-      return 'No internet connection. Please check your network and try again.';
-    }
-    return error.message;
-  }
-  return 'Something went wrong. Please try again.';
-};
 
 const SignUp = () => {
   const navigation = useNavigation<NavProp>();
@@ -180,6 +168,11 @@ const SignUp = () => {
         return;
       }
 
+      if (!/[A-Z]/.test(password)) {
+        showFeedback('error', 'Password must contain at least one uppercase letter');
+        return;
+      }
+
       setIsRegisterLoading(true);
       const normalizedEmail = email.trim().toLowerCase();
       setContactValue(normalizedEmail);
@@ -188,7 +181,16 @@ const SignUp = () => {
       showFeedback('success', 'Verification code sent to your email');
       setStep('otp');
     } catch (err: any) {
-      showFeedback('error', getErrorMessage(err));
+      const errorMsg = getAuthErrorMessage(err);
+      if (isAlreadyRegisteredMessage(errorMsg)) {
+        showFeedback('error', errorMsg);
+        navTimerRef.current = setTimeout(() => {
+          if (!mountedRef.current) return;
+          navigation.navigate('sign-in');
+        }, 2000);
+      } else {
+        showFeedback('error', errorMsg);
+      }
     } finally {
       setIsRegisterLoading(false);
     }
@@ -203,7 +205,7 @@ const SignUp = () => {
       setOtp('');
       setSecondsLeft(RESEND_SECONDS);
     } catch (err: any) {
-      showFeedback('error', getErrorMessage(err));
+      showFeedback('error', getAuthErrorMessage(err));
     } finally {
       setIsResending(false);
     }
@@ -220,8 +222,15 @@ const SignUp = () => {
       try {
         await userService.verifyEmail(contactValue, otp);
       } catch (verifyError: any) {
-        const errorMsg = getErrorMessage(verifyError);
-        if (errorMsg.toLowerCase().includes('invalid') || errorMsg.toLowerCase().includes('expired')) {
+        setOtp('');
+        const errorMsg = getAuthErrorMessage(verifyError);
+        const lowerMsg = errorMsg.toLowerCase();
+        if (
+          lowerMsg.includes('invalid') ||
+          lowerMsg.includes('expired') ||
+          lowerMsg.includes('not found') ||
+          lowerMsg.includes('forbidden')
+        ) {
           showFeedback('error', 'Invalid or expired verification code. Please request a new code.');
         } else {
           showFeedback('error', errorMsg);
@@ -241,12 +250,6 @@ const SignUp = () => {
       const trimmedReferralCode = referralCode?.trim()?.toUpperCase() || undefined;
       const response = await userService.add(userDetail, trimmedReferralCode);
 
-      if (response.referral?.success) {
-        showFeedback('success', "Account created! You'll get $5 when you scan your first receipt!");
-      } else {
-        showFeedback('success', `Account created successfully! Welcome ${fullName}!`);
-      }
-
       try {
         const authResponse = await authService.authenticate(AuthType.local, {
           username: contactValue,
@@ -256,9 +259,15 @@ const SignUp = () => {
         if (authResponse.authToken && authResponse.user) {
           try {
             await finishAuthSession(authResponse.authToken, authResponse.user);
-            navigateAfterSignUp(authResponse.user);
+            // Navigate immediately — no toast delay needed, the redirect IS the success signal
+            if (!mountedRef.current) return;
+            if (authResponse.user.onboardingCompleted) {
+              navigation.reset({ index: 0, routes: [{ name: 'AppTabs' }] });
+            } else {
+              navigation.reset({ index: 0, routes: [{ name: 'AgeVerification' }] });
+            }
           } catch (loginError: any) {
-            const loginErrorMsg = getErrorMessage(loginError);
+            const loginErrorMsg = getAuthErrorMessage(loginError);
             showFeedback('error', `Account created but login failed: ${loginErrorMsg}. Please sign in manually.`);
             navTimerRef.current = setTimeout(() => {
               if (!mountedRef.current) return;
@@ -268,7 +277,7 @@ const SignUp = () => {
           return;
         }
       } catch (loginError) {
-        const loginErrorMsg = getErrorMessage(loginError);
+        const loginErrorMsg = getAuthErrorMessage(loginError);
         showFeedback('error', `Account created but login failed: ${loginErrorMsg}. Please sign in manually.`);
         navTimerRef.current = setTimeout(() => {
           if (!mountedRef.current) return;
@@ -276,13 +285,9 @@ const SignUp = () => {
         }, 2000);
       }
     } catch (err: any) {
-      const errorMsg = getErrorMessage(err);
+      const errorMsg = getAuthErrorMessage(err);
 
-      if (
-        errorMsg.toLowerCase().includes('already registered') ||
-        errorMsg.toLowerCase().includes('already exists') ||
-        errorMsg.toLowerCase().includes('sign in instead')
-      ) {
+      if (isAlreadyRegisteredMessage(errorMsg)) {
         showFeedback('error', 'This email is already registered. Please sign in instead.');
         navTimerRef.current = setTimeout(() => {
           if (!mountedRef.current) return;
@@ -602,6 +607,20 @@ const SignUp = () => {
             {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
           />
         </AuthFieldRow>
+        {password.length > 0 && (
+          <View style={{ marginTop: u(4), paddingHorizontal: u(4), gap: u(2) }}>
+            {password.length < 6 && (
+              <Text style={{ fontSize: u(12), color: FIGMA_COLORS.primary }}>
+                • Min 6 characters
+              </Text>
+            )}
+            {!/[A-Z]/.test(password) && (
+              <Text style={{ fontSize: u(12), color: FIGMA_COLORS.primary }}>
+                • At least 1 uppercase letter
+              </Text>
+            )}
+          </View>
+        )}
 
         <Text
           style={[

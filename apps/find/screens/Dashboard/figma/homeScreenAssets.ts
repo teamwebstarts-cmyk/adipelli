@@ -21,7 +21,7 @@ import ChevronRightIcon from '../../../assets/icons/home scree/chevron-right-bla
 import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 export const HOME_ASSETS = {
-  headerBg: require('../../../assets/images/home screen images/home screeen top to middle backgoruin image.png'),
+  headerBg: require('../../../assets/images/home sceen/Rectangle 40084.png'),
   /** Figma 440:1313 — fox mascot above search bar. */
   headerFoxMascot: require('../../../assets/images/home sceens seach inpur up word image righ side.png'),
   flashSaleBanner: require('../../../assets/images/home screen images/ed2d44f58fbc61a5f53498b6baf662ebaa8cfdb1.png'),
@@ -58,6 +58,17 @@ export const HOME_ICONS = {
   timeClock: TimeClockIcon,
   coffeePromo: CoffeePromoIcon,
   chevronRight: ChevronRightIcon,
+} as const;
+
+/** Figma home header title — General Sans 30/35, fill + outside stroke. */
+export const HOME_HEADLINE = {
+  fill: '#FFFFFF',
+  stroke: '#FF7F26',
+  strokeWidth: 0.5,
+  fontSize: 30,
+  lineHeight: 35,
+  maxWidth: 282.73,
+  marginBottom: 16,
 } as const;
 
 /** Figma 507:1909 — Home frame layout (428×926). */

@@ -50,8 +50,7 @@ export const AGE_VERIFICATION_LAYOUT = {
 
 export const AGE_CONFIRMATION_COPY = {
   title: 'Age Confirmation',
-  body:
-    'You must be 18 years or older to use this platform. By continuing, you confirm that the age you provide is accurate and that you meet this requirement. Providing false information may result in account restriction.',
+  body: 'You must be 18 or older. By continuing, you confirm your age is accurate.',
   confirm: 'I CONFIRM I AM 18+',
   back: 'GO BACK',
 } as const;

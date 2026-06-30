@@ -400,12 +400,10 @@ export default function SmartBasketScreen({
   }, [navigation]);
 
   const onHeartPress = useCallback(
-    (id: string) => {
-      const liveItem = comparisonItems.find((p) => p.comparisonKey === id);
-      const productId = liveItem?.productId ?? id;
+    (productId: string) => {
       void toggleFavorite(String(productId));
     },
-    [comparisonItems, toggleFavorite],
+    [toggleFavorite],
   );
 
   const onCartPress = useCallback(
@@ -495,7 +493,7 @@ export default function SmartBasketScreen({
                   u={u}
                   sx={sx}
                   item={item}
-                  onToggleFavorite={() => onHeartPress(item.id)}
+                  onToggleFavorite={() => onHeartPress(item.productId)}
                   onToggleCart={() => onCartPress(item.id)}
                 />
               ))

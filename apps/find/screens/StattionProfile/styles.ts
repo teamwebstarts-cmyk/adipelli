@@ -1,5 +1,7 @@
 import { StyleSheet, Dimensions, Platform, StatusBar } from 'react-native';
 
+import { SEARCH_BAR_LAYOUT } from '@/components/search/searchBarAssets';
+
 const { width, height } = Dimensions.get("window");
 const CARD_WIDTH = (width - 44 - 12) / 2; // 22*2 padding + 12 gap
 
@@ -1020,16 +1022,16 @@ export const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: SEARCH_BAR_LAYOUT.background,
     height: 52,
     borderRadius: 16,
     paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(22, 101, 52, 0.12)',
+    borderWidth: SEARCH_BAR_LAYOUT.borderWidth,
+    borderColor: SEARCH_BAR_LAYOUT.borderColor,
     gap: 10,
     ...Platform.select({
       ios: {
-        shadowColor: '#166534',
+        shadowColor: '#221B3F',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06,
         shadowRadius: 8,
@@ -1040,7 +1042,7 @@ export const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     fontSize: 15,
-    color: '#1E293B',
+    color: SEARCH_BAR_LAYOUT.textColor,
     fontWeight: '500',
   },
   viewToggleContainer: {

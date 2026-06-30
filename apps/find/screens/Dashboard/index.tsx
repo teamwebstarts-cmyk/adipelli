@@ -400,8 +400,13 @@ export default function CustomerHomeScreen() {
           width: contentWidth,
           height: u(HOME_LAYOUT.bannerHeight),
           borderRadius: u(HOME_LAYOUT.bannerRadius),
-          overflow: 'hidden',
           position: 'relative',
+          overflow: 'visible',
+        },
+        bannerClip: {
+          ...StyleSheet.absoluteFillObject,
+          borderRadius: u(HOME_LAYOUT.bannerRadius),
+          overflow: 'hidden',
         },
         /**
          * White scallop curve at the bottom of the banner — restored from
@@ -410,17 +415,18 @@ export default function CustomerHomeScreen() {
          */
         whiteCurve: {
           position: 'absolute',
-          bottom: 0,
+          // ponytail: 1px bleed kills hairline gap under tab on scaled layouts
+          bottom: -1,
           left: '50%',
           marginLeft: u(-70.5),
           width: u(141),
-          height: u(15),
+          height: u(15) + 1,
           backgroundColor: '#ffffff',
           borderTopLeftRadius: u(15),
           borderTopRightRadius: u(15),
           alignItems: 'center',
           justifyContent: 'center',
-          zIndex: 1,
+          zIndex: 2,
         },
         sectionBlock: {
           paddingHorizontal: padX,
@@ -640,35 +646,37 @@ export default function CustomerHomeScreen() {
           ) : (
             <View style={styles.bannerContainer}>
               <View style={styles.bannerImageLayer}>
-                <ScrollView
-                  ref={bannerScrollRef}
-                  horizontal
-                  pagingEnabled
-                  showsHorizontalScrollIndicator={false}
-                  onMomentumScrollEnd={handleBannerScroll}
-                  style={{ width: '100%', height: '100%' }}
-                >
-                  {banners.map((banner, index) => (
-                    <HomeBannerItem
-                      key={banner.id}
-                      banner={banner}
-                      index={index}
-                      contentWidth={contentWidth}
-                      navigation={navigation}
-                    />
-                  ))}
-                </ScrollView>
-              </View>
-              {banners.length > 0 ? (
-                <View style={styles.whiteCurve}>
-                  <HomeBannerDots
-                    sx={sx}
-                    // Cap at 3 dots; modulo uses actual dot count so 1–2 banners don't show ghost dots.
-                    activeIndex={activeBannerIndex % Math.min(3, banners.length)}
-                    count={Math.min(3, banners.length)}
-                  />
+                <View style={styles.bannerClip}>
+                  <ScrollView
+                    ref={bannerScrollRef}
+                    horizontal
+                    pagingEnabled
+                    showsHorizontalScrollIndicator={false}
+                    onMomentumScrollEnd={handleBannerScroll}
+                    style={{ width: '100%', height: '100%' }}
+                  >
+                    {banners.map((banner, index) => (
+                      <HomeBannerItem
+                        key={banner.id}
+                        banner={banner}
+                        index={index}
+                        contentWidth={contentWidth}
+                        navigation={navigation}
+                      />
+                    ))}
+                  </ScrollView>
                 </View>
-              ) : null}
+                {banners.length > 0 ? (
+                  <View style={styles.whiteCurve}>
+                    <HomeBannerDots
+                      sx={sx}
+                      // Cap at 3 dots; modulo uses actual dot count so 1–2 banners don't show ghost dots.
+                      activeIndex={activeBannerIndex % Math.min(3, banners.length)}
+                      count={Math.min(3, banners.length)}
+                    />
+                  </View>
+                ) : null}
+              </View>
             </View>
           )}
 

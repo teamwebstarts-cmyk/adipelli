@@ -125,7 +125,7 @@ function mapFavoriteProductToCardData(product: any, index: number): any {
   const storeName = product.storeName || 'Nearby store';
 
   return {
-    id: String(product.productId ?? product._id ?? index),
+    id: resolveFavoriteProductId(product) || String(product.productId ?? product._id ?? index),
     title: [product.brand, product.name, product.sizeOrVariant].filter(Boolean).join(' ') || product.name,
     description: String(product.category || product.description || 'Product').slice(0, 48),
     storeName,

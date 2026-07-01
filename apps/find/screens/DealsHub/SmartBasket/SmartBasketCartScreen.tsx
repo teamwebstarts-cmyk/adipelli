@@ -352,7 +352,7 @@ export default function SmartBasketCartScreen({
               <BackArrowIcon width={u(8)} height={u(13)} />
             </Pressable>
 
-            <SmartBasketHeaderActions sx={sx} coinAmount={coinAmount} />
+            <SmartBasketHeaderActions u={u} sx={sx} coinAmount={coinAmount} />
           </View>
 
           <Text style={styles.title}>{SMART_BASKET_COPY.title}</Text>

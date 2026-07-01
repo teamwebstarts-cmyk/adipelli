@@ -230,14 +230,12 @@ export default function DealsHubScreen() {
         },
         tabBody: {
           flex: 1,
-          backgroundColor: "transparent",
         },
       }),
     [insets.top, padX, u],
   );
 
-  const headerGradientHeight =
-    u(DEALS_LAYOUT.headerGradientHeight + DEALS_LAYOUT.headerGradientExtra) + insets.top;
+  const headerGradientHeight = u(DEALS_LAYOUT.headerGradientHeight) + insets.top;
 
   return (
     <View style={styles.root}>
@@ -346,6 +344,8 @@ export default function DealsHubScreen() {
             value={activeTab === "store" ? storedSearchQuery : forYouSearchQuery}
             onChangeText={activeTab === "store" ? setStoredSearchQuery : setForYouSearchQuery}
             hideScanner
+            hideShadow
+            marginBottom={DEALS_LAYOUT.sectionMarginBottom}
             placeholder={DEALS_COPY.searchPlaceholder}
           />
         </View>

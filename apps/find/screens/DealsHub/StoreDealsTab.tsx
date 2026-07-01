@@ -455,9 +455,9 @@ export function StoreDealsTab({
     () =>
       isActive
         ? Animated.event([{ nativeEvent: { contentOffset: { y: headerScrollY } } }], {
-            useNativeDriver: false,
-            listener: handleCombinedScroll,
-          })
+          useNativeDriver: false,
+          listener: handleCombinedScroll,
+        })
         : undefined,
     [handleCombinedScroll, headerScrollY, isActive],
   );

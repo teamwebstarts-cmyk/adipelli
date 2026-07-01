@@ -404,10 +404,85 @@ async function getCashbackContext(req: Request): Promise<CashbackContext> {
   return { cashbackRate: 0.008, cashbackTier: "bronze" };
 }
 
-// NOTE: Promotional Products (Top Deals v2) intentionally do NOT flow
-// through resolveNearbyDeals. The Home feed (controller/src/home.ts) is
-// the only consumer of the promo top-deals path. The Deals tab (Store
-// Deals / For You) is unaffected by this change.
+type PromoCoinOverlay = Pick<
+  IDealCard,
+  "isPromo" | "promoProductId" | "rewardPoints"
+> & {
+  coinReward?: number;
+  maxClaims?: number;
+  userClaimsUsed?: number;
+};
+
+/** Merge promo coin fields onto inventory rows; keep `source: "deal"` for Store Deals filters. */
+export function overlayPromoOnInventoryDeal(
+  deal: IDealCard,
+  promo: PromoCoinOverlay | undefined
+): IDealCard {
+  if (!promo?.promoProductId || deal.source !== "deal") return deal;
+  return {
+    ...deal,
+    isPromo: true,
+    promoProductId: promo.promoProductId,
+    rewardPoints: promo.rewardPoints,
+    coinReward: promo.coinReward,
+    maxClaims: promo.maxClaims,
+    userClaimsUsed: promo.userClaimsUsed,
+  } as IDealCard;
+}
+
+// ponytail: fails if overlay changes inventory source (Store Deals filter needs source === "deal")
+if (process.env.NODE_ENV !== "production") {
+  const merged = overlayPromoOnInventoryDeal(
+    {
+      productId: "p1",
+      productName: "Coffee",
+      storeId: "s1",
+      storeName: "Shop",
+      source: "deal",
+      dealPrice: 5,
+    },
+    { isPromo: true, promoProductId: "promo1", coinReward: 10, maxClaims: 5, rewardPoints: 50 }
+  );
+  console.assert(
+    merged.source === "deal" && merged.promoProductId === "promo1",
+    "[dealsHub] promo overlay must keep deal source"
+  );
+}
+
+async function enrichInventoryDealsWithPromos(
+  req: Request,
+  deals: IDealCard[],
+  geo: { lat: number; lng: number; radius: number }
+): Promise<IDealCard[]> {
+  if (!deals.length) return deals;
+  try {
+    const promoDeals = await promoProductService.listTopDeals(req, {
+      lat: geo.lat,
+      lng: geo.lng,
+      radius: geo.radius,
+      limit: 50,
+    });
+    if (!promoDeals.length) return deals;
+
+    const promoByKey = new Map<string, PromoCoinOverlay>();
+    for (const promo of promoDeals) {
+      if (!promo?.productId || !promo?.storeId || !promo.promoProductId) continue;
+      promoByKey.set(`${String(promo.storeId)}:${String(promo.productId)}`, promo);
+    }
+    if (!promoByKey.size) return deals;
+
+    return deals.map((deal) =>
+      overlayPromoOnInventoryDeal(
+        deal,
+        promoByKey.get(`${String(deal.storeId)}:${String(deal.productId)}`)
+      )
+    );
+  } catch (err) {
+    logger.warn("[dealsHub/nearby-deals] promo overlay failed", err);
+    return deals;
+  }
+}
+
 async function resolveNearbyDeals(
   req: Request,
   args: NearbyDealsArgs
@@ -784,11 +859,16 @@ async function resolveNearbyDeals(
     const stripMeta = ({ storeRatingCount, ...deal }: InternalDealCard) => deal;
     // Inventory limited deals first — never let streak/campaign rows displace them.
     const inventoryDeals = dealCards.slice(0, MAX_DEAL_RESULTS).map(stripMeta);
+    const enrichedInventory = await enrichInventoryDealsWithPromos(req, inventoryDeals, {
+      lat: args.lat,
+      lng: args.lng,
+      radius: args.radius,
+    });
     const promoRows = [...campaignOfferCards, ...streakOfferCards]
       .slice(0, 24)
       .map(stripMeta);
     return {
-      deals: [...inventoryDeals, ...promoRows],
+      deals: [...enrichedInventory, ...promoRows],
       coupons: couponCards.slice(0, MAX_COUPON_DEALS),
       fallbackCoupons: [],
       categories: [...categorySet].sort(),

@@ -152,9 +152,9 @@ export function ForYouTab({
     () =>
       isActive
         ? Animated.event([{ nativeEvent: { contentOffset: { y: headerScrollY } } }], {
-            useNativeDriver: false,
-            listener: handleScrollListener,
-          })
+          useNativeDriver: false,
+          listener: handleScrollListener,
+        })
         : undefined,
     [handleScrollListener, headerScrollY, isActive],
   );

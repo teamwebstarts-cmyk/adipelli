@@ -106,11 +106,11 @@ export const PRODUCT_DETAIL_LAYOUT = {
   carouselAutoplayMs: 3500,
 } as const;
 
-import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
+import { FYNGO_GOLD_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 export const PRODUCT_DETAIL_IMAGES = {
   hero: require('../../assets/images/product details images/image.png'),
-  goldCoin: require('../../assets/images/reword and offeres image/gole coins.png'),
+  goldCoin: FYNGO_GOLD_COIN_IMAGE,
   silverCoin: require('../../assets/images/reword and offeres image/silver coin.png'),
 } as const;
 

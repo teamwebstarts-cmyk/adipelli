@@ -23,7 +23,7 @@ import IconClose from '../../../assets/images/rewoard and offer icosn/Vector-2.s
 import IconDivider from '../../../assets/images/rewoard and offer icosn/Vector 191.svg';
 import IconReceiptDivider from '../../../assets/images/rewoard and offer icosn/Vector 191.svg';
 import IconBullet from '../../../assets/images/rewoard and offer icosn/Ellipse 2378.svg';
-import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
+import { FYNGO_COIN_IMAGE, FYNGO_GOLD_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 /** Shared layout tokens for Rewards flow (428×926). */
 export const REWARDS_SHARED_LAYOUT = {
@@ -93,13 +93,13 @@ export const REWARDS_IMAGES = {
   coinSmall: FYNGO_COIN_IMAGE,
   bronzeCoin: require('../../../assets/images/reword and offeres image/bronze coins.png'),
   silverCoin: require('../../../assets/images/reword and offeres image/silver coin.png'),
-  goldCoin: require('../../../assets/images/reword and offeres image/gole coins.png'),
+  goldCoin: FYNGO_GOLD_COIN_IMAGE,
   /** Figma export — node 534:3188 (saved receipts icon). */
   savedReceiptsIcon: require('../../../assets/images/rewards/saved-receipts-icon.png'),
   rewardSpendStar: require('../../../assets/images/reword and offeres image/source/bg_removal [Background removed].png'),
   receiptScanBg: require('../../../assets/images/scan/camera-preview.png'),
   silverTierCoin: require('../../../assets/images/reword and offeres image/silver coin.png'),
-  goldTierCoin: require('../../../assets/images/reword and offeres image/gole coins.png'),
+  goldTierCoin: FYNGO_GOLD_COIN_IMAGE,
 } as const;
 
 export const REWARDS_ICONS = {

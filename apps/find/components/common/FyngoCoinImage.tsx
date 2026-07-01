@@ -7,7 +7,7 @@ import {
   type StyleProp,
 } from 'react-native';
 
-import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
+import { FYNGO_COIN_BADGE_IMAGE, FYNGO_GOLD_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 type FyngoCoinImageProps = {
   /** Square edge length (logical px). Ignored when `width` / `height` are set. */
@@ -20,7 +20,7 @@ type FyngoCoinImageProps = {
   dimmed?: boolean;
 };
 
-/** Pre-sized @1x/@2x/@3x coin raster + Android downscale decode. */
+/** Badge-sized raster (@1x/@2x/@3x) downscale of Rewards gold coin for crisp pills. */
 export function FyngoCoinImage({
   size = 24,
   width,
@@ -34,7 +34,7 @@ export function FyngoCoinImage({
 
   return (
     <Image
-      source={FYNGO_COIN_IMAGE}
+      source={FYNGO_COIN_BADGE_IMAGE}
       style={[styles.image, { width: w, height: h, opacity: dimmed ? 0.4 : 1 }, style]}
       resizeMode="contain"
       {...(Platform.OS === 'android' ? { resizeMethod: 'resize' as const } : {})}

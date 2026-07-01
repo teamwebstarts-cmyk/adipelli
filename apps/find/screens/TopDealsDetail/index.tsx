@@ -129,6 +129,12 @@ export default function TopDealsDetailScreen() {
   const [loading, setLoading] = useState(true);
 
   const [favorited, setFavorited] = useState(!!params.favorited);
+  const { favoriteIdSet, data: favoriteProductsData } = useFavoriteProductIds();
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const favoriteProductKey = useMemo(
+    () => resolveFavoriteProductId({ productId: params.productId }),
+    [params.productId],
+  );
 
   /**
    * Locked decision Q2: Hunt every product-detail open and gate it with
@@ -406,6 +412,17 @@ export default function TopDealsDetailScreen() {
     }, [loadAll]),
   );
 
+  useEffect(() => {
+    if (favoriteProductsData === undefined || !favoriteProductKey) return;
+    const fromCache = isProductFavorited(
+      favoriteIdSet,
+      { productId: favoriteProductKey },
+      false,
+    );
+    setFavorited(fromCache);
+    setDeal((prev) => (prev.favorited === fromCache ? prev : { ...prev, favorited: fromCache }));
+  }, [favoriteProductsData, favoriteIdSet, favoriteProductKey]);
+
   const layout = PRODUCT_DETAIL_LAYOUT;
   const heroHeightPx = u(layout.heroHeight);
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -442,29 +459,12 @@ export default function TopDealsDetailScreen() {
     }
   }, [deal.shortTitle, deal.title]);
 
-  const toggleFavorite = useCallback(async () => {
-
-    if (!params.productId) return;
-
-    const next = !favorited;
-
-    setFavorited(next);
-
-    setDeal((prev) => ({ ...prev, favorited: next }));
-
-    try {
-
-      await favoriteService.toggleProduct(params.productId);
-
-    } catch {
-
-      setFavorited(!next);
-
-      setDeal((prev) => ({ ...prev, favorited: !next }));
-
-    }
-
-  }, [favorited, params.productId]);
+  const toggleFavorite = useCallback(() => {
+    if (!favoriteProductKey) return;
+    setFavorited((prev) => !prev);
+    setDeal((prev) => ({ ...prev, favorited: !prev.favorited }));
+    void toggleFavoriteMutation.mutate(favoriteProductKey);
+  }, [favoriteProductKey, toggleFavoriteMutation]);
 
 
 

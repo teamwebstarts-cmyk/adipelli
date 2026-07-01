@@ -28,7 +28,6 @@ import {
 } from '@/components/product-detail';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
-import { favoriteService, productService, searchService, storeProductConfigService } from '../../services';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 
 type RouteParams = {

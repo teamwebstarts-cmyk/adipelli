@@ -20,6 +20,7 @@ import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useDisplayCoinBalance } from '@/hooks/useDisplayCoinBalance';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 const PLAY_LAYOUT = {
@@ -42,6 +43,7 @@ export default function PlayEmptyScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { sx, u, screenWidth } = useFigmaScale();
+  const { coinAmount } = useDisplayCoinBalance();
 
   const handleBack = useCallback(() => {
     try {
@@ -127,7 +129,7 @@ export default function PlayEmptyScreen() {
         <View style={styles.headerBlock}>
           <View style={styles.topRow}>
             <SettingsBackButton u={u} onPress={handleBack} />
-            <HomeCoinBadge sx={sx} amount={L.coinAmount} />
+            <HomeCoinBadge sx={sx} amount={coinAmount} />
           </View>
 
           <Text style={styles.title}>Play</Text>

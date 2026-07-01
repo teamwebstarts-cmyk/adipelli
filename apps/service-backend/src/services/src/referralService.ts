@@ -4,12 +4,17 @@ import logger from "../../utils/src/logger";
 import { Exception } from "../../utils/src/exception";
 import { ReferralStatus, IUserReferralProfile } from "@adipeli/shared-types";
 
-// Configuration ($5 per successful referral per side; referrer lifetime cap $50 from referral bonuses)
+// Configuration — referral rewards in coins (USD wallet payout deferred).
+const REFERRAL_COIN_REWARD = parseInt(process.env.REFERRAL_COIN_REWARD || "50", 10);
+const REFERRAL_WELCOME_COIN = parseInt(process.env.REFERRAL_WELCOME_COIN || "50", 10);
+const REFERRAL_REFERRER_MAX_COINS = parseInt(
+  process.env.REFERRAL_REFERRER_MAX_COINS || "500",
+  10
+);
+/** When true, also credit legacy wallet USD (off by default). */
+const REFERRAL_PAY_WALLET = process.env.REFERRAL_PAY_WALLET === "true";
 const REFERRAL_REWARD_AMOUNT = parseFloat(process.env.REFERRAL_REWARD_AMOUNT || "5");
 const REFERRAL_WELCOME_BONUS = parseFloat(process.env.REFERRAL_WELCOME_BONUS || "5");
-const REFERRAL_REFERRER_MAX_EARNINGS = parseFloat(
-  process.env.REFERRAL_REFERRER_MAX_EARNINGS || "50"
-);
 const REFERRAL_CODE_PREFIX = process.env.REFERRAL_CODE_PREFIX || "FIND";
 const REFERRAL_LINK_BASE = process.env.REFERRAL_LINK_BASE || "https://findapp.in/ref/";
 const REFERRAL_EXPIRATION_DAYS = parseInt(process.env.REFERRAL_EXPIRATION_DAYS || "30", 10);
@@ -39,7 +44,7 @@ export async function getOrCreateReferralCode(
   userId: string
 ): Promise<{ code: string; link: string }> {
   const user = await models.user.findById(userId, "referralProfile");
-  
+
   if (!user) {
     throw new Exception("User not found", Exception.Type.NotFound);
   }
@@ -59,12 +64,12 @@ export async function getOrCreateReferralCode(
 
   while (attempts < maxAttempts) {
     code = generateReferralCode();
-    
+
     // Check uniqueness
     const existing = await models.user.findOne({
       "referralProfile.referralCode": code,
     });
-    
+
     if (!existing) break;
     attempts++;
   }
@@ -143,8 +148,8 @@ export async function getReferralStats(
     successfulReferrals: successful,
     pendingReferrals: pending,
     totalEarned,
-    rewardPerReferral: REFERRAL_REWARD_AMOUNT,
-    welcomeBonus: REFERRAL_WELCOME_BONUS,
+    rewardPerReferral: REFERRAL_COIN_REWARD,
+    welcomeBonus: REFERRAL_WELCOME_COIN,
   };
 }
 
@@ -339,11 +344,8 @@ export async function completeReferral(
   }
 
   try {
-    // Import wallet service (circular dependency prevention)
-    const { creditWallet } = await import("./walletService");
-
     const referrerUser = await models.user
-      .findById(referral.referrerId, "referralProfile")
+      .findById(referral.referrerId, "referralProfile referralCoins")
       .lean();
     const prevReferrerEarned = Math.max(
       0,
@@ -351,9 +353,9 @@ export async function completeReferral(
     );
     const roomUnderCap = Math.max(
       0,
-      REFERRAL_REFERRER_MAX_EARNINGS - prevReferrerEarned
+      REFERRAL_REFERRER_MAX_COINS - prevReferrerEarned
     );
-    const referrerCredit = Math.min(REFERRAL_REWARD_AMOUNT, roomUnderCap);
+    const referrerCoinCredit = Math.min(REFERRAL_COIN_REWARD, roomUnderCap);
 
     // Update referral status to scan_completed
     await models.referral.findByIdAndUpdate(referral._id, {
@@ -364,34 +366,59 @@ export async function completeReferral(
     });
 
     const creditPromises: Promise<unknown>[] = [];
-    if (referrerCredit > 0) {
+    if (referrerCoinCredit > 0) {
       creditPromises.push(
-        creditWallet(
-          models,
-          referral.referrerId.toString(),
-          referrerCredit,
-          "referral_bonus",
-          `Referral reward for inviting ${referral.referredUserName || "a friend"}`
-        )
+        models.user.findByIdAndUpdate(referral.referrerId, {
+          $inc: {
+            referralCoins: referrerCoinCredit,
+            "referralProfile.totalEarned": referrerCoinCredit,
+          },
+        })
       );
     } else {
-      logger.info("[referral] Referrer at referral-earnings cap; no referrer wallet credit", {
+      logger.info("[referral] Referrer at referral coin cap; no referrer coin credit", {
         referralId: referral._id,
         referrerId: referral.referrerId,
         prevReferrerEarned,
-        cap: REFERRAL_REFERRER_MAX_EARNINGS,
+        cap: REFERRAL_REFERRER_MAX_COINS,
       });
     }
 
     creditPromises.push(
-      creditWallet(
-        models,
-        referredUserId,
-        REFERRAL_WELCOME_BONUS,
-        "welcome_bonus",
-        "Welcome bonus for joining via referral"
-      )
+      models.user.findByIdAndUpdate(referredUserId, {
+        $inc: { referralCoins: REFERRAL_WELCOME_COIN },
+        $set: { "referralProfile.welcomeBonusCredited": true },
+      })
     );
+
+    if (REFERRAL_PAY_WALLET) {
+      const { creditWallet } = await import("./walletService");
+      const walletCap = parseFloat(process.env.REFERRAL_REFERRER_MAX_EARNINGS || "50");
+      const walletReferrerCredit = Math.min(
+        REFERRAL_REWARD_AMOUNT,
+        Math.max(0, walletCap - prevReferrerEarned)
+      );
+      if (walletReferrerCredit > 0) {
+        creditPromises.push(
+          creditWallet(
+            models,
+            referral.referrerId.toString(),
+            walletReferrerCredit,
+            "referral_bonus",
+            `Referral reward for inviting ${referral.referredUserName || "a friend"}`
+          )
+        );
+      }
+      creditPromises.push(
+        creditWallet(
+          models,
+          referredUserId,
+          REFERRAL_WELCOME_BONUS,
+          "welcome_bonus",
+          "Welcome bonus for joining via referral"
+        )
+      );
+    }
 
     await Promise.all(creditPromises);
 
@@ -399,45 +426,36 @@ export async function completeReferral(
     await models.referral.findByIdAndUpdate(referral._id, {
       $set: {
         status: "reward_credited",
-        referrerRewardCredited: referrerCredit > 0,
+        referrerRewardCredited: referrerCoinCredit > 0,
         referredRewardCredited: true,
         rewardCreditedAt: new Date(),
+        rewardAmount: referrerCoinCredit,
       },
     });
 
-    // Update referrer's stats (successful count always; earnings only what was credited)
+    // Update referrer's stats (successful count always; earnings in coins)
     await models.user.findByIdAndUpdate(referral.referrerId, {
       $inc: {
         "referralProfile.successfulReferrals": 1,
-        "referralProfile.totalEarned": referrerCredit,
-      },
-    });
-
-    // Mark referred user's welcome bonus as credited
-    await models.user.findByIdAndUpdate(referredUserId, {
-      $set: {
-        "referralProfile.welcomeBonusCredited": true,
       },
     });
 
     const referrerHitReferralEarningsCap =
-      referrerCredit === 0 &&
-      prevReferrerEarned >= REFERRAL_REFERRER_MAX_EARNINGS;
+      referrerCoinCredit === 0 &&
+      prevReferrerEarned >= REFERRAL_REFERRER_MAX_COINS;
 
-    logger.info("[referral] Referral completed and rewards credited", {
+    logger.info("[referral] Referral completed and coin rewards credited", {
       referralId: referral._id,
       referrerId: referral.referrerId,
-      referredUserId,
-      referrerReward: referrerCredit,
-      referredReward: REFERRAL_WELCOME_BONUS,
-      referrerHitReferralEarningsCap,
+      referrerCoinCredit,
+      referredWelcomeCoins: REFERRAL_WELCOME_COIN,
     });
 
     return {
       success: true,
-      message: "Referral completed and rewards credited",
-      referrerReward: referrerCredit,
-      referredReward: REFERRAL_WELCOME_BONUS,
+      message: "Referral completed successfully",
+      referrerReward: referrerCoinCredit,
+      referredReward: REFERRAL_WELCOME_COIN,
       referrerHitReferralEarningsCap,
       referrerId: referral.referrerId.toString(),
     };
@@ -504,7 +522,7 @@ export async function canClaimReferral(
   claimStatus?: string;
 }> {
   const user = await models.user.findById(userId, "referralProfile").lean();
-  
+
   if (!user) {
     return { canClaim: false, reason: "User not found" };
   }
@@ -554,7 +572,7 @@ export async function getReferralClaimStatus(
   referrerName?: string;
 }> {
   const user = await models.user.findById(userId, "referralProfile").lean();
-  
+
   if (!user || !user.referralProfile?.referredBy) {
     return {
       isReferred: false,
@@ -574,8 +592,8 @@ export async function getReferralClaimStatus(
     "referralProfile.referralCode": user.referralProfile.referredBy,
   }, "name firstName lastName").lean();
 
-  const referrerName = referrer?.name || 
-    `${referrer?.firstName || ""} ${referrer?.lastName?.[0] || ""}`.trim() || 
+  const referrerName = referrer?.name ||
+    `${referrer?.firstName || ""} ${referrer?.lastName?.[0] || ""}`.trim() ||
     "A friend";
 
   const status = referral?.status || "signed_up";
@@ -636,7 +654,7 @@ export async function getReferralAnalytics(
 
   const statusCounts: Record<string, number> = {};
   let totalRewardsIssued = 0;
-  
+
   for (const s of stats) {
     statusCounts[s._id] = s.count;
     totalRewardsIssued += s.totalRewards;
@@ -644,8 +662,8 @@ export async function getReferralAnalytics(
 
   const totalReferrals = Object.values(statusCounts).reduce((a, b) => a + b, 0);
   const successfulReferrals = statusCounts["reward_credited"] || 0;
-  const conversionRate = totalReferrals > 0 
-    ? Math.round((successfulReferrals / totalReferrals) * 100) 
+  const conversionRate = totalReferrals > 0
+    ? Math.round((successfulReferrals / totalReferrals) * 100)
     : 0;
 
   return {

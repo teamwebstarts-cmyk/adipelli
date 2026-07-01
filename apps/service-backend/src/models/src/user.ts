@@ -118,7 +118,9 @@ const UserSchema = new Schema(
     timezone: { type: String },
     // Cumulative coin balance earned via Promotional Products. Surfaced additively on the home coin badge.
     promoCoins: { type: Number, default: 0, index: true },
-    
+    // Cumulative coin balance earned via Refer & Earn. Surfaced additively on the home coin badge.
+    referralCoins: { type: Number, default: 0 },
+
     // Referral Program
     referralProfile: {
       referralCode: { type: String, unique: true, sparse: true, index: true },

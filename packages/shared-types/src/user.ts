@@ -94,6 +94,8 @@ export interface IUser<_Id = string> {
   timezone?: string;
   /** Cumulative coin balance earned via Promotional Products only. Surfaced additively on the home coin badge. */
   promoCoins?: number;
+  /** Cumulative coin balance earned via Refer & Earn. Surfaced additively on the home coin badge. */
+  referralCoins?: number;
 }
 
 export interface IRecentLocation {

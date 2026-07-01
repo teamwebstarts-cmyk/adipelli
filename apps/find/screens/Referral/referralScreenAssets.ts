@@ -93,7 +93,7 @@ export const REFERRAL_COPY = {
   bannerTitle: 'Grow Your Circle, ',
   bannerTitleAccent: 'Get Rewarded',
   bannerDescription:
-    'You and your friend each get $5 when they complete their first scan.',
+    'You and your friend each get 50 coins when they complete their first scan.',
   howItWorksTitle: 'How it Works',
   howItWorksSubtitle: 'Simple steps to earn together',
   referralCodeTitle: 'Your Referral Code',
@@ -104,7 +104,7 @@ export const REFERRAL_COPY = {
   recentSubtitle: 'Latest activity from your invites',
   recentEmptyTitle: 'No Referrals yet',
   recentEmptyDescription:
-    'Share your code from below. When a friend signs up and completes their first scan, you each get $5.',
+    'Share your code from below. When a friend signs up and completes their first scan, you each get 50 coins.',
   questionsTitle: 'Questions',
   questionsSubtitle: 'Tap a row to read the answer',
 } as const;
@@ -126,7 +126,7 @@ export const REFERRAL_STEPS = [
     id: 'reward',
     title: 'You Both',
     subtitlePrefix: 'Receive',
-    subtitlePoints: '500',
+    subtitlePoints: '50',
     icon: 'stepReward' as const,
   },
 ] as const;
@@ -143,7 +143,7 @@ export const REFERRAL_FAQ_ITEMS: readonly ReferralFaqItem[] = [
     id: 'how-work',
     question: 'How does the referral program work?',
     answer:
-      'Share your unique referral code with friends. When they sign up and complete their first scan, you both receive a reward credited to your wallet.',
+      'Share your unique referral code with friends. When they sign up and complete their first scan, you both receive 50 coins added to your rewards balance.',
   },
   {
     id: 'how-many',
@@ -162,7 +162,7 @@ export const REFERRAL_FAQ_ITEMS: readonly ReferralFaqItem[] = [
     id: 'where-credited',
     question: 'Where will my rewards be credited?',
     answer:
-      'Rewards are credited directly to your Fyngo wallet and can be withdrawn or used for in-app purchases.',
+      'Referral coins are added to your total coin balance (shown in the header badge) and count toward your rewards total. USD wallet withdrawal is separate.',
   },
 ] as const;
 

@@ -182,9 +182,6 @@ export function ReferralCoinBadge({ u, amount }: ScaleProps & { amount: string }
 export function ReferralRewardsBanner({ u, rewardPerReferral }: ScaleProps & { rewardPerReferral?: number }) {
   const L = REFERRAL_LAYOUT;
   const copy = REFERRAL_COPY;
-  // TODO: replace with real coin value once backend coin logic is implemented
-  const reward = 0;
-  void rewardPerReferral;
   void rewardPerReferral;
 
   return (
@@ -238,7 +235,7 @@ export function ReferralRewardsBanner({ u, rewardPerReferral }: ScaleProps & { r
             },
           ]}
         >
-          {`You and your friend each get $${reward} when they complete their first scan.`}
+          {copy.bannerDescription}
         </Text>
       </View>
       <Image
@@ -341,8 +338,7 @@ export function ReferralHowItWorks({ u }: ScaleProps) {
                       { fontSize: u(12), lineHeight: u(14), marginLeft: u(2) },
                     ]}
                   >
-                    {/* TODO: replace with real coin value once backend coin logic is implemented */}
-                    {'0'}
+                    {step.subtitlePoints}
                   </Text>
                 </View>
               ) : null}
@@ -562,9 +558,8 @@ export function ReferralRecentCard({
           {displayData.map((item) => {
             const nameDisplay = item.referredUserName || 'New User';
             const timeDisplay = formatTimeAgo(item.createdAt);
-            // TODO: replace with real coin value once backend coin logic is implemented
             const amountDisplay = item.rewardCredited
-              ? `+$0.00`
+              ? `+${item.rewardAmount > 0 ? item.rewardAmount : 50} coins`
               : null;
 
             return (

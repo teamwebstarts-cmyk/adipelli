@@ -18,6 +18,7 @@ export const queryKeys = {
   // --- Dashboard (Home) ---
   homeFeed: (params: { lat?: number; lng?: number } = {}) =>
     ["home", "feed", params] as const,
+  rewardsSummary: () => ["home", "rewards-summary"] as const,
   homeBanners: (params: { lat?: number; lng?: number } = {}) =>
     ["ad-campaigns", "active", "banners", params] as const,
   smartNearby: () => ["notifications", "smart-nearby"] as const,

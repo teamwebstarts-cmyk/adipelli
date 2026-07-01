@@ -11,17 +11,17 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useFigmaScale } from '@/hooks/useFigmaScale';
-import { FIGMA_COLORS } from '@/theme/figmaTheme';
-import { FIGMA_FONT } from '@/theme/fonts';
-import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
-import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { FyngoScreenHeader } from '@/components/common/FyngoScreenHeader';
+import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import { session } from '@/services/sessionManager';
 import { notificationService } from '@/services';
 import { resolveImageUrl } from '@/services/utils';
-import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
+import { FIGMA_COLORS } from '@/theme/figmaTheme';
+import { FIGMA_FONT } from '@/theme/fonts';
 import type { INotification } from '@adipeli/shared-types/src/notification';
 
 import {
@@ -37,10 +37,6 @@ import {
 
 // ─── Data helpers ────────────────────────────────────────────────────────────
 
-/**
- * Safely reads a value from `INotification.data`, which the type declares as
- * `Map<string, string>` but may arrive over JSON as a plain object.
- */
 function getDataField(n: INotification, key: string): string | undefined {
   const d = n.data as unknown;
   if (!d) return undefined;
@@ -71,15 +67,6 @@ function formatTimeAgo(date: Date | string | undefined): string {
   return wk === 1 ? '1 Week Ago' : `${wk} Weeks Ago`;
 }
 
-/**
- * Resolves the lead image for a notification.
- *
- * Priority:
- *  1. `imageUrl` in the data map   — remote photo (store / product image)
- *  2. `storeImage` in the data map — remote store photo
- *  3. `productImage` in the data map — remote product photo
- *  4. fallback → the Fingo NearbyStore SVG icon tile
- */
 function resolveLead(n: INotification): NotificationLead {
   const candidates = ['imageUrl', 'storeImage', 'productImage', 'image'];
   for (const key of candidates) {
@@ -113,16 +100,15 @@ function apiNotificationToItem(n: INotification): NotificationItem {
 
 export default function NotificationsScreen() {
   const navigation = useNavigation<any>();
-  const { u, screenWidth, sx } = useFigmaScale();
+  const { u, screenWidth, sx } = useFigmaScale(NOTIFICATIONS_LAYOUT.frameWidth);
   const insets = useSafeAreaInsets();
   const layout = NOTIFICATIONS_LAYOUT;
+  const padX = u(layout.contentPadX);
 
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const hasLoadedRef = useRef(false);
-
-  // ── Fetch ─────────────────────────────────────────────────────────────────
 
   const fetchNotifications = useCallback(async () => {
     try {
@@ -152,14 +138,14 @@ export default function NotificationsScreen() {
       });
 
       unique.sort((a, b) => {
-          const tA = (a._raw as INotification)?.createdAt
-            ? new Date((a._raw as INotification).createdAt!).getTime()
-            : 0;
-          const tB = (b._raw as INotification)?.createdAt
-            ? new Date((b._raw as INotification).createdAt!).getTime()
-            : 0;
-          return tB - tA;
-        });
+        const tA = (a._raw as INotification)?.createdAt
+          ? new Date((a._raw as INotification).createdAt!).getTime()
+          : 0;
+        const tB = (b._raw as INotification)?.createdAt
+          ? new Date((b._raw as INotification).createdAt!).getTime()
+          : 0;
+        return tB - tA;
+      });
 
       setItems(unique);
       DeviceEventEmitter.emit('notification_updated');
@@ -190,8 +176,6 @@ export default function NotificationsScreen() {
     fetchNotifications();
   }, [fetchNotifications]);
 
-  // ── Tap handler ───────────────────────────────────────────────────────────
-
   const handlePress = useCallback(
     async (item: NotificationItem) => {
       if (item.unread) {
@@ -211,7 +195,6 @@ export default function NotificationsScreen() {
         }
       }
 
-      // Deep-link navigation
       const raw = item._raw as INotification;
       const type = getDataField(raw, 'type');
       if (type === 'streak_reminder') {
@@ -224,7 +207,6 @@ export default function NotificationsScreen() {
 
   const handleDelete = useCallback(
     async (item: NotificationItem) => {
-      // Optimistic delete
       setItems((prev) => prev.filter((n) => n.id !== item.id));
       try {
         const raw = item._raw as INotification;
@@ -244,8 +226,6 @@ export default function NotificationsScreen() {
     if (navigation.canGoBack()) navigation.goBack();
   }, [navigation]);
 
-  // ── Display list — real data, or empty-state mock ─────────────────────────
-
   const displayItems = useMemo<NotificationItem[]>(() => {
     if (isLoading) return [];
     return items;
@@ -253,54 +233,25 @@ export default function NotificationsScreen() {
 
   const isEmpty = !isLoading && items.length === 0;
 
-  // ── Styles ────────────────────────────────────────────────────────────────
-
   const styles = useMemo(
     () =>
       StyleSheet.create({
-        root: {
-          flex: 1,
-          backgroundColor: FIGMA_COLORS.screenBg,
-        },
-        headerGradient: {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: screenWidth,
-          height: u(layout.headerGradientHeight) + insets.top,
-        },
-        content: {
-          flex: 1,
-        },
-        stickyHeaderContainer: {
-          backgroundColor: '#FFF5EE',
-          paddingHorizontal: u(layout.contentPadX),
-          paddingBottom: u(8),
-        },
-        headerBlock: {
+        root: { flex: 1, backgroundColor: FIGMA_COLORS.screenBg },
+        stickyHeader: {
+          paddingHorizontal: padX,
           paddingTop: insets.top + u(16),
-        },
-        title: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(layout.titleSize),
-          lineHeight: u(layout.titleLineHeight),
-          color: layout.titleColor,
-          textTransform: 'capitalize',
+          paddingBottom: u(layout.subtitleMarginBottom),
         },
         subtitle: {
           fontFamily: FIGMA_FONT.regular,
           fontSize: u(layout.subtitleSize),
           lineHeight: u(layout.subtitleLineHeight),
           color: layout.subtitleColor,
-          marginTop: u(layout.subtitleMarginTop),
-          marginBottom: u(layout.subtitleMarginBottom),
         },
         scrollContent: {
           flexGrow: 1,
+          paddingHorizontal: padX,
           paddingBottom: insets.bottom + u(32),
-        },
-        listBlock: {
-          paddingHorizontal: u(layout.contentPadX),
         },
         emptyWrap: {
           flex: 1,
@@ -310,52 +261,47 @@ export default function NotificationsScreen() {
           paddingBottom: u(60),
         },
       }),
-    [insets.top, insets.bottom, layout, screenWidth, u],
+    [insets.bottom, insets.top, layout, padX, u],
   );
-
-  // ── Render ────────────────────────────────────────────────────────────────
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
-      {/* Layered background — same as Settings, Help Center, Profile */}
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
         <TopToMiddleBg
           width={screenWidth}
           height={u(layout.headerGradientHeight) + insets.top}
           preserveAspectRatio="none"
-          style={styles.headerGradient}
+          style={{ position: 'absolute', top: 0, left: 0 }}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <ScrollView
-        style={styles.content}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-        bounces
-        stickyHeaderIndices={[0]}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={onRefresh}
-            tintColor="#fe5200"
-            colors={['#fe5200']}
+      <View style={{ flex: 1 }}>
+        <View style={styles.stickyHeader}>
+          <FyngoScreenHeader
+            u={u}
+            title="Notifications"
+            onBack={handleBack}
+            titleMarginBottom={layout.subtitleMarginTop}
           />
-        }
-      >
-        <View style={styles.stickyHeaderContainer}>
-          <View style={styles.headerBlock}>
-            <View style={{ marginBottom: u(20) }}>
-              <SettingsBackButton u={u} onPress={handleBack} />
-            </View>
-            <Text style={styles.title}>Notifications</Text>
-            <Text style={styles.subtitle}>Alerts & milestone updates</Text>
-          </View>
+          <Text style={styles.subtitle}>Alerts & milestone updates</Text>
         </View>
 
-        <View style={styles.listBlock}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
+              tintColor={FIGMA_COLORS.primary}
+              colors={[FIGMA_COLORS.primary]}
+            />
+          }
+        >
           {isLoading ? (
             <NotificationsSkeleton u={u} screenWidth={screenWidth} />
           ) : isEmpty ? (
@@ -367,7 +313,7 @@ export default function NotificationsScreen() {
               />
             </View>
           ) : (
-            <View style={{ flex: 1 }}>
+            <>
               {displayItems.map((item, index) => (
                 <View key={`${item.id}-${index}`}>
                   <NotificationRow
@@ -381,10 +327,10 @@ export default function NotificationsScreen() {
                   )}
                 </View>
               ))}
-            </View>
+            </>
           )}
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </View>
   );
 }

@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useDisplayCoinBalance } from '@/hooks/useDisplayCoinBalance';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
@@ -49,6 +50,7 @@ import {
 export default function WalletScreen() {
   const navigation = useNavigation<any>();
   const { u, sx, screenWidth } = useFigmaScale();
+  const { coinAmount } = useDisplayCoinBalance();
   const insets = useSafeAreaInsets();
   const layout = WALLET_LAYOUT;
 
@@ -326,7 +328,7 @@ export default function WalletScreen() {
 
 
   const availableBalance = walletInfo?.balance?.availableBalance ?? 0;
-  const balanceCoins = Math.round(availableBalance * 100);
+  const balanceCoins = Number(coinAmount) || 0;
 
   const limitMin = walletInfo?.limits?.minWithdrawalAmount ?? 20;
   const limitMax = walletInfo?.limits?.maxWithdrawalAmount ?? 100;

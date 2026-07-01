@@ -13,6 +13,7 @@ import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  wi
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useDisplayCoinBalance } from '@/hooks/useDisplayCoinBalance';
 import type { TaskWithProgress } from '@/services/task';
 import type { RewardsWallet } from '@/services/task';
 
@@ -31,7 +32,6 @@ import {
 } from './shared/rewardsSharedFigmaUi';
 import {
   countOpenTasks,
-  formatCoinBalance,
   getTierJourneyView,
   isCustomerTaskFullyDone,
   taskAmountLabel,
@@ -94,7 +94,8 @@ export function RewardsFigmaMain({
   const layout = REWARDS_SHARED_LAYOUT;
 
   const tierJourney = useMemo(() => getTierJourneyView(wallet), [wallet]);
-  const coinBalance = useMemo(() => formatCoinBalance(wallet), [wallet]);
+  const { coinAmount } = useDisplayCoinBalance();
+  const coinBalance = coinAmount;
   const taskRows = useMemo(() => mapTasksToRows(tasks), [tasks]);
   const openCount = useMemo(() => countOpenTasks(tasks), [tasks]);
   const canUseRewards = !accessMessage;

@@ -45,6 +45,8 @@ import {
 import { streakService } from "../../services";
 import { FIGMA_FONT } from "@/theme/fonts";
 import Toast from "@/components/Toast";
+import { invalidateCoinCaches } from "@/hooks/useDisplayCoinBalance";
+import { buildPromoEarningsToastMessage } from "@/utils/promoEarningsToast";
 import {
   getFriendlyScanError,
   getScanErrorAccent,
@@ -1374,24 +1376,22 @@ export default function ScanReceiptScreen() {
         // quiet for non-promo receipts).
         const promoEarnings = (response as any)?.promoEarnings as
           | {
-              coinsCredited: number;
-              claimsCompleted: number;
-              perPromo: Array<{ productName: string; coinReward: number }>;
-            }
+            coinsCredited: number;
+            claimsCompleted: number;
+            perPromo: Array<{ productName: string; coinReward: number }>;
+          }
           | undefined;
         if (promoEarnings && promoEarnings.coinsCredited > 0) {
-          const first = promoEarnings.perPromo?.[0];
-          const productName = first?.productName ?? "your promo";
-          const extra =
-            promoEarnings.claimsCompleted > 1
-              ? ` (+${promoEarnings.claimsCompleted - 1} more)`
-              : "";
-          setPromoToast({
-            visible: true,
-            message: `+${promoEarnings.coinsCredited} coins earned for ${productName}${extra}`,
-            type: "success",
-          });
+          const toastMessage = buildPromoEarningsToastMessage(promoEarnings);
+          if (toastMessage) {
+            setPromoToast({
+              visible: true,
+              message: toastMessage,
+              type: "success",
+            });
+          }
         }
+        invalidateCoinCaches();
         const extracted = response.extractedData as
           | {
             storeName?: string;

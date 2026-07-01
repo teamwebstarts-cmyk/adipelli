@@ -22,7 +22,7 @@ import {
   filterStoresByHomeFilter,
   resolveRewardsTier,
 } from "./helper/homeEnrichment";
-import { promoProductService } from "../../services/src/promoProductService";
+import { promoProductService, activePromoMongoFilter } from "../../services/src/promoProductService";
 
 const router = express.Router();
 
@@ -62,7 +62,7 @@ async function loadRewardsSummary(req: Request) {
     const User = (req as any).models.user;
     const Purchase = (req as any).models.purchase;
     const u = await User.findById(user._id)
-      .select("rewardsCashbackByTier promoCoins")
+      .select("rewardsCashbackByTier promoCoins referralCoins")
       .lean();
     const r = (u as any)?.rewardsCashbackByTier || {};
     const bronze = Number(r.bronze) || 0;
@@ -71,12 +71,12 @@ async function loadRewardsSummary(req: Request) {
     const totalCashback = Math.round((bronze + silver + gold) * 100) / 100;
     const basePoints = computeDisplayPoints(bronze, silver, gold, totalCashback);
     const promoCoins = Number((u as any)?.promoCoins) || 0;
+    const referralCoins = Number((u as any)?.referralCoins) || 0;
     // Locked decision: tier is derived from cashback only. Promo coins never
     // change bronze/silver/gold tier.
     const tier = resolveRewardsTier(bronze, silver, gold);
-    // Locked decision: visible coin badge is additive. promoCoins ride on
-    // top of the cashback-derived base points.
-    const displayPoints = basePoints + promoCoins;
+    // Visible coin badge = tier display points + promo coins + referral coins.
+    const displayPoints = basePoints + promoCoins + referralCoins;
 
     if (Notification) {
       unreadNotifications = await Notification.countDocuments({
@@ -93,6 +93,7 @@ async function loadRewardsSummary(req: Request) {
       totalCashback,
       cashbackTotal: totalCashback,
       promoCoins,
+      referralCoins,
       unreadNotifications,
       monthKey: utcMonthKey(new Date()),
       monthSpend: await sumCustomerRewardsMonthSpend(Purchase, String(user._id), utcMonthKey(new Date())),
@@ -329,6 +330,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
       totalCashback: rewardsSummary.totalCashback,
       unreadNotifications: rewardsSummary.unreadNotifications,
       promoCoins: rewardsSummary.promoCoins,
+      referralCoins: rewardsSummary.referralCoins,
       cashbackTotal: rewardsSummary.cashbackTotal,
       monthKey: rewardsSummary.monthKey,
       monthSpend: rewardsSummary.monthSpend,
@@ -344,4 +346,11 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
 
 router.post("/feed", json(getHomeFeed));
 
-export { router, getHomeFeed };
+const getRewardsSummary = async (req: Request) => {
+  const rewardsSummary = await loadRewardsSummary(req);
+  return { rewardsSummary };
+};
+
+router.get("/rewards-summary", json(getRewardsSummary));
+
+export { router, getHomeFeed, loadRewardsSummary, getRewardsSummary };

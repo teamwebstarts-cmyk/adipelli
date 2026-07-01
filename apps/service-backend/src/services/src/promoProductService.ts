@@ -68,7 +68,7 @@ function toObjectId(v: string | Types.ObjectId | undefined): Types.ObjectId | un
 }
 
 /** Mongo filter: status active and within startsAt/endsAt window. */
-function activePromoMongoFilter(now = new Date()) {
+export function activePromoMongoFilter(now = new Date()) {
   return {
     status: "active" as const,
     $and: [

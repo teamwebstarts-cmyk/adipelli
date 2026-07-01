@@ -192,10 +192,10 @@ function mergeLedgerLineItems(existing: any[] | undefined | null, incoming: any[
       snapshot:
         prev.snapshot || piece.snapshot
           ? {
-              ...(typeof prev.snapshot === "object" && prev.snapshot ? prev.snapshot : {}),
-              ...(typeof piece.snapshot === "object" && piece.snapshot ? piece.snapshot : {}),
-              ...(Number.isFinite(unitPrice) ? { price: unitPrice } : {}),
-            }
+            ...(typeof prev.snapshot === "object" && prev.snapshot ? prev.snapshot : {}),
+            ...(typeof piece.snapshot === "object" && piece.snapshot ? piece.snapshot : {}),
+            ...(Number.isFinite(unitPrice) ? { price: unitPrice } : {}),
+          }
           : undefined,
     });
   };
@@ -552,7 +552,7 @@ const fromReceipt = async (req: Request) => {
   const notesPrefix =
     ocr.paymentMethod?.trim()?.length ?
       `Imported from receipt scan. Tender: ${ocr.paymentMethod.trim()}.`
-    : "Imported from receipt scan.";
+      : "Imported from receipt scan.";
 
   const ownerOid = new Types.ObjectId(String(user._id));
   const storeOid = new Types.ObjectId(String(storeId));
@@ -634,12 +634,12 @@ const fromReceipt = async (req: Request) => {
       const existingNotes =
         mergeTarget.notes && String(mergeTarget.notes).trim().length ?
           String(mergeTarget.notes).trim()
-        : undefined;
+          : undefined;
       const mergeNoteTs = new Date().toISOString().slice(0, 16).replace("T", " ");
       const mergeNotePiece =
         inferredPayment ?
           `[${mergeNoteTs}] Merged receipt import (same supplier). Tender note: ${String(ocr.paymentMethod || "").slice(0, 80)}.`
-        : `[${mergeNoteTs}] Merged receipt import (same supplier).`;
+          : `[${mergeNoteTs}] Merged receipt import (same supplier).`;
 
       const mergedNotes = existingNotes ? `${existingNotes}\n${mergeNotePiece}` : `${mergeNotePiece} ${notesPrefix}`;
 
@@ -855,14 +855,14 @@ const fromReceiptRewards = async (req: Request) => {
   if (tier === "silver" && projectedMonthSpend < UNLOCK_SILVER_MONTH_USD) {
     throw new Exception(
       `Silver unlocks at $${UNLOCK_SILVER_MONTH_USD} in spending this month (rewards receipts). ` +
-        `Including this receipt: $${projectedMonthSpend.toFixed(2)}.`,
+      `Including this receipt: $${projectedMonthSpend.toFixed(2)}.`,
       Exception.Type.InvalidParam
     );
   }
   if (tier === "gold" && projectedMonthSpend < UNLOCK_GOLD_MONTH_USD) {
     throw new Exception(
       `Gold unlocks at $${UNLOCK_GOLD_MONTH_USD} in spending this month (rewards receipts). ` +
-        `Including this receipt: $${projectedMonthSpend.toFixed(2)}.`,
+      `Including this receipt: $${projectedMonthSpend.toFixed(2)}.`,
       Exception.Type.InvalidParam
     );
   }
@@ -875,11 +875,11 @@ const fromReceiptRewards = async (req: Request) => {
     const u = await User.findById(user._id).select("rewardsBronzeDailyProgress").lean();
     let prog = (u as any)?.rewardsBronzeDailyProgress as
       | {
-          dayKey?: string;
-          receiptCount?: number;
-          totalSpending?: number;
-          bronzePayoutIssued?: boolean;
-        }
+        dayKey?: string;
+        receiptCount?: number;
+        totalSpending?: number;
+        bronzePayoutIssued?: boolean;
+      }
       | undefined;
 
     if (!prog || prog.dayKey !== dayKey) {
@@ -1076,12 +1076,41 @@ const fromReceiptRewards = async (req: Request) => {
     notes:
       ocr.paymentMethod?.trim()?.length ?
         `${notes} Tender: ${ocr.paymentMethod.trim()}.`
-      : notes,
+        : notes,
   };
+
+  let promoEarnings: Awaited<
+    ReturnType<typeof import("../../services/src/promoMatchService").evaluatePromosForReceipt>
+  > | null = null;
 
   try {
     const purchaseInstance = new Purchase(newPurchase);
     await purchaseInstance.save();
+
+    try {
+      const { evaluatePromosForReceipt } = await import("../../services/src/promoMatchService");
+      promoEarnings = await evaluatePromosForReceipt(req, {
+        userId: String(user._id),
+        storeId: "",
+        purchaseId: String(purchaseInstance._id),
+        totalSpend: totals.grandTotal,
+        items: processedItems.map((it) => ({
+          rawName: it?.snapshot?.name,
+          normalizedName: it?.snapshot?.name,
+          quantity: it?.qty,
+          price: it?.unitPrice,
+        })),
+      });
+    } catch (promoErr) {
+      console.warn("[fromReceiptRewards] promo evaluation failed (non-fatal)", promoErr);
+    }
+
+    try {
+      const { completeReferral } = await import("../../services/src/referralService");
+      await completeReferral((req as any).models, String(user._id));
+    } catch (referralErr) {
+      console.warn("[fromReceiptRewards] referral completion failed (non-fatal)", referralErr);
+    }
   } catch (err: any) {
     console.error(err);
     throw new Exception(`Purchase creation failed: ${err.message}`, Exception.Type.InternalError);
@@ -1100,6 +1129,7 @@ const fromReceiptRewards = async (req: Request) => {
       monthSpend: projectedMonthSpend,
       unlockSilver: projectedMonthSpend >= UNLOCK_SILVER_MONTH_USD,
       unlockGold: projectedMonthSpend >= UNLOCK_GOLD_MONTH_USD,
+      promoEarnings: promoEarnings ?? undefined,
     },
   };
 };

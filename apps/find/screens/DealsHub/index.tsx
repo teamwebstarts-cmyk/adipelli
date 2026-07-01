@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { useNavigation, useRoute, useFocusEffect } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LinearGradient } from "expo-linear-gradient";
 
 import BackArrowIcon from "../../assets/icons/auth/sign-in/icon-back-arrow.svg";
 import TopToMiddleBg from "../../assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg";
@@ -265,21 +266,14 @@ export default function DealsHubScreen() {
           width: screenWidth,
         },
         body: { flex: 1 },
-        headerThemeUnderlay: {
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          backgroundColor: DEALS_LAYOUT.stickyHeaderBg,
-          zIndex: 0,
-        },
+        /** White base masks scroll content; orange wash clipped inside (Home pattern). */
         stickyHeader: {
           position: "absolute",
           top: 0,
           left: 0,
           right: 0,
           zIndex: 3,
-          backgroundColor: DEALS_LAYOUT.stickyHeaderBg,
+          backgroundColor: FIGMA_COLORS.screenBg,
         },
         tabPane: {
           position: "absolute",
@@ -366,14 +360,14 @@ export default function DealsHubScreen() {
   );
 
   const headerGradientHeight = u(DEALS_LAYOUT.headerGradientHeight) + insets.top;
-  const headerThemeUnderlayHeight = scrollSpacerHeight + u(56);
+  const headerFadeHeight = u(72);
 
   return (
     <View style={styles.root}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
       <View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFillObject, { backgroundColor: "#ffffff" }]}
+        style={[StyleSheet.absoluteFillObject, { backgroundColor: FIGMA_COLORS.screenBg }]}
       >
         <TopToMiddleBg
           width={screenWidth}
@@ -381,15 +375,10 @@ export default function DealsHubScreen() {
           preserveAspectRatio="none"
           style={styles.headerGradient}
         />
-        <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
       <View style={styles.body}>
         <View style={[styles.tabContent, styles.tabBodyWrap]}>
-          <View
-            pointerEvents="none"
-            style={[styles.headerThemeUnderlay, { height: headerThemeUnderlayHeight }]}
-          />
           <View
             style={[
               styles.tabPane,
@@ -453,6 +442,18 @@ export default function DealsHubScreen() {
               style={styles.headerGradient}
             />
             <AuthCardBackground screenW={screenWidth} sx={sx} />
+            <LinearGradient
+              colors={["rgba(255,245,238,0)", "rgba(255,255,255,0.92)", "#FFFFFF"]}
+              locations={[0, 0.45, 1]}
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: headerFadeHeight,
+              }}
+              pointerEvents="none"
+            />
           </View>
 
           <View style={[styles.headerBlock, { zIndex: 1 }]} onLayout={handleHeaderLayout}>

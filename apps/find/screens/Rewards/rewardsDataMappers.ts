@@ -15,9 +15,21 @@ export function formatCash(n: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
 }
 
-export function formatCoinBalance(wallet: RewardsWallet | null): string {
-  // TODO: replace with real coin value once backend coin logic is implemented
-  return '0';
+export function formatCoinBalance(
+  wallet: RewardsWallet | null,
+  displayCoins?: string | number | null,
+): string {
+  if (displayCoins != null && displayCoins !== '') {
+    return String(displayCoins);
+  }
+  if (!wallet) return '0';
+  const bronze = wallet.bronze ?? 0;
+  const silver = wallet.silver ?? 0;
+  const gold = wallet.gold ?? 0;
+  const totalCashback = wallet.totalCashback ?? bronze + silver + gold;
+  const tierPoints = bronze * 10 + silver * 25 + gold * 50;
+  const base = tierPoints > 0 ? tierPoints : Math.round(totalCashback * 100);
+  return String(base);
 }
 
 export type TierJourneyView = {

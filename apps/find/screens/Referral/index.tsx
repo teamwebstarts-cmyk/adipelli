@@ -16,6 +16,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useDisplayCoinBalance } from '@/hooks/useDisplayCoinBalance';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
@@ -112,16 +113,16 @@ export default function ReferralScreen() {
       Alert.alert('Copied!', `Referral code "${code}" copied to clipboard.`);
     } catch {
       // Clipboard not available — fallback to share
-      Share.share({ message: code, title: 'Your Referral Code' }).catch(() => {});
+      Share.share({ message: code, title: 'Your Referral Code' }).catch(() => { });
     }
   }, [stats?.referralCode]);
 
   const handleShareInvite = useCallback(async () => {
     const code = stats?.referralCode;
-    const reward = stats?.rewardPerReferral ?? 5;
+    const reward = stats?.rewardPerReferral ?? 50;
     const welcome = stats?.welcomeBonus ?? reward;
     const message = code
-      ? `Join me on Fyngo! Use my referral code ${code} when you sign up and get $${welcome} when you complete your first scan.`
+      ? `Join me on Fyngo! Use my referral code ${code} when you sign up and get ${welcome} coins when you complete your first scan.`
       : 'Join me on Fyngo!';
     try {
       await Share.share({ message, title: 'Join Fyngo' });
@@ -137,8 +138,7 @@ export default function ReferralScreen() {
   // ── Derived values ────────────────────────────────────────────────────────
 
   const referralCode = stats?.referralCode ?? '';
-  // TODO: replace with real coin value once backend coin logic is implemented
-  const coinAmount = '0';
+  const { coinAmount } = useDisplayCoinBalance();
 
   // ── Styles ────────────────────────────────────────────────────────────────
 

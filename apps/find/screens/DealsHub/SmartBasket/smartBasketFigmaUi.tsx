@@ -1103,7 +1103,8 @@ export function SmartBasketCartHeaderActions({
   u,
   onCartPress,
   cartCount,
-}: ScaleProps & { onCartPress: () => void; cartCount: number }) {
+  coinAmount,
+}: ScaleProps & { onCartPress: () => void; cartCount: number; coinAmount: string }) {
   const L = SMART_BASKET_LAYOUT;
   const CartBadgeIcon = SMART_BASKET_ICONS.cartBadge;
   const CartCountBadgeBg = SMART_BASKET_ICONS.cartCountBadge;
@@ -1132,7 +1133,7 @@ export function SmartBasketCartHeaderActions({
             ...androidFont,
           }}
         >
-          {L.coinAmount}
+          {coinAmount}
         </Text>
       </View>
 
@@ -1185,7 +1186,10 @@ export function SmartBasketCartHeaderActions({
   );
 }
 
-export function SmartBasketHeaderActions({ u }: ScaleProps) {
+export function SmartBasketHeaderActions({
+  u,
+  coinAmount,
+}: ScaleProps & { coinAmount: string }) {
   const L = SMART_BASKET_LAYOUT;
 
   return (
@@ -1211,7 +1215,7 @@ export function SmartBasketHeaderActions({ u }: ScaleProps) {
             ...androidFont,
           }}
         >
-          {L.coinAmount}
+          {coinAmount}
         </Text>
       </View>
     </View>

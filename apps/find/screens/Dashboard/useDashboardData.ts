@@ -25,6 +25,7 @@ import {
   type NearbyStoreCoordinate,
 } from '../../hooks/useStoreSpecialDealsBanner';
 import { fetchWithCache, invalidateQuery, queryClient, queryKeys, queryTTL, useToggleFavoriteProduct } from '../../hooks/query';
+import { invalidateCoinCaches } from '@/hooks/useDisplayCoinBalance';
 import { productCardFavoriteKeyMatches } from '../../utils/favoriteProductId';
 
 import { computeOpenNow } from './dashboardHelpers';
@@ -666,6 +667,7 @@ export function useDashboardData() {
         lng: current?.lng,
       }),
     );
+    invalidateCoinCaches();
     await Promise.all([loadHomeFeed(), refreshStoreSpecialBanners()]);
     setRefreshing(false);
   }, [loadHomeFeed, refreshStoreSpecialBanners]);

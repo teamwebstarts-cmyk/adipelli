@@ -14,6 +14,8 @@ export interface IRewardsSummary {
   unreadNotifications: number;
   /** Cumulative coins earned from Promotional Products. Optional / additive. */
   promoCoins?: number;
+  /** Cumulative coins earned from the referral program. Optional / additive. */
+  referralCoins?: number;
   /** Cumulative cashback (sum of bronze + silver + gold). */
   cashbackTotal?: number;
   monthKey?: string;

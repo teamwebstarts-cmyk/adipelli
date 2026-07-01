@@ -25,6 +25,9 @@ import {
 } from 'lucide-react-native';
 import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import { purchaseRewardsService } from '../../services';
+import { invalidateCoinCaches } from '@/hooks/useDisplayCoinBalance';
+import { buildPromoEarningsToastMessage } from '@/utils/promoEarningsToast';
+import Toast from '@/components/Toast';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { REWARDS_ICONS, REWARDS_IMAGES, REWARDS_SHARED_LAYOUT } from './shared/rewardsSharedAssets';
@@ -64,6 +67,11 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
   const [asset, setAsset] = useState<PickedAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cashbackCredited, setCashbackCredited] = useState<number | null>(null);
+  const [promoToast, setPromoToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'info';
+  }>({ visible: false, message: '', type: 'success' });
   const [torchOn, setTorchOn] = useState(false);
   const [barActive, setBarActive] = useState(false);
 
@@ -158,6 +166,11 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
         rewardsTier,
       });
       setCashbackCredited(out.summary.cashbackCredited);
+      const toastMessage = buildPromoEarningsToastMessage(out.summary.promoEarnings);
+      if (toastMessage) {
+        setPromoToast({ visible: true, message: toastMessage, type: 'success' });
+      }
+      invalidateCoinCaches();
       setStep('done');
       onScanSuccess?.();
     } catch (e: unknown) {
@@ -789,6 +802,12 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
           </TouchableOpacity>
         </View>
       )}
+      <Toast
+        visible={promoToast.visible}
+        message={promoToast.message}
+        type={promoToast.type}
+        onHide={() => setPromoToast((p) => ({ ...p, visible: false }))}
+      />
     </View>
   );
 }

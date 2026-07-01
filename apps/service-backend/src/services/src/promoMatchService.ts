@@ -1,5 +1,6 @@
 import { Types } from "mongoose";
 import type { Request } from "express";
+import { activePromoMongoFilter } from "./promoProductService";
 
 type PromoModel = {
   find(filter: any): any;
@@ -408,7 +409,7 @@ export async function evaluatePromosForReceipt(
     perPromo: [],
   };
   try {
-    const promos: any[] = await models.promoProduct.find({ status: "active" }).lean();
+    const promos: any[] = await models.promoProduct.find(activePromoMongoFilter(refDate)).lean();
     for (const promo of promos) {
       try {
         const r = await applyPromoToReceipt(models, promo, ctx, refDate, emit);

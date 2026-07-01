@@ -58,9 +58,27 @@ function shortTitleFrom(name: string): string {
   return name.replace(/\s+\d+\s*(oz|z|ml|g|lb)\b/i, '').trim() || name;
 }
 
-function formatPoints(_value?: number | string | null): string {
-  // TODO: replace with real coin value once backend coin logic is implemented
-  return '0';
+function formatPoints(value?: number | string | null): string {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return '0';
+  return String(Math.round(n));
+}
+
+function resolveRewardPoints(input: {
+  routePoints?: number | string | null;
+  dealPoints?: number | null;
+  dealPrice?: number | null;
+  promoCoinReward?: number | null;
+  promoRemainingClaims?: number | null;
+}): number {
+  const promoEarnable =
+    (Number(input.promoCoinReward) || 0) * (Number(input.promoRemainingClaims) || 0);
+  if (promoEarnable > 0) return Math.min(promoEarnable, 5_000);
+  const routeN = Number(input.routePoints);
+  if (Number.isFinite(routeN) && routeN > 0) return routeN;
+  const dealN = Number(input.dealPoints);
+  if (Number.isFinite(dealN) && dealN > 0) return dealN;
+  return 0;
 }
 
 function computeSavingsPercent(original?: number | null, deal?: number | null): number | null {
@@ -97,15 +115,6 @@ function resolveSpendBadge(
   if (minSpend != null && minSpend > 0) return `Spend $${minSpend.toFixed(0)}`;
   if (label && !/%\s*off/i.test(label)) return label;
   return '';
-}
-
-function resolveRewardPoints(_input: {
-  routePoints?: number | string | null;
-  dealPoints?: number | null;
-  dealPrice?: number | null;
-}): number {
-  // TODO: replace with real coin value once backend coin logic is implemented
-  return 0;
 }
 
 function uniqueStrings(values: Array<string | null | undefined>, max = 8): string[] {
@@ -212,12 +221,6 @@ export function mapDealRouteToProductDetail(input: {
     minSpend,
   );
 
-  const pointsNum = resolveRewardPoints({
-    routePoints: route.rewardPoints,
-    dealPoints: deal?.rewardPoints,
-    dealPrice,
-  });
-
   const heroUri = resolveProductImageUri({
     productImage: deal?.productImage,
     images: product?.images,
@@ -281,9 +284,11 @@ export function mapDealRouteToProductDetail(input: {
     const threshold = Number(promo.spendThreshold) || 0;
     const coinReward = Number(promo.coinReward) || 0;
     promoBadge = threshold > 0 ? `Spend $${threshold.toFixed(0)}` : '';
-    // Display points = coinReward × maxClaims (cap for sanity).
-    const totalEarnable = Math.max(0, coinReward * Math.max(0, Number(promo.maxClaims) || 0));
-    promoPoints = String(Math.min(totalEarnable, 5_000));
+    const maxClaims = Math.max(0, Number(promo.maxClaims) || 0);
+    const claimsUsed = Math.max(0, Number(promoProgress?.claimsUsed) || 0);
+    const remainingClaims = Math.max(0, maxClaims - claimsUsed);
+    const earnableNow = coinReward * (remainingClaims > 0 ? remainingClaims : maxClaims);
+    promoPoints = String(Math.min(Math.max(0, earnableNow), 5_000));
     promoProgressCurrent = Number(promoProgress?.currentSpend ?? 0);
     promoProgressTarget = threshold > 0 ? threshold : Math.max(promoProgress?.spendThreshold ?? 0, 100);
     if (promo.endsAt) {
@@ -293,8 +298,7 @@ export function mapDealRouteToProductDetail(input: {
       }
     }
     if (!promoValidUntil) promoValidUntil = "While promo is active";
-    const remainingClaims = Math.max(0, Number(promo.maxClaims) - 0);
-    promoLimit = `Up to ${Math.max(1, Number(promo.maxClaims) || 1)} claim${Number(promo.maxClaims) === 1 ? "" : "s"}${remainingClaims > 0 ? ` (${remainingClaims} remaining for you)` : ""}`;
+    promoLimit = `Up to ${Math.max(1, maxClaims || 1)} claim${maxClaims === 1 ? "" : "s"}${remainingClaims > 0 ? ` (${remainingClaims} remaining for you)` : ""}`;
     // v2 (post refactor): `notes` is an array of free-text conditions.
     // We still auto-append the threshold / coin-rate lines so the
     // customer always sees the reward math, then pass the array
@@ -350,6 +354,16 @@ export function mapDealRouteToProductDetail(input: {
   const challengeCoinReward = promo ? Math.max(0, Number(promo.coinReward) || 0) : 0;
   const challengeIsComplete = promo ? challengeClaimsUsed >= challengeMaxClaims : false;
   const challengeTotalEarned = promo ? challengeClaimsUsed * challengeCoinReward : 0;
+
+  const pointsNum = resolveRewardPoints({
+    routePoints: route.rewardPoints,
+    dealPoints: deal?.rewardPoints,
+    dealPrice,
+    promoCoinReward: promo?.coinReward,
+    promoRemainingClaims: promo
+      ? Math.max(0, challengeMaxClaims - challengeClaimsUsed)
+      : null,
+  });
 
   return {
     id: productId,

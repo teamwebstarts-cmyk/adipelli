@@ -29,13 +29,12 @@ import {
   Text,
   View,
   type ImageSourcePropType,
+  type LayoutChangeEvent,
   type NativeSyntheticEvent,
   type StyleProp,
   type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
-
-import { REWARDS_IMAGES } from '@/screens/Rewards/shared/rewardsSharedAssets';
 import HeartIcon from '@/assets/icons/home scree/Group.svg';
 import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
 import StoreBadgeIcon from '@/assets/icons/trending-product/store-icon.svg';
@@ -157,6 +156,19 @@ function formatPrice(value: number | null | undefined): string | undefined {
   return `$${num.toFixed(2)}`;
 }
 
+/** Rough width estimate — hide strikethrough before the deal price ellipsizes. */
+function estimatePriceTextsWidth(
+  offer: string,
+  original: string,
+  sx: number,
+): number {
+  return (
+    offer.length * u(8.2, sx) +
+    u(6, sx) +
+    original.length * u(6.8, sx)
+  );
+}
+
 export function StoreDealProductCard({
   sx,
   title,
@@ -238,6 +250,7 @@ export function StoreDealProductCard({
     {
       borderRadius: cRadius,
       padding: u(L.padding, sx),
+      flexDirection: 'column' as const,
     },
   ];
 
@@ -258,6 +271,26 @@ export function StoreDealProductCard({
   const pointsValue = Number(points);
   const hasAvailableCoins = Number.isFinite(pointsValue) && pointsValue > 0;
   const showCoinPill = !!promoProductId && hasAvailableCoins;
+
+  const [showOriginalPrice, setShowOriginalPrice] = React.useState(true);
+  React.useEffect(() => {
+    setShowOriginalPrice(!!originalText);
+  }, [offerText, originalText, showCoinPill, points]);
+
+  const handlePriceGroupLayout = React.useCallback(
+    (event: LayoutChangeEvent) => {
+      if (!originalText || !offerText) {
+        setShowOriginalPrice(false);
+        return;
+      }
+      const available = event.nativeEvent.layout.width;
+      const fits = estimatePriceTextsWidth(offerText, originalText, sx) <= available + 1;
+      setShowOriginalPrice((prev) => (prev === fits ? prev : fits));
+    },
+    [offerText, originalText, sx],
+  );
+
+  const displayTitle = titleFits && title ? title : '';
 
   const card = (
     <View style={containerStyle}>
@@ -380,75 +413,59 @@ export function StoreDealProductCard({
           </Pressable>
         </View>
 
-        {titleFits && title ? (
-          <Text
+        <Text
+          style={[
+            styles.title,
+            {
+              fontSize: u(L.titleSize, sx),
+              lineHeight: u(L.titleLineHeight, sx),
+              marginTop: u(L.titleMarginTop, sx),
+              minHeight: u(L.titleLineHeight, sx),
+              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+            },
+          ]}
+          numberOfLines={1}
+          ellipsizeMode="clip"
+          onTextLayout={title ? handleTitleLayout : undefined}
+        >
+          {displayTitle}
+        </Text>
+
+        {hasPrice ? (
+          <View
             style={[
-              styles.title,
+              styles.priceRowContainer,
               {
-                fontSize: u(L.titleSize, sx),
-                lineHeight: u(L.titleLineHeight, sx),
-                marginTop: u(L.titleMarginTop, sx),
-                ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                marginTop: 'auto',
+                marginLeft: -u(L.padding, sx),
+                marginRight: -u(L.padding, sx),
+                paddingLeft: u(L.padding, sx),
+                paddingRight: u(L.padding, sx),
               },
             ]}
-            numberOfLines={1}
-            // Use `ellipsizeMode="clip"` (not the default "tail") so
-            // we never render a trailing "…" before the layout
-            // callback hides the title. The spec is "show the name if
-            // it fits, hide it if it doesn't" — never show partial
-            // text or an ellipsis on the card.
-            ellipsizeMode="clip"
-            onTextLayout={handleTitleLayout}
           >
-            {title}
-          </Text>
-        ) : null}
-
-        {/* Price row — hidden when the product has no price. The row
-            sits at the bottom of the card, separated from the title
-            by a single 1px top divider line that spans the full card
-            width edge-to-edge (drawn via a negative horizontal
-            margin so it reaches past the card's 10px content padding
-            AND 1px border to land on the same x-coordinate as the
-            card's outer edge, so the divider and the card's
-            left/right borders sit on top of each other and read as
-            one continuous outline). The divider uses the same colour
-            as the card's border (`#ffe6d5`) so the line visually
-            merges with the outline. The price group (offer + original
-            strikethrough) is left-aligned in the row so the prices
-            line up vertically with the title and store name above;
-            the coin pill (when present) sits flush on the right.
-            Long price values ellipsize cleanly so the offer and the
-            strikethrough never overlap. */}
-        {hasPrice ? (
-          <View style={[styles.priceRowContainer, { marginTop: u(8, sx) }]}>
             <View
               style={[
                 styles.priceDividerLine,
                 {
                   height: u(L.priceTopBorderWidth, sx),
                   backgroundColor: L.priceTopBorderColor,
-                  // The divider is absolutely positioned relative to
-                  // `priceRowContainer`, which itself sits inside the
-                  // card's 10px content padding. We anchor the divider
-                  // to the card's OUTER edges — past the padding AND
-                  // past the 1px border — so the line lands on the same
-                  // x-coordinate as the card's left/right outer edges
-                  // and reads as one continuous outline with the card's
-                  // border. The offset is `-(padding + borderWidth)`
-                  // (= 11) on BOTH sides. Using a uniform offset on
-                  // both sides (instead of a one-sided negative
-                  // margin) keeps the line symmetric, which fixes the
-                  // previous rendering quirk where the right side had
-                  // a thin sliver of background visible between the
-                  // divider and the card's right border.
-                  left: -u(L.padding + L.borderWidth, sx),
-                  right: -u(L.padding + L.borderWidth, sx),
+                  left: -u(L.borderWidth, sx),
+                  right: -u(L.borderWidth, sx),
                 },
               ]}
             />
-            <View style={[styles.priceRow, { paddingTop: u(6, sx) }]}>
-              <View style={styles.priceGroup}>
+            <View style={styles.priceRow}>
+              <View
+                style={[
+                  styles.priceGroup,
+                  {
+                    paddingTop: u(6, sx),
+                    paddingBottom: u(6, sx),
+                  },
+                ]}
+                onLayout={handlePriceGroupLayout}
+              >
                 <Text
                   style={[
                     styles.priceOffer,
@@ -459,11 +476,11 @@ export function StoreDealProductCard({
                   ]}
                   {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                   numberOfLines={1}
-                  ellipsizeMode="tail"
+                  ellipsizeMode="clip"
                 >
                   {offerText}
                 </Text>
-                {originalText ? (
+                {showOriginalPrice && originalText ? (
                   <Text
                     style={[
                       styles.priceOriginal,
@@ -475,7 +492,6 @@ export function StoreDealProductCard({
                     ]}
                     {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                     numberOfLines={1}
-                    ellipsizeMode="tail"
                   >
                     {originalText}
                   </Text>
@@ -484,36 +500,33 @@ export function StoreDealProductCard({
               {showCoinPill ? (
                 <View
                   style={[
-                    styles.priceRowDivider,
+                    styles.coinColumn,
                     {
-                      backgroundColor: L.priceTopBorderColor,
-                      marginHorizontal: u(8, sx),
+                      borderLeftColor: L.priceTopBorderColor,
+                      paddingHorizontal: u(8, sx),
                     },
                   ]}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                />
-              ) : null}
-              {showCoinPill ? (
-                <View style={styles.coinPill}>
-                  <FyngoCoinImage
-                    width={u(L.coinWidth, sx)}
-                    height={u(L.coinHeight, sx)}
-                    accessibilityLabel="Reward points coin"
-                  />
-                  <Text
-                    style={[
-                      styles.points,
-                      {
-                        fontSize: u(L.pointsSize, sx),
-                        marginLeft: u(4, sx),
-                      },
-                    ]}
-                    {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                    numberOfLines={1}
-                  >
-                    {points}
-                  </Text>
+                >
+                  <View style={styles.coinPill}>
+                    <FyngoCoinImage
+                      width={u(L.coinWidth, sx)}
+                      height={u(L.coinHeight, sx)}
+                      accessibilityLabel="Reward points coin"
+                    />
+                    <Text
+                      style={[
+                        styles.points,
+                        {
+                          fontSize: u(L.pointsSize, sx),
+                          marginLeft: u(4, sx),
+                        },
+                      ]}
+                      {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                      numberOfLines={1}
+                    >
+                      {points}
+                    </Text>
+                  </View>
                 </View>
               ) : null}
             </View>
@@ -594,45 +607,24 @@ const styles = StyleSheet.create({
   },
   priceRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
     justifyContent: 'space-between',
   },
   priceRowContainer: {
-    // Wraps the price + coin row. No more bordered "pill" chrome —
-    // the only chrome is a single 1px top divider line (see
-    // `priceDividerLine`) that spans the card width edge-to-edge,
-    // and a 1px vertical divider between the centered price group
-    // and the coin pill (see `priceRowDivider`).
     backgroundColor: 'transparent',
-    // The container needs `position: 'relative'` so the absolutely
-    // positioned `priceDividerLine` can be anchored to the card's
-    // outer edges via `left: 0` / `right: 0` instead of relying on
-    // negative margins (which can be clipped or render asymmetrically
-    // depending on font scaling and layout rounding — the previous
-    // `marginHorizontal: -padding` approach left a thin sliver of
-    // background visible on the right side of the divider).
     position: 'relative',
+    alignSelf: 'stretch',
   },
   priceDividerLine: {
-    // 1px line drawn above the price row. Absolutely positioned
-    // and anchored to the card's outer edges (past the card's
-    // 10px content padding AND 1px border) via inline `left` and
-    // `right` values. The `top: 0` keeps the line flush with the
-    // top of the price container so it always sits directly above
-    // the price text.
     position: 'absolute',
     top: 0,
   },
-  priceRowDivider: {
-    // 1px vertical line that sits between the centered price group
-    // and the coin pill. Uses the same colour as the top divider
-    // and the card outline so the chrome reads as one continuous
-    // grid (horizontal top edge + vertical mid-line). `alignSelf:
-    // 'stretch'` makes the line fill the full height of the row so
-    // it visually connects the two halves (top to bottom of the
-    // price block).
-    width: 1,
+  coinColumn: {
+    borderLeftWidth: STORE_DEAL_PRODUCT_CARD_LAYOUT.priceTopBorderWidth,
     alignSelf: 'stretch',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   priceGroup: {
     // Holds the offer + original (strikethrough) prices. Takes the
@@ -653,21 +645,17 @@ const styles = StyleSheet.create({
   priceOffer: {
     fontFamily: FIGMA_FONT.semibold,
     color: STORE_DEAL_PRODUCT_CARD_LAYOUT.priceOfferColor,
-    flexShrink: 1,
+    flexShrink: 0,
   },
   priceOriginal: {
     fontFamily: FIGMA_FONT.regular,
     color: STORE_DEAL_PRODUCT_CARD_LAYOUT.priceOriginalColor,
     textDecorationLine: 'line-through',
-    // The original (strikethrough) is the secondary price — never
-    // grows, always ellipsizes if its width would otherwise push
-    // the row past the right edge of the card.
     flexShrink: 0,
   },
   coinPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginLeft: 6,
   },
   points: {
     fontFamily: FIGMA_FONT.medium,

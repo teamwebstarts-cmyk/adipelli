@@ -1,10 +1,26 @@
 import { apiWithAuth } from "./utils";
 import type { TaskLevel } from "@adipeli/shared-types/src/task";
 
+export type PromoEarningsSummary = {
+  coinsCredited: number;
+  claimsCompleted?: number;
+  perPromo?: Array<{
+    promoProductId?: string;
+    productName?: string;
+    coinReward?: number;
+    claimCompleted?: boolean;
+    claimsCompleted?: number;
+  }>;
+};
+
 export type ReceiptRewardsSummary = {
   linesParsed: number;
   cashbackCredited: number;
   tier: TaskLevel;
+  monthSpend?: number;
+  unlockSilver?: boolean;
+  unlockGold?: boolean;
+  promoEarnings?: PromoEarningsSummary;
 };
 
 export type DigitalReceiptListItem = {

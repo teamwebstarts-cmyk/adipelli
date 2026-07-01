@@ -28,6 +28,7 @@ import { FyngoSearchBar } from '@/components/search';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useDisplayCoinBalance } from '@/hooks/useDisplayCoinBalance';
 import { AuthCardBackground, PrimaryCta } from '../Auth/authFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { HOME_STORES_EMPTY_COPY } from '@/components/common/emptyStateAssets';
@@ -130,7 +131,6 @@ export default function CustomerHomeScreen() {
     adBanners,
     storeSpecialBanners,
     topDeals,
-    coinAmount,
     unreadNotificationCount,
     isStationLoading,
     isFeedRefreshing,
@@ -139,6 +139,7 @@ export default function CustomerHomeScreen() {
     onRefresh,
     toggleDealFavorite,
   } = useDashboardData();
+  const { coinAmount } = useDisplayCoinBalance();
 
   const [activeBannerIndex, setActiveBannerIndex] = useState(0);
   const [showLocationPrompt, setShowLocationPrompt] = useState(false);

@@ -38,6 +38,7 @@ import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useDisplayCoinBalance } from '@/hooks/useDisplayCoinBalance';
 import { fetchWithCache, queryKeys } from '@/hooks/query';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { coffeeStreakEnrollmentsService } from '@/services';
@@ -52,6 +53,7 @@ export default function CoffeeStreakEnrollmentsScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
   const { sx, u, screenWidth } = useFigmaScale();
+  const { coinAmount } = useDisplayCoinBalance();
 
   const [enrollments, setEnrollments] = useState<ICoffeeStreakEnrollment[]>([]);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
@@ -225,7 +227,7 @@ export default function CoffeeStreakEnrollmentsScreen() {
         <View style={styles.headerBlock}>
           <View style={styles.topRow}>
             <SettingsBackButton u={u} onPress={handleBack} />
-            <HomeCoinBadge sx={sx} amount={L.coinAmount} />
+            <HomeCoinBadge sx={sx} amount={coinAmount} />
           </View>
 
           <Text style={styles.title}>Coffee Streak</Text>

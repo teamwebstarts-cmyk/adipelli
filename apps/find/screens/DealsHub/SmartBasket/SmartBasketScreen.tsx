@@ -27,14 +27,12 @@
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  Animated,
   Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   View,
-  type LayoutChangeEvent,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -74,7 +72,6 @@ import {
 } from './smartBasketFigmaUi';
 import { useSmartBasket } from './useSmartBasket';
 import { useSmartBasketCoords } from './useSmartBasketCoords';
-import { useSmartBasketStickyHeader } from './useSmartBasketStickyHeader';
 
 type Props = {
   lat?: number;
@@ -122,43 +119,6 @@ export default function SmartBasketScreen({
 
   const [compareVisible, setCompareVisible] = useState(false);
   const [activeCategory, setActiveCategory] = useState<SmartBasketCategory>(SMART_BASKET_CATEGORY_ALL);
-  const {
-    collapseHeight,
-    titleTrailingGap,
-    handleScroll,
-    titleBlockTranslateY,
-    titleBlockOpacity,
-    titleClipHeight,
-    titleBlockMarginBottom,
-  } = useSmartBasketStickyHeader(u, 16);
-
-  const [expandedHeaderHeight, setExpandedHeaderHeight] = useState<number | null>(null);
-  const handleHeaderLayout = useCallback((event: LayoutChangeEvent) => {
-    const height = event.nativeEvent.layout.height;
-    setExpandedHeaderHeight((prev) => (prev == null ? height : Math.max(prev, height)));
-  }, []);
-
-  const expandedHeaderEstimate = useMemo(
-    () =>
-      insets.top +
-      u(16) +
-      u(20 + 35) +
-      collapseHeight +
-      titleTrailingGap +
-      u(layout.searchHeight),
-    [collapseHeight, insets.top, layout.searchHeight, titleTrailingGap, u],
-  );
-  const expandedHeader = expandedHeaderHeight ?? expandedHeaderEstimate;
-  const collapsedHeaderBase = expandedHeader - collapseHeight - titleTrailingGap;
-  const scrollSpacerHeight = expandedHeader;
-  const headerOverlayHeight = useMemo(
-    () =>
-      Animated.add(
-        collapsedHeaderBase,
-        Animated.add(titleClipHeight, titleBlockMarginBottom),
-      ),
-    [collapsedHeaderBase, titleBlockMarginBottom, titleClipHeight],
-  );
 
   const comparisonItems: ComparisonItem[] = liveComparisonItems;
 
@@ -215,31 +175,15 @@ export default function SmartBasketScreen({
           flex: 1,
           backgroundColor: FIGMA_COLORS.screenBg,
         },
-        topToMiddleBg: {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-        },
-        body: {
-          flex: 1,
-        },
         stickyHeader: {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          zIndex: 2,
-          backgroundColor: '#ffffff',
+          paddingHorizontal: u(layout.contentPadX),
+          paddingTop: insets.top + u(16),
+          paddingBottom: u(8),
         },
         scrollContent: {
           flexGrow: 1,
-          paddingBottom: insets.bottom + u(24),
-        },
-        headerBlock: {
           paddingHorizontal: u(layout.contentPadX),
-          paddingTop: insets.top + u(16),
-          position: 'relative',
-          zIndex: 1,
+          paddingBottom: insets.bottom + u(24),
         },
         topRow: {
           flexDirection: 'row',
@@ -268,6 +212,7 @@ export default function SmartBasketScreen({
           color: layout.subtitleColor,
           opacity: layout.subtitleOpacity,
           marginTop: u(4),
+          marginBottom: u(16),
         },
         searchBlock: {
           marginTop: 0,
@@ -278,7 +223,6 @@ export default function SmartBasketScreen({
         },
         listBlock: {
           flex: 1,
-          paddingHorizontal: u(layout.contentPadX),
           marginTop: u(layout.listMarginTop),
         },
         /* Empty state lives *inside* the main scroll, not as a separate
@@ -446,27 +390,102 @@ export default function SmartBasketScreen({
       >
         <TopToMiddleBg
           width={screenWidth}
-          height={u(layout.headerGradientHeight)}
+          height={u(layout.headerGradientHeight) + insets.top}
           preserveAspectRatio="none"
-          style={styles.topToMiddleBg}
+          style={{ position: 'absolute', top: 0, left: 0 }}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <View style={styles.body}>
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-          onScrollBeginDrag={onRefresh}
-        >
-          <View style={{ height: scrollSpacerHeight }} />
+      <View style={{ flex: 1 }}>
+        <View style={styles.stickyHeader}>
+          <View style={styles.topRow}>
+            <Pressable
+              onPress={handleBack}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              style={[
+                styles.backButton,
+                {
+                  width: u(layout.backButtonSize),
+                  height: u(layout.backButtonSize),
+                  borderRadius: u(layout.backButtonRadius),
+                },
+              ]}
+            >
+              <BackArrowIcon width={u(8)} height={u(13)} />
+            </Pressable>
+
+            <SmartBasketCartHeaderActions
+              u={u}
+              sx={sx}
+              cartCount={cartCount}
+              onCartPress={openCart}
+            />
+          </View>
+
+          <Text style={styles.title}>{SMART_BASKET_COPY.title}</Text>
+          <Text style={styles.subtitle}>{SMART_BASKET_COPY.subtitleExclusive}</Text>
+
+          <View style={styles.searchBlock}>
+            <SmartBasketSearchField
+              u={u}
+              sx={sx}
+              width={layout.contentWidth}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              onScannerPress={openScanner}
+            />
+            {typeaheadLoading || suggestions.length > 0 ? (
+              <View style={styles.suggestions}>
+                {typeaheadLoading ? (
+                  <View style={styles.suggestionRow}>
+                    <Text style={styles.suggestionText}>Searching…</Text>
+                  </View>
+                ) : (
+                  suggestions.map((s) => (
+                    <Pressable
+                      key={s.comparisonKey}
+                      style={styles.suggestionRow}
+                      onPress={() => {
+                        void selectSuggestionAndCompare({
+                          comparisonKey: s.comparisonKey,
+                          productId: s.productId,
+                          productName: s.productName,
+                          category: s.category,
+                          image: s.image,
+                        });
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Add ${s.productName} to basket`}
+                    >
+                      <Text style={styles.suggestionText} numberOfLines={1}>
+                        {s.productName}
+                      </Text>
+                      {s.category ? (
+                        <Text style={styles.suggestionMeta} numberOfLines={1}>
+                          {s.category}
+                        </Text>
+                      ) : null}
+                    </Pressable>
+                  ))
+                )}
+                {searchQuery ? (
+                  <Pressable
+                    style={styles.clearSearch}
+                    onPress={clearSearch}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear search"
+                  >
+                    <Text style={styles.clearSearchText}>Clear</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
 
           {categoryOptions.length > 1 ? (
-            <View style={[styles.categoryRow, { paddingHorizontal: u(layout.contentPadX) }]}>
+            <View style={styles.categoryRow}>
               <SmartBasketCategoryRow
                 u={u}
                 sx={sx}
@@ -476,7 +495,15 @@ export default function SmartBasketScreen({
               />
             </View>
           ) : null}
+        </View>
 
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={onRefresh}
+        >
           <View style={styles.listBlock}>
             {isEmpty ? (
               <View style={styles.emptyBlock}>
@@ -500,125 +527,6 @@ export default function SmartBasketScreen({
             )}
           </View>
         </ScrollView>
-
-        <Animated.View
-          style={[styles.stickyHeader, { height: headerOverlayHeight, overflow: 'hidden' }]}
-          pointerEvents="box-none"
-        >
-          <View style={StyleSheet.absoluteFillObject} pointerEvents="none">
-            <TopToMiddleBg
-              width={screenWidth}
-              height={u(layout.headerGradientHeight)}
-              preserveAspectRatio="none"
-              style={styles.topToMiddleBg}
-            />
-            <AuthCardBackground screenW={screenWidth} sx={sx} />
-          </View>
-
-          <View style={styles.headerBlock} onLayout={handleHeaderLayout}>
-            <View style={styles.topRow}>
-              <Pressable
-                onPress={handleBack}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                style={[
-                  styles.backButton,
-                  {
-                    width: u(layout.backButtonSize),
-                    height: u(layout.backButtonSize),
-                    borderRadius: u(layout.backButtonRadius),
-                  },
-                ]}
-              >
-                <BackArrowIcon width={u(8)} height={u(13)} />
-              </Pressable>
-
-              <SmartBasketCartHeaderActions
-                u={u}
-                sx={sx}
-                cartCount={cartCount}
-                onCartPress={openCart}
-              />
-            </View>
-
-            <Animated.View
-              style={{
-                height: titleClipHeight,
-                overflow: 'hidden',
-                marginBottom: titleBlockMarginBottom,
-              }}
-            >
-              <Animated.View
-                style={{
-                  opacity: titleBlockOpacity,
-                  transform: [{ translateY: titleBlockTranslateY }],
-                }}
-              >
-                <Text style={styles.title}>{SMART_BASKET_COPY.title}</Text>
-                <Text style={styles.subtitle}>
-                  {SMART_BASKET_COPY.subtitleExclusive}
-                </Text>
-              </Animated.View>
-            </Animated.View>
-
-            <View style={styles.searchBlock}>
-              <SmartBasketSearchField
-                u={u}
-                sx={sx}
-                width={layout.contentWidth}
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onScannerPress={openScanner}
-              />
-              {typeaheadLoading || suggestions.length > 0 ? (
-                <View style={styles.suggestions}>
-                  {typeaheadLoading ? (
-                    <View style={styles.suggestionRow}>
-                      <Text style={styles.suggestionText}>Searching…</Text>
-                    </View>
-                  ) : (
-                    suggestions.map((s) => (
-                      <Pressable
-                        key={s.comparisonKey}
-                        style={styles.suggestionRow}
-                        onPress={() => {
-                          void selectSuggestionAndCompare({
-                            comparisonKey: s.comparisonKey,
-                            productId: s.productId,
-                            productName: s.productName,
-                            category: s.category,
-                            image: s.image,
-                          });
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Add ${s.productName} to basket`}
-                      >
-                        <Text style={styles.suggestionText} numberOfLines={1}>
-                          {s.productName}
-                        </Text>
-                        {s.category ? (
-                          <Text style={styles.suggestionMeta} numberOfLines={1}>
-                            {s.category}
-                          </Text>
-                        ) : null}
-                      </Pressable>
-                    ))
-                  )}
-                  {searchQuery ? (
-                    <Pressable
-                      style={styles.clearSearch}
-                      onPress={clearSearch}
-                      accessibilityRole="button"
-                      accessibilityLabel="Clear search"
-                    >
-                      <Text style={styles.clearSearchText}>Clear</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              ) : null}
-            </View>
-          </View>
-        </Animated.View>
       </View>
 
       <SmartBasketCompareModal

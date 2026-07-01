@@ -100,6 +100,7 @@ export const REFERRAL_COPY = {
   referralCodeSubtitle: 'Share your code with friends',
   referralCodeHint: 'Ask your friend to enter this code when they create an account.',
   shareButton: 'Share your invite',
+  copyToast: 'Code copied — paste it in WhatsApp or any chat',
   recentTitle: 'Recent Referrals',
   recentSubtitle: 'Latest activity from your invites',
   recentEmptyTitle: 'No Referrals yet',

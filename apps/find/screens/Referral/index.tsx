@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   Platform,
   RefreshControl,
   ScrollView,
@@ -15,6 +14,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Toast, { type ToastType } from '@/components/Toast';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { useDisplayCoinBalance } from '@/hooks/useDisplayCoinBalance';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
@@ -25,6 +25,7 @@ import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
 import { referralService, type ReferralRecord, type ReferralStats } from '@/services';
+import { buildReferralShareMessage } from '@/utils/referralShareMessage';
 
 import { REFERRAL_COPY, REFERRAL_LAYOUT } from './referralScreenAssets';
 import {
@@ -52,6 +53,19 @@ export default function ReferralScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const hasLoadedRef = useRef(false);
+  const [toast, setToast] = useState<{
+    visible: boolean;
+    message: string;
+    type: ToastType;
+  }>({ visible: false, message: '', type: 'success' });
+
+  const showToast = useCallback((message: string, type: ToastType = 'success') => {
+    setToast({ visible: true, message, type });
+  }, []);
+
+  const hideToast = useCallback(() => {
+    setToast((prev) => ({ ...prev, visible: false }));
+  }, []);
 
   // ── Data fetch ────────────────────────────────────────────────────────────
 
@@ -110,22 +124,34 @@ export default function ReferralScreen() {
     if (!code) return;
     try {
       await Clipboard.setStringAsync(code);
-      Alert.alert('Copied!', `Referral code "${code}" copied to clipboard.`);
+      showToast(REFERRAL_COPY.copyToast, 'success');
     } catch {
-      // Clipboard not available — fallback to share
-      Share.share({ message: code, title: 'Your Referral Code' }).catch(() => { });
+      const message = buildReferralShareMessage({
+        code,
+        link: stats?.referralLink,
+        referrerReward: stats?.rewardPerReferral,
+        friendReward: stats?.welcomeBonus ?? stats?.rewardPerReferral,
+      });
+      Share.share({ message, title: 'Join me on Fyngo' }).catch(() => { });
     }
-  }, [stats?.referralCode]);
+  }, [showToast, stats]);
 
   const handleShareInvite = useCallback(async () => {
     const code = stats?.referralCode;
-    const reward = stats?.rewardPerReferral ?? 50;
-    const welcome = stats?.welcomeBonus ?? reward;
-    const message = code
-      ? `Join me on Fyngo! Use my referral code ${code} when you sign up and get ${welcome} coins when you complete your first scan.`
-      : 'Join me on Fyngo!';
+    if (!code) return;
+
+    const message = buildReferralShareMessage({
+      code,
+      link: stats.referralLink,
+      referrerReward: stats.rewardPerReferral,
+      friendReward: stats.welcomeBonus ?? stats.rewardPerReferral,
+    });
+
     try {
-      await Share.share({ message, title: 'Join Fyngo' });
+      await Share.share({
+        message,
+        title: 'Join me on Fyngo',
+      });
     } catch {
       // User dismissed — no action needed
     }
@@ -271,6 +297,14 @@ export default function ReferralScreen() {
           <ReferralQuestionsCard u={u} />
         </View>
       </ScrollView>
+
+      <Toast
+        visible={toast.visible}
+        message={toast.message}
+        type={toast.type}
+        duration={2800}
+        onHide={hideToast}
+      />
     </View>
   );
 }

@@ -15,8 +15,8 @@ export const DEALS_LAYOUT = {
   contentPadX: 21.5,
   contentWidth: 385,
   headerGradientHeight: 470,
-  /** Matches Referral / Wallet sticky header — peach band under gradient */
-  stickyHeaderBg: '#FFF5EE',
+  /** Taller Deals chrome (tabs + search) — extend gradient like Search Store. */
+  headerGradientExtra: 140,
   titleSize: 24,
   titleColor: '#101010',
   subtitleSize: 16,

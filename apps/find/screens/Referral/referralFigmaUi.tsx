@@ -11,6 +11,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
+import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 import type { ReferralRecord } from '@/services/referral';
 import { REFERRAL_HISTORY_ICONS, REFERRAL_HISTORY_IMAGES } from '@/screens/ReferralHistory/referralHistoryScreenAssets';
 
@@ -144,38 +145,10 @@ function ReferralCardHeader({
   );
 }
 
-// ─── Coin Badge ─────────────────────────────────────────────────────────────
 
-export function ReferralCoinBadge({ u, amount }: ScaleProps & { amount?: string }) {
-  const L = REFERRAL_LAYOUT;
-  const displayAmount = amount != null && amount !== '' ? amount : '0';
-  return (
-    <View
-      style={[
-        styles.coinBadge,
-        {
-          height: u(L.coinBadgeHeight),
-          minWidth: u(L.coinBadgeMinWidth),
-          borderRadius: u(L.coinBadgeRadius),
-          paddingHorizontal: u(8),
-        },
-      ]}
-    >
-      <FyngoCoinImage
-        width={u(L.coinIconWidth)}
-        height={u(L.coinIconHeight)}
-        accessibilityLabel="Reward coins"
-      />
-      <Text
-        style={[
-          styles.coinAmount,
-          { fontSize: u(L.coinAmountSize), marginLeft: u(4) },
-        ]}
-      >
-        {displayAmount}
-      </Text>
-    </View>
-  );
+// ponytail: thin alias — all screens use the same Home header coin badge
+export function ReferralCoinBadge({ sx, amount }: { sx: number; amount?: string }) {
+  return <HomeCoinBadge sx={sx} amount={amount} />;
 }
 
 // ─── Banner ─────────────────────────────────────────────────────────────────

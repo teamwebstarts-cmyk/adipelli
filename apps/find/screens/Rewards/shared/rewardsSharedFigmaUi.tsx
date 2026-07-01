@@ -12,6 +12,7 @@ import Svg, { Circle, G, Path } from 'react-native-svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { ProductCardShadowShell } from '@/components/common';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
+import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 
 import {
   REWARDS_CARD_SHADOW,
@@ -25,36 +26,9 @@ export { FyngoScanReceiptBanner, RewardsScanReceiptBanner } from '@/components/s
 
 type ScaleProps = { u: (n: number) => number };
 
-export function RewardsCoinBadge({ u, amount }: ScaleProps & { amount?: string }) {
-  const L = REWARDS_SHARED_LAYOUT;
-  const displayAmount = amount != null && amount !== '' ? amount : '0';
-  return (
-    <View
-      style={[
-        styles.coinBadge,
-        {
-          height: u(L.coinBadgeHeight),
-          minWidth: u(L.coinBadgeMinWidth),
-          borderRadius: u(L.coinBadgeRadius),
-          paddingHorizontal: u(8),
-        },
-      ]}
-    >
-      <FyngoCoinImage
-        width={u(23.542)}
-        height={u(24.659)}
-        accessibilityLabel="Coin balance icon"
-      />
-      <Text
-        style={[
-          styles.coinAmount,
-          { fontSize: u(13), marginLeft: u(4) },
-        ]}
-      >
-        {displayAmount}
-      </Text>
-    </View>
-  );
+// ponytail: thin alias — all screens use the same Home header coin badge
+export function RewardsCoinBadge({ sx, amount }: { sx: number; amount?: string }) {
+  return <HomeCoinBadge sx={sx} amount={amount} />;
 }
 
 export function RewardsHelpButton({ u, onPress }: ScaleProps & { onPress: () => void }) {

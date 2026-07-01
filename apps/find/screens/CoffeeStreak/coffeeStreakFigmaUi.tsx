@@ -37,19 +37,19 @@ export function CoffeeStreakHeroCard({
   storeName,
   onScanPress,
   headline,
-  showBody = true,
+  subtitle,
 }: ScaleProps & {
   storeName: string;
   onScanPress?: () => void;
   headline?: string;
-  /** When false, hides the subtitle under the headline (e.g. after today's scan). */
-  showBody?: boolean;
+  subtitle?: string;
 }) {
   const L = COFFEE_STREAK_LAYOUT;
   const copy = COFFEE_STREAK_COPY;
   const StorePin = COFFEE_STREAK_ICONS.storePin;
   const HeroStar = COFFEE_STREAK_ICONS.heroStar;
   const resolvedHeadline = headline ?? copy.headline;
+  const resolvedSubtitle = subtitle ?? copy.body;
 
   return (
     <ProductCardShadowShell
@@ -145,7 +145,6 @@ export function CoffeeStreakHeroCard({
             fontSize: u(L.headlineSize),
             lineHeight: u(L.headlineLineHeight),
             color: '#190800',
-            textTransform: 'capitalize',
             maxWidth: u(240),
             ...androidFont,
           }}
@@ -153,24 +152,22 @@ export function CoffeeStreakHeroCard({
           {resolvedHeadline}
         </Text>
 
-        {showBody ? (
-          <Text
-            style={{
-              position: 'absolute',
-              left: u(L.heroContentPadLeft),
-              top: u(L.heroBodyTop),
-              zIndex: 3,
-              fontFamily: FIGMA_FONT.regular,
-              fontSize: u(L.bodySize),
-              lineHeight: u(L.bodyLineHeight),
-              color: '#190800',
-              maxWidth: u(220),
-              ...androidFont,
-            }}
-          >
-            {copy.body}
-          </Text>
-        ) : null}
+        <Text
+          style={{
+            position: 'absolute',
+            left: u(L.heroContentPadLeft),
+            top: u(L.heroBodyTop),
+            zIndex: 3,
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(L.bodySize),
+            lineHeight: u(L.bodyLineHeight),
+            color: '#190800',
+            maxWidth: u(220),
+            ...androidFont,
+          }}
+        >
+          {resolvedSubtitle}
+        </Text>
 
         <View
           style={{

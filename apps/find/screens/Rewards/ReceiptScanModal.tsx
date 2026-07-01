@@ -14,13 +14,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import {
   X,
-  Medal,
-  CheckCircle2,
   FileImage,
-  Loader2,
   AlertCircle,
 } from 'lucide-react-native';
 import type { TaskLevel } from '@adipeli/shared-types/src/task';
@@ -29,6 +27,11 @@ import { invalidateCoinCaches } from '@/hooks/useDisplayCoinBalance';
 import { buildPromoEarningsToastMessage } from '@/utils/promoEarningsToast';
 import { mapReceiptScanUserMessage } from '@/utils/receiptScanUserError';
 import Toast from '@/components/Toast';
+import {
+  ReceiptScanProcessingSheet,
+  ReceiptScanSuccessSheet,
+  receiptScanSheetStyles,
+} from '@/components/common/ReceiptScanBottomSheet';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { REWARDS_ICONS, REWARDS_IMAGES, REWARDS_SHARED_LAYOUT } from './shared/rewardsSharedAssets';
@@ -63,6 +66,41 @@ function friendlyError(e: unknown): string {
   return mapReceiptScanUserMessage(raw);
 }
 
+function buildSuccessDescription(
+  tier: TaskLevel,
+  cashbackCredited: number,
+): React.ReactNode {
+  const em = { fontFamily: FIGMA_FONT.semibold, color: '#0F172A' };
+  const body = { fontFamily: FIGMA_FONT.regular, fontSize: 14, lineHeight: 21, color: '#6B7280', textAlign: 'center' as const };
+
+  if (tier === 'bronze') {
+    return cashbackCredited > 0 ? (
+      <Text style={body}>Added to Bronze (0.8% of today’s qualifying total, once per UTC day after 10 receipts or $200).</Text>
+    ) : (
+      <Text style={body}>
+        Bronze pays once per UTC day after <Text style={em}>10 receipts</Text> or{' '}
+        <Text style={em}>$200</Text> (0.8% that day). Receipt is in Digital receipts.
+      </Text>
+    );
+  }
+  if (tier === 'silver') {
+    return cashbackCredited > 0 ? (
+      <Text style={body}>Added to Silver (1% after 15 receipts or $300 that UTC day).</Text>
+    ) : (
+      <Text style={body}>
+        Silver pays after <Text style={em}>15 receipts</Text> or <Text style={em}>$300</Text> that UTC day (1%). Receipt in Digital receipts.
+      </Text>
+    );
+  }
+  return cashbackCredited > 0 ? (
+    <Text style={body}>Added to Gold (1.2% after 20 receipts or $800 that UTC day).</Text>
+  ) : (
+    <Text style={body}>
+      Gold pays after <Text style={em}>20 receipts</Text> or <Text style={em}>$800</Text> that UTC day (1.2%). Receipt in Digital receipts.
+    </Text>
+  );
+}
+
 export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: ReceiptScanFlowProps) {
   const insets = useSafeAreaInsets();
   const { u, screenWidth, screenHeight } = useFigmaScale(REWARDS_SHARED_LAYOUT.frameWidth);
@@ -79,6 +117,9 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
   }>({ visible: false, message: '', type: 'success' });
   const [torchOn, setTorchOn] = useState(false);
   const [barActive, setBarActive] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const isModalOpen = step === 'processing' || step === 'done';
 
   const HelpIcon = REWARDS_ICONS.help;
   const cameraReady = !!cameraPermission?.granted;
@@ -163,6 +204,7 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
     }
     setError(null);
     setBarActive(true);
+    setUploading(true);
     setStep('processing');
     try {
       const out = await purchaseRewardsService.fromReceiptRewards({
@@ -182,8 +224,16 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
       setBarActive(false);
       setStep('preview');
       setError(friendlyError(e));
+    } finally {
+      setUploading(false);
     }
   }, [asset, rewardsTier, onScanSuccess]);
+
+  const handleBackToReceipt = useCallback(() => {
+    if (step === 'processing') {
+      setStep('preview');
+    }
+  }, [step]);
 
   const finishDone = useCallback(() => {
     handleClose();
@@ -418,137 +468,36 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
           color: '#FFFFFF',
           fontSize: u(15),
         },
-        processingCard: {
+        previewFrameDimmed: {
+          opacity: 0.55,
+        },
+        previewModalLayer: {
+          ...StyleSheet.absoluteFillObject,
+          zIndex: 50,
+          justifyContent: 'flex-end',
+        },
+        previewModalBackdrop: {
+          ...StyleSheet.absoluteFillObject,
+        },
+        previewModalBackdropTint: {
+          backgroundColor: 'rgba(15, 23, 42, 0.35)',
+        },
+        processingBanner: {
           flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingHorizontal: u(24),
-          backgroundColor: '#FFFFFF',
-        },
-        processingIconRing: {
-          width: u(88),
-          height: u(88),
-          borderRadius: u(44),
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: '#FFE6D5',
-          marginBottom: u(20),
-        },
-        processingTitle: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(20),
-          color: '#0F172A',
-          textAlign: 'center',
-          marginBottom: u(8),
-        },
-        processingText: {
-          fontFamily: FIGMA_FONT.regular,
-          fontSize: u(14),
-          color: '#64748B',
-          textAlign: 'center',
-          lineHeight: u(21),
-          marginBottom: u(20),
-        },
-        processingHintRow: {
           flexDirection: 'row',
           alignItems: 'center',
-          gap: u(6),
+          justifyContent: 'center',
+          gap: u(10),
+          height: u(54),
+          borderRadius: u(13),
+          backgroundColor: '#FFF7ED',
+          borderWidth: 1,
+          borderColor: '#FFEDD5',
         },
-        processingHint: {
+        processingBannerText: {
           fontFamily: FIGMA_FONT.medium,
-          fontSize: u(12),
-          color: '#64748B',
-        },
-        successScreen: {
-          flex: 1,
-          backgroundColor: '#FFFFFF',
-          paddingHorizontal: u(16),
-          paddingTop: insets.top + u(40),
-          justifyContent: 'center',
-        },
-        successShell: {
-          borderRadius: u(20),
-          padding: u(24),
-          marginBottom: u(24),
-          borderWidth: 1,
-          borderColor: '#FFE6D5',
-          overflow: 'hidden',
-          alignItems: 'center',
-        },
-        successIconRing: {
-          alignItems: 'center',
-          marginBottom: u(16),
-        },
-        successIconInner: {
-          width: u(72),
-          height: u(72),
-          borderRadius: u(36),
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: '#FE5200',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 8,
-          elevation: 4,
-        },
-        successTitle: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(22),
-          color: '#0F172A',
-          textAlign: 'center',
-          marginBottom: u(12),
-        },
-        amountPill: {
-          alignSelf: 'center',
-          flexDirection: 'row',
-          alignItems: 'baseline',
-          gap: u(8),
-          backgroundColor: '#FFF5F0',
-          paddingHorizontal: u(16),
-          paddingVertical: u(10),
-          borderRadius: u(14),
-          borderWidth: 1,
-          borderColor: '#FFE6D5',
-          marginBottom: u(16),
-        },
-        amountPillLabel: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(12),
-          color: '#FE5200',
-          textTransform: 'uppercase',
-          letterSpacing: 0.5,
-        },
-        amountPillValue: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(24),
-          color: '#FE5200',
-        },
-        successBody: {
-          fontFamily: FIGMA_FONT.regular,
           fontSize: u(14),
-          lineHeight: u(22),
-          color: '#475569',
-          textAlign: 'center',
-        },
-        successEm: {
-          fontFamily: FIGMA_FONT.semibold,
-          color: '#0F172A',
-        },
-        doneBtnWrap: {
-          borderRadius: u(14),
-          overflow: 'hidden',
-          marginBottom: insets.bottom + u(20),
-        },
-        doneBtn: {
-          height: u(60),
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-        doneBtnText: {
-          fontFamily: FIGMA_FONT.semibold,
-          color: '#FFFFFF',
-          fontSize: u(16),
-          letterSpacing: 0.3,
+          color: '#FE5200',
         },
         errorBanner: {
           flexDirection: 'row',
@@ -695,17 +644,27 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
         </View>
       )}
 
-      {step === 'preview' && asset && (
+      {(step === 'preview' || step === 'processing' || step === 'done') && asset && (
         <View style={styles.previewContainer}>
           <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
           <View style={styles.previewHeader}>
             <Text style={styles.previewHeaderTitle}>Preview Scan</Text>
-            <TouchableOpacity onPress={() => { setBarActive(false); setStep('pick'); }} style={styles.previewCloseBtn} accessibilityRole="button" accessibilityLabel="Back">
-              <X size={22} color="#0F172A" />
+            <TouchableOpacity
+              onPress={() => {
+                if (uploading) return;
+                setBarActive(false);
+                setStep('pick');
+              }}
+              style={styles.previewCloseBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              disabled={uploading}
+            >
+              <X size={22} color={uploading ? '#94A3B8' : '#0F172A'} />
             </TouchableOpacity>
           </View>
           <View style={styles.previewBody}>
-            {error ? (
+            {error && !isModalOpen ? (
               <View style={[styles.errorBanner, { width: '100%', marginHorizontal: 0 }]}>
                 <View style={styles.errorIconWrap}>
                   <AlertCircle size={20} color="#B45309" strokeWidth={2.2} />
@@ -713,98 +672,58 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
                 <Text style={styles.errorText}>{error}</Text>
               </View>
             ) : null}
-            <View style={styles.previewFrame}>
+            <View style={[styles.previewFrame, isModalOpen && styles.previewFrameDimmed]}>
               <Image source={{ uri: asset.uri }} style={styles.previewImage} resizeMode="contain" />
             </View>
           </View>
-          <View style={styles.previewActions}>
-            <TouchableOpacity
-              style={styles.ghostBtn}
-              onPress={() => {
-                setAsset(null);
-                setStep('pick');
-              }}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.ghostLabel}>Retake</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.submitBtnWrap} onPress={processReceipt} activeOpacity={0.9}>
-              <LinearGradient colors={['#FE5200', '#FF6B00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.submitBtn}>
-                <Text style={styles.submitLabel}>Submit Receipt</Text>
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
-
-      {step === 'processing' && (
-        <View style={styles.processingCard}>
-          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-          <View style={styles.processingIconRing}>
-            <ActivityIndicator size="large" color="#FE5200" />
-          </View>
-          <Text style={styles.processingTitle}>Processing Receipt…</Text>
-          <Text style={styles.processingText}>We are reading items and validating cashback. Usually under a minute.</Text>
-          <View style={styles.processingHintRow}>
-            <Loader2 size={16} color="#64748B" strokeWidth={2.2} />
-            <Text style={styles.processingHint}>Keep this screen open</Text>
-          </View>
-        </View>
-      )}
-
-      {step === 'done' && cashbackCredited != null && (
-        <View style={styles.successScreen}>
-          <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
-          <View style={styles.successShell}>
-            <View style={styles.successIconRing}>
-              <LinearGradient colors={['#FE5200', '#FF6B00']} style={styles.successIconInner}>
-                <CheckCircle2 size={36} color="#FFFFFF" strokeWidth={2.4} />
-              </LinearGradient>
-            </View>
-            <Text style={styles.successTitle}>
-              {cashbackCredited > 0 ? 'Cash Back Added!' : 'Receipt Saved!'}
-            </Text>
-            {cashbackCredited > 0 ? (
-              <View style={styles.amountPill}>
-                <Text style={styles.amountPillLabel}>Credited</Text>
-                <Text style={styles.amountPillValue}>${cashbackCredited.toFixed(2)}</Text>
-              </View>
-            ) : null}
-            <Text style={styles.successBody}>
-              {rewardsTier === 'bronze' ? (
-                cashbackCredited > 0 ? (
-                  <>Added to Bronze (0.8% of today’s qualifying total, once per UTC day after 10 receipts or $200).</>
-                ) : (
-                  <>
-                    Bronze pays once per UTC day after <Text style={styles.successEm}>10 receipts</Text> or{' '}
-                    <Text style={styles.successEm}>$200</Text> (0.8% that day). Receipt is in Digital receipts.
-                  </>
-                )
-              ) : rewardsTier === 'silver' ? (
-                cashbackCredited > 0 ? (
-                  <>Added to Silver (1% after 15 receipts or $300 that UTC day).</>
-                ) : (
-                  <>
-                    Silver pays after <Text style={styles.successEm}>15 receipts</Text> or{' '}
-                    <Text style={styles.successEm}>$300</Text> that UTC day (1%). Receipt in Digital receipts.
-                  </>
-                )
-              ) : cashbackCredited > 0 ? (
-                <>Added to Gold (1.2% after 20 receipts or $800 that UTC day).</>
+          {!isModalOpen ? (
+            <View style={styles.previewActions}>
+              {uploading ? (
+                <View style={styles.processingBanner}>
+                  <ActivityIndicator size="small" color="#FE5200" />
+                  <Text style={styles.processingBannerText}>Processing receipt…</Text>
+                </View>
               ) : (
                 <>
-                  Gold pays after <Text style={styles.successEm}>20 receipts</Text> or{' '}
-                  <Text style={styles.successEm}>$800</Text> that UTC day (1.2%). Receipt in Digital receipts.
+                  <TouchableOpacity
+                    style={styles.ghostBtn}
+                    onPress={() => {
+                      setAsset(null);
+                      setStep('pick');
+                    }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.ghostLabel}>Retake</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.submitBtnWrap} onPress={processReceipt} activeOpacity={0.9}>
+                    <LinearGradient colors={['#FE5200', '#FF6B00']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.submitBtn}>
+                      <Text style={styles.submitLabel}>Submit Receipt</Text>
+                    </LinearGradient>
+                  </TouchableOpacity>
                 </>
               )}
-            </Text>
-          </View>
+            </View>
+          ) : null}
 
-          <TouchableOpacity style={styles.doneBtnWrap} onPress={finishDone} activeOpacity={0.9}>
-            <LinearGradient colors={['#FE5200', '#FF6B00']} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.doneBtn}>
-              <Text style={styles.doneBtnText}>Done</Text>
-            </LinearGradient>
-          </TouchableOpacity>
+          {isModalOpen ? (
+            <View style={styles.previewModalLayer} pointerEvents="box-none">
+              <View style={styles.previewModalBackdrop} pointerEvents="none">
+                <BlurView intensity={28} tint="dark" style={StyleSheet.absoluteFill} />
+                <View style={[StyleSheet.absoluteFill, styles.previewModalBackdropTint]} pointerEvents="none" />
+              </View>
+              {step === 'processing' ? (
+                <ReceiptScanProcessingSheet onBackToReceipt={handleBackToReceipt} />
+              ) : cashbackCredited != null ? (
+                <ReceiptScanSuccessSheet
+                  title={cashbackCredited > 0 ? 'Cashback added' : 'Receipt saved'}
+                  description={buildSuccessDescription(rewardsTier, cashbackCredited)}
+                  creditLabel={cashbackCredited > 0 ? 'Credited' : undefined}
+                  creditValue={cashbackCredited > 0 ? `$${cashbackCredited.toFixed(2)}` : undefined}
+                  onDone={finishDone}
+                />
+              ) : null}
+            </View>
+          ) : null}
         </View>
       )}
       <Toast

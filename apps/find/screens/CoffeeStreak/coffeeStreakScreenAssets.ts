@@ -185,6 +185,7 @@ export const COFFEE_STREAK_COPY = {
   scansLeft: (count: number) => `${count} scans left to rewards`,
   headline: 'Day 6 in ready',
   body: 'Buy coffee or tea, then scan today\'s receipt.',
+  doneTodaySubtitle: 'Come back tomorrow to continue your streak.',
   statCurrent: 'Current Streak',
   statBest: 'Best Streak',
   legendComplete: 'Complete',

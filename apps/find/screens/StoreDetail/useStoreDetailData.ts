@@ -23,7 +23,8 @@ import {
 } from '../../hooks/query';
 import { filterProductsForUser } from '../../services/ageRestriction';
 
-import type { OpeningHoursDay } from './storeDetailHours';
+import type { OpeningHoursDay, OpeningHoursEntry } from './storeDetailHours';
+import { mapOpeningHoursToModalSchedule } from './storeDetailHours';
 import {
   buildProductFilters,
   mapAdCampaignsToFlashSaleBanners,
@@ -37,7 +38,7 @@ import {
   type StoreDetailReviewsSummary,
   type StoreInventoryItem,
 } from './storeDetailMappers';
-import { mapOpeningHoursToModalSchedule, type OpeningHoursEntry } from './storeDetailHours';
+import { isCoffeeStreakPartnerStore } from '../../utils/coffeeStreakPartner';
 import {
   STORE_REVIEW_UPDATED_EVENT,
   type StoreReviewUpdatedPayload,
@@ -524,11 +525,10 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     [rawStation?.openingHours],
   );
 
-  const isStreakPartner = useMemo(() => {
-    if (!rawStation) return false;
-    const flag = (rawStation as { isStreakPartner?: unknown }).isStreakPartner;
-    return flag === true;
-  }, [rawStation]);
+  const isStreakPartner = useMemo(
+    () => isCoffeeStreakPartnerStore(rawStation as { isStreakPartner?: unknown; status?: unknown }),
+    [rawStation],
+  );
 
   const refresh = useCallback(async () => {
     setInventoryRefreshKey((key) => key + 1);

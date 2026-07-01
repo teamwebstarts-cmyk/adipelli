@@ -38,6 +38,32 @@ describe("coffeeStreakAdapter", () => {
     expect(headline).toBe("Day 1 complete");
   });
 
+  it("shows scan subtitle when day is ready", () => {
+    const { buildHeroSubtitle } = require("../screens/CoffeeStreak/coffeeStreakAdapter");
+    expect(
+      buildHeroSubtitle(
+        baseStreak({
+          currentStreak: 0,
+          completedDays: [],
+          canScanToday: true,
+        })
+      )
+    ).toContain("coffee or tea");
+  });
+
+  it("shows short done-today subtitle after scan", () => {
+    const { buildHeroSubtitle } = require("../screens/CoffeeStreak/coffeeStreakAdapter");
+    expect(
+      buildHeroSubtitle(
+        baseStreak({
+          currentStreak: 1,
+          completedDays: [1],
+          canScanToday: false,
+        })
+      )
+    ).toBe("Come back tomorrow to continue your streak.");
+  });
+
   it("does not mark next day as today when scan already done", () => {
     const days = buildJourneyDays(
       baseStreak({

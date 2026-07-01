@@ -66,21 +66,27 @@ export function RewardsReceiptRow({
       </View>
 
       <View style={[styles.bodyRow, { marginTop: u(6) }]}>
-        <Text
-          style={[
-            styles.title,
-            {
-              fontSize: u(14),
-              lineHeight: u(18),
-              flex: 1,
-              marginRight: u(8),
-            },
-          ]}
-          numberOfLines={item.compact ? 1 : 2}
-          ellipsizeMode="tail"
-        >
-          {item.title}
-        </Text>
+        <View style={[styles.titleCol, { flex: 1, marginRight: u(8) }]}>
+          <Text
+            style={[
+              styles.title,
+              { fontSize: u(14), lineHeight: u(18) },
+            ]}
+            numberOfLines={item.compact ? 1 : undefined}
+          >
+            {item.title}
+          </Text>
+          {item.subtitle && !item.compact ? (
+            <Text
+              style={[
+                styles.subtitle,
+                { fontSize: u(12), lineHeight: u(16), marginTop: u(2) },
+              ]}
+            >
+              {item.subtitle}
+            </Text>
+          ) : null}
+        </View>
         <Text
           style={[
             styles.amount,

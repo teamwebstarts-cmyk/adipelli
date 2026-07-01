@@ -147,6 +147,7 @@ export type SavedReceiptItem = {
   id: string;
   label: string;
   title: string;
+  subtitle?: string;
   lines: string;
   date: string;
   amount: string;

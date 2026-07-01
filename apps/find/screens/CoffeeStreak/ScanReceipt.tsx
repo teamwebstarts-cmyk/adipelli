@@ -31,15 +31,13 @@ import {
   RotateCcw,
   ScanLine,
   Send,
-  Sparkles,
   Store,
   X,
   XCircle,
-  Flame,
   Info,
   FileImage,
-  Loader2,
   Camera,
+  RefreshCw,
 } from "lucide-react-native";
 
 import { streakService } from "../../services";
@@ -89,12 +87,6 @@ type ScanResultState = {
   };
 };
 
-type ProcessingPhase =
-  | "idle"
-  | "uploading"
-  | "reading"
-  | "finalising";
-
 type Step = "pick" | "preview" | "processing" | "done";
 
 type PickedAsset = {
@@ -130,13 +122,6 @@ function getFriendlyError(
 function getErrorAccent(type?: string) {
   return getScanErrorAccent(type as ScanErrorType);
 }
-
-/* ─── Processing steps config (3 steps, orange-themed) ─── */
-const PROCESSING_STEPS: { phase: ProcessingPhase; label: string; sublabel: string }[] = [
-  { phase: "uploading", label: "Uploading receipt", sublabel: "Sending your photo…" },
-  { phase: "reading", label: "Reading receipt", sublabel: "Looking for items & date…" },
-  { phase: "finalising", label: "Confirming details", sublabel: "Almost done…" },
-];
 
 /* ─── Shared status bar pill (Fyngo orange) ─── */
 function StatusBarPill({ active, storeName }: { active: boolean; storeName?: string }) {
@@ -290,720 +275,259 @@ function CloseIcon() {
   );
 }
 
-/* ─── Processing step pill (horizontal variant for bottom sheet) ─── */
-function ProcessingStepPill({
-  label,
-  status,
+/* ─── Bottom sheet shell (Figma: processing + success modals) ─── */
+function ScanBottomSheet({
+  children,
+  footer,
 }: {
-  label: string;
-  status: "pending" | "active" | "done";
+  children: React.ReactNode;
+  footer: React.ReactNode;
 }) {
-  /* Subtle background opacity pulse for the active pill so the user
-     sees the loop without us fighting the StyleSheet types. */
-  const pulse = useRef(new Animated.Value(1)).current;
+  const sheetY = useRef(new Animated.Value(SH)).current;
 
   useEffect(() => {
-    if (status !== "active") return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, {
-          toValue: 0.78,
-          duration: 700,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulse, {
-          toValue: 1,
-          duration: 700,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [status, pulse]);
-
-  const isDone = status === "done";
-  const isActive = status === "active";
+    Animated.spring(sheetY, {
+      toValue: 0,
+      friction: 10,
+      tension: 68,
+      useNativeDriver: true,
+    }).start();
+  }, [sheetY]);
 
   return (
-    <Animated.View
-      style={[
-        stepPillStyles.pill,
-        {
-          backgroundColor: isDone
-            ? BRAND.orange
-            : isActive
-              ? "#FFEDD5"
-              : "#FFFFFF",
-          borderColor: isActive || isDone ? BRAND.orange : "#FFE0CC",
-          opacity: isActive ? pulse : 1,
-        },
-      ]}
-    >
-      {isDone ? (
-        <CheckCircle2 size={12} color={BRAND.white} strokeWidth={3} />
-      ) : isActive ? (
-        <Loader2 size={12} color={BRAND.orange} strokeWidth={2.5} />
-      ) : (
-        <View style={stepPillStyles.dot} />
-      )}
-      <Text
-        style={[
-          stepPillStyles.label,
-          isDone && stepPillStyles.labelDone,
-          isActive && stepPillStyles.labelActive,
-        ]}
-        numberOfLines={1}
+    <View style={sheetModalStyles.overlay} pointerEvents="box-none">
+      <Animated.View
+        style={[sheetModalStyles.sheet, { transform: [{ translateY: sheetY }] }]}
       >
-        {label}
-      </Text>
-    </Animated.View>
+        <View style={sheetModalStyles.handleWrap}>
+          <View style={sheetModalStyles.handle} />
+        </View>
+        <View style={sheetModalStyles.body}>{children}</View>
+        <View style={sheetModalStyles.footer}>{footer}</View>
+      </Animated.View>
+    </View>
   );
 }
 
-const stepPillStyles = StyleSheet.create({
-  pill: {
-    flexDirection: "row",
+function SheetPrimaryButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      style={sheetModalStyles.primaryBtn}
+      onPress={onPress}
+      activeOpacity={0.9}
+      accessibilityRole="button"
+    >
+      <Text style={sheetModalStyles.primaryBtnText}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
+const sheetModalStyles = StyleSheet.create({
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 100,
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: BRAND.white,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 24,
+    paddingBottom: 28,
+    shadowColor: BRAND.black,
+    shadowOpacity: 0.12,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: -4 },
+    elevation: 16,
+  },
+  handleWrap: {
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1,
+    paddingTop: 12,
+    paddingBottom: 8,
   },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: "#CBD5E1",
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#E5E7EB",
   },
-  label: {
-    color: "#94A3B8",
-    fontFamily: FIGMA_FONT.medium,
-    fontSize: 12,
-    fontWeight: "500",
+  body: {
+    alignItems: "center",
+    paddingTop: 8,
+    paddingBottom: 8,
   },
-  labelActive: {
-    color: BRAND.orange,
+  footer: {
+    paddingTop: 8,
+  },
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: BRAND.orange,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 20,
+  },
+  title: {
+    color: "#111827",
     fontFamily: FIGMA_FONT.semibold,
+    fontSize: 22,
     fontWeight: "700",
+    letterSpacing: -0.3,
+    textAlign: "center",
+    marginBottom: 8,
   },
-  labelDone: {
+  subtitle: {
+    color: "#374151",
+    fontFamily: FIGMA_FONT.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: "center",
+  },
+  hint: {
+    color: "#9CA3AF",
+    fontFamily: FIGMA_FONT.regular,
+    fontSize: 13,
+    textAlign: "center",
+    marginTop: 8,
+  },
+  description: {
+    color: "#6B7280",
+    fontFamily: FIGMA_FONT.regular,
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: "center",
+    paddingHorizontal: 8,
+    marginBottom: 20,
+  },
+  creditBox: {
+    width: "100%",
+    backgroundColor: "#FFF7ED",
+    borderWidth: 1,
+    borderColor: "#FFEDD5",
+    borderRadius: 12,
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  creditLabel: {
+    color: "#9CA3AF",
+    fontFamily: FIGMA_FONT.medium,
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+    marginBottom: 6,
+  },
+  creditValue: {
+    color: "#111827",
+    fontFamily: FIGMA_FONT.semibold,
+    fontSize: 28,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+  },
+  primaryBtn: {
+    width: "100%",
+    backgroundColor: BRAND.orange,
+    borderRadius: 14,
+    paddingVertical: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnText: {
     color: BRAND.white,
     fontFamily: FIGMA_FONT.semibold,
-    fontWeight: "700",
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
 });
 
-/* ─── Processing bottom sheet (Fyngo peach gradient) ─── */
-function ProcessingScreen({
-  phase,
-  onCancel,
-  elapsedSeconds = 0,
-}: {
-  phase: ProcessingPhase;
-  onCancel?: () => void;
-  elapsedSeconds?: number;
-}) {
-  const sheetY = useRef(new Animated.Value(SH)).current;
-  const cardOpacity = useRef(new Animated.Value(0)).current;
-  const ringRotate = useRef(new Animated.Value(0)).current;
-  const sheetEnteredRef = useRef(false);
+/* ─── Processing bottom sheet (Figma) ─── */
+function ProcessingScreen({ onBackToReceipt }: { onBackToReceipt: () => void }) {
+  const spin = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    sheetEnteredRef.current = true;
-    Animated.parallel([
-      Animated.spring(sheetY, {
-        toValue: 0,
-        friction: 10,
-        tension: 65,
-        useNativeDriver: true,
-      }),
-      Animated.timing(cardOpacity, {
+    const loop = Animated.loop(
+      Animated.timing(spin, {
         toValue: 1,
-        duration: 220,
-        delay: 80,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    /* Continuous slow spin on the ring */
-    const spin = Animated.loop(
-      Animated.timing(ringRotate, {
-        toValue: 1,
-        duration: 2200,
+        duration: 1400,
         easing: Easing.linear,
         useNativeDriver: true,
       }),
     );
-    spin.start();
-    return () => spin.stop();
-  }, [sheetY, cardOpacity, ringRotate]);
+    loop.start();
+    return () => loop.stop();
+  }, [spin]);
 
-  const currentIndex = PROCESSING_STEPS.findIndex((s) => s.phase === phase);
-  const currentStep = PROCESSING_STEPS[currentIndex] ?? PROCESSING_STEPS[0];
-  const cancelAvailable = elapsedSeconds >= 4;
-
-  const spinInterpolate = ringRotate.interpolate({
+  const rotate = spin.interpolate({
     inputRange: [0, 1],
     outputRange: ["0deg", "360deg"],
   });
 
   return (
-    <View style={processingStyles.overlay} pointerEvents="box-none">
-      <Animated.View
-        style={[
-          processingStyles.sheet,
-          { transform: [{ translateY: sheetY }] },
-        ]}
-        pointerEvents="box-none"
-      >
-        {/* Drag handle */}
-        <View style={processingStyles.handleWrap}>
-          <View style={processingStyles.handle} />
-        </View>
-
-        {/* Header row: spinning ring + title + sublabel */}
-        <View style={processingStyles.headerRow}>
-          <Animated.View
-            style={[
-              processingStyles.iconRing,
-              { transform: [{ rotate: spinInterpolate }] },
-            ]}
-          >
-            <LinearGradient
-              colors={["#FFE6D5", "#FFEDD5", "#FFE6D5"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={processingStyles.iconRingInner}
-            >
-              <Loader2 size={22} color={BRAND.orange} strokeWidth={2.4} />
-            </LinearGradient>
-          </Animated.View>
-
-          <View style={processingStyles.headerText}>
-            <Text style={processingStyles.title}>
-              {currentStep.label}…
-            </Text>
-            <Text style={processingStyles.subtitle} numberOfLines={1}>
-              {currentStep.sublabel}
-            </Text>
-          </View>
-        </View>
-
-        {/* Step pills — horizontal progress */}
-        <View style={processingStyles.pillRow}>
-          {PROCESSING_STEPS.map((step, i) => {
-            const status =
-              i < currentIndex
-                ? "done"
-                : i === currentIndex
-                  ? "active"
-                  : "pending";
-            return (
-              <ProcessingStepPill
-                key={step.phase}
-                label={step.label}
-                status={status}
-              />
-            );
-          })}
-        </View>
-
-        {/* Elapsed counter */}
-        <View style={processingStyles.elapsedRow}>
-          <View style={processingStyles.elapsedDot} />
-          <Text style={processingStyles.elapsedText}>
-            {elapsedSeconds > 0
-              ? `Working for ${elapsedSeconds}s — usually finishes in under 8s`
-              : "This will take a few seconds"}
-          </Text>
-        </View>
-
-        {/* Cancel action — appears after a few seconds of waiting */}
-        <Pressable
-          style={({ pressed }) => [
-            processingStyles.cancelBtn,
-            !cancelAvailable && processingStyles.cancelBtnDisabled,
-            pressed && cancelAvailable && processingStyles.cancelBtnPressed,
-          ]}
-          onPress={onCancel}
-          disabled={!cancelAvailable}
-          accessibilityRole="button"
-          accessibilityLabel="Cancel scan"
-          accessibilityState={{ disabled: !cancelAvailable }}
-        >
-          <X
-            size={15}
-            color={cancelAvailable ? BRAND.orange : "#CBD5E1"}
-            strokeWidth={2.4}
-          />
-          <Text
-            style={[
-              processingStyles.cancelText,
-              !cancelAvailable && processingStyles.cancelTextDisabled,
-            ]}
-          >
-            {cancelAvailable ? "Cancel scan" : "Please wait…"}
-          </Text>
-        </Pressable>
+    <ScanBottomSheet
+      footer={<SheetPrimaryButton label="Back to receipt" onPress={onBackToReceipt} />}
+    >
+      <Animated.View style={[sheetModalStyles.iconCircle, { transform: [{ rotate }] }]}>
+        <RefreshCw size={32} color={BRAND.white} strokeWidth={2.4} />
       </Animated.View>
-    </View>
+      <Text style={sheetModalStyles.title}>Processing…</Text>
+      <Text style={sheetModalStyles.subtitle}>Usually under a minute.</Text>
+      <Text style={sheetModalStyles.hint}>Keep this screen open</Text>
+    </ScanBottomSheet>
   );
 }
 
-const processingStyles = StyleSheet.create({
-  /* The ProcessingScreen sheet itself sits on top of the modal
-     layer's BlurView + dark tint (see previewModalBackdrop). We only
-     need a tiny extra dim over the sheet's own background so the
-     sheet edges read clearly; the heavy blur+dim already happens at
-     the parent modal layer. */
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 100,
-    backgroundColor: "rgba(15, 23, 42, 0.05)",
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    backgroundColor: "#FFFBF7",
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingTop: 8,
-    paddingHorizontal: 20,
-    paddingBottom: 28,
-    borderTopWidth: 1,
-    borderColor: "rgba(254, 82, 0, 0.18)",
-    shadowColor: BRAND.orange,
-    shadowOpacity: 0.18,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: -6 },
-    elevation: 14,
-  },
-  handleWrap: {
-    alignItems: "center",
-    paddingVertical: 8,
-  },
-  handle: {
-    width: 44,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: "#FED7AA",
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    marginTop: 6,
-    marginBottom: 16,
-  },
-  iconRing: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "rgba(254, 82, 0, 0.18)",
-  },
-  iconRingInner: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerText: { flex: 1, gap: 2 },
-  title: {
-    color: "#0F172A",
-    fontFamily: FIGMA_FONT.semibold,
-    fontSize: 17,
-    fontWeight: "700",
-    letterSpacing: -0.2,
-  },
-  subtitle: {
-    color: "#64748B",
-    fontFamily: FIGMA_FONT.regular,
-    fontSize: 12,
-    fontWeight: "500",
-  },
-  pillRow: {
-    flexDirection: "row",
-    gap: 8,
-    marginBottom: 14,
-  },
-  elapsedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: "rgba(254, 82, 0, 0.06)",
-    marginBottom: 16,
-  },
-  elapsedDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: BRAND.orange,
-  },
-  elapsedText: {
-    color: "#475569",
-    fontFamily: FIGMA_FONT.regular,
-    fontSize: 11,
-    fontWeight: "500",
-    flex: 1,
-  },
-  cancelBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    height: 48,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: BRAND.orange,
-    backgroundColor: "rgba(254, 82, 0, 0.04)",
-  },
-  cancelBtnPressed: { backgroundColor: "rgba(254, 82, 0, 0.10)" },
-  cancelBtnDisabled: {
-    borderColor: "#E2E8F0",
-    backgroundColor: "transparent",
-  },
-  cancelText: {
-    color: BRAND.orange,
-    fontFamily: FIGMA_FONT.semibold,
-    fontSize: 14,
-    fontWeight: "700",
-  },
-  cancelTextDisabled: { color: "#CBD5E1" },
-});
+/* ponytail: processing uses sheetModalStyles only */
 
-/* ─── Success popup (Fyngo peach card + orange gradient icon) ─── */
+/* ─── Success bottom sheet (Figma) ─── */
 function SuccessScreen({
   result,
   storeName,
-  onViewStreak,
-  onScanAnother,
+  onDone,
 }: {
   result: ScanResultState;
   storeName?: string;
-  onViewStreak: () => void;
-  onScanAnother: () => void;
+  onDone: () => void;
 }) {
-  const cardY = useRef(new Animated.Value(40)).current;
-  const cardOp = useRef(new Animated.Value(0)).current;
-  const checkScale = useRef(new Animated.Value(0)).current;
-
   const day = result.dayNumber ?? 0;
-  const remaining = Math.max(0, 7 - day);
+  const isComplete = result.title.toLowerCase().includes("unlock") || day >= 7;
+  const creditLabel = isComplete ? "Reward unlocked" : "Streak day";
+  const creditValue = isComplete ? "Free coffee" : `Day ${day} of 7`;
 
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(cardY, {
-        toValue: 0,
-        friction: 8,
-        tension: 90,
-        useNativeDriver: true,
-      }),
-      Animated.timing(cardOp, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    Animated.sequence([
-      Animated.delay(300),
-      Animated.spring(checkScale, {
-        toValue: 1,
-        friction: 4.5,
-        tension: 130,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, []);
+  const description =
+    result.message ||
+    (storeName
+      ? `Your receipt at ${storeName} counts toward your Coffee Streak.`
+      : "Your receipt counts toward your Coffee Streak.");
 
   return (
-    <View style={successStyles.overlay}>
-      <Animated.View
-        style={[
-          successStyles.card,
-          { transform: [{ translateY: cardY }], opacity: cardOp },
-        ]}
-      >
-        {/* Success icon ring (gradient) */}
-        <Animated.View
-          style={[
-            successStyles.iconRing,
-            { transform: [{ scale: checkScale }] },
-          ]}
-        >
-          <LinearGradient
-            colors={[BRAND.orange, BRAND.orangeAlt]}
-            style={successStyles.iconInner}
-          >
-            <CheckCircle2 size={36} color={BRAND.white} strokeWidth={2.4} />
-          </LinearGradient>
-        </Animated.View>
-
-        {/* Title + message */}
-        <Text style={successStyles.title}>{result.title}</Text>
-        <Text style={successStyles.message}>{result.message}</Text>
-
-        {/* Streak progress inline */}
-        {result.dayNumber != null ? (
-          <View style={successStyles.streakRow}>
-            <View style={successStyles.streakHeader}>
-              <Flame size={14} color={BRAND.orange} strokeWidth={2.2} fill={BRAND.orange} />
-              <Text style={successStyles.streakTitle}>Day {day} of 7</Text>
-            </View>
-            <View style={successStyles.streakDots}>
-              {Array.from({ length: 7 }).map((_, i) => (
-                <View
-                  key={i}
-                  style={[
-                    successStyles.streakDot,
-                    {
-                      backgroundColor:
-                        i < day ? BRAND.orange : "rgba(254, 82, 0, 0.15)",
-                    },
-                  ]}
-                />
-              ))}
-            </View>
-            <Text style={successStyles.streakFooter}>
-              {remaining > 0
-                ? `${remaining} more ${remaining === 1 ? "day" : "days"} to go`
-                : "Streak complete! Claim reward"}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Store chip */}
-        {storeName ? (
-          <View style={successStyles.storeChip}>
-            <Coffee size={12} color={BRAND.orange} strokeWidth={2} />
-            <Text style={successStyles.storeChipText}>{storeName}</Text>
-          </View>
-        ) : null}
-
-        {/* Extracted data chip — confirms to the user what the AI read */}
-        {result.extractedData &&
-          (result.extractedData.storeName ||
-            result.extractedData.receiptDate ||
-            result.extractedData.itemsCount) ? (
-          <View style={successStyles.extractedRow}>
-            <Sparkles size={12} color={BRAND.orange} strokeWidth={2.2} />
-            <Text style={successStyles.extractedText} numberOfLines={1}>
-              {[
-                result.extractedData.storeName,
-                result.extractedData.receiptDate,
-                typeof result.extractedData.itemsCount === "number" &&
-                `${result.extractedData.itemsCount} item${result.extractedData.itemsCount === 1 ? "" : "s"
-                }`,
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
-          </View>
-        ) : null}
-
-        {/* Buttons */}
-        <View style={successStyles.actions}>
-          <TouchableOpacity style={successStyles.primaryBtn} onPress={onViewStreak} activeOpacity={0.9}>
-            <LinearGradient
-              colors={[BRAND.orange, BRAND.orangeAlt]}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={successStyles.primaryBtnInner}
-            >
-              <Flame size={15} color={BRAND.white} strokeWidth={2.2} fill={BRAND.white} />
-              <Text style={successStyles.primaryBtnText}>View My Streak</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={successStyles.secondaryBtn} onPress={onScanAnother} activeOpacity={0.75}>
-            <RotateCcw size={14} color={BRAND.textMuted} strokeWidth={2.2} />
-            <Text style={successStyles.secondaryBtnText}>Scan another</Text>
-          </TouchableOpacity>
+    <ScanBottomSheet footer={<SheetPrimaryButton label="Done" onPress={onDone} />}>
+      <View style={sheetModalStyles.iconCircle}>
+        <CheckCircle2 size={36} color={BRAND.white} strokeWidth={2.4} />
+      </View>
+      <Text style={sheetModalStyles.title}>{result.title}</Text>
+      <Text style={sheetModalStyles.description}>{description}</Text>
+      {day > 0 ? (
+        <View style={sheetModalStyles.creditBox}>
+          <Text style={sheetModalStyles.creditLabel}>{creditLabel}</Text>
+          <Text style={sheetModalStyles.creditValue}>{creditValue}</Text>
         </View>
-      </Animated.View>
-    </View>
+      ) : null}
+    </ScanBottomSheet>
   );
 }
 
-const successStyles = StyleSheet.create({
-  /* The success/error popup sits on top of the modal layer's
-     BlurView + dark tint (see previewModalBackdrop). We only need a
-     tiny extra dim so the card reads clearly; the heavy blur+dim
-     already happens at the parent modal layer. */
-  overlay: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 200,
-    backgroundColor: "rgba(0,0,0,0.05)",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: BRAND.white,
-    borderRadius: 20,
-    padding: 24,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: BRAND.orangeSoftBorder,
-    shadowColor: BRAND.black,
-    shadowOpacity: 0.15,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 12,
-    gap: 10,
-  },
-  iconRing: {
-    alignItems: "center",
-    marginBottom: 4,
-  },
-  iconInner: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: BRAND.orange,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  title: {
-    color: BRAND.text,
-    fontSize: 22,
-    fontWeight: "800",
-    letterSpacing: -0.3,
-    textAlign: "center",
-  },
-  message: {
-    color: BRAND.textMuted,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: "center",
-    fontWeight: "500",
-    paddingHorizontal: 4,
-  },
-  streakRow: {
-    width: "100%",
-    backgroundColor: "#FFFBEB",
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#FDE68A",
-    alignItems: "center",
-    gap: 8,
-  },
-  streakHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-  },
-  streakTitle: {
-    color: "#92400E",
-    fontSize: 15,
-    fontWeight: "900",
-    letterSpacing: -0.3,
-  },
-  streakDots: {
-    flexDirection: "row",
-    gap: 6,
-  },
-  streakDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  streakFooter: {
-    color: "#B45309",
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  storeChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    backgroundColor: BRAND.orangePeach,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderColor: BRAND.orangeSoftBorder,
-  },
-  storeChipText: {
-    color: BRAND.orange,
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  extractedRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    marginTop: -4,
-    paddingHorizontal: 4,
-  },
-  extractedText: {
-    color: BRAND.orange,
-    fontSize: 11,
-    fontWeight: "600",
-    opacity: 0.85,
-    flexShrink: 1,
-  },
-  actions: {
-    width: "100%",
-    gap: 8,
-    marginTop: 6,
-  },
-  primaryBtn: {
-    borderRadius: 14,
-    overflow: "hidden",
-    shadowColor: BRAND.orange,
-    shadowOpacity: 0.25,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 4,
-  },
-  primaryBtnInner: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 14,
-  },
-  primaryBtnText: {
-    color: BRAND.white,
-    fontSize: 14,
-    fontWeight: "800",
-  },
-  secondaryBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 11,
-    borderWidth: 1.5,
-    borderColor: BRAND.surfaceMuted,
-    borderRadius: 14,
-  },
-  secondaryBtnText: {
-    color: BRAND.textMuted,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-});
-
-/* ─── Error popup (mirrors success card, accent ring per error type) ─── */
+/* ─── Error bottom sheet (same shell as processing/success) ─── */
 function ErrorScreen({
   result,
   onRetry,
@@ -1013,35 +537,7 @@ function ErrorScreen({
   onRetry: () => void;
   onBack: () => void;
 }) {
-  const cardY = useRef(new Animated.Value(40)).current;
-  const cardOp = useRef(new Animated.Value(0)).current;
-  const shakeX = useRef(new Animated.Value(0)).current;
-
   const accent = getErrorAccent(result.errorType);
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(cardY, {
-        toValue: 0,
-        friction: 8,
-        tension: 90,
-        useNativeDriver: true,
-      }),
-      Animated.timing(cardOp, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    Animated.sequence([
-      Animated.delay(350),
-      Animated.timing(shakeX, { toValue: -5, duration: 50, useNativeDriver: true }),
-      Animated.timing(shakeX, { toValue: 5, duration: 50, useNativeDriver: true }),
-      Animated.timing(shakeX, { toValue: -3, duration: 40, useNativeDriver: true }),
-      Animated.timing(shakeX, { toValue: 0, duration: 40, useNativeDriver: true }),
-    ]).start();
-  }, []);
 
   const ErrorIcon = ({
     type,
@@ -1052,7 +548,7 @@ function ErrorScreen({
     size: number;
     color: string;
   }) => {
-    const p = { size, color, strokeWidth: 2 };
+    const p = { size, color, strokeWidth: 2.2 };
     switch (type) {
       case "store": return <Store {...p} />;
       case "date": return <Calendar {...p} />;
@@ -1064,113 +560,29 @@ function ErrorScreen({
   };
 
   const ctaConfig = shouldPrimaryCTARetry((result.errorType || "generic") as ScanErrorType)
-    ? { label: "Retake Photo", icon: "camera" as const }
-    : { label: "Back to Streak", icon: "back" as const };
+    ? { label: "Retake photo", action: onRetry }
+    : { label: "Back to streak", action: onBack };
 
   return (
-    <View style={successStyles.overlay}>
-      <Animated.View
+    <ScanBottomSheet
+      footer={<SheetPrimaryButton label={ctaConfig.label} onPress={ctaConfig.action} />}
+    >
+      <View
         style={[
-          successStyles.card,
-          {
-            transform: [{ translateY: cardY }, { translateX: shakeX }],
-            opacity: cardOp,
-          },
+          sheetModalStyles.iconCircle,
+          { backgroundColor: accent.bg, borderWidth: 2, borderColor: accent.border },
         ]}
       >
-        <View
-          style={[
-            errorStyles.iconCircle,
-            { backgroundColor: accent.bg, borderColor: accent.border },
-          ]}
-        >
-          <ErrorIcon type={result.errorType} size={28} color={accent.icon} />
-        </View>
-
-        <Text style={successStyles.title}>{result.title}</Text>
-        <Text style={successStyles.message}>{result.message}</Text>
-
-        {result.helperText ? (
-          <View
-            style={[
-              errorStyles.hint,
-              { backgroundColor: accent.bg, borderColor: accent.border },
-            ]}
-          >
-            <Info size={13} color={accent.label} strokeWidth={2.2} />
-            <Text style={[errorStyles.hintText, { color: accent.label }]}>
-              {result.helperText}
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={successStyles.actions}>
-          <TouchableOpacity
-            style={successStyles.primaryBtn}
-            onPress={ctaConfig.icon === "camera" ? onRetry : onBack}
-            activeOpacity={0.9}
-          >
-            <LinearGradient
-              colors={[BRAND.orange, BRAND.orangeAlt]}
-              start={{ x: 0, y: 0.5 }}
-              end={{ x: 1, y: 0.5 }}
-              style={successStyles.primaryBtnInner}
-            >
-              {ctaConfig.icon === "camera" ? (
-                <RotateCcw size={15} color={BRAND.white} strokeWidth={2.5} />
-              ) : (
-                <ArrowLeft size={15} color={BRAND.white} strokeWidth={2.5} />
-              )}
-              <Text style={successStyles.primaryBtnText}>{ctaConfig.label}</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={successStyles.secondaryBtn}
-            onPress={ctaConfig.icon === "camera" ? onBack : onRetry}
-            activeOpacity={0.75}
-          >
-            {ctaConfig.icon === "camera" ? (
-              <ArrowLeft size={14} color={BRAND.textMuted} strokeWidth={2.2} />
-            ) : (
-              <RotateCcw size={14} color={BRAND.textMuted} strokeWidth={2.2} />
-            )}
-            <Text style={successStyles.secondaryBtnText}>
-              {ctaConfig.icon === "camera" ? "Back to Streak" : "Retake Photo"}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </Animated.View>
-    </View>
+        <ErrorIcon type={result.errorType} size={32} color={accent.icon} />
+      </View>
+      <Text style={sheetModalStyles.title}>{result.title}</Text>
+      <Text style={sheetModalStyles.description}>{result.message}</Text>
+      {result.helperText ? (
+        <Text style={sheetModalStyles.hint}>{result.helperText}</Text>
+      ) : null}
+    </ScanBottomSheet>
   );
 }
-
-const errorStyles = StyleSheet.create({
-  iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 4,
-  },
-  hint: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    width: "100%",
-  },
-  hintText: {
-    fontSize: 12,
-    fontWeight: "500",
-    lineHeight: 17,
-    flex: 1,
-  },
-});
 
 /* ═══════════════════════════════════════════════
    MAIN SCREEN
@@ -1187,9 +599,7 @@ export default function ScanReceiptScreen() {
   const [asset, setAsset] = useState<PickedAsset | null>(null);
   const [uploading, setUploading] = useState(false);
   const [cancelled, setCancelled] = useState(false);
-  const [phase, setPhase] = useState<ProcessingPhase>("idle");
   const [scanResult, setScanResult] = useState<ScanResultState | null>(null);
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [torchOn, setTorchOn] = useState(false);
   // Phase 6: promo-earning toast. Set by processReceipt() when the
   // backend's `promoEarnings` payload indicates at least one claim
@@ -1199,7 +609,6 @@ export default function ScanReceiptScreen() {
     message: string;
     type: "success" | "error" | "warning" | "info";
   }>({ visible: false, message: "", type: "success" });
-  const uploadStartedAtRef = useRef<number | null>(null);
   const cancelRequestRef = useRef(false);
 
   const cameraRef = useRef<CameraView | null>(null);
@@ -1213,44 +622,9 @@ export default function ScanReceiptScreen() {
     }
   }, [step, permission, requestPermission]);
 
-  /* Simulate phase progression while uploading */
-  useEffect(() => {
-    if (!uploading) {
-      setPhase("idle");
-      return;
-    }
-    const phases: ProcessingPhase[] = [
-      "uploading",
-      "reading",
-      "finalising",
-    ];
-    let idx = 0;
-    setPhase(phases[0]);
-    const iv = setInterval(() => {
-      idx += 1;
-      if (idx < phases.length) setPhase(phases[idx]);
-      else clearInterval(iv);
-    }, 2400);
-    return () => clearInterval(iv);
-  }, [uploading]);
-
-  /* Tick elapsed seconds so the user knows the request is alive */
-  useEffect(() => {
-    if (!uploading) {
-      setElapsedSeconds(0);
-      uploadStartedAtRef.current = null;
-      return;
-    }
-    uploadStartedAtRef.current = Date.now();
-    const tick = setInterval(() => {
-      if (uploadStartedAtRef.current) {
-        setElapsedSeconds(
-          Math.floor((Date.now() - uploadStartedAtRef.current) / 1000),
-        );
-      }
-    }, 500);
-    return () => clearInterval(tick);
-  }, [uploading]);
+  const handleBackToReceipt = useCallback(() => {
+    setStep("preview");
+  }, []);
 
   const handleCancelScan = useCallback(() => {
     if (cancelled) return;
@@ -1258,7 +632,6 @@ export default function ScanReceiptScreen() {
     setCancelled(true);
     setUploading(false);
     setScanResult(null);
-    setPhase("idle");
     setStep("preview");
   }, [cancelled]);
 
@@ -1745,36 +1118,37 @@ export default function ScanReceiptScreen() {
         {/* Action bar — only when no modal is open */}
         {!isModalOpen ? (
           <View style={[styles.previewActions, { paddingBottom: insets.bottom + 16 }]}>
-            <TouchableOpacity
-              style={styles.ghostBtn}
-              onPress={onRetake}
-              disabled={uploading}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.ghostLabel}>Retake</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.submitBtnWrap}
-              onPress={() => void processReceipt()}
-              disabled={uploading}
-              activeOpacity={0.9}
-            >
-              <LinearGradient
-                colors={[BRAND.orange, BRAND.orangeAlt]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.submitBtn}
-              >
-                {uploading ? (
-                  <ActivityIndicator size="small" color={BRAND.white} />
-                ) : (
-                  <>
+            {uploading ? (
+              <View style={styles.processingBanner}>
+                <ActivityIndicator size="small" color={BRAND.orange} />
+                <Text style={styles.processingBannerText}>Processing receipt…</Text>
+              </View>
+            ) : (
+              <>
+                <TouchableOpacity
+                  style={styles.ghostBtn}
+                  onPress={onRetake}
+                  activeOpacity={0.85}
+                >
+                  <Text style={styles.ghostLabel}>Retake</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.submitBtnWrap}
+                  onPress={() => void processReceipt()}
+                  activeOpacity={0.9}
+                >
+                  <LinearGradient
+                    colors={[BRAND.orange, BRAND.orangeAlt]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.submitBtn}
+                  >
                     <Send size={15} color={BRAND.white} strokeWidth={2.3} />
                     <Text style={styles.submitLabel}>Submit Receipt</Text>
-                  </>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
+                  </LinearGradient>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
         ) : null}
 
@@ -1801,17 +1175,12 @@ export default function ScanReceiptScreen() {
               />
             </View>
             {modalKind === "processing" ? (
-              <ProcessingScreen
-                phase={phase}
-                elapsedSeconds={elapsedSeconds}
-                onCancel={handleCancelScan}
-              />
+              <ProcessingScreen onBackToReceipt={handleBackToReceipt} />
             ) : modalKind === "success" ? (
               <SuccessScreen
                 result={scanResult!}
                 storeName={storeName}
-                onViewStreak={goBackToStreak}
-                onScanAnother={onRetake}
+                onDone={goBackToStreak}
               />
             ) : (
               <ErrorScreen
@@ -2115,6 +1484,24 @@ const styles = StyleSheet.create({
     backgroundColor: BRAND.white,
     borderTopWidth: 1,
     borderTopColor: BRAND.surfaceMuted,
+  },
+  processingBanner: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    height: 54,
+    borderRadius: 13,
+    backgroundColor: "#FFF7ED",
+    borderWidth: 1,
+    borderColor: "#FFEDD5",
+  },
+  processingBannerText: {
+    color: BRAND.orange,
+    fontFamily: FIGMA_FONT.semibold,
+    fontSize: 15,
+    fontWeight: "700",
   },
   ghostBtn: {
     flex: 1,

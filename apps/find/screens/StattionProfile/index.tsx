@@ -72,6 +72,7 @@ import { filterProductsForUser } from "../../services/ageRestriction";
 import { StationProfileScreenSkeleton } from "../../components/skeleton/FyngoScreenSkeletons";
 import { SEARCH_BAR_LAYOUT } from "@/components/search/searchBarAssets";
 import { getStorePlaceholder, getProductPlaceholder } from "../../utils/fallbackImages";
+import { isCoffeeStreakPartnerStore } from "../../utils/coffeeStreakPartner";
 
 
 /** Cheap category chip right after All + Limited Deal row (case / underscore insensitive). */
@@ -1622,7 +1623,7 @@ const StationProfile: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {stationData?.raw?.isStreakPartner ? (
+        {isCoffeeStreakPartnerStore(stationData?.raw as { isStreakPartner?: unknown; status?: unknown }) ? (
           <TouchableOpacity
             style={coffeeStreakBanner.touchWrap}
             activeOpacity={0.92}

@@ -52,6 +52,7 @@ import {
 } from './coffeeStreakFigmaUi';
 import {
   buildHeroHeadline,
+  buildHeroSubtitle,
   buildHistoryItems,
   buildJourneyDays,
   buildScansLeft,
@@ -454,6 +455,7 @@ export default function CoffeeStreakScreen() {
   const isNonPartner = isPartner === false;
   const streak = status.streak;
   const heroHeadline = buildHeroHeadline(streak);
+  const heroSubtitle = buildHeroSubtitle(streak);
   const rewardReady = isRewardReady(streak);
   const rewardCode = streak.rewardCode ?? null;
 
@@ -516,7 +518,7 @@ export default function CoffeeStreakScreen() {
               storeName={heroStoreName}
               onScanPress={rewardReady ? undefined : handleScan}
               headline={heroHeadline}
-              showBody={streak.canScanToday && !rewardReady}
+              subtitle={heroSubtitle}
             />
 
             <CoffeeStreakTabBar

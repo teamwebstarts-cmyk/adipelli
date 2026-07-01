@@ -27,11 +27,23 @@ function formatReceiptDate(iso: string): string {
   }
 }
 
+function splitReceiptNotes(notes?: string): { title: string; subtitle?: string } {
+  const raw = notes?.trim() || 'Receipt scan';
+  const splitAt = raw.indexOf('. ');
+  if (splitAt === -1) return { title: raw };
+  return {
+    title: raw.slice(0, splitAt + 1),
+    subtitle: raw.slice(splitAt + 2).trim() || undefined,
+  };
+}
+
 function mapReceiptItem(r: DigitalReceiptListItem, index: number): SavedReceiptItem {
+  const { title, subtitle } = splitReceiptNotes(r.notes);
   return {
     id: r._id,
     label: `RECEIPT #${index + 1}`,
-    title: r.notes || 'Receipt scan',
+    title,
+    subtitle,
     lines: `${r.lineCount} Line${r.lineCount === 1 ? '' : 's'}`,
     date: formatReceiptDate(r.createdAt),
     amount: formatCash(r.grandTotal),

@@ -30,7 +30,6 @@ import Toast from '@/components/Toast';
 import {
   ReceiptScanProcessingSheet,
   ReceiptScanSuccessSheet,
-  receiptScanSheetStyles,
 } from '@/components/common/ReceiptScanBottomSheet';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_FONT } from '@/theme/fonts';

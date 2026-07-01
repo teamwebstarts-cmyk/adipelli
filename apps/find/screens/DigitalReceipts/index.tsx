@@ -58,6 +58,7 @@ const DigitalReceiptsScreen = () => {
   const navigation = useNavigation<DigitalReceiptsNavigation>();
   const [wallet, setWallet] = useState<RewardsWallet | null>(null);
   const [receipts, setReceipts] = useState<DigitalReceiptListItem[]>([]);
+  const [totalSpending, setTotalSpending] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [accessMessage, setAccessMessage] = useState<string | null>(null);

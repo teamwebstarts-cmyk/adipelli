@@ -47,7 +47,10 @@ export interface ReceiptScanContext {
     normalizedName?: string;
     productId?: string;
     quantity?: number;
+    /** Line unit price (legacy). Prefer `totalPrice` when set. */
     price?: number;
+    /** Line total from receipt OCR (qty × unit, discounts applied). */
+    totalPrice?: number;
   }>;
   /** Total spend on the receipt. Used as a fallback for spend_amount_total. */
   totalSpend: number;
@@ -83,6 +86,67 @@ function norm(s?: string | null): string {
     .trim();
 }
 
+const MATCH_STOP_WORDS = new Set(["the", "a", "an", "pk", "oz", "ct", "ea"]);
+
+function nameTokens(s: string): string[] {
+  return norm(s)
+    .split(" ")
+    .filter((t) => t.length >= 2 && !MATCH_STOP_WORDS.has(t));
+}
+
+function tokensClose(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let diff = 0;
+  const len = Math.max(a.length, b.length);
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    diff++;
+    if (diff > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return diff + (len - Math.min(a.length, b.length)) <= 1;
+}
+
+function tokenOverlapScore(rawName: string, alias: string): number {
+  const left = nameTokens(rawName);
+  const right = new Set(nameTokens(alias));
+  if (!left.length || !right.size) return 0;
+  let hits = 0;
+  for (const t of left) {
+    if (right.has(t)) {
+      hits++;
+      continue;
+    }
+    for (const r of right) {
+      if (tokensClose(t, r)) {
+        hits++;
+        break;
+      }
+    }
+  }
+  return hits / left.length;
+}
+
+function lineSpend(item: ReceiptScanContext["items"][number]): number {
+  if (typeof item.totalPrice === "number" && item.totalPrice > 0) {
+    return Number(item.totalPrice);
+  }
+  const unit = Number(item.price) || 0;
+  const qty = Math.max(1, Number(item.quantity ?? 1));
+  return unit * qty;
+}
+
 function aliasMatches(rawName: string, aliases: string[]): boolean {
   const needle = norm(rawName);
   if (!needle) return false;
@@ -91,6 +155,7 @@ function aliasMatches(rawName: string, aliases: string[]): boolean {
     if (!n) continue;
     if (needle === n) return true;
     if (needle.includes(n) || n.includes(needle)) return true;
+    if (tokenOverlapScore(rawName, alias) >= 0.6) return true;
   }
   return false;
 }
@@ -139,39 +204,34 @@ async function applyPromoToReceipt(
 } | null> {
   const product = await models.product.findById(promo.productId).lean();
   const productName = product?.name ?? "Promo product";
+  const matchAliases = [
+    productName,
+    ...(Array.isArray(promo.aliasMap) ? promo.aliasMap : []),
+    ...(Array.isArray(promo.includes) ? promo.includes : []),
+  ];
 
   // v2: there is no `conditions` array. The match rule is implicitly
   // "buy the promoted product". Use item-level matching by productId
-  // or aliasMap; if none match, fall back to the receipt total (this
-  // mirrors the pre-v2 "spend_amount_total" semantics).
+  // or aliasMap; if nothing matches, this promo does not apply.
   let itemMatched = false;
   for (const item of ctx.items) {
     const byId = String(item.productId ?? "") === String(promo.productId);
-    const byName = aliasMatches(item.rawName ?? item.normalizedName ?? "", [
-      productName,
-      ...(Array.isArray(promo.aliasMap) ? promo.aliasMap : []),
-    ]);
+    const byName = aliasMatches(item.rawName ?? item.normalizedName ?? "", matchAliases);
     if (byId || byName) {
       itemMatched = true;
       break;
     }
   }
 
-  // Compute the spend contribution.
+  if (!itemMatched) return null;
+
   let spend = 0;
-  if (itemMatched) {
-    for (const item of ctx.items) {
-      const byId = String(item.productId ?? "") === String(promo.productId);
-      const byName = aliasMatches(item.rawName ?? item.normalizedName ?? "", [
-        productName,
-        ...(Array.isArray(promo.aliasMap) ? promo.aliasMap : []),
-      ]);
-      if ((byId || byName) && typeof item.price === "number") {
-        spend += Number(item.price) * Math.max(1, Number(item.quantity ?? 1));
-      }
+  for (const item of ctx.items) {
+    const byId = String(item.productId ?? "") === String(promo.productId);
+    const byName = aliasMatches(item.rawName ?? item.normalizedName ?? "", matchAliases);
+    if (byId || byName) {
+      spend += lineSpend(item);
     }
-  } else {
-    spend = Math.max(0, Number(ctx.totalSpend) || 0);
   }
 
   if (spend <= 0) return null;
@@ -301,37 +361,12 @@ async function applyPromoToReceipt(
   let currentClaimsUsed = Number(claim.claimsUsed || 0);
   let currentCarry = cycleSpend;
   let lastClaimNumber = Number(progressRow?.claimNumber ?? 0);
+  const claimsUsedAtStart = currentClaimsUsed;
 
   while (currentCarry >= spendThreshold && currentClaimsUsed < maxClaims) {
-    const priorClaimsUsed = currentClaimsUsed;
-    const priorCarry = currentCarry;
-    const newClaimsUsed = priorClaimsUsed + 1;
-    const newCarry = priorCarry - spendThreshold;
-
-    const update = await models.promoProductClaim.findOneAndUpdate(
-      {
-        _id: claim._id,
-        claimsUsed: priorClaimsUsed,
-        currentSpend: priorCarry,
-      },
-      {
-        $set: {
-          claimsUsed: newClaimsUsed,
-          currentSpend: newCarry,
-          lastEarnedAt: refDate,
-          lastClaimedAt: refDate,
-          coinBalanceAfterLastClaim: coinReward,
-        },
-      },
-      { new: true }
-    );
-    if (!update) {
-      // Another writer raced us. Bail and trust the DB.
-      break;
-    }
-    currentClaimsUsed = newClaimsUsed;
-    currentCarry = newCarry;
-    lastClaimNumber = newClaimsUsed;
+    currentCarry -= spendThreshold;
+    currentClaimsUsed += 1;
+    lastClaimNumber = currentClaimsUsed;
     claimsCompleted += 1;
     try {
       const updatedUser = await models.user.findByIdAndUpdate(
@@ -346,13 +381,34 @@ async function applyPromoToReceipt(
         coinReward,
         newPromoCoinsBalance: updatedUser?.promoCoins,
         purchaseId: ctx.purchaseId,
-        claimNumber: newClaimsUsed,
+        claimNumber: currentClaimsUsed,
       });
     } catch (e) {
-      // If crediting fails, we still leave the claim as credited.
-      // Best-effort: a manual reconciliation job can re-credit any
-      // missing coins later.
+      // Best-effort coin credit; claim row still updated below.
     }
+  }
+
+  // Persist carry + any claims from this receipt (partial or full).
+  try {
+    await models.promoProductClaim.findOneAndUpdate(
+      {
+        _id: claim._id,
+        claimsUsed: claimsUsedAtStart,
+      },
+      {
+        $set: {
+          claimsUsed: currentClaimsUsed,
+          currentSpend: currentCarry,
+          lastEarnedAt: refDate,
+          ...(claimsCompleted > 0
+            ? { lastClaimedAt: refDate, coinBalanceAfterLastClaim: coinReward }
+            : {}),
+        },
+      },
+      { new: true }
+    );
+  } catch (e) {
+    // Best-effort.
   }
 
   // Final write: bake the per-receipt spend into the progress row so
@@ -441,4 +497,10 @@ export async function evaluatePromosForReceipt(
     console.warn("[promoMatch] evaluatePromosForReceipt failed", e);
   }
   return out;
+}
+
+// ponytail: runnable sanity check — `node -e "require('ts-node/register'); ..."` or tsx
+if (typeof process !== "undefined" && process.argv[1]?.includes("promoMatchService")) {
+  console.assert(aliasMatches("Hot Dug Buns 8pk . Bakery", ["Hot Dog Buns 8pk"]) === true);
+  console.assert(lineSpend({ totalPrice: 3.49, price: 1, quantity: 2 }) === 3.49);
 }

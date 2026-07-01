@@ -1106,6 +1106,7 @@ const fromReceiptRewards = async (req: Request) => {
           normalizedName: it?.snapshot?.name,
           quantity: it?.qty,
           price: it?.unitPrice,
+          totalPrice: it?.totalPrice,
         })),
       });
     } catch (promoErr) {
@@ -1206,8 +1207,29 @@ const getCustomerReceiptDetail = async (req: Request) => {
 
   const items = (p as any).items || [];
   const totals = (p as any).totals || {};
+  const purchaseId = String((p as any)._id);
+
+  try {
+    const { evaluatePromosForReceipt } = await import("../../services/src/promoMatchService");
+    await evaluatePromosForReceipt(req, {
+      userId: String(user._id),
+      storeId: "",
+      purchaseId,
+      totalSpend: Number(totals.grandTotal) || 0,
+      items: items.map((it: any) => ({
+        rawName: it.snapshot?.name ?? "",
+        normalizedName: it.snapshot?.name ?? "",
+        quantity: it.qty ?? 1,
+        price: it.unitPrice ?? 0,
+        totalPrice: it.totalPrice ?? 0,
+      })),
+    });
+  } catch (promoErr) {
+    console.warn("[getCustomerReceiptDetail] promo evaluation failed (non-fatal)", promoErr);
+  }
+
   return {
-    _id: String((p as any)._id),
+    _id: purchaseId,
     createdAt: (p as any).createdAt,
     notes: (p as any).notes,
     merchantName: typeof (p as any).receiptWarehouseName === "string" ? (p as any).receiptWarehouseName : undefined,

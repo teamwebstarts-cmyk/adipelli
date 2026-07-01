@@ -50,12 +50,6 @@ export type ReceiptScanFlowProps = {
   onScanSuccess?: () => void;
 };
 
-const TIER_LABEL: Record<TaskLevel, string> = {
-  bronze: 'Bronze',
-  silver: 'Silver',
-  gold: 'Gold',
-};
-
 function friendlyError(e: unknown): string {
   const err = e as { response?: { data?: { message?: string } }; message?: string };
   const raw = err?.response?.data?.message || err?.message;

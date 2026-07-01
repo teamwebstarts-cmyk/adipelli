@@ -79,12 +79,14 @@ const DigitalReceiptsScreen = () => {
     if (!user?._id) {
       setAccessMessage('Sign in to see your receipts.');
       setReceipts([]);
+      setTotalSpending(0);
       setWallet(null);
       return;
     }
     if (user.role !== UserRole.CUSTOMER) {
       setAccessMessage('Receipts are for customers only.');
       setReceipts([]);
+      setTotalSpending(0);
       setWallet(null);
       return;
     }
@@ -97,8 +99,10 @@ const DigitalReceiptsScreen = () => {
       ),
       taskCustomerService.getWallet(),
     ]);
+    const payload = data as { receipts: DigitalReceiptListItem[]; totalSpending?: number };
     setWallet(w);
-    setReceipts((data as { receipts: DigitalReceiptListItem[] }).receipts);
+    setReceipts(payload.receipts);
+    setTotalSpending(Number(payload.totalSpending) || 0);
   }, []);
 
   const refresh = useCallback(async () => {

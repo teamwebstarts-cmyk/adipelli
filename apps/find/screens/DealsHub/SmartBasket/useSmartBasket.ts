@@ -17,7 +17,7 @@ import { Alert } from 'react-native';
 import { dealsHubService, searchService } from '../../../services';
 import { useToggleFavoriteProduct } from '../../../hooks/query';
 import { useFavoriteProductIds } from '../../../hooks/useFavoriteProductIds';
-import { resolveFavoriteProductId } from '../../../utils/favoriteProductId';
+import { resolveFavoriteProductId, isFavoriteToggleProductId } from '../../../utils/favoriteProductId';
 import { resolveImageUrl } from '../../../services/utils';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 
@@ -85,6 +85,8 @@ export type UseSmartBasketResult = {
   cartLineKeys: string[];
   /** Product ids favorited (shared favorites cache + local fallback when logged out). */
   favoritedProductIds: string[];
+  /** Shared favorites cache lookup — same source as Favorites screen. */
+  isFavorited: (item: { productId?: string | null; id?: string | null; _id?: string | null }, serverFavorited?: boolean) => boolean;
 
   searchQuery: string;
   setSearchQuery: (q: string) => void;
@@ -109,7 +111,7 @@ export type UseSmartBasketResult = {
 
 export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasketArgs): UseSmartBasketResult {
   const toggleFavoriteMutation = useToggleFavoriteProduct();
-  const { data: favoriteProductsData, isError: favoritesQueryError } = useFavoriteProductIds();
+  const { data: favoriteProductsData, isError: favoritesQueryError, isFavorited } = useFavoriteProductIds();
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [comparisonItems, setComparisonItems] = useState<ComparisonItem[]>([]);
@@ -566,9 +568,15 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
 
   /* ---------- Favorite (heart) toggle — optimistic + shared favorites mutation ---------- */
   const toggleFavorite = useCallback(
-    (productId: string) => {
-      const trimmed = resolveFavoriteProductId({ productId: String(productId) });
-      if (!trimmed) return;
+    (productIdOrKey: string) => {
+      const fromItem = comparisonItems.find(
+        (item) =>
+          String(item.productId) === String(productIdOrKey) ||
+          item.comparisonKey === productIdOrKey,
+      );
+      const rawId = fromItem?.productId ?? productIdOrKey;
+      const trimmed = resolveFavoriteProductId({ productId: rawId, _id: rawId });
+      if (!trimmed || !isFavoriteToggleProductId(trimmed)) return;
       const prev = [...favoritedIdsRef.current];
       const has = prev.includes(trimmed);
       const nextFavorited = !has;
@@ -580,7 +588,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         .mutate({ productId: trimmed, favorited: nextFavorited })
         .catch(() => applyFavoriteIds(prev));
     },
-    [applyFavoriteIds, toggleFavoriteMutation],
+    [applyFavoriteIds, comparisonItems, toggleFavoriteMutation],
   );
 
   /* ---------- Cart line toggle (local Smart Basket list only) ---------- */
@@ -608,6 +616,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
     savedBasketId,
     cartLineKeys,
     favoritedProductIds,
+    isFavorited,
     searchQuery,
     setSearchQuery,
     suggestions,

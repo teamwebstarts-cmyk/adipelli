@@ -120,6 +120,10 @@ const UserSchema = new Schema(
     promoCoins: { type: Number, default: 0, index: true },
     // Cumulative coin balance earned via Refer & Earn. Surfaced additively on the home coin badge.
     referralCoins: { type: Number, default: 0 },
+    /** Lifetime coins redeemed via PayPal withdrawal (deducted from badge). */
+    coinsRedeemed: { type: Number, default: 0 },
+    /** Coins locked while a withdrawal is pending. */
+    coinsRedemptionPending: { type: Number, default: 0 },
 
     // Referral Program
     referralProfile: {

@@ -103,6 +103,7 @@ export default function SmartBasketScreen({
     defaultKeys,
     cartLineKeys,
     favoritedProductIds,
+    isFavorited,
     searchQuery,
     setSearchQuery,
     suggestions,
@@ -138,10 +139,13 @@ export default function SmartBasketScreen({
   const visibleProducts = useMemo(() => {
     return products.map((item) => ({
       ...item,
-      favorited: favoritedProductIds.includes(item.productId),
+      favorited: isFavorited(
+        { productId: item.productId },
+        favoritedProductIds.includes(item.productId),
+      ),
       inCart: cartLineKeys.includes(item.id),
     }));
-  }, [products, favoritedProductIds, cartLineKeys]);
+  }, [products, favoritedProductIds, cartLineKeys, isFavorited]);
 
   const categoryOptions = useMemo(
     () => collectSmartBasketCategoryOptions(visibleProducts),

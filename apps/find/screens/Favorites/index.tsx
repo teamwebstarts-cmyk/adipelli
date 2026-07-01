@@ -330,10 +330,26 @@ export default function FavoritesScreen() {
   const isEnrichedProductList = useCallback((rows: unknown): rows is any[] => {
     if (!Array.isArray(rows)) return false;
     if (rows.length === 0) return true;
-    return rows.some((p) => p && typeof p === 'object' && typeof (p as { name?: string }).name === 'string');
+    return rows.every(
+      (p) => p && typeof p === 'object' && typeof (p as { name?: string }).name === 'string',
+    );
   }, []);
 
+  const cacheHasStubRows = useMemo(() => {
+    if (!Array.isArray(cachedProducts) || cachedProducts.length === 0) return false;
+    return cachedProducts.some(
+      (p) => !p || typeof p !== 'object' || typeof (p as { name?: string }).name !== 'string',
+    );
+  }, [cachedProducts]);
+
   useEffect(() => {
+    if (cacheHasStubRows && !productsQueryLoading && !refreshing) {
+      void loadFavoriteProducts();
+    }
+  }, [cacheHasStubRows, productsQueryLoading, refreshing, loadFavoriteProducts]);
+
+  useEffect(() => {
+    if (!Array.isArray(cachedProducts)) return;
     if (!isEnrichedProductList(cachedProducts)) return;
     setFavoriteProducts(cachedProducts);
     setLoadingProducts(false);

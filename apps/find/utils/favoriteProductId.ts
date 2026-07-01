@@ -33,6 +33,15 @@ export function isProductFavorited(
   return cardId ? favoriteIds.has(cardId) : false;
 }
 
+/** Reject smart-basket fingerprints and non-product pseudo-ids. */
+export function isFavoriteToggleProductId(id: string): boolean {
+  const s = String(id).trim();
+  if (!s) return false;
+  if (s.includes('|')) return false;
+  if (/^(coupon|streak|campaign):/i.test(s)) return false;
+  return true;
+}
+
 export function collectFavoriteProductIds(list: unknown): Set<string> {
   const set = new Set<string>();
   if (!Array.isArray(list)) return set;
@@ -50,10 +59,13 @@ export function collectFavoriteProductIds(list: unknown): Set<string> {
 if (__DEV__) {
   console.assert(
     resolveFavoriteProductId({ productId: 'winter-wear-hats', _id: '69ccb7dd66282bed02380376' }) ===
-      'winter-wear-hats',
+    'winter-wear-hats',
   );
   console.assert(collectFavoriteProductIds([{ productId: 'a', _id: 'b' }]).has('a'));
   console.assert(collectFavoriteProductIds([{ productId: 'a', _id: 'b' }]).has('b'));
   console.assert(productCardFavoriteKeyMatches('winter-wear-hats', { productId: 'winter-wear-hats', id: 'x-0' }));
   console.assert(isProductFavorited(new Set(['slug']), { productId: 'slug', id: 'other' }));
+  console.assert(isFavoriteToggleProductId('winter-wear-hats'));
+  console.assert(!isFavoriteToggleProductId('coke|brand|500ml|drinks'));
+  console.assert(!isFavoriteToggleProductId('coupon:abc'));
 }

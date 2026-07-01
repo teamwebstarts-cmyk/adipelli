@@ -189,12 +189,19 @@ export function useToggleFavoriteProduct(): UseMutationResult<ToggleResult, Prod
         setProductFavorited(productId, !favorited);
       }
     },
-    onSettled: (_data, _err, productId) => {
-      // ponytail: skip invalidating favoriteProducts here — onMutate already
-      // updates the shared cache; invalidating marks every tab's useQuery stale
-      // and refetches GET /favorites/products on the next mount. Favorites
-      // screen refetches on focus; other screens read favoriteIdSet from cache.
-      void productId;
+    onSettled: async (data, err, { favorited }) => {
+      if (err || !favorited || data?.status !== 'added') return;
+      // ponytail: after add, pull enriched rows so Favorites (and cache) get
+      // full product cards — stub { productId } rows are not displayable.
+      try {
+        await queryClient.runQuery(
+          queryKeys.favoriteProducts(),
+          () => favoriteService.listProducts(),
+          { staleTime: 5 * 60_000, force: true },
+        );
+      } catch {
+        /* Favorites screen refetches on focus as fallback */
+      }
     },
   });
 }

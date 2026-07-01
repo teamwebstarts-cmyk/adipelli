@@ -304,12 +304,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
     }
 
     if (promoTopDeals.length > 0) {
-      topDeals = promoTopDeals.map((promo: { productId?: string; _id?: string }) => ({
-        ...promo,
-        isFavorited:
-          favoriteProductIds.has(String(promo.productId ?? "")) ||
-          favoriteProductIds.has(String(promo._id ?? "")),
-      }));
+      topDeals = promoTopDeals.map((promo) => enrichDealCardForHome(promo, favoriteProductIds));
     } else {
       topDeals = enrichedDeals.filter((deal) => dealHasOfferBadge(deal)).slice(0, dealCap);
     }

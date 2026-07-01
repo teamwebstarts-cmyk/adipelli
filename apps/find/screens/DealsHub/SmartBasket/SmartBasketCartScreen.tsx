@@ -111,6 +111,7 @@ export default function SmartBasketCartScreen({
     comparisonItems: liveComparisonItems,
     cartLineKeys,
     favoritedProductIds,
+    isFavorited,
     searchQuery,
     setSearchQuery,
     selectSuggestionAndCompare,
@@ -150,10 +151,13 @@ export default function SmartBasketCartScreen({
     /* Mark favorite state from the live cache. */
     return mapped.map((item) => ({
       ...item,
-      favorited: favoritedProductIds.includes(item.productId),
+      favorited: isFavorited(
+        { productId: item.productId },
+        favoritedProductIds.includes(item.productId),
+      ),
       inCart: cartKeys.includes(item.id),
     }));
-  }, [cartComparisonItems, favoritedProductIds, cartKeys]);
+  }, [cartComparisonItems, favoritedProductIds, cartKeys, isFavorited]);
 
   const visibleProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

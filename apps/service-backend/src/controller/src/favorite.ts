@@ -298,7 +298,21 @@ const listProducts = async (req: Request) => {
 
   const seenProductIds = new Set<string>();
   const sortedProducts = productIds
-    .map((id: string) => productMap.get(id))
+    .map((id: string) => {
+      const found = productMap.get(id);
+      if (found) return found;
+      // Orphan favorite row — still show on Favorites (e.g. added from Smart Basket
+      // before product cache warmed, or legacy productId format).
+      const trimmed = String(id).trim();
+      if (!trimmed || trimmed.includes("|")) return null;
+      if (/^(coupon|streak|campaign):/i.test(trimmed)) return null;
+      return {
+        _id: trimmed,
+        productId: trimmed,
+        name: "Saved product",
+        category: "Product",
+      };
+    })
     .filter(Boolean)
     .filter((p: any) => {
       const key = String(p._id);

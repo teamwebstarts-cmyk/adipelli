@@ -115,3 +115,14 @@ export function buildHeroHeadline(streak: StreakStatusResponse['streak']): strin
   }
   return `Day ${done + 1} is ready`;
 }
+
+/** Subtitle under the hero headline on the Coffee Streak card. */
+export function buildHeroSubtitle(streak: StreakStatusResponse['streak']): string {
+  if (isRewardReady(streak)) {
+    return COFFEE_STREAK_COPY.rewardBody;
+  }
+  if (!streak.canScanToday && (streak.currentStreak || 0) > 0) {
+    return COFFEE_STREAK_COPY.doneTodaySubtitle;
+  }
+  return COFFEE_STREAK_COPY.body;
+}

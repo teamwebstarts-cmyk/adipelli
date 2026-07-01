@@ -213,19 +213,27 @@ function normalizeItems(items: unknown) {
     .filter(Boolean) as Array<{ name: string; price?: number; quantity?: number }>;
 }
 
+export const COFFEE_OR_TEA_ITEM_PATTERN =
+  /\b(coffee|cappuccino|latte|espresso|americano|mocha|macchiato|flat white|cold brew|frappuccino|iced coffee|tea|chai|matcha|bubble tea|boba|green tea|black tea|herbal tea|iced tea)\b/i;
+
+export function receiptHasCoffeeOrTea(
+  coffeeDetected: boolean | undefined,
+  items: Array<{ name: string }>,
+): boolean {
+  if (coffeeDetected === true) return true;
+  return items.some((item) => COFFEE_OR_TEA_ITEM_PATTERN.test(item.name || ""));
+}
+
 function inferCoffeeDetected(
   explicit: unknown,
   items: Array<{ name: string; price?: number; quantity?: number }>
 ) {
-  if (typeof explicit === "boolean") return explicit;
+  if (typeof explicit === "boolean" && explicit === true) return true;
   if (typeof explicit === "string") {
     const normalized = explicit.trim().toLowerCase();
     if (normalized === "true") return true;
-    if (normalized === "false") return false;
   }
-  const pattern =
-    /\b(coffee|cappuccino|latte|espresso|americano|mocha|macchiato|flat white|cold brew|tea|chai)\b/i;
-  return items.some((item) => pattern.test(item.name));
+  return receiptHasCoffeeOrTea(false, items);
 }
 
 function buildPrompt(today?: string) {
@@ -239,7 +247,7 @@ function buildPrompt(today?: string) {
     "Use YYYY-MM-DD for receiptDate and HH:mm for receiptTime when visible.",
     "If the date is partially visible or unclear, make your best guess and note it in the 'notes' field.",
     "items must be an array of objects with name, quantity, and price when possible.",
-    "coffeeDetected should be true only when the receipt clearly shows coffee, espresso, latte, cappuccino, mocha, macchiato, flat white, cold brew, tea, or chai.",
+    "coffeeDetected should be true when the receipt clearly shows coffee, espresso, latte, cappuccino, mocha, macchiato, flat white, cold brew, frappuccino, or any tea (tea, chai, matcha, iced tea, green tea, bubble tea, etc.).",
     "confidence should be a number between 0 and 1 when possible.",
     "Return JSON only, with no markdown or commentary.",
   ].join(" ");

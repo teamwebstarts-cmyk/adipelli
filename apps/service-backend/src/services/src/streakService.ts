@@ -10,6 +10,7 @@ import {
 import {
   AIReceiptResult,
   normalizeTransactionId,
+  receiptHasCoffeeOrTea,
 } from "./receiptAIService";
 import { clearUserPurchaseProfile } from "./userProfileBuilder";
 
@@ -420,7 +421,7 @@ export async function processReceiptScan(
   }
 
   // Priority 5: Check for coffee item
-  if (!aiResult.coffeeDetected) {
+  if (!receiptHasCoffeeOrTea(aiResult.coffeeDetected, aiResult.items)) {
     await saveRejectedScan(
       models,
       userId,

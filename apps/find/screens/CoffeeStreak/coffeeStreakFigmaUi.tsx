@@ -182,7 +182,7 @@ export function CoffeeStreakHeroCard({
         >
           <FyngoScanReceiptBanner
             u={u}
-            onPress={onScanPress ?? (() => {})}
+            onPress={onScanPress ?? (() => { })}
             width={L.scanButtonWidth}
             height={L.scanButtonHeight}
             borderRadius={L.scanButtonRadius}
@@ -214,7 +214,7 @@ export function CoffeeStreakDoneTodaySheet({
       onRequestClose={onDismiss}
     >
       <Pressable style={doneTodayStyles.backdrop} onPress={onDismiss}>
-        <Pressable style={[doneTodayStyles.sheet, { paddingBottom: u(28) }]} onPress={() => {}}>
+        <Pressable style={[doneTodayStyles.sheet, { paddingBottom: u(28) }]} onPress={() => { }}>
           <View style={[doneTodayStyles.handle, { marginTop: u(10), marginBottom: u(16) }]} />
           <Text
             style={[

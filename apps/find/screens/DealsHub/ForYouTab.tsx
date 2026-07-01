@@ -21,7 +21,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Animated,
   ImageSourcePropType,
   RefreshControl,
   ScrollView,
@@ -54,20 +53,13 @@ import { filterOrphanDeals } from "../../utils/dealSanity";
 import { findCategoryBucketKey } from "./dealsHubScroll";
 
 type ForYouTabProps = {
-  isActive?: boolean;
   lat?: number;
   lng?: number;
   searchQuery?: string;
   bottomScrollPadding?: number;
-  headerScrollY: Animated.Value;
-  headerScrollYRef: React.MutableRefObject<number>;
-  scrollSpacerHeight: number;
   banners?: readonly FlashSaleBanner[];
   bannersLoading?: boolean;
   onOpenStore: (storeId: string) => void;
-  scrollRef?: React.RefObject<ScrollView | null>;
-  /** Keeps list offset aligned with the shared sticky header when tabs switch. */
-  scrollAnchor?: number;
   /** When set, scroll to the matching category section after promos load. */
   scrollToCategory?: string;
 };
@@ -103,23 +95,18 @@ function titleCaseCategory(raw: string): string {
 }
 
 export function ForYouTab({
-  isActive = true,
   lat,
   lng,
   searchQuery = "",
   bottomScrollPadding = 0,
-  headerScrollY,
-  headerScrollYRef,
-  scrollSpacerHeight,
   banners,
   bannersLoading,
   onOpenStore,
-  scrollRef,
-  scrollAnchor = 0,
   scrollToCategory,
 }: ForYouTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
+  const scrollRef = useRef<ScrollView>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [allPromos, setAllPromos] = useState<IDealCard[]>([]);
@@ -141,31 +128,11 @@ export function ForYouTab({
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const nativeEvent = event.nativeEvent;
       if (!nativeEvent) return;
-      const y = nativeEvent.contentOffset.y;
-      scrollYRef.current = y;
-      if (isActive) headerScrollYRef.current = y;
+      scrollYRef.current = nativeEvent.contentOffset.y;
     },
-    [headerScrollYRef, isActive],
+    [],
   );
 
-  const onScroll = useMemo(
-    () =>
-      isActive
-        ? Animated.event([{ nativeEvent: { contentOffset: { y: headerScrollY } } }], {
-          useNativeDriver: false,
-          listener: handleScrollListener,
-        })
-        : undefined,
-    [handleScrollListener, headerScrollY, isActive],
-  );
-
-  useEffect(() => {
-    if (!isActive || loading) return;
-    // ponytail: category deep-link wins over tab-switch scroll anchor
-    if (scrollToCategory) return;
-    scrollRef?.current?.scrollTo({ y: scrollAnchor, animated: false });
-    scrollYRef.current = scrollAnchor;
-  }, [isActive, loading, scrollAnchor, scrollRef, scrollToCategory]);
   const load = useCallback(async () => {
     try {
       // Locked decision: this tab mirrors TopDealsList — same source, same
@@ -235,7 +202,7 @@ export function ForYouTab({
   }, [visibleDeals]);
 
   const tryScrollToCategory = useCallback(() => {
-    if (!scrollToCategory || !isActive || loading) return;
+    if (!scrollToCategory || loading) return;
     if (scrollToCategory === lastScrolledCategoryRef.current) return;
     const bucketKey = findCategoryBucketKey(categoryBuckets, scrollToCategory);
     if (!bucketKey) return;
@@ -243,9 +210,9 @@ export function ForYouTab({
     if (y == null) return;
     lastScrolledCategoryRef.current = scrollToCategory;
     requestAnimationFrame(() => {
-      scrollRef?.current?.scrollTo({ y: Math.max(0, y - u(8)), animated: true });
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - u(8)), animated: true });
     });
-  }, [scrollToCategory, isActive, loading, categoryBuckets, scrollRef, u]);
+  }, [scrollToCategory, loading, categoryBuckets, u]);
 
   useEffect(() => {
     if (scrollToCategory !== lastScrolledCategoryRef.current) {
@@ -298,12 +265,10 @@ export function ForYouTab({
   }, [navigation]);
 
   const scrollProps = {
-    onScroll,
+    onScroll: handleScrollListener,
     scrollEventThrottle: 16 as const,
     scrollEnabled: true as const,
   };
-
-  const scrollSpacer = <View style={{ height: scrollSpacerHeight }} />;
 
   const styles = useMemo(
     () =>

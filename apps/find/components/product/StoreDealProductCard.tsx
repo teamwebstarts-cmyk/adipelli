@@ -81,6 +81,8 @@ export const STORE_DEAL_PRODUCT_CARD_LAYOUT = {
   storeNameLineHeight: 14,
   storeRowGap: 6,
   titleMarginTop: 6,
+  // Footer compartment — tall enough for vertical divider to meet card bottom.
+  priceFooterMinHeight: 34,
   // Price row.
   priceOfferSize: 14,
   priceOfferLineHeight: 17,
@@ -156,17 +158,31 @@ function formatPrice(value: number | null | undefined): string | undefined {
   return `$${num.toFixed(2)}`;
 }
 
-/** Rough width estimate — hide strikethrough before the deal price ellipsizes. */
+/** Rough width estimate — hide strikethrough before it reaches the coin divider. */
 function estimatePriceTextsWidth(
   offer: string,
   original: string,
   sx: number,
 ): number {
   return (
-    offer.length * u(8.2, sx) +
+    offer.length * u(9, sx) +
     u(6, sx) +
-    original.length * u(6.8, sx)
+    original.length * u(7.5, sx)
   );
+}
+
+function shouldShowOriginalPrice(
+  offer: string | undefined,
+  original: string | undefined,
+  hasCoin: boolean,
+  sx: number,
+  priceGroupWidth: number,
+): boolean {
+  if (!offer || !original) return false;
+  if (hasCoin && original.length > 5) return false;
+  if (hasCoin && offer.length + original.length > 10) return false;
+  if (priceGroupWidth <= 0) return !hasCoin || original.length <= 5;
+  return estimatePriceTextsWidth(offer, original, sx) <= priceGroupWidth - u(4, sx);
 }
 
 export function StoreDealProductCard({
@@ -190,30 +206,32 @@ export function StoreDealProductCard({
   const finalImage = (image && !imageError) ? image : getProductPlaceholder(fallbackId);
 
   const L = STORE_DEAL_PRODUCT_CARD_LAYOUT;
-  const [titleFits, setTitleFits] = React.useState(true);
+  const [titleHidden, setTitleHidden] = React.useState(false);
+  React.useEffect(() => {
+    setTitleHidden(false);
+  }, [title]);
   const handleTitleLayout = React.useCallback(
     (event: NativeSyntheticEvent<TextLayoutEventData>) => {
-      // `lines.length > 1` means React Native had to wrap onto a
-      // second line to fit the text. The component renders with
-      // `numberOfLines={1}`, so anything beyond the first line is
-      // considered "too long" — the spec is to hide the title
-      // entirely rather than ellipsize. We only flip the state when
-      // the value actually changes so the render stays cheap.
-      const overflow = event.nativeEvent.lines.length > 1;
-      setTitleFits((prev) => (prev === !overflow ? prev : !overflow));
+      if (!title || titleHidden) return;
+      if (event.nativeEvent.lines.length > 1) {
+        setTitleHidden(true);
+      }
     },
-    [],
+    [title, titleHidden],
   );
-  // Same hide-on-overflow treatment as the title: the store name
-  // also renders with `numberOfLines={1}` and the spec is to hide it
-  // entirely when it doesn't fit, never show a trailing "…".
-  const [storeNameFits, setStoreNameFits] = React.useState(true);
+
+  const [storeNameHidden, setStoreNameHidden] = React.useState(false);
+  React.useEffect(() => {
+    setStoreNameHidden(false);
+  }, [storeName]);
   const handleStoreNameLayout = React.useCallback(
     (event: NativeSyntheticEvent<TextLayoutEventData>) => {
-      const overflow = event.nativeEvent.lines.length > 1;
-      setStoreNameFits((prev) => (prev === !overflow ? prev : !overflow));
+      if (!storeName || storeNameHidden) return;
+      if (event.nativeEvent.lines.length > 1) {
+        setStoreNameHidden(true);
+      }
     },
-    [],
+    [storeName, storeNameHidden],
   );
 
   const cWidth = u(L.width, sx);
@@ -272,25 +290,20 @@ export function StoreDealProductCard({
   const hasAvailableCoins = Number.isFinite(pointsValue) && pointsValue > 0;
   const showCoinPill = !!promoProductId && hasAvailableCoins;
 
-  const [showOriginalPrice, setShowOriginalPrice] = React.useState(true);
+  const [priceGroupWidth, setPriceGroupWidth] = React.useState(0);
   React.useEffect(() => {
-    setShowOriginalPrice(!!originalText);
+    setPriceGroupWidth(0);
   }, [offerText, originalText, showCoinPill, points]);
 
-  const handlePriceGroupLayout = React.useCallback(
-    (event: LayoutChangeEvent) => {
-      if (!originalText || !offerText) {
-        setShowOriginalPrice(false);
-        return;
-      }
-      const available = event.nativeEvent.layout.width;
-      const fits = estimatePriceTextsWidth(offerText, originalText, sx) <= available + 1;
-      setShowOriginalPrice((prev) => (prev === fits ? prev : fits));
-    },
-    [offerText, originalText, sx],
+  const showOriginalPrice = shouldShowOriginalPrice(
+    offerText,
+    originalText,
+    showCoinPill,
+    sx,
+    priceGroupWidth,
   );
 
-  const displayTitle = titleFits && title ? title : '';
+  const displayTitle = titleHidden ? '' : (title || '');
 
   const card = (
     <View style={containerStyle}>
@@ -380,7 +393,7 @@ export function StoreDealProductCard({
               height={u(L.storeIconSize, sx)}
               accessibilityLabel=""
             />
-            {storeNameFits && storeName ? (
+            {storeName && !storeNameHidden ? (
               <Text
                 style={[
                   styles.storeName,
@@ -439,8 +452,11 @@ export function StoreDealProductCard({
                 marginTop: 'auto',
                 marginLeft: -u(L.padding, sx),
                 marginRight: -u(L.padding, sx),
+                marginBottom: -u(L.padding, sx),
                 paddingLeft: u(L.padding, sx),
                 paddingRight: u(L.padding, sx),
+                paddingBottom: u(L.padding, sx),
+                minHeight: u(L.priceFooterMinHeight, sx),
               },
             ]}
           >
@@ -462,9 +478,13 @@ export function StoreDealProductCard({
                   {
                     paddingTop: u(6, sx),
                     paddingBottom: u(6, sx),
+                    paddingRight: showCoinPill ? u(4, sx) : 0,
                   },
                 ]}
-                onLayout={handlePriceGroupLayout}
+                onLayout={(event: LayoutChangeEvent) => {
+                  const next = event.nativeEvent.layout.width;
+                  setPriceGroupWidth((prev) => (prev === next ? prev : next));
+                }}
               >
                 <Text
                   style={[
@@ -606,6 +626,7 @@ const styles = StyleSheet.create({
     color: STORE_DEAL_PRODUCT_CARD_LAYOUT.titleColor,
   },
   priceRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'stretch',
     justifyContent: 'space-between',
@@ -614,6 +635,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     position: 'relative',
     alignSelf: 'stretch',
+    justifyContent: 'flex-end',
   },
   priceDividerLine: {
     position: 'absolute',
@@ -627,20 +649,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   priceGroup: {
-    // Holds the offer + original (strikethrough) prices. Takes the
-    // full width of the row minus the coin pill, and aligns its
-    // content (the two prices) to the LEFT inside that space, so
-    // the offer price starts at the card content edge instead of
-    // being centered under the title.
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-start',
-    // `minWidth: 0` is required for the inner `Text` to actually
-    // shrink and ellipsize inside a flex row. Without it the
-    // intrinsic text width wins and the strikethrough price can be
-    // pushed off the right edge, overlapping the coin pill.
     minWidth: 0,
+    overflow: 'hidden',
   },
   priceOffer: {
     fontFamily: FIGMA_FONT.semibold,

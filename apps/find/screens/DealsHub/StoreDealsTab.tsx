@@ -9,7 +9,6 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Animated,
   ImageSourcePropType,
   RefreshControl,
   ScrollView,
@@ -63,22 +62,15 @@ import {
 } from "./storeDealsLogic";
 
 type StoreDealsTabProps = {
-  isActive?: boolean;
   lat?: number;
   lng?: number;
   basketItems: IDealCard[];
   searchQuery?: string;
   bottomScrollPadding?: number;
-  headerScrollY: Animated.Value;
-  headerScrollYRef: React.MutableRefObject<number>;
-  scrollSpacerHeight: number;
   banners?: readonly FlashSaleBanner[];
   bannersLoading?: boolean;
   onAddToBasket: (item: IDealCard) => void;
   onOpenStore?: (storeId: string) => void;
-  scrollRef?: React.RefObject<ScrollView | null>;
-  /** Keeps list offset aligned with the shared sticky header when tabs switch. */
-  scrollAnchor?: number;
 };
 
 const DEALS_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
@@ -147,24 +139,19 @@ function chunkProducts<T>(items: T[], size: number): T[][] {
 }
 
 export function StoreDealsTab({
-  isActive = true,
   lat,
   lng,
   basketItems: _basketItems,
   searchQuery = "",
   bottomScrollPadding = 0,
-  headerScrollY,
-  headerScrollYRef,
-  scrollSpacerHeight,
   banners,
   bannersLoading,
   onAddToBasket: _onAddToBasket,
   onOpenStore,
-  scrollRef,
-  scrollAnchor = 0,
 }: StoreDealsTabProps) {
   const navigation = useNavigation<any>();
   const { sx, u } = useFigmaScale();
+  const scrollRef = useRef<ScrollView>(null);
   const toggleFavoriteMutation = useToggleFavoriteProduct();
   const favoriteProductsQuery = useQuery({
     queryKey: queryKeys.favoriteProducts(),
@@ -186,13 +173,6 @@ export function StoreDealsTab({
   const [visibleSectionCount, setVisibleSectionCount] = useState(LAZY_SECTIONS_INITIAL);
   const [gridVisibleCount, setGridVisibleCount] = useState(GRID_INITIAL);
   const scrollYRef = useRef(0);
-
-  useEffect(() => {
-    if (!isActive) return;
-    scrollRef?.current?.scrollTo({ y: scrollAnchor, animated: false });
-    scrollYRef.current = scrollAnchor;
-  }, [isActive, scrollAnchor, scrollRef]);
-
   const isAllFilter = selectedCategory === "All";
 
   useEffect(() => {
@@ -414,7 +394,6 @@ export function StoreDealsTab({
       if (!nativeEvent) return;
       const y = nativeEvent.contentOffset.y;
       scrollYRef.current = y;
-      if (isActive) headerScrollYRef.current = y;
       const { layoutMeasurement, contentOffset, contentSize } = nativeEvent;
       const nearBottom =
         layoutMeasurement.height + contentOffset.y >= contentSize.height - u(220);
@@ -441,8 +420,6 @@ export function StoreDealsTab({
       categorySections.length,
       filteredGridDeals.length,
       gridVisibleCount,
-      headerScrollYRef,
-      isActive,
       isAllFilter,
       topDealsPool.length,
       topDealsVisible,
@@ -451,24 +428,11 @@ export function StoreDealsTab({
     ],
   );
 
-  const onScroll = useMemo(
-    () =>
-      isActive
-        ? Animated.event([{ nativeEvent: { contentOffset: { y: headerScrollY } } }], {
-          useNativeDriver: false,
-          listener: handleCombinedScroll,
-        })
-        : undefined,
-    [handleCombinedScroll, headerScrollY, isActive],
-  );
-
   const scrollProps = {
-    onScroll,
+    onScroll: handleCombinedScroll,
     scrollEventThrottle: 16 as const,
     scrollEnabled: true as const,
   };
-
-  const scrollSpacer = <View style={{ height: scrollSpacerHeight }} />;
 
   const styles = useMemo(
     () =>
@@ -566,7 +530,6 @@ export function StoreDealsTab({
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
       >
-        {scrollSpacer}
         <DelayedSkeleton isLoading delay={300}>
           <StoreDealsTabSkeleton />
         </DelayedSkeleton>
@@ -586,7 +549,6 @@ export function StoreDealsTab({
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
         }
       >
-        {scrollSpacer}
         <View style={styles.stateCard}>
           <FyngoEmptyState u={u} title="No deals yet" query={searchQuery} />
         </View>
@@ -606,7 +568,6 @@ export function StoreDealsTab({
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
         }
       >
-        {scrollSpacer}
         <View style={styles.stateCard}>
           <FyngoEmptyState
             u={u}
@@ -629,7 +590,6 @@ export function StoreDealsTab({
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={["#fe5200"]} tintColor="#fe5200" />
       }
     >
-      {scrollSpacer}
       {streakDeals.length > 0 ? (
         <View style={{ marginBottom: u(16) }}>
           <CoffeeStreakBannerCarousel

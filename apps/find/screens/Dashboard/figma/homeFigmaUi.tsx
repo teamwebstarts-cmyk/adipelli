@@ -121,7 +121,8 @@ export function HomeSectionHeader({
   );
 }
 
-export function HomeCoinBadge({ sx, amount }: { sx: number; amount: string }) {
+export function HomeCoinBadge({ sx, amount }: { sx: number; amount?: string }) {
+  const displayAmount = amount != null && amount !== '' ? amount : '0';
   return (
     <View
       style={[
@@ -139,7 +140,7 @@ export function HomeCoinBadge({ sx, amount }: { sx: number; amount: string }) {
         height={u(24.659, sx)}
         accessibilityLabel="Coin balance icon"
       />
-      <Text style={[styles.coinAmount, { fontSize: u(13, sx), marginLeft: u(4, sx) }]}>{amount}</Text>
+      <Text style={[styles.coinAmount, { fontSize: u(13, sx), marginLeft: u(4, sx) }]}>{displayAmount}</Text>
     </View>
   );
 }

@@ -1103,8 +1103,8 @@ export function SmartBasketCartHeaderActions({
   u,
   onCartPress,
   cartCount,
-  coinAmount,
-}: ScaleProps & { onCartPress: () => void; cartCount: number; coinAmount: string }) {
+  coinAmount = '0',
+}: ScaleProps & { onCartPress: () => void; cartCount: number; coinAmount?: string }) {
   const L = SMART_BASKET_LAYOUT;
   const CartBadgeIcon = SMART_BASKET_ICONS.cartBadge;
   const CartCountBadgeBg = SMART_BASKET_ICONS.cartCountBadge;
@@ -1188,8 +1188,8 @@ export function SmartBasketCartHeaderActions({
 
 export function SmartBasketHeaderActions({
   u,
-  coinAmount,
-}: ScaleProps & { coinAmount: string }) {
+  coinAmount = '0',
+}: ScaleProps & { coinAmount?: string }) {
   const L = SMART_BASKET_LAYOUT;
 
   return (

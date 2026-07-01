@@ -40,6 +40,7 @@ import TopToMiddleBg from '../../../assets/images/auth/sign-in/background gradie
 import BackArrowIcon from '../../../assets/icons/auth/sign-in/icon-back-arrow.svg';
 import { AuthCardBackground } from '../../../screens/Auth/authFigmaUi';
 import { useFigmaScale } from '../../../hooks/useFigmaScale';
+import { useDisplayCoinBalance } from '@/hooks/useDisplayCoinBalance';
 import { FIGMA_COLORS } from '../../../theme/figmaTheme';
 import { FIGMA_FONT } from '../../../theme/fonts';
 import { FyngoEmptyState } from '../../../components/common/FyngoEmptyState';
@@ -90,6 +91,7 @@ export default function SmartBasketScreen({
   const insets = useSafeAreaInsets();
   const { sx, u, screenWidth } = useFigmaScale(SMART_BASKET_LAYOUT.frameWidth);
   const layout = SMART_BASKET_LAYOUT;
+  const { coinAmount } = useDisplayCoinBalance();
   const routeCoords = useSmartBasketCoords();
   const lat = typeof latProp === 'number' ? latProp : routeCoords.lat;
   const lng = typeof lngProp === 'number' ? lngProp : routeCoords.lng;
@@ -420,6 +422,7 @@ export default function SmartBasketScreen({
               u={u}
               sx={sx}
               cartCount={cartCount}
+              coinAmount={coinAmount}
               onCartPress={openCart}
             />
           </View>

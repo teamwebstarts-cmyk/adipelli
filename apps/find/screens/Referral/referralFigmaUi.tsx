@@ -13,6 +13,13 @@ import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShe
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 import type { ReferralRecord } from '@/services/referral';
+import {
+  getFirstScanStepIcon,
+  getReferralProgressStatus,
+  getReferralStatusLabel,
+  getReferralStatusStyle,
+  getSignedUpStepIcon,
+} from '@/utils/referralStepProgress';
 import { REFERRAL_HISTORY_ICONS, REFERRAL_HISTORY_IMAGES } from '@/screens/ReferralHistory/referralHistoryScreenAssets';
 
 import {
@@ -452,7 +459,6 @@ export function ReferralRecentCard({
   const L = REFERRAL_LAYOUT;
   const copy = REFERRAL_COPY;
   const EmptyIcon = REFERRAL_ICONS.emptyReferral;
-  const CheckIcon = REFERRAL_HISTORY_ICONS.stepCheckGreen;
   const AvatarImg = REFERRAL_HISTORY_IMAGES.avatar;
 
   const hasData = data && data.length > 0;
@@ -529,16 +535,20 @@ export function ReferralRecentCard({
         </View>
       ) : (
         <View style={{ paddingHorizontal: u(16), paddingTop: u(16), paddingBottom: u(16) }}>
-          {displayData.map((item) => {
+          {displayData.map((item, index) => {
             const nameDisplay = item.referredUserName || 'New User';
             const timeDisplay = formatTimeAgo(item.createdAt);
+            const progressStatus = getReferralProgressStatus(item);
+            const SignedUpIcon = getSignedUpStepIcon(progressStatus);
+            const FirstScanIcon = getFirstScanStepIcon(item);
+            const statusStyle = getReferralStatusStyle(progressStatus);
             const amountDisplay = item.rewardCredited
               ? `+${item.rewardAmount > 0 ? item.rewardAmount : 50} coins`
               : null;
 
             return (
               <View
-                key={item._id}
+                key={item._id || `referral-${index}`}
                 style={{
                   borderWidth: 1,
                   borderColor: '#ffecdf',
@@ -607,7 +617,7 @@ export function ReferralRecentCard({
                 {/* Step progress row */}
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: u(4) }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}>
-                    <CheckIcon width={u(12)} height={u(12)} />
+                    <SignedUpIcon width={u(12)} height={u(12)} />
                     <Text style={{ fontFamily: FIGMA_FONT.regular, fontSize: u(11), color: '#020202', opacity: 0.7 }}>
                       Signed Up
                     </Text>
@@ -623,7 +633,7 @@ export function ReferralRecentCard({
                   />
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(4) }}>
-                    <CheckIcon width={u(12)} height={u(12)} />
+                    <FirstScanIcon width={u(12)} height={u(12)} />
                     <Text style={{ fontFamily: FIGMA_FONT.regular, fontSize: u(11), color: '#020202', opacity: 0.7 }}>
                       First Scan
                     </Text>
@@ -633,7 +643,7 @@ export function ReferralRecentCard({
 
                   <View
                     style={{
-                      backgroundColor: item.rewardCredited ? '#dbffe2' : item.step1Complete ? '#e3e4ff' : '#ffecdb',
+                      backgroundColor: statusStyle.badgeBg,
                       borderRadius: u(100),
                       paddingHorizontal: u(10),
                       height: u(22),
@@ -645,10 +655,10 @@ export function ReferralRecentCard({
                       style={{
                         fontFamily: FIGMA_FONT.medium,
                         fontSize: u(10),
-                        color: item.rewardCredited ? '#006915' : item.step1Complete ? '#000bdf' : '#ff7f26',
+                        color: statusStyle.badgeText,
                       }}
                     >
-                      {item.rewardCredited ? 'Completed' : item.step1Complete ? 'In-progress' : 'Pending'}
+                      {getReferralStatusLabel(progressStatus)}
                     </Text>
                   </View>
                 </View>

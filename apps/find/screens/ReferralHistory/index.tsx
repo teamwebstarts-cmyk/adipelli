@@ -1,8 +1,7 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Platform,
   RefreshControl,
   StatusBar,
   StyleSheet,
@@ -13,15 +12,15 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
+import { FyngoScreenHeader } from '@/components/common/FyngoScreenHeader';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
+import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
+import { referralService, type ReferralRecord } from '@/services';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
-import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
-import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
-import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
-import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
-import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
-import { referralService, type ReferralRecord } from '@/services';
 
 import { REFERRAL_HISTORY_COPY, REFERRAL_HISTORY_LAYOUT } from './referralHistoryScreenAssets';
 import {
@@ -30,19 +29,16 @@ import {
   ReferralHistorySummaryCard,
 } from './referralHistoryFigmaUi';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
 type NavProp = NativeStackNavigationProp<any, 'ReferralHistory'>;
 
 const PAGE_LIMIT = 20;
 
-// ─── Screen ──────────────────────────────────────────────────────────────────
-
 export default function ReferralHistoryScreen() {
   const navigation = useNavigation<NavProp>();
-  const { u, sx, screenWidth } = useFigmaScale();
+  const { u, sx, screenWidth } = useFigmaScale(REFERRAL_HISTORY_LAYOUT.frameWidth);
   const insets = useSafeAreaInsets();
   const layout = REFERRAL_HISTORY_LAYOUT;
+  const padX = u(layout.contentPadX);
 
   const [referrals, setReferrals] = useState<ReferralRecord[]>([]);
   const [total, setTotal] = useState(0);
@@ -52,8 +48,6 @@ export default function ReferralHistoryScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
-  // ── Fetch ─────────────────────────────────────────────────────────────────
-
   const fetchReferrals = useCallback(async (pageNum: number, replace = false) => {
     try {
       const res = await fetchWithCache(
@@ -61,14 +55,14 @@ export default function ReferralHistoryScreen() {
         () => referralService.getMyReferrals(pageNum, PAGE_LIMIT),
         { staleTime: queryTTL.short },
       );
-      const incoming = (res as { referrals?: ReferralRecord[] })?.referrals ?? [];
-      const realTotal = (res as { total?: number })?.total ?? 0;
+      const incoming = res.referrals ?? [];
+      const realTotal = Math.max(res.total ?? 0, incoming.length);
 
       setTotal(realTotal);
       setReferrals((prev) => (replace ? incoming : [...prev, ...incoming]));
       setHasMore(
         incoming.length === PAGE_LIMIT &&
-          (replace ? incoming.length : referrals.length + incoming.length) < realTotal,
+        (replace ? incoming.length : referrals.length + incoming.length) < realTotal,
       );
     } catch (err) {
       console.warn('[ReferralHistory] Fetch error:', err);
@@ -99,22 +93,18 @@ export default function ReferralHistoryScreen() {
   }, [fetchReferrals]);
 
   const onLoadMore = useCallback(() => {
-    if (isLoadingMore || !hasMore) return;
+    if (isLoadingMore || !hasMore || isLoading) return;
     setIsLoadingMore(true);
     const nextPage = page + 1;
     setPage(nextPage);
     fetchReferrals(nextPage);
-  }, [isLoadingMore, hasMore, page, fetchReferrals]);
+  }, [fetchReferrals, hasMore, isLoading, isLoadingMore, page]);
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
   }, [navigation]);
 
-  // ── Computed values ────────────────────────────────────────────────────────
-
   const completeCount = referrals.filter((r) => r.rewardCredited).length;
-
-  // ── Styles ────────────────────────────────────────────────────────────────
 
   const styles = useMemo(
     () =>
@@ -123,40 +113,21 @@ export default function ReferralHistoryScreen() {
           flex: 1,
           backgroundColor: FIGMA_COLORS.screenBg,
         },
-        headerGradient: {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          width: screenWidth,
-          height: u(layout.headerGradientHeight) + insets.top,
-        },
-        content: {
-          flex: 1,
-        },
-        headerBlock: {
+        stickyHeader: {
+          paddingHorizontal: padX,
           paddingTop: insets.top + u(16),
-        },
-        title: {
-          fontFamily: FIGMA_FONT.semibold,
-          fontSize: u(layout.titleSize),
-          lineHeight: u(layout.titleLineHeight),
-          color: layout.titleColor,
-          textTransform: 'capitalize',
-          marginTop: u(layout.titleGapAfterBackButton),
-          ...Platform.select({ android: { includeFontPadding: false } }),
+          paddingBottom: u(8),
         },
         subtitle: {
           fontFamily: FIGMA_FONT.regular,
           fontSize: u(layout.subtitleSize),
           lineHeight: u(layout.subtitleLineHeight),
           color: layout.subtitleColor,
-          marginTop: u(6),
-          marginBottom: u(16),
-          ...Platform.select({ android: { includeFontPadding: false } }),
         },
         listContent: {
+          flexGrow: 1,
+          paddingHorizontal: padX,
           paddingBottom: insets.bottom + u(32),
-          paddingHorizontal: u(layout.contentPadX),
         },
         emptyWrap: {
           flex: 1,
@@ -170,46 +141,21 @@ export default function ReferralHistoryScreen() {
           paddingVertical: u(16),
         },
       }),
-    [insets.top, insets.bottom, layout, screenWidth, u],
+    [insets.bottom, insets.top, layout, padX, u],
   );
 
-  // ── List header ───────────────────────────────────────────────────────────
+  const listHeader = useMemo(() => {
+    if (isLoading) return null;
+    return (
+      <ReferralHistorySummaryCard
+        u={u}
+        totalReferrals={total}
+        completeCount={completeCount}
+      />
+    );
+  }, [completeCount, isLoading, total, u]);
 
-  const ListHeader = useMemo(
-    () => (
-      <>
-        {/* Screen header */}
-        <View style={styles.headerBlock}>
-          <SettingsBackButton u={u} onPress={handleBack} />
-          <Text style={styles.title}>{REFERRAL_HISTORY_COPY.title}</Text>
-          <Text style={styles.subtitle}>{REFERRAL_HISTORY_COPY.subtitle}</Text>
-        </View>
-
-        {/* Summary card: total referrals + completed count */}
-        {!isLoading && (
-          <ReferralHistorySummaryCard
-            u={u}
-            totalReferrals={total}
-            completeCount={completeCount}
-          />
-        )}
-      </>
-    ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [isLoading, total, completeCount, u, styles],
-  );
-
-  // ── Footer spinner ────────────────────────────────────────────────────────
-
-  const ListFooter = isLoadingMore ? (
-    <View style={styles.footerLoader}>
-      <ActivityIndicator size="small" color="#fe5200" />
-    </View>
-  ) : null;
-
-  // ── Empty state ───────────────────────────────────────────────────────────
-
-  const ListEmpty = useMemo(() => {
+  const listEmpty = useMemo(() => {
     if (isLoading) {
       return <ReferralHistorySkeleton u={u} />;
     }
@@ -222,49 +168,61 @@ export default function ReferralHistoryScreen() {
         />
       </View>
     );
-  }, [isLoading, u, styles.emptyWrap]);
+  }, [isLoading, styles.emptyWrap, u]);
 
-  // ── Render ────────────────────────────────────────────────────────────────
+  const listFooter = isLoadingMore ? (
+    <View style={styles.footerLoader}>
+      <ActivityIndicator size="small" color="#fe5200" />
+    </View>
+  ) : null;
 
   return (
     <View style={styles.root}>
-      <StatusBar barStyle="light-content" backgroundColor="transparent" translucent />
+      <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
-      {/* Background layers */}
       <View style={[StyleSheet.absoluteFillObject, { backgroundColor: '#ffffff' }]}>
         <TopToMiddleBg
           width={screenWidth}
           height={u(layout.headerGradientHeight) + insets.top}
           preserveAspectRatio="none"
-          style={styles.headerGradient}
+          style={{ position: 'absolute', top: 0, left: 0 }}
         />
         <AuthCardBackground screenW={screenWidth} sx={sx} />
       </View>
 
-      <FlatList<ReferralRecord>
-        style={styles.content}
-        contentContainerStyle={styles.listContent}
-        data={isLoading ? [] : referrals}
-        keyExtractor={(item) => item._id}
-        renderItem={({ item }) => (
-          <ReferralHistoryItemCard u={u} record={item} />
-        )}
-        ListHeaderComponent={ListHeader}
-        ListEmptyComponent={ListEmpty}
-        ListFooterComponent={ListFooter}
-        showsVerticalScrollIndicator={false}
-        bounces
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={onRefresh}
-            tintColor="#fe5200"
-            colors={['#fe5200']}
+      <View style={{ flex: 1 }}>
+        <View style={styles.stickyHeader}>
+          <FyngoScreenHeader
+            u={u}
+            title={REFERRAL_HISTORY_COPY.title}
+            onBack={handleBack}
+            titleMarginBottom={6}
           />
-        }
-        onEndReached={onLoadMore}
-        onEndReachedThreshold={0.3}
-      />
+          <Text style={styles.subtitle}>{REFERRAL_HISTORY_COPY.subtitle}</Text>
+        </View>
+
+        <FlatList<ReferralRecord>
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.listContent}
+          data={isLoading ? [] : referrals}
+          keyExtractor={(item, index) => item._id || `referral-${index}`}
+          renderItem={({ item }) => <ReferralHistoryItemCard u={u} record={item} />}
+          ListHeaderComponent={listHeader}
+          ListEmptyComponent={listEmpty}
+          ListFooterComponent={listFooter}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
+              tintColor={FIGMA_COLORS.primary}
+              colors={[FIGMA_COLORS.primary]}
+            />
+          }
+          onEndReached={onLoadMore}
+          onEndReachedThreshold={0.3}
+        />
+      </View>
     </View>
   );
 }

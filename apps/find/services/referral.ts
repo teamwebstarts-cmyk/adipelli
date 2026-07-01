@@ -76,6 +76,66 @@ export interface MyReferralsResponse {
   limit: number;
 }
 
+function normalizeReferralRecord(row: Record<string, unknown>): ReferralRecord {
+  const _id = String(row._id ?? row.id ?? '').trim();
+  return {
+    _id,
+    referredUserId: String(row.referredUserId ?? ''),
+    referredUserName:
+      typeof row.referredUserName === 'string' ? row.referredUserName : undefined,
+    referredUserPhone:
+      typeof row.referredUserPhone === 'string' ? row.referredUserPhone : undefined,
+    status: (row.status as ReferralRecord['status']) ?? 'PENDING',
+    rewardAmount: Number(row.rewardAmount ?? 0),
+    rewardCreditedAt:
+      typeof row.rewardCreditedAt === 'string' ? row.rewardCreditedAt : undefined,
+    createdAt: String(row.createdAt ?? ''),
+    updatedAt: String(row.updatedAt ?? row.createdAt ?? ''),
+    step1Complete: Boolean(row.step1Complete),
+    step2Complete: Boolean(row.step2Complete),
+    rewardCredited: Boolean(row.rewardCredited),
+    signedUpAt: typeof row.signedUpAt === 'string' ? row.signedUpAt : undefined,
+    firstScanAt: typeof row.firstScanAt === 'string' ? row.firstScanAt : undefined,
+  };
+}
+
+function mapMyReferralsResponse(
+  raw: Record<string, unknown>,
+  page: number,
+  limit: number,
+): MyReferralsResponse {
+  const rows = Array.isArray(raw.referrals) ? raw.referrals : [];
+  const referrals = rows.map((row) =>
+    normalizeReferralRecord(row as Record<string, unknown>),
+  );
+  const pagination = raw.pagination as { total?: number; page?: number; limit?: number } | undefined;
+  const total = pagination?.total ?? (Number(raw.total) || referrals.length);
+  return {
+    referrals,
+    total,
+    page: pagination?.page ?? page,
+    limit: pagination?.limit ?? limit,
+  };
+}
+
+function mapReferralStats(raw: Record<string, unknown>): ReferralStats {
+  const totalReferrals = Number(raw.totalReferrals ?? raw.totalSignups ?? 0);
+  const successfulReferrals = Number(raw.successfulReferrals ?? 0);
+  return {
+    referralCode: String(raw.referralCode ?? ''),
+    referralLink: String(raw.referralLink ?? ''),
+    totalEarned: Number(raw.totalEarned ?? 0),
+    totalClaims: Number(raw.totalClaims ?? successfulReferrals),
+    totalSignups: totalReferrals,
+    successfulReferrals,
+    conversionRate: Number(raw.conversionRate ?? 0),
+    successRate: Number(raw.successRate ?? 0),
+    rewardPerReferral: Number(raw.rewardPerReferral ?? 50),
+    welcomeBonus:
+      raw.welcomeBonus != null ? Number(raw.welcomeBonus) : Number(raw.rewardPerReferral ?? 50),
+  };
+}
+
 /**
  * Response from can-claim check
  */
@@ -104,7 +164,7 @@ export interface ClaimStatusResponse {
  * Referral Service - Handles all referral-related API calls
  */
 export class ReferralService {
-  constructor(private readonly mountPath: string) {}
+  constructor(private readonly mountPath: string) { }
 
   /**
    * Get or create the user's referral code
@@ -119,7 +179,8 @@ export class ReferralService {
    */
   async getStats(): Promise<ReferralStats> {
     const res = await apiWithAuth.get(`${this.mountPath}/stats`);
-    return (res?.data ?? res) as ReferralStats;
+    const raw = (res?.data ?? res) as Record<string, unknown>;
+    return mapReferralStats(raw);
   }
 
   /**
@@ -131,7 +192,8 @@ export class ReferralService {
     params.append("limit", limit.toString());
     const url = `${this.mountPath}/my-referrals?${params.toString()}`;
     const res = await apiWithAuth.get(url);
-    return (res?.data ?? res) as MyReferralsResponse;
+    const raw = (res?.data ?? res) as Record<string, unknown>;
+    return mapMyReferralsResponse(raw, page, limit);
   }
 
   /**

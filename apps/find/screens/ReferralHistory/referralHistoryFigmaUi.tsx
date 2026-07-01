@@ -18,7 +18,6 @@ import {
   REFERRAL_HISTORY_ICONS,
   REFERRAL_HISTORY_IMAGES,
   REFERRAL_HISTORY_LAYOUT,
-  REFERRAL_HISTORY_STATUS_STYLES,
 } from './referralHistoryScreenAssets';
 
 type ScaleProps = { u: (n: number) => number };
@@ -28,34 +27,13 @@ const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : 
 const CARD_GRADIENT = ['#ffffff', '#fffdfb'] as const;
 const SUMMARY_GRADIENT = ['#ffffff', '#ffe6d5'] as const;
 
-// ─── Status helpers ──────────────────────────────────────────────────────────
-
-type NormalizedStatus = 'completed' | 'pending' | 'in_progress';
-
-function normalizeStatus(record: ReferralRecord): NormalizedStatus {
-  if (record.rewardCredited) return 'completed';
-  if (record.step1Complete && !record.step2Complete) return 'in_progress';
-  return 'pending';
-}
-
-function statusLabel(status: NormalizedStatus): string {
-  const copy = REFERRAL_HISTORY_COPY;
-  if (status === 'completed') return copy.statusCompleted;
-  if (status === 'in_progress') return copy.statusInProgress;
-  return copy.statusPending;
-}
-
-function signedUpStepIcon(status: NormalizedStatus): SvgIcon {
-  if (status === 'in_progress') return REFERRAL_HISTORY_ICONS.stepCheckBlue;
-  if (status === 'pending') return REFERRAL_HISTORY_ICONS.stepCheckYellow;
-  return REFERRAL_HISTORY_ICONS.stepCheckGreen;
-}
-
-function firstScanStepIcon(record: ReferralRecord): SvgIcon {
-  return record.step2Complete
-    ? REFERRAL_HISTORY_ICONS.stepCheckGreen
-    : REFERRAL_HISTORY_ICONS.stepEmpty;
-}
+import {
+  getFirstScanStepIcon,
+  getReferralProgressStatus,
+  getReferralStatusLabel,
+  getReferralStatusStyle,
+  getSignedUpStepIcon,
+} from '@/utils/referralStepProgress';
 
 function formatTimeAgo(dateString: string): string {
   const now = new Date();
@@ -248,15 +226,16 @@ export function ReferralHistoryItemCard({
   const L = REFERRAL_HISTORY_LAYOUT;
   const copy = REFERRAL_HISTORY_COPY;
 
-  const status = normalizeStatus(record);
-  const statusStyle = REFERRAL_HISTORY_STATUS_STYLES[status];
-  const SignedUpIcon = signedUpStepIcon(status);
-  const FirstScanIcon = firstScanStepIcon(record);
+  const status = getReferralProgressStatus(record);
+  const statusStyle = getReferralStatusStyle(status);
+  const SignedUpIcon = getSignedUpStepIcon(status);
+  const FirstScanIcon = getFirstScanStepIcon(record);
 
   const nameDisplay = record.referredUserName || 'New User';
   const timeDisplay = formatTimeAgo(record.createdAt);
-  // TODO: replace with real coin value once backend coin logic is implemented
-  const amountDisplay = record.rewardCredited ? `+$0.00` : undefined;
+  const amountDisplay = record.rewardCredited
+    ? `+${record.rewardAmount > 0 ? record.rewardAmount : 50} coins`
+    : undefined;
 
   return (
     <View
@@ -411,7 +390,7 @@ export function ReferralHistoryItemCard({
               ...androidFont,
             }}
           >
-            {statusLabel(status)}
+            {getReferralStatusLabel(status)}
           </Text>
         </View>
       </View>

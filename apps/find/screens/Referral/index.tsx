@@ -84,7 +84,8 @@ export default function ReferralScreen() {
         ),
       ]);
       setStats(statsRes as ReferralStats);
-      const realList = (referralsRes as { referrals?: ReferralRecord[] })?.referrals ?? [];
+      const listRes = referralsRes as { referrals?: ReferralRecord[] };
+      const realList = listRes?.referrals ?? [];
       setReferrals(realList);
     } catch (err) {
       console.warn('[Referral] Fetch error:', err);

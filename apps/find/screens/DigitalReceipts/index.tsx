@@ -27,23 +27,21 @@ function formatReceiptDate(iso: string): string {
   }
 }
 
-function splitReceiptNotes(notes?: string): { title: string; subtitle?: string } {
+function receiptCardTitle(notes?: string): string {
   const raw = notes?.trim() || 'Receipt scan';
   const splitAt = raw.indexOf('. ');
-  if (splitAt === -1) return { title: raw };
-  return {
-    title: raw.slice(0, splitAt + 1),
-    subtitle: raw.slice(splitAt + 2).trim() || undefined,
-  };
+  return splitAt === -1 ? raw : raw.slice(0, splitAt + 1);
 }
 
-function mapReceiptItem(r: DigitalReceiptListItem, index: number): SavedReceiptItem {
-  const { title, subtitle } = splitReceiptNotes(r.notes);
+function mapReceiptItem(
+  r: DigitalReceiptListItem,
+  index: number,
+  total: number,
+): SavedReceiptItem {
   return {
     id: r._id,
-    label: `RECEIPT #${index + 1}`,
-    title,
-    subtitle,
+    label: `RECEIPT #${total - index}`,
+    title: receiptCardTitle(r.notes),
     lines: `${r.lineCount} Line${r.lineCount === 1 ? '' : 's'}`,
     date: formatReceiptDate(r.createdAt),
     amount: formatCash(r.grandTotal),
@@ -139,10 +137,12 @@ const DigitalReceiptsScreen = () => {
     void refresh();
   }, [refresh]);
 
-  const receiptRows = useMemo(
-    () => receipts.map((r, i) => mapReceiptItem(r, i)),
-    [receipts],
-  );
+  const receiptRows = useMemo(() => {
+    const sorted = [...receipts].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+    return sorted.map((r, i) => mapReceiptItem(r, i, sorted.length));
+  }, [receipts]);
 
   const openReceipt = useCallback(
     (id: string) => {

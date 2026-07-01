@@ -66,26 +66,17 @@ export function RewardsReceiptRow({
       </View>
 
       <View style={[styles.bodyRow, { marginTop: u(6) }]}>
-        <View style={[styles.titleCol, { flex: 1, marginRight: u(8) }]}>
+        <View style={[styles.titleCol, { flex: 1, marginRight: u(8), overflow: 'hidden' }]}>
           <Text
             style={[
               styles.title,
               { fontSize: u(14), lineHeight: u(18) },
             ]}
-            numberOfLines={item.compact ? 1 : undefined}
+            numberOfLines={1}
+            ellipsizeMode="clip"
           >
             {item.title}
           </Text>
-          {item.subtitle && !item.compact ? (
-            <Text
-              style={[
-                styles.subtitle,
-                { fontSize: u(12), lineHeight: u(16), marginTop: u(2) },
-              ]}
-            >
-              {item.subtitle}
-            </Text>
-          ) : null}
         </View>
         <Text
           style={[
@@ -141,10 +132,6 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: FIGMA_FONT.semibold,
     color: '#000e12',
-  },
-  subtitle: {
-    fontFamily: FIGMA_FONT.regular,
-    color: '#2a2a2a',
   },
   amount: {
     fontFamily: FIGMA_FONT.semibold,

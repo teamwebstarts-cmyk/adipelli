@@ -1165,7 +1165,7 @@ const listMyDigitalReceipts = async (req: Request) => {
     notes: { $regex: /^Rewards receipt scan/ },
   })
     .select("_id createdAt totals items notes")
-    .sort({ createdAt: 1 })
+    .sort({ createdAt: -1 })
     .lean();
 
   let totalSpending = 0;

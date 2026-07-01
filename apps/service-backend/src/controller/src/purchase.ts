@@ -1074,6 +1074,7 @@ const fromReceiptRewards = async (req: Request) => {
     customerId: new Types.ObjectId(String(user._id)),
     receiptFingerprint,
     receiptImageHash,
+    receiptWarehouseName: ocr.warehouseName?.trim() || undefined,
     createdAt: new Date(),
     items: processedItems,
     totals,
@@ -1209,6 +1210,7 @@ const getCustomerReceiptDetail = async (req: Request) => {
     _id: String((p as any)._id),
     createdAt: (p as any).createdAt,
     notes: (p as any).notes,
+    merchantName: typeof (p as any).receiptWarehouseName === "string" ? (p as any).receiptWarehouseName : undefined,
     totals: {
       subTotal: Number(totals.subTotal) || 0,
       tax: Number(totals.tax) || 0,

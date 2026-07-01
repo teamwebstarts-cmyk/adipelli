@@ -135,9 +135,16 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
+  titleCol: {
+    flexShrink: 1,
+  },
   title: {
     fontFamily: FIGMA_FONT.semibold,
     color: '#000e12',
+  },
+  subtitle: {
+    fontFamily: FIGMA_FONT.regular,
+    color: '#2a2a2a',
   },
   amount: {
     fontFamily: FIGMA_FONT.semibold,

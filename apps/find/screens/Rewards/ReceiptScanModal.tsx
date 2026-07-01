@@ -195,6 +195,7 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
       setError('Missing image.');
       return;
     }
+    if (uploading) return;
     setError(null);
     setBarActive(true);
     setUploading(true);
@@ -220,13 +221,11 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
     } finally {
       setUploading(false);
     }
-  }, [asset, rewardsTier, onScanSuccess]);
+  }, [asset, rewardsTier, onScanSuccess, uploading]);
 
   const handleBackToReceipt = useCallback(() => {
-    if (step === 'processing') {
-      setStep('preview');
-    }
-  }, [step]);
+    setStep('preview');
+  }, []);
 
   const finishDone = useCallback(() => {
     handleClose();
@@ -379,6 +378,7 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
         previewContainer: {
           flex: 1,
           backgroundColor: '#F1F5F9',
+          position: 'relative',
         },
         previewHeader: {
           flexDirection: 'row',
@@ -645,6 +645,10 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
             <TouchableOpacity
               onPress={() => {
                 if (uploading) return;
+                if (step === 'done') {
+                  finishDone();
+                  return;
+                }
                 setBarActive(false);
                 setStep('pick');
               }}

@@ -118,6 +118,7 @@ const DigitalReceiptsScreen = () => {
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Unable to load receipts. Please check your connection.';
       showFeedback(msg, 'error');
       setReceipts([]);
+      setTotalSpending(0);
       setWallet(null);
     } finally {
       hasLoadedRef.current = true;
@@ -155,6 +156,7 @@ const DigitalReceiptsScreen = () => {
       <DigitalReceiptsFigma
         receipts={receiptRows}
         wallet={wallet}
+        totalSpending={totalSpending}
         loading={loading}
         refreshing={refreshing}
         accessMessage={accessMessage}

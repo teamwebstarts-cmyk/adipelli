@@ -84,6 +84,7 @@ type DigitalReceiptsNavigation = NativeStackNavigationProp<{
 export function DigitalReceiptsFigma({
   receipts,
   wallet,
+  totalSpending,
   loading,
   refreshing,
   accessMessage,
@@ -99,6 +100,7 @@ export function DigitalReceiptsFigma({
   const monthSpend = wallet?.monthSpend ?? 0;
   const unlockGoal = wallet?.unlockSilver ? UNLOCK_GOLD_MONTH_USD : UNLOCK_SILVER_MONTH_USD;
   const unlockCurrent = Math.min(monthSpend, unlockGoal);
+  const rewardSpendAmount = totalSpending > 0 ? totalSpending : monthSpend;
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -232,7 +234,7 @@ export function DigitalReceiptsFigma({
             <>
               <RewardsSpendSummaryCard
                 u={u}
-                amount={formatCash(0)}
+                amount={formatCash(rewardSpendAmount)}
                 showStar
               />
               <RewardsScanReceiptBanner u={u} onPress={handleScan} contentPadX={0} />

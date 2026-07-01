@@ -47,6 +47,8 @@ export type CustomerReceiptDetail = {
   _id: string;
   createdAt: string;
   notes?: string;
+  merchantName?: string;
+  merchantAddress?: string;
   totals: { subTotal: number; tax: number; grandTotal: number };
   items: CustomerReceiptLine[];
 };

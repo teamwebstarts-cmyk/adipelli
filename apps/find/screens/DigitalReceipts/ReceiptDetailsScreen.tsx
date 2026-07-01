@@ -31,6 +31,8 @@ import {
   ReceiptDetailsSummaryCard,
 } from './receiptDetailsFigmaUi';
 import { downloadReceiptPdf, reportReceiptIssue, shareReceiptDetail } from './receiptShareUtils';
+import { mapReceiptDetailsDisplay } from './receiptDetailsMappers';
+import { RECEIPT_DETAILS_IMAGES } from './receiptDetailsScreenAssets';
 
 type RouteParams = { receiptId: string };
 
@@ -132,7 +134,10 @@ export default function ReceiptDetailsScreen() {
     }
   }, [actionBusy, detail, showToast]);
 
-  const subtitle = detail?.notes?.trim() || 'Receipt scan';
+  const display = useMemo(
+    () => (detail ? mapReceiptDetailsDisplay(detail) : null),
+    [detail],
+  );
 
   const styles = useMemo(
     () =>
@@ -183,7 +188,7 @@ export default function ReceiptDetailsScreen() {
           u={u}
           insetsTop={insets.top}
           title="Receipt Details"
-          subtitle={loading ? 'Loading receipt…' : subtitle}
+          subtitle={loading ? 'Loading receipt…' : display?.headerSubtitle ?? 'Your scans & spend'}
           onBack={handleBack}
         />
 
@@ -202,7 +207,7 @@ export default function ReceiptDetailsScreen() {
             <ReceiptDetailsSuccessBlock
               u={u}
               title="Payment Successful!"
-              subtitle={detail.notes?.trim() || 'Your receipt scan is complete'}
+              subtitle={display?.successSubtitle ?? 'Your receipt scan is complete'}
             />
 
             <ReceiptDetailsPaymentCard
@@ -214,12 +219,12 @@ export default function ReceiptDetailsScreen() {
 
             <ReceiptDetailsStoreCard
               u={u}
-              storeName={detail.notes?.trim() || 'Fyngo Merchant'}
-              storeAddress="Receipt scan"
-              storeImage={undefined}
+              storeName={display?.merchantName ?? 'Scanned Store'}
+              storeAddress={display?.merchantAddress ?? 'In-store purchase'}
+              storeImage={RECEIPT_DETAILS_IMAGES.storeThumbnail}
               storeRating="4.9"
               storeDistance="0.5 mi"
-              storeCategory="Merchant"
+              storeCategory={display?.storeCategory ?? 'Merchant'}
             />
 
             <View style={{ marginTop: u(18) }}>

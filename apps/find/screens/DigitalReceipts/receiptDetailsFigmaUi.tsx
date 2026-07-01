@@ -270,8 +270,12 @@ export function ReceiptDetailsStoreCard({
           </View>
         )}
 
-        <View style={[styles.storeContent, { marginLeft: u(10), flex: 1, minWidth: 0 }]}>
-          <Text style={[styles.storeName, { fontSize: u(16), lineHeight: u(20) }]}>
+        <View style={[styles.storeContent, { marginLeft: u(10), flex: 1, minWidth: 0, paddingRight: u(8) }]}>
+          <Text
+            style={[styles.storeName, { fontSize: u(16), lineHeight: u(20) }]}
+            numberOfLines={1}
+            ellipsizeMode="clip"
+          >
             {storeName}
           </Text>
 
@@ -282,6 +286,8 @@ export function ReceiptDetailsStoreCard({
                 styles.storeAddress,
                 { fontSize: u(12), lineHeight: u(16), marginLeft: u(6), flex: 1 },
               ]}
+              numberOfLines={2}
+              ellipsizeMode="clip"
             >
               {storeAddress}
             </Text>
@@ -310,6 +316,7 @@ export function ReceiptDetailsStoreCard({
               minWidth: u(L.storeCategoryPillWidth),
               borderRadius: u(L.paidPillRadius),
               paddingHorizontal: u(14),
+              flexShrink: 0,
             },
           ]}
         >
@@ -584,8 +591,8 @@ const styles = StyleSheet.create({
     fontFamily: FIGMA_FONT.regular,
     color: '#191818',
     textAlign: 'center',
-    paddingHorizontal: 16,
-    maxWidth: 320,
+    paddingHorizontal: 24,
+    maxWidth: 340,
   },
   paymentWrap: {
     alignSelf: 'center',

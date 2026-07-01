@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2, RefreshCw } from 'lucide-react-native';
 
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -22,6 +23,7 @@ export function ReceiptScanBottomSheet({
   children: React.ReactNode;
   footer: React.ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
   const sheetY = useRef(new Animated.Value(SCREEN_HEIGHT)).current;
 
   useEffect(() => {
@@ -35,7 +37,12 @@ export function ReceiptScanBottomSheet({
 
   return (
     <View style={sheetStyles.overlay} pointerEvents="box-none">
-      <Animated.View style={[sheetStyles.sheet, { transform: [{ translateY: sheetY }] }]}>
+      <Animated.View
+        style={[
+          sheetStyles.sheet,
+          { paddingBottom: Math.max(insets.bottom, 16) + 12, transform: [{ translateY: sheetY }] },
+        ]}
+      >
         <View style={sheetStyles.handleWrap}>
           <View style={sheetStyles.handle} />
         </View>

@@ -310,7 +310,6 @@ export function ForYouTab({
         scrollEnabled={false}
         showsVerticalScrollIndicator={false}
       >
-        {scrollSpacer}
         <DelayedSkeleton isLoading delay={300}>
           <ForYouTabSkeleton />
         </DelayedSkeleton>
@@ -336,7 +335,6 @@ export function ForYouTab({
           />
         }
       >
-        {scrollSpacer}
         <View style={styles.emptyWrap}>
           <FyngoEmptyState
             u={u}
@@ -366,7 +364,6 @@ export function ForYouTab({
           />
         }
       >
-        {scrollSpacer}
         <View style={styles.emptyWrap}>
           <FyngoEmptyState
             u={u}
@@ -397,7 +394,6 @@ export function ForYouTab({
         />
       }
     >
-      {scrollSpacer}
       {categoryBuckets.map((bucket, index) => (
         <View
           key={bucket.key}

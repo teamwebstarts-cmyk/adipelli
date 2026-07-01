@@ -25,8 +25,9 @@ export { FyngoScanReceiptBanner, RewardsScanReceiptBanner } from '@/components/s
 
 type ScaleProps = { u: (n: number) => number };
 
-export function RewardsCoinBadge({ u, amount }: ScaleProps & { amount: string }) {
+export function RewardsCoinBadge({ u, amount }: ScaleProps & { amount?: string }) {
   const L = REWARDS_SHARED_LAYOUT;
+  const displayAmount = amount != null && amount !== '' ? amount : '0';
   return (
     <View
       style={[
@@ -50,7 +51,7 @@ export function RewardsCoinBadge({ u, amount }: ScaleProps & { amount: string })
           { fontSize: u(13), marginLeft: u(4) },
         ]}
       >
-        {amount}
+        {displayAmount}
       </Text>
     </View>
   );

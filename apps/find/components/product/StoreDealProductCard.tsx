@@ -30,9 +30,7 @@ import {
   View,
   type ImageSourcePropType,
   type LayoutChangeEvent,
-  type NativeSyntheticEvent,
   type StyleProp,
-  type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
 import HeartIcon from '@/assets/icons/home scree/Group.svg';
@@ -59,7 +57,8 @@ export const STORE_DEAL_PRODUCT_CARD_LAYOUT = {
   // title + divider + price row + paddings) with a tight 7px buffer
   // and the price row sitting at the bottom of the card so the
   // divider line is fully visible without clipping.
-  height: 195,
+  // Fixed card height — must fit image + store + title + footer without clipping.
+  height: 208,
   radius: PRODUCT_CARD_LAYOUT.radius,
   padding: PRODUCT_CARD_LAYOUT.padding,
   background: PRODUCT_CARD_LAYOUT.background,
@@ -81,8 +80,8 @@ export const STORE_DEAL_PRODUCT_CARD_LAYOUT = {
   storeNameLineHeight: 14,
   storeRowGap: 6,
   titleMarginTop: 6,
-  // Footer compartment — tall enough for vertical divider to meet card bottom.
-  priceFooterMinHeight: 34,
+  // Footer compartment — vertical divider spans this full height to card bottom.
+  priceFooterHeight: 38,
   // Price row.
   priceOfferSize: 14,
   priceOfferLineHeight: 17,
@@ -179,10 +178,11 @@ function shouldShowOriginalPrice(
   priceGroupWidth: number,
 ): boolean {
   if (!offer || !original) return false;
-  if (hasCoin && original.length > 5) return false;
-  if (hasCoin && offer.length + original.length > 10) return false;
-  if (priceGroupWidth <= 0) return !hasCoin || original.length <= 5;
-  return estimatePriceTextsWidth(offer, original, sx) <= priceGroupWidth - u(4, sx);
+  // With a coin column, default hidden until measured — avoids strikethrough bleeding into divider.
+  if (hasCoin && priceGroupWidth <= 0) return false;
+  if (!hasCoin && priceGroupWidth <= 0) return true;
+  const budget = priceGroupWidth - u(hasCoin ? 8 : 4, sx);
+  return estimatePriceTextsWidth(offer, original, sx) <= budget;
 }
 
 export function StoreDealProductCard({
@@ -206,33 +206,6 @@ export function StoreDealProductCard({
   const finalImage = (image && !imageError) ? image : getProductPlaceholder(fallbackId);
 
   const L = STORE_DEAL_PRODUCT_CARD_LAYOUT;
-  const [titleHidden, setTitleHidden] = React.useState(false);
-  React.useEffect(() => {
-    setTitleHidden(false);
-  }, [title]);
-  const handleTitleLayout = React.useCallback(
-    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
-      if (!title || titleHidden) return;
-      if (event.nativeEvent.lines.length > 1) {
-        setTitleHidden(true);
-      }
-    },
-    [title, titleHidden],
-  );
-
-  const [storeNameHidden, setStoreNameHidden] = React.useState(false);
-  React.useEffect(() => {
-    setStoreNameHidden(false);
-  }, [storeName]);
-  const handleStoreNameLayout = React.useCallback(
-    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
-      if (!storeName || storeNameHidden) return;
-      if (event.nativeEvent.lines.length > 1) {
-        setStoreNameHidden(true);
-      }
-    },
-    [storeName, storeNameHidden],
-  );
 
   const cWidth = u(L.width, sx);
   const cHeight = u(L.height, sx);
@@ -303,253 +276,236 @@ export function StoreDealProductCard({
     priceGroupWidth,
   );
 
-  const displayTitle = titleHidden ? '' : (title || '');
+  const footerHeight = u(L.priceFooterHeight, sx);
+  const edgeBleed = u(L.padding + L.borderWidth, sx);
 
   const card = (
     <View style={containerStyle}>
       <View style={shadowStyle} />
       <View style={cardStyle}>
-        <View style={styles.imageWrap}>
-          {finalImage ? (
-            <Image
-              source={finalImage}
-              onError={() => {
-                if (image && typeof image === 'object' && 'uri' in image && image.uri) {
-                  setImageError(true);
-                }
-              }}
-              style={{
-                width: '100%',
-                height: u(L.imageHeight, sx),
-                borderRadius: u(L.imageRadius, sx),
-              }}
-              resizeMode="cover"
-              accessibilityLabel={title}
-            />
-          ) : (
-            <View
-              style={{
-                width: '100%',
-                height: u(L.imageHeight, sx),
-                borderRadius: u(L.imageRadius, sx),
-                backgroundColor: '#F1F5F9',
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderWidth: 1,
-                borderColor: '#E2E8F0',
-              }}
-              accessibilityLabel={`${title} image unavailable`}
-            >
-              <Text
-                style={{
-                  fontFamily: FIGMA_FONT.semibold,
-                  fontSize: u(28, sx),
-                  color: '#94A3B8',
-                  textTransform: 'uppercase',
-                  ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+        <View style={styles.body}>
+          <View style={styles.imageWrap}>
+            {finalImage ? (
+              <Image
+                source={finalImage}
+                onError={() => {
+                  if (image && typeof image === 'object' && 'uri' in image && image.uri) {
+                    setImageError(true);
+                  }
                 }}
+                style={{
+                  width: '100%',
+                  height: u(L.imageHeight, sx),
+                  borderRadius: u(L.imageRadius, sx),
+                }}
+                resizeMode="cover"
+                accessibilityLabel={title}
+              />
+            ) : (
+              <View
+                style={{
+                  width: '100%',
+                  height: u(L.imageHeight, sx),
+                  borderRadius: u(L.imageRadius, sx),
+                  backgroundColor: '#F1F5F9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                }}
+                accessibilityLabel={`${title} image unavailable`}
               >
-                {title ? title.charAt(0) : ''}
-              </Text>
-            </View>
-          )}
-          {badge ? (
-            <View
-              style={[
-                styles.badge,
-                {
-                  top: u(L.badgeOffset, sx),
-                  left: u(L.badgeOffset, sx),
-                  width: u(L.badgeWidth, sx),
-                  height: u(L.badgeHeight, sx),
-                  borderRadius: u(L.badgeRadius, sx),
-                },
-              ]}
-            >
-              <Text
+                <Text
+                  style={{
+                    fontFamily: FIGMA_FONT.semibold,
+                    fontSize: u(28, sx),
+                    color: '#94A3B8',
+                    textTransform: 'uppercase',
+                    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                  }}
+                >
+                  {title ? title.charAt(0) : ''}
+                </Text>
+              </View>
+            )}
+            {badge ? (
+              <View
                 style={[
-                  styles.badgeText,
-                  { fontSize: u(L.badgeTextSize, sx) },
+                  styles.badge,
+                  {
+                    top: u(L.badgeOffset, sx),
+                    left: u(L.badgeOffset, sx),
+                    width: u(L.badgeWidth, sx),
+                    height: u(L.badgeHeight, sx),
+                    borderRadius: u(L.badgeRadius, sx),
+                  },
                 ]}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                numberOfLines={1}
               >
-                {badge}
-              </Text>
-            </View>
-          ) : null}
-        </View>
+                <Text
+                  style={[
+                    styles.badgeText,
+                    { fontSize: u(L.badgeTextSize, sx) },
+                  ]}
+                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                  numberOfLines={1}
+                >
+                  {badge}
+                </Text>
+              </View>
+            ) : null}
+          </View>
 
-        {/* Store icon + name on the left, heart on the right. The
+          {/* Store icon + name on the left, heart on the right. The
             store name hides entirely (no "…" at the end) when it
             would need to truncate to fit on a single line — the
             spec is "show the name if it fits, hide it if it
             doesn't". The store icon is always shown so the row
             keeps its visual structure even when the name is hidden. */}
-        <View style={[styles.storeRow, { marginTop: u(L.storeRowGap, sx) }]}>
-          <View style={styles.storeLeft}>
-            <StoreBadgeIcon
-              width={u(L.storeIconSize, sx)}
-              height={u(L.storeIconSize, sx)}
-              accessibilityLabel=""
-            />
-            {storeName && !storeNameHidden ? (
-              <Text
-                style={[
-                  styles.storeName,
-                  {
-                    fontSize: u(L.storeNameSize, sx),
-                    lineHeight: u(L.storeNameLineHeight, sx),
-                    marginLeft: u(4, sx),
-                  },
-                ]}
-                numberOfLines={1}
-                ellipsizeMode="clip"
-                onTextLayout={handleStoreNameLayout}
-                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-              >
-                {storeName}
-              </Text>
-            ) : null}
+          <View style={[styles.storeRow, { marginTop: u(L.storeRowGap, sx) }]}>
+            <View style={styles.storeLeft}>
+              <StoreBadgeIcon
+                width={u(L.storeIconSize, sx)}
+                height={u(L.storeIconSize, sx)}
+                accessibilityLabel=""
+              />
+              {storeName ? (
+                <Text
+                  style={[
+                    styles.storeName,
+                    {
+                      fontSize: u(L.storeNameSize, sx),
+                      lineHeight: u(L.storeNameLineHeight, sx),
+                      marginLeft: u(4, sx),
+                    },
+                  ]}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                  {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                >
+                  {storeName}
+                </Text>
+              ) : null}
+            </View>
+            <Pressable
+              onPress={onToggleFavorite}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
+            >
+              {favorited ? (
+                <HeartIcon width={u(L.heartWidth, sx)} height={u(L.heartHeight, sx)} />
+              ) : (
+                <HeartOutlineIcon width={u(L.heartWidth, sx)} height={u(L.heartHeight, sx)} />
+              )}
+            </Pressable>
           </View>
-          <Pressable
-            onPress={onToggleFavorite}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={favorited ? 'Remove from favorites' : 'Add to favorites'}
-          >
-            {favorited ? (
-              <HeartIcon width={u(L.heartWidth, sx)} height={u(L.heartHeight, sx)} />
-            ) : (
-              <HeartOutlineIcon width={u(L.heartWidth, sx)} height={u(L.heartHeight, sx)} />
-            )}
-          </Pressable>
-        </View>
 
-        <Text
-          style={[
-            styles.title,
-            {
-              fontSize: u(L.titleSize, sx),
-              lineHeight: u(L.titleLineHeight, sx),
-              marginTop: u(L.titleMarginTop, sx),
-              minHeight: u(L.titleLineHeight, sx),
-              ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-            },
-          ]}
-          numberOfLines={1}
-          ellipsizeMode="clip"
-          onTextLayout={title ? handleTitleLayout : undefined}
-        >
-          {displayTitle}
-        </Text>
+          <Text
+            style={[
+              styles.title,
+              {
+                fontSize: u(L.titleSize, sx),
+                lineHeight: u(L.titleLineHeight, sx),
+                marginTop: u(L.titleMarginTop, sx),
+                minHeight: u(L.titleLineHeight, sx),
+                ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+              },
+            ]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {title || ''}
+          </Text>
+        </View>
 
         {hasPrice ? (
           <View
             style={[
               styles.priceRowContainer,
               {
-                marginTop: 'auto',
-                marginLeft: -u(L.padding, sx),
-                marginRight: -u(L.padding, sx),
-                marginBottom: -u(L.padding, sx),
+                height: footerHeight,
+                marginLeft: -edgeBleed,
+                marginRight: -edgeBleed,
+                marginBottom: -edgeBleed,
                 paddingLeft: u(L.padding, sx),
                 paddingRight: u(L.padding, sx),
-                paddingBottom: u(L.padding, sx),
-                minHeight: u(L.priceFooterMinHeight, sx),
+                borderTopColor: L.priceTopBorderColor,
               },
             ]}
           >
             <View
               style={[
-                styles.priceDividerLine,
-                {
-                  height: u(L.priceTopBorderWidth, sx),
-                  backgroundColor: L.priceTopBorderColor,
-                  left: -u(L.borderWidth, sx),
-                  right: -u(L.borderWidth, sx),
-                },
+                styles.priceGroup,
+                { paddingRight: showCoinPill ? u(4, sx) : 0 },
               ]}
-            />
-            <View style={styles.priceRow}>
-              <View
+              onLayout={(event: LayoutChangeEvent) => {
+                const next = event.nativeEvent.layout.width;
+                setPriceGroupWidth((prev) => (prev === next ? prev : next));
+              }}
+            >
+              <Text
                 style={[
-                  styles.priceGroup,
+                  styles.priceOffer,
                   {
-                    paddingTop: u(6, sx),
-                    paddingBottom: u(6, sx),
-                    paddingRight: showCoinPill ? u(4, sx) : 0,
+                    fontSize: u(L.priceOfferSize, sx),
+                    lineHeight: u(L.priceOfferLineHeight, sx),
                   },
                 ]}
-                onLayout={(event: LayoutChangeEvent) => {
-                  const next = event.nativeEvent.layout.width;
-                  setPriceGroupWidth((prev) => (prev === next ? prev : next));
-                }}
+                {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
+                numberOfLines={1}
+                ellipsizeMode="clip"
               >
+                {offerText}
+              </Text>
+              {showOriginalPrice && originalText ? (
                 <Text
                   style={[
-                    styles.priceOffer,
+                    styles.priceOriginal,
                     {
-                      fontSize: u(L.priceOfferSize, sx),
-                      lineHeight: u(L.priceOfferLineHeight, sx),
+                      fontSize: u(L.priceOriginalSize, sx),
+                      lineHeight: u(L.priceOriginalLineHeight, sx),
+                      marginLeft: u(6, sx),
                     },
                   ]}
                   {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                   numberOfLines={1}
-                  ellipsizeMode="clip"
                 >
-                  {offerText}
+                  {originalText}
                 </Text>
-                {showOriginalPrice && originalText ? (
+              ) : null}
+            </View>
+            {showCoinPill ? (
+              <View
+                style={[
+                  styles.coinColumn,
+                  {
+                    borderLeftColor: L.priceTopBorderColor,
+                    paddingHorizontal: u(8, sx),
+                  },
+                ]}
+              >
+                <View style={styles.coinPill}>
+                  <FyngoCoinImage
+                    width={u(L.coinWidth, sx)}
+                    height={u(L.coinHeight, sx)}
+                    accessibilityLabel="Reward points coin"
+                  />
                   <Text
                     style={[
-                      styles.priceOriginal,
+                      styles.points,
                       {
-                        fontSize: u(L.priceOriginalSize, sx),
-                        lineHeight: u(L.priceOriginalLineHeight, sx),
-                        marginLeft: u(6, sx),
+                        fontSize: u(L.pointsSize, sx),
+                        marginLeft: u(4, sx),
                       },
                     ]}
                     {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
                     numberOfLines={1}
                   >
-                    {originalText}
+                    {points}
                   </Text>
-                ) : null}
-              </View>
-              {showCoinPill ? (
-                <View
-                  style={[
-                    styles.coinColumn,
-                    {
-                      borderLeftColor: L.priceTopBorderColor,
-                      paddingHorizontal: u(8, sx),
-                    },
-                  ]}
-                >
-                  <View style={styles.coinPill}>
-                    <FyngoCoinImage
-                      width={u(L.coinWidth, sx)}
-                      height={u(L.coinHeight, sx)}
-                      accessibilityLabel="Reward points coin"
-                    />
-                    <Text
-                      style={[
-                        styles.points,
-                        {
-                          fontSize: u(L.pointsSize, sx),
-                          marginLeft: u(4, sx),
-                        },
-                      ]}
-                      {...(Platform.OS === 'android' ? { includeFontPadding: false } : {})}
-                      numberOfLines={1}
-                    >
-                      {points}
-                    </Text>
-                  </View>
                 </View>
-              ) : null}
-            </View>
+              </View>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -583,6 +539,11 @@ const styles = StyleSheet.create({
     borderWidth: STORE_DEAL_PRODUCT_CARD_LAYOUT.borderWidth,
     borderColor: STORE_DEAL_PRODUCT_CARD_LAYOUT.borderColor,
     zIndex: 1,
+    flexDirection: 'column',
+  },
+  body: {
+    flex: 1,
+    minHeight: 0,
   },
   shadowLayer: {
     position: 'absolute',
@@ -624,26 +585,16 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: FIGMA_FONT.medium,
     color: STORE_DEAL_PRODUCT_CARD_LAYOUT.titleColor,
-  },
-  priceRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    justifyContent: 'space-between',
+    flexShrink: 0,
   },
   priceRowContainer: {
-    backgroundColor: 'transparent',
-    position: 'relative',
+    borderTopWidth: STORE_DEAL_PRODUCT_CARD_LAYOUT.priceTopBorderWidth,
     alignSelf: 'stretch',
-    justifyContent: 'flex-end',
-  },
-  priceDividerLine: {
-    position: 'absolute',
-    top: 0,
+    flexDirection: 'row',
+    alignItems: 'stretch',
   },
   coinColumn: {
     borderLeftWidth: STORE_DEAL_PRODUCT_CARD_LAYOUT.priceTopBorderWidth,
-    alignSelf: 'stretch',
     justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',

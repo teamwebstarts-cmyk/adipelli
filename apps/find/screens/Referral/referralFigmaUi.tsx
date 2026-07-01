@@ -146,8 +146,9 @@ function ReferralCardHeader({
 
 // ─── Coin Badge ─────────────────────────────────────────────────────────────
 
-export function ReferralCoinBadge({ u, amount }: ScaleProps & { amount: string }) {
+export function ReferralCoinBadge({ u, amount }: ScaleProps & { amount?: string }) {
   const L = REFERRAL_LAYOUT;
+  const displayAmount = amount != null && amount !== '' ? amount : '0';
   return (
     <View
       style={[
@@ -171,7 +172,7 @@ export function ReferralCoinBadge({ u, amount }: ScaleProps & { amount: string }
           { fontSize: u(L.coinAmountSize), marginLeft: u(4) },
         ]}
       >
-        {amount}
+        {displayAmount}
       </Text>
     </View>
   );

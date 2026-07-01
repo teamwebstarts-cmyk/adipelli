@@ -26,6 +26,7 @@ import {
 } from '../../hooks/useStoreSpecialDealsBanner';
 import { fetchWithCache, invalidateQuery, queryClient, queryKeys, queryTTL, useToggleFavoriteProduct } from '../../hooks/query';
 import { invalidateCoinCaches } from '@/hooks/useDisplayCoinBalance';
+import { useFavoriteProductIds } from '@/hooks/useFavoriteProductIds';
 import { productCardFavoriteKeyMatches } from '../../utils/favoriteProductId';
 
 import { computeOpenNow } from './dashboardHelpers';
@@ -171,6 +172,7 @@ function mapFeedToDashboardState(feed: HomeFeedResponse) {
 export function useDashboardData() {
   const navigation = useNavigation<any>();
   const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const { favoriteIdSet, hydrateProductCards, data: favoriteProductsData } = useFavoriteProductIds();
 
   const [user, setUser] = useState<any>(null);
   const [categories, setCategories] = useState<ICategory[]>([]);
@@ -240,11 +242,11 @@ export function useDashboardData() {
     hasLoadedFeedOnceRef.current = true;
     // ponytail: one rAF defer so shell paints before heavy lists reconcile
     requestAnimationFrame(() => {
-      setTopDeals(mapped.topDeals);
+      setTopDeals(hydrateProductCards(mapped.topDeals));
       setFeedStores(mapped.feedStores);
       setStations(mapped.stations);
     });
-  }, []);
+  }, [hydrateProductCards]);
 
   const displayedCategories = useMemo(() => filterCategoriesForUser(categories, user), [categories, user]);
   const displayedStations = useMemo(() => {
@@ -641,7 +643,7 @@ export function useDashboardData() {
           .filter((deal): deal is ProductCardData => deal != null)
           .filter((deal) => !!deal.promoProductId);
         if (mapped.length > 0) {
-          setTopDeals(mapped);
+          setTopDeals(hydrateProductCards(mapped));
         }
       } catch (e) {
         // Never break the home screen because of a promo-engine failure.
@@ -652,7 +654,17 @@ export function useDashboardData() {
     return () => {
       cancelled = true;
     };
-  }, [locationHydrated, coordinates?.lat, coordinates?.lng]);
+  }, [locationHydrated, coordinates?.lat, coordinates?.lng, hydrateProductCards]);
+
+  useEffect(() => {
+    if (favoriteProductsData === undefined) return;
+    setTopDeals((prev) => {
+      if (prev.length === 0) return prev;
+      const next = hydrateProductCards(prev);
+      const changed = next.some((deal, i) => deal.favorited !== prev[i]?.favorited);
+      return changed ? next : prev;
+    });
+  }, [favoriteProductsData, hydrateProductCards, favoriteIdSet]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

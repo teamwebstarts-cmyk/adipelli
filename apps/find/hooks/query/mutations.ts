@@ -173,11 +173,10 @@ export function useToggleFavoriteProduct(): UseMutationResult<ToggleResult, stri
       }
     },
     onSettled: (_data, _err, productId) => {
-      // Re-fetch the products list so optimistic state converges to truth.
-      queryClient.invalidateKey(queryKeys.favoriteProducts());
-      // Also re-fetch the per-store check (some screens cache the favorited
-      // flag on the store entry itself).
-      queryClient.invalidatePrefix(queryKeys.favoriteAll());
+      // ponytail: skip invalidating favoriteProducts here — onMutate already
+      // updates the shared cache; invalidating marks every tab's useQuery stale
+      // and refetches GET /favorites/products on the next mount. Favorites
+      // screen refetches on focus; other screens read favoriteIdSet from cache.
       void productId;
     },
   });

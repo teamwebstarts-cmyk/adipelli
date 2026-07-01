@@ -42,6 +42,9 @@ import {
   type ProductDetailData,
 } from '@/components/product-detail';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useFavoriteProductIds } from '@/hooks/useFavoriteProductIds';
+import { useToggleFavoriteProduct } from '@/hooks/query';
+import { isProductFavorited, resolveFavoriteProductId } from '@/utils/favoriteProductId';
 import { favoriteService, productService, searchService, storeProductConfigService, promoProductService } from '../../services';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 import type { IPromoProduct } from '@adipeli/shared-types/src/promoProduct';

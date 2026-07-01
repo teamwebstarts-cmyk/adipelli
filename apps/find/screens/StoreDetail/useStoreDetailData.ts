@@ -492,6 +492,7 @@ export function useStoreDetailData(): UseStoreDetailDataResult {
     try {
       await favoriteService.toggle(stationId);
       invalidateQuery(queryKeys.storeFavorite(stationId));
+      invalidateQuery(queryKeys.favoriteStores());
     } catch (toggleErr) {
       console.warn('Toggle favorite failed', toggleErr);
       setIsFavorite((prev) => !prev);

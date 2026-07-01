@@ -35,9 +35,8 @@ import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappe
 
 import { useFigmaScale } from "../../hooks/useFigmaScale";
 import { resolveImageUrl } from "../../services/utils";
-import { fetchWithCache, queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from "../../hooks/query";
-import { favoriteService } from "../../services";
-import { collectFavoriteProductIds, isProductFavorited } from "../../utils/favoriteProductId";
+import { fetchWithCache, queryKeys, queryTTL, useToggleFavoriteProduct } from "../../hooks/query";
+import { useFavoriteProductIds } from "../../hooks/useFavoriteProductIds";
 import { ProductCardCarousel } from "../../components/product/ProductCardCarousel";
 import { FyngoEmptyState } from "../../components/common/FyngoEmptyState";
 import { ForYouTabSkeleton, BannerRailSkeleton } from "../../components/skeleton/DealsHubSkeleton";
@@ -111,15 +110,7 @@ export function ForYouTab({
   const [refreshing, setRefreshing] = useState(false);
   const [allPromos, setAllPromos] = useState<IDealCard[]>([]);
   const toggleFavoriteMutation = useToggleFavoriteProduct();
-  const favoriteProductsQuery = useQuery({
-    queryKey: queryKeys.favoriteProducts(),
-    queryFn: () => favoriteService.listProducts(),
-    staleTime: queryTTL.medium,
-  });
-  const favoriteIdSet = useMemo(
-    () => collectFavoriteProductIds(favoriteProductsQuery.data),
-    [favoriteProductsQuery.data],
-  );
+  const { isFavorited } = useFavoriteProductIds();
   const scrollYRef = useRef(0);
   const sectionOffsetsRef = useRef<Record<string, number>>({});
   const lastScrolledCategoryRef = useRef<string | null>(null);
@@ -421,8 +412,7 @@ export function ForYouTab({
             items={bucket.items.map((item) =>
               dealCardToProductCardData(
                 item,
-                isProductFavorited(
-                  favoriteIdSet,
+                isFavorited(
                   { productId: item.productId, id: item.productId },
                   !!item.isFavorited,
                 ),

@@ -27,7 +27,11 @@ import {
   type NormalProductDetailData,
 } from '@/components/product-detail';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { useFavoriteProductIds } from '@/hooks/useFavoriteProductIds';
+import { useToggleFavoriteProduct } from '@/hooks/query';
+import { isProductFavorited, resolveFavoriteProductId } from '@/utils/favoriteProductId';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
+import { favoriteService, productService, searchService, storeProductConfigService } from '../../services';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 
 type RouteParams = {
@@ -95,6 +99,12 @@ export default function NormalProductDetailScreen() {
 
   const [loading, setLoading] = useState(true);
   const [favorited, setFavorited] = useState(!!params.favorited);
+  const { favoriteIdSet, data: favoriteProductsData } = useFavoriteProductIds();
+  const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const favoriteProductKey = useMemo(
+    () => resolveFavoriteProductId({ productId: params.productId }),
+    [params.productId],
+  );
   const [product, setProduct] = useState<NormalProductDetailData>(() =>
     mapNormalProductRouteToDetail({ route: params }),
   );
@@ -172,6 +182,17 @@ export default function NormalProductDetailScreen() {
     params.rewardPoints,
   ]);
 
+  useEffect(() => {
+    if (favoriteProductsData === undefined || !favoriteProductKey) return;
+    const fromCache = isProductFavorited(
+      favoriteIdSet,
+      { productId: favoriteProductKey },
+      false,
+    );
+    setFavorited(fromCache);
+    setProduct((prev) => (prev.favorited === fromCache ? prev : { ...prev, favorited: fromCache }));
+  }, [favoriteProductsData, favoriteIdSet, favoriteProductKey]);
+
   const stickyTitleOpacity = scrollY.interpolate({
     inputRange: [28, 96],
     outputRange: [0, 1],
@@ -198,18 +219,12 @@ export default function NormalProductDetailScreen() {
     }
   }, [product.shortTitle, product.title]);
 
-  const toggleFavorite = useCallback(async () => {
-    if (!params.productId) return;
-    const next = !favorited;
-    setFavorited(next);
-    setProduct((prev) => ({ ...prev, favorited: next }));
-    try {
-      await favoriteService.toggleProduct(params.productId);
-    } catch {
-      setFavorited(!next);
-      setProduct((prev) => ({ ...prev, favorited: !next }));
-    }
-  }, [favorited, params.productId]);
+  const toggleFavorite = useCallback(() => {
+    if (!favoriteProductKey) return;
+    setFavorited((prev) => !prev);
+    setProduct((prev) => ({ ...prev, favorited: !prev.favorited }));
+    void toggleFavoriteMutation.mutate(favoriteProductKey);
+  }, [favoriteProductKey, toggleFavoriteMutation]);
 
   const styles = useMemo(
     () =>

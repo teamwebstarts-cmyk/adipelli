@@ -4,7 +4,6 @@ import { useNavigation } from '@react-navigation/native';
 import type { IProduct } from '@adipeli/shared-types/src/product';
 
 import {
-  favoriteService,
   locationService,
   productService,
   searchService,
@@ -12,6 +11,7 @@ import {
   storeService,
 } from '../../services';
 import { fetchWithCache, queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from '../../hooks/query';
+import { useFavoriteProductIds } from '../../hooks/useFavoriteProductIds';
 import { filterProductsForUser, filterStationsForUser } from '../../services/ageRestriction';
 import type { ProductSuggestion, StationSuggestion } from '../../services/search';
 
@@ -22,7 +22,7 @@ import {
   mapStationSuggestions,
 } from './searchDataMappers';
 import type { TrendingProductCardData } from '@/components/trending-product';
-import { collectFavoriteProductIds } from '../../utils/favoriteProductId';
+import { resolveFavoriteProductId } from '../../utils/favoriteProductId';
 import { navigateFromTrendingProduct } from '../../utils/trendingProductNav';
 import type { HomeStoreCardData } from '../Dashboard/figma/homeStoreCardAssets';
 import {
@@ -42,16 +42,8 @@ export function useSearchScreenData(initialQuery = '') {
   const [stations, setStations] = useState<StationSuggestion[]>([]);
   const [products, setProducts] = useState<ProductSuggestion[]>([]);
 
-  const favoriteProductsQuery = useQuery({
-    queryKey: queryKeys.favoriteProducts(),
-    queryFn: () => favoriteService.listProducts(),
-    staleTime: queryTTL.medium,
-  });
+  const { isFavorited, isFetching: favoritesFetching, refetch: refetchFavorites } = useFavoriteProductIds();
   const toggleFavoriteMutation = useToggleFavoriteProduct();
-  const favoriteIdSet = useMemo(
-    () => collectFavoriteProductIds(favoriteProductsQuery.data),
-    [favoriteProductsQuery.data],
-  );
 
   // Local overrides for review updates
   const [localStoreUpdates, setLocalStoreUpdates] = useState<Record<string, Partial<StationSuggestion>>>({});
@@ -77,7 +69,6 @@ export function useSearchScreenData(initialQuery = '') {
     enabled: !!location?.lat && !!location?.lng && !isSearching,
   });
 
-  const refetchFavorites = favoriteProductsQuery.refetch;
   const refetchPopularStores = popularStoresQuery.refetch;
   const refetchPopularProducts = popularProductsQuery.refetch;
 
@@ -107,7 +98,7 @@ export function useSearchScreenData(initialQuery = '') {
   }, [location?.lat, location?.lng, refetchFavorites, refetchPopularStores, refetchPopularProducts]);
 
   const isRefetching =
-    favoriteProductsQuery.isFetching ||
+    favoritesFetching ||
     popularStoresQuery.isFetching ||
     popularProductsQuery.isFetching;
 
@@ -266,14 +257,20 @@ export function useSearchScreenData(initialQuery = '') {
     if (isSearching) {
       return displayedSearchProducts.map((p, index) => {
         const card = mapProductSuggestionToTrending(p, index);
-        return { ...card, favorited: favoriteIdSet.has(card.id) };
+        return {
+          ...card,
+          favorited: isFavorited({ productId: card.id, id: card.id }, card.favorited),
+        };
       });
     }
     return displayedPopularProducts.map((p, index) => {
       const card = mapPopularProductToTrending(p as IProduct & Record<string, unknown>, index);
-      return { ...card, favorited: favoriteIdSet.has(card.id) };
+      return {
+        ...card,
+        favorited: isFavorited({ productId: card.id, id: card.id }, card.favorited),
+      };
     });
-  }, [displayedPopularProducts, displayedSearchProducts, favoriteIdSet, isSearching]);
+  }, [displayedPopularProducts, displayedSearchProducts, isFavorited, isSearching]);
 
   const showNoResults =
     isSearching && !loading && storeCards.length === 0 && trendingCards.length === 0;
@@ -312,7 +309,7 @@ export function useSearchScreenData(initialQuery = '') {
 
   const toggleFavorite = useCallback(
     (productId: string) => {
-      const id = String(productId);
+      const id = resolveFavoriteProductId({ productId, id: productId });
       if (!id) return;
       toggleFavoriteMutation.mutate(id);
     },

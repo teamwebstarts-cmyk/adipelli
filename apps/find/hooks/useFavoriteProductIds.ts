@@ -56,6 +56,7 @@ export function useFavoriteProductIds(options?: { enabled?: boolean }) {
     data: query.data,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
+    isError: query.isError,
     refetch: query.refetch,
   };
 }

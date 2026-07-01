@@ -23,10 +23,10 @@ import { useNavigation } from "@react-navigation/native";
 import type { IDealCard } from "@adipeli/shared-types/src/dealsHub";
 import type { FlashSaleBanner } from "../../screens/StoreDetail/storeDetailMappers";
 
-import { dealsHubService, favoriteService } from "../../services";
+import { dealsHubService } from "../../services";
 import { resolveImageUrl } from "../../services/utils";
-import { fetchWithCache, queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from "../../hooks/query";
-import { collectFavoriteProductIds, isProductFavorited } from "../../utils/favoriteProductId";
+import { fetchWithCache, queryKeys, queryTTL, useToggleFavoriteProduct } from "../../hooks/query";
+import { useFavoriteProductIds } from "../../hooks/useFavoriteProductIds";
 import { StoreDealProductCardCarousel } from "../../components/product/StoreDealProductCardCarousel";
 import { ShopProductCard } from "../../components/product/ShopProductCard";
 import { SHOP_PRODUCT_CARD_LAYOUT } from "../../components/product/shopProductCardAssets";
@@ -153,15 +153,7 @@ export function StoreDealsTab({
   const { sx, u } = useFigmaScale();
   const scrollRef = useRef<ScrollView>(null);
   const toggleFavoriteMutation = useToggleFavoriteProduct();
-  const favoriteProductsQuery = useQuery({
-    queryKey: queryKeys.favoriteProducts(),
-    queryFn: () => favoriteService.listProducts(),
-    staleTime: queryTTL.medium,
-  });
-  const favoriteIdSet = useMemo(
-    () => collectFavoriteProductIds(favoriteProductsQuery.data),
-    [favoriteProductsQuery.data],
-  );
+  const { isFavorited } = useFavoriteProductIds();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -503,14 +495,13 @@ export function StoreDealsTab({
       if (!hasDisplayableProductName(item.productName)) return null;
       return dealCardToStoreDealProductCardData(
         item,
-        isProductFavorited(
-          favoriteIdSet,
+        isFavorited(
           { productId: item.productId, id: item.productId },
           !!item.isFavorited,
         ),
       );
     },
-    [favoriteIdSet],
+    [isFavorited],
   );
 
   const toStoreCards = useCallback(
@@ -728,8 +719,7 @@ export function StoreDealsTab({
                   .map((item) =>
                     dealCardToShopProductCardData(
                       item,
-                      isProductFavorited(
-                        favoriteIdSet,
+                      isFavorited(
                         { productId: item.productId, id: item.productId },
                         !!item.isFavorited,
                       ),

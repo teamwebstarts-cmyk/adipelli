@@ -14,8 +14,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { dealsHubService, favoriteService, searchService } from '../../../services';
-import { queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from '../../../hooks/query';
+import { dealsHubService, searchService } from '../../../services';
+import { useToggleFavoriteProduct } from '../../../hooks/query';
+import { useFavoriteProductIds } from '../../../hooks/useFavoriteProductIds';
 import { resolveFavoriteProductId } from '../../../utils/favoriteProductId';
 import { resolveImageUrl } from '../../../services/utils';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
@@ -108,12 +109,7 @@ export type UseSmartBasketResult = {
 
 export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasketArgs): UseSmartBasketResult {
   const toggleFavoriteMutation = useToggleFavoriteProduct();
-  const favoriteProductsQuery = useQuery({
-    queryKey: queryKeys.favoriteProducts(),
-    queryFn: () => favoriteService.listProducts(),
-    staleTime: queryTTL.medium,
-    enabled: visible,
-  });
+  const { data: favoriteProductsData, isError: favoritesQueryError } = useFavoriteProductIds();
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [comparisonItems, setComparisonItems] = useState<ComparisonItem[]>([]);
@@ -174,14 +170,14 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
 
   useEffect(() => {
     if (!visible) return;
-    if (favoriteProductsQuery.data !== undefined) {
-      const ids = (favoriteProductsQuery.data as Array<{ productId?: string; _id?: string }>)
+    if (favoriteProductsData !== undefined) {
+      const ids = (favoriteProductsData as Array<{ productId?: string; _id?: string }>)
         .map((row) => resolveFavoriteProductId(row))
         .filter(Boolean);
       applyFavoriteIds(ids);
       return;
     }
-    if (favoriteProductsQuery.isError) {
+    if (favoritesQueryError) {
       void AsyncStorage.getItem(SMART_BASKET_FAVORITES_KEY).then((favRaw) => {
         if (!favRaw) return;
         try {
@@ -192,7 +188,7 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
         }
       });
     }
-  }, [visible, favoriteProductsQuery.data, favoriteProductsQuery.isError, applyFavoriteIds]);
+  }, [visible, favoriteProductsData, favoritesQueryError, applyFavoriteIds]);
 
   useEffect(() => {
     favoritedIdsRef.current = favoritedProductIds;
@@ -571,14 +567,13 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
   /* ---------- Favorite (heart) toggle — optimistic + shared favorites mutation ---------- */
   const toggleFavorite = useCallback(
     (productId: string) => {
-      const trimmed = String(productId);
+      const trimmed = resolveFavoriteProductId({ productId: String(productId) });
       if (!trimmed) return;
-      const has = favoritedIdsRef.current.includes(trimmed);
-      const next = has
-        ? favoritedIdsRef.current.filter((id) => id !== trimmed)
-        : [...favoritedIdsRef.current, trimmed];
+      const prev = [...favoritedIdsRef.current];
+      const has = prev.includes(trimmed);
+      const next = has ? prev.filter((id) => id !== trimmed) : [...prev, trimmed];
       applyFavoriteIds(next);
-      toggleFavoriteMutation.mutate(trimmed);
+      void toggleFavoriteMutation.mutate(trimmed).catch(() => applyFavoriteIds(prev));
     },
     [applyFavoriteIds, toggleFavoriteMutation],
   );

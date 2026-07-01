@@ -385,12 +385,15 @@ export default function FavoritesScreen() {
 
   const toggleProductFavorite = useCallback(
     (productKey: string) => {
+      const snapshot = favoriteProducts;
       setFavoriteProducts((prev) =>
         prev.filter((p) => resolveFavoriteProductId(p) !== productKey),
       );
-      toggleFavoriteMutation.mutate(productKey);
+      void toggleFavoriteMutation.mutate(productKey).catch(() => {
+        setFavoriteProducts(snapshot);
+      });
     },
-    [toggleFavoriteMutation],
+    [favoriteProducts, toggleFavoriteMutation],
   );
 
   const styles = useMemo(

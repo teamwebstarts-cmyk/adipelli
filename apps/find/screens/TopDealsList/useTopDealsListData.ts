@@ -5,16 +5,14 @@ import type { ProductCardData } from '@/components/product';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
 import type { IPromoDealCard } from '@adipeli/shared-types/src/dealsHubPromo';
 
-import { fetchWithCache, queryKeys, queryTTL, useQuery, useToggleFavoriteProduct } from '../../hooks/query';
+import { fetchWithCache, queryKeys, queryTTL, useToggleFavoriteProduct } from '../../hooks/query';
+import { useFavoriteProductIds } from '../../hooks/useFavoriteProductIds';
 import {
-  favoriteService,
   homeService,
   locationService,
   promoProductService,
 } from '../../services';
 import {
-  collectFavoriteProductIds,
-  isProductFavorited,
   productCardFavoriteKeyMatches,
 } from '../../utils/favoriteProductId';
 import { hydrateUserLocation } from '../../services/locationHydration';
@@ -43,24 +41,11 @@ export function useTopDealsListData() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const toggleFavoriteMutation = useToggleFavoriteProduct();
-
-  const favoriteProductsQuery = useQuery({
-    queryKey: queryKeys.favoriteProducts(),
-    queryFn: () => favoriteService.listProducts(),
-    staleTime: queryTTL.medium,
-  });
-  const favoriteIdSet = useMemo(
-    () => collectFavoriteProductIds(favoriteProductsQuery.data),
-    [favoriteProductsQuery.data],
-  );
+  const { favoriteIdSet, hydrateProductCards, data: favoriteProductsData } = useFavoriteProductIds();
 
   const applyFavoriteHydration = useCallback(
-    (rows: ProductCardData[]) =>
-      rows.map((deal) => ({
-        ...deal,
-        favorited: isProductFavorited(favoriteIdSet, deal, deal.favorited),
-      })),
-    [favoriteIdSet],
+    (rows: ProductCardData[]) => hydrateProductCards(rows),
+    [hydrateProductCards],
   );
 
   const loadDeals = useCallback(async (isRefresh = false) => {
@@ -128,14 +113,14 @@ export function useTopDealsListData() {
   }, [applyFavoriteHydration]);
 
   useEffect(() => {
-    if (favoriteIdSet.size === 0) return;
+    if (favoriteProductsData === undefined) return;
     setDeals((prev) => {
       if (prev.length === 0) return prev;
       const next = applyFavoriteHydration(prev);
       const changed = next.some((deal, i) => deal.favorited !== prev[i]?.favorited);
       return changed ? next : prev;
     });
-  }, [applyFavoriteHydration, favoriteIdSet]);
+  }, [applyFavoriteHydration, favoriteProductsData, favoriteIdSet]);
 
   useEffect(() => {
     loadDeals();

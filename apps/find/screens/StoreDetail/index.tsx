@@ -25,11 +25,9 @@ import { FyngoSearchBar } from '@/components/search';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { ShopDetailProductsSkeleton } from '@/components/skeleton/FyngoScreenSkeletons';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
-import { useQuery, useToggleFavoriteProduct, queryKeys, queryTTL } from '../../hooks/query';
-import { favoriteService } from '../../services';
+import { useToggleFavoriteProduct } from '../../hooks/query';
+import { useFavoriteProductIds } from '@/hooks/useFavoriteProductIds';
 import {
-  collectFavoriteProductIds,
-  isProductFavorited,
   resolveFavoriteProductId,
 } from '../../utils/favoriteProductId';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
@@ -106,15 +104,7 @@ export default function StoreDetailScreen() {
   const [activeFilter, setActiveFilter] = useState('All');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const toggleFavoriteMutation = useToggleFavoriteProduct();
-  const favoriteProductsQuery = useQuery({
-    queryKey: queryKeys.favoriteProducts(),
-    queryFn: () => favoriteService.listProducts(),
-    staleTime: queryTTL.medium,
-  });
-  const favoriteIdSet = useMemo(
-    () => collectFavoriteProductIds(favoriteProductsQuery.data),
-    [favoriteProductsQuery.data],
-  );
+  const { isFavorited } = useFavoriteProductIds();
   const [storeHeaderPinned, setStoreHeaderPinned] = useState(false);
   const storeHeaderPinnedRef = useRef(false);
 
@@ -424,7 +414,7 @@ export default function StoreDetailScreen() {
           const listItem = toShopDetailListCard(
             {
               ...item,
-              favorited: isProductFavorited(favoriteIdSet, item, item.favorited),
+              favorited: isFavorited(item, item.favorited),
             },
             store.name,
           );
@@ -460,7 +450,7 @@ export default function StoreDetailScreen() {
     },
     [
       openProduct,
-      favoriteIdSet,
+      isFavorited,
       store,
       styles.gridRow,
       styles.listItem,

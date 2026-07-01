@@ -21,7 +21,8 @@ import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
-import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
+import { fetchWithCache, invalidateQuery, queryKeys, queryTTL } from '@/hooks/query';
+import { invalidateCoinCaches } from '@/hooks/useDisplayCoinBalance';
 import {
   walletService,
   type WithdrawalRecord,
@@ -163,6 +164,8 @@ export default function WithdrawHistoryScreen() {
                     WITHDRAW_HISTORY_COPY.cancelSuccessTitle,
                     WITHDRAW_HISTORY_COPY.cancelSuccessMessage,
                   );
+                  invalidateQuery(queryKeys.walletBalance());
+                  invalidateCoinCaches();
                   // Optimistic: drop the row from local list, re-fetch the page 1.
                   setPage(1);
                   setIsRefreshing(true);

@@ -9,6 +9,13 @@ import {
   IWalletLimits,
 } from "@adipeli/shared-types";
 import { createPayPalPayout, isPayPalConfigured } from "./paypalPayoutService";
+import {
+  coinsToUsd,
+  formatCoinRateLabel,
+  getCoinsPerUsd,
+  usdToCoins,
+} from "./coinConversion";
+import { resolveUserCoinBalances } from "./userDisplayCoins";
 
 // Configuration
 const MIN_WITHDRAWAL_AMOUNT = parseFloat(process.env.MIN_WITHDRAWAL_AMOUNT || "20");
@@ -38,6 +45,50 @@ function toObjectId(value: string | Types.ObjectId): Types.ObjectId {
 
 function getTodayString(): string {
   return new Date().toISOString().split("T")[0];
+}
+
+async function reserveCoinsForWithdrawal(
+  models: Models,
+  userId: string,
+  coinsDebited: number
+): Promise<void> {
+  if (coinsDebited <= 0) {
+    throw new Exception("Invalid coin redemption amount", Exception.Type.InvalidParam);
+  }
+  const uid = toObjectId(userId);
+  const user = await models.user.findById(uid).lean();
+  const { withdrawableCoins } = resolveUserCoinBalances(user);
+  if (coinsDebited > withdrawableCoins) {
+    throw new Exception("Insufficient coin balance", Exception.Type.InvalidParam);
+  }
+  await models.user.findByIdAndUpdate(uid, {
+    $inc: { coinsRedemptionPending: coinsDebited },
+  });
+}
+
+async function releaseCoinReservation(
+  models: Models,
+  userId: string,
+  coinsDebited: number
+): Promise<void> {
+  if (coinsDebited <= 0) return;
+  await models.user.findByIdAndUpdate(toObjectId(userId), {
+    $inc: { coinsRedemptionPending: -coinsDebited },
+  });
+}
+
+async function finalizeCoinRedemption(
+  models: Models,
+  userId: string,
+  coinsDebited: number
+): Promise<void> {
+  if (coinsDebited <= 0) return;
+  await models.user.findByIdAndUpdate(toObjectId(userId), {
+    $inc: {
+      coinsRedemptionPending: -coinsDebited,
+      coinsRedeemed: coinsDebited,
+    },
+  });
 }
 
 /** Mongo duplicate key (E11000) — match root, nested cause, bulk writeErrors, or message text (Mongoose 8 / driver variants). */
@@ -113,6 +164,10 @@ export async function getWalletBalance(
   totalWithdrawn: number;
   pendingWithdrawals: number;
   currency: string;
+  displayCoins: number;
+  withdrawableCoins: number;
+  coinsPerUsd: number;
+  coinRateLabel: string;
   paypal: {
     linked: boolean;
     emailMasked?: string;
@@ -121,6 +176,13 @@ export async function getWalletBalance(
   limits: IWalletLimits;
 }> {
   const wallet = await getOrCreateWallet(models, userId) as any;
+  const user = await models.user
+    .findById(toObjectId(userId))
+    .select("rewardsCashbackByTier promoCoins referralCoins coinsRedeemed coinsRedemptionPending")
+    .lean();
+  const coinBalances = resolveUserCoinBalances(user);
+  const coinsPerUsd = getCoinsPerUsd();
+  const availableBalance = coinsToUsd(coinBalances.withdrawableCoins, coinsPerUsd);
 
   // Reset daily limit if new day
   const today = getTodayString();
@@ -133,7 +195,6 @@ export async function getWalletBalance(
     });
   }
 
-  const availableBalance = Math.max(0, wallet.balance - wallet.pendingWithdrawals);
   const paypalEmail = wallet.paypalEmail as string | undefined;
   const linked = Boolean(paypalEmail);
   const payoutsReady = linked && isPayPalConfigured();
@@ -145,6 +206,10 @@ export async function getWalletBalance(
     totalWithdrawn: wallet.totalWithdrawn,
     pendingWithdrawals: wallet.pendingWithdrawals,
     currency: wallet.currency,
+    displayCoins: coinBalances.displayCoins,
+    withdrawableCoins: coinBalances.withdrawableCoins,
+    coinsPerUsd,
+    coinRateLabel: formatCoinRateLabel(coinsPerUsd),
     paypal: linked
       ? {
         linked: true,
@@ -466,12 +531,27 @@ export async function requestWithdrawal(
     );
   }
 
-  // Get wallet and check balance
+  // Get wallet and check coin-backed balance
   const wallet = await getOrCreateWallet(models, userId) as any;
-  const availableBalance = wallet.balance - wallet.pendingWithdrawals;
+  const user = await models.user
+    .findById(toObjectId(userId))
+    .select("rewardsCashbackByTier promoCoins referralCoins coinsRedeemed coinsRedemptionPending")
+    .lean();
+  const { withdrawableCoins } = resolveUserCoinBalances(user);
+  const coinsPerUsd = getCoinsPerUsd();
+  const coinsDebited = usdToCoins(amount, coinsPerUsd);
+  const availableUsd = coinsToUsd(withdrawableCoins, coinsPerUsd);
 
-  if (amount > availableBalance) {
+  if (coinsDebited <= 0) {
+    throw new Exception("Withdrawal amount is too small", Exception.Type.InvalidParam);
+  }
+
+  if (amount > availableUsd + 0.001) {
     throw new Exception("Insufficient available balance", Exception.Type.InvalidParam);
+  }
+
+  if (coinsDebited > withdrawableCoins) {
+    throw new Exception("Insufficient coin balance", Exception.Type.InvalidParam);
   }
 
   const paypalEmail = wallet.paypalEmail as string | undefined;
@@ -518,6 +598,7 @@ export async function requestWithdrawal(
       walletId: wallet._id,
       userId: toObjectId(userId),
       amount,
+      coinsDebited,
       status: "pending",
       bankAccountMask,
       bankAccountName,
@@ -537,6 +618,18 @@ export async function requestWithdrawal(
       },
     });
 
+    try {
+      await reserveCoinsForWithdrawal(models, userId, coinsDebited);
+    } catch (coinErr) {
+      await models.wallet.findByIdAndUpdate(wallet._id, {
+        $inc: { pendingWithdrawals: -amount, dailyWithdrawalUsed: -amount },
+      });
+      await models.withdrawal.findByIdAndUpdate(withdrawal._id, {
+        $set: { status: "failed", failureReason: "Insufficient coin balance" },
+      });
+      throw coinErr;
+    }
+
     // Create pending transaction record
     await models.walletTransaction.create({
       walletId: wallet._id,
@@ -553,6 +646,7 @@ export async function requestWithdrawal(
     logger.info("[wallet] Withdrawal requested", {
       userId,
       amount,
+      coinsDebited,
       withdrawalId: withdrawal._id,
       method: "paypal",
     });
@@ -656,6 +750,12 @@ export async function processPayPalWithdrawal(
       { $set: { status: "completed", balanceAfter: newBalance } }
     );
 
+    await finalizeCoinRedemption(
+      models,
+      withdrawal.userId.toString(),
+      Number((withdrawal as any).coinsDebited) || usdToCoins(withdrawal.amount)
+    );
+
     logger.info("[wallet] Withdrawal completed via PayPal", {
       withdrawalId,
       payoutBatchId,
@@ -687,6 +787,12 @@ export async function processPayPalWithdrawal(
         dailyWithdrawalUsed: -withdrawal.amount,
       },
     });
+
+    await releaseCoinReservation(
+      models,
+      withdrawal.userId.toString(),
+      Number((withdrawal as any).coinsDebited) || usdToCoins(withdrawal.amount)
+    );
 
     await models.walletTransaction.findOneAndUpdate(
       { referenceId: withdrawalId, referenceType: "withdrawal" },
@@ -728,6 +834,12 @@ export async function cancelWithdrawal(
     },
   });
 
+  await releaseCoinReservation(
+    models,
+    userId,
+    Number((withdrawal as any).coinsDebited) || usdToCoins(withdrawal.amount)
+  );
+
   await models.withdrawal.findByIdAndUpdate(withdrawalId, {
     $set: {
       status: "cancelled",
@@ -757,6 +869,7 @@ export async function getWithdrawals(
   withdrawals: Array<{
     id: string;
     amount: number;
+    coinsDebited?: number;
     status: WithdrawalStatus;
     bankAccountMask: string;
     institutionName?: string;
@@ -796,6 +909,7 @@ export async function getWithdrawals(
     withdrawals: withdrawals.map((w: any) => ({
       id: w._id.toString(),
       amount: w.amount,
+      coinsDebited: w.coinsDebited,
       status: w.status,
       bankAccountMask: w.bankAccountMask,
       institutionName: w.institutionName,

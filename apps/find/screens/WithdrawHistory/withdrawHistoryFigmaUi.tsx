@@ -393,6 +393,10 @@ export function WithdrawHistoryItemCard({
   const methodText = methodLabel(record.bankAccountMask);
   const timeDisplay = formatTimeAgo(record.createdAt);
   const amountDisplay = formatAmount(record.amount);
+  const coinsLine =
+    record.coinsDebited != null && record.coinsDebited > 0
+      ? `${record.coinsDebited.toLocaleString()} coins`
+      : null;
 
   return (
     <View
@@ -467,6 +471,22 @@ export function WithdrawHistoryItemCard({
           >
             {timeDisplay}
           </Text>
+          {coinsLine ? (
+            <Text
+              numberOfLines={1}
+              style={{
+                fontFamily: FIGMA_FONT.regular,
+                fontSize: u(11),
+                lineHeight: u(14),
+                color: L.timeColor,
+                opacity: 0.65,
+                marginTop: u(2),
+                ...androidFont,
+              }}
+            >
+              {coinsLine}
+            </Text>
+          ) : null}
         </View>
 
         <Text

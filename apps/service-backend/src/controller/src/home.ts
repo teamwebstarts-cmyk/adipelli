@@ -13,7 +13,6 @@ import {
 } from "../../utils/src/customerRewardsTier";
 import {
   buildStoreFilters,
-  computeDisplayPoints,
   enrichCategoryForHome,
   enrichDealCardForHome,
   enrichStoreForHome,
@@ -23,6 +22,7 @@ import {
   resolveRewardsTier,
 } from "./helper/homeEnrichment";
 import { promoProductService, activePromoMongoFilter } from "../../services/src/promoProductService";
+import { resolveUserCoinBalances } from "../../services/src/userDisplayCoins";
 
 const router = express.Router();
 
@@ -62,21 +62,21 @@ async function loadRewardsSummary(req: Request) {
     const User = (req as any).models.user;
     const Purchase = (req as any).models.purchase;
     const u = await User.findById(user._id)
-      .select("rewardsCashbackByTier promoCoins referralCoins")
+      .select("rewardsCashbackByTier promoCoins referralCoins coinsRedeemed coinsRedemptionPending")
       .lean();
     const r = (u as any)?.rewardsCashbackByTier || {};
     const bronze = Number(r.bronze) || 0;
     const silver = Number(r.silver) || 0;
     const gold = Number(r.gold) || 0;
     const totalCashback = Math.round((bronze + silver + gold) * 100) / 100;
-    const basePoints = computeDisplayPoints(bronze, silver, gold, totalCashback);
     const promoCoins = Number((u as any)?.promoCoins) || 0;
     const referralCoins = Number((u as any)?.referralCoins) || 0;
+    const coinBalances = resolveUserCoinBalances(u);
     // Locked decision: tier is derived from cashback only. Promo coins never
     // change bronze/silver/gold tier.
     const tier = resolveRewardsTier(bronze, silver, gold);
-    // Visible coin badge = tier display points + promo coins + referral coins.
-    const displayPoints = basePoints + promoCoins + referralCoins;
+    // Visible coin badge = withdrawable coins (gross minus redeemed / pending).
+    const displayPoints = coinBalances.displayCoins;
 
     if (Notification) {
       unreadNotifications = await Notification.countDocuments({

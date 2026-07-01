@@ -96,6 +96,10 @@ export interface IUser<_Id = string> {
   promoCoins?: number;
   /** Cumulative coin balance earned via Refer & Earn. Surfaced additively on the home coin badge. */
   referralCoins?: number;
+  /** Lifetime coins redeemed via withdrawal. */
+  coinsRedeemed?: number;
+  /** Coins locked while a withdrawal is pending. */
+  coinsRedemptionPending?: number;
 }
 
 export interface IRecentLocation {

@@ -29,6 +29,7 @@ import {
   invalidateQueryPrefix,
   type UseMutationResult,
 } from "./index";
+import { isFavoriteToggleProductId, normalizeFavoriteProductId } from "../../utils/favoriteProductId";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -174,7 +175,13 @@ function ensureFavoritesListLoaded(): void {
 
 export function useToggleFavoriteProduct(): UseMutationResult<ToggleResult, ProductToggleInput> {
   return useMutation<ToggleResult, ProductToggleInput, ProductToggleContext>({
-    mutationFn: ({ productId }) => favoriteService.toggleProduct(productId),
+    mutationFn: ({ productId }) => {
+      const normalized = normalizeFavoriteProductId(productId);
+      if (!normalized || !isFavoriteToggleProductId(normalized)) {
+        return Promise.reject(new Error("Invalid product ID"));
+      }
+      return favoriteService.toggleProduct(normalized);
+    },
     onMutate: ({ productId, favorited }) => {
       ensureFavoritesListLoaded();
       const previous = readProductFavorited(productId);

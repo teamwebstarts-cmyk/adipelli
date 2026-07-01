@@ -12,6 +12,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
+import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { FIGMA_SHADOWS } from '@/theme/figmaTheme';
 import { FyngoShimmerBone } from '@/components/skeleton/FyngoShimmer';
@@ -21,9 +22,7 @@ import {
   WITHDRAW_ICONS,
   WITHDRAW_IMAGES,
   WITHDRAW_LAYOUT,
-  WITHDRAW_PAYMENT_METHODS,
   displayWithdrawAmount,
-  type WithdrawPaymentMethod,
 } from './withdrawScreenAssets';
 
 type ScaleProps = { u: (n: number) => number };
@@ -33,8 +32,15 @@ const androidFont = Platform.OS === 'android' ? { includeFontPadding: false } : 
 export function WithdrawBalanceCard({
   u,
   balanceAmount,
+  coinCount,
+  coinRateLabel,
   loading,
-}: ScaleProps & { balanceAmount?: string; loading?: boolean }) {
+}: ScaleProps & {
+  balanceAmount?: string;
+  coinCount?: number;
+  coinRateLabel?: string;
+  loading?: boolean;
+}) {
   const L = WITHDRAW_LAYOUT;
   const copy = WITHDRAW_COPY;
   const displayAmount = balanceAmount !== undefined ? balanceAmount : copy.balanceAmount;
@@ -43,7 +49,7 @@ export function WithdrawBalanceCard({
     <View
       style={{
         width: u(L.contentWidth),
-        height: u(L.balanceCardHeight),
+        minHeight: u(L.balanceCardHeight),
         borderRadius: u(L.balanceCardRadius),
         marginBottom: u(16),
         overflow: 'hidden',
@@ -95,6 +101,33 @@ export function WithdrawBalanceCard({
         >
           {displayAmount}
         </Text>
+
+        {!loading && coinRateLabel ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginTop: u(6),
+              opacity: 0.92,
+            }}
+          >
+            <FyngoCoinImage size={u(12)} accessibilityLabel="Coin" />
+            <Text
+              style={{
+                fontFamily: FIGMA_FONT.regular,
+                fontSize: u(11),
+                lineHeight: u(14),
+                color: 'rgba(255,255,255,0.92)',
+                marginLeft: u(4),
+                ...androidFont,
+              }}
+            >
+              {coinCount != null && coinCount > 0
+                ? `${coinCount.toLocaleString()} coins · ${coinRateLabel}`
+                : coinRateLabel}
+            </Text>
+          </View>
+        ) : null}
       </View>
 
       <Image
@@ -128,35 +161,68 @@ export function WithdrawBalanceCard({
   );
 }
 
-function PaymentMethodIcon({
+function WithdrawPayPalCard({
   u,
-  method,
-}: ScaleProps & { method: WithdrawPaymentMethod }) {
-  switch (method) {
-    case 'mastercard':
-      return (
-        <WITHDRAW_ICONS.mastercard
-          width={u(WITHDRAW_LAYOUT.paymentIconMastercardW)}
-          height={u(WITHDRAW_LAYOUT.paymentIconMastercardH)}
-        />
-      );
-    case 'paypal':
-      return (
-        <WITHDRAW_ICONS.paypal
-          width={u(WITHDRAW_LAYOUT.paymentIconPaypalW)}
-          height={u(WITHDRAW_LAYOUT.paymentIconPaypalH)}
-        />
-      );
-    case 'visa':
-      return (
-        <WITHDRAW_ICONS.visa
-          width={u(WITHDRAW_LAYOUT.paymentIconVisaW)}
-          height={u(WITHDRAW_LAYOUT.paymentIconVisaH)}
-        />
-      );
-    default:
-      return null;
-  }
+  emailMasked,
+  linked,
+}: ScaleProps & { emailMasked?: string; linked: boolean }) {
+  const L = WITHDRAW_LAYOUT;
+  const copy = WITHDRAW_COPY;
+  const PayPalIcon = WITHDRAW_ICONS.paypal;
+
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: linked ? L.paymentTileBorderSelected : L.paymentTileBorderDefault,
+        borderRadius: u(L.paymentTileRadius),
+        backgroundColor: '#ffffff',
+        paddingHorizontal: u(16),
+        paddingVertical: u(14),
+        gap: u(12),
+      }}
+    >
+      <View
+        style={{
+          width: u(44),
+          height: u(44),
+          borderRadius: u(10),
+          backgroundColor: '#f8f8f8',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <PayPalIcon width={u(L.paymentIconPaypalW)} height={u(L.paymentIconPaypalH)} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.semibold,
+            fontSize: u(14),
+            lineHeight: u(18),
+            color: '#191818',
+            ...androidFont,
+          }}
+        >
+          PayPal
+        </Text>
+        <Text
+          style={{
+            fontFamily: FIGMA_FONT.regular,
+            fontSize: u(12),
+            lineHeight: u(16),
+            color: linked ? '#626262' : '#fe5200',
+            marginTop: u(2),
+            ...androidFont,
+          }}
+        >
+          {linked && emailMasked ? emailMasked : copy.payoutNotLinked}
+        </Text>
+      </View>
+    </View>
+  );
 }
 
 export function WithdrawFormCard({
@@ -165,15 +231,17 @@ export function WithdrawFormCard({
   onAmountChange,
   quickAmounts,
   onQuickAmountPress,
-  selectedPayment,
-  onSelectPayment,
+  paypalEmailMasked,
+  paypalLinked,
+  availableUsd,
 }: ScaleProps & {
   amount: string;
   onAmountChange: (value: string) => void;
   quickAmounts: readonly number[];
   onQuickAmountPress: (value: number) => void;
-  selectedPayment: WithdrawPaymentMethod;
-  onSelectPayment: (method: WithdrawPaymentMethod) => void;
+  paypalEmailMasked?: string;
+  paypalLinked: boolean;
+  availableUsd?: number;
 }) {
   const L = WITHDRAW_LAYOUT;
   const copy = WITHDRAW_COPY;
@@ -281,12 +349,17 @@ export function WithdrawFormCard({
               marginTop: u(10),
             }}
           >
-            {quickAmounts.map((value) => (
+            {quickAmounts.map((value) => {
+              const disabled =
+                availableUsd != null && Number.isFinite(availableUsd) && value > availableUsd;
+              return (
               <Pressable
                 key={value}
                 onPress={() => onQuickAmountPress(value)}
+                disabled={disabled}
                 accessibilityRole="button"
                 accessibilityLabel={`Set amount to ${value} dollars`}
+                accessibilityState={{ disabled }}
                 style={{
                   width: u(L.quickAmountWidth),
                   height: u(L.quickAmountHeight),
@@ -296,6 +369,7 @@ export function WithdrawFormCard({
                   backgroundColor: '#ffffff',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  opacity: disabled ? 0.45 : 1,
                 }}
               >
                 <Text
@@ -311,7 +385,8 @@ export function WithdrawFormCard({
                   ${value}
                 </Text>
               </Pressable>
-            ))}
+            );
+            })}
           </View>
         </LinearGradient>
 
@@ -322,43 +397,27 @@ export function WithdrawFormCard({
               fontSize: u(L.paymentTitleSize),
               lineHeight: u(L.paymentTitleLineHeight),
               color: '#191818',
-              marginBottom: u(14),
+              marginBottom: u(6),
               minHeight: u(L.paymentTitleLineHeight),
               ...androidFont,
             }}
           >
-            {copy.paymentTitle}
+            {copy.payoutTitle}
+          </Text>
+          <Text
+            style={{
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(12),
+              lineHeight: u(16),
+              color: '#626262',
+              marginBottom: u(12),
+              ...androidFont,
+            }}
+          >
+            {copy.payoutSubtitle}
           </Text>
 
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            {WITHDRAW_PAYMENT_METHODS.map((method) => {
-              const selected = selectedPayment === method.id;
-              return (
-                <Pressable
-                  key={method.id}
-                  onPress={() => onSelectPayment(method.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={method.accessibilityLabel}
-                  accessibilityState={{ selected }}
-                  style={[
-                    styles.paymentTile,
-                    {
-                      width: u(L.paymentTileWidth),
-                      height: u(L.paymentTileHeight),
-                      borderRadius: u(L.paymentTileRadius),
-                      borderColor: selected
-                        ? L.paymentTileBorderSelected
-                        : L.paymentTileBorderDefault,
-                      backgroundColor: '#ffffff',
-                    },
-                    selected ? styles.paymentTileSelected : styles.paymentTileDefault,
-                  ]}
-                >
-                  <PaymentMethodIcon u={u} method={method.id} />
-                </Pressable>
-              );
-            })}
-          </View>
+          <WithdrawPayPalCard u={u} emailMasked={paypalEmailMasked} linked={paypalLinked} />
         </View>
       </View>
     </ProductCardShadowShell>
@@ -410,26 +469,6 @@ export function WithdrawSubmitButton({
 }
 
 const styles = StyleSheet.create({
-  paymentTile: {
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'visible',
-  },
-  paymentTileDefault: {
-    shadowColor: '#D3D1D8',
-    shadowOffset: { width: 15, height: 15 },
-    shadowOpacity: 0.25,
-    shadowRadius: 15,
-    elevation: 4,
-  },
-  paymentTileSelected: {
-    shadowColor: '#D3D1D8',
-    shadowOffset: { width: 25, height: 25 },
-    shadowOpacity: 0.5,
-    shadowRadius: 50,
-    elevation: 8,
-  },
   submitButton: {
     backgroundColor: '#fe5200',
     alignItems: 'center',

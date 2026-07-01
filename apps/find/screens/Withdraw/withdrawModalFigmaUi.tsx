@@ -1,16 +1,12 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
-  NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
-  TextInputKeyPressEventData,
   View,
 } from 'react-native';
 
@@ -21,7 +17,6 @@ import {
   WITHDRAW_MODAL_COPY,
   WITHDRAW_MODAL_ICONS,
   WITHDRAW_MODAL_LAYOUT,
-  WITHDRAW_OTP_LENGTH,
 } from './withdrawModalAssets';
 
 type ScaleProps = { u: (n: number) => number };
@@ -79,22 +74,6 @@ function WithdrawModalHandle({ u }: ScaleProps) {
   );
 }
 
-function WithdrawModalHomeIndicator({ u }: ScaleProps) {
-  const L = WITHDRAW_MODAL_LAYOUT;
-  return (
-    <View
-      style={{
-        alignSelf: 'center',
-        width: u(L.homeIndicatorWidth),
-        height: u(L.homeIndicatorHeight),
-        borderRadius: u(100),
-        backgroundColor: L.homeIndicatorColor,
-        marginTop: u(L.homeIndicatorMarginTop),
-      }}
-    />
-  );
-}
-
 function WithdrawModalPrimaryButton({
   u,
   label,
@@ -112,7 +91,7 @@ function WithdrawModalPrimaryButton({
           width: u(L.buttonWidth),
           height: u(L.buttonHeight),
           borderRadius: u(L.buttonRadius),
-          opacity: pressed ? 0.92 : 1,
+          opacity: pressed || !onPress ? 0.92 : 1,
         },
       ]}
     >
@@ -130,96 +109,6 @@ function WithdrawModalPrimaryButton({
         {label}
       </Text>
     </Pressable>
-  );
-}
-
-function WithdrawOtpRow({
-  u,
-  value,
-  onChange,
-}: ScaleProps & { value: string; onChange: (next: string) => void }) {
-  const L = WITHDRAW_MODAL_LAYOUT;
-  const inputsRef = useRef<Array<TextInput | null>>([]);
-  const digits = Array.from({ length: WITHDRAW_OTP_LENGTH }, (_, index) => value[index] ?? '');
-
-  const focusIndex = useCallback((index: number) => {
-    inputsRef.current[index]?.focus();
-  }, []);
-
-  const updateDigit = useCallback(
-    (index: number, text: string) => {
-      const digit = text.replace(/\D/g, '').slice(-1);
-      const nextDigits = value.split('');
-      while (nextDigits.length < WITHDRAW_OTP_LENGTH) {
-        nextDigits.push('');
-      }
-      nextDigits[index] = digit;
-      onChange(nextDigits.join('').slice(0, WITHDRAW_OTP_LENGTH));
-      if (digit && index < WITHDRAW_OTP_LENGTH - 1) {
-        focusIndex(index + 1);
-      }
-    },
-    [focusIndex, onChange, value],
-  );
-
-  const handleKeyPress = useCallback(
-    (index: number, event: NativeSyntheticEvent<TextInputKeyPressEventData>) => {
-      if (event.nativeEvent.key === 'Backspace' && !value[index] && index > 0) {
-        focusIndex(index - 1);
-      }
-    },
-    [focusIndex, value],
-  );
-
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'center',
-        gap: u(L.otpBoxGap),
-        marginTop: u(L.otpMarginTop),
-      }}
-    >
-      {digits.map((digit, index) => (
-        <View
-          key={`withdraw-otp-${index}`}
-          style={{
-            width: u(L.otpBoxWidth),
-            height: u(L.otpBoxHeight),
-            borderRadius: u(L.otpBoxRadius),
-            borderWidth: 1,
-            borderColor: L.otpBoxBorderColor,
-            backgroundColor: '#ffffff',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <TextInput
-            ref={(ref) => {
-              inputsRef.current[index] = ref;
-            }}
-            value={digit}
-            onChangeText={(text) => updateDigit(index, text)}
-            onKeyPress={(event) => handleKeyPress(index, event)}
-            keyboardType="number-pad"
-            maxLength={1}
-            selectTextOnFocus
-            accessibilityLabel={`Verification digit ${index + 1}`}
-            style={{
-              width: '100%',
-              height: '100%',
-              fontFamily: FIGMA_FONT.semibold,
-              fontSize: u(L.otpDigitSize),
-              lineHeight: u(L.otpDigitLineHeight),
-              color: '#191818',
-              textAlign: 'center',
-              paddingVertical: 0,
-              ...androidFont,
-            }}
-          />
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -288,41 +177,52 @@ function WithdrawBottomSheet({
   );
 }
 
-export function WithdrawVerificationModal({
+function modalRowLabel(u: (n: number) => number) {
+  return {
+    fontFamily: FIGMA_FONT.regular,
+    fontSize: u(14),
+    lineHeight: u(18),
+    color: '#626262',
+    ...androidFont,
+  };
+}
+
+function modalRowValue(u: (n: number) => number) {
+  return {
+    fontFamily: FIGMA_FONT.semibold,
+    fontSize: u(14),
+    lineHeight: u(18),
+    color: '#191818',
+    ...androidFont,
+  };
+}
+
+export function WithdrawConfirmModal({
   u,
   visible,
   screenWidth,
   bottomInset,
   onClose,
-  onVerify,
+  onConfirm,
+  amountUsd,
+  coinsDebited,
+  coinRateLabel,
+  paypalEmailMasked,
+  confirming,
 }: ScaleProps & {
   visible: boolean;
   screenWidth: number;
   bottomInset: number;
   onClose: () => void;
-  onVerify?: (code: string) => void;
+  onConfirm?: () => void;
+  amountUsd: string;
+  coinsDebited: number;
+  coinRateLabel: string;
+  paypalEmailMasked?: string;
+  confirming?: boolean;
 }) {
   const L = WITHDRAW_MODAL_LAYOUT;
   const copy = WITHDRAW_MODAL_COPY;
-  const [code, setCode] = useState('');
-
-  const handleClose = useCallback(() => {
-    setCode('');
-    onClose();
-  }, [onClose]);
-
-  const handleVerify = useCallback(() => {
-    if (code.length < WITHDRAW_OTP_LENGTH) {
-      Alert.alert('Verification', 'Please enter the 4-digit verification code.');
-      return;
-    }
-    onVerify?.(code);
-    setCode('');
-  }, [code, onVerify]);
-
-  const handleResend = useCallback(() => {
-    Alert.alert('Code Sent', 'A new verification code has been sent.');
-  }, []);
 
   return (
     <WithdrawBottomSheet
@@ -330,8 +230,8 @@ export function WithdrawVerificationModal({
       visible={visible}
       screenWidth={screenWidth}
       bottomInset={bottomInset}
-      minHeight={L.verificationSheetMinHeight}
-      onClose={handleClose}
+      minHeight={L.verificationSheetMinHeight - 120}
+      onClose={onClose}
     >
       <WithdrawModalHandle u={u} />
       <WithdrawModalIconBadge u={u} />
@@ -348,69 +248,71 @@ export function WithdrawVerificationModal({
           ...androidFont,
         }}
       >
-        {copy.verificationTitle}
+        {copy.confirmTitle}
       </Text>
+
+      <View
+        style={{
+          marginTop: u(20),
+          borderWidth: 1,
+          borderColor: '#ffecdf',
+          borderRadius: u(12),
+          backgroundColor: '#fffaf7',
+          paddingHorizontal: u(16),
+          paddingVertical: u(14),
+          gap: u(10),
+        }}
+      >
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={modalRowLabel(u)}>Amount</Text>
+          <Text style={modalRowValue(u)}>{amountUsd}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={modalRowLabel(u)}>Coins</Text>
+          <Text style={modalRowValue(u)}>{coinsDebited.toLocaleString()}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={modalRowLabel(u)}>Rate</Text>
+          <Text style={modalRowValue(u)}>{coinRateLabel}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Text style={modalRowLabel(u)}>PayPal</Text>
+          <Text style={[modalRowValue(u), { maxWidth: u(200), textAlign: 'right' }]}>
+            {paypalEmailMasked || 'Linked account'}
+          </Text>
+        </View>
+      </View>
 
       <Text
         style={{
-          marginTop: u(12),
+          marginTop: u(14),
           alignSelf: 'center',
           maxWidth: u(L.verificationSubtitleMaxWidth),
           fontFamily: FIGMA_FONT.regular,
-          fontSize: u(L.subtitleSize),
-          lineHeight: u(L.subtitleLineHeight),
+          fontSize: u(14),
+          lineHeight: u(20),
           color: L.subtitleColor,
           opacity: L.subtitleOpacity,
           textAlign: 'center',
           ...androidFont,
         }}
       >
-        {copy.verificationSubtitle}
+        Funds will be sent to your linked PayPal account. This cannot be undone once submitted.
       </Text>
 
-      <WithdrawOtpRow u={u} value={code} onChange={setCode} />
-
-      <View style={{ marginTop: u(L.resendMarginTop), alignItems: 'center' }}>
-        <Text
-          style={{
-            fontFamily: FIGMA_FONT.regular,
-            fontSize: u(15),
-            lineHeight: u(20),
-            color: '#000000',
-            textAlign: 'center',
-            ...androidFont,
-          }}
-        >
-          Didn't receive the code?
-        </Text>
-        <Pressable
-          onPress={handleResend}
-          accessibilityRole="button"
-          accessibilityLabel="Resend code"
-          style={{ marginTop: u(4) }}
-        >
-          <Text
-            style={{
-              fontFamily: FIGMA_FONT.medium,
-              fontSize: u(15),
-              lineHeight: u(20),
-              color: '#fe5200',
-              textDecorationLine: 'underline',
-              textAlign: 'center',
-              ...androidFont,
-            }}
-          >
-            Resend Now
-          </Text>
-        </Pressable>
-      </View>
-
       <View style={{ alignItems: 'center', marginTop: u(L.buttonMarginTop) }}>
-        <WithdrawModalPrimaryButton u={u} label={copy.verifyButton} onPress={handleVerify} />
+        <WithdrawModalPrimaryButton
+          u={u}
+          label={confirming ? 'PROCESSING…' : copy.confirmButton}
+          onPress={confirming ? undefined : onConfirm}
+        />
       </View>
     </WithdrawBottomSheet>
   );
 }
+
+/** Alias for existing imports. */
+export const WithdrawVerificationModal = WithdrawConfirmModal;
 
 export function WithdrawSuccessModal({
   u,
@@ -419,12 +321,16 @@ export function WithdrawSuccessModal({
   bottomInset,
   onClose,
   onBackToWallet,
+  amountUsd,
+  coinsDebited,
 }: ScaleProps & {
   visible: boolean;
   screenWidth: number;
   bottomInset: number;
   onClose: () => void;
   onBackToWallet?: () => void;
+  amountUsd?: string;
+  coinsDebited?: number;
 }) {
   const L = WITHDRAW_MODAL_LAYOUT;
   const copy = WITHDRAW_MODAL_COPY;
@@ -433,6 +339,11 @@ export function WithdrawSuccessModal({
     onBackToWallet?.();
     onClose();
   }, [onBackToWallet, onClose]);
+
+  const detailLine =
+    amountUsd && coinsDebited != null && coinsDebited > 0
+      ? `${amountUsd} (${coinsDebited.toLocaleString()} coins) is on its way to PayPal.`
+      : copy.successSubtitle;
 
   return (
     <WithdrawBottomSheet
@@ -462,7 +373,7 @@ export function WithdrawSuccessModal({
       </Text>
 
       <Text
-        numberOfLines={2}
+        numberOfLines={3}
         style={{
           marginTop: u(12),
           alignSelf: 'center',
@@ -476,7 +387,7 @@ export function WithdrawSuccessModal({
           ...androidFont,
         }}
       >
-        {copy.successSubtitle}
+        {detailLine}
       </Text>
 
       <View style={{ alignItems: 'center', marginTop: u(L.buttonMarginTop) }}>

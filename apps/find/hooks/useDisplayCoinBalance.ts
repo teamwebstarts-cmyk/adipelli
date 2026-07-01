@@ -19,6 +19,7 @@ function feedCoords() {
 export function invalidateCoinCaches(): void {
   const { lat, lng } = feedCoords();
   invalidateQuery(queryKeys.rewardsSummary());
+  invalidateQuery(queryKeys.walletBalance());
   invalidateQuery(queryKeys.homeFeed({ lat, lng }));
   invalidateQuery(queryKeys.tasksWallet());
   invalidateQueryPrefix(['promo-products']);

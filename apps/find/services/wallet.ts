@@ -52,6 +52,10 @@ export interface WalletBalance {
   totalWithdrawn: number;
   pendingWithdrawals: number;
   currency: string;
+  displayCoins?: number;
+  withdrawableCoins?: number;
+  coinsPerUsd?: number;
+  coinRateLabel?: string;
 }
 
 /**
@@ -111,6 +115,7 @@ export interface WithdrawalResponse {
 export interface WithdrawalRecord {
   _id: string;
   amount: number;
+  coinsDebited?: number;
   status: WithdrawalStatus;
   bankAccountMask?: string;
   paypalPayoutBatchId?: string;
@@ -156,6 +161,10 @@ export class WalletService {
         totalWithdrawn: data.totalWithdrawn ?? 0,
         pendingWithdrawals: data.pendingWithdrawals ?? 0,
         currency: data.currency ?? "USD",
+        displayCoins: data.displayCoins,
+        withdrawableCoins: data.withdrawableCoins,
+        coinsPerUsd: data.coinsPerUsd,
+        coinRateLabel: data.coinRateLabel,
       },
       limits:
         data.limits ?? {
@@ -236,7 +245,32 @@ export class WalletService {
     params.append("limit", limit.toString());
     const url = `${this.mountPath}/withdrawals?${params.toString()}`;
     const res = await apiWithAuth.get(url);
-    return (res?.data ?? res) as WithdrawalHistoryResponse;
+    const data = (res?.data ?? res) as {
+      withdrawals?: Array<Record<string, unknown>>;
+      pagination?: { total?: number; page?: number; limit?: number };
+      total?: number;
+      page?: number;
+      limit?: number;
+    };
+    const raw = data.withdrawals ?? [];
+    const withdrawals: WithdrawalRecord[] = raw.map((w) => ({
+      _id: String(w._id ?? w.id ?? ""),
+      amount: Number(w.amount) || 0,
+      coinsDebited: w.coinsDebited != null ? Number(w.coinsDebited) : undefined,
+      status: w.status as WithdrawalStatus,
+      bankAccountMask: w.bankAccountMask as string | undefined,
+      paypalPayoutBatchId: w.paypalPayoutBatchId as string | undefined,
+      createdAt: String(w.createdAt ?? ""),
+      processedAt: w.processedAt ? String(w.processedAt) : undefined,
+      failureReason: w.failureReason as string | undefined,
+    }));
+    const pagination = data.pagination;
+    return {
+      withdrawals,
+      total: pagination?.total ?? data.total ?? withdrawals.length,
+      page: pagination?.page ?? data.page ?? page,
+      limit: pagination?.limit ?? data.limit ?? limit,
+    };
   }
 
   /**

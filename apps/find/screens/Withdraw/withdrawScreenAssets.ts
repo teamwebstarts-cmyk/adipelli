@@ -77,8 +77,10 @@ export const WITHDRAW_COPY = {
   balanceLabel: 'Available Balance',
   balanceAmount: '$5,250.00',
   setAmountTitle: 'Set Amount',
-  setAmountSubtitle: 'Enter amount to withdraw funds',
-  paymentTitle: 'Select a Payment Method',
+  setAmountSubtitle: 'Enter USD amount to withdraw via PayPal',
+  payoutTitle: 'PayPal Payout Account',
+  payoutSubtitle: 'Withdrawals are sent to your linked PayPal email',
+  payoutNotLinked: 'Link PayPal on the Wallet screen to withdraw',
   submitLabel: 'WITHDRAW',
 } as const;
 

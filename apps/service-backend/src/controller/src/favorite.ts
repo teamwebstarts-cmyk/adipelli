@@ -4,10 +4,37 @@ import { Exception } from "../../utils/src/exception";
 import { json } from "../../middleware/src/middlewareFactory";
 import { googleMapsService, formatDistanceMiles, LatLng } from "./googleMaps";
 import { bucket, bucketName } from "../../config/storage";
+import logger from "../../utils/src/logger";
 
 const router = express.Router();
 
 // --- HELPERS ---
+
+const MONGO_OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
+
+function isStrictObjectId(id: string): boolean {
+  return MONGO_OBJECT_ID_RE.test(String(id).trim());
+}
+
+/** FlatList / carousel keys append `-{index}`; legacy favorites may have been saved that way. */
+function normalizeFavoriteProductId(raw: string): string {
+  const s = String(raw).trim();
+  const carouselKey = /^([0-9a-fA-F]{24})-\d+$/.exec(s);
+  if (carouselKey) return carouselKey[1];
+  if (s.includes(":")) {
+    const tail = s.split(":").pop()?.trim() ?? "";
+    if (tail) return tail;
+  }
+  return s;
+}
+
+function isPseudoFavoriteProductId(id: string): boolean {
+  const s = String(id).trim();
+  if (!s) return true;
+  if (s.includes("|")) return true;
+  if (/^(coupon|streak|campaign):/i.test(s)) return true;
+  return false;
+}
 
 const extractCoords = (store: any): LatLng | null => {
   if (!store) return null;
@@ -164,16 +191,33 @@ const list = async (req: Request) => {
 };
 
 const toggleProduct = async (req: Request) => {
-  const productId = typeof req.body.productId === "string" ? req.body.productId.trim() : "";
+  const rawProductId = typeof req.body.productId === "string" ? req.body.productId.trim() : "";
   const user = (req as any).user;
   if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
 
   const ProductFavorite = (req as any).models.productFavorite;
   const Product = (req as any).models.product;
   if (!ProductFavorite || !Product) throw new Exception("Product models unavailable", Exception.Type.InternalError);
-  if (!productId) throw new Exception("Product ID is required", Exception.Type.InvalidParam);
+  if (!rawProductId) throw new Exception("Product ID is required", Exception.Type.InvalidParam);
 
-  const isObjectId = Types.ObjectId.isValid(productId);
+  const productId = normalizeFavoriteProductId(rawProductId);
+  if (isPseudoFavoriteProductId(productId)) {
+    logger.warn("[favorites/products/toggle] rejected pseudo product id", {
+      userId: String(user._id),
+      rawProductId,
+      productId,
+    });
+    throw new Exception("Invalid product ID", Exception.Type.InvalidParam);
+  }
+  if (rawProductId !== productId) {
+    logger.info("[favorites/products/toggle] normalized list key to product id", {
+      userId: String(user._id),
+      rawProductId,
+      productId,
+    });
+  }
+
+  const isObjectId = isStrictObjectId(productId);
   const product = await Product.findOne(
     isObjectId
       ? { $or: [{ _id: new Types.ObjectId(productId) }, { productId }] }
@@ -182,15 +226,17 @@ const toggleProduct = async (req: Request) => {
 
   const key = product ? String(product.productId || product._id) : String(productId);
 
+  const legacyKeys = rawProductId !== productId ? [rawProductId, productId] : [productId];
   const existingFilter = product
     ? {
       user: user._id,
       $or: [
         { productId: String(product._id) },
-        { productId: String(product.productId) }
+        { productId: String(product.productId) },
+        ...legacyKeys.map((id) => ({ productId: id })),
       ]
     }
-    : { user: user._id, productId: String(productId) };
+    : { user: user._id, productId: { $in: legacyKeys } };
 
   const existing = await ProductFavorite.findOne(existingFilter);
   if (existing) {
@@ -204,7 +250,8 @@ const toggleProduct = async (req: Request) => {
 };
 
 const checkProduct = async (req: Request) => {
-  const productId = typeof req.params.productId === "string" ? req.params.productId.trim() : "";
+  const rawProductId = typeof req.params.productId === "string" ? req.params.productId.trim() : "";
+  const productId = normalizeFavoriteProductId(rawProductId);
   const user = (req as any).user;
   if (!user || !user._id) throw new Exception("Unauthorized", Exception.Type.AuthFailed);
 
@@ -213,7 +260,7 @@ const checkProduct = async (req: Request) => {
   if (!ProductFavorite || !Product) return { isFavorite: false };
   if (!productId) return { isFavorite: false };
 
-  const isObjectId = Types.ObjectId.isValid(productId);
+  const isObjectId = isStrictObjectId(productId);
   const product = await Product.findOne(
     isObjectId
       ? { $or: [{ _id: new Types.ObjectId(productId) }, { productId }] }
@@ -221,7 +268,14 @@ const checkProduct = async (req: Request) => {
   ).lean();
 
   if (!product) {
-    const existing = await ProductFavorite.exists({ user: user._id, productId: String(productId) });
+    const legacyKeys =
+      rawProductId && rawProductId !== productId
+        ? [rawProductId, productId]
+        : [productId];
+    const existing = await ProductFavorite.exists({
+      user: user._id,
+      productId: { $in: legacyKeys },
+    });
     return { isFavorite: !!existing };
   }
 
@@ -279,12 +333,22 @@ const listProducts = async (req: Request) => {
 
   const favs = await ProductFavorite.find({ user: user._id }).sort({ createdAt: -1 }).lean();
   const productIds = favs.map((f: any) => String(f.productId));
+  const lookupIds: string[] = Array.from(
+    new Set(
+      productIds.flatMap((id: string) => {
+        const normalized = normalizeFavoriteProductId(id);
+        return normalized !== id ? [id, normalized] : [id];
+      }),
+    ),
+  );
 
-  const objectIds = productIds.filter((id: string) => Types.ObjectId.isValid(id)).map((id: string) => new Types.ObjectId(id));
+  const objectIds = lookupIds
+    .filter((id: string) => isStrictObjectId(id))
+    .map((id: string) => new Types.ObjectId(id));
   const products = await Product.find({
     $or: [
       { _id: { $in: objectIds } },
-      { productId: { $in: productIds } }
+      { productId: { $in: lookupIds } }
     ]
   }).lean();
 
@@ -299,13 +363,27 @@ const listProducts = async (req: Request) => {
   const seenProductIds = new Set<string>();
   const sortedProducts = productIds
     .map((id: string) => {
-      const found = productMap.get(id);
+      const normalized = normalizeFavoriteProductId(id);
+      const found = productMap.get(id) || productMap.get(normalized);
       if (found) return found;
+      if (id !== normalized) {
+        logger.info("[favorites/products] resolved legacy list-key favorite", {
+          userId: String(user._id),
+          storedProductId: id,
+          normalizedProductId: normalized,
+        });
+      }
       // Orphan favorite row — still show on Favorites (e.g. added from Smart Basket
       // before product cache warmed, or legacy productId format).
-      const trimmed = String(id).trim();
-      if (!trimmed || trimmed.includes("|")) return null;
-      if (/^(coupon|streak|campaign):/i.test(trimmed)) return null;
+      const trimmed = normalized;
+      if (isPseudoFavoriteProductId(trimmed)) {
+        logger.warn("[favorites/products] skipping pseudo favorite row", {
+          userId: String(user._id),
+          storedProductId: id,
+        });
+        return null;
+      }
+      if (!trimmed) return null;
       return {
         _id: trimmed,
         productId: trimmed,
@@ -326,29 +404,43 @@ const listProducts = async (req: Request) => {
     sortedProducts.map(async (p: any) => {
       const signedP = await signProductImages(p);
 
-      if (StoreProductConfig) {
-        const config = await StoreProductConfig.findOne({ productId: p._id })
-          .populate("storeId", "name")
-          .lean();
+      const configProductId = String(p._id ?? "");
+      if (StoreProductConfig && isStrictObjectId(configProductId)) {
+        try {
+          const config = await StoreProductConfig.findOne({ productId: configProductId })
+            .populate("storeId", "name")
+            .lean();
 
-        if (config) {
-          const storeInfo = config.storeId as any;
-          signedP.storeId = storeInfo?._id ? String(storeInfo._id) : undefined;
-          signedP.storeName = storeInfo?.name || "Nearby store";
-          signedP.dealPrice = config.dealPrice != null ? config.dealPrice : undefined;
-          signedP.dealDescription = config.dealDescription || undefined;
-          signedP.productDescription = config.productDescription || p.description;
+          if (config) {
+            const storeInfo = config.storeId as any;
+            signedP.storeId = storeInfo?._id ? String(storeInfo._id) : undefined;
+            signedP.storeName = storeInfo?.name || "Nearby store";
+            signedP.dealPrice = config.dealPrice != null ? config.dealPrice : undefined;
+            signedP.dealDescription = config.dealDescription || undefined;
+            signedP.productDescription = config.productDescription || p.description;
 
-          if (config.productPrice != null) {
-            signedP.price = config.productPrice;
+            if (config.productPrice != null) {
+              signedP.price = config.productPrice;
+            }
+
+            if (config.dealPrice != null && config.productPrice != null && config.productPrice > config.dealPrice) {
+              signedP.originalPrice = config.productPrice;
+              signedP.savingsPercent = ((config.productPrice - config.dealPrice) / config.productPrice) * 100;
+              signedP.rewardPoints = Math.round(config.dealPrice * 10);
+            }
           }
-
-          if (config.dealPrice != null && config.productPrice != null && config.productPrice > config.dealPrice) {
-            signedP.originalPrice = config.productPrice;
-            signedP.savingsPercent = ((config.productPrice - config.dealPrice) / config.productPrice) * 100;
-            signedP.rewardPoints = Math.round(config.dealPrice * 10);
-          }
+        } catch (err) {
+          logger.warn("[favorites/products] StoreProductConfig lookup failed", {
+            userId: String(user._id),
+            productId: configProductId,
+            err,
+          });
         }
+      } else if (StoreProductConfig && configProductId) {
+        logger.warn("[favorites/products] skipped StoreProductConfig for non-ObjectId favorite", {
+          userId: String(user._id),
+          productId: configProductId,
+        });
       }
 
       return signedP;

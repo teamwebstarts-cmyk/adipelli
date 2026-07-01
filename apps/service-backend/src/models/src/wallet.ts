@@ -133,6 +133,7 @@ const WithdrawalSchema = new Schema<_Withdrawal>(
     bankAccountName: { type: String, required: false },
     institutionName: { type: String },
     paypalRecipientEmail: { type: String },
+    coinsDebited: { type: Number, min: 0 },
 
     paypalPayoutBatchId: { type: String, sparse: true },
     paypalBatchStatus: { type: String },

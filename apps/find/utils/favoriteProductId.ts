@@ -1,12 +1,24 @@
 /** Canonical id for favorites/toggle — backend keys on `productId` slug, not Mongo `_id`. */
+export function normalizeFavoriteProductId(raw: string): string {
+  const s = String(raw).trim();
+  const carouselKey = /^([0-9a-fA-F]{24})-\d+$/.exec(s);
+  if (carouselKey) return carouselKey[1];
+  if (s.includes(':')) {
+    const tail = s.split(':').pop()?.trim() ?? '';
+    if (tail) return tail;
+  }
+  return s;
+}
+
 export function resolveFavoriteProductId(
   record?: { productId?: string | null; _id?: string | null; id?: string | null } | null,
 ): string {
   const slug = record?.productId != null ? String(record.productId).trim() : '';
-  if (slug) return slug;
+  if (slug) return normalizeFavoriteProductId(slug);
   const mongo = record?._id != null ? String(record._id).trim() : '';
-  if (mongo) return mongo;
-  return record?.id != null ? String(record.id).trim() : '';
+  if (mongo) return normalizeFavoriteProductId(mongo);
+  const cardId = record?.id != null ? String(record.id).trim() : '';
+  return cardId ? normalizeFavoriteProductId(cardId) : '';
 }
 
 /** True when a carousel/grid card row matches the id passed to toggle. */
@@ -35,7 +47,7 @@ export function isProductFavorited(
 
 /** Reject smart-basket fingerprints and non-product pseudo-ids. */
 export function isFavoriteToggleProductId(id: string): boolean {
-  const s = String(id).trim();
+  const s = normalizeFavoriteProductId(String(id).trim());
   if (!s) return false;
   if (s.includes('|')) return false;
   if (/^(coupon|streak|campaign):/i.test(s)) return false;
@@ -66,6 +78,7 @@ if (__DEV__) {
   console.assert(productCardFavoriteKeyMatches('winter-wear-hats', { productId: 'winter-wear-hats', id: 'x-0' }));
   console.assert(isProductFavorited(new Set(['slug']), { productId: 'slug', id: 'other' }));
   console.assert(isFavoriteToggleProductId('winter-wear-hats'));
+  console.assert(isFavoriteToggleProductId('6a3158bc7ccd47b4a3dea3ff-0'));
   console.assert(!isFavoriteToggleProductId('coke|brand|500ml|drinks'));
   console.assert(!isFavoriteToggleProductId('coupon:abc'));
 }

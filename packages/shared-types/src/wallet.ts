@@ -116,6 +116,8 @@ export interface IWithdrawal<T = string> {
   userId: T;
   
   amount: number;
+  /** Coins debited when request was created (coins → USD redemption). */
+  coinsDebited?: number;
   status: WithdrawalStatus;
   
   // Display snapshot

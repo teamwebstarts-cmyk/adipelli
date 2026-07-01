@@ -47,6 +47,7 @@ import { CoffeeStreakBannerCarousel } from "./CoffeeStreakBannerCarousel";
 import { STORE_DEALS_EMPTY_COPY } from "@/components/common/emptyStateAssets";
 import { filterOrphanDeals } from "../../utils/dealSanity";
 import { hasDisplayableProductName } from "@adipeli/shared-types/src/productNameSanity";
+import { isFavoriteToggleProductId, normalizeFavoriteProductId } from "../../utils/favoriteProductId";
 import {
   buildCategoryDealSections,
   CATEGORY_SECTION_INITIAL,
@@ -356,7 +357,9 @@ export function StoreDealsTab({
 
   const handleToggleFavorite = useCallback(
     (productKey: string, currentlyFavorited: boolean) => {
-      toggleFavoriteMutation.mutate({ productId: productKey, favorited: !currentlyFavorited });
+      const normalized = normalizeFavoriteProductId(productKey);
+      if (!normalized || !isFavoriteToggleProductId(normalized)) return;
+      toggleFavoriteMutation.mutate({ productId: normalized, favorited: !currentlyFavorited });
     },
     [toggleFavoriteMutation],
   );

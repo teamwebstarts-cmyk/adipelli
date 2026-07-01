@@ -327,7 +327,6 @@ export default function WalletScreen() {
   );
 
 
-  const availableBalance = walletInfo?.balance?.availableBalance ?? 0;
   const balanceCoins = Number(coinAmount) || 0;
 
   const limitMin = walletInfo?.limits?.minWithdrawalAmount ?? 20;

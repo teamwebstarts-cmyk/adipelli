@@ -343,6 +343,11 @@ function shouldSuppressGlobalApiToast(error: AxiosError): boolean {
     if (status === 404 || status === 401) return true;
   }
 
+  // Favorites list failures should not spam global toasts (hearts still work optimistically).
+  if (method === "get" && path.startsWith("favorites/products")) {
+    return true;
+  }
+
   if (status === 403) {
     const msg =
       getApiErrorUserMessage(error).toLowerCase();

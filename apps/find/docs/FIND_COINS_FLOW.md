@@ -116,7 +116,27 @@ flowchart TB
 | **Product cards** | `coinReward × maxClaims` (promo) | Live display |
 | **Product detail** | `resolveRewardPoints` + promo progress | Live |
 
-**Deferred:** coin↔USD conversion UI; withdraw reducing displayed coin total; real-time push to Home.
+**Implemented (coin withdrawal):** `COINS_PER_USD` env (default 100 → $1); withdraw screen shows USD from coins; PayPal-only payout; coins locked on request and badge drops via `coinsRedemptionPending` / `coinsRedeemed`.
+
+**Deferred:** real-time push to Home (socket).
+
+---
+
+## Coin → USD withdrawal
+
+| Setting | Env | Default |
+|---------|-----|---------|
+| Coins per $1 | `COINS_PER_USD` (backend), `EXPO_PUBLIC_COINS_PER_USD` (display fallback) | `100` |
+| Min / max / daily USD | `MIN_WITHDRAWAL_AMOUNT`, `MAX_WITHDRAWAL_AMOUNT`, `DAILY_WITHDRAWAL_LIMIT` | 20 / 50 / 50 |
+
+- **Available balance** on Withdraw = `withdrawableCoins / COINS_PER_USD` (from `GET /wallet/balance`).
+- **Badge total** = gross earned coins minus `coinsRedeemed` and `coinsRedemptionPending`.
+- **Payout** = linked PayPal email only (Wallet → Payout account).
+- **Confirm sheet** replaces fake OTP; shows amount, coins, rate, masked PayPal.
+
+Backend: `services/src/coinConversion.ts`, `userDisplayCoins.ts`, `walletService.ts` (`coinsDebited` on withdrawal).
+
+Frontend: `screens/Withdraw/`, `utils/coinConversion.ts`.
 
 ---
 
@@ -141,14 +161,14 @@ flowchart TB
 | Promo earn | `services/src/promoMatchService.ts`, `promoProductService.ts` (`activePromoMongoFilter`) |
 | Rewards scan + promo | `controller/src/purchase.ts` → `fromReceiptRewards` |
 | Referral coins | `services/src/referralService.ts` |
-| User fields | `models/src/user.ts` → `promoCoins`, `referralCoins` |
+| User fields | `models/src/user.ts` → `promoCoins`, `referralCoins`, `coinsRedeemed`, `coinsRedemptionPending` |
+| Coin → USD | `services/src/coinConversion.ts`, `userDisplayCoins.ts`, `walletService.ts` |
 
 ---
 
 ## What is still confusing / out of scope (P1)
 
-- **Wallet USD withdraw** is separate from the header coin total (task/referral wallet USD only when `REFERRAL_PAY_WALLET=true`)
-- **Promo coins** cannot be spent in-app yet — accumulate only
+- **Promo coins** cannot be spent in-app yet — withdraw redeems total display coins via PayPal
 - **No real-time socket** — badges update after scan completes + cache invalidation, not live push
 - **Home badge not tappable** — no navigation to Wallet (P3)
 

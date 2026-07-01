@@ -57,13 +57,11 @@ export const WITHDRAW_MODAL_ICONS = {
 } as const;
 
 export const WITHDRAW_MODAL_COPY = {
-  verificationTitle: 'Verification',
-  verificationSubtitle: 'Verify your identity to complete withdrawal process',
-  resendPrompt: "Didn't receive the code?",
-  verifyButton: 'VERIFY',
+  confirmTitle: 'Confirm Withdrawal',
+  confirmButton: 'CONFIRM WITHDRAWAL',
   successTitle: 'Withdrawal Successful!',
   successSubtitle:
-    'Your withdrawal request has been submitted successfully and is being processed.',
+    'Your withdrawal has been submitted and will arrive in your PayPal account shortly.',
   backToWalletButton: 'BACK TO WALLET',
 } as const;
 

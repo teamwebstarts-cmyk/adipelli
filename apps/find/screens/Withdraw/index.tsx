@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState, useEffect } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ScrollView,
   StatusBar,
@@ -14,18 +14,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
+import { invalidateCoinCaches } from '@/hooks/useDisplayCoinBalance';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
-import { fetchWithCache, queryKeys, queryTTL } from '../../hooks/query';
-import { walletService } from '../../services';
+import { formatCoinRateLabel, usdToCoins } from '@/utils/coinConversion';
+import { fetchWithCache, invalidateQuery, queryKeys, queryTTL } from '../../hooks/query';
+import { walletService, type WalletInfoResponse } from '../../services';
 import {
   WITHDRAW_COPY,
   WITHDRAW_DEFAULT_AMOUNT,
   WITHDRAW_LAYOUT,
   WITHDRAW_QUICK_AMOUNTS,
   formatWithdrawAmount,
-  type WithdrawPaymentMethod,
 } from './withdrawScreenAssets';
 import {
   WithdrawBalanceCard,
@@ -33,8 +34,8 @@ import {
   WithdrawSubmitButton,
 } from './withdrawFigmaUi';
 import {
+  WithdrawConfirmModal,
   WithdrawSuccessModal,
-  WithdrawVerificationModal,
 } from './withdrawModalFigmaUi';
 
 export default function WithdrawScreen() {
@@ -44,12 +45,13 @@ export default function WithdrawScreen() {
   const layout = WITHDRAW_LAYOUT;
 
   const [amount, setAmount] = useState(WITHDRAW_DEFAULT_AMOUNT);
-  const [selectedPayment, setSelectedPayment] = useState<WithdrawPaymentMethod>('paypal');
-  const [verificationVisible, setVerificationVisible] = useState(false);
+  const [confirmVisible, setConfirmVisible] = useState(false);
   const [successVisible, setSuccessVisible] = useState(false);
-  const [walletInfo, setWalletInfo] = useState<any>(null);
+  const [walletInfo, setWalletInfo] = useState<WalletInfoResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [withdrawLoading, setWithdrawLoading] = useState(false);
+  const [lastWithdrawUsd, setLastWithdrawUsd] = useState<string | null>(null);
+  const [lastCoinsDebited, setLastCoinsDebited] = useState<number | null>(null);
 
   const fetchBalance = useCallback(async () => {
     try {
@@ -58,7 +60,7 @@ export default function WithdrawScreen() {
         () => walletService.getBalance(),
         { staleTime: queryTTL.nearRealtime },
       );
-      setWalletInfo(info);
+      setWalletInfo(info as WalletInfoResponse);
     } catch (err) {
       if (__DEV__) {
         console.error('Failed to fetch wallet info on withdraw screen', err);
@@ -71,8 +73,14 @@ export default function WithdrawScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchBalance();
-    }, [fetchBalance])
+    }, [fetchBalance]),
   );
+
+  const coinsPerUsd = walletInfo?.balance?.coinsPerUsd;
+  const coinRateLabel =
+    walletInfo?.balance?.coinRateLabel ?? formatCoinRateLabel(coinsPerUsd);
+  const withdrawableCoins = walletInfo?.balance?.withdrawableCoins ?? 0;
+  const availableUsd = walletInfo?.balance?.availableBalance ?? 0;
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -102,7 +110,6 @@ export default function WithdrawScreen() {
     const minVal = walletInfo?.limits?.minWithdrawalAmount ?? 20;
     const maxVal = walletInfo?.limits?.maxWithdrawalAmount ?? 100;
     const remainingVal = walletInfo?.limits?.remainingDailyLimit ?? 50;
-    const availableVal = walletInfo?.balance?.availableBalance ?? 0;
 
     if (numeric < minVal) {
       Alert.alert('Withdrawal Limit', `Minimum withdrawal is $${minVal.toFixed(2)}.`);
@@ -113,39 +120,52 @@ export default function WithdrawScreen() {
       return;
     }
     if (numeric > remainingVal) {
-      Alert.alert('Withdrawal Limit', `You have exceeded your remaining daily withdrawal limit of $${remainingVal.toFixed(2)}.`);
-      return;
-    }
-    if (numeric > availableVal) {
-      Alert.alert('Insufficient Balance', 'You do not have enough available balance to perform this withdrawal.');
-      return;
-    }
-
-    // Check if PayPal is linked before withdrawing
-    if (!walletInfo?.paypal?.linked || !walletInfo?.paypal?.payoutsEnabled) {
       Alert.alert(
-        'PayPal Account Required',
-        'Please link your PayPal email address on the Wallet screen before requesting a withdrawal.',
-        [{ text: 'OK' }]
+        'Withdrawal Limit',
+        `You have exceeded your remaining daily withdrawal limit of $${remainingVal.toFixed(2)}.`,
+      );
+      return;
+    }
+    if (numeric > availableUsd + 0.001) {
+      Alert.alert(
+        'Insufficient Balance',
+        `You can withdraw up to $${availableUsd.toFixed(2)} (${withdrawableCoins.toLocaleString()} coins).`,
       );
       return;
     }
 
-    setVerificationVisible(true);
-  }, [amount, walletInfo]);
+    if (!walletInfo?.paypal?.linked || !walletInfo?.paypal?.payoutsEnabled) {
+      Alert.alert(
+        'PayPal Account Required',
+        'Please link your PayPal email address on the Wallet screen before requesting a withdrawal.',
+        [{ text: 'OK' }],
+      );
+      return;
+    }
 
-  const closeVerification = useCallback(() => {
-    setVerificationVisible(false);
-  }, []);
+    setConfirmVisible(true);
+  }, [amount, availableUsd, walletInfo, withdrawableCoins]);
 
-  const handleVerified = useCallback(async () => {
-    setVerificationVisible(false);
+  const closeConfirm = useCallback(() => {
+    if (!withdrawLoading) {
+      setConfirmVisible(false);
+    }
+  }, [withdrawLoading]);
+
+  const handleConfirmWithdraw = useCallback(async () => {
     setWithdrawLoading(true);
     try {
       const numeric = Number.parseFloat(amount);
       const res = await walletService.requestWithdrawal(numeric);
       if (res.success) {
+        const coinsDebited = usdToCoins(numeric, coinsPerUsd);
+        setLastWithdrawUsd(`$${numeric.toFixed(2)}`);
+        setLastCoinsDebited(coinsDebited);
+        setConfirmVisible(false);
         setSuccessVisible(true);
+        invalidateQuery(queryKeys.walletBalance());
+        invalidateCoinCaches();
+        await fetchBalance();
       } else {
         Alert.alert('Withdrawal Failed', res.message || 'Please try again later.');
       }
@@ -154,7 +174,7 @@ export default function WithdrawScreen() {
     } finally {
       setWithdrawLoading(false);
     }
-  }, [amount]);
+  }, [amount, coinsPerUsd, fetchBalance]);
 
   const closeSuccess = useCallback(() => {
     setSuccessVisible(false);
@@ -165,8 +185,8 @@ export default function WithdrawScreen() {
     navigation.navigate('wallet');
   }, [navigation]);
 
-  const balanceValue = walletInfo?.balance?.availableBalance ?? 0;
-  const balanceAmountStr = `$${balanceValue.toFixed(2)}`;
+  const balanceAmountStr = `$${availableUsd.toFixed(2)}`;
+  const confirmCoins = usdToCoins(Number.parseFloat(amount) || 0, coinsPerUsd);
 
   const styles = useMemo(
     () =>
@@ -252,7 +272,13 @@ export default function WithdrawScreen() {
           <Text style={styles.title}>{WITHDRAW_COPY.title}</Text>
         </View>
 
-        <WithdrawBalanceCard u={u} balanceAmount={loading ? '...' : balanceAmountStr} loading={loading} />
+        <WithdrawBalanceCard
+          u={u}
+          balanceAmount={loading ? '...' : balanceAmountStr}
+          coinCount={withdrawableCoins}
+          coinRateLabel={coinRateLabel}
+          loading={loading}
+        />
 
         <WithdrawFormCard
           u={u}
@@ -260,20 +286,26 @@ export default function WithdrawScreen() {
           onAmountChange={handleAmountChange}
           quickAmounts={WITHDRAW_QUICK_AMOUNTS}
           onQuickAmountPress={handleQuickAmountPress}
-          selectedPayment={selectedPayment}
-          onSelectPayment={setSelectedPayment}
+          paypalEmailMasked={walletInfo?.paypal?.emailMasked}
+          paypalLinked={Boolean(walletInfo?.paypal?.linked)}
+          availableUsd={availableUsd}
         />
 
         <WithdrawSubmitButton u={u} onPress={handleWithdraw} loading={withdrawLoading} />
       </ScrollView>
 
-      <WithdrawVerificationModal
+      <WithdrawConfirmModal
         u={u}
         screenWidth={screenWidth}
         bottomInset={insets.bottom}
-        visible={verificationVisible}
-        onClose={closeVerification}
-        onVerify={handleVerified}
+        visible={confirmVisible}
+        onClose={closeConfirm}
+        onConfirm={handleConfirmWithdraw}
+        amountUsd={`$${(Number.parseFloat(amount) || 0).toFixed(2)}`}
+        coinsDebited={confirmCoins}
+        coinRateLabel={coinRateLabel}
+        paypalEmailMasked={walletInfo?.paypal?.emailMasked}
+        confirming={withdrawLoading}
       />
 
       <WithdrawSuccessModal
@@ -283,6 +315,8 @@ export default function WithdrawScreen() {
         visible={successVisible}
         onClose={closeSuccess}
         onBackToWallet={handleBackToWallet}
+        amountUsd={lastWithdrawUsd ?? undefined}
+        coinsDebited={lastCoinsDebited ?? undefined}
       />
     </View>
   );

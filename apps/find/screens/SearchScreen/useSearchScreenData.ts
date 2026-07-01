@@ -311,9 +311,10 @@ export function useSearchScreenData(initialQuery = '') {
     (productId: string) => {
       const id = resolveFavoriteProductId({ productId, id: productId });
       if (!id) return;
-      toggleFavoriteMutation.mutate(id);
+      const currently = isFavorited({ productId: id, id }, false);
+      toggleFavoriteMutation.mutate({ productId: id, favorited: !currently });
     },
-    [toggleFavoriteMutation],
+    [isFavorited, toggleFavoriteMutation],
   );
 
   const openScanner = useCallback(() => {

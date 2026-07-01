@@ -13,6 +13,7 @@ export { queryKeys, queryTTL, queryGC } from "./queryKeys";
 export {
   useToggleFavoriteStore,
   useToggleFavoriteProduct,
+  type ProductToggleInput,
   useAddToCart,
   useRemoveFromCart,
   useModifyCartLine,

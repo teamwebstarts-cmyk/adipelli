@@ -264,15 +264,15 @@ export default function TopDealsDetailScreen() {
         const promoProgress = await progressPromise.then((p) =>
           p
             ? {
-                currentSpend: Number(p.currentSpend ?? 0),
-                spendThreshold: Number(p.spendThreshold ?? 0),
-                totalProgressPercent: Number(p.totalProgressPercent ?? 0),
-                claimsUsed: Number(p.claimsUsed ?? 0),
-                maxClaims: Number(p.maxClaims ?? 0),
-                coinReward: Number(p.coinReward ?? 0),
-                totalEarned: Number(p.totalEarned ?? 0),
-                isComplete: Boolean(p.isComplete),
-              }
+              currentSpend: Number(p.currentSpend ?? 0),
+              spendThreshold: Number(p.spendThreshold ?? 0),
+              totalProgressPercent: Number(p.totalProgressPercent ?? 0),
+              claimsUsed: Number(p.claimsUsed ?? 0),
+              maxClaims: Number(p.maxClaims ?? 0),
+              coinReward: Number(p.coinReward ?? 0),
+              totalEarned: Number(p.totalEarned ?? 0),
+              isComplete: Boolean(p.isComplete),
+            }
             : null,
         );
 
@@ -414,13 +414,21 @@ export default function TopDealsDetailScreen() {
 
   useEffect(() => {
     if (favoriteProductsData === undefined || !favoriteProductKey) return;
-    const fromCache = isProductFavorited(
-      favoriteIdSet,
-      { productId: favoriteProductKey },
-      false,
+    setFavorited((prev) =>
+      isProductFavorited(
+        favoriteIdSet,
+        { productId: favoriteProductKey },
+        prev,
+      ),
     );
-    setFavorited(fromCache);
-    setDeal((prev) => (prev.favorited === fromCache ? prev : { ...prev, favorited: fromCache }));
+    setDeal((prev) => {
+      const nextFavorited = isProductFavorited(
+        favoriteIdSet,
+        { productId: favoriteProductKey },
+        prev.favorited,
+      );
+      return prev.favorited === nextFavorited ? prev : { ...prev, favorited: nextFavorited };
+    });
   }, [favoriteProductsData, favoriteIdSet, favoriteProductKey]);
 
   const layout = PRODUCT_DETAIL_LAYOUT;
@@ -461,9 +469,12 @@ export default function TopDealsDetailScreen() {
 
   const toggleFavorite = useCallback(() => {
     if (!favoriteProductKey) return;
-    setFavorited((prev) => !prev);
-    setDeal((prev) => ({ ...prev, favorited: !prev.favorited }));
-    void toggleFavoriteMutation.mutate(favoriteProductKey);
+    setFavorited((prev) => {
+      const next = !prev;
+      void toggleFavoriteMutation.mutate({ productId: favoriteProductKey, favorited: next });
+      setDeal((d) => (d.favorited === next ? d : { ...d, favorited: next }));
+      return next;
+    });
   }, [favoriteProductKey, toggleFavoriteMutation]);
 
 

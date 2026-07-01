@@ -8,7 +8,7 @@ import { PRODUCT_CARD_LAYOUT, type ProductCardData } from './productCardAssets';
 
 export type ProductCardGridHandlers = {
   onItemPress?: (item: ProductCardData) => void;
-  onToggleFavorite?: (id: string) => void;
+  onToggleFavorite?: (id: string, currentlyFavorited: boolean) => void;
 };
 
 export type ProductCardGridColumnStyle = {
@@ -30,7 +30,7 @@ export function createProductCardGridRenderer(
         onPress={handlers.onItemPress ? () => handlers.onItemPress!(item) : undefined}
         onToggleFavorite={
           handlers.onToggleFavorite
-            ? () => handlers.onToggleFavorite!(resolveFavoriteProductId(item))
+            ? () => handlers.onToggleFavorite!(resolveFavoriteProductId(item), !!item.favorited)
             : undefined
         }
       />

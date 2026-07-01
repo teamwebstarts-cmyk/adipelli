@@ -241,8 +241,8 @@ export function ForYouTab({
   );
 
   const handleToggleFavorite = useCallback(
-    (productKey: string) => {
-      toggleFavoriteMutation.mutate(productKey);
+    (productKey: string, currentlyFavorited: boolean) => {
+      toggleFavoriteMutation.mutate({ productId: productKey, favorited: !currentlyFavorited });
     },
     [toggleFavoriteMutation],
   );

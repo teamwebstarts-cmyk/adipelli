@@ -184,13 +184,21 @@ export default function NormalProductDetailScreen() {
 
   useEffect(() => {
     if (favoriteProductsData === undefined || !favoriteProductKey) return;
-    const fromCache = isProductFavorited(
-      favoriteIdSet,
-      { productId: favoriteProductKey },
-      false,
+    setFavorited((prev) =>
+      isProductFavorited(
+        favoriteIdSet,
+        { productId: favoriteProductKey },
+        prev,
+      ),
     );
-    setFavorited(fromCache);
-    setProduct((prev) => (prev.favorited === fromCache ? prev : { ...prev, favorited: fromCache }));
+    setProduct((prev) => {
+      const nextFavorited = isProductFavorited(
+        favoriteIdSet,
+        { productId: favoriteProductKey },
+        prev.favorited,
+      );
+      return prev.favorited === nextFavorited ? prev : { ...prev, favorited: nextFavorited };
+    });
   }, [favoriteProductsData, favoriteIdSet, favoriteProductKey]);
 
   const stickyTitleOpacity = scrollY.interpolate({
@@ -221,9 +229,12 @@ export default function NormalProductDetailScreen() {
 
   const toggleFavorite = useCallback(() => {
     if (!favoriteProductKey) return;
-    setFavorited((prev) => !prev);
-    setProduct((prev) => ({ ...prev, favorited: !prev.favorited }));
-    void toggleFavoriteMutation.mutate(favoriteProductKey);
+    setFavorited((prev) => {
+      const next = !prev;
+      void toggleFavoriteMutation.mutate({ productId: favoriteProductKey, favorited: next });
+      setProduct((p) => (p.favorited === next ? p : { ...p, favorited: next }));
+      return next;
+    });
   }, [favoriteProductKey, toggleFavoriteMutation]);
 
   const styles = useMemo(

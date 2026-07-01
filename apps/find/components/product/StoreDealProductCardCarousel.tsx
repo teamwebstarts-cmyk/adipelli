@@ -26,7 +26,7 @@ export type StoreDealProductCardCarouselProps = {
   paddingBottom?: number;
   marginBottom?: number;
   onItemPress?: (item: StoreDealProductCardData) => void;
-  onToggleFavorite?: (id: string) => void;
+  onToggleFavorite?: (id: string, currentlyFavorited: boolean) => void;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -65,7 +65,7 @@ export function StoreDealProductCardCarousel({
           onPress={onItemPress ? () => onItemPress(item) : undefined}
           onToggleFavorite={
             onToggleFavorite
-              ? () => onToggleFavorite(resolveFavoriteProductId(item))
+              ? () => onToggleFavorite(resolveFavoriteProductId(item), !!item.favorited)
               : undefined
           }
         />

@@ -22,6 +22,7 @@ import { SettingsBackButton } from '../Profile/settingsFigmaUi';
 import StandaloneBottomBar from '../../components/StandaloneBottomBar';
 
 import { fetchWithCache, queryKeys, queryTTL, useToggleFavoriteProduct } from '../../hooks/query';
+import { useFavoriteProductIds } from '@/hooks/useFavoriteProductIds';
 import { favoriteService, locationService, session } from '../../services';
 import { filterStationsForUser } from '../../services/ageRestriction';
 import { resolveImageUrl } from '../../services/utils';
@@ -213,6 +214,11 @@ export default function FavoritesScreen() {
   const insets = useSafeAreaInsets();
   const layout = FAVOURITES_LAYOUT;
   const toggleFavoriteMutation = useToggleFavoriteProduct();
+  const {
+    data: cachedProducts,
+    isLoading: productsQueryLoading,
+    refetch: refetchFavoriteProducts,
+  } = useFavoriteProductIds();
 
   const [activeTab, setActiveTab] = useState<FavouritesTabId>('stores');
   const [favoriteStores, setFavoriteStores] = useState<any[]>([]);
@@ -308,24 +314,30 @@ export default function FavoritesScreen() {
     }
   };
 
-  // Load favorite products from the API
-  const loadFavoriteProducts = async (isRefresh = false) => {
+  // Load favorite products — reuse shared favorites cache; refetch for full enriched rows.
+  const loadFavoriteProducts = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoadingProducts(true);
     try {
-      const data = await fetchWithCache(
-        queryKeys.favoriteProducts(),
-        () => favoriteService.listProducts(),
-        { staleTime: queryTTL.nearRealtime },
-      );
-      const apiProducts = (data as any[]) || [];
-      setFavoriteProducts(apiProducts);
+      await refetchFavoriteProducts();
     } catch (error) {
       console.error('Failed to load favorite products', error);
       setFavoriteProducts([]);
     } finally {
       setLoadingProducts(false);
     }
-  };
+  }, [refetchFavoriteProducts]);
+
+  const isEnrichedProductList = useCallback((rows: unknown): rows is any[] => {
+    if (!Array.isArray(rows)) return false;
+    if (rows.length === 0) return true;
+    return rows.some((p) => p && typeof p === 'object' && typeof (p as { name?: string }).name === 'string');
+  }, []);
+
+  useEffect(() => {
+    if (!isEnrichedProductList(cachedProducts)) return;
+    setFavoriteProducts(cachedProducts);
+    setLoadingProducts(false);
+  }, [cachedProducts, isEnrichedProductList]);
 
   const refreshAllFavorites = useCallback(async () => {
     setRefreshing(true);
@@ -334,7 +346,7 @@ export default function FavoritesScreen() {
     } finally {
       setRefreshing(false);
     }
-  }, [location?.lat, location?.lng]);
+  }, [loadFavoriteProducts, location?.lat, location?.lng]);
 
   // Trigger reload when lat/lng change
   const lastCoordsRef = useRef<string | null>(null);
@@ -345,14 +357,26 @@ export default function FavoritesScreen() {
     loadFavoriteStores();
   }, [location?.lat, location?.lng]);
 
-  // Load products on mount and refresh on screen focus; stores load via coords effect below.
+  // Load products on mount when cache is not enriched yet; refresh on screen focus.
   useEffect(() => {
-    loadFavoriteProducts();
+    if (!isEnrichedProductList(cachedProducts) && !productsQueryLoading) {
+      void loadFavoriteProducts();
+    } else if (productsQueryLoading && favoriteProducts.length === 0) {
+      setLoadingProducts(true);
+    }
     const unsubscribe = navigation.addListener('focus', () => {
       void refreshAllFavorites();
     });
     return unsubscribe;
-  }, [navigation, refreshAllFavorites]);
+  }, [
+    navigation,
+    refreshAllFavorites,
+    cachedProducts,
+    isEnrichedProductList,
+    loadFavoriteProducts,
+    productsQueryLoading,
+    favoriteProducts.length,
+  ]);
 
   const onRefresh = useCallback(() => {
     if (activeTab === 'stores') {
@@ -362,7 +386,7 @@ export default function FavoritesScreen() {
       setRefreshing(true);
       void loadFavoriteProducts(true).finally(() => setRefreshing(false));
     }
-  }, [activeTab, location?.lat, location?.lng]);
+  }, [activeTab, loadFavoriteProducts, location?.lat, location?.lng]);
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {
@@ -389,7 +413,7 @@ export default function FavoritesScreen() {
       setFavoriteProducts((prev) =>
         prev.filter((p) => resolveFavoriteProductId(p) !== productKey),
       );
-      void toggleFavoriteMutation.mutate(productKey).catch(() => {
+      void toggleFavoriteMutation.mutate({ productId: productKey, favorited: false }).catch(() => {
         setFavoriteProducts(snapshot);
       });
     },
@@ -496,14 +520,50 @@ export default function FavoritesScreen() {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#fe5200" />
           }
         >
-        {activeTab === 'stores' ? (
-          loadingStores ? (
+          {activeTab === 'stores' ? (
+            loadingStores ? (
+              <View style={{ gap: u(8) }}>
+                <StoreCardSkeleton u={u} />
+                <StoreCardSkeleton u={u} />
+                <StoreCardSkeleton u={u} />
+              </View>
+            ) : displayedStores.length === 0 ? (
+              <View style={styles.emptyBlock}>
+                <FyngoEmptyState
+                  u={u}
+                  title={FAVOURITES_EMPTY_COPY.title}
+                  description={FAVOURITES_EMPTY_COPY.description}
+                />
+              </View>
+            ) : (
+              displayedStores.map((fav, index) => {
+                const storeData = mapFavoriteStoreToCardData(fav.station);
+                return (
+                  <FavoriteStoreCardRow
+                    key={`${fav.station._id}-${index}`}
+                    u={u}
+                    sx={sx}
+                    store={storeData}
+                    onPress={() => navigation.navigate('station-profile', { stationId: fav.station._id })}
+                    onRatingPress={() =>
+                      navigation.navigate('ratings-reviews', {
+                        stationId: fav.station._id,
+                        storeName: fav.station.name,
+                        category: fav.station.category || fav.station.categories?.[0],
+                      })
+                    }
+                    onRemoveFavorite={() => removeStoreFavorite(fav.station._id)}
+                  />
+                );
+              })
+            )
+          ) : loadingProducts ? (
             <View style={{ gap: u(8) }}>
-              <StoreCardSkeleton u={u} />
-              <StoreCardSkeleton u={u} />
-              <StoreCardSkeleton u={u} />
+              <ProductCardSkeleton u={u} />
+              <ProductCardSkeleton u={u} />
+              <ProductCardSkeleton u={u} />
             </View>
-          ) : displayedStores.length === 0 ? (
+          ) : favoriteProducts.length === 0 ? (
             <View style={styles.emptyBlock}>
               <FyngoEmptyState
                 u={u}
@@ -512,55 +572,19 @@ export default function FavoritesScreen() {
               />
             </View>
           ) : (
-            displayedStores.map((fav, index) => {
-              const storeData = mapFavoriteStoreToCardData(fav.station);
+            favoriteProducts.map((product, index) => {
+              const productData = mapFavoriteProductToCardData(product, index);
               return (
-                <FavoriteStoreCardRow
-                  key={`${fav.station._id}-${index}`}
+                <TrendingProductCard
+                  key={`${product.productId || product._id || index}-${index}`}
                   u={u}
-                  sx={sx}
-                  store={storeData}
-                  onPress={() => navigation.navigate('station-profile', { stationId: fav.station._id })}
-                  onRatingPress={() =>
-                    navigation.navigate('ratings-reviews', {
-                      stationId: fav.station._id,
-                      storeName: fav.station.name,
-                      category: fav.station.category || fav.station.categories?.[0],
-                    })
-                  }
-                  onRemoveFavorite={() => removeStoreFavorite(fav.station._id)}
+                  coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
+                  {...productData}
+                  onToggleFavorite={() => toggleProductFavorite(resolveFavoriteProductId(product))}
                 />
               );
             })
-          )
-        ) : loadingProducts ? (
-          <View style={{ gap: u(8) }}>
-            <ProductCardSkeleton u={u} />
-            <ProductCardSkeleton u={u} />
-            <ProductCardSkeleton u={u} />
-          </View>
-        ) : favoriteProducts.length === 0 ? (
-          <View style={styles.emptyBlock}>
-            <FyngoEmptyState
-              u={u}
-              title={FAVOURITES_EMPTY_COPY.title}
-              description={FAVOURITES_EMPTY_COPY.description}
-            />
-          </View>
-        ) : (
-          favoriteProducts.map((product, index) => {
-            const productData = mapFavoriteProductToCardData(product, index);
-            return (
-              <TrendingProductCard
-                key={`${product.productId || product._id || index}-${index}`}
-                u={u}
-                coinImage={TRENDING_PRODUCT_IMAGES.goldCoin}
-                {...productData}
-                onToggleFavorite={() => toggleProductFavorite(resolveFavoriteProductId(product))}
-              />
-            );
-          })
-        )}
+          )}
         </ScrollView>
       </View>
 

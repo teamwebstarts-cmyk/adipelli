@@ -685,14 +685,15 @@ export function useDashboardData() {
   }, [loadHomeFeed, refreshStoreSpecialBanners]);
 
   const toggleDealFavorite = useCallback(
-    (productKey: string) => {
-      toggleFavoriteMutation.mutate(productKey);
+    (productKey: string, currentlyFavorited?: boolean) => {
       setTopDeals((prev) =>
-        prev.map((deal) =>
-          productCardFavoriteKeyMatches(productKey, deal)
-            ? { ...deal, favorited: !deal.favorited }
-            : deal,
-        ),
+        prev.map((deal) => {
+          if (!productCardFavoriteKeyMatches(productKey, deal)) return deal;
+          const wasFavorited = currentlyFavorited ?? deal.favorited;
+          const nextFavorited = !wasFavorited;
+          toggleFavoriteMutation.mutate({ productId: productKey, favorited: nextFavorited });
+          return { ...deal, favorited: nextFavorited };
+        }),
       );
     },
     [toggleFavoriteMutation],

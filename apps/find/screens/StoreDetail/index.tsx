@@ -318,9 +318,10 @@ export default function StoreDetailScreen() {
     (item: ShopProductCardData) => {
       const key = resolveFavoriteProductId(item);
       if (!key) return;
-      toggleFavoriteMutation.mutate(key);
+      const currently = isFavorited(item, item.favorited);
+      toggleFavoriteMutation.mutate({ productId: key, favorited: !currently });
     },
-    [toggleFavoriteMutation],
+    [isFavorited, toggleFavoriteMutation],
   );
 
   const handleScrollEnd = useCallback(

@@ -157,19 +157,36 @@ export function useToggleFavoriteStore(): UseMutationResult<ToggleResult, string
 type ProductToggleContext = {
   productId: string;
   previous: boolean | undefined;
+  favorited: boolean;
 };
 
-export function useToggleFavoriteProduct(): UseMutationResult<ToggleResult, string> {
-  return useMutation<ToggleResult, string, ProductToggleContext>({
-    mutationFn: (productId: string) => favoriteService.toggleProduct(productId),
-    onMutate: (productId) => {
+export type ProductToggleInput = {
+  productId: string;
+  /** Target favorite state after toggle (not the previous state). */
+  favorited: boolean;
+};
+
+function ensureFavoritesListLoaded(): void {
+  if (queryClient.getData<unknown>(queryKeys.favoriteProducts()) === undefined) {
+    queryClient.setData(queryKeys.favoriteProducts(), []);
+  }
+}
+
+export function useToggleFavoriteProduct(): UseMutationResult<ToggleResult, ProductToggleInput> {
+  return useMutation<ToggleResult, ProductToggleInput, ProductToggleContext>({
+    mutationFn: ({ productId }) => favoriteService.toggleProduct(productId),
+    onMutate: ({ productId, favorited }) => {
+      ensureFavoritesListLoaded();
       const previous = readProductFavorited(productId);
-      setProductFavorited(productId, previous === true ? false : true);
-      return { productId, previous };
+      setProductFavorited(productId, favorited);
+      return { productId, previous, favorited };
     },
-    onError: (_err, _productId, context) => {
-      if (context && context.previous !== undefined) {
-        setProductFavorited(context.productId, context.previous);
+    onError: (_err, { productId, favorited }, context) => {
+      if (!context) return;
+      if (context.previous !== undefined) {
+        setProductFavorited(productId, context.previous);
+      } else {
+        setProductFavorited(productId, !favorited);
       }
     },
     onSettled: (_data, _err, productId) => {

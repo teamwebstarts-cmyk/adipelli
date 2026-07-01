@@ -571,9 +571,14 @@ export function useSmartBasket({ visible, lat, lng, addedItems }: UseSmartBasket
       if (!trimmed) return;
       const prev = [...favoritedIdsRef.current];
       const has = prev.includes(trimmed);
-      const next = has ? prev.filter((id) => id !== trimmed) : [...prev, trimmed];
+      const nextFavorited = !has;
+      const next = nextFavorited
+        ? [...prev, trimmed]
+        : prev.filter((id) => id !== trimmed);
       applyFavoriteIds(next);
-      void toggleFavoriteMutation.mutate(trimmed).catch(() => applyFavoriteIds(prev));
+      void toggleFavoriteMutation
+        .mutate({ productId: trimmed, favorited: nextFavorited })
+        .catch(() => applyFavoriteIds(prev));
     },
     [applyFavoriteIds, toggleFavoriteMutation],
   );

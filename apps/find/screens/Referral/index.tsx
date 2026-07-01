@@ -22,13 +22,13 @@ import { FIGMA_FONT } from '@/theme/fonts';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
 import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 import { fetchWithCache, queryKeys, queryTTL } from '@/hooks/query';
 import { referralService, type ReferralRecord, type ReferralStats } from '@/services';
 
 import { REFERRAL_COPY, REFERRAL_LAYOUT } from './referralScreenAssets';
 import {
   ReferralCodeCard,
-  ReferralCoinBadge,
   ReferralHowItWorks,
   ReferralQuestionsCard,
   ReferralRecentCard,
@@ -235,7 +235,7 @@ export default function ReferralScreen() {
             <View style={styles.headerTopRow}>
               <SettingsBackButton u={u} onPress={handleBack} />
               {/* Coin badge: shows total earnings from API */}
-              <ReferralCoinBadge u={u} amount={coinAmount} />
+              <HomeCoinBadge sx={sx} amount={coinAmount} />
             </View>
             <Text style={styles.title}>{REFERRAL_COPY.title}</Text>
             <Text style={styles.subtitle}>{REFERRAL_COPY.subtitle}</Text>

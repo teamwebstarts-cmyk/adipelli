@@ -30,7 +30,9 @@ import {
   View,
   type ImageSourcePropType,
   type LayoutChangeEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
+  type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
 import HeartIcon from '@/assets/icons/home scree/Group.svg';
@@ -206,6 +208,35 @@ export function StoreDealProductCard({
   const finalImage = (image && !imageError) ? image : getProductPlaceholder(fallbackId);
 
   const L = STORE_DEAL_PRODUCT_CARD_LAYOUT;
+
+  const [titleSlotWidth, setTitleSlotWidth] = React.useState(0);
+  const [titleHidden, setTitleHidden] = React.useState(false);
+  React.useEffect(() => {
+    setTitleHidden(false);
+  }, [title, titleSlotWidth]);
+
+  const handleTitleLayout = React.useCallback(
+    (event: NativeSyntheticEvent<TextLayoutEventData>) => {
+      if (!title || titleHidden) return;
+      const { lines } = event.nativeEvent;
+      if (lines.length > 1) {
+        setTitleHidden(true);
+        return;
+      }
+      const line = lines[0];
+      if (
+        line &&
+        title &&
+        (line.width > titleSlotWidth + 1 ||
+          (titleSlotWidth > 0 && line.text.length < title.length))
+      ) {
+        setTitleHidden(true);
+      }
+    },
+    [title, titleHidden, titleSlotWidth],
+  );
+
+  const displayTitle = titleHidden ? '' : (title || '');
 
   const cWidth = u(L.width, sx);
   const cHeight = u(L.height, sx);
@@ -400,22 +431,30 @@ export function StoreDealProductCard({
             </Pressable>
           </View>
 
-          <Text
-            style={[
-              styles.title,
-              {
-                fontSize: u(L.titleSize, sx),
-                lineHeight: u(L.titleLineHeight, sx),
-                marginTop: u(L.titleMarginTop, sx),
-                minHeight: u(L.titleLineHeight, sx),
-                ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
-              },
-            ]}
-            numberOfLines={1}
-            ellipsizeMode="tail"
+          <View
+            onLayout={(event: LayoutChangeEvent) => {
+              const next = event.nativeEvent.layout.width;
+              setTitleSlotWidth((prev) => (prev === next ? prev : next));
+            }}
           >
-            {title || ''}
-          </Text>
+            <Text
+              style={[
+                styles.title,
+                {
+                  fontSize: u(L.titleSize, sx),
+                  lineHeight: u(L.titleLineHeight, sx),
+                  marginTop: u(L.titleMarginTop, sx),
+                  minHeight: u(L.titleLineHeight, sx),
+                  ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+                },
+              ]}
+              numberOfLines={1}
+              ellipsizeMode="clip"
+              onTextLayout={title && !titleHidden ? handleTitleLayout : undefined}
+            >
+              {displayTitle}
+            </Text>
+          </View>
         </View>
 
         {hasPrice ? (

@@ -30,6 +30,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useEditableSearchFocus } from '@/components/search/useEditableSearchFocus';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
+import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 import ScannerIcon from '@/assets/icons/common/search-scanner-icon.svg';
 import { FIGMA_FONT } from '../../../theme/fonts';
 import { PRODUCT_CARD_SHADOW } from '../../../components/product/productCardAssets';
@@ -1101,10 +1102,11 @@ export function SmartBasketExclusiveProductCard({
 
 export function SmartBasketCartHeaderActions({
   u,
+  sx,
   onCartPress,
   cartCount,
   coinAmount = '0',
-}: ScaleProps & { onCartPress: () => void; cartCount: number; coinAmount?: string }) {
+}: ScaleProps & { sx: number; onCartPress: () => void; cartCount: number; coinAmount?: string }) {
   const L = SMART_BASKET_LAYOUT;
   const CartBadgeIcon = SMART_BASKET_ICONS.cartBadge;
   const CartCountBadgeBg = SMART_BASKET_ICONS.cartCountBadge;
@@ -1112,30 +1114,7 @@ export function SmartBasketCartHeaderActions({
 
   return (
     <View style={styles.headerActions}>
-      <View
-        style={[
-          styles.coinBadge,
-          {
-            height: u(L.coinBadgeHeight),
-            minWidth: u(L.coinBadgeWidth),
-            borderRadius: u(L.headerActionRadius),
-            paddingHorizontal: u(8),
-          },
-        ]}
-      >
-        <FyngoCoinImage width={u(23.542)} height={u(24.659)} accessibilityLabel="Coins" />
-        <Text
-          style={{
-            marginLeft: u(4),
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(13),
-            color: '#000000',
-            ...androidFont,
-          }}
-        >
-          {coinAmount}
-        </Text>
-      </View>
+      <HomeCoinBadge sx={sx} amount={coinAmount} />
 
       <Pressable
         onPress={onCartPress}
@@ -1187,37 +1166,12 @@ export function SmartBasketCartHeaderActions({
 }
 
 export function SmartBasketHeaderActions({
-  u,
+  sx,
   coinAmount = '0',
-}: ScaleProps & { coinAmount?: string }) {
-  const L = SMART_BASKET_LAYOUT;
-
+}: { sx: number; coinAmount?: string }) {
   return (
     <View style={styles.headerActions}>
-      <View
-        style={[
-          styles.coinBadge,
-          {
-            height: u(L.coinBadgeHeight),
-            minWidth: u(L.coinBadgeWidth),
-            borderRadius: u(L.headerActionRadius),
-            paddingHorizontal: u(8),
-          },
-        ]}
-      >
-        <FyngoCoinImage width={u(23.542)} height={u(24.659)} accessibilityLabel="Coins" />
-        <Text
-          style={{
-            marginLeft: u(4),
-            fontFamily: FIGMA_FONT.medium,
-            fontSize: u(13),
-            color: '#000000',
-            ...androidFont,
-          }}
-        >
-          {coinAmount}
-        </Text>
-      </View>
+      <HomeCoinBadge sx={sx} amount={coinAmount} />
     </View>
   );
 }

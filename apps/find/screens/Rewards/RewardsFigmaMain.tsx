@@ -22,7 +22,6 @@ import {
   type RewardTier,
 } from './shared/rewardsSharedAssets';
 import {
-  RewardsCoinBadge,
   RewardsHelpButton,
   RewardsOffersTasksCard,
   RewardsSavedReceiptsLink,
@@ -39,6 +38,7 @@ import {
 } from './rewardsDataMappers';
 
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
+import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
 
 export type RewardsFigmaMainProps = {
   wallet: RewardsWallet | null;
@@ -89,7 +89,7 @@ export function RewardsFigmaMain({
   onTierPress,
   onBack,
 }: RewardsFigmaMainProps) {
-  const { u, screenWidth } = useFigmaScale(REWARDS_SHARED_LAYOUT.frameWidth);
+  const { u, sx, screenWidth } = useFigmaScale(REWARDS_SHARED_LAYOUT.frameWidth);
   const insets = useSafeAreaInsets();
   const layout = REWARDS_SHARED_LAYOUT;
 
@@ -214,7 +214,7 @@ export function RewardsFigmaMain({
               <View style={styles.headerLeftSpacer} />
             )}
             <View style={styles.headerRightRow}>
-              <RewardsCoinBadge u={u} amount={coinBalance} />
+              <HomeCoinBadge sx={sx} amount={coinBalance} />
               <RewardsHelpButton u={u} onPress={onHelp} />
             </View>
           </View>

@@ -27,6 +27,7 @@ import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import { purchaseRewardsService } from '../../services';
 import { invalidateCoinCaches } from '@/hooks/useDisplayCoinBalance';
 import { buildPromoEarningsToastMessage } from '@/utils/promoEarningsToast';
+import { mapReceiptScanUserMessage } from '@/utils/receiptScanUserError';
 import Toast from '@/components/Toast';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_FONT } from '@/theme/fonts';
@@ -55,7 +56,11 @@ const TIER_LABEL: Record<TaskLevel, string> = {
 
 function friendlyError(e: unknown): string {
   const err = e as { response?: { data?: { message?: string } }; message?: string };
-  return err?.response?.data?.message || err?.message || 'Could not read this receipt.';
+  const raw = err?.response?.data?.message || err?.message;
+  if (__DEV__ && raw) {
+    console.warn('[ReceiptScan] scan failed:', raw);
+  }
+  return mapReceiptScanUserMessage(raw);
 }
 
 export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: ReceiptScanFlowProps) {

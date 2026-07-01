@@ -51,7 +51,9 @@ export function buildJourneyDays(
 ): CoffeeStreakDay[] {
   const completed = new Set<number>(streak.completedDays ?? []);
   const completedCount = streak.completedDays?.length ?? 0;
-  const todayIndex = Math.min(completedCount + 1, maxDays - 1);
+  const todayIndex = streak.canScanToday
+    ? Math.min(completedCount + 1, maxDays - 1)
+    : -1;
 
   const days: CoffeeStreakDay[] = [];
   for (let day = 1; day <= maxDays; day += 1) {
@@ -60,7 +62,7 @@ export function buildJourneyDays(
       status = 'reward';
     } else if (completed.has(day)) {
       status = 'complete';
-    } else if (day === todayIndex) {
+    } else if (todayIndex > 0 && day === todayIndex) {
       status = 'today';
     } else {
       status = 'upcoming';
@@ -107,6 +109,9 @@ export function buildHeroHeadline(streak: StreakStatusResponse['streak']): strin
   if (isRewardReady(streak)) {
     return 'Reward is ready!';
   }
-  const today = (streak.completedDays?.length ?? 0) + 1;
-  return `Day ${today} is ready`;
+  const done = streak.currentStreak || streak.completedDays?.length || 0;
+  if (!streak.canScanToday && done > 0) {
+    return `Day ${done} complete`;
+  }
+  return `Day ${done + 1} is ready`;
 }

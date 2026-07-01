@@ -43,6 +43,7 @@ import {
 } from './coffeeStreakScreenAssets';
 import {
   CoffeeStreakHistoryCard,
+  CoffeeStreakDoneTodaySheet,
   CoffeeStreakHeroCard,
   CoffeeStreakJourneyCard,
   CoffeeStreakRewardReadyCard,
@@ -87,6 +88,7 @@ export default function CoffeeStreakScreen() {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<CoffeeStreakTab>('overview');
   const [userName, setUserName] = useState<string | null>(null);
+  const [doneTodayVisible, setDoneTodayVisible] = useState(false);
 
   // Fetch the active user once on mount so the greeting reflects the
   // signed-in account. We don't block the screen on this — it can
@@ -152,11 +154,16 @@ export default function CoffeeStreakScreen() {
 
   const handleScan = useCallback(() => {
     if (!storeId) return;
+    const streak = status?.streak;
+    if (streak && !streak.canScanToday && !isRewardReady(streak)) {
+      setDoneTodayVisible(true);
+      return;
+    }
     navigation.navigate('scan-receipt', {
       storeId,
       storeName: status?.store?.name ?? storeName,
     });
-  }, [navigation, storeId, status?.store?.name, storeName]);
+  }, [navigation, storeId, status?.store?.name, status?.streak, storeName]);
 
   const handleClaimReward = useCallback(() => {
     // The Fyngo design keeps reward claim lightweight — when a code
@@ -509,7 +516,7 @@ export default function CoffeeStreakScreen() {
               storeName={heroStoreName}
               onScanPress={rewardReady ? undefined : handleScan}
               headline={heroHeadline}
-              scanDisabled={rewardReady}
+              showBody={streak.canScanToday && !rewardReady}
             />
 
             <CoffeeStreakTabBar
@@ -581,6 +588,11 @@ export default function CoffeeStreakScreen() {
           </>
         )}
       </ScrollView>
+      <CoffeeStreakDoneTodaySheet
+        u={u}
+        visible={doneTodayVisible}
+        onDismiss={() => setDoneTodayVisible(false)}
+      />
     </View>
   );
 }

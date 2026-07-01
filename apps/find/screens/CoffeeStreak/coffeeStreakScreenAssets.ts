@@ -215,6 +215,10 @@ export const COFFEE_STREAK_COPY = {
   rewardCodeLabel: 'Reward code',
   rewardCta: 'View in app',
   rewardCtaQrless: 'Got it',
+  doneTodayTitle: "Today's streak is done",
+  doneTodayBody:
+    "You've already scanned for this store today. Come back tomorrow to keep your streak going.",
+  doneTodayCta: 'Got it',
 } as const;
 
 export const COFFEE_STREAK_GUIDE_STEPS: readonly CoffeeStreakGuideStep[] = [

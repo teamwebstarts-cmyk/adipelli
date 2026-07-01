@@ -160,6 +160,24 @@ export function isConsecutiveDay(lastDate: string, today: string) {
   return diffDays === 1;
 }
 
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = i - 1;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const next = Math.min(row[j] + 1, row[j - 1] + 1, prev + cost);
+      prev = row[j];
+      row[j] = next;
+    }
+  }
+  return row[b.length];
+}
+
 export function matchStoreName(
   receiptStoreName: string,
   partnerStoreName: string,
@@ -182,6 +200,11 @@ export function matchStoreName(
     if (!candidate) continue;
     if (receiptNorm === candidate) return true;
     if (receiptNorm.includes(candidate) || candidate.includes(receiptNorm)) {
+      return true;
+    }
+    // ponytail: OCR often swaps one letter (e.g. Adipelly vs Adipelli).
+    const minLen = Math.min(receiptNorm.length, candidate.length);
+    if (minLen >= 5 && levenshtein(receiptNorm, candidate) <= 1) {
       return true;
     }
   }
@@ -475,10 +498,10 @@ export async function processReceiptScan(
     ...(newStreak === 1 ? { streakStartDate: new Date() } : {}),
     ...(streakCompleted
       ? {
-          rewardIssuedAt: new Date(),
-          totalCompletedCycles: (record.totalCompletedCycles || 0) + 1,
-          rewardCode: generateRewardCode(),
-        }
+        rewardIssuedAt: new Date(),
+        totalCompletedCycles: (record.totalCompletedCycles || 0) + 1,
+        rewardCode: generateRewardCode(),
+      }
       : {}),
   };
 
@@ -565,12 +588,12 @@ export async function processReceiptScan(
         totalSpend: Number(aiResult.totalAmount) || 0,
         items: Array.isArray(aiResult.items)
           ? aiResult.items.map((it: any) => ({
-              rawName: it?.name,
-              normalizedName: it?.name,
-              productId: it?.productId,
-              quantity: Number(it?.quantity) || 1,
-              price: Number(it?.price) || 0,
-            }))
+            rawName: it?.name,
+            normalizedName: it?.name,
+            productId: it?.productId,
+            quantity: Number(it?.quantity) || 1,
+            price: Number(it?.price) || 0,
+          }))
           : [],
       },
     );
@@ -658,19 +681,19 @@ export async function processReceiptScan(
       }),
       customer
         ? sendNotificationToUser(
-            models.notification,
-            (customer as any)._id.toString(),
-            (customer as any).pushToken,
-            {
-              title: "Reward Unlocked! ☕",
-              body: `You completed your ${STREAK_REQUIRED_SCANS}-day Coffee Streak at ${store.name}. Claim your free coffee on day ${STREAK_CYCLE_DAYS} — open the app for your barcode.`,
-              data: {
-                type: "streak_completed",
-                storeId: normalizedStoreId.toString(),
-                streakRecordId: updatedRecord._id.toString(),
-              },
-            }
-          )
+          models.notification,
+          (customer as any)._id.toString(),
+          (customer as any).pushToken,
+          {
+            title: "Reward Unlocked! ☕",
+            body: `You completed your ${STREAK_REQUIRED_SCANS}-day Coffee Streak at ${store.name}. Claim your free coffee on day ${STREAK_CYCLE_DAYS} — open the app for your barcode.`,
+            data: {
+              type: "streak_completed",
+              storeId: normalizedStoreId.toString(),
+              streakRecordId: updatedRecord._id.toString(),
+            },
+          }
+        )
         : Promise.resolve(),
     ]);
   }

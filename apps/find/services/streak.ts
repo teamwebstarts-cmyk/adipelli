@@ -146,6 +146,8 @@ export class StreakService {
         "Content-Type": "multipart/form-data",
       },
       timeout: 120000,
+      // 400 = validation rejection (wrong store, no coffee, etc.) — not a transport error.
+      validateStatus: (status) => status < 500,
     });
     return (res?.data ?? res) as ScanReceiptResponse;
   }

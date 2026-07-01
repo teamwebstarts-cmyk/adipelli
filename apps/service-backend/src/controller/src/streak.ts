@@ -487,6 +487,38 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
 
     const userTimezone = timezone || user.timezone;
     const todayForAI = getTodayInTimezone(userTimezone);
+
+    const streakRecord = await models.streakRecord
+      .findOne({ userId: user._id, storeId })
+      .select("status")
+      .lean();
+    if (streakRecord?.status === "completed") {
+      const statusPayload = await buildStatusPayload(req, storeId, userTimezone);
+      return res.json({
+        success: false,
+        message:
+          "Your free coffee is waiting for store confirmation. Ask the store to confirm before starting a new streak.",
+        rejectionReason: "ALREADY_SCANNED_TODAY",
+        status: statusPayload,
+      });
+    }
+
+    const scannedToday = await models.receiptScan.exists({
+      userId: user._id,
+      storeId,
+      receiptDate: todayForAI,
+      validationStatus: "valid",
+    });
+    if (scannedToday) {
+      const statusPayload = await buildStatusPayload(req, storeId, userTimezone);
+      return res.json({
+        success: false,
+        message: "You already scanned a valid receipt for this store today.",
+        rejectionReason: "ALREADY_SCANNED_TODAY",
+        status: statusPayload,
+      });
+    }
+
     const imageDataUrl = fileBufferToDataUrl(file.buffer, file.mimetype);
     const aiResult = await analyzeReceipt(imageDataUrl, todayForAI);
 

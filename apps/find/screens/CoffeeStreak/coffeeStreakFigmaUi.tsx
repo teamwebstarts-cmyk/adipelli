@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Image,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -36,12 +37,13 @@ export function CoffeeStreakHeroCard({
   storeName,
   onScanPress,
   headline,
-  scanDisabled,
+  showBody = true,
 }: ScaleProps & {
   storeName: string;
   onScanPress?: () => void;
   headline?: string;
-  scanDisabled?: boolean;
+  /** When false, hides the subtitle under the headline (e.g. after today's scan). */
+  showBody?: boolean;
 }) {
   const L = COFFEE_STREAK_LAYOUT;
   const copy = COFFEE_STREAK_COPY;
@@ -151,22 +153,24 @@ export function CoffeeStreakHeroCard({
           {resolvedHeadline}
         </Text>
 
-        <Text
-          style={{
-            position: 'absolute',
-            left: u(L.heroContentPadLeft),
-            top: u(L.heroBodyTop),
-            zIndex: 3,
-            fontFamily: FIGMA_FONT.regular,
-            fontSize: u(L.bodySize),
-            lineHeight: u(L.bodyLineHeight),
-            color: '#190800',
-            maxWidth: u(220),
-            ...androidFont,
-          }}
-        >
-          {copy.body}
-        </Text>
+        {showBody ? (
+          <Text
+            style={{
+              position: 'absolute',
+              left: u(L.heroContentPadLeft),
+              top: u(L.heroBodyTop),
+              zIndex: 3,
+              fontFamily: FIGMA_FONT.regular,
+              fontSize: u(L.bodySize),
+              lineHeight: u(L.bodyLineHeight),
+              color: '#190800',
+              maxWidth: u(220),
+              ...androidFont,
+            }}
+          >
+            {copy.body}
+          </Text>
+        ) : null}
 
         <View
           style={{
@@ -174,12 +178,11 @@ export function CoffeeStreakHeroCard({
             left: u(L.heroScanLeft),
             top: u(L.heroScanTop),
             zIndex: 3,
-            opacity: scanDisabled ? 0.5 : 1,
           }}
         >
           <FyngoScanReceiptBanner
             u={u}
-            onPress={scanDisabled ? undefined : (onScanPress ?? (() => { }))}
+            onPress={onScanPress ?? (() => {})}
             width={L.scanButtonWidth}
             height={L.scanButtonHeight}
             borderRadius={L.scanButtonRadius}
@@ -192,6 +195,99 @@ export function CoffeeStreakHeroCard({
     </ProductCardShadowShell>
   );
 }
+
+/** Bottom sheet when user taps Scan after today's streak is already counted. */
+export function CoffeeStreakDoneTodaySheet({
+  u,
+  visible,
+  onDismiss,
+}: ScaleProps & {
+  visible: boolean;
+  onDismiss: () => void;
+}) {
+  const copy = COFFEE_STREAK_COPY;
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onDismiss}
+    >
+      <Pressable style={doneTodayStyles.backdrop} onPress={onDismiss}>
+        <Pressable style={[doneTodayStyles.sheet, { paddingBottom: u(28) }]} onPress={() => {}}>
+          <View style={[doneTodayStyles.handle, { marginTop: u(10), marginBottom: u(16) }]} />
+          <Text
+            style={[
+              doneTodayStyles.title,
+              { fontSize: u(18), lineHeight: u(24), marginBottom: u(8) },
+            ]}
+          >
+            {copy.doneTodayTitle}
+          </Text>
+          <Text
+            style={[
+              doneTodayStyles.body,
+              { fontSize: u(15), lineHeight: u(22), marginBottom: u(20) },
+            ]}
+          >
+            {copy.doneTodayBody}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={copy.doneTodayCta}
+            onPress={onDismiss}
+            style={[doneTodayStyles.cta, { borderRadius: u(12), paddingVertical: u(14) }]}
+          >
+            <Text style={[doneTodayStyles.ctaLabel, { fontSize: u(16) }]}>{copy.doneTodayCta}</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+const doneTodayStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  sheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 24,
+    paddingTop: 4,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#E2E8F0',
+  },
+  title: {
+    fontFamily: FIGMA_FONT.semibold,
+    color: '#190800',
+    textAlign: 'center',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+  },
+  body: {
+    fontFamily: FIGMA_FONT.regular,
+    color: '#64748B',
+    textAlign: 'center',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+  },
+  cta: {
+    backgroundColor: '#FE5200',
+    alignItems: 'center',
+  },
+  ctaLabel: {
+    fontFamily: FIGMA_FONT.semibold,
+    color: '#FFFFFF',
+    ...(Platform.OS === 'android' ? { includeFontPadding: false } : {}),
+  },
+});
 
 export function CoffeeStreakTabBar({
   u,

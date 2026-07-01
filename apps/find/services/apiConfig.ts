@@ -88,6 +88,8 @@ const REQUEST_TIMEOUT_OVERRIDES: Array<{ match: string; timeoutMs: number }> = [
   // Deals hub smart-basket search: cross-store price comparison.
   { match: "/deals-hub/smart-basket", timeoutMs: 30000 },
   { match: "/deals-hub/personalized", timeoutMs: 30000 },
+  // Coffee streak scan: OpenRouter receipt OCR routinely takes 15–30s.
+  { match: "streak/scan", timeoutMs: 120000 },
 ];
 
 /** ponytail: path-prefix match only — avoids `url.includes('/home/feed')` false positives */
@@ -416,9 +418,9 @@ export function makeApi(
       ? normalizeApiBaseUrl(options.baseUrl)
       : getApiBaseUrl();
     const resolved = getRequestTimeout(config.url);
-    if (config.timeout !== resolved) {
-      config.timeout = resolved;
-    }
+    const requested = config.timeout ?? resolved;
+    // Never shrink an explicit per-call timeout (e.g. streak scan at 120s).
+    config.timeout = Math.max(requested, resolved);
     return config;
   });
 

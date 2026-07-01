@@ -7,6 +7,7 @@ import { IPurchase, PaymentType, PurchaseStatus } from "@adipeli/shared-types/sr
 import { UserRole } from "@adipeli/shared-types/src/user";
 import { TASK_LEVELS, TaskLevel } from "@adipeli/shared-types/src/task";
 import { extractReceiptFromImageBase64, inferPaymentTypeFromReceiptOcr } from "../../utils/src/receiptOcrOpenRouter";
+import logger from "../../utils/src/logger";
 import {
   applyMonthlyTierBalanceTransfers,
   sumCustomerRewardsMonthSpend,
@@ -788,8 +789,13 @@ const fromReceiptRewards = async (req: Request) => {
   try {
     ocr = await extractReceiptFromImageBase64(imageBase64, mimeType || "image/jpeg");
   } catch (e: any) {
-    console.error("[fromReceiptRewards] OCR error:", e);
-    throw new Exception(e?.message || "Receipt scan failed", Exception.Type.InternalError);
+    const rawMsg = e?.message || "Receipt scan failed";
+    logger.error("[fromReceiptRewards] OCR error", { message: rawMsg });
+    const userMsg =
+      /unexpected token|not valid json|empty response|failed to parse ocr json/i.test(rawMsg)
+        ? "We couldn't read this receipt. Try a clearer, well-lit photo with the full receipt in frame."
+        : rawMsg;
+    throw new Exception(userMsg, Exception.Type.InvalidParam);
   }
 
   if (ocr.isValidReceipt === false) {
@@ -1120,6 +1126,17 @@ const fromReceiptRewards = async (req: Request) => {
 
   await evaluateCustomerTasks((req as any).models, String(user._id));
   await applyMonthlyTierBalanceTransfers(req, String(user._id));
+
+  logger.info("[fromReceiptRewards] Receipt saved", {
+    userId: String(user._id),
+    linesParsed: lines.length,
+    grandTotal: totals.grandTotal,
+    cashbackCredited: cashback,
+    monthSpend: projectedMonthSpend,
+    tier,
+    promoCoins: promoEarnings?.coinsCredited ?? 0,
+    warehouseName: ocr.warehouseName ?? undefined,
+  });
 
   return {
     summary: {

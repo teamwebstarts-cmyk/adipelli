@@ -1,5 +1,6 @@
 import logger from "../../utils/src/logger";
 import { normalizeReceiptDate } from "./receiptDate";
+import { resolveOpenRouterReceiptModels } from "./openRouterReceiptModels";
 
 function parseDataUrl(dataUrl: string) {
   const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/s);
@@ -30,86 +31,21 @@ const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || "";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
-function dedupeModelOrder(models: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const m of models) {
-    const id = m.trim();
-    if (id && !seen.has(id)) {
-      seen.add(id);
-      out.push(id);
-    }
-  }
-  return out;
-}
-
 /**
  * OpenRouter model chain — **no hardcoded model IDs** in code.
  *
- * Configure one of:
- * 1. `OPENROUTER_RECEIPT_AI_MODELS` — comma-separated list; only first two are used.
- * 2. `OPENROUTER_RECEIPT_AI_MODEL` — primary only.
- * 3. `OPENROUTER_RECEIPT_AI_MODEL` + `OPENROUTER_RECEIPT_AI_FALLBACK_MODEL`
- * 4. `OPENROUTER_RECEIPT_AI_MODEL` + `OPENROUTER_RECEIPT_AI_FALLBACK_MODELS` (legacy list; first item only)
- *
- * If nothing is set, we still try a **development default** (see below) when `OPENROUTER_API_KEY` is present, so local dev works without forgetting env. Production should set `OPENROUTER_RECEIPT_AI_MODELS` explicitly.
- *
- * Future: a different HTTP provider (non–OpenRouter) would be a separate code path behind e.g. `RECEIPT_AI_PROVIDER` — not implemented here.
+ * Configure `OPENROUTER_RECEIPT_AI_MODELS` (comma-separated, up to 4 tried in order).
+ * Shared with Rewards OCR via {@link resolveOpenRouterReceiptModels}.
  */
 /** Multimodal (vision); must match OpenRouter free image-capable endpoints — see scripts/test-openrouter-receipt-models.ts */
 const OPENROUTER_DEFAULT_MODEL_WHEN_UNCONFIGURED =
-  "nvidia/nemotron-nano-12b-v2-vl:free";
+  "google/gemma-4-31b-it:free";
 
 let warnedMissingModelEnv = false;
 let loggedResolvedModelChain = false;
-let warnedModelTruncation = false;
-
-function trimToPrimaryAndFallback(models: string[]): string[] {
-  const deduped = dedupeModelOrder(models);
-  const limited = deduped.slice(0, 2);
-  if (!warnedModelTruncation && deduped.length > 2) {
-    warnedModelTruncation = true;
-    logger.warn("[ReceiptAI] More than two models configured; using primary + one fallback only", {
-      configured: deduped,
-      selected: limited,
-    });
-  }
-  return limited;
-}
 
 function openRouterModelsToTry(): string[] {
-  const chain = process.env.OPENROUTER_RECEIPT_AI_MODELS?.trim();
-  if (chain) {
-    return trimToPrimaryAndFallback(chain.split(","));
-  }
-
-  const primary = process.env.OPENROUTER_RECEIPT_AI_MODEL?.trim() || "";
-  const fallbackSingle = process.env.OPENROUTER_RECEIPT_AI_FALLBACK_MODEL?.trim() || "";
-  const fallbacksRaw = process.env.OPENROUTER_RECEIPT_AI_FALLBACK_MODELS?.trim();
-
-  if (primary && fallbackSingle) {
-    return trimToPrimaryAndFallback([primary, fallbackSingle]);
-  }
-  if (primary && fallbacksRaw) {
-    return trimToPrimaryAndFallback([primary, ...fallbacksRaw.split(",")]);
-  }
-  if (primary) {
-    return trimToPrimaryAndFallback([primary]);
-  }
-  if (fallbackSingle) {
-    return trimToPrimaryAndFallback([fallbackSingle]);
-  }
-  if (fallbacksRaw) {
-    return trimToPrimaryAndFallback(fallbacksRaw.split(","));
-  }
-
-  if (!warnedMissingModelEnv) {
-    warnedMissingModelEnv = true;
-    logger.warn(
-      "[ReceiptAI] No OPENROUTER_RECEIPT_AI_MODELS / OPENROUTER_RECEIPT_AI_MODEL set; using default model until you configure .env — see packages/config/.env.sample"
-    );
-  }
-  return trimToPrimaryAndFallback([OPENROUTER_DEFAULT_MODEL_WHEN_UNCONFIGURED]);
+  return resolveOpenRouterReceiptModels();
 }
 
 export interface AIReceiptResult {

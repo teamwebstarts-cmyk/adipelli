@@ -1420,20 +1420,52 @@ export default function ScanReceiptScreen() {
       }
     } catch (err: any) {
       if (cancelRequestRef.current) return;
+
+      // ponytail: server may finish after client timeout — recover if streak updated.
+      const isTransportFailure =
+        !err?.response ||
+        err?.isNetworkError ||
+        err?.code === "ECONNABORTED" ||
+        err?.code === "ERR_NETWORK" ||
+        (err?.message || "").toLowerCase().includes("network error") ||
+        (err?.message || "").toLowerCase().includes("timeout");
+
+      if (isTransportFailure && storeId) {
+        try {
+          const status = await streakService.getStatus(storeId, getTimezone());
+          const today = status?.streak?.today;
+          const lastScan = status?.streak?.lastScanDate;
+          const streakCount = status?.streak?.currentStreak ?? 0;
+          if (today && lastScan === today && streakCount > 0) {
+            invalidateCoinCaches();
+            setScanResult({
+              kind: "success",
+              title: "Receipt Counted",
+              message: "Your scan completed — your streak has been updated.",
+              helperText: "The connection dropped, but we confirmed your receipt on the server.",
+              dayNumber: streakCount,
+            });
+            setStep("done");
+            return;
+          }
+        } catch {
+          // fall through to normal error UI
+        }
+      }
+
       const reason = err?.response?.data?.rejectionReason;
       const message = err?.response?.data?.message || err?.message;
-      // Map axios timeout / abort to a friendly retry-able error
       if (
         err?.code === "ECONNABORTED" ||
-        err?.message?.toLowerCase().includes("timeout")
+        (err?.message || "").toLowerCase().includes("timeout")
       ) {
         setScanResult({
           kind: "error",
           errorType: "image",
           title: "Scan Took Too Long",
-          message: "The receipt analysis took longer than expected.",
+          message: "Receipt analysis is still running — this can take up to a minute.",
           helperText:
-            "Check your connection and try again. If it keeps failing, try a clearer photo.",
+            "Wait a moment, then check your streak screen. If it updated, you're done. Otherwise retry with a clearer photo.",
         });
       } else {
         const f = getFriendlyError(reason, message);

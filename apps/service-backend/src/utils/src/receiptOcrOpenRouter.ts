@@ -1,5 +1,7 @@
 import axios, { isAxiosError } from "axios";
 import { PaymentType } from "@adipeli/shared-types/src/purchase";
+import logger from "./logger";
+import { resolveOpenRouterReceiptModels } from "../../services/src/openRouterReceiptModels";
 
 export type ReceiptOcrLine = {
   name: string;
@@ -32,6 +34,68 @@ function stripCodeFences(raw: string): string {
   return t;
 }
 
+/** Pull JSON object/array out of prose (reasoning models often reply with text + JSON). */
+function extractJsonFromModelOutput(text: string): string {
+  let payload = stripCodeFences(text);
+  if (!payload.includes("{") && !payload.includes("[")) {
+    return payload;
+  }
+
+  const fencePatterns = [/```json\s*([\s\S]*?)```/i, /```\s*([\s\S]*?)```/];
+  for (const pattern of fencePatterns) {
+    const match = text.match(pattern);
+    if (match?.[1]?.includes("{")) {
+      payload = match[1].trim();
+      break;
+    }
+  }
+
+  const startObj = payload.indexOf("{");
+  const startArr = payload.indexOf("[");
+  let start = -1;
+  if (startObj >= 0 && (startArr < 0 || startObj < startArr)) start = startObj;
+  else if (startArr >= 0) start = startArr;
+
+  if (start < 0) return payload.trim();
+
+  const open = payload[start];
+  const close = open === "{" ? "}" : "]";
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < payload.length; i++) {
+    const c = payload[i];
+    if (inString) {
+      if (escape) escape = false;
+      else if (c === "\\") escape = true;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') {
+      inString = true;
+      continue;
+    }
+    if (c === open) depth++;
+    else if (c === close) {
+      depth--;
+      if (depth === 0) return payload.slice(start, i + 1);
+    }
+  }
+
+  const end = payload.lastIndexOf(close);
+  if (end > start) return payload.slice(start, end + 1);
+  return payload.trim();
+}
+
+const OCR_PARSE_USER_MSG =
+  "We couldn't read this receipt. Try a clearer, well-lit photo with the full receipt in frame.";
+
+function isOcrParseFailureMessage(msg: string): boolean {
+  return /empty response from ocr model|failed to parse ocr json|unexpected token|not valid json|did not return a json/i.test(
+    msg
+  );
+}
+
 function num(v: unknown): number | undefined {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? n : undefined;
@@ -59,16 +123,23 @@ function linesFromRows(rows: any[]): ReceiptOcrLine[] {
   return out;
 }
 
-/** Maps OpenRouter / network failures to a single clear Error for API responses. */
-function throwOpenRouterFriendlyError(e: unknown): never {
+/** Maps OpenRouter / network failures to a user-safe Error (no model ids in message). */
+function throwOpenRouterFriendlyError(e: unknown, model?: string): never {
   if (isAxiosError(e)) {
     const status = e.response?.status;
     const raw = e.response?.data;
     let providerHint = "";
     if (raw && typeof raw === "object") {
       const err = (raw as { error?: { message?: string } }).error?.message;
-      if (typeof err === "string" && err.trim()) providerHint = ` (${err.trim()})`;
+      if (typeof err === "string" && err.trim()) providerHint = err.trim();
     }
+
+    logger.warn("[ReceiptOCR] OpenRouter request failed", {
+      model,
+      status,
+      providerHint: providerHint || undefined,
+      code: e.code,
+    });
 
     if (!e.response) {
       const code = e.code || "";
@@ -88,27 +159,39 @@ function throwOpenRouterFriendlyError(e: unknown): never {
     if (status === 429) {
       throw new Error("Receipt scanning is rate-limited. Please wait a minute and try again.");
     }
+    if (status === 404 || (providerHint && providerHint.toLowerCase().includes("no endpoints found"))) {
+      throw new Error(
+        "Receipt scanning is temporarily unavailable. Please try again in a minute."
+      );
+    }
     if (status === 502 || status === 503 || status === 504) {
       throw new Error(
-        "The receipt scanning service is temporarily unavailable (OpenRouter returned an error). Please try again in a few minutes."
+        "The receipt scanning service is temporarily unavailable. Please try again in a few minutes."
       );
     }
     if (status !== undefined && status >= 500) {
-      throw new Error(
-        `Receipt scanning service error (${status})${providerHint}. Please try again later.`
-      );
+      throw new Error("Receipt scanning service error. Please try again later.");
     }
-    throw new Error(
-      `Receipt scan failed${status != null ? ` (${status})` : ""}${providerHint || `: ${e.message}`}`
-    );
+    throw new Error("Receipt scan failed. Please try again with a clearer photo.");
   }
-  if (e instanceof Error) throw e;
+  if (e instanceof Error) {
+    if (isOcrParseFailureMessage(e.message)) {
+      throw new Error(OCR_PARSE_USER_MSG);
+    }
+    throw e;
+  }
   throw new Error(String(e));
 }
 
 function parsePayload(content: string): ReceiptOcrResult {
-  const text = stripCodeFences(content);
-  const parsed = JSON.parse(text);
+  let text = extractJsonFromModelOutput(content);
+  text = text.replace(/,\s*([}\]])/g, "$1");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("Failed to parse OCR JSON");
+  }
 
   if (Array.isArray(parsed)) {
     return { warehouseName: null, lines: linesFromRows(parsed) };
@@ -116,22 +199,22 @@ function parsePayload(content: string): ReceiptOcrResult {
 
   if (parsed && typeof parsed === "object") {
     const po = parsed as Record<string, unknown>;
-    const rawLines = Array.isArray(parsed.lines) ? parsed.lines : Array.isArray(parsed.items) ? parsed.items : [];
+    const rawLines = Array.isArray(po.lines) ? po.lines : Array.isArray(po.items) ? po.items : [];
     const pm = paymentMethodFromParsed(po);
     return {
-      isValidReceipt: parsed.isValidReceipt !== false,
+      isValidReceipt: po.isValidReceipt !== false,
       warehouseName:
-        typeof parsed.warehouseName === "string" && parsed.warehouseName.trim()
-          ? parsed.warehouseName.trim()
-          : typeof parsed.vendorName === "string" && parsed.vendorName.trim()
-            ? parsed.vendorName.trim()
-            : typeof parsed.storeName === "string" && parsed.storeName.trim()
-              ? parsed.storeName.trim()
+        typeof po.warehouseName === "string" && po.warehouseName.trim()
+          ? po.warehouseName.trim()
+          : typeof po.vendorName === "string" && po.vendorName.trim()
+            ? po.vendorName.trim()
+            : typeof po.storeName === "string" && po.storeName.trim()
+              ? po.storeName.trim()
               : null,
       lines: linesFromRows(rawLines),
-      subTotal: num(parsed.subTotal),
-      tax: num(parsed.tax),
-      grandTotal: num(parsed.grandTotal ?? parsed.total),
+      subTotal: num(po.subTotal),
+      tax: num(po.tax),
+      grandTotal: num(po.grandTotal ?? po.total),
       ...(pm !== undefined ? { paymentMethod: pm } : {}),
     };
   }
@@ -200,7 +283,9 @@ export async function extractReceiptFromImageBase64(
     throw new Error("OPENROUTER_API_KEY is not configured on the server");
   }
 
-  const model = process.env.OPENROUTER_OCR_MODEL || "nvidia/nemotron-nano-12b-v2-vl";
+  const models = resolveOpenRouterReceiptModels();
+  logger.info("[ReceiptOCR] Starting rewards receipt OCR", { models });
+
   const dataUrl = `data:${mimeType};base64,${imageBase64}`;
 
   const instructions =
@@ -225,7 +310,7 @@ export async function extractReceiptFromImageBase64(
     "Exclude payment-method rows from lines; use paymentMethod for tender type only.\n" +
     "If isValidReceipt is false or you cannot read the receipt, return {\"isValidReceipt\":false,\"warehouseName\":null,\"lines\":[]}.";
 
-  const postOnce = async () =>
+  const postOnce = async (model: string) =>
     axios.post(
       OPENROUTER_URL,
       {
@@ -256,36 +341,69 @@ export async function extractReceiptFromImageBase64(
       }
     );
 
-  let data: any;
-  try {
-    const res = await postOnce();
-    data = res.data;
-  } catch (e1) {
-    const retryable =
-      isAxiosError(e1) && (e1.response?.status === 502 || e1.response?.status === 503);
-    if (retryable) {
-      await new Promise((r) => setTimeout(r, 2000));
+  let lastError: unknown;
+  const scanStarted = Date.now();
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    const attemptStarted = Date.now();
+    try {
+      logger.info("[ReceiptOCR] Trying model", { model, attempt: i + 1, of: models.length });
+      let data: any;
       try {
-        const res = await postOnce();
+        const res = await postOnce(model);
         data = res.data;
-      } catch (e2) {
-        throwOpenRouterFriendlyError(e2);
+      } catch (e1) {
+        const retryable =
+          isAxiosError(e1) && (e1.response?.status === 502 || e1.response?.status === 503);
+        if (retryable) {
+          await new Promise((r) => setTimeout(r, 2000));
+          const res = await postOnce(model);
+          data = res.data;
+        } else {
+          throw e1;
+        }
       }
-    } else {
-      throwOpenRouterFriendlyError(e1);
+
+      const content = data?.choices?.[0]?.message?.content;
+      if (typeof content !== "string" || !content.trim()) {
+        throw new Error("Empty response from OCR model");
+      }
+
+      const parsed = parsePayload(content);
+      const attemptMs = Date.now() - attemptStarted;
+      const totalMs = Date.now() - scanStarted;
+      logger.info("[ReceiptOCR] Success", {
+        model,
+        lineCount: parsed.lines.length,
+        isValidReceipt: parsed.isValidReceipt,
+        attemptMs,
+        totalMs,
+      });
+      return parsed;
+    } catch (e) {
+      lastError = e;
+      const hasFallback = i < models.length - 1;
+      const httpStatus = isAxiosError(e) ? e.response?.status : undefined;
+      logger.warn("[ReceiptOCR] Model failed", {
+        model,
+        attempt: i + 1,
+        of: models.length,
+        willRetry: hasFallback,
+        attemptMs: Date.now() - attemptStarted,
+        totalMs: Date.now() - scanStarted,
+        httpStatus,
+        error: e instanceof Error ? e.message : String(e),
+        ...(httpStatus === 404
+          ? { hint: "Model may be text-only or unavailable for image input on OpenRouter" }
+          : {}),
+      });
+      if (!hasFallback) {
+        throwOpenRouterFriendlyError(e, model);
+      }
     }
   }
 
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) {
-    throw new Error("Empty response from OCR model");
-  }
-
-  try {
-    return parsePayload(content);
-  } catch (e: any) {
-    throw new Error(`Failed to parse OCR JSON: ${e?.message || e}`);
-  }
+  throwOpenRouterFriendlyError(lastError, models[models.length - 1]);
 }
 
 /** @deprecated Prefer extractReceiptFromImageBase64 for warehouse and totals. */

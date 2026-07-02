@@ -198,6 +198,7 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
     }
     if (uploading) return;
     setError(null);
+    setCashbackCredited(null);
     setBarActive(true);
     setUploading(true);
     setStep('processing');
@@ -207,7 +208,7 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
         mimeType: asset.mimeType,
         rewardsTier,
       });
-      setCashbackCredited(out.summary.cashbackCredited);
+      setCashbackCredited(out.summary.cashbackCredited ?? 0);
       const toastMessage = buildPromoEarningsToastMessage(out.summary.promoEarnings);
       if (toastMessage) {
         setPromoToast({ visible: true, message: toastMessage, type: 'success' });
@@ -712,12 +713,12 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
               </View>
               {step === 'processing' ? (
                 <ReceiptScanProcessingSheet onBackToReceipt={handleBackToReceipt} />
-              ) : cashbackCredited != null ? (
+              ) : step === 'done' ? (
                 <ReceiptScanSuccessSheet
-                  title={cashbackCredited > 0 ? 'Cashback added' : 'Receipt saved'}
-                  description={buildSuccessDescription(rewardsTier, cashbackCredited)}
-                  creditLabel={cashbackCredited > 0 ? 'Credited' : undefined}
-                  creditValue={cashbackCredited > 0 ? `$${cashbackCredited.toFixed(2)}` : undefined}
+                  title={(cashbackCredited ?? 0) > 0 ? 'Cashback added' : 'Receipt saved'}
+                  description={buildSuccessDescription(rewardsTier, cashbackCredited ?? 0)}
+                  creditLabel={(cashbackCredited ?? 0) > 0 ? 'Credited' : undefined}
+                  creditValue={(cashbackCredited ?? 0) > 0 ? `$${(cashbackCredited ?? 0).toFixed(2)}` : undefined}
                   onDone={finishDone}
                 />
               ) : null}

@@ -729,6 +729,7 @@ export default function ScanReceiptScreen() {
       });
       return;
     }
+    if (uploading) return;
     setScanResult(null);
     setUploading(true);
     setCancelled(false);
@@ -850,7 +851,7 @@ export default function ScanReceiptScreen() {
         setUploading(false);
       }
     }
-  }, [asset, storeId]);
+  }, [asset, storeId, uploading]);
 
   const goClose = useCallback(() => {
     if (navigation.canGoBack()) navigation.goBack();
@@ -868,25 +869,28 @@ export default function ScanReceiptScreen() {
   }, []);
 
   /**
-   * Back arrow in the preview top bar. Always enabled (even while the
-   * processing/done/error modal is open) so the user can dismiss the
-   * modal and return to the camera step.
-   *  - While uploading: cancel the in-flight scan via cancelRequestRef.
-   *  - When done/error: simply drop the result and return to preview.
-   *  - Otherwise: behave like onRetake (go back to camera).
+   * Back arrow in the preview top bar.
+   *  - While uploading: cancel the in-flight scan.
+   *  - When done: leave scanner (same as Done).
+   *  - When error: return to preview to retry.
+   *  - Otherwise: go back to camera.
    */
   const handlePreviewBack = useCallback(() => {
     if (uploading) {
       handleCancelScan();
       return;
     }
-    if (step === "done" || scanResult?.kind === "error") {
+    if (step === "done") {
+      goBackToStreak();
+      return;
+    }
+    if (scanResult?.kind === "error") {
       setScanResult(null);
       setStep("preview");
       return;
     }
     onRetake();
-  }, [uploading, step, scanResult, handleCancelScan, onRetake]);
+  }, [uploading, step, scanResult, handleCancelScan, onRetake, goBackToStreak]);
 
   /* ── Permission loading ── */
   if (permission === null) {

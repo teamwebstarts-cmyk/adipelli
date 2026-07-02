@@ -113,6 +113,9 @@ export function isRewardReady(streak: StreakStatusResponse['streak']): boolean {
 
 /** Hero headline dynamically derived from current streak progress. */
 export function buildHeroHeadline(streak: StreakStatusResponse['streak']): string {
+  if (streak.status === 'expired') {
+    return 'Reward expired';
+  }
   if (isRewardReady(streak)) {
     return 'Reward is ready!';
   }
@@ -125,6 +128,9 @@ export function buildHeroHeadline(streak: StreakStatusResponse['streak']): strin
 
 /** Subtitle under the hero headline on the Coffee Streak card. */
 export function buildHeroSubtitle(streak: StreakStatusResponse['streak']): string {
+  if (streak.status === 'expired') {
+    return COFFEE_STREAK_COPY.expiredSubtitle;
+  }
   if (isRewardReady(streak)) {
     return COFFEE_STREAK_COPY.rewardBody;
   }

@@ -950,7 +950,7 @@ export function CoffeeStreakHistoryCard({
         >
           {copy.historyTitle}
         </Text>
-        {!isEmpty ? (
+        {!isEmpty && onViewAll ? (
           <Pressable
             onPress={onViewAll}
             accessibilityRole="button"

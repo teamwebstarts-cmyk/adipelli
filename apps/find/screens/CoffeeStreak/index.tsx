@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Platform,
@@ -93,6 +93,7 @@ export default function CoffeeStreakScreen() {
   const [userName, setUserName] = useState<string | null>(null);
   const [doneTodayVisible, setDoneTodayVisible] = useState(false);
   const [rewardScanVisible, setRewardScanVisible] = useState(false);
+  const skipFocusReloadRef = useRef(true);
 
   // Fetch the active user once on mount so the greeting reflects the
   // signed-in account. We don't block the screen on this — it can
@@ -148,6 +149,8 @@ export default function CoffeeStreakScreen() {
       } catch (err: any) {
         const message = err?.message ?? 'Could not load streak details';
         setError(message);
+        logCoffeeStreakFlow('status:error', { storeId, message });
+        logger.warn('[CoffeeStreak] Status load failed', { storeId, error: err });
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -163,6 +166,10 @@ export default function CoffeeStreakScreen() {
   useFocusEffect(
     useCallback(() => {
       if (!storeId) return;
+      if (skipFocusReloadRef.current) {
+        skipFocusReloadRef.current = false;
+        return;
+      }
       load(false);
     }, [load, storeId]),
   );
@@ -177,10 +184,12 @@ export default function CoffeeStreakScreen() {
     if (!storeId) return;
     const streak = status?.streak;
     if (streak && isRewardReady(streak)) {
+      logCoffeeStreakFlow('ui:reward-scan-blocked', { storeId });
       setRewardScanVisible(true);
       return;
     }
     if (streak && !streak.canScanToday) {
+      logCoffeeStreakFlow('ui:done-today-blocked', { storeId });
       setDoneTodayVisible(true);
       return;
     }
@@ -211,6 +220,7 @@ export default function CoffeeStreakScreen() {
       Clipboard.setStringAsync(code).catch((err: unknown) => {
         logger.warn('[CoffeeStreak] Clipboard copy failed', { error: err });
       });
+      logCoffeeStreakFlow('reward:code-copied', { storeId: status?.store?._id });
       Alert.alert('Reward code copied', `${code} is now in your clipboard.`);
     } catch (err) {
       logger.warn('[CoffeeStreak] Clipboard module unavailable, falling back to alert', { error: err });

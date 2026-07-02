@@ -160,10 +160,14 @@ const getHistory = async (req: Request) => {
   const merged = [...history];
   if (streakRecord?.lastRedeemedAt) {
     const redeemedAt = new Date(streakRecord.lastRedeemedAt);
+    const userTimezone = (user as any)?.timezone;
+    const receiptDate = userTimezone
+      ? redeemedAt.toLocaleDateString("en-CA", { timeZone: userTimezone })
+      : redeemedAt.toISOString().split("T")[0];
     merged.unshift({
       _id: `reward-claimed-${storeId}`,
       merchantName: store.name,
-      receiptDate: redeemedAt.toISOString().split("T")[0],
+      receiptDate,
       validationStatus: "reward_claimed",
       createdAt: redeemedAt,
     });
@@ -213,7 +217,7 @@ const getOwnerDashboard = async (req: Request) => {
     }),
     models.streakRecord.countDocuments({
       storeId: { $in: storeIds },
-      status: "redeemed",
+      lastRedeemedAt: { $exists: true, $ne: null },
     }),
     models.streakRecord.countDocuments({
       storeId: { $in: storeIds },
@@ -303,18 +307,23 @@ const getOwnerRewardsHistory = async (req: Request) => {
     stores,
     req.query.storeId?.toString()
   );
-  const filter = { storeId: { $in: storeIds }, status: "redeemed" as const };
+  const filter = {
+    storeId: { $in: storeIds },
+    lastRedeemedAt: { $exists: true, $ne: null },
+  };
   const total = await models.streakRecord.countDocuments(filter);
   const rows = await models.streakRecord
     .find(filter)
     .populate({ path: "userId", select: "name" })
-    .sort({ updatedAt: -1 })
+    .sort({ lastRedeemedAt: -1 })
     .skip(skip)
     .limit(limit)
     .lean();
   const items = rows.map((r: any) => ({
     customerName: (r.userId && (r.userId as any).name) || "Customer",
-    redeemedAt: (r.updatedAt && new Date(r.updatedAt).toISOString()) || new Date(0).toISOString(),
+    redeemedAt: r.lastRedeemedAt
+      ? new Date(r.lastRedeemedAt).toISOString()
+      : new Date(0).toISOString(),
     storeId: r.storeId.toString(),
     storeName: storeNameById.get(r.storeId.toString()) || "",
     ...(r.rewardIssuedAt
@@ -431,7 +440,7 @@ export const listCoffeeStreakEnrollments = async (req: Request) => {
   const records = await models.streakRecord
     .find({
       userId: user._id,
-      status: { $in: ["active", "completed"] },
+      status: { $in: ["active", "completed", "redeemed"] },
     })
     .sort({ updatedAt: -1 })
     .lean();
@@ -523,7 +532,7 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
         success: false,
         message:
           "Your free coffee is waiting for store confirmation. Ask the store to confirm before starting a new streak.",
-        rejectionReason: "ALREADY_SCANNED_TODAY",
+        rejectionReason: "PENDING_REDEMPTION",
         status: statusPayload,
       });
     }

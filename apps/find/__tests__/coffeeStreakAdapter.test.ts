@@ -91,6 +91,16 @@ describe("coffeeStreakAdapter", () => {
     expect(buildHeroHeadline(streak)).toBe("Day 1 is ready");
   });
 
+  it("shows expired reward copy", () => {
+    const { buildHeroSubtitle } = require("../screens/CoffeeStreak/coffeeStreakAdapter");
+    expect(
+      buildHeroHeadline(baseStreak({ status: "expired", currentStreak: 0, canScanToday: true }))
+    ).toBe("Reward expired");
+    expect(
+      buildHeroSubtitle(baseStreak({ status: "expired", currentStreak: 0, canScanToday: true }))
+    ).toMatch(/expired/i);
+  });
+
   it("shows free coffee claimed in history", () => {
     const { buildHistoryItems } = require("../screens/CoffeeStreak/coffeeStreakAdapter");
     const items = buildHistoryItems([

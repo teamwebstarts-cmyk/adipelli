@@ -21,6 +21,7 @@ jest.mock("@react-navigation/native", () => ({
       storeName: "Cafe Test",
     },
   }),
+  useFocusEffect: jest.fn(),
 }));
 
 jest.mock("../services", () => ({

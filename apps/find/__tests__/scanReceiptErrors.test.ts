@@ -49,6 +49,12 @@ describe("getFriendlyScanError", () => {
     expect(a.title).not.toBe(b.title);
   });
 
+  it("maps PENDING_REDEMPTION to reward-pending copy", () => {
+    const e = getFriendlyScanError("PENDING_REDEMPTION");
+    expect(e.title).toBe("Reward Pending");
+    expect(e.helperText).toMatch(/redeems your reward/i);
+  });
+
   it("maps STORE_NOT_PARTNER to the partner-program error", () => {
     const e = getFriendlyScanError("STORE_NOT_PARTNER");
     expect(e.title).toBe("Not a Partner Store");

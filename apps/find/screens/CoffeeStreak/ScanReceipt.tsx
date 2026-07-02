@@ -611,8 +611,22 @@ export default function ScanReceiptScreen() {
     type: "success" | "error" | "warning" | "info";
   }>({ visible: false, message: "", type: "success" });
   const cancelRequestRef = useRef(false);
+  const submitInFlightRef = useRef(false);
+  const streakBeforeScanRef = useRef<{ lastScanDate?: string | null; currentStreak: number } | null>(
+    null,
+  );
 
   const cameraRef = useRef<CameraView | null>(null);
+
+  useEffect(() => {
+    if (!storeId) {
+      setScanResult({
+        kind: "error",
+        ...getFriendlyError(undefined, "Missing store. Go back and open Coffee Streak from a store."),
+      });
+      setStep("preview");
+    }
+  }, [storeId]);
 
   /* Auto-request permission when we enter the pick step */
   useEffect(() => {
@@ -623,19 +637,24 @@ export default function ScanReceiptScreen() {
     }
   }, [step, permission, requestPermission]);
 
-  const handleBackToReceipt = useCallback(() => {
-    logCoffeeStreakFlow("ui:back-to-receipt", { storeId });
-    setStep("preview");
-  }, [storeId]);
-
   const handleCancelScan = useCallback(() => {
     if (cancelled) return;
     cancelRequestRef.current = true;
+    submitInFlightRef.current = false;
     setCancelled(true);
     setUploading(false);
     setScanResult(null);
     setStep("preview");
   }, [cancelled]);
+
+  const handleBackToReceipt = useCallback(() => {
+    if (uploading) {
+      handleCancelScan();
+      return;
+    }
+    logCoffeeStreakFlow("ui:back-to-receipt", { storeId });
+    setStep("preview");
+  }, [storeId, uploading, handleCancelScan]);
 
   const goBackToStreak = useCallback(() => {
     navigation.replace("coffee-streak", {
@@ -731,15 +750,27 @@ export default function ScanReceiptScreen() {
       });
       return;
     }
-    if (uploading) return;
+    if (uploading || submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
     setScanResult(null);
     setUploading(true);
     setCancelled(false);
     cancelRequestRef.current = false;
+    streakBeforeScanRef.current = null;
     setStep("processing");
     logCoffeeStreakFlow("scan:start", { storeId, storeName });
     const scanStartedAt = Date.now();
     try {
+      try {
+        const preStatus = await streakService.getStatus(storeId, getTimezone());
+        streakBeforeScanRef.current = {
+          lastScanDate: preStatus?.streak?.lastScanDate ?? null,
+          currentStreak: preStatus?.streak?.currentStreak ?? 0,
+        };
+      } catch {
+        // ponytail: recovery still works without baseline if status fetch fails
+      }
+
       const response = await streakService.scanReceipt(
         storeId,
         { uri: asset.uri, name: `receipt-${Date.now()}.jpg`, type: asset.mimeType },
@@ -827,7 +858,15 @@ export default function ScanReceiptScreen() {
           const today = status?.streak?.today;
           const lastScan = status?.streak?.lastScanDate;
           const streakCount = status?.streak?.currentStreak ?? 0;
-          if (today && lastScan === today && streakCount > 0) {
+          const before = streakBeforeScanRef.current;
+          const streakIncreased =
+            before != null && streakCount > before.currentStreak;
+          const scannedTodayNow = Boolean(today && lastScan === today);
+          const wasNotCountedBefore =
+            before == null ||
+            before.lastScanDate !== today ||
+            before.currentStreak < streakCount;
+          if (scannedTodayNow && streakIncreased && wasNotCountedBefore) {
             logCoffeeStreakFlow("scan:recovered-after-timeout", {
               storeId,
               currentStreak: streakCount,
@@ -876,6 +915,7 @@ export default function ScanReceiptScreen() {
       }
       setStep("preview");
     } finally {
+      submitInFlightRef.current = false;
       if (!cancelRequestRef.current) {
         setUploading(false);
       }

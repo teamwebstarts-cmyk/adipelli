@@ -92,6 +92,7 @@ export const startScheduler = (models: Models) => {
                         status: 'expired',
                         currentStreak: 0,
                     },
+                    $unset: { rewardCode: 1 },
                 }
             );
 

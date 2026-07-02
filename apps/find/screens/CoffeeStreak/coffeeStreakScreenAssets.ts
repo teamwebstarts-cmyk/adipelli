@@ -191,6 +191,8 @@ export const COFFEE_STREAK_COPY = {
   headline: 'Day 6 in ready',
   body: 'Buy coffee or tea, then scan today\'s receipt.',
   doneTodaySubtitle: 'Come back tomorrow to continue your streak.',
+  expiredSubtitle:
+    'Your free coffee reward expired. Scan a new receipt today to start a fresh streak.',
   statCurrent: 'Current Streak',
   statBest: 'Best Streak',
   legendComplete: 'Complete',
@@ -220,7 +222,7 @@ export const COFFEE_STREAK_COPY = {
   rewardBody:
     'Show this code at the counter on your next visit to claim your reward.',
   rewardCodeLabel: 'Reward code',
-  rewardCta: 'View in app',
+  rewardCta: 'Copy code',
   rewardCtaQrless: 'Got it',
   doneTodayTitle: "Today's streak is done",
   doneTodayBody:

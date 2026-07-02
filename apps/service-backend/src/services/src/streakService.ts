@@ -89,6 +89,7 @@ function buildRestoreUpdate(previous: any) {
       ...(previous.lastScanDate != null ? { lastScanDate: previous.lastScanDate } : {}),
       ...(previous.streakStartDate != null ? { streakStartDate: previous.streakStartDate } : {}),
       ...(previous.rewardIssuedAt != null ? { rewardIssuedAt: previous.rewardIssuedAt } : {}),
+      ...(previous.rewardCode != null ? { rewardCode: previous.rewardCode } : {}),
     },
   };
 
@@ -96,6 +97,7 @@ function buildRestoreUpdate(previous: any) {
     ...(previous.lastScanDate == null ? { lastScanDate: 1 } : {}),
     ...(previous.streakStartDate == null ? { streakStartDate: 1 } : {}),
     ...(previous.rewardIssuedAt == null ? { rewardIssuedAt: 1 } : {}),
+    ...(previous.rewardCode == null ? { rewardCode: 1 } : {}),
   };
 
   if (Object.keys(unset).length > 0) {
@@ -343,7 +345,7 @@ export async function processReceiptScan(
       success: false,
       message:
         "Your free coffee is waiting for store confirmation. Ask the store to confirm before starting a new streak.",
-      rejectionReason: "ALREADY_SCANNED_TODAY",
+      rejectionReason: "PENDING_REDEMPTION",
     };
   }
 
@@ -812,6 +814,28 @@ export async function redeemByBarcode(
     );
   }
 
+  const customer = await models.user
+    .findById(existing.userId)
+    .select("name pushToken timezone")
+    .lean();
+
+  const todayCustomer = getTodayInTimezone((customer as any)?.timezone);
+  const supersedeResult = await models.receiptScan.updateMany(
+    {
+      userId: toObjectId(existing.userId),
+      storeId: toObjectId(existing.storeId),
+      receiptDate: todayCustomer,
+      validationStatus: "valid",
+    },
+    { $set: { validationStatus: "superseded" } }
+  );
+  logger.info("[Streak:Flow] redeem:supersede", {
+    userId: String(existing.userId),
+    storeId: String(existing.storeId),
+    receiptDate: todayCustomer,
+    modifiedCount: supersedeResult.modifiedCount,
+  });
+
   // Atomic update: the condition `{ rewardCode, status: "completed" }` ensures only one
   // concurrent request wins. If another request already redeemed it between the read above
   // and this write, `findOneAndUpdate` returns null and we throw a clear error.
@@ -837,34 +861,11 @@ export async function redeemByBarcode(
     );
   }
 
-  const customer = await models.user
-    .findById(existing.userId)
-    .select("name pushToken timezone")
-    .lean();
-
-  const todayCustomer = getTodayInTimezone((customer as any)?.timezone);
-  try {
-    const supersedeResult = await models.receiptScan.updateMany(
-      {
-        userId: toObjectId(existing.userId),
-        storeId: toObjectId(existing.storeId),
-        receiptDate: todayCustomer,
-        validationStatus: "valid",
-      },
-      { $set: { validationStatus: "superseded" } }
-    );
-    logger.info("[StreakService] Superseded same-day receipt scans after redeem", {
-      userId: String(existing.userId),
-      storeId: String(existing.storeId),
-      receiptDate: todayCustomer,
-      modifiedCount: supersedeResult.modifiedCount,
-    });
-  } catch (supersedeErr) {
-    logger.error("[StreakService] Failed to supersede receipt scans after redeem", {
-      userId: String(existing.userId),
-      error: supersedeErr instanceof Error ? supersedeErr.message : String(supersedeErr),
-    });
-  }
+  logger.info("[Streak:Flow] redeem:success", {
+    userId: String(existing.userId),
+    storeId: String(existing.storeId),
+    customerName: (customer as any)?.name || "Customer",
+  });
 
   if (customer) {
     await sendNotificationToUser(

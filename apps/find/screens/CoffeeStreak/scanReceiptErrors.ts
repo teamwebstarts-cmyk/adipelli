@@ -74,6 +74,13 @@ const FALLBACKS: Record<string, FriendlyScanError> = {
     message: "You've already scanned a receipt for this store today.",
     helperText: "Come back tomorrow to continue your streak.",
   },
+  PENDING_REDEMPTION: {
+    errorType: "duplicate",
+    title: "Reward Pending",
+    message:
+      "Your free coffee is waiting for store confirmation. Ask the store to scan your barcode before scanning again.",
+    helperText: "Once the store redeems your reward, you can start a new streak.",
+  },
   DUPLICATE_RECEIPT: {
     errorType: "duplicate",
     title: "Receipt Already Used",

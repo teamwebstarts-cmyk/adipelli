@@ -98,9 +98,10 @@ export function buildScansLeft(streak: StreakStatusResponse['streak']): number {
   return Math.max(0, remaining);
 }
 
-/** Whether the cycle has completed and the reward is ready to claim. */
+/** Whether the cycle has completed and the reward is ready to claim at the store. */
 export function isRewardReady(streak: StreakStatusResponse['streak']): boolean {
-  if (streak.status === 'completed' || streak.status === 'redeemed') return true;
+  if (streak.status === 'redeemed') return false;
+  if (streak.status === 'completed') return true;
   return (streak.completedDays?.length ?? 0) >= streak.maxDays;
 }
 

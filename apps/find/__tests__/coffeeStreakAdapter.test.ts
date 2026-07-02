@@ -77,4 +77,17 @@ describe("coffeeStreakAdapter", () => {
     expect(days.find((d) => d.day === 2)?.status).toBe("upcoming");
     expect(days.filter((d) => d.status === "today")).toHaveLength(0);
   });
+
+  it("returns to day 1 after the store redeems the reward", () => {
+    const { isRewardReady } = require("../screens/CoffeeStreak/coffeeStreakAdapter");
+    const streak = baseStreak({
+      status: "redeemed",
+      currentStreak: 0,
+      completedDays: [],
+      canScanToday: true,
+      rewardCode: null,
+    });
+    expect(isRewardReady(streak)).toBe(false);
+    expect(buildHeroHeadline(streak)).toBe("Day 1 is ready");
+  });
 });

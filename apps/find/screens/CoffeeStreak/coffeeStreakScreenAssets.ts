@@ -227,7 +227,7 @@ export const COFFEE_STREAK_COPY = {
   doneTodayCta: 'Got it',
   rewardScanTitle: 'Free coffee is ready',
   rewardScanBody:
-    'Receipt scanning is paused while your reward is active. Show your barcode at the counter for the store to scan. Once they redeem it, your streak resets and you can start scanning again.',
+    'Receipt scanning is paused while your reward is active. Show your barcode at the counter — the store scans it in Cart Sync and you get your free coffee. After they redeem it, your streak resets to Day 1 and you can scan a new receipt.',
   rewardScanCta: 'Got it',
 } as const;
 

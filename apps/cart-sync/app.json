@@ -76,7 +76,7 @@
     "android": {
       "backgroundColor": "#012c23",
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 13,
+      "versionCode": 14,
       "notification": {
         "icon": "./assets/link-stores-notif-white.png",
         "color": "#166534"

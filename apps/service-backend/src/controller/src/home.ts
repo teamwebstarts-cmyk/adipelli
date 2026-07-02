@@ -141,6 +141,7 @@ async function loadStoreCategories(req: Request): Promise<ICategory[]> {
       };
     })
   );
+  categoriesCache = { at: now, data: enriched };
   return enriched;
 }
 
@@ -178,23 +179,26 @@ async function loadHomeBanners(req: Request) {
     .limit(12)
     .lean();
 
-  const mapped = [];
-  for (const c of campaigns) {
-    const cfg = c.bannerConfig || {};
-    if (!cfg.backgroundImage) continue;
-    const imageUrl = await signDocumentUrl(cfg.backgroundImage);
-    const link = cfg.bannerLink || cfg.buttonLink;
-    mapped.push({
-      id: String(c._id),
-      imageUrl,
-      link: typeof link === "string" && link.startsWith("http") ? link : undefined,
-      title: cfg.title || c.name,
-    });
-  }
+  const mapped = await Promise.all(
+    campaigns
+      .filter((c: any) => c.bannerConfig?.backgroundImage)
+      .map(async (c: any) => {
+        const cfg = c.bannerConfig || {};
+        const imageUrl = await signDocumentUrl(cfg.backgroundImage);
+        const link = cfg.bannerLink || cfg.buttonLink;
+        return {
+          id: String(c._id),
+          imageUrl,
+          link: typeof link === "string" && link.startsWith("http") ? link : undefined,
+          title: cfg.title || c.name,
+        };
+      }),
+  );
   return mapped;
 }
 
 const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
+  const startedAt = Date.now();
   const {
     lat,
     lng,
@@ -214,7 +218,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
   const Category = (req as any).models.category;
 
   const [rewardsSummary, categories, banners, favoriteProductIds] = await Promise.all([
-    loadRewardsSummary(req),
+    loadRewardsSummary(req, { light: true }),
     loadStoreCategories(req),
     loadHomeBanners(req),
     getFavoriteProductIds(req, userId),
@@ -234,93 +238,91 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
   const dealCap = Number(dealLimit) || 6;
 
   if (hasCoords) {
-    if (shouldFetchStores) {
-      const effectiveStoreLimit = Math.max(1, Math.round(parsedStoreLimit));
-      const prevBody = req.body;
-      req.body = {
+    const geoRadius = Number(radius) || 15000;
+    const effectiveStoreLimit = shouldFetchStores
+      ? Math.max(1, Math.round(parsedStoreLimit))
+      : 0;
+
+    const storesTask = shouldFetchStores
+      ? (async () => {
+          const prevBody = req.body;
+          req.body = {
+            lat,
+            lng,
+            radius,
+            limit: effectiveStoreLimit,
+            categoryIds: categoryIds || (categoryId ? [categoryId] : undefined),
+            storeTypes,
+            storeFilter,
+          };
+          let nextStores: any[] = [];
+          try {
+            nextStores = await getNearestStores(req);
+            nextStores = nextStores.map((s: any) => enrichStoreForHome(s));
+          } catch (e) {
+            console.error("[home] getNearestStores failed:", e);
+            nextStores = [];
+          } finally {
+            req.body = prevBody;
+          }
+
+          if (selectedCategory) {
+            nextStores = filterStoresByCategoryId(
+              nextStores,
+              enrichCategoryForHome(selectedCategory as ICategory),
+            );
+          }
+          if (storeFilter) {
+            nextStores = filterStoresByHomeFilter(nextStores, storeFilter);
+          }
+
+          if (nextStores.length === 0) {
+            try {
+              nextStores = await pickRandomStoresForHome(req, Math.min(effectiveStoreLimit, 4));
+            } catch (e) {
+              console.error("[home] pickRandomStoresForHome failed:", e);
+              nextStores = [];
+            }
+          }
+          return nextStores;
+        })()
+      : Promise.resolve([]);
+
+    const promosTask = promoProductService
+      .listTopDeals(req, {
         lat,
         lng,
-        radius,
-        limit: effectiveStoreLimit,
-        categoryIds: categoryIds || (categoryId ? [categoryId] : undefined),
-        storeTypes,
-        storeFilter,
-      };
-      try {
-        stores = await getNearestStores(req);
-        stores = stores.map((s: any) => enrichStoreForHome(s));
-      } catch (e) {
-        // Never let a Google Maps / MongoDB $geoNear failure in
-        // `getNearestStores` blow up the whole home feed. Fall through to
-        // the `pickRandomStoresForHome` fallback below so the user still
-        // sees nearby store cards (when possible) and the rest of the
-        // home feed (banners, categories, deals, rewards) still renders.
-        // eslint-disable-next-line no-console
-        console.error("[home] getNearestStores failed:", e);
-        stores = [];
-      } finally {
-        req.body = prevBody;
-      }
-
-      if (selectedCategory) {
-        stores = filterStoresByCategoryId(stores, enrichCategoryForHome(selectedCategory as ICategory));
-      }
-      if (storeFilter) {
-        stores = filterStoresByHomeFilter(stores, storeFilter);
-      }
-
-      if (stores.length === 0) {
-        try {
-          stores = await pickRandomStoresForHome(req, Math.min(effectiveStoreLimit, 4));
-        } catch (e) {
-          // eslint-disable-next-line no-console
-          console.error("[home] pickRandomStoresForHome failed:", e);
-          stores = [];
-        }
-      }
-    }
-
-    let enrichedDeals: ReturnType<typeof enrichDealCardForHome>[] = [];
-    try {
-      const dealsResponse = await resolveNearbyDeals(req, {
-        lat,
-        lng,
-        radius: Number(radius) || 15000,
-        limit: Math.max(dealCap * 3, 20),
-        sortBy: "savings",
-      });
-      enrichedDeals = dealsResponse.deals.map((deal) =>
-        enrichDealCardForHome(deal, favoriteProductIds)
-      );
-    } catch (e) {
-      // Never let a deal-engine failure break the home feed — banners,
-      // categories, rewards and nearby stores still render.
-      // eslint-disable-next-line no-console
-      console.error("[home] resolveNearbyDeals failed:", e);
-      enrichedDeals = [];
-    }
-
-    // Promotional Products: fetch top promos geo-filtered by the same
-    // (lat, lng, radius). When at least one active promo exists, the Finder
-    // Home Top Deals carousel renders ONLY the promo cards (locked decision).
-    try {
-      promoTopDeals = await promoProductService.listTopDeals(req, {
-        lat,
-        lng,
-        radius: Number(radius) || 15000,
+        radius: geoRadius,
         limit: dealCap,
+      })
+      .catch((e) => {
+        console.error("[home] promoProductService.listTopDeals failed", e);
+        return [];
       });
-    } catch (e) {
-      // Never break the home feed because of a promo-engine failure.
-      // eslint-disable-next-line no-console
-      console.error("[home] promoProductService.listTopDeals failed", e);
-      promoTopDeals = [];
-    }
+
+    const [storesRaw, promoResults] = await Promise.all([storesTask, promosTask]);
+    stores = storesRaw;
+    promoTopDeals = promoResults;
 
     if (promoTopDeals.length > 0) {
       topDeals = promoTopDeals.map((promo) => enrichDealCardForHome(promo, favoriteProductIds));
     } else {
-      topDeals = enrichedDeals.filter((deal) => dealHasOfferBadge(deal)).slice(0, dealCap);
+      try {
+        const dealsResponse = await resolveNearbyDeals(req, {
+          lat,
+          lng,
+          radius: geoRadius,
+          limit: Math.max(dealCap * 3, 20),
+          sortBy: "savings",
+        });
+        topDeals = dealsResponse.deals
+          .map((deal) => enrichDealCardForHome(deal, favoriteProductIds))
+          .filter((deal) => dealHasOfferBadge(deal))
+          .slice(0, dealCap);
+      } catch (e) {
+        console.error("[home] resolveNearbyDeals failed:", e);
+        topDeals = [];
+      }
     }
   } else {
     if (shouldFetchStores) {
@@ -336,7 +338,7 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
     promoTopDeals = [];
   }
 
-  return {
+  const response: IHomeFeedResponse = {
     rewardsSummary: {
       points: rewardsSummary.points,
       coins: rewardsSummary.coins,
@@ -356,6 +358,18 @@ const getHomeFeed = async (req: Request): Promise<IHomeFeedResponse> => {
     stores,
     storeFilters: buildStoreFilters(stores),
   };
+
+  const elapsedMs = Date.now() - startedAt;
+  if (elapsedMs > 3000) {
+    console.warn("[home/feed] slow response", {
+      elapsedMs,
+      storeCount: stores.length,
+      dealCount: topDeals.length,
+      promoCount: promoTopDeals.length,
+    });
+  }
+
+  return response;
 };
 
 router.post("/feed", json(getHomeFeed));

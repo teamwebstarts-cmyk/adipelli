@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Find",
-    "slug": "fyngo",
+    "slug": "find",
     "scheme": "find",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -22,6 +22,13 @@
       [
         "expo-camera",
         {
+          "cameraPermission": "Allow Find to access your camera to scan receipts for Coffee Streak."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Find to access your photos to upload receipt images for Coffee Streak.",
           "cameraPermission": "Allow Find to access your camera to scan receipts for Coffee Streak."
         }
       ],
@@ -53,21 +60,23 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 12,
+      "versionCode": 13,
       "package": "com.anonymous.find",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FE5200"
       },
       "permissions": [
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_COARSE_LOCATION",
-        "POST_NOTIFICATIONS",
-        "VIBRATE",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO"
       ],
       "config": {
         "googleMaps": {
@@ -78,10 +87,10 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "owner": "l-d",
+    "owner": "anuragmourya975",
     "extra": {
       "eas": {
-        "projectId": "7b551bd8-cad6-4fa1-b5e9-c948d47dc9bb"
+        "projectId": "1dea6927-f65f-4227-8bc5-6faad7fdf303"
       }
     }
   }

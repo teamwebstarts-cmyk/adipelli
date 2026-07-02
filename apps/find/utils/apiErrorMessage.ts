@@ -48,19 +48,24 @@ export function getApiErrorUserMessage(error: AxiosError | undefined | null): st
   }
 
   if (!error.response) {
+    const code = String(error.code || "").toLowerCase();
     const msg = (error.message || "").toLowerCase();
+    // Timeouts often surface as message "Network Error" in RN — check code first.
+    if (
+      code === "econnaborted" ||
+      code === "etimedout" ||
+      msg.includes("timeout")
+    ) {
+      return "The server is taking too long. Pull to refresh or try again.";
+    }
     if (
       msg.includes("network error") ||
       msg.includes("network request failed") ||
-      (error.code || "").toLowerCase() === "err_network"
+      code === "err_network"
     ) {
       return "Please check your internet connection and try again.";
     }
-    if (
-      ["econnrefused", "etimedout", "econnaborted", "enotfound"].includes(
-        String(error.code || "").toLowerCase()
-      )
-    ) {
+    if (["econnrefused", "enotfound"].includes(code)) {
       return "We couldn't reach the server. Try again in a moment.";
     }
     return "Something went wrong. Please try again.";

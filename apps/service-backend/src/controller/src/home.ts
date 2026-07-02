@@ -26,6 +26,10 @@ import { resolveUserCoinBalances } from "../../services/src/userDisplayCoins";
 
 const router = express.Router();
 
+/** ponytail: in-process cache; resets on deploy — upgrade path: Redis */
+let categoriesCache: { at: number; data: ICategory[] } | null = null;
+const CATEGORIES_CACHE_MS = 5 * 60_000;
+
 const signDocumentUrl = async (url: string | undefined): Promise<string | undefined> => {
   if (!url) return undefined;
   if (typeof url !== "string" || !url.includes("storage.googleapis.com")) return url;
@@ -52,13 +56,16 @@ async function getFavoriteProductIds(req: Request, userId?: string): Promise<Set
   return new Set(rows.map((r: { productId: string }) => String(r.productId)));
 }
 
-async function loadRewardsSummary(req: Request) {
+async function loadRewardsSummary(req: Request, opts?: { light?: boolean }) {
   const user = (req as any).user;
   const Notification = (req as any).models.notification;
   let unreadNotifications = 0;
+  const light = opts?.light === true;
 
   if (user?._id) {
-    await applyMonthlyTierBalanceTransfers(req, String(user._id));
+    if (!light) {
+      await applyMonthlyTierBalanceTransfers(req, String(user._id));
+    }
     const User = (req as any).models.user;
     const Purchase = (req as any).models.purchase;
     const u = await User.findById(user._id)
@@ -96,7 +103,9 @@ async function loadRewardsSummary(req: Request) {
       referralCoins,
       unreadNotifications,
       monthKey: utcMonthKey(new Date()),
-      monthSpend: await sumCustomerRewardsMonthSpend(Purchase, String(user._id), utcMonthKey(new Date())),
+      monthSpend: light
+        ? 0
+        : await sumCustomerRewardsMonthSpend(Purchase, String(user._id), utcMonthKey(new Date())),
     };
   }
 
@@ -110,6 +119,11 @@ async function loadRewardsSummary(req: Request) {
 }
 
 async function loadStoreCategories(req: Request): Promise<ICategory[]> {
+  const now = Date.now();
+  if (categoriesCache && now - categoriesCache.at < CATEGORIES_CACHE_MS) {
+    return categoriesCache.data;
+  }
+
   const Category = (req as any).models.category;
   const rows = await Category.find({
     type: { $in: ["store", "products"] },

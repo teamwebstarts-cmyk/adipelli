@@ -45,7 +45,10 @@ describe("P4 self-check: apiErrorMessage", () => {
     ).toMatch(/internet connection/i);
     expect(
       getApiErrorUserMessage({ message: "timeout", code: "ETIMEDOUT" } as any),
-    ).toMatch(/couldn't reach the server/i);
+    ).toMatch(/taking too long/i);
+    expect(
+      getApiErrorUserMessage({ message: "Network Error", code: "ECONNABORTED" } as any),
+    ).toMatch(/taking too long/i);
   });
 });
 

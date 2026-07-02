@@ -49,11 +49,9 @@ function isNetworkError(error: AxiosError): boolean {
   );
 }
 
-/** Timeouts already waited full budget — retry would double user-visible delay (SVC-M12). */
+/** Timeouts are retryable once — cold Mongo + heavy aggregations often exceed first budget. */
 function isRetryableNetworkError(error: AxiosError): boolean {
-  if (!isNetworkError(error)) return false;
-  const code = (error.code || "").toLowerCase();
-  return code !== "econnaborted" && code !== "etimedout";
+  return isNetworkError(error);
 }
 
 const PROD_API_BASE_URL = "https://api.adipelli.com/api/v1/";
@@ -82,7 +80,7 @@ const REQUEST_TIMEOUT_OVERRIDES: Array<{ match: string; timeoutMs: number }> = [
   // Home feed: rewards + categories + banners + favorites + nearby stores
   // + nearby deals — every screen's first impression. On a cold Mongo
   // connection this easily passes 15s the very first time.
-  { match: "/home/feed", timeoutMs: 20000 },
+  { match: "/home/feed", timeoutMs: 45000 },
   // Deals hub nearby deals: geo-filtered aggregation over deals + stores.
   { match: "/deals-hub/nearby-deals", timeoutMs: 30000 },
   // Deals hub smart-basket search: cross-store price comparison.
@@ -548,7 +546,8 @@ export function makeApi(
           (error as any).isNetworkError = true;
 
           if (now - lastNetworkErrorLog > 60000) {
-            console.warn("[API Response] Network Error:", userMessage);
+            const path = normalizeRequestPath(error.config?.url || "", error.config?.baseURL);
+            console.warn("[API Response] Network Error:", userMessage, { path, code: error.code });
             lastNetworkErrorLog = now;
           }
           // Only fire the global "check your internet" toast for true

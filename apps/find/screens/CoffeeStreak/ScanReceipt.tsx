@@ -45,6 +45,7 @@ import { FIGMA_FONT } from "@/theme/fonts";
 import Toast from "@/components/Toast";
 import { invalidateCoinCaches } from "@/hooks/useDisplayCoinBalance";
 import { buildPromoEarningsToastMessage } from "@/utils/promoEarningsToast";
+import { logCoffeeStreakFlow } from "@/utils/coffeeStreakFlowLog";
 import {
   getFriendlyScanError,
   getScanErrorAccent,
@@ -623,8 +624,9 @@ export default function ScanReceiptScreen() {
   }, [step, permission, requestPermission]);
 
   const handleBackToReceipt = useCallback(() => {
+    logCoffeeStreakFlow("ui:back-to-receipt", { storeId });
     setStep("preview");
-  }, []);
+  }, [storeId]);
 
   const handleCancelScan = useCallback(() => {
     if (cancelled) return;
@@ -735,6 +737,8 @@ export default function ScanReceiptScreen() {
     setCancelled(false);
     cancelRequestRef.current = false;
     setStep("processing");
+    logCoffeeStreakFlow("scan:start", { storeId, storeName });
+    const scanStartedAt = Date.now();
     try {
       const response = await streakService.scanReceipt(
         storeId,
@@ -744,6 +748,13 @@ export default function ScanReceiptScreen() {
       if (cancelRequestRef.current) return;
       if (response.success) {
         const isComplete = response.streakCompleted === true;
+        logCoffeeStreakFlow("scan:success", {
+          storeId,
+          dayNumber: response.dayNumber,
+          streakCompleted: isComplete,
+          ms: Date.now() - scanStartedAt,
+          message: response.message,
+        });
         // Phase 6: when the backend reports promo earnings on the scan
         // response, surface a toast. The backend only attaches the field
         // when at least one claim completed (so the happy path stays
@@ -789,6 +800,12 @@ export default function ScanReceiptScreen() {
         setStep("done");
       } else {
         const f = getFriendlyError(response.rejectionReason, response.message);
+        logCoffeeStreakFlow("scan:rejected", {
+          storeId,
+          rejectionReason: response.rejectionReason,
+          message: response.message,
+          ms: Date.now() - scanStartedAt,
+        });
         setScanResult({ kind: "error", ...f });
         setStep("preview");
       }
@@ -811,6 +828,11 @@ export default function ScanReceiptScreen() {
           const lastScan = status?.streak?.lastScanDate;
           const streakCount = status?.streak?.currentStreak ?? 0;
           if (today && lastScan === today && streakCount > 0) {
+            logCoffeeStreakFlow("scan:recovered-after-timeout", {
+              storeId,
+              currentStreak: streakCount,
+              lastScanDate: lastScan,
+            });
             invalidateCoinCaches();
             setScanResult({
               kind: "success",
@@ -833,6 +855,7 @@ export default function ScanReceiptScreen() {
         err?.code === "ECONNABORTED" ||
         (err?.message || "").toLowerCase().includes("timeout")
       ) {
+        logCoffeeStreakFlow("scan:timeout", { storeId, ms: Date.now() - scanStartedAt });
         setScanResult({
           kind: "error",
           errorType: "image",
@@ -843,6 +866,12 @@ export default function ScanReceiptScreen() {
         });
       } else {
         const f = getFriendlyError(reason, message);
+        logCoffeeStreakFlow("scan:error", {
+          storeId,
+          rejectionReason: reason,
+          message,
+          ms: Date.now() - scanStartedAt,
+        });
         setScanResult({ kind: "error", ...f });
       }
       setStep("preview");

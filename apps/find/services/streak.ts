@@ -1,5 +1,6 @@
 import type { IStore } from "@adipeli/shared-types/src/store";
 import { apiWithAuth } from "./utils";
+import { logCoffeeStreakFlow } from "@/utils/coffeeStreakFlowLog";
 
 /**
  * Toggle to short-circuit streak API calls with bundled mock data.
@@ -85,7 +86,16 @@ export class StreakService {
       `${this.mountPath}/status/${encodeURIComponent(storeId)}` +
       (params.toString() ? `?${params.toString()}` : "");
     const res = await apiWithAuth.get(url);
-    return (res?.data ?? res) as StreakStatusResponse;
+    const data = (res?.data ?? res) as StreakStatusResponse;
+    logCoffeeStreakFlow("api:status", {
+      storeId,
+      currentStreak: data.streak.currentStreak,
+      canScanToday: data.streak.canScanToday,
+      status: data.streak.status,
+      requiredScans: data.streak.requiredScans,
+      maxDays: data.streak.maxDays,
+    });
+    return data;
   }
 
   async getHistory(storeId: string): Promise<{ history: StreakHistoryItem[] }> {
@@ -141,6 +151,8 @@ export class StreakService {
       } as any
     );
 
+    logCoffeeStreakFlow("api:scan:start", { storeId, timezone });
+    const startedAt = Date.now();
     const res = await apiWithAuth.post(`${this.mountPath}/scan`, formData, {
       headers: {
         "Content-Type": "multipart/form-data",
@@ -149,6 +161,15 @@ export class StreakService {
       // 400 = validation rejection (wrong store, no coffee, etc.) — not a transport error.
       validateStatus: (status) => status < 500,
     });
-    return (res?.data ?? res) as ScanReceiptResponse;
+    const data = (res?.data ?? res) as ScanReceiptResponse;
+    logCoffeeStreakFlow("api:scan:done", {
+      storeId,
+      success: data.success,
+      dayNumber: data.dayNumber,
+      streakCompleted: data.streakCompleted,
+      rejectionReason: data.rejectionReason,
+      ms: Date.now() - startedAt,
+    });
+    return data;
   }
 }

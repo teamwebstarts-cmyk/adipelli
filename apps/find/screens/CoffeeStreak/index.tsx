@@ -27,6 +27,7 @@ import { getGreeting, getUserFirstName } from '@/screens/Dashboard/dashboardHelp
 import { streakService } from '../../services';
 import { session } from '../../services/sessionManager';
 import { logger } from '../../utils/logger';
+import { logCoffeeStreakFlow } from '@/utils/coffeeStreakFlowLog';
 import type {
   StreakHistoryItem,
   StreakStatusResponse,
@@ -132,6 +133,16 @@ export default function CoffeeStreakScreen() {
         ]);
         setStatus(statusRes);
         setHistory(historyRes.history ?? []);
+        logCoffeeStreakFlow('status:loaded', {
+          storeId,
+          currentStreak: statusRes.streak.currentStreak,
+          maxDays: statusRes.streak.maxDays,
+          requiredScans: statusRes.streak.requiredScans,
+          canScanToday: statusRes.streak.canScanToday,
+          status: statusRes.streak.status,
+          rewardCode: statusRes.streak.rewardCode ? '***' : null,
+          today: statusRes.streak.today,
+        });
       } catch (err: any) {
         const message = err?.message ?? 'Could not load streak details';
         setError(message);
@@ -163,6 +174,11 @@ export default function CoffeeStreakScreen() {
     navigation.navigate('scan-receipt', {
       storeId,
       storeName: status?.store?.name ?? storeName,
+    });
+    logCoffeeStreakFlow('ui:open-scan', {
+      storeId,
+      currentStreak: streak?.currentStreak,
+      canScanToday: streak?.canScanToday,
     });
   }, [navigation, storeId, status?.store?.name, status?.streak, storeName]);
 

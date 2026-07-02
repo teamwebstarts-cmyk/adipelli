@@ -520,7 +520,22 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
     }
 
     const imageDataUrl = fileBufferToDataUrl(file.buffer, file.mimetype);
+    logger.info("[Streak:Flow] scan:received", {
+      userId: user._id?.toString(),
+      storeId,
+      timezone: userTimezone,
+      today: todayForAI,
+    });
+    const aiStartedAt = Date.now();
     const aiResult = await analyzeReceipt(imageDataUrl, todayForAI);
+    logger.info("[Streak:Flow] scan:ai-done", {
+      storeId,
+      ms: Date.now() - aiStartedAt,
+      storeName: aiResult.storeName,
+      receiptDate: aiResult.receiptDate,
+      coffeeDetected: aiResult.coffeeDetected,
+      confidence: aiResult.confidence,
+    });
 
     let promoEarnings: any = null;
     const result = await processReceiptScan(
@@ -559,6 +574,18 @@ router.post("/scan", streakScanLimiter, upload.single("receipt"), async (req: Re
           totalAmount: aiResult.totalAmount,
         }
         : undefined;
+
+    logger.info("[Streak:Flow] scan:result", {
+      userId: user._id?.toString(),
+      storeId,
+      success: result.success,
+      dayNumber: result.dayNumber,
+      streakCompleted: result.streakCompleted,
+      rejectionReason: result.rejectionReason,
+      currentStreak: statusPayload?.streak?.currentStreak,
+      canScanToday: statusPayload?.streak?.canScanToday,
+      rewardCode: statusPayload?.streak?.rewardCode ? "issued" : null,
+    });
 
     return res.status(result.success ? 200 : 400).json({
       ...result,

@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Link Stores",
-    "slug": "link-store",
+    "slug": "Link-Store",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -55,7 +55,7 @@
     "extra": {
       "googleMapsApiKey": "AIzaSyBz4gCOQXBA5bW8sgR9HTNJ2Og6TqhRuKw",
       "eas": {
-        "projectId": "12c9e683-db91-4fbd-aef9-085ef56a2fa2"
+        "projectId": "d8819a24-48f9-4125-bd4e-f54d6ecf72df"
       }
     },
     "scheme": "Cart-Sync",
@@ -76,7 +76,7 @@
     "android": {
       "backgroundColor": "#012c23",
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 13,
+      "versionCode": 14,
       "notification": {
         "icon": "./assets/link-stores-notif-white.png",
         "color": "#166534"
@@ -108,6 +108,6 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "owner": "l-d"
+    "owner": "anuragmourya975"
   }
 }

@@ -101,28 +101,43 @@ export function buildHistoryItems(
   });
 }
 
+/** Canonical journey length: scan days (1–6) + claim day (7). */
+export function resolveJourneyMaxDays(
+  streak: StreakStatusResponse['streak'],
+): number {
+  const required = Math.max(1, streak.requiredScans ?? 6);
+  const claimDay = required + 1;
+  const fromApi = streak.maxDays ?? 0;
+  return Math.max(fromApi, claimDay);
+}
+
 /**
  * Build the 7-day chip array for the Journey card.
  *
  * The "today" highlight is the next un-completed day in the cycle
  * (e.g. 1 of 6, 2 of 6, etc.) — independent of the calendar date so
  * a streak started on day 5 of a month still highlights the right cell.
+ * Day 7 is always the gift / claim slot.
  */
 export function buildJourneyDays(
   streak: StreakStatusResponse['streak'],
-  maxDays: number,
+  maxDays?: number,
 ): CoffeeStreakDay[] {
+  const journeyDays = maxDays ?? resolveJourneyMaxDays(streak);
+  const scanDays = Math.max(1, journeyDays - 1);
   const completed = new Set<number>(streak.completedDays ?? []);
   const completedCount = streak.completedDays?.length ?? 0;
-  const todayIndex = streak.canScanToday
-    ? Math.min(completedCount + 1, maxDays - 1)
-    : -1;
+  const rewardUnlocked = isRewardReady(streak);
+  const todayIndex =
+    streak.canScanToday && !rewardUnlocked
+      ? Math.min(completedCount + 1, scanDays)
+      : -1;
 
   const days: CoffeeStreakDay[] = [];
-  for (let day = 1; day <= maxDays; day += 1) {
+  for (let day = 1; day <= journeyDays; day += 1) {
     let status: CoffeeStreakDayStatus;
-    if (day === maxDays) {
-      status = 'reward';
+    if (day === journeyDays) {
+      status = rewardUnlocked ? 'rewardReady' : 'reward';
     } else if (completed.has(day)) {
       status = 'complete';
     } else if (todayIndex > 0 && day === todayIndex) {
@@ -137,7 +152,10 @@ export function buildJourneyDays(
 
 /** Scans left until the 7th day (the claim day) — never below zero. */
 export function buildScansLeft(streak: StreakStatusResponse['streak']): number {
-  const remaining = Math.max(0, streak.maxDays - 1 - (streak.completedDays?.length ?? 0));
+  if (streak.status === 'completed' || streak.status === 'redeemed') return 0;
+  const journeyDays = resolveJourneyMaxDays(streak);
+  const scanDays = Math.max(1, journeyDays - 1);
+  const remaining = scanDays - (streak.completedDays?.length ?? 0);
   return Math.max(0, remaining);
 }
 
@@ -145,7 +163,8 @@ export function buildScansLeft(streak: StreakStatusResponse['streak']): number {
 export function isRewardReady(streak: StreakStatusResponse['streak']): boolean {
   if (streak.status === 'redeemed') return false;
   if (streak.status === 'completed') return true;
-  return (streak.completedDays?.length ?? 0) >= streak.maxDays;
+  const scanDays = Math.max(1, (streak.requiredScans ?? resolveJourneyMaxDays(streak) - 1));
+  return (streak.completedDays?.length ?? 0) >= scanDays;
 }
 
 /** Hero headline dynamically derived from current streak progress. */

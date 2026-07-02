@@ -104,7 +104,7 @@ const ACTIVE_STREAK_PAYLOAD: StreakStatusResponse = {
 const COMPLETED_STREAK_PAYLOAD: StreakStatusResponse = {
   store: COMPLETED_PARTNER_STORE,
   streak: {
-    currentStreak: 7,
+    currentStreak: 6,
     longestStreak: 7,
     totalCompletedCycles: 1,
     status: 'completed',
@@ -115,7 +115,7 @@ const COMPLETED_STREAK_PAYLOAD: StreakStatusResponse = {
     daysRemaining: 0,
     maxDays: 7,
     requiredScans: 6,
-    completedDays: [1, 2, 3, 4, 5, 6, 7],
+    completedDays: [1, 2, 3, 4, 5, 6],
     today: mockToday(),
   },
 };

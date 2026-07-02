@@ -57,6 +57,7 @@ import {
   buildHeroSubtitle,
   buildHistoryItems,
   buildJourneyDays,
+  resolveJourneyMaxDays,
   buildScansLeft,
   isRewardReady,
 } from './coffeeStreakAdapter';
@@ -591,7 +592,7 @@ export default function CoffeeStreakScreen() {
                 />
                 <CoffeeStreakJourneyCard
                   u={u}
-                  days={buildJourneyDays(streak, streak.maxDays)}
+                  days={buildJourneyDays(streak)}
                   scansLeft={buildScansLeft(streak)}
                 />
                 {rewardReady ? (

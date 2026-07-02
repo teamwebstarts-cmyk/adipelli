@@ -1,6 +1,7 @@
 import {
   buildHeroHeadline,
   buildJourneyDays,
+  resolveJourneyMaxDays,
 } from "../screens/CoffeeStreak/coffeeStreakAdapter";
 import type { StreakStatusResponse } from "../services/streak";
 
@@ -71,11 +72,23 @@ describe("coffeeStreakAdapter", () => {
         completedDays: [1],
         canScanToday: false,
       }),
-      7
     );
+    expect(days).toHaveLength(7);
     expect(days.find((d) => d.day === 1)?.status).toBe("complete");
     expect(days.find((d) => d.day === 2)?.status).toBe("upcoming");
+    expect(days.find((d) => d.day === 7)?.status).toBe("reward");
     expect(days.filter((d) => d.status === "today")).toHaveLength(0);
+  });
+
+  it("renders all 7 journey steps when backend still sends maxDays=1", () => {
+    const streak = baseStreak({ maxDays: 1, requiredScans: 6, completedDays: [] });
+    expect(resolveJourneyMaxDays(streak)).toBe(7);
+    const days = buildJourneyDays(streak);
+    expect(days).toHaveLength(7);
+    expect(days.filter((d) => d.status === "reward" || d.status === "rewardReady")).toHaveLength(1);
+    expect(days.find((d) => d.day === 7)?.status).toBe("reward");
+    expect(days.filter((d) => d.status === "upcoming")).toHaveLength(5);
+    expect(days.find((d) => d.day === 1)?.status).toBe("today");
   });
 
   it("returns to day 1 after the store redeems the reward", () => {

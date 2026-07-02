@@ -159,7 +159,12 @@ export const COFFEE_STREAK_ICONS = {
 
 export type CoffeeStreakTab = 'overview' | 'history' | 'guide';
 
-export type CoffeeStreakDayStatus = 'complete' | 'today' | 'upcoming' | 'reward';
+export type CoffeeStreakDayStatus =
+  | 'complete'
+  | 'today'
+  | 'upcoming'
+  | 'reward'
+  | 'rewardReady';
 
 export type CoffeeStreakDay = {
   day: number;
@@ -198,6 +203,7 @@ export const COFFEE_STREAK_COPY = {
   legendComplete: 'Complete',
   legendToday: 'Today',
   legendUpcoming: 'Upcoming',
+  legendReward: 'Reward',
   historyTitle: 'Recent Activity',
   historyViewAll: 'View all',
   historyDayCounted: (day: number) => `Day ${day} counted`,

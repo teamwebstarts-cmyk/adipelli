@@ -4,6 +4,7 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -600,7 +601,27 @@ function StreakDayNode({ u, day }: ScaleProps & { day: CoffeeStreakDay }) {
     );
   }
 
-  if (day.status === 'reward') {
+  if (day.status === 'reward' || day.status === 'rewardReady') {
+    const highlight = day.status === 'rewardReady';
+    if (highlight) {
+      return (
+        <View style={{ alignItems: 'center', width: u(L.todayCircleSize) }}>
+          <View
+            style={{
+              width: u(L.todayCircleSize),
+              height: u(L.todayCircleSize),
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <TodayRing width={u(L.todayCircleSize)} height={u(L.todayCircleSize)} />
+            <View style={{ position: 'absolute' }}>
+              <Gift width={u(L.dayCircleSize)} height={u(L.dayCircleSize)} />
+            </View>
+          </View>
+        </View>
+      );
+    }
     return (
       <View
         style={{
@@ -737,31 +758,37 @@ export function CoffeeStreakJourneyCard({
         </Text>
       </View>
 
-      <View
-        style={{
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginBottom: u(14) }}
+        contentContainerStyle={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
+          minWidth: u(L.contentWidth - 32),
           paddingHorizontal: u(4),
-          marginBottom: u(14),
         }}
+        accessibilityLabel="Streak journey progress by day"
       >
         {days.map((day) => (
           <StreakDayNode key={day.day} u={u} day={day} />
         ))}
-      </View>
+      </ScrollView>
 
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: u(24),
+          flexWrap: 'wrap',
+          gap: u(16),
         }}
       >
         <LegendItem u={u} label={copy.legendComplete} color="#fe5200" />
         <LegendItem u={u} label={copy.legendToday} color="#f5b800" />
         <LegendItem u={u} label={copy.legendUpcoming} color="#c3c3c3" />
+        <LegendItem u={u} label={copy.legendReward} color="#ff7f26" />
       </View>
     </View>
   );

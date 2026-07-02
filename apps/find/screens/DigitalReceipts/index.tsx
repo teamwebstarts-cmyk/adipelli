@@ -72,7 +72,7 @@ const DigitalReceiptsScreen = () => {
 
   const hasLoadedRef = useRef(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (opts?: { force?: boolean }) => {
     const user = await session.getUser();
     if (!user?._id) {
       setAccessMessage('Sign in to see your receipts.');
@@ -93,7 +93,7 @@ const DigitalReceiptsScreen = () => {
       fetchWithCache(
         queryKeys.digitalReceipts(),
         () => purchaseRewardsService.listDigitalReceipts(),
-        { staleTime: queryTTL.short },
+        { staleTime: queryTTL.short, force: opts?.force === true },
       ),
       taskCustomerService.getWallet(),
     ]);
@@ -111,7 +111,7 @@ const DigitalReceiptsScreen = () => {
       return;
     }
     try {
-      await load();
+      await load({ force: true });
     } catch (e: unknown) {
       const msg = (e as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Unable to load receipts. Please check your connection.';
       showFeedback(msg, 'error');

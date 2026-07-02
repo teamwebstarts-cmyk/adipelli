@@ -744,6 +744,36 @@ function buildReceiptFingerprint(input: {
   return createHash("sha256").update(payload).digest("hex");
 }
 
+/** OCR-tolerant: same merchant + total + line names (ignores qty/price drift). */
+function normalizeReceiptLineName(name?: string | null): string {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildReceiptLooseFingerprint(input: {
+  warehouseName?: string | null;
+  grandTotal?: number;
+  items: Array<{ name?: string }>;
+}): string {
+  const names = (input.items || [])
+    .map((it) => normalizeReceiptLineName(it?.name))
+    .filter(Boolean)
+    .sort();
+  const payload = JSON.stringify({
+    merchant: String(input.warehouseName || "").trim().toLowerCase(),
+    grandTotal: Math.round((Number(input.grandTotal) || 0) * 100) / 100,
+    names,
+  });
+  return createHash("sha256").update(payload).digest("hex");
+}
+
+function isMongoDuplicateKeyError(err: unknown): boolean {
+  return Boolean(err && typeof err === "object" && (err as { code?: number }).code === 11000);
+}
+
 const fromReceiptRewards = async (req: Request) => {
   const user = (req as any).user;
   if (!user?._id || user.role !== UserRole.CUSTOMER) {
@@ -770,15 +800,26 @@ const fromReceiptRewards = async (req: Request) => {
 
   const Purchase = (req as any).models.purchase;
   const User = (req as any).models.user;
+  const userId = String(user._id);
   const receiptImageHash = createHash("sha256").update(imageBase64).digest("hex");
 
+  logger.info("[fromReceiptRewards] Scan started", {
+    userId,
+    rewardsTier,
+    imageHashPrefix: receiptImageHash.slice(0, 12),
+  });
+
   const exactDuplicate = await Purchase.findOne({
-    customerId: new Types.ObjectId(String(user._id)),
+    customerId: new Types.ObjectId(userId),
     receiptImageHash,
   })
     .select("_id createdAt")
     .lean();
   if (exactDuplicate) {
+    logger.warn("[fromReceiptRewards] Blocked exact-image duplicate", {
+      userId,
+      existingPurchaseId: String(exactDuplicate._id),
+    });
     throw new Exception(
       "Duplicate receipt detected. This exact receipt image was already scanned.",
       Exception.Type.AlreadyExists
@@ -806,6 +847,14 @@ const fromReceiptRewards = async (req: Request) => {
   if (!lines.length) {
     throw new Exception("No product lines could be read from this receipt", Exception.Type.InvalidData);
   }
+
+  logger.info("[fromReceiptRewards] OCR parsed", {
+    userId,
+    lineCount: lines.length,
+    warehouseName: ocr.warehouseName ?? null,
+    grandTotal: ocr.grandTotal ?? null,
+    paymentMethod: ocr.paymentMethod ?? null,
+  });
 
   const processedItems: any[] = [];
   for (const line of lines) {
@@ -837,17 +886,78 @@ const fromReceiptRewards = async (req: Request) => {
       totalPrice: it?.totalPrice,
     })),
   });
+  const receiptLooseFingerprint = buildReceiptLooseFingerprint({
+    warehouseName: ocr.warehouseName,
+    grandTotal: totals.grandTotal,
+    items: processedItems.map((it) => ({ name: it?.snapshot?.name })),
+  });
+
   const duplicate = await Purchase.findOne({
-    customerId: new Types.ObjectId(String(user._id)),
+    customerId: new Types.ObjectId(userId),
     receiptFingerprint,
   })
     .select("_id createdAt")
     .lean();
   if (duplicate) {
+    logger.warn("[fromReceiptRewards] Blocked strict fingerprint duplicate", {
+      userId,
+      existingPurchaseId: String(duplicate._id),
+      receiptFingerprint: receiptFingerprint.slice(0, 12),
+    });
     throw new Exception(
       "Duplicate receipt detected. This receipt was already scanned.",
       Exception.Type.AlreadyExists
     );
+  }
+
+  const looseDuplicate = await Purchase.findOne({
+    customerId: new Types.ObjectId(userId),
+    receiptLooseFingerprint,
+  })
+    .select("_id createdAt")
+    .lean();
+  if (looseDuplicate) {
+    logger.warn("[fromReceiptRewards] Blocked loose fingerprint duplicate", {
+      userId,
+      existingPurchaseId: String(looseDuplicate._id),
+      receiptLooseFingerprint: receiptLooseFingerprint.slice(0, 12),
+      grandTotal: totals.grandTotal,
+      warehouseName: ocr.warehouseName ?? null,
+    });
+    throw new Exception(
+      "Duplicate receipt detected. You already scanned this receipt.",
+      Exception.Type.AlreadyExists
+    );
+  }
+
+  // Legacy rows may lack receiptLooseFingerprint — compare computed loose hash.
+  const legacyCandidates: any[] = await Purchase.find({
+    customerId: new Types.ObjectId(userId),
+    notes: { $regex: /^Rewards receipt scan/ },
+    "totals.grandTotal": totals.grandTotal,
+    receiptLooseFingerprint: { $exists: false },
+  })
+    .select("_id items receiptWarehouseName totals")
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .lean();
+  for (const candidate of legacyCandidates) {
+    const legacyLoose = buildReceiptLooseFingerprint({
+      warehouseName: candidate.receiptWarehouseName ?? ocr.warehouseName,
+      grandTotal: candidate.totals?.grandTotal ?? totals.grandTotal,
+      items: (candidate.items || []).map((it: any) => ({ name: it?.snapshot?.name })),
+    });
+    if (legacyLoose === receiptLooseFingerprint) {
+      logger.warn("[fromReceiptRewards] Blocked legacy loose duplicate", {
+        userId,
+        existingPurchaseId: String(candidate._id),
+        receiptLooseFingerprint: receiptLooseFingerprint.slice(0, 12),
+      });
+      throw new Exception(
+        "Duplicate receipt detected. You already scanned this receipt.",
+        Exception.Type.AlreadyExists
+      );
+    }
   }
 
   const baseRaw = totals.grandTotal > 0 ? totals.grandTotal : lineSubTotal;
@@ -1071,8 +1181,9 @@ const fromReceiptRewards = async (req: Request) => {
   }
 
   const newPurchase: Partial<IPurchase<Types.ObjectId>> = {
-    customerId: new Types.ObjectId(String(user._id)),
+    customerId: new Types.ObjectId(userId),
     receiptFingerprint,
+    receiptLooseFingerprint,
     receiptImageHash,
     receiptWarehouseName: ocr.warehouseName?.trim() || undefined,
     createdAt: new Date(),
@@ -1089,15 +1200,17 @@ const fromReceiptRewards = async (req: Request) => {
   let promoEarnings: Awaited<
     ReturnType<typeof import("../../services/src/promoMatchService").evaluatePromosForReceipt>
   > | null = null;
+  let savedPurchaseId: string | undefined;
 
   try {
     const purchaseInstance = new Purchase(newPurchase);
     await purchaseInstance.save();
+    savedPurchaseId = String(purchaseInstance._id);
 
     try {
       const { evaluatePromosForReceipt } = await import("../../services/src/promoMatchService");
       promoEarnings = await evaluatePromosForReceipt(req, {
-        userId: String(user._id),
+        userId,
         storeId: "",
         purchaseId: String(purchaseInstance._id),
         totalSpend: totals.grandTotal,
@@ -1109,18 +1222,51 @@ const fromReceiptRewards = async (req: Request) => {
           totalPrice: it?.totalPrice,
         })),
       });
+      logger.info("[fromReceiptRewards] Promo evaluation done", {
+        userId,
+        purchaseId: String(purchaseInstance._id),
+        coinsCredited: promoEarnings?.coinsCredited ?? 0,
+        claimsCompleted: promoEarnings?.claimsCompleted ?? 0,
+        promosTouched: promoEarnings?.promoProductIds?.length ?? 0,
+        perPromo: (promoEarnings?.perPromo ?? []).map((p) => ({
+          promoProductId: p.promoProductId,
+          productName: p.productName,
+          currentSpend: p.currentSpend,
+          spendThreshold: p.spendThreshold,
+          claimCompleted: p.claimCompleted,
+        })),
+      });
     } catch (promoErr) {
-      console.warn("[fromReceiptRewards] promo evaluation failed (non-fatal)", promoErr);
+      logger.warn("[fromReceiptRewards] promo evaluation failed (non-fatal)", {
+        userId,
+        message: (promoErr as Error)?.message,
+      });
     }
 
     try {
       const { completeReferral } = await import("../../services/src/referralService");
       await completeReferral((req as any).models, String(user._id));
     } catch (referralErr) {
-      console.warn("[fromReceiptRewards] referral completion failed (non-fatal)", referralErr);
+      logger.warn("[fromReceiptRewards] referral completion failed (non-fatal)", {
+        userId,
+        message: (referralErr as Error)?.message,
+      });
     }
   } catch (err: any) {
-    console.error(err);
+    if (isMongoDuplicateKeyError(err)) {
+      logger.warn("[fromReceiptRewards] Blocked DB duplicate key on save", {
+        userId,
+        message: err?.message,
+      });
+      throw new Exception(
+        "Duplicate receipt detected. This receipt was already scanned.",
+        Exception.Type.AlreadyExists
+      );
+    }
+    logger.error("[fromReceiptRewards] Purchase save failed", {
+      userId,
+      message: err?.message,
+    });
     throw new Exception(`Purchase creation failed: ${err.message}`, Exception.Type.InternalError);
   }
 
@@ -1130,7 +1276,8 @@ const fromReceiptRewards = async (req: Request) => {
   await applyMonthlyTierBalanceTransfers(req, String(user._id));
 
   logger.info("[fromReceiptRewards] Receipt saved", {
-    userId: String(user._id),
+    userId,
+    purchaseId: savedPurchaseId,
     linesParsed: lines.length,
     grandTotal: totals.grandTotal,
     cashbackCredited: cashback,
@@ -1138,6 +1285,8 @@ const fromReceiptRewards = async (req: Request) => {
     tier,
     promoCoins: promoEarnings?.coinsCredited ?? 0,
     warehouseName: ocr.warehouseName ?? undefined,
+    receiptFingerprint: receiptFingerprint.slice(0, 12),
+    receiptLooseFingerprint: receiptLooseFingerprint.slice(0, 12),
   });
 
   return {
@@ -1211,7 +1360,7 @@ const getCustomerReceiptDetail = async (req: Request) => {
 
   try {
     const { evaluatePromosForReceipt } = await import("../../services/src/promoMatchService");
-    await evaluatePromosForReceipt(req, {
+    const promoEarnings = await evaluatePromosForReceipt(req, {
       userId: String(user._id),
       storeId: "",
       purchaseId,
@@ -1224,8 +1373,18 @@ const getCustomerReceiptDetail = async (req: Request) => {
         totalPrice: it.totalPrice ?? 0,
       })),
     });
+    logger.info("[getCustomerReceiptDetail] Promo re-sync done", {
+      userId: String(user._id),
+      purchaseId,
+      coinsCredited: promoEarnings?.coinsCredited ?? 0,
+      claimsCompleted: promoEarnings?.claimsCompleted ?? 0,
+    });
   } catch (promoErr) {
-    console.warn("[getCustomerReceiptDetail] promo evaluation failed (non-fatal)", promoErr);
+    logger.warn("[getCustomerReceiptDetail] promo evaluation failed (non-fatal)", {
+      userId: String(user._id),
+      purchaseId,
+      message: (promoErr as Error)?.message,
+    });
   }
 
   return {

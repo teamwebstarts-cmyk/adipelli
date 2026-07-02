@@ -24,6 +24,7 @@ import {
 import type { TaskLevel } from '@adipeli/shared-types/src/task';
 import { purchaseRewardsService } from '../../services';
 import { invalidateCoinCaches } from '@/hooks/useDisplayCoinBalance';
+import { invalidateDigitalReceiptsCache } from '@/hooks/invalidateDigitalReceiptsCache';
 import { buildPromoEarningsToastMessage } from '@/utils/promoEarningsToast';
 import { mapReceiptScanUserMessage } from '@/utils/receiptScanUserError';
 import Toast from '@/components/Toast';
@@ -212,6 +213,7 @@ export function ReceiptScanFlow({ rewardsTier, onClose, onScanSuccess }: Receipt
         setPromoToast({ visible: true, message: toastMessage, type: 'success' });
       }
       invalidateCoinCaches();
+      invalidateDigitalReceiptsCache();
       setStep('done');
       onScanSuccess?.();
     } catch (e: unknown) {

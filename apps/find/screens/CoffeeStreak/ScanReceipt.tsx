@@ -123,7 +123,7 @@ function getErrorAccent(type?: string) {
   return getScanErrorAccent(type as ScanErrorType);
 }
 
-/* ─── Shared status bar pill (Fyngo orange) ─── */
+  /* ─── Shared status bar pill (Fyngo orange) ─── */
 function StatusBarPill({ active, storeName }: { active: boolean; storeName?: string }) {
   return (
     <View

@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 import type { Request } from "express";
 import { activePromoMongoFilter } from "./promoProductService";
+import logger from "../../utils/src/logger";
 
 type PromoModel = {
   find(filter: any): any;
@@ -236,6 +237,15 @@ async function applyPromoToReceipt(
 
   if (spend <= 0) return null;
 
+  logger.info("[promoMatch] Applying promo to receipt", {
+    userId: ctx.userId,
+    purchaseId: ctx.purchaseId,
+    promoProductId: String(promo._id),
+    productName,
+    spend,
+    spendThreshold: Number(promo.spendThreshold) || 0,
+  });
+
   const spendThreshold = Number(promo.spendThreshold) || 0;
   const maxClaims = Number(promo.maxClaims) || 1;
   const coinReward = Number(promo.coinReward) || 0;
@@ -466,6 +476,13 @@ export async function evaluatePromosForReceipt(
   };
   try {
     const promos: any[] = await models.promoProduct.find(activePromoMongoFilter(refDate)).lean();
+    logger.info("[promoMatch] evaluatePromosForReceipt started", {
+      userId: ctx.userId,
+      purchaseId: ctx.purchaseId,
+      activePromoCount: promos.length,
+      itemCount: ctx.items.length,
+      totalSpend: ctx.totalSpend,
+    });
     for (const promo of promos) {
       try {
         const r = await applyPromoToReceipt(models, promo, ctx, refDate, emit);
@@ -486,15 +503,25 @@ export async function evaluatePromosForReceipt(
           }
         }
       } catch (e) {
-        // Skip a single bad promo; keep evaluating the rest.
-        // eslint-disable-next-line no-console
-        console.warn("[promoMatch] promo failed", (promo && promo._id) || "?", e);
+        logger.warn("[promoMatch] promo failed", {
+          promoProductId: (promo && promo._id) || "?",
+          message: (e as Error)?.message,
+        });
       }
     }
+    logger.info("[promoMatch] evaluatePromosForReceipt finished", {
+      userId: ctx.userId,
+      purchaseId: ctx.purchaseId,
+      coinsCredited: out.coinsCredited,
+      claimsCompleted: out.claimsCompleted,
+      promosTouched: out.promoProductIds.length,
+    });
   } catch (e) {
-    // Outer catch — never propagate.
-    // eslint-disable-next-line no-console
-    console.warn("[promoMatch] evaluatePromosForReceipt failed", e);
+    logger.warn("[promoMatch] evaluatePromosForReceipt failed", {
+      userId: ctx.userId,
+      purchaseId: ctx.purchaseId,
+      message: (e as Error)?.message,
+    });
   }
   return out;
 }

@@ -41,6 +41,8 @@ export interface IPurchase<_Id = string> {
   receiptWarehouseName?: string;
   /** Hash signature used to prevent duplicate receipt scans for a customer. */
   receiptFingerprint?: string;
+  /** OCR-tolerant fingerprint (merchant + total + line names) for same-receipt re-scans. */
+  receiptLooseFingerprint?: string;
   /** Hash of original uploaded receipt image (exact-image duplicate prevention). */
   receiptImageHash?: string;
   createdAt?: Date;

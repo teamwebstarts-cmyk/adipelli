@@ -36,6 +36,7 @@ const PurchaseSchema: Schema<_Purchase> = new Schema<_Purchase>(
     warehouseId: { type: Schema.Types.ObjectId, ref: "Warehouse", index: true },
     receiptWarehouseName: { type: String },
     receiptFingerprint: { type: String, index: true },
+    receiptLooseFingerprint: { type: String, index: true },
     receiptImageHash: { type: String, index: true },
     createdAt: { type: Date, default: Date.now },
     items: { type: [PurchaseItemSchema], default: [] },
@@ -64,6 +65,10 @@ PurchaseSchema.index({ "items.productId": 1 });
 PurchaseSchema.index(
   { customerId: 1, receiptFingerprint: 1 },
   { unique: true, sparse: true, partialFilterExpression: { receiptFingerprint: { $exists: true } } }
+);
+PurchaseSchema.index(
+  { customerId: 1, receiptLooseFingerprint: 1 },
+  { unique: true, sparse: true, partialFilterExpression: { receiptLooseFingerprint: { $exists: true } } }
 );
 PurchaseSchema.index(
   { customerId: 1, receiptImageHash: 1 },

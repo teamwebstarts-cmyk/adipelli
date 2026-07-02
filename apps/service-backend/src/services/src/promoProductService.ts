@@ -147,8 +147,9 @@ export async function listTopDeals(req: Request, params: TopDealsParams = {}): P
   // Pull user claims in one shot.
   const userClaimsMap = new Map<string, any>();
   if (userId) {
+    const promoIds = promos.map((p: any) => p._id);
     const claims = await promoProductClaim
-      .find({ userId: new Types.ObjectId(userId), promoProductId: { $in: productIds } })
+      .find({ userId: new Types.ObjectId(userId), promoProductId: { $in: promoIds } })
       .lean();
     for (const c of claims) userClaimsMap.set(String(c.promoProductId), c);
   }

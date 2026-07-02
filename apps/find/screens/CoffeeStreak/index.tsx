@@ -144,6 +144,7 @@ export default function CoffeeStreakScreen() {
           canScanToday: statusRes.streak.canScanToday,
           status: statusRes.streak.status,
           rewardCode: statusRes.streak.rewardCode ? '***' : null,
+          lastRedeemedAt: statusRes.streak.lastRedeemedAt ?? null,
           today: statusRes.streak.today,
         });
       } catch (err: any) {
@@ -241,8 +242,12 @@ export default function CoffeeStreakScreen() {
           opacity: 0.7,
         },
         content: { flex: 1 },
-        headerBlock: {
+        stickyHeaderContainer: {
+          backgroundColor: '#FFF5EE',
           paddingHorizontal: u(layout.contentPadX),
+          paddingBottom: u(12),
+        },
+        headerBlock: {
           paddingTop: insets.top + u(16),
         },
         headerTopRow: {
@@ -418,7 +423,14 @@ export default function CoffeeStreakScreen() {
 
   const heroStoreName = status?.store?.name ?? storeName ?? 'Store';
   const isPartner = status?.store?.isStreakPartner === true;
-  const historyItems = useMemo(() => buildHistoryItems(history), [history]);
+  const historyItems = useMemo(
+    () =>
+      buildHistoryItems(history, {
+        lastRedeemedAt: status?.streak?.lastRedeemedAt,
+        storeId,
+      }),
+    [history, status?.streak?.lastRedeemedAt, storeId],
+  );
   const firstName = useMemo(() => getUserFirstName(userName), [userName]);
   const [greetingTick, setGreetingTick] = useState(() => Date.now());
   useEffect(() => {
@@ -430,17 +442,19 @@ export default function CoffeeStreakScreen() {
     [firstName, greetingTick],
   );
 
-  const renderHeader = () => (
-    <View style={styles.headerBlock}>
-      <View style={styles.headerTopRow}>
-        <SettingsBackButton u={u} onPress={handleBack} />
+  const renderStickyHeader = () => (
+    <View style={styles.stickyHeaderContainer}>
+      <View style={styles.headerBlock}>
+        <View style={styles.headerTopRow}>
+          <SettingsBackButton u={u} onPress={handleBack} />
+        </View>
+        <Text style={styles.title}>{greeting}</Text>
+        <Text style={styles.subtitle}>
+          {COFFEE_STREAK_COPY.subtitleLine1}
+          {'\n'}
+          {COFFEE_STREAK_COPY.subtitleLine2}
+        </Text>
       </View>
-      <Text style={styles.title}>{greeting}</Text>
-      <Text style={styles.subtitle}>
-        {COFFEE_STREAK_COPY.subtitleLine1}
-        {'\n'}
-        {COFFEE_STREAK_COPY.subtitleLine2}
-      </Text>
     </View>
   );
 
@@ -463,7 +477,7 @@ export default function CoffeeStreakScreen() {
           />
           <AuthCardBackground screenW={screenWidth} sx={sx} />
         </View>
-        {renderHeader()}
+        {renderStickyHeader()}
         <View style={styles.errorWrap}>
           <Text style={styles.errorText}>{error}</Text>
           <Pressable
@@ -486,7 +500,7 @@ export default function CoffeeStreakScreen() {
     return (
       <View style={styles.root}>
         <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
-        {renderHeader()}
+        {renderStickyHeader()}
       </View>
     );
   }
@@ -517,6 +531,7 @@ export default function CoffeeStreakScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         bounces
+        stickyHeaderIndices={[0]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -529,7 +544,7 @@ export default function CoffeeStreakScreen() {
           />
         }
       >
-        {renderHeader()}
+        {renderStickyHeader()}
 
         {isNonPartner ? (
           <View

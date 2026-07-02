@@ -79,6 +79,40 @@ function isDuplicateKeyError(error: any) {
   return error?.code === 11000;
 }
 
+/** Persist a reward-claim row so History tab shows "Free coffee claimed". */
+export async function ensureRewardClaimHistoryRow(
+  models: Models,
+  userId: Types.ObjectId | string,
+  storeId: Types.ObjectId | string,
+  storeName: string,
+  claimAt: Date,
+  timezone?: string
+) {
+  const receiptDate = timezone
+    ? claimAt.toLocaleDateString("en-CA", { timeZone: timezone })
+    : claimAt.toISOString().split("T")[0];
+  const normalizedUserId = toObjectId(userId);
+  const normalizedStoreId = toObjectId(storeId);
+  const exists = await models.receiptScan.exists({
+    userId: normalizedUserId,
+    storeId: normalizedStoreId,
+    validationStatus: "reward_claimed",
+    receiptDate,
+  });
+  if (exists) return;
+
+  await models.receiptScan.create({
+    userId: normalizedUserId,
+    storeId: normalizedStoreId,
+    merchantName: storeName,
+    receiptDate,
+    validationStatus: "reward_claimed",
+    totalAmount: 0,
+    coffeeDetected: true,
+    flaggedForReview: false,
+  });
+}
+
 function buildRestoreUpdate(previous: any) {
   const update: any = {
     $set: {
@@ -866,6 +900,22 @@ export async function redeemByBarcode(
     storeId: String(existing.storeId),
     customerName: (customer as any)?.name || "Customer",
   });
+
+  try {
+    await ensureRewardClaimHistoryRow(
+      models,
+      existing.userId,
+      existing.storeId,
+      store.name,
+      new Date(),
+      (customer as any)?.timezone
+    );
+  } catch (claimHistErr) {
+    logger.warn("[StreakService] reward claim history row failed (ignored)", {
+      userId: String(existing.userId),
+      error: claimHistErr instanceof Error ? claimHistErr.message : String(claimHistErr),
+    });
+  }
 
   if (customer) {
     await sendNotificationToUser(

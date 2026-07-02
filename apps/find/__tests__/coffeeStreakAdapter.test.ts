@@ -115,4 +115,25 @@ describe("coffeeStreakAdapter", () => {
     expect(items[0]?.dayLabel).toBe("Free coffee claimed");
     expect(items[0]?.amount).toBe("Free");
   });
+
+  it("injects claim row from status when history API omitted it", () => {
+    const { buildHistoryItems } = require("../screens/CoffeeStreak/coffeeStreakAdapter");
+    const items = buildHistoryItems(
+      [
+        {
+          _id: "scan-1",
+          validationStatus: "valid",
+          receiptDate: "2026-07-02",
+          dayNumber: 1,
+          totalAmount: 4.5,
+          createdAt: "2026-07-02T10:00:00.000Z",
+        },
+      ] as any,
+      {
+        lastRedeemedAt: "2026-07-02T15:00:00.000Z",
+        storeId: "store-abc",
+      },
+    );
+    expect(items.some((i) => i.type === "claimed")).toBe(true);
+  });
 });

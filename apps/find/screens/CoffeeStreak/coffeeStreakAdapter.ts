@@ -36,7 +36,69 @@ function statusToHistoryType(
   status: StreakHistoryItem['validationStatus'],
 ): CoffeeStreakHistoryItemType {
   if (status === 'reward_claimed') return 'claimed';
+  if (status === 'superseded') return 'invalid';
   return status === 'valid' ? 'counted' : 'invalid';
+}
+
+/** Ensure claim row appears when status has lastRedeemedAt but history API missed it. */
+export function mergeClaimIntoHistory(
+  raw: StreakHistoryItem[] | undefined,
+  opts: { lastRedeemedAt?: string | null; storeId?: string },
+): StreakHistoryItem[] {
+  const list = [...(raw ?? [])];
+  const { lastRedeemedAt, storeId } = opts;
+  if (!lastRedeemedAt || !storeId) return list;
+
+  if (list.some((entry) => entry.validationStatus === 'reward_claimed')) {
+    return list;
+  }
+
+  const claimId = `reward-claimed-${storeId}`;
+  const claimDate = lastRedeemedAt.includes('T')
+    ? lastRedeemedAt.split('T')[0]
+    : lastRedeemedAt;
+
+  list.push({
+    _id: claimId,
+    validationStatus: 'reward_claimed',
+    receiptDate: claimDate,
+    createdAt: lastRedeemedAt,
+  });
+
+  return list
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt ?? b.receiptDate ?? 0).getTime() -
+        new Date(a.createdAt ?? a.receiptDate ?? 0).getTime(),
+    )
+    .slice(0, 4);
+}
+
+export function buildHistoryItems(
+  raw: StreakHistoryItem[] | undefined,
+  opts?: { lastRedeemedAt?: string | null; storeId?: string },
+): CoffeeStreakHistoryItem[] {
+  const merged = mergeClaimIntoHistory(raw, opts ?? {});
+  if (merged.length === 0) return [];
+  return merged.map((entry, idx) => {
+    const type = statusToHistoryType(entry.validationStatus);
+    const dayNumber = entry.dayNumber ?? 0;
+    return {
+      id: entry._id ?? `streak-history-${idx}`,
+      date: formatReceiptDate(entry.receiptDate ?? entry.createdAt),
+      type,
+      dayLabel:
+        type === 'claimed'
+          ? COFFEE_STREAK_COPY.historyFreeCoffeeClaimed
+          : type === 'counted' && dayNumber > 0
+            ? COFFEE_STREAK_COPY.historyDayCounted(dayNumber)
+            : undefined,
+      amount:
+        type === 'claimed'
+          ? 'Free'
+          : formatAmount(entry.totalAmount, type === 'invalid'),
+    } satisfies CoffeeStreakHistoryItem;
+  });
 }
 
 /**
@@ -71,31 +133,6 @@ export function buildJourneyDays(
     days.push({ day, status });
   }
   return days;
-}
-
-export function buildHistoryItems(
-  raw: StreakHistoryItem[] | undefined,
-): CoffeeStreakHistoryItem[] {
-  if (!raw || raw.length === 0) return [];
-  return raw.slice(0, 4).map((entry, idx) => {
-    const type = statusToHistoryType(entry.validationStatus);
-    const dayNumber = entry.dayNumber ?? 0;
-    return {
-      id: entry._id ?? `streak-history-${idx}`,
-      date: formatReceiptDate(entry.receiptDate ?? entry.createdAt),
-      type,
-      dayLabel:
-        type === 'claimed'
-          ? COFFEE_STREAK_COPY.historyFreeCoffeeClaimed
-          : type === 'counted' && dayNumber > 0
-            ? COFFEE_STREAK_COPY.historyDayCounted(dayNumber)
-            : undefined,
-      amount:
-        type === 'claimed'
-          ? 'Free'
-          : formatAmount(entry.totalAmount, type === 'invalid'),
-    } satisfies CoffeeStreakHistoryItem;
-  });
 }
 
 /** Scans left until the 7th day (the claim day) — never below zero. */

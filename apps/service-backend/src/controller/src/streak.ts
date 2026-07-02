@@ -15,6 +15,7 @@ import {
   handleStoreStreakOff,
   processReceiptScan,
   redeemByBarcode,
+  ensureRewardClaimHistoryRow,
   STREAK_CYCLE_DAYS,
   STREAK_REQUIRED_SCANS,
 } from "../../services/src/streakService";
@@ -148,6 +149,25 @@ const getHistory = async (req: Request) => {
     .select("lastRedeemedAt")
     .lean();
 
+  if (streakRecord?.lastRedeemedAt) {
+    try {
+      await ensureRewardClaimHistoryRow(
+        models,
+        user._id,
+        storeId,
+        store.name,
+        new Date(streakRecord.lastRedeemedAt),
+        (user as any)?.timezone
+      );
+    } catch (backfillErr) {
+      logger.warn("[Streak] claim history backfill failed", {
+        userId: String(user._id),
+        storeId,
+        error: backfillErr instanceof Error ? backfillErr.message : String(backfillErr),
+      });
+    }
+  }
+
   const history = await models.receiptScan
     .find({ userId: user._id, storeId })
     .sort({ createdAt: -1 })
@@ -157,28 +177,7 @@ const getHistory = async (req: Request) => {
     )
     .lean();
 
-  const merged = [...history];
-  if (streakRecord?.lastRedeemedAt) {
-    const redeemedAt = new Date(streakRecord.lastRedeemedAt);
-    const userTimezone = (user as any)?.timezone;
-    const receiptDate = userTimezone
-      ? redeemedAt.toLocaleDateString("en-CA", { timeZone: userTimezone })
-      : redeemedAt.toISOString().split("T")[0];
-    merged.unshift({
-      _id: `reward-claimed-${storeId}`,
-      merchantName: store.name,
-      receiptDate,
-      validationStatus: "reward_claimed",
-      createdAt: redeemedAt,
-    });
-  }
-
-  merged.sort(
-    (a: any, b: any) =>
-      new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
-  );
-
-  return { history: merged.slice(0, 4) };
+  return { history };
 };
 
 const getPartnerStores = async (req: Request) => {

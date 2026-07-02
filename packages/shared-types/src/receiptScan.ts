@@ -5,6 +5,8 @@ export const VALIDATION_STATUSES = [
   "pending_review",
   /** Was valid for a completed cycle; no longer counts toward one-scan-per-day after reward redemption. */
   "superseded",
+  /** Store redeemed the customer's free-coffee reward (Cart Sync barcode scan). */
+  "reward_claimed",
 ] as const;
 export type ValidationStatus = typeof VALIDATION_STATUSES[number];
 

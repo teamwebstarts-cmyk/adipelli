@@ -21,6 +21,7 @@ const StreakRecordSchema = new Schema<_StreakRecord>(
     streakStartDate: { type: Date },
     rewardIssuedAt: { type: Date },
     rewardCode: { type: String },
+    lastRedeemedAt: { type: Date },
   },
   {
     timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" },

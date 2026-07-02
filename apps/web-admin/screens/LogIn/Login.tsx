@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import styles from './Login.module.css';
-import { authService, session } from '../../services';
+import { authService, session, sessionService } from '../../services';
 import { AuthType } from '@adipeli/shared-types/src/user';
 import { useSession } from '../../contexts/SessionContext';
 import toast from 'react-hot-toast';
@@ -35,8 +35,15 @@ const Login: React.FC = () => {
                 throw new Error("Authentication failed: No token received");
             }
 
-            // Start Session
-            await session.start(response.authToken, response.user);
+            // Exchange authToken → access token (sessionId JWT). Mobile app does the same.
+            const sessionResponse = await sessionService.add(response.authToken, true);
+
+            if (!sessionResponse?.token) {
+                throw new Error("Authentication failed: No session token received");
+            }
+
+            // Start Session with access token (not authToken)
+            await session.start(sessionResponse.token, sessionResponse.user ?? response.user);
 
             // Refresh context
             await checkSession();

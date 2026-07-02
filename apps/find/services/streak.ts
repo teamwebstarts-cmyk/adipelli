@@ -23,6 +23,7 @@ export interface StreakStatusResponse {
     lastScanDate?: string | null;
     rewardIssuedAt?: string | null;
     rewardCode?: string | null;
+    lastRedeemedAt?: string | null;
     canScanToday: boolean;
     daysRemaining: number;
     maxDays: number;
@@ -39,7 +40,7 @@ export interface StreakHistoryItem {
   receiptDate?: string;
   receiptTime?: string;
   totalAmount?: number;
-  validationStatus: "valid" | "rejected" | "pending_review" | "superseded";
+  validationStatus: "valid" | "rejected" | "pending_review" | "superseded" | "reward_claimed";
   rejectionReason?: string;
   dayNumber?: number;
   createdAt?: string;

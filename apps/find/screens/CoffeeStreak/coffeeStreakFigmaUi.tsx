@@ -789,6 +789,21 @@ function HistoryActivityIcon({
     );
   }
 
+  if (type === 'claimed') {
+    const Gift = COFFEE_STREAK_ICONS.giftReward;
+    const SuccessCircle = COFFEE_STREAK_ICONS.historySuccessCircle;
+    return (
+      <View
+        style={{ width: iconSize, height: iconSize, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <SuccessCircle width={iconSize} height={iconSize} />
+        <View style={{ position: 'absolute', alignItems: 'center', justifyContent: 'center' }}>
+          <Gift width={u(18)} height={u(18)} />
+        </View>
+      </View>
+    );
+  }
+
   const SuccessCircle = COFFEE_STREAK_ICONS.historySuccessCircle;
   const SuccessCoffee = COFFEE_STREAK_ICONS.historySuccessCoffee;
   return (
@@ -813,9 +828,12 @@ function HistoryActivityRow({
   const L = COFFEE_STREAK_LAYOUT;
   const copy = COFFEE_STREAK_COPY;
   const isInvalid = item.type === 'invalid';
-  const subtitle = isInvalid ? copy.historyReceiptInvalid : item.dayLabel ?? '';
-  const amountColor = isInvalid ? '#f53636' : '#04c129';
-  const subtitleColor = isInvalid ? '#f53636' : '#2a2a2a';
+  const isClaimed = item.type === 'claimed';
+  const subtitle = isInvalid
+    ? copy.historyReceiptInvalid
+    : item.dayLabel ?? '';
+  const amountColor = isInvalid ? '#f53636' : isClaimed ? '#fe5200' : '#04c129';
+  const subtitleColor = isInvalid ? '#f53636' : isClaimed ? '#fe5200' : '#2a2a2a';
 
   return (
     <View

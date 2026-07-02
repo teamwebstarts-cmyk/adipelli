@@ -99,6 +99,9 @@ async function buildStatusPayload(
       lastScanDate: streakRecord?.lastScanDate || null,
       rewardIssuedAt: streakRecord?.rewardIssuedAt || null,
       rewardCode: streakRecord?.status === "completed" ? (streakRecord?.rewardCode ?? null) : null,
+      lastRedeemedAt: streakRecord?.lastRedeemedAt
+        ? new Date(streakRecord.lastRedeemedAt).toISOString()
+        : null,
       canScanToday:
         !!store.isStreakPartner &&
         !scannedToday &&
@@ -135,10 +138,15 @@ const getHistory = async (req: Request) => {
   const user = (req as any).user;
   const storeId = getStoreIdParam(req);
 
-  const store = await models.store.findById(storeId).select("_id").lean();
+  const store = await models.store.findById(storeId).select("_id name").lean();
   if (!store) {
     throw new Exception("Store not found", Exception.Type.NotFound);
   }
+
+  const streakRecord = await models.streakRecord
+    .findOne({ userId: user._id, storeId })
+    .select("lastRedeemedAt")
+    .lean();
 
   const history = await models.receiptScan
     .find({ userId: user._id, storeId })
@@ -149,7 +157,24 @@ const getHistory = async (req: Request) => {
     )
     .lean();
 
-  return { history };
+  const merged = [...history];
+  if (streakRecord?.lastRedeemedAt) {
+    const redeemedAt = new Date(streakRecord.lastRedeemedAt);
+    merged.unshift({
+      _id: `reward-claimed-${storeId}`,
+      merchantName: store.name,
+      receiptDate: redeemedAt.toISOString().split("T")[0],
+      validationStatus: "reward_claimed",
+      createdAt: redeemedAt,
+    });
+  }
+
+  merged.sort(
+    (a: any, b: any) =>
+      new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+
+  return { history: merged.slice(0, 4) };
 };
 
 const getPartnerStores = async (req: Request) => {

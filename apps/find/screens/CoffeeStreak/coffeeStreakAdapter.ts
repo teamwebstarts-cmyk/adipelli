@@ -35,6 +35,7 @@ function formatAmount(value: number | undefined, invalid: boolean): string {
 function statusToHistoryType(
   status: StreakHistoryItem['validationStatus'],
 ): CoffeeStreakHistoryItemType {
+  if (status === 'reward_claimed') return 'claimed';
   return status === 'valid' ? 'counted' : 'invalid';
 }
 
@@ -84,10 +85,15 @@ export function buildHistoryItems(
       date: formatReceiptDate(entry.receiptDate ?? entry.createdAt),
       type,
       dayLabel:
-        type === 'counted' && dayNumber > 0
-          ? COFFEE_STREAK_COPY.historyDayCounted(dayNumber)
-          : undefined,
-      amount: formatAmount(entry.totalAmount, type === 'invalid'),
+        type === 'claimed'
+          ? COFFEE_STREAK_COPY.historyFreeCoffeeClaimed
+          : type === 'counted' && dayNumber > 0
+            ? COFFEE_STREAK_COPY.historyDayCounted(dayNumber)
+            : undefined,
+      amount:
+        type === 'claimed'
+          ? 'Free'
+          : formatAmount(entry.totalAmount, type === 'invalid'),
     } satisfies CoffeeStreakHistoryItem;
   });
 }

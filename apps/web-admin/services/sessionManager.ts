@@ -101,8 +101,12 @@ class Session {
 
         try {
             if (authInfo) {
-                // In a real implementation with backend session management, you might call an API here.
-                // For now, we surely clear the local state.
+                try {
+                    const { sessionService } = await import("./session");
+                    await sessionService.remove();
+                } catch {
+                    // Best-effort server logout; still clear local storage
+                }
 
                 localStorage.removeItem(AUTHINFO_KEY);
                 console.info('[Session] Session removed from storage');

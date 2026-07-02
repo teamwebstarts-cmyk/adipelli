@@ -90,4 +90,19 @@ describe("coffeeStreakAdapter", () => {
     expect(isRewardReady(streak)).toBe(false);
     expect(buildHeroHeadline(streak)).toBe("Day 1 is ready");
   });
+
+  it("shows free coffee claimed in history", () => {
+    const { buildHistoryItems } = require("../screens/CoffeeStreak/coffeeStreakAdapter");
+    const items = buildHistoryItems([
+      {
+        _id: "claim-1",
+        validationStatus: "reward_claimed",
+        receiptDate: "2026-07-02",
+        createdAt: "2026-07-02T12:00:00.000Z",
+      },
+    ] as any);
+    expect(items[0]?.type).toBe("claimed");
+    expect(items[0]?.dayLabel).toBe("Free coffee claimed");
+    expect(items[0]?.amount).toBe("Free");
+  });
 });

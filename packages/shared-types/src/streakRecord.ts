@@ -15,6 +15,8 @@ export interface IStreakRecord<_Id = string> {
   streakStartDate?: Date;
   rewardIssuedAt?: Date;
   rewardCode?: string; // one-time barcode code; present only when status === "completed"
+  /** Set when the store redeems the reward; used for history and cycle reset. */
+  lastRedeemedAt?: Date;
   createdAt?: Date;
   updatedAt?: Date;
 }

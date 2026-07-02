@@ -166,7 +166,7 @@ export type CoffeeStreakDay = {
   status: CoffeeStreakDayStatus;
 };
 
-export type CoffeeStreakHistoryItemType = 'counted' | 'invalid';
+export type CoffeeStreakHistoryItemType = 'counted' | 'invalid' | 'claimed';
 
 export type CoffeeStreakHistoryItem = {
   id: string;
@@ -199,6 +199,7 @@ export const COFFEE_STREAK_COPY = {
   historyTitle: 'Recent Activity',
   historyViewAll: 'View all',
   historyDayCounted: (day: number) => `Day ${day} counted`,
+  historyFreeCoffeeClaimed: 'Free coffee claimed',
   historyReceiptInvalid: 'Receipt not valid',
   historyEmptyTitle: 'No activity yet',
   historyEmptyBody:

@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -159,6 +159,13 @@ export default function CoffeeStreakScreen() {
   useEffect(() => {
     load(true);
   }, [load, storeId, params.refreshToken]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!storeId) return;
+      load(false);
+    }, [load, storeId]),
+  );
 
   const handleBack = useCallback(() => {
     if (navigation.canGoBack()) {

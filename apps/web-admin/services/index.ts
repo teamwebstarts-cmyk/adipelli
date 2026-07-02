@@ -12,7 +12,9 @@ export { userService } from "./user";
 export { promoProductService } from "./promoProduct";
 
 import { Auth } from "./auth";
+import { sessionService } from "./session";
 
 const authMountPath = "auth";
 export const authService = new Auth(authMountPath);
+export { sessionService };
 

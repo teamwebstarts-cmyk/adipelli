@@ -822,8 +822,10 @@ export async function redeemByBarcode(
         status: "redeemed",
         currentStreak: 0,
         rewardIssuedAt: existing.rewardIssuedAt || new Date(),
+        lastRedeemedAt: new Date(),
+        streakStartDate: new Date(),
       },
-      $unset: { rewardCode: 1 },
+      $unset: { rewardCode: 1, lastScanDate: 1 },
     },
     { new: false }
   );

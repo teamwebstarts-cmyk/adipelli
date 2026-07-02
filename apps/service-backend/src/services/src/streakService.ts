@@ -285,10 +285,26 @@ export async function processReceiptScan(
   imageUrl?: string,
   userTimezone?: string,
   onPromoEarnings?: (earnings: { coinsCredited: number; claimsCompleted: number; promoProductIds: string[]; perPromo: any[] }) => void
-) {
+): Promise<{
+  success: boolean;
+  dayNumber?: number;
+  streakCompleted?: boolean;
+  message: string;
+  rejectionReason?: string;
+}> {
   const today = getTodayInTimezone(userTimezone);
   const normalizedStoreId = toObjectId(storeId);
   const normalizedUserId = toObjectId(userId);
+
+  logger.info("[Streak:Flow] process:start", {
+    userId: userId?.toString(),
+    storeId: storeId?.toString(),
+    today,
+    aiStore: aiResult.storeName,
+    aiDate: aiResult.receiptDate,
+    coffeeDetected: aiResult.coffeeDetected,
+    confidence: aiResult.confidence,
+  });
 
   if (isAiFailure(aiResult)) {
     await saveRejectedScan(models, userId, storeId, imageUrl, aiResult, "AI_FAILED", today);

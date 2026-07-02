@@ -37,22 +37,8 @@ type PromoCoinFields = {
 /**
  * Compute the coin value to show on a deal card.
  *
- * For promo cards (`isPromo === true`) the backend now emits
- * `coinReward`, `maxClaims`, and `userClaimsUsed` on the wire. The
- * previous placeholder just rendered "0" — which made every For You
- * promo card show an empty coin pill. We mirror the home
- * (`homeDataMappers.ts`) fallback chain here:
- *
- *   1. `coinReward * maxClaims`  (total potential; always positive
- *      when the promo has any coin reward)
- *   2. `coinReward * remaining`  (what the user can still earn; falls
- *      through when `maxClaims` is missing/undefined on the wire)
- *   3. `coinReward` alone        (final fallback if neither claim
- *      count is present)
- *   4. `rewardPoints` from the legacy `IDealCard` shape
- *
- * For non-promo cards we keep using `rewardPoints` so regular deal /
- * coupon cards aren't affected by this change.
+ * For promo cards we always show the fixed per-claim `coinReward`
+ * (e.g. 50), not a shrinking total from remaining claims.
  */
 function formatPoints(item: IDealCard): string {
   const isPromo =
@@ -61,31 +47,14 @@ function formatPoints(item: IDealCard): string {
   if (isPromo) {
     const promo = item as IDealCard & PromoCoinFields;
     const coinReward = Number(promo.coinReward);
-    const maxClaims = Number(promo.maxClaims);
-    const userClaimsUsed = Number(promo.userClaimsUsed);
-
-    const totalPotential =
-      Number.isFinite(coinReward) && Number.isFinite(maxClaims)
-        ? coinReward * Math.max(0, maxClaims)
-        : Number.NaN;
-    const remaining =
-      Number.isFinite(coinReward) &&
-        Number.isFinite(maxClaims) &&
-        Number.isFinite(userClaimsUsed)
-        ? coinReward * Math.max(0, maxClaims - userClaimsUsed)
-        : Number.NaN;
     const legacyPoints = Number(item.rewardPoints);
 
     const pointsRaw =
-      Number.isFinite(totalPotential) && totalPotential > 0
-        ? totalPotential
-        : Number.isFinite(remaining) && remaining > 0
-          ? remaining
-          : Number.isFinite(coinReward) && coinReward > 0
-            ? coinReward
-            : Number.isFinite(legacyPoints) && legacyPoints > 0
-              ? legacyPoints
-              : 0;
+      Number.isFinite(coinReward) && coinReward > 0
+        ? coinReward
+        : Number.isFinite(legacyPoints) && legacyPoints > 0
+          ? legacyPoints
+          : 0;
 
     const points = Math.min(MAX_DISPLAY_POINTS, Math.max(0, pointsRaw));
     return String(points);

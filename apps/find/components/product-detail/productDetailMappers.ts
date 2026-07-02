@@ -71,9 +71,8 @@ function resolveRewardPoints(input: {
   promoCoinReward?: number | null;
   promoRemainingClaims?: number | null;
 }): number {
-  const promoEarnable =
-    (Number(input.promoCoinReward) || 0) * (Number(input.promoRemainingClaims) || 0);
-  if (promoEarnable > 0) return Math.min(promoEarnable, 5_000);
+  const perClaimCoins = Number(input.promoCoinReward) || 0;
+  if (perClaimCoins > 0) return Math.min(perClaimCoins, 5_000);
   const routeN = Number(input.routePoints);
   if (Number.isFinite(routeN) && routeN > 0) return routeN;
   const dealN = Number(input.dealPoints);
@@ -287,8 +286,9 @@ export function mapDealRouteToProductDetail(input: {
     const maxClaims = Math.max(0, Number(promo.maxClaims) || 0);
     const claimsUsed = Math.max(0, Number(promoProgress?.claimsUsed) || 0);
     const remainingClaims = Math.max(0, maxClaims - claimsUsed);
-    const earnableNow = coinReward * (remainingClaims > 0 ? remainingClaims : maxClaims);
-    promoPoints = String(Math.min(Math.max(0, earnableNow), 5_000));
+    // Always show the fixed per-claim reward (e.g. 50), not a shrinking
+    // total based on remaining claims or spend progress.
+    promoPoints = String(Math.min(Math.max(0, coinReward), 5_000));
     promoProgressCurrent = Number(promoProgress?.currentSpend ?? 0);
     promoProgressTarget = threshold > 0 ? threshold : Math.max(promoProgress?.spendThreshold ?? 0, 100);
     if (promo.endsAt) {
@@ -397,4 +397,34 @@ export function mapDealRouteToProductDetail(input: {
     excludes: (promoExcludes && promoExcludes.length > 0 ? promoExcludes : []),
     conditions: (promoConditions && promoConditions.length > 0 ? promoConditions : conditions),
   };
+}
+
+if (__DEV__) {
+  const mapped = mapDealRouteToProductDetail({
+    promo: {
+      _id: 'p1',
+      productId: 'prod1',
+      coinReward: 50,
+      maxClaims: 3,
+      spendThreshold: 33,
+      images: [],
+      includes: [],
+      excludes: [],
+      aliasMap: [],
+      status: 'active',
+      createdBy: 'admin',
+    } as any,
+    promoProgress: {
+      currentSpend: 20,
+      spendThreshold: 33,
+      totalProgressPercent: 60,
+      claimsUsed: 1,
+      maxClaims: 3,
+      coinReward: 50,
+      totalEarned: 50,
+      isComplete: false,
+    },
+    route: { productId: 'prod1' },
+  });
+  console.assert(mapped.points === '50', '[productDetailMappers] promo points stay per-claim');
 }

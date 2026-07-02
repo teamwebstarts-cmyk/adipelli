@@ -169,16 +169,15 @@ function resolveDealBadge(deal: IDealCard): string | undefined {
 const MAX_DISPLAY_POINTS = 5_000;
 
 function resolveProductPoints(deal: IDealCard | IPromoDealCard, _index: number): string {
-  // Promotional Products: total coins still earnable = coinReward × remainingClaims.
+  // Promotional Products: show fixed coins per qualifying claim.
   // Non-promo cards never show a coin value. We return an empty string
   // so downstream card components can hide the row entirely instead of
   // rendering a "0" placeholder.
   if ((deal as IPromoDealCard).isPromo) {
     const p = deal as IPromoDealCard;
-    const remaining = Math.max(0, p.maxClaims - p.userClaimsUsed);
-    const total = p.coinReward * remaining;
-    if (!Number.isFinite(total) || total <= 0) return '';
-    return String(Math.min(total, MAX_DISPLAY_POINTS));
+    const perClaim = Number(p.coinReward);
+    if (!Number.isFinite(perClaim) || perClaim <= 0) return '';
+    return String(Math.min(perClaim, MAX_DISPLAY_POINTS));
   }
   // Non-promo products do not get a points number. The legacy
   // `rewardPoints` field is intentionally ignored: the coin UI on a
@@ -246,46 +245,16 @@ export function mapPromoDealToProductCard(promo: IPromoDealCard, index: number):
     explicitLabel && explicitLabel.length > 0
       ? explicitLabel
       : formatSpendBadge(promo.spendThreshold);
-  // Coin math: prefer the **total potential** (`coinReward * maxClaims`)
-  // over `coinReward * remaining` so the home top-deals carousel always
-  // shows a coin value for every promo card — even when the user has
-  // used all of their claims on that product. Without this fallback the
-  // home carousel silently drops the coin row whenever the user's
-  // `userClaimsUsed` equals `maxClaims`, which looks broken on the home
-  // screen (the badge says "Spend $X" but the coin icon is missing).
-  //
-  // Order of preference:
-  //   1. `coinReward * maxClaims`  (total potential; always positive
-  //      when the promo has any coin reward)
-  //   2. `coinReward * remaining`  (what the user can still earn; falls
-  //      through when `maxClaims` is missing/undefined on the wire)
-  //   3. `coinReward` alone        (final fallback if neither claim
-  //      count is present)
-  //   4. `rewardPoints` from the legacy `IDealCard` shape
-  //
-  // We clamp the displayed value at `MAX_DISPLAY_POINTS` to keep the
-  // pill from wrapping onto a second line.
+  // Coin math: always show the fixed per-claim reward (e.g. 50), never a
+  // shrinking total from remaining claims or spend progress.
   const coinReward = Number(promo.coinReward);
-  const maxClaims = Number(promo.maxClaims);
-  const userClaimsUsed = Number(promo.userClaimsUsed);
-  const totalPotential = Number.isFinite(coinReward) && Number.isFinite(maxClaims)
-    ? coinReward * Math.max(0, maxClaims)
-    : Number.NaN;
-  const remaining =
-    Number.isFinite(coinReward) && Number.isFinite(maxClaims) && Number.isFinite(userClaimsUsed)
-      ? coinReward * Math.max(0, maxClaims - userClaimsUsed)
-      : Number.NaN;
   const legacyPoints = Number((promo as any).rewardPoints);
   const pointsRaw =
-    Number.isFinite(totalPotential) && totalPotential > 0
-      ? totalPotential
-      : Number.isFinite(remaining) && remaining > 0
-      ? remaining
-      : Number.isFinite(coinReward) && coinReward > 0
+    Number.isFinite(coinReward) && coinReward > 0
       ? coinReward
       : Number.isFinite(legacyPoints) && legacyPoints > 0
-      ? legacyPoints
-      : 0;
+        ? legacyPoints
+        : 0;
   const points = Math.min(MAX_DISPLAY_POINTS, Math.max(0, pointsRaw));
   return {
     // Prefer the promo's own id (PromoProduct document) so favorites & detail

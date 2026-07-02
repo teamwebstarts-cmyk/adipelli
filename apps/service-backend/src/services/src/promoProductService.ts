@@ -361,7 +361,7 @@ async function buildPromoCard(args: {
     personalizedReason: `Earn ${promo.coinReward} coins per $${promo.spendThreshold} spent`,
     source: "promo",
     badgeLabel: `Spend $${promo.spendThreshold}`,
-    rewardPoints: Math.max(0, Number(promo.coinReward) * Math.max(0, Number(promo.maxClaims) - userClaimsUsed)),
+    rewardPoints: Math.max(0, Number(promo.coinReward) || 0),
     minSpend: Number(promo.spendThreshold),
     coinReward: Number(promo.coinReward),
     maxClaims: Number(promo.maxClaims),

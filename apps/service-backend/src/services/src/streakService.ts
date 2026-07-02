@@ -507,6 +507,15 @@ export async function processReceiptScan(
   }
 
   const streakCompleted = newStreak >= STREAK_REQUIRED_SCANS;
+  logger.info("[Streak:Flow] process:streak-calc", {
+    userId: userId?.toString(),
+    storeId: storeId?.toString(),
+    previousStreak: record.currentStreak || 0,
+    newStreak,
+    streakCompleted,
+    requiredScans: STREAK_REQUIRED_SCANS,
+    cycleDays: STREAK_CYCLE_DAYS,
+  });
   const updatePayload: any = {
     currentStreak: newStreak,
     longestStreak: Math.max(record.longestStreak || 0, newStreak),
@@ -714,6 +723,14 @@ export async function processReceiptScan(
         : Promise.resolve(),
     ]);
   }
+
+  logger.info("[Streak:Flow] process:success", {
+    userId: userId?.toString(),
+    storeId: storeId?.toString(),
+    dayNumber: newStreak,
+    streakCompleted,
+    rewardCode: streakCompleted ? updatedRecord.rewardCode : undefined,
+  });
 
   return {
     success: true,

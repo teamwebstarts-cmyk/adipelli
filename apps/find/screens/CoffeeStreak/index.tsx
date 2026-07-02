@@ -48,6 +48,7 @@ import {
   CoffeeStreakHeroCard,
   CoffeeStreakJourneyCard,
   CoffeeStreakRewardReadyCard,
+  CoffeeStreakRewardScanSheet,
   CoffeeStreakStatsRow,
   CoffeeStreakTabBar,
 } from './coffeeStreakFigmaUi';
@@ -91,6 +92,7 @@ export default function CoffeeStreakScreen() {
   const [activeTab, setActiveTab] = useState<CoffeeStreakTab>('overview');
   const [userName, setUserName] = useState<string | null>(null);
   const [doneTodayVisible, setDoneTodayVisible] = useState(false);
+  const [rewardScanVisible, setRewardScanVisible] = useState(false);
 
   // Fetch the active user once on mount so the greeting reflects the
   // signed-in account. We don't block the screen on this — it can
@@ -167,7 +169,11 @@ export default function CoffeeStreakScreen() {
   const handleScan = useCallback(() => {
     if (!storeId) return;
     const streak = status?.streak;
-    if (streak && !streak.canScanToday && !isRewardReady(streak)) {
+    if (streak && isRewardReady(streak)) {
+      setRewardScanVisible(true);
+      return;
+    }
+    if (streak && !streak.canScanToday) {
       setDoneTodayVisible(true);
       return;
     }
@@ -532,9 +538,10 @@ export default function CoffeeStreakScreen() {
             <CoffeeStreakHeroCard
               u={u}
               storeName={heroStoreName}
-              onScanPress={rewardReady ? undefined : handleScan}
+              onScanPress={handleScan}
               headline={heroHeadline}
               subtitle={heroSubtitle}
+              rewardReady={rewardReady}
             />
 
             <CoffeeStreakTabBar
@@ -569,7 +576,7 @@ export default function CoffeeStreakScreen() {
               <CoffeeStreakHistoryCard
                 u={u}
                 items={historyItems}
-                onEmptyCtaPress={rewardReady ? undefined : handleScan}
+                onEmptyCtaPress={handleScan}
               />
             ) : null}
 
@@ -610,6 +617,11 @@ export default function CoffeeStreakScreen() {
         u={u}
         visible={doneTodayVisible}
         onDismiss={() => setDoneTodayVisible(false)}
+      />
+      <CoffeeStreakRewardScanSheet
+        u={u}
+        visible={rewardScanVisible}
+        onDismiss={() => setRewardScanVisible(false)}
       />
     </View>
   );

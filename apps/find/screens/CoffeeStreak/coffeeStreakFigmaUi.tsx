@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import Barcode from 'react-native-barcode-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';
@@ -38,11 +39,13 @@ export function CoffeeStreakHeroCard({
   onScanPress,
   headline,
   subtitle,
+  rewardReady = false,
 }: ScaleProps & {
   storeName: string;
   onScanPress?: () => void;
   headline?: string;
   subtitle?: string;
+  rewardReady?: boolean;
 }) {
   const L = COFFEE_STREAK_LAYOUT;
   const copy = COFFEE_STREAK_COPY;
@@ -50,6 +53,10 @@ export function CoffeeStreakHeroCard({
   const HeroStar = COFFEE_STREAK_ICONS.heroStar;
   const resolvedHeadline = headline ?? copy.headline;
   const resolvedSubtitle = subtitle ?? copy.body;
+  const storeTop = rewardReady ? L.heroRewardStoreTop : L.heroStoreTop;
+  const headlineTop = rewardReady ? L.heroRewardHeadlineTop : L.heroHeadlineTop;
+  const bodyTop = rewardReady ? L.heroRewardBodyTop : L.heroBodyTop;
+  const bodyLineHeight = rewardReady ? L.heroRewardBodyLineHeight : L.bodyLineHeight;
 
   return (
     <ProductCardShadowShell
@@ -111,7 +118,7 @@ export function CoffeeStreakHeroCard({
           style={{
             position: 'absolute',
             left: u(L.heroContentPadLeft),
-            top: u(L.heroStoreTop),
+            top: u(storeTop),
             flexDirection: 'row',
             alignItems: 'center',
             gap: u(L.storeRowGap),
@@ -139,7 +146,7 @@ export function CoffeeStreakHeroCard({
           style={{
             position: 'absolute',
             left: u(L.heroContentPadLeft),
-            top: u(L.heroHeadlineTop),
+            top: u(headlineTop),
             zIndex: 3,
             fontFamily: FIGMA_FONT.semibold,
             fontSize: u(L.headlineSize),
@@ -156,11 +163,11 @@ export function CoffeeStreakHeroCard({
           style={{
             position: 'absolute',
             left: u(L.heroContentPadLeft),
-            top: u(L.heroBodyTop),
+            top: u(bodyTop),
             zIndex: 3,
             fontFamily: FIGMA_FONT.regular,
             fontSize: u(L.bodySize),
-            lineHeight: u(L.bodyLineHeight),
+            lineHeight: u(bodyLineHeight),
             color: '#190800',
             maxWidth: u(220),
             ...androidFont,
@@ -190,6 +197,56 @@ export function CoffeeStreakHeroCard({
         </View>
       </View>
     </ProductCardShadowShell>
+  );
+}
+
+/** Bottom sheet when user taps Scan while the free-coffee reward is ready. */
+export function CoffeeStreakRewardScanSheet({
+  u,
+  visible,
+  onDismiss,
+}: ScaleProps & {
+  visible: boolean;
+  onDismiss: () => void;
+}) {
+  const copy = COFFEE_STREAK_COPY;
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onDismiss}
+    >
+      <Pressable style={doneTodayStyles.backdrop} onPress={onDismiss}>
+        <Pressable style={[doneTodayStyles.sheet, { paddingBottom: u(28) }]} onPress={() => { }}>
+          <View style={[doneTodayStyles.handle, { marginTop: u(10), marginBottom: u(16) }]} />
+          <Text
+            style={[
+              doneTodayStyles.title,
+              { fontSize: u(18), lineHeight: u(24), marginBottom: u(8) },
+            ]}
+          >
+            {copy.rewardScanTitle}
+          </Text>
+          <Text
+            style={[
+              doneTodayStyles.body,
+              { fontSize: u(15), lineHeight: u(22), marginBottom: u(20) },
+            ]}
+          >
+            {copy.rewardScanBody}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={copy.rewardScanCta}
+            onPress={onDismiss}
+            style={[doneTodayStyles.cta, { borderRadius: u(12), paddingVertical: u(14) }]}
+          >
+            <Text style={[doneTodayStyles.ctaLabel, { fontSize: u(16) }]}>{copy.rewardScanCta}</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -1084,49 +1141,73 @@ export function CoffeeStreakRewardReadyCard({
         </Text>
 
         {rewardCode ? (
-          <View
-            style={{
-              marginTop: u(14),
-              paddingHorizontal: u(16),
-              paddingVertical: u(10),
-              borderRadius: u(10),
-              backgroundColor: '#ffffff',
-              borderWidth: 1,
-              borderColor: 'rgba(254, 82, 0, 0.25)',
-              borderStyle: 'dashed',
-            }}
-          >
-            <Text
+          <>
+            <View
               style={{
-                fontFamily: FIGMA_FONT.medium,
-                fontSize: u(11),
-                lineHeight: u(14),
-                color: '#7a4a3a',
-                textAlign: 'center',
-                textTransform: 'uppercase',
-                letterSpacing: 0.6,
-                ...androidFont,
+                marginTop: u(14),
+                paddingHorizontal: u(12),
+                paddingVertical: u(12),
+                borderRadius: u(10),
+                backgroundColor: '#ffffff',
+                borderWidth: 1,
+                borderColor: 'rgba(254, 82, 0, 0.25)',
+                alignItems: 'center',
+                width: '100%',
               }}
             >
-              {copy.rewardCodeLabel}
-            </Text>
-            <Text
+              <Barcode
+                value={rewardCode}
+                format="CODE128"
+                singleBarWidth={2}
+                maxWidth={u(300)}
+                height={u(56)}
+              />
+            </View>
+            <View
               style={{
-                fontFamily: FIGMA_FONT.semibold,
-                fontSize: u(L.rewardCodeSize),
-                lineHeight: u(L.rewardCodeLineHeight),
-                color: '#190800',
-                textAlign: 'center',
-                marginTop: u(4),
-                letterSpacing: 1.2,
-                ...androidFont,
+                marginTop: u(10),
+                paddingHorizontal: u(16),
+                paddingVertical: u(10),
+                borderRadius: u(10),
+                backgroundColor: '#ffffff',
+                borderWidth: 1,
+                borderColor: 'rgba(254, 82, 0, 0.25)',
+                borderStyle: 'dashed',
+                width: '100%',
               }}
-              accessibilityLabel={`Reward code ${rewardCode}`}
-              selectable
             >
-              {rewardCode}
-            </Text>
-          </View>
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.medium,
+                  fontSize: u(11),
+                  lineHeight: u(14),
+                  color: '#7a4a3a',
+                  textAlign: 'center',
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.6,
+                  ...androidFont,
+                }}
+              >
+                {copy.rewardCodeLabel}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: FIGMA_FONT.semibold,
+                  fontSize: u(L.rewardCodeSize),
+                  lineHeight: u(L.rewardCodeLineHeight),
+                  color: '#190800',
+                  textAlign: 'center',
+                  marginTop: u(4),
+                  letterSpacing: 1.2,
+                  ...androidFont,
+                }}
+                accessibilityLabel={`Reward code ${rewardCode}`}
+                selectable
+              >
+                {rewardCode}
+              </Text>
+            </View>
+          </>
         ) : null}
 
         <Pressable

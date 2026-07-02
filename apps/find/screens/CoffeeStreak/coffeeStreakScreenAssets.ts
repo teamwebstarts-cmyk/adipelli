@@ -41,6 +41,11 @@ export const COFFEE_STREAK_LAYOUT = {
   heroStoreTop: 29.55,
   heroHeadlineTop: 61.47,
   heroBodyTop: 94.0,
+  /** Tighter hero layout when reward is ready (no scan banner). */
+  heroRewardStoreTop: 22,
+  heroRewardHeadlineTop: 48,
+  heroRewardBodyTop: 74,
+  heroRewardBodyLineHeight: 20,
   heroScanLeft: 21.78,
   heroScanTop: 125.17,
   storeIconWidth: 15,
@@ -220,6 +225,10 @@ export const COFFEE_STREAK_COPY = {
   doneTodayBody:
     "You've already scanned for this store today. Come back tomorrow to keep your streak going.",
   doneTodayCta: 'Got it',
+  rewardScanTitle: 'Free coffee is ready',
+  rewardScanBody:
+    'Receipt scanning is paused while your reward is active. Show your barcode at the counter for the store to scan. Once they redeem it, your streak resets and you can start scanning again.',
+  rewardScanCta: 'Got it',
 } as const;
 
 export const COFFEE_STREAK_GUIDE_STEPS: readonly CoffeeStreakGuideStep[] = [

@@ -12,6 +12,7 @@
     "web": "expo start --web",
     "eas:login": "eas login",
     "eas:credentials": "eas credentials",
+    "eas:build:ios": "eas build --platform ios --profile production",
     "eas:build": "eas build --platform android --profile production"
   },
   "dependencies": {

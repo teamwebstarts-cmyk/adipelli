@@ -69,6 +69,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "com.anonymous.cartSync",
+      "buildNumber": "15",
       "config": {
         "googleMapsApiKey": "AIzaSyBz4gCOQXBA5bW8sgR9HTNJ2Og6TqhRuKw"
       }

@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Find",
-    "slug": "find",
-    "scheme": "find",
+    "name": "Fyngo",
+    "slug": "fyngo",
+    "scheme": "fyngo",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -16,20 +16,20 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Find to access your location."
+          "locationWhenInUsePermission": "Allow Fyngo to access your location."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Find to access your camera to scan receipts for Coffee Streak."
+          "cameraPermission": "Allow Fyngo to access your camera to scan receipts for Coffee Streak."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Find to access your photos to upload receipt images for Coffee Streak.",
-          "cameraPermission": "Allow Find to access your camera to scan receipts for Coffee Streak."
+          "photosPermission": "Allow Fyngo to access your photos to upload receipt images for Coffee Streak.",
+          "cameraPermission": "Allow Fyngo to access your camera to scan receipts for Coffee Streak."
         }
       ],
       [
@@ -91,7 +91,7 @@
     "owner": "anuragmourya975",
     "extra": {
       "eas": {
-        "projectId": "1dea6927-f65f-4227-8bc5-6faad7fdf303"
+        "projectId": "9d87d5bd-6474-4c6a-a2c2-795a39b99ec4"
       }
     }
   }

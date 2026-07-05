@@ -53,7 +53,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.find",
-      "buildNumber": "13",
+      "buildNumber": "14",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Allow Find to access your camera to scan receipts for Coffee Streak."
@@ -61,7 +61,7 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 13,
+      "versionCode": 14,
       "package": "com.anonymous.find",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

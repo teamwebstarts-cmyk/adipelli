@@ -61,7 +61,7 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
-      "versionCode": 14,
+      "versionCode": 15,
       "package": "com.anonymous.find",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",

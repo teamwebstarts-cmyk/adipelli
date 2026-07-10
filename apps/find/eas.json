@@ -1,6 +1,6 @@
 {
   "cli": {
-    "version": ">= 16.0.0",
+    "version": ">= 20.0.0",
     "appVersionSource": "local"
   },
   "build": {
@@ -22,6 +22,11 @@
   },
   "submit": {
     "production": {
+      "ios": {
+        "ascAppId": "6764662878",
+        "appleId": "vamshiadipallius@gmail.com",
+        "appleTeamId": "6HDC785QFX"
+      },
       "android": {
         "serviceAccountKeyPath": "./google-services.json"
       }

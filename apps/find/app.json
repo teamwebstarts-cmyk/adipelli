@@ -53,7 +53,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.anonymous.fyngo",
-      "buildNumber": "15",
+      "buildNumber": "16",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Allow Find to access your camera to scan receipts for Coffee Streak."

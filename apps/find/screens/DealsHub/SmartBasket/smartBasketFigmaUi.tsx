@@ -121,7 +121,6 @@ export function SmartBasketCategoryRow({
   const figmaChipWidths: Partial<Record<string, number>> = {
     All: 65.285,
     'Limited Deal': 123.999,
-    Cigar: 79.779,
     Bakery: 82.282,
   };
 

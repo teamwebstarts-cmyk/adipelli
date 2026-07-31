@@ -1,8 +1,10 @@
 import type { IUser } from "@adipeli/shared-types/src/user";
-import type { ICategory } from "@adipeli/shared-types/src/category";
 
-/** Category name keywords that indicate age-restricted content (18+). */
-const AGE_RESTRICTED_KEYWORDS = [
+/**
+ * Category keywords that must never appear as direct labels in the App Store binary
+ * (Guideline 1.4 / alcohol & tobacco marketing). Always filtered from UI.
+ */
+const APP_STORE_RESTRICTED_KEYWORDS = [
   "alcohol",
   "beer",
   "wine",
@@ -16,12 +18,18 @@ const AGE_RESTRICTED_KEYWORDS = [
   "vape",
   "vaping",
   "e-cigarette",
+  "e-cig",
   "ecig",
   "smoke",
   "smoke shop",
   "smokeshop",
   "hookah",
+  "blunt",
 ];
+
+function normalizeCategoryLabel(value: string): string {
+  return value.toLowerCase().trim().replace(/[-_]/g, " ").replace(/\s+/g, " ");
+}
 
 /**
  * Returns true if the user is under 18 (minor). If age is missing, treat as adult (no restriction).
@@ -34,56 +42,82 @@ export function isMinor(user: IUser | null | undefined): boolean {
 }
 
 /**
- * Returns true if a category name matches age-restricted content (alcohol, cigarettes, vape, smoke shop, etc.).
+ * Returns true if a category name matches App Store–restricted content
+ * (alcohol, cigarettes, vape, smoke shop, etc.).
  */
 export function isCategoryAgeRestricted(categoryName: string | null | undefined): boolean {
   if (!categoryName || typeof categoryName !== "string") return false;
-  const lower = categoryName.toLowerCase().trim();
-  return AGE_RESTRICTED_KEYWORDS.some((kw) => lower.includes(kw) || lower === kw);
+  const lower = normalizeCategoryLabel(categoryName);
+  if (!lower || lower === "all") return false;
+  return APP_STORE_RESTRICTED_KEYWORDS.some(
+    (kw) => lower.includes(normalizeCategoryLabel(kw)) || lower === normalizeCategoryLabel(kw),
+  );
 }
 
 /**
- * Filter categories for display: when user is a minor, exclude age-restricted categories.
+ * Filter categories for display — always exclude alcohol/tobacco labels (App Store).
  */
 export function filterCategoriesForUser<T extends { name?: string }>(
   categories: T[],
-  user: IUser | null | undefined
+  _user?: IUser | null | undefined,
 ): T[] {
   if (!categories?.length) return categories;
-  if (!isMinor(user)) return categories;
   return categories.filter((c) => !isCategoryAgeRestricted(c.name));
 }
 
 /**
- * Filter stations for display: when user is a minor, exclude stations whose category/categories
- * include any age-restricted category.
+ * Filter store-type chips / home filters — always exclude alcohol/tobacco labels.
  */
-export function filterStationsForUser(
-  stations: Array<{ category?: string; categories?: string[] }>,
-  user: IUser | null | undefined
-): typeof stations {
-  if (!stations?.length) return stations;
-  if (!isMinor(user)) return stations;
-  return stations.filter((station) => {
-    const cats = station.categories && station.categories.length > 0
-      ? station.categories
-      : station.category
-        ? [station.category]
-        : [];
-    const hasRestricted = cats.some((c) => isCategoryAgeRestricted(c));
-    return !hasRestricted;
+export function filterStoreFiltersForDisplay<T extends { label?: string; key?: string; name?: string }>(
+  filters: T[],
+): T[] {
+  if (!filters?.length) return filters;
+  return filters.filter((f) => {
+    const label = f.label ?? f.name ?? f.key ?? "";
+    return !isCategoryAgeRestricted(label);
   });
 }
 
 /**
- * Filter products for display: when user is a minor, exclude products whose category
- * is age-restricted.
+ * Filter interest name strings (e.g. previously saved user.interests).
  */
-export function filterProductsForUser<T extends { category?: string }>(
+export function filterInterestNames(names: string[]): string[] {
+  if (!names?.length) return names;
+  return names.filter((n) => !isCategoryAgeRestricted(n));
+}
+
+/**
+ * Filter stations for display — always exclude stations tagged with restricted categories.
+ */
+export function filterStationsForUser(
+  stations: Array<{ category?: string; categories?: string[] }>,
+  _user?: IUser | null | undefined,
+): typeof stations {
+  if (!stations?.length) return stations;
+  return stations.filter((station) => {
+    const cats =
+      station.categories && station.categories.length > 0
+        ? station.categories
+        : station.category
+          ? [station.category]
+          : [];
+    return !cats.some((c) => isCategoryAgeRestricted(c));
+  });
+}
+
+/**
+ * Filter products for display — always exclude products in restricted categories
+ * or with restricted labels in title/name.
+ */
+export function filterProductsForUser<T extends { category?: string; title?: string; name?: string }>(
   products: T[],
-  user: IUser | null | undefined
+  _user?: IUser | null | undefined,
 ): T[] {
   if (!products?.length) return products;
-  if (!isMinor(user)) return products;
-  return products.filter((p) => !isCategoryAgeRestricted(p.category));
+  return products.filter(
+    (p) =>
+      !isCategoryAgeRestricted(p.category) &&
+      !isCategoryAgeRestricted(p.title) &&
+      !isCategoryAgeRestricted(p.name),
+  );
 }

@@ -50,6 +50,7 @@ import {
   SMART_BASKET_NO_STORES_COPY,
 } from '../../../components/common/emptyStateAssets';
 import type { IDealCard } from '@adipeli/shared-types/src/dealsHub';
+import { isCategoryAgeRestricted } from '@/services/ageRestriction';
 
 import {
   SMART_BASKET_COPY,
@@ -137,7 +138,9 @@ export default function SmartBasketScreen({
 
   /* Mark favorite / inCart based on the live cache from the hook. */
   const visibleProducts = useMemo(() => {
-    return products.map((item) => ({
+    return products
+      .filter((item) => !isCategoryAgeRestricted(item.category) && !isCategoryAgeRestricted(item.title))
+      .map((item) => ({
       ...item,
       favorited: isFavorited(
         { productId: item.productId },

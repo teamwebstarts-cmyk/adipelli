@@ -22,7 +22,10 @@ import { FIGMA_COLORS, FIGMA_RADII, FIGMA_SHADOWS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { apiWithAuth as api, categoryService } from '@/services';
 import { session } from '@/services/sessionManager';
-import { filterCategoriesForUser } from '@/services/ageRestriction';
+import {
+  filterCategoriesForUser,
+  filterInterestNames,
+} from '@/services/ageRestriction';
 
 import {
   getInterestCategoryIcon,
@@ -338,7 +341,7 @@ export default function InterestSelectionScreen() {
       if (!mounted) return;
       setUser(u);
       if (u?.interests && Array.isArray(u.interests)) {
-        setSelectedInterests(u.interests);
+        setSelectedInterests(filterInterestNames(u.interests));
       }
     });
     return () => {
@@ -390,8 +393,9 @@ export default function InterestSelectionScreen() {
         return;
       }
 
+      const safeInterests = filterInterestNames(selectedInterests);
       await api.put(`/users/${currentUser._id}`, {
-        interests: selectedInterests,
+        interests: safeInterests,
         onboardingCompleted: true,
       });
 

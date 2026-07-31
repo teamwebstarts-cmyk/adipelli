@@ -15,6 +15,7 @@
 import type { ImageSourcePropType } from 'react-native';
 
 import { SEARCH_BAR_BORDER } from '@/components/search/searchBarAssets';
+import { isCategoryAgeRestricted } from '@/services/ageRestriction';
 import BackArrowIcon from '../../../assets/icons/auth/sign-in/icon-back-arrow.svg';
 import ExpandDownIcon from '../../../assets/icons/smart-basket/icon-expand-down.svg';
 import ExpandUpIcon from '../../../assets/icons/smart-basket/icon-expand-up.svg';
@@ -265,7 +266,6 @@ export type SmartBasketCategory = typeof SMART_BASKET_CATEGORY_ALL | string;
 export const SMART_BASKET_CATEGORIES = [
   SMART_BASKET_CATEGORY_ALL,
   'Limited Deal',
-  'Cigar',
   'Bakery',
 ] as const;
 
@@ -703,7 +703,9 @@ export function collectSmartBasketCategoryOptions(
   const cats = new Set<string>();
   for (const item of products) {
     const cat = item.category;
-    if (cat && cat !== SMART_BASKET_CATEGORY_ALL) cats.add(cat);
+    if (cat && cat !== SMART_BASKET_CATEGORY_ALL && !isCategoryAgeRestricted(cat)) {
+      cats.add(cat);
+    }
   }
   if (cats.size === 0) return [];
   return [SMART_BASKET_CATEGORY_ALL, ...Array.from(cats).sort((a, b) => a.localeCompare(b))];

@@ -185,8 +185,6 @@ export const HOME_STORE_FILTERS = [
   'Convenience Store',
   'Dispenser',
   'Gas Station',
-  'Liquor Store',
-  'Smoke Store',
 ] as const;
 
 export const HOME_STORES = [

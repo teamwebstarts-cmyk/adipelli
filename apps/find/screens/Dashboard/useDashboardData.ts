@@ -16,7 +16,7 @@ import {
 } from '../../services';
 import { hydrateUserLocation } from '../../services/locationHydration';
 import { requestPostAuthPermissions } from '../../utils/postAuthPermissions';
-import { filterCategoriesForUser, filterStationsForUser } from '../../services/ageRestriction';
+import { filterCategoriesForUser, filterStationsForUser, filterStoreFiltersForDisplay } from '../../services/ageRestriction';
 import type { StationSuggestion } from '../../services/search';
 import { resolveImageUrl } from '../../services/utils';
 import { formatDuration } from '../../utils/formatters';
@@ -153,9 +153,9 @@ function mapFeedToDashboardState(feed: HomeFeedResponse) {
     title: b.title,
   }));
 
-  const storeFilters = feed.storeFilters?.length
-    ? feed.storeFilters
-    : [{ key: 'all', label: 'All' }];
+  const storeFilters = filterStoreFiltersForDisplay(
+    feed.storeFilters?.length ? feed.storeFilters : [{ key: 'all', label: 'All' }],
+  );
 
   return {
     categories,

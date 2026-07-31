@@ -180,7 +180,7 @@ export type ShopDetailStore = {
   heroImages: ImageSourcePropType[];
 };
 
-export const SHOP_DETAIL_FILTERS = ['All', 'Limited Deal', 'Cigar', 'Bakery'] as const;
+export const SHOP_DETAIL_FILTERS = ['All', 'Limited Deal', 'Bakery'] as const;
 export type ShopDetailFilter = (typeof SHOP_DETAIL_FILTERS)[number];
 
 export const SHOP_DETAIL_FLASH_SALE_AFTER_INDEX = 4;
@@ -220,8 +220,7 @@ export function filterShopProducts(
     const matchesFilter =
       filter === 'All' ||
       (filter === 'Bakery' && item.category === 'Bakery') ||
-      (filter === 'Limited Deal' && Boolean(item.discountLabel)) ||
-      (filter === 'Cigar' && item.title.toLowerCase().includes('cigar'));
+      (filter === 'Limited Deal' && Boolean(item.discountLabel));
     return matchesQuery && matchesFilter;
   });
 }

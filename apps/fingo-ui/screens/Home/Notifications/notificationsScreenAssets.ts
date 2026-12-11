@@ -1,6 +1,6 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import NearbyStoreIcon from '@/assets/icons/notifications/icon-nearby-store.svg';
+import NearbyStoreIcon from '@/assets/icons/notifications/icon_nearby_store.svg';
 import { HOME_ASSETS } from '../homeScreenAssets';
 
 /** Figma 559:10310 — Notifications screen (428×926). */

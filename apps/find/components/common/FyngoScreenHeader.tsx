@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import BackArrowIcon from '@/assets/icons/auth/sign_in/icon_back_arrow.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 export type FyngoScreenHeaderProps = {

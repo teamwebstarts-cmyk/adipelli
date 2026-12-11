@@ -1,12 +1,12 @@
-import SearchEmptyIcon from '../../assets/icons/common/search-empty-icon.svg';
-import SearchScannerIcon from '../../assets/icons/common/search-scanner-icon.svg';
+import SearchEmptyIcon from '../../assets/icons/common/search_empty_icon.svg';
+import SearchScannerIcon from '../../assets/icons/common/search_scanner_icon.svg';
 
 export const EMPTY_STATE_ASSETS = {
-  mascot: require('../../assets/icons/commen empty screeen image.png'),
+  mascot: require('../../assets/icons/commen_empty_screeen_image.png'),
   /** Figma 517:3589 — ground line under mascot. */
-  bottomLine: require('../../assets/images/empty-state/mascot-bottom-line.png'),
+  bottomLine: require('../../assets/images/empty_state/mascot_bottom_line.png'),
   /** Figma 839:1498 — sparkle accent near mascot. */
-  sparkle: require('../../assets/images/empty-state/mascot-sparkle.png'),
+  sparkle: require('../../assets/images/empty_state/mascot_sparkle.png'),
 } as const;
 
 export const EMPTY_STATE_ICONS = {

@@ -10,7 +10,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import TopToMiddleBg from '@/assets/images/auth/sign_in/background_gradients_withi_is_usie_some_of_the_sceene_for_top_to_middle.svg';
 import { ProfileScreenSkeleton } from '@/components/skeleton/ProfileScreenSkeleton';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';

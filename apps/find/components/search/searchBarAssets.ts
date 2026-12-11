@@ -1,5 +1,5 @@
-import SearchIcon from '@/assets/icons/home scree/Vector-1.svg';
-import ScannerIcon from '@/assets/icons/common/search-scanner-icon.svg';
+import SearchIcon from '@/assets/icons/home_scree/vector_1.svg';
+import ScannerIcon from '@/assets/icons/common/search_scanner_icon.svg';
 
 /**
  * FYNGO search field — Figma home search bar (385×60).

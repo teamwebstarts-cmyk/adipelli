@@ -1,43 +1,43 @@
 import type { ProductCardData } from '@/components/product';
 
-import CoinIcon from '../../../assets/icons/home scree/coin.svg';
-import HeartIcon from '../../../assets/icons/home scree/Group.svg';
-import HeartOutlineIcon from '../../../assets/icons/home scree/Group-Outline.svg';
-import LocationPinIcon from '../../../assets/icons/home scree/Group-1.svg';
-import CoffeeIcon from '../../../assets/icons/home scree/Group-3.svg';
-import LocationChevronIcon from '../../../assets/icons/home scree/Group-4.svg';
-import GasPumpIcon from '../../../assets/icons/home scree/Group 1171277978.svg';
-import NotificationIcon from '../../../assets/icons/home scree/Group 1171277286.svg';
-import SearchIcon from '../../../assets/icons/home scree/Vector-1.svg';
-import DotSeparatorIcon from '../../../assets/icons/home scree/Ellipse 2327.svg';
-import NotificationBgIcon from '../../../assets/images/home screen images/notification bg.svg';
-import StarNewIcon from '../../../assets/icons/home scree/star_new.svg';
-import PinNewIcon from '../../../assets/icons/home scree/pin_new.svg';
-import GreenDotIcon from '../../../assets/icons/home scree/green_dot.svg';
-import TimeClockIcon from '../../../assets/icons/home scree/icon-time-clock.svg';
-import CoffeePromoIcon from '../../../assets/icons/home scree/icon-coffee-promo.svg';
-import ChevronRightIcon from '../../../assets/icons/home scree/chevron-right-black.svg';
+import CoinIcon from '../../../assets/icons/home_scree/coin.svg';
+import HeartIcon from '../../../assets/icons/home_scree/group.svg';
+import HeartOutlineIcon from '../../../assets/icons/home_scree/group_outline.svg';
+import LocationPinIcon from '../../../assets/icons/home_scree/group_1.svg';
+import CoffeeIcon from '../../../assets/icons/home_scree/group_3.svg';
+import LocationChevronIcon from '../../../assets/icons/home_scree/group_4.svg';
+import GasPumpIcon from '../../../assets/icons/home_scree/group_1171277978.svg';
+import NotificationIcon from '../../../assets/icons/home_scree/group_1171277286.svg';
+import SearchIcon from '../../../assets/icons/home_scree/vector_1.svg';
+import DotSeparatorIcon from '../../../assets/icons/home_scree/ellipse_2327.svg';
+import NotificationBgIcon from '../../../assets/images/home_screen_images/notification_bg.svg';
+import StarNewIcon from '../../../assets/icons/home_scree/star_new.svg';
+import PinNewIcon from '../../../assets/icons/home_scree/pin_new.svg';
+import GreenDotIcon from '../../../assets/icons/home_scree/green_dot.svg';
+import TimeClockIcon from '../../../assets/icons/home_scree/icon_time_clock.svg';
+import CoffeePromoIcon from '../../../assets/icons/home_scree/icon_coffee_promo.svg';
+import ChevronRightIcon from '../../../assets/icons/home_scree/chevron_right_black.svg';
 
 import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 export const HOME_ASSETS = {
-  headerBg: require('../../../assets/images/home sceen/Rectangle 40084.png'),
+  headerBg: require('../../../assets/images/home_sceen/rectangle_40084.png'),
   /** Figma 440:1313 — fox mascot above search bar. */
-  headerFoxMascot: require('../../../assets/images/home sceens seach inpur up word image righ side.png'),
-  flashSaleBanner: require('../../../assets/images/home screen images/ed2d44f58fbc61a5f53498b6baf662ebaa8cfdb1.png'),
+  headerFoxMascot: require('../../../assets/images/home_sceens_seach_inpur_up_word_image_righ_side.png'),
+  flashSaleBanner: require('../../../assets/images/home_screen_images/ed2d44f58fbc61a5f53498b6baf662ebaa8cfdb1.png'),
   coin: FYNGO_COIN_IMAGE,
-  categoryGrocery: require('../../../assets/images/home screen images/5e184d5068e065abe6b6b3189ace8df7f90e0374.png'),
-  categorySnacks: require('../../../assets/images/home screen images/bb992050f4f44d1e07b6c8fea0b853e92bc877e8.png'),
-  categoryBakery: require('../../../assets/images/home screen images/8a60fea9c12d4f87eff21e6239dcf92cb93e75e5.png'),
-  categoryDairy: require('../../../assets/images/home screen images/702e19c7d553265f41d10f7a9d7fc11efc5af816.png'),
-  dealBread: require('../../../assets/images/home screen images/702e19c7d553265f41d10f7a9d7fc11efc5af816.png'),
-  dealCake: require('../../../assets/images/home screen images/c58889015b9f6cb72a67a0a696a33ffe3ba37227.png'),
-  dealYogurt: require('../../../assets/images/home screen images/702e19c7d553265f41d10f7a9d7fc11efc5af816.png'),
-  storeZenvista: require('../../../assets/images/home screen images/40c6ced1427954a3da96cbb213f34f83b629149c.png'),
-  storeTexaco: require('../../../assets/images/home screen images/0c1d109d996c46a8082d18f549a2ad7979496702.png'),
-  storeZenvistaNew: require('../../../assets/images/home screen images/store-zenvista-new.png'),
-  storeRetailInline: require('../../../assets/images/home screen images/store-retail-inline.png'),
-  storeTexacoNew: require('../../../assets/images/home screen images/store-texaco-new.png'),
+  categoryGrocery: require('../../../assets/images/home_screen_images/5e184d5068e065abe6b6b3189ace8df7f90e0374.png'),
+  categorySnacks: require('../../../assets/images/home_screen_images/bb992050f4f44d1e07b6c8fea0b853e92bc877e8.png'),
+  categoryBakery: require('../../../assets/images/home_screen_images/8a60fea9c12d4f87eff21e6239dcf92cb93e75e5.png'),
+  categoryDairy: require('../../../assets/images/home_screen_images/702e19c7d553265f41d10f7a9d7fc11efc5af816.png'),
+  dealBread: require('../../../assets/images/home_screen_images/702e19c7d553265f41d10f7a9d7fc11efc5af816.png'),
+  dealCake: require('../../../assets/images/home_screen_images/c58889015b9f6cb72a67a0a696a33ffe3ba37227.png'),
+  dealYogurt: require('../../../assets/images/home_screen_images/702e19c7d553265f41d10f7a9d7fc11efc5af816.png'),
+  storeZenvista: require('../../../assets/images/home_screen_images/40c6ced1427954a3da96cbb213f34f83b629149c.png'),
+  storeTexaco: require('../../../assets/images/home_screen_images/0c1d109d996c46a8082d18f549a2ad7979496702.png'),
+  storeZenvistaNew: require('../../../assets/images/home_screen_images/store_zenvista_new.png'),
+  storeRetailInline: require('../../../assets/images/home_screen_images/store_retail_inline.png'),
+  storeTexacoNew: require('../../../assets/images/home_screen_images/store_texaco_new.png'),
 } as const;
 
 export const HOME_ICONS = {

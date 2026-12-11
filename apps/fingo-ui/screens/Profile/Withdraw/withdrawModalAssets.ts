@@ -1,4 +1,4 @@
-import IconVerificationLock from '../../../assets/icons/withdraw/icon-verification-lock.svg';
+import IconVerificationLock from '../../../assets/icons/withdraw/icon_verification_lock.svg';
 
 /** Figma 978:2446 — Verification bottom sheet. */
 /** Figma 978:2602 — Withdrawal Successful bottom sheet. */

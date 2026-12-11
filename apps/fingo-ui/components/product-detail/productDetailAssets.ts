@@ -3,17 +3,17 @@ import type { ImageSourcePropType } from 'react-native';
 import { HOME_ASSETS, HOME_DEALS, HOME_ICONS } from '@/screens/Home/homeScreenAssets';
 import { TOP_DEALS_GRID } from '@/screens/Home/topDealsListAssets';
 
-import ShareIcon from '@/assets/icons/prodcut details icons/icon-share.svg';
-import IconIncludes from '@/assets/icons/prodcut details icons/Group 1171278020-1.svg';
-import IconExcludes from '@/assets/icons/prodcut details icons/Group 1171278020.svg';
-import IconConditions from '@/assets/icons/prodcut details icons/Group 1171278024.svg';
-import BulletDotIcon from '@/assets/icons/prodcut details icons/Ellipse 2365.svg';
-import ListCheckIcon from '@/assets/icons/prodcut details icons/icon-list-check.svg';
-import BadgeOffIcon from '@/assets/icons/prodcut details icons/badge-off-icon.svg';
-import HeroBackBgIcon from '@/assets/icons/prodcut details icons/hero-back-bg.svg';
-import HeroBackArrowIcon from '@/assets/icons/prodcut details icons/Vector.svg';
-import ChallengeStepActiveRing from '@/assets/icons/prodcut details icons/Ellipse 2351.svg';
-import ChallengeStepInactiveRing from '@/assets/icons/prodcut details icons/Ellipse 2351-1.svg';
+import ShareIcon from '@/assets/icons/prodcut_details_icons/icon_share.svg';
+import IconIncludes from '@/assets/icons/prodcut_details_icons/group_1171278020_1.svg';
+import IconExcludes from '@/assets/icons/prodcut_details_icons/group_1171278020.svg';
+import IconConditions from '@/assets/icons/prodcut_details_icons/group_1171278024.svg';
+import BulletDotIcon from '@/assets/icons/prodcut_details_icons/ellipse_2365.svg';
+import ListCheckIcon from '@/assets/icons/prodcut_details_icons/icon_list_check.svg';
+import BadgeOffIcon from '@/assets/icons/prodcut_details_icons/badge_off_icon.svg';
+import HeroBackBgIcon from '@/assets/icons/prodcut_details_icons/hero_back_bg.svg';
+import HeroBackArrowIcon from '@/assets/icons/prodcut_details_icons/vector.svg';
+import ChallengeStepActiveRing from '@/assets/icons/prodcut_details_icons/ellipse_2351.svg';
+import ChallengeStepInactiveRing from '@/assets/icons/prodcut_details_icons/ellipse_2351_1.svg';
 
 /** Figma 507:2827 — product / deal detail screen. */
 export const PRODUCT_DETAIL_LAYOUT = {
@@ -87,9 +87,9 @@ export const PRODUCT_DETAIL_LAYOUT = {
 } as const;
 
 export const PRODUCT_DETAIL_IMAGES = {
-  hero: require('../../assets/images/product details images/image.png'),
-  goldCoin: require('../../assets/images/product details images/ChatGPT Image May 21, 2026, 11_08_18 PM 2.png'),
-  silverCoin: require('../../assets/images/product details images/silver_coin 1.png'),
+  hero: require('../../assets/images/product_details_images/image.png'),
+  goldCoin: require('../../assets/images/product_details_images/chatgpt_image_may_21_2026_11_08_18_pm_2.png'),
+  silverCoin: require('../../assets/images/product_details_images/silver_coin_1.png'),
 } as const;
 
 export const PRODUCT_DETAIL_ICONS = {

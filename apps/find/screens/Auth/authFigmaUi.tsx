@@ -17,7 +17,7 @@ import { FIGMA_COLORS, FIGMA_LAYOUT, FIGMA_RADII, FIGMA_SHADOWS } from '../../th
 import { FIGMA_FONT, FIGMA_TYPOGRAPHY } from '../../theme/fonts';
 import { u } from '../../utils/figmaScale';
 import { AUTH_ASSETS } from './authAssets';
-import ButtonShadowSvg from '../../assets/images/auth/sign-in/buttone butto shadow.svg';
+import ButtonShadowSvg from '../../assets/images/auth/sign_in/buttone_butto_shadow.svg';
 
 /** Figma 101:664 / 101:687 — header decorative pin + glow (428pt frame). */
 export const AUTH_HEADER_DECO = {

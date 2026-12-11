@@ -2,9 +2,9 @@ import type { ProductCardData } from '@/components/product';
 
 import { HOME_ASSETS } from '../Home/homeScreenAssets';
 
-import BasketIcon from '../../assets/icons/deals/basket-icon.svg';
-import ForYouTabIcon from '../../assets/icons/deals/for-you-icon.svg';
-import StoredDealsTabIcon from '../../assets/icons/deals/stored-deals-icon.svg';
+import BasketIcon from '../../assets/icons/deals/basket_icon.svg';
+import ForYouTabIcon from '../../assets/icons/deals/for_you_icon.svg';
+import StoredDealsTabIcon from '../../assets/icons/deals/stored_deals_icon.svg';
 
 /** Figma 527:1774 — Deals main screen layout (428×926). */
 export const DEALS_MAIN_LAYOUT = {
@@ -42,9 +42,9 @@ export const DEALS_ICONS = {
 } as const;
 
 export const DEALS_ASSETS = {
-  banner1: require('../../assets/images/deals/banner-1.png'),
-  banner2: require('../../assets/images/deals/banner-2.png'),
-  banner3: require('../../assets/images/deals/banner-3.png'),
+  banner1: require('../../assets/images/deals/banner_1.png'),
+  banner2: require('../../assets/images/deals/banner_2.png'),
+  banner3: require('../../assets/images/deals/banner_3.png'),
 } as const;
 
 export const DEALS_BANNERS = [

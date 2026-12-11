@@ -14,14 +14,14 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import BackArrowIcon from '@/assets/icons/auth/sign_in/icon_back_arrow.svg';
 import type { HomeStackParamList } from '@/navigation/types';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { FyngoSearchBar } from '@/components/search';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { PrimaryCta } from '@/screens/Auth/authFigmaUi';
 
-import SelectOnMapTopGradient from '@/assets/images/select-on-map/top-gradient.svg';
+import SelectOnMapTopGradient from '@/assets/images/select_on_map/top_gradient.svg';
 import {
   SELECT_ON_MAP_ASSETS,
   SELECT_ON_MAP_COPY,

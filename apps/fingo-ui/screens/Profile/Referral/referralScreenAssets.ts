@@ -1,15 +1,15 @@
-import IconCopy from '../../../assets/icons/Referral/Group.svg';
-import IconShareArrow from '../../../assets/icons/Referral/Group-1.svg';
-import IconShareSparkle from '../../../assets/icons/Referral/Group-2.svg';
-import IconStepFriend from '../../../assets/icons/Referral/Group 1171277888.svg';
-import IconStepScan from '../../../assets/icons/Referral/Group 1171277889.svg';
-import IconStepReward from '../../../assets/icons/Referral/Group 1171277890.svg';
-import IconReferralCode from '../../../assets/icons/Referral/Group 1171277834-1.svg';
-import IconRecentReferrals from '../../../assets/icons/Referral/Group 1171277834-2.svg';
-import IconQuestions from '../../../assets/icons/Referral/Group 1171277834.svg';
-import IconEmptyReferral from '../../../assets/icons/Referral/Group 1171277570.svg';
-import IconAccordionMinus from '../../../assets/icons/Referral/Group 1171277907.svg';
-import IconAccordionPlus from '../../../assets/icons/Referral/Group 1171277907-1.svg';
+import IconCopy from '../../../assets/icons/referral/group.svg';
+import IconShareArrow from '../../../assets/icons/referral/group_1.svg';
+import IconShareSparkle from '../../../assets/icons/referral/group_2.svg';
+import IconStepFriend from '../../../assets/icons/referral/group_1171277888.svg';
+import IconStepScan from '../../../assets/icons/referral/group_1171277889.svg';
+import IconStepReward from '../../../assets/icons/referral/group_1171277890.svg';
+import IconReferralCode from '../../../assets/icons/referral/group_1171277834_1.svg';
+import IconRecentReferrals from '../../../assets/icons/referral/group_1171277834_2.svg';
+import IconQuestions from '../../../assets/icons/referral/group_1171277834.svg';
+import IconEmptyReferral from '../../../assets/icons/referral/group_1171277570.svg';
+import IconAccordionMinus from '../../../assets/icons/referral/group_1171277907.svg';
+import IconAccordionPlus from '../../../assets/icons/referral/group_1171277907_1.svg';
 
 /** Figma 559:10519 — Refer & Earn (428×926+ scroll). */
 export const REFERRAL_LAYOUT = {
@@ -66,8 +66,8 @@ export const REFERRAL_CARD_SHADOW = {
 } as const;
 
 export const REFERRAL_IMAGES = {
-  bannerGift: require('../../../assets/images/Referral and urn/image 46.png'),
-  coin: require('../../../assets/images/Referral and urn/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2.png'),
+  bannerGift: require('../../../assets/images/referral_and_urn/image_46.png'),
+  coin: require('../../../assets/images/referral_and_urn/chatgpt_image_jun_6_2026_08_07_01_pm_2.png'),
 } as const;
 
 export const REFERRAL_ICONS = {

@@ -63,17 +63,17 @@ import {
 
 
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import BackArrowIcon from '@/assets/icons/auth/sign_in/icon_back_arrow.svg';
 
-import LocationPinOrangeSmall from '@/assets/icons/home scree/location-pin-orange-small.svg';
+import LocationPinOrangeSmall from '@/assets/icons/home_scree/location_pin_orange_small.svg';
 
-import MapIconOrange from '@/assets/icons/home scree/map-icon-orange-new.svg';
+import MapIconOrange from '@/assets/icons/home_scree/map_icon_orange_new.svg';
 
-import ChevronRightBlack from '@/assets/icons/home scree/chevron-right-black.svg';
+import ChevronRightBlack from '@/assets/icons/home_scree/chevron_right_black.svg';
 
-import TrashIcon from '@/assets/icons/home scree/trash.svg';
+import TrashIcon from '@/assets/icons/home_scree/trash.svg';
 
-import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import TopToMiddleBg from '@/assets/images/auth/sign_in/background_gradients_withi_is_usie_some_of_the_sceene_for_top_to_middle.svg';
 
 
 

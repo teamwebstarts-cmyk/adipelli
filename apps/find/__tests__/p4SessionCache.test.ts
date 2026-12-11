@@ -12,6 +12,26 @@ describe("P4-3 sessionManager.hasActiveSession cache", () => {
   beforeEach(async () => {
     jest.resetModules();
     mockGetUser = jest.fn().mockResolvedValue({ _id: "user-1" });
+    // This suite covers the *real* server-validation path, so mock mode must
+    // be off. (Mock mode intentionally skips validation — see the dedicated
+    // mockRouter tests for that behaviour.)
+    jest.doMock("../mock/config", () => ({
+      MOCK_ENABLED: false,
+      // Shape must stay compatible with the fixtures that read it at import time.
+      MOCK_USER: {
+        _id: "mock-user-0001",
+        email: "demo@fyngo.app",
+        phone: "+15551234567",
+        name: "Anurag",
+        interests: [],
+        rewardsCashbackByTier: { bronze: 0, silver: 0, gold: 0 },
+        profile: { address: {} },
+      },
+      MOCK_TOKEN: "",
+      MOCK_LOGIN_HINT: {},
+      MOCK_HOME_COORDS: { lat: 0, lng: 0 },
+      MOCK_LATENCY_MS: 0,
+    }));
     jest.doMock("../services/user", () => ({
       User: jest.fn().mockImplementation(() => ({ get: mockGetUser })),
     }));

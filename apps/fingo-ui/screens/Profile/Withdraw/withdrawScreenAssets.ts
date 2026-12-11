@@ -1,6 +1,6 @@
-import IconMastercard from '../../../assets/icons/withdraw/icon-mastercard.svg';
-import IconPaypal from '../../../assets/icons/withdraw/icon-paypal.svg';
-import IconVisa from '../../../assets/icons/withdraw/icon-visa.svg';
+import IconMastercard from '../../../assets/icons/withdraw/icon_mastercard.svg';
+import IconPaypal from '../../../assets/icons/withdraw/icon_paypal.svg';
+import IconVisa from '../../../assets/icons/withdraw/icon_visa.svg';
 
 import { WALLET_IMAGES } from '../MyWallet/myWalletScreenAssets';
 

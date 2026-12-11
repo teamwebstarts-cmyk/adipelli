@@ -1,9 +1,9 @@
-import LocationPinGrayIcon from '../../assets/icons/view on map screen icosn/Layer 2-1.svg';
-import MapActionFilterIcon from '../../assets/icons/view on map screen icosn/map-action-filter.svg';
-import MapActionLocateIcon from '../../assets/icons/view on map screen icosn/map-action-locate.svg';
-import MapCenterGlowIcon from '../../assets/icons/view on map screen icosn/Group 1171278086.svg';
-import MapMarkerGasIcon from '../../assets/icons/view on map screen icosn/map-marker-gas-station.svg';
-import MapMarkerStoreIcon from '../../assets/icons/view on map screen icosn/map-marker-store.svg';
+import LocationPinGrayIcon from '../../assets/icons/view_on_map_screen_icosn/layer_2_1.svg';
+import MapActionFilterIcon from '../../assets/icons/view_on_map_screen_icosn/map_action_filter.svg';
+import MapActionLocateIcon from '../../assets/icons/view_on_map_screen_icosn/map_action_locate.svg';
+import MapCenterGlowIcon from '../../assets/icons/view_on_map_screen_icosn/group_1171278086.svg';
+import MapMarkerGasIcon from '../../assets/icons/view_on_map_screen_icosn/map_marker_gas_station.svg';
+import MapMarkerStoreIcon from '../../assets/icons/view_on_map_screen_icosn/map_marker_store.svg';
 
 import type { HomeStoreCardData } from './homeStoreCardAssets';
 import { HOME_ASSETS } from './homeScreenAssets';
@@ -15,7 +15,7 @@ import {
 export const VIEW_ON_MAP_DEFAULT_ADDRESS = '14 Victoria Rd, Nottingham, UK';
 
 export const VIEW_ON_MAP_ASSETS = {
-  mapFallback: require('../../assets/images/view-on-map/map-background.png'),
+  mapFallback: require('../../assets/images/view_on_map/map_background.png'),
 } as const;
 
 export const VIEW_ON_MAP_ICONS = {

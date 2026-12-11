@@ -3,7 +3,7 @@
  * Header/back/card deco match Forgot Password (504:1472).
  */
 
-import MascotVerifyOtp from '../../assets/images/auth/sign-in/verfy otp.svg';
+import MascotVerifyOtp from '../../assets/images/auth/sign_in/verfy_otp.svg';
 import { FORGOT_PASSWORD_ASSETS } from './forgotPasswordAssets';
 
 export const VERIFY_OTP_ASSETS = {

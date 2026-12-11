@@ -4,6 +4,7 @@ import { User } from "./user";
 import { Session as SessionApi } from "./session";
 import { resetLocationPermissionSessionGuard } from "../utils/ensureLocationPermission";
 import { resetPostAuthPermissionsGuard } from "../utils/postAuthPermissions";
+import { MOCK_ENABLED } from "../mock/config";
 
 const AUTHINFO_KEY = 'authInfo';
 
@@ -82,6 +83,13 @@ class Session {
                 logger.debug('[Session] No token or user found locally');
                 this.lastSessionCheck = { result: false, timestamp: Date.now() };
                 return false;
+            }
+
+            // Mock mode: trust local storage. There is no server to validate
+            // against, and waiting on a request would only delay cold start.
+            if (MOCK_ENABLED) {
+                this.lastSessionCheck = { result: true, timestamp: Date.now() };
+                return true;
             }
 
             // Use cached result if available and not forcing check

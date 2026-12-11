@@ -1,8 +1,8 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import StoreIcon from '@/assets/icons/trending-product/store-icon.svg';
-import HeartIcon from '@/assets/icons/home scree/Group.svg';
-import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
+import StoreIcon from '@/assets/icons/trending_product/store_icon.svg';
+import HeartIcon from '@/assets/icons/home_scree/group.svg';
+import HeartOutlineIcon from '@/assets/icons/home_scree/group_outline.svg';
 
 /** Figma 858:1462 — vertical store deal carousel card. */
 export const STORE_DEAL_CARD_LAYOUT = {

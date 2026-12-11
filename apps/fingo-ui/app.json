@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "FYNGO UI",
+    "name": "FYNGO UI Demo",
     "slug": "fingo-ui",
     "scheme": "fingo-ui",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": false,
+    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",

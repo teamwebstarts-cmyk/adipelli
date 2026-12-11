@@ -13,7 +13,7 @@ import { hasDisplayableProductName, normalizeProductName } from '@adipeli/shared
 import { resolveImageUrl } from '../../services/utils';
 import { getProductPlaceholder } from '../../utils/fallbackImages';
 
-const PLACEHOLDER_IMAGE: ImageSourcePropType = require('../../assets/images/mascot-fox.png');
+const PLACEHOLDER_IMAGE: ImageSourcePropType = require('../../assets/images/mascot_fox.png');
 
 /**
  * Clamp the displayed coin count so the pill never wraps onto a second

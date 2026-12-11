@@ -15,7 +15,7 @@ import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';
-import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import TopToMiddleBg from '@/assets/images/auth/sign_in/background_gradients_withi_is_usie_some_of_the_sceene_for_top_to_middle.svg';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 

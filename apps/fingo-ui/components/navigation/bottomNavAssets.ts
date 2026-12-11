@@ -1,15 +1,15 @@
 import type { ComponentType } from 'react';
 
-import HomeActiveIcon from '../../assets/icons/Fyng buttom nav icons/Group-3.svg';
-import DealsActiveIcon from '../../assets/icons/Fyng buttom nav icons/Group-2.svg';
-import PlayActiveIcon from '../../assets/icons/Fyng buttom nav icons/play-controller.svg';
-import ProfileActiveIcon from '../../assets/icons/Fyng buttom nav icons/Group.svg';
-import ScanIcon from '../../assets/icons/Fyng buttom nav icons/vuesax/bold/scan.svg';
-import MiddleScanIcon from '../../assets/icons/Fyng buttom nav icons/middle-scan.svg';
-import HomeInactiveIcon from '../../assets/icons/Fyng buttom nav icons/inactive/home.svg';
-import DealsInactiveIcon from '../../assets/icons/Fyng buttom nav icons/inactive/deals.svg';
-import PlayInactiveIcon from '../../assets/icons/Fyng buttom nav icons/inactive/play-controller.svg';
-import ProfileInactiveIcon from '../../assets/icons/Fyng buttom nav icons/inactive/profile.svg';
+import HomeActiveIcon from '../../assets/icons/fyng_buttom_nav_icons/group_3.svg';
+import DealsActiveIcon from '../../assets/icons/fyng_buttom_nav_icons/group_2.svg';
+import PlayActiveIcon from '../../assets/icons/fyng_buttom_nav_icons/play_controller.svg';
+import ProfileActiveIcon from '../../assets/icons/fyng_buttom_nav_icons/group.svg';
+import ScanIcon from '../../assets/icons/fyng_buttom_nav_icons/vuesax/bold/scan.svg';
+import MiddleScanIcon from '../../assets/icons/fyng_buttom_nav_icons/middle_scan.svg';
+import HomeInactiveIcon from '../../assets/icons/fyng_buttom_nav_icons/inactive/home.svg';
+import DealsInactiveIcon from '../../assets/icons/fyng_buttom_nav_icons/inactive/deals.svg';
+import PlayInactiveIcon from '../../assets/icons/fyng_buttom_nav_icons/inactive/play_controller.svg';
+import ProfileInactiveIcon from '../../assets/icons/fyng_buttom_nav_icons/inactive/profile.svg';
 
 import type { MainTabParamList } from '@/navigation/types';
 

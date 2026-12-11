@@ -1,12 +1,12 @@
 import type { HomeStoreCardData } from '@/screens/Dashboard/figma/homeStoreCardAssets';
 
-import CenterGlowIcon from '@/assets/icons/view-on-map/center-glow.svg';
-import MapRadiusBoundaryIcon from '@/assets/icons/view-on-map/map-radius-boundary.svg';
-import MapMarkerStoreIcon from '@/assets/icons/view-on-map/map-marker-store.svg';
-import MapMarkerGasIcon from '@/assets/icons/view-on-map/map-marker-gas-station.svg';
-import LocationPinGrayIcon from '@/assets/icons/view-on-map/location-pin-gray.svg';
-import MapActionLocateIcon from '@/assets/icons/view-on-map/map-action-locate.svg';
-import MapActionFilterIcon from '@/assets/icons/view-on-map/map-action-filter.svg';
+import CenterGlowIcon from '@/assets/icons/view_on_map/center_glow.svg';
+import MapRadiusBoundaryIcon from '@/assets/icons/view_on_map/map_radius_boundary.svg';
+import MapMarkerStoreIcon from '@/assets/icons/view_on_map/map_marker_store.svg';
+import MapMarkerGasIcon from '@/assets/icons/view_on_map/map_marker_gas_station.svg';
+import LocationPinGrayIcon from '@/assets/icons/view_on_map/location_pin_gray.svg';
+import MapActionLocateIcon from '@/assets/icons/view_on_map/map_action_locate.svg';
+import MapActionFilterIcon from '@/assets/icons/view_on_map/map_action_filter.svg';
 
 export type ViewOnMapStore = HomeStoreCardData & {
   latitude: number;

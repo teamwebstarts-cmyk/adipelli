@@ -1,10 +1,10 @@
-import CornerBottomLeft from '@/assets/icons/scan/corner-bl.svg';
-import CornerBottomRight from '@/assets/icons/scan/corner-br.svg';
-import CornerTopLeft from '@/assets/icons/scan/corner-tl.svg';
-import CornerTopRight from '@/assets/icons/scan/corner-tr.svg';
-import CameraFlipIcon from '@/assets/icons/scan/icon-camera-flip.svg';
-import MoreOptionsIcon from '@/assets/icons/scan/icon-more-options.svg';
-import ScanFrameIcon from '@/assets/icons/scan/scan-frame.svg';
+import CornerBottomLeft from '@/assets/icons/scan/corner_bl.svg';
+import CornerBottomRight from '@/assets/icons/scan/corner_br.svg';
+import CornerTopLeft from '@/assets/icons/scan/corner_tl.svg';
+import CornerTopRight from '@/assets/icons/scan/corner_tr.svg';
+import CameraFlipIcon from '@/assets/icons/scan/icon_camera_flip.svg';
+import MoreOptionsIcon from '@/assets/icons/scan/icon_more_options.svg';
+import ScanFrameIcon from '@/assets/icons/scan/scan_frame.svg';
 
 /** Figma 517:3666 (scanner) + 517:3704 (manual entry) — 428×926 frame. */
 export const SCANNER_LAYOUT = {

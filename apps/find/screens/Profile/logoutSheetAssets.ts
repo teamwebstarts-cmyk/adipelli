@@ -1,4 +1,4 @@
-import IconLogOut from '../../assets/icons/settingicons/Group 1171277803.svg';
+import IconLogOut from '../../assets/icons/settingicons/group_1171277803.svg';
 
 /**
  * Logout bottom-sheet design tokens. Mirrors the profile-account sheet

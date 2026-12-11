@@ -6,6 +6,8 @@ import axios, { AxiosInstance, AxiosError, AxiosResponse } from "axios";
 import { Platform } from "react-native";
 import Constants from "expo-constants";
 import { getApiErrorUserMessage } from "../utils/apiErrorMessage";
+import { MOCK_ENABLED } from "../mock/config";
+import { mockAdapter } from "../mock/mockAdapter";
 
 export const AUTHINFO_KEY = "authInfo";
 
@@ -390,6 +392,9 @@ export function makeApi(
 
   const api = axios.create({
     baseURL: getApiBaseUrl(),
+    // Mock mode: every request is answered locally by `mock/mockAdapter.ts`.
+    // When MOCK_ENABLED is false this is undefined and axios uses its default.
+    ...(MOCK_ENABLED ? { adapter: mockAdapter } : null),
     headers: {
       "Content-Type": contentType,
       // Disable HTTP keep-alive: React Native's HTTP stack (and many middleboxes

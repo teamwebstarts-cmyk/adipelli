@@ -7,7 +7,7 @@ import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';
 import { FyngoScreenHeader } from '@/components/common/FyngoScreenHeader';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
-import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import TopToMiddleBg from '@/assets/images/auth/sign_in/background_gradients_withi_is_usie_some_of_the_sceene_for_top_to_middle.svg';
 
 import { ScanOrangeButton } from '../scanFigmaUi';
 import { SCAN_COPY } from '../scanScreenAssets';

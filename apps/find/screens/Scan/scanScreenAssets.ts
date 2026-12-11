@@ -1,13 +1,13 @@
-import CornerBottomLeft from '@/assets/icons/scan/corner-bl.svg';
-import CornerBottomRight from '@/assets/icons/scan/corner-br.svg';
-import CornerTopLeft from '@/assets/icons/scan/corner-tl.svg';
-import CornerTopRight from '@/assets/icons/scan/corner-tr.svg';
-import PermissionCameraBadge from '@/assets/icons/scan/permission-camera-access.svg';
-import PermissionScannerGraphic from '@/assets/icons/scan/permission-barcode-icon.svg';
+import CornerBottomLeft from '@/assets/icons/scan/corner_bl.svg';
+import CornerBottomRight from '@/assets/icons/scan/corner_br.svg';
+import CornerTopLeft from '@/assets/icons/scan/corner_tl.svg';
+import CornerTopRight from '@/assets/icons/scan/corner_tr.svg';
+import PermissionCameraBadge from '@/assets/icons/scan/permission_camera_access.svg';
+import PermissionScannerGraphic from '@/assets/icons/scan/permission_barcode_icon.svg';
 
 export const SCAN_ASSETS = {
-  cameraPreview: require('@/assets/images/scan/camera-preview.png'),
-  permissionIconGlow: require('@/assets/icons/scan/permission-icon-glow.png'),
+  cameraPreview: require('@/assets/images/scan/camera_preview.png'),
+  permissionIconGlow: require('@/assets/icons/scan/permission_icon_glow.png'),
 } as const;
 
 export const SCAN_ICONS = {

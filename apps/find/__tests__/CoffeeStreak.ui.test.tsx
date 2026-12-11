@@ -48,7 +48,7 @@ jest.mock("expo-linear-gradient", () => ({
 }));
 
 jest.mock(
-  "@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg",
+  "@/assets/images/auth/sign_in/background_gradients_withi_is_usie_some_of_the_sceene_for_top_to_middle.svg",
   () => "SvgMock",
 );
 

@@ -15,8 +15,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import AgeCakeIcon from '@/assets/icons/onboarding/icon-age-cake.svg';
-import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import AgeCakeIcon from '@/assets/icons/onboarding/icon_age_cake.svg';
+import TopToMiddleBg from '@/assets/images/auth/sign_in/background_gradients_withi_is_usie_some_of_the_sceene_for_top_to_middle.svg';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { SettingsBackButton } from '@/screens/Profile/settingsFigmaUi';
 import { AuthCardBackground } from '@/screens/Auth/authFigmaUi';

@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import BackArrowIcon from '@/assets/icons/auth/sign_in/icon_back_arrow.svg';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 

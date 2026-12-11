@@ -16,19 +16,19 @@ import type { ImageSourcePropType } from 'react-native';
 
 import { SEARCH_BAR_BORDER } from '@/components/search/searchBarAssets';
 import { isCategoryAgeRestricted } from '@/services/ageRestriction';
-import BackArrowIcon from '../../../assets/icons/auth/sign-in/icon-back-arrow.svg';
-import ExpandDownIcon from '../../../assets/icons/smart-basket/icon-expand-down.svg';
-import ExpandUpIcon from '../../../assets/icons/smart-basket/icon-expand-up.svg';
-import HeartFilledIcon from '../../../assets/icons/smart-basket/icon-heart-filled.svg';
-import HeartOutlineIcon from '../../../assets/icons/smart-basket/icon-heart-outline.svg';
-import HelpIcon from '../../../assets/icons/smart-basket/icon-help.svg';
-import SearchIcon from '../../../assets/icons/smart-basket/icon-search.svg';
-import BasketModalIcon from '../../../assets/icons/smart-basket/icon-basket-modal.svg';
-import CompareDiscoveryIcon from '../../../assets/icons/smart-basket/icon-compare-discovery.svg';
-import CompareEmptyIcon from '../../../assets/icons/smart-basket/icon-compare-empty.svg';
-import CardCartAddIcon from '../../../assets/icons/smart-basket/icon-card-cart-add.svg';
-import CartBadgeIcon from '../../../assets/icons/smart-basket/icon-cart-badge.svg';
-import CartCountBadgeIcon from '../../../assets/icons/smart-basket/icon-cart-count-badge.svg';
+import BackArrowIcon from '../../../assets/icons/auth/sign_in/icon_back_arrow.svg';
+import ExpandDownIcon from '../../../assets/icons/smart_basket/icon_expand_down.svg';
+import ExpandUpIcon from '../../../assets/icons/smart_basket/icon_expand_up.svg';
+import HeartFilledIcon from '../../../assets/icons/smart_basket/icon_heart_filled.svg';
+import HeartOutlineIcon from '../../../assets/icons/smart_basket/icon_heart_outline.svg';
+import HelpIcon from '../../../assets/icons/smart_basket/icon_help.svg';
+import SearchIcon from '../../../assets/icons/smart_basket/icon_search.svg';
+import BasketModalIcon from '../../../assets/icons/smart_basket/icon_basket_modal.svg';
+import CompareDiscoveryIcon from '../../../assets/icons/smart_basket/icon_compare_discovery.svg';
+import CompareEmptyIcon from '../../../assets/icons/smart_basket/icon_compare_empty.svg';
+import CardCartAddIcon from '../../../assets/icons/smart_basket/icon_card_cart_add.svg';
+import CartBadgeIcon from '../../../assets/icons/smart_basket/icon_cart_badge.svg';
+import CartCountBadgeIcon from '../../../assets/icons/smart_basket/icon_cart_count_badge.svg';
 import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 export const SMART_BASKET_LAYOUT = {
@@ -199,10 +199,10 @@ export const SMART_BASKET_CARD_SHADOW = {
 
 export const SMART_BASKET_IMAGES = {
   coin: FYNGO_COIN_IMAGE,
-  productCake: require('../../../assets/images/smart-basket/product-cake.png'),
-  productCroissant: require('../../../assets/images/smart-basket/product-croissant.png'),
-  productDonut: require('../../../assets/images/smart-basket/product-donut.png'),
-  productEnergy: require('../../../assets/images/smart-basket/product-energy.png'),
+  productCake: require('../../../assets/images/smart_basket/product_cake.png'),
+  productCroissant: require('../../../assets/images/smart_basket/product_croissant.png'),
+  productDonut: require('../../../assets/images/smart_basket/product_donut.png'),
+  productEnergy: require('../../../assets/images/smart_basket/product_energy.png'),
 } as const;
 
 export const SMART_BASKET_ICONS = {

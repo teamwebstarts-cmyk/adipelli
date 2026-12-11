@@ -1,8 +1,8 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import StoreIcon from '@/assets/icons/trending-product/store-icon.svg';
-import HeartIcon from '@/assets/icons/home scree/Group.svg';
-import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
+import StoreIcon from '@/assets/icons/trending_product/store_icon.svg';
+import HeartIcon from '@/assets/icons/home_scree/group.svg';
+import HeartOutlineIcon from '@/assets/icons/home_scree/group_outline.svg';
 
 /**
  * Figma 758:2907 — Donut Box card.
@@ -80,11 +80,11 @@ export const TRENDING_PRODUCT_CARD_ICONS = {
 } as const;
 
 export const TRENDING_PRODUCT_IMAGES = {
-  chocolateTruffleCake: require('../../assets/images/search-trending/chocolate-truffle-cake.png'),
-  freshCroissantCombo: require('../../assets/images/search-trending/fresh-croissant-combo.png'),
-  donutBox: require('../../assets/images/search-trending/donut-box.png'),
-  energyDrinkCombo: require('../../assets/images/search-trending/energy-drink-combo.png'),
-  goldCoin: require('../../assets/images/product details images/ChatGPT Image May 21, 2026, 11_08_18 PM 2.png'),
+  chocolateTruffleCake: require('../../assets/images/search_trending/chocolate_truffle_cake.png'),
+  freshCroissantCombo: require('../../assets/images/search_trending/fresh_croissant_combo.png'),
+  donutBox: require('../../assets/images/search_trending/donut_box.png'),
+  energyDrinkCombo: require('../../assets/images/search_trending/energy_drink_combo.png'),
+  goldCoin: require('../../assets/images/product_details_images/chatgpt_image_may_21_2026_11_08_18_pm_2.png'),
 } as const;
 
 export type TrendingProductCardData = {

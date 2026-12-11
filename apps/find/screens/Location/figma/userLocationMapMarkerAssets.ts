@@ -1,4 +1,4 @@
-import UserLocationPulseIcon from '@/assets/icons/select-on-map/location-picker-marker.svg';
+import UserLocationPulseIcon from '@/assets/icons/select_on_map/location_picker_marker.svg';
 
 /**
  * Canonical user-location map marker — orange concentric pulse rings + #FE5200 centre dot.

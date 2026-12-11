@@ -1,17 +1,17 @@
-import SearchIcon from '../../assets/icons/home scree/Vector-1.svg';
+import SearchIcon from '../../assets/icons/home_scree/vector_1.svg';
 
 export const SELECT_ON_MAP_DEFAULT_ADDRESS = '14 Victoria Rd, Nottingham, UK';
 
 /** Figma 517:3619–3622 — marker rings exported as PNG (not SVG). */
 export const SELECT_ON_MAP_MARKER_ASSETS = {
-  ringOuter: require('../../assets/images/select-on-map/marker/ring-outer.png'),
-  ringMid: require('../../assets/images/select-on-map/marker/ring-mid.png'),
-  ringInner: require('../../assets/images/select-on-map/marker/ring-inner.png'),
-  dot: require('../../assets/images/select-on-map/marker/dot.png'),
+  ringOuter: require('../../assets/images/select_on_map/marker/ring_outer.png'),
+  ringMid: require('../../assets/images/select_on_map/marker/ring_mid.png'),
+  ringInner: require('../../assets/images/select_on_map/marker/ring_inner.png'),
+  dot: require('../../assets/images/select_on_map/marker/dot.png'),
 } as const;
 
 export const SELECT_ON_MAP_ASSETS = {
-  mapFallback: require('../../assets/images/select-on-map/map-background.png'),
+  mapFallback: require('../../assets/images/select_on_map/map_background.png'),
 } as const;
 
 export const SELECT_ON_MAP_ICONS = {

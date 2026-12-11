@@ -24,7 +24,7 @@ import MapView, {
     type MapStyleElement,
     type Region,
 } from 'react-native-maps';
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import BackArrowIcon from '@/assets/icons/auth/sign_in/icon_back_arrow.svg';
 import { SEARCH_BAR_BORDER } from '@/components/search/searchBarAssets';
 
 import {

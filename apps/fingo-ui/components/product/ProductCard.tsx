@@ -10,9 +10,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import CoinIcon from '@/assets/icons/home scree/coin.svg';
-import HeartIcon from '@/assets/icons/home scree/Group.svg';
-import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
+import CoinIcon from '@/assets/icons/home_scree/coin.svg';
+import HeartIcon from '@/assets/icons/home_scree/group.svg';
+import HeartOutlineIcon from '@/assets/icons/home_scree/group_outline.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { u } from '@/utils/figmaScale';
 

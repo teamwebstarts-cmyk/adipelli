@@ -1,8 +1,8 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import StoreIcon from '@/assets/icons/trending-product/store-icon.svg';
-import HeartIcon from '@/assets/icons/home scree/Group.svg';
-import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
+import StoreIcon from '@/assets/icons/trending_product/store_icon.svg';
+import HeartIcon from '@/assets/icons/home_scree/group.svg';
+import HeartOutlineIcon from '@/assets/icons/home_scree/group_outline.svg';
 
 export const TRENDING_PRODUCT_CARD_LAYOUT = {
   width: 385,
@@ -80,7 +80,7 @@ import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
 export const TRENDING_PRODUCT_IMAGES = {
   goldCoin: FYNGO_COIN_IMAGE,
-  fallback: require('../../assets/images/search-trending/donut-box.png'),
+  fallback: require('../../assets/images/search_trending/donut_box.png'),
 } as const;
 
 export type TrendingProductCardData = {

@@ -12,8 +12,8 @@ import {
 } from 'react-native';
 
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
-import HeartIcon from '@/assets/icons/home scree/Group.svg';
-import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
+import HeartIcon from '@/assets/icons/home_scree/group.svg';
+import HeartOutlineIcon from '@/assets/icons/home_scree/group_outline.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { u } from '@/utils/figmaScale';
 

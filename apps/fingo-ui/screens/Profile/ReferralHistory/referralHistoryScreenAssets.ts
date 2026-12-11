@@ -1,9 +1,9 @@
-import IconCompleteChart from '../../../assets/icons/referral-history/icon-complete-chart.svg';
-import IconStepCheckBlue from '../../../assets/icons/referral-history/icon-step-check-blue.svg';
-import IconStepCheckGreen from '../../../assets/icons/referral-history/icon-step-check-green.svg';
-import IconStepCheckYellow from '../../../assets/icons/referral-history/icon-step-check-yellow.svg';
-import IconStepEmpty from '../../../assets/icons/referral-history/icon-step-empty.svg';
-import IconTotalReferral from '../../../assets/icons/referral-history/icon-total-referral.svg';
+import IconCompleteChart from '../../../assets/icons/referral_history/icon_complete_chart.svg';
+import IconStepCheckBlue from '../../../assets/icons/referral_history/icon_step_check_blue.svg';
+import IconStepCheckGreen from '../../../assets/icons/referral_history/icon_step_check_green.svg';
+import IconStepCheckYellow from '../../../assets/icons/referral_history/icon_step_check_yellow.svg';
+import IconStepEmpty from '../../../assets/icons/referral_history/icon_step_empty.svg';
+import IconTotalReferral from '../../../assets/icons/referral_history/icon_total_referral.svg';
 
 /** Figma 1009:2260 — Referral History (428×926). */
 export const REFERRAL_HISTORY_LAYOUT = {
@@ -75,7 +75,7 @@ export const REFERRAL_HISTORY_LAYOUT = {
 } as const;
 
 export const REFERRAL_HISTORY_IMAGES = {
-  avatar: require('../../../assets/images/referral-history/avatar.png'),
+  avatar: require('../../../assets/images/referral_history/avatar.png'),
 } as const;
 
 export const REFERRAL_HISTORY_ICONS = {

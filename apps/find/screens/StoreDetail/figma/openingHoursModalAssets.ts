@@ -1,4 +1,4 @@
-import ClockIcon from '../../../assets/icons/shop-detail/icon-opening-hours-clock.svg';
+import ClockIcon from '../../../assets/icons/shop_detail/icon_opening_hours_clock.svg';
 
 /** Figma 801:3396 / 801:3373 / 801:3402 — Opening Hours bottom sheet. */
 export const OPENING_HOURS_MODAL_LAYOUT = {

@@ -35,8 +35,8 @@ import { MapPin } from 'lucide-react-native';
 import { DeviceEventEmitter } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
-import SelectOnMapTopGradient from '@/assets/images/select-on-map/top-gradient.svg';
+import BackArrowIcon from '@/assets/icons/auth/sign_in/icon_back_arrow.svg';
+import SelectOnMapTopGradient from '@/assets/images/select_on_map/top_gradient.svg';
 import { useFigmaScale } from '@/hooks/useFigmaScale';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { FyngoSearchBar } from '@/components/search';

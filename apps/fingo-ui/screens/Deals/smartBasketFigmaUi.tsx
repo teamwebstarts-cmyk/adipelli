@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import ScannerIcon from '@/assets/icons/common/search-scanner-icon.svg';
+import ScannerIcon from '@/assets/icons/common/search_scanner_icon.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {

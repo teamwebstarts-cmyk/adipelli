@@ -139,7 +139,17 @@ function mapFeedToDashboardState(feed: HomeFeedResponse) {
     })
     .filter((deal): deal is ProductCardData => deal != null)
     .filter((deal, index, arr) => arr.findIndex((d) => d.id === deal.id) === index)
-    .filter((deal) => !!deal.promoProductId);
+    // Keep both promo and regular deal cards.
+    //
+    // This used to be `.filter((deal) => !!deal.promoProductId)`, which
+    // silently dropped every non-promo card: `mapDealToProductCard` never
+    // sets `promoProductId` (only `mapPromoDealToProductCard` does), and the
+    // backend only marks promos. So whenever the server returned ordinary
+    // deals (the normal case) the home carousel rendered empty.
+    //
+    // The intended rule is "only cards that have a badge", which both mappers
+    // already enforce by returning `null` when there is no offer.
+    .filter((deal) => !!deal.badge);
 
   const feedStores = feed.stores || [];
   const stations = feedStores

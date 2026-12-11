@@ -1,14 +1,14 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import IconPaidClock from '../../../assets/icons/receipt-details/icon-paid-clock.svg';
-import IconPaymentSuccess from '../../../assets/icons/receipt-details/icon-payment-success.svg';
-import IconPaymentCardStar from '../../../assets/icons/receipt-details/icon-payment-card-star.svg';
-import IconDownload from '../../../assets/icons/receipt-details/icon-download.svg';
-import IconShare from '../../../assets/icons/receipt-details/icon-share.svg';
-import IconReport from '../../../assets/icons/receipt-details/icon-report.svg';
-import IconLocationPinYellow from '../../../assets/icons/receipt-details/icon-location-pin-yellow.svg';
-import IconSummaryDivider from '../../../assets/icons/receipt-details/icon-summary-divider.svg';
-import IconDistancePin from '../../../assets/icons/receipt-details/icon-distance-pin.svg';
+import IconPaidClock from '../../../assets/icons/receipt_details/icon_paid_clock.svg';
+import IconPaymentSuccess from '../../../assets/icons/receipt_details/icon_payment_success.svg';
+import IconPaymentCardStar from '../../../assets/icons/receipt_details/icon_payment_card_star.svg';
+import IconDownload from '../../../assets/icons/receipt_details/icon_download.svg';
+import IconShare from '../../../assets/icons/receipt_details/icon_share.svg';
+import IconReport from '../../../assets/icons/receipt_details/icon_report.svg';
+import IconLocationPinYellow from '../../../assets/icons/receipt_details/icon_location_pin_yellow.svg';
+import IconSummaryDivider from '../../../assets/icons/receipt_details/icon_summary_divider.svg';
+import IconDistancePin from '../../../assets/icons/receipt_details/icon_distance_pin.svg';
 
 import { HOME_ASSETS, HOME_ICONS } from '@/screens/Home/homeScreenAssets';
 import { REWARDS_SHARED_LAYOUT } from '../shared/rewardsSharedAssets';

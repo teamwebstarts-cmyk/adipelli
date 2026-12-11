@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Image, StyleSheet } from 'react-native';
 
-const splashImage = require('../assets/images/flash and onbording images/Splash.png');
+const splashImage = require('../assets/images/flash_and_onbording_images/splash.png');
 
 const SPLASH_BG = '#FFF5EB';
 export const SPLASH_FADE_OUT_MS = 250;

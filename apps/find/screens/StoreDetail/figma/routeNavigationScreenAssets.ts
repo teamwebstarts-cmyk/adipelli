@@ -1,16 +1,16 @@
-import BackBgIcon from '../../../assets/icons/store-details/back-bg.svg';
-import BackArrowIcon from '../../../assets/icons/store-details/icon-back-arrow.svg';
-import RecenterIcon from '../../../assets/icons/route-navigation/icon-recenter.svg';
-import ThenTurnIcon from '../../../assets/icons/route-navigation/icon-then-turn.svg';
-import LiveLocationIcon from '../../../assets/icons/route-navigation/icon-live-location.svg';
-import SearchRadiusIcon from '../../../assets/icons/route-navigation/icon-search-radius.svg';
+import BackBgIcon from '../../../assets/icons/store_details/back_bg.svg';
+import BackArrowIcon from '../../../assets/icons/store_details/icon_back_arrow.svg';
+import RecenterIcon from '../../../assets/icons/route_navigation/icon_recenter.svg';
+import ThenTurnIcon from '../../../assets/icons/route_navigation/icon_then_turn.svg';
+import LiveLocationIcon from '../../../assets/icons/route_navigation/icon_live_location.svg';
+import SearchRadiusIcon from '../../../assets/icons/route_navigation/icon_search_radius.svg';
 
 import {
   ROUTE_OVERVIEW_MODAL_COPY,
   ROUTE_OVERVIEW_MODAL_ICONS,
 } from './routeOverviewModalAssets';
 
-const ROUTE_NAVIGATION_FALLBACK_MAP = require('../../../assets/images/select-on-map/map-background.png');
+const ROUTE_NAVIGATION_FALLBACK_MAP = require('../../../assets/images/select_on_map/map_background.png');
 
 const ROUTE_NAVIGATION_DEFAULT_REGION = {
   latitude: 22.9802424,

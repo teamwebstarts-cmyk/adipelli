@@ -1,11 +1,11 @@
-import IconTotalWithdrawn from '../../assets/icons/withdraw-history/icon-total-withdrawn.svg';
-import IconPendingCount from '../../assets/icons/withdraw-history/icon-pending-count.svg';
-import IconStatusPending from '../../assets/icons/withdraw-history/icon-status-pending.svg';
-import IconStatusProcessing from '../../assets/icons/withdraw-history/icon-status-processing.svg';
-import IconStatusCompleted from '../../assets/icons/withdraw-history/icon-status-completed.svg';
-import IconStatusFailed from '../../assets/icons/withdraw-history/icon-status-failed.svg';
-import IconMethodPayPal from '../../assets/icons/withdraw-history/icon-method-paypal.svg';
-import IconMethodBank from '../../assets/icons/withdraw-history/icon-method-bank.svg';
+import IconTotalWithdrawn from '../../assets/icons/withdraw_history/icon_total_withdrawn.svg';
+import IconPendingCount from '../../assets/icons/withdraw_history/icon_pending_count.svg';
+import IconStatusPending from '../../assets/icons/withdraw_history/icon_status_pending.svg';
+import IconStatusProcessing from '../../assets/icons/withdraw_history/icon_status_processing.svg';
+import IconStatusCompleted from '../../assets/icons/withdraw_history/icon_status_completed.svg';
+import IconStatusFailed from '../../assets/icons/withdraw_history/icon_status_failed.svg';
+import IconMethodPayPal from '../../assets/icons/withdraw_history/icon_method_paypal.svg';
+import IconMethodBank from '../../assets/icons/withdraw_history/icon_method_bank.svg';
 
 /** Figma-aligned Withdraw History (428×926). */
 export const WITHDRAW_HISTORY_LAYOUT = {

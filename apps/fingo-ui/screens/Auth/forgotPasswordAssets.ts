@@ -3,8 +3,8 @@
  * Reuses sign-up icons/images; screen-specific mascot in sign-up images folder.
  */
 
-import IconQuestionMark from '../../assets/icons/auth/sign-up/icon-question-mark.svg';
-import MascotForgotSvg from '../../assets/images/auth/sign-in/forget scree charager.svg';
+import IconQuestionMark from '../../assets/icons/auth/sign_up/icon_question_mark.svg';
+import MascotForgotSvg from '../../assets/images/auth/sign_in/forget_scree_charager.svg';
 
 import { SIGN_UP_ASSETS } from './signUpAssets';
 
@@ -14,7 +14,7 @@ export const FORGOT_PASSWORD_ASSETS = {
   iconBackArrow: SIGN_UP_ASSETS.iconBackArrow,
   iconEmail: SIGN_UP_ASSETS.iconEmail,
   iconQuestionMark: IconQuestionMark,
-  mascotForgot: require('../../assets/images/auth/sign-up/mascot-forgot.png'),
+  mascotForgot: require('../../assets/images/auth/sign_up/mascot_forgot.png'),
   mascotForgotSvg: MascotForgotSvg,
 } as const;
 

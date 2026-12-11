@@ -2,14 +2,14 @@
  * Password Changed Successfully — Figma node 504:1613.
  */
 
-import IconBackArrow from '../../assets/icons/auth/sign-up/icon-back-arrow.svg';
-import IconBackBg from '../../assets/icons/auth/sign-up/icon-back-bg.svg';
-import BgTopGradient from '../../assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
-import MascotSuccess from '../../assets/images/auth/sign-in/password cahnge succefull scree character.svg';
+import IconBackArrow from '../../assets/icons/auth/sign_up/icon_back_arrow.svg';
+import IconBackBg from '../../assets/icons/auth/sign_up/icon_back_bg.svg';
+import BgTopGradient from '../../assets/images/auth/sign_in/background_gradients_withi_is_usie_some_of_the_sceene_for_top_to_middle.svg';
+import MascotSuccess from '../../assets/images/auth/sign_in/password_cahnge_succefull_scree_character.svg';
 
 export const PASSWORD_RESET_SUCCESS_ASSETS = {
   bgTopGradient: BgTopGradient,
-  cardBackground: require('../../assets/images/background image this was commen on all screen.png'),
+  cardBackground: require('../../assets/images/background_image_this_was_commen_on_all_screen.png'),
   mascotSuccess: MascotSuccess,
   iconBackBg: IconBackBg,
   iconBackArrow: IconBackArrow,

@@ -1,5 +1,5 @@
 export const EMPTY_STATE_ASSETS = {
-  mascot: require('../../assets/images/empty-state/mascot-fox-empty.png'),
+  mascot: require('../../assets/images/empty_state/mascot_fox_empty.png'),
 } as const;
 
 /** Figma 507:2567 — shared empty state layout (428×926). */

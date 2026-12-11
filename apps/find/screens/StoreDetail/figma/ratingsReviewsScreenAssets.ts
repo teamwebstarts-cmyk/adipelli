@@ -1,12 +1,12 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import SummaryStarsIcon from '../../../assets/icons/ratings-reviews/summary-stars-4-5.svg';
-import PencilWriteIcon from '../../../assets/icons/ratings-reviews/icon-pencil-write.svg';
-import ReviewStarFilledIcon from '../../../assets/icons/ratings-reviews/review-star-filled.svg';
-import ReviewStarEmptyIcon from '../../../assets/icons/ratings-reviews/review-star-empty.svg';
-import StarFilledIcon from '../../../assets/icons/ratings-reviews/star-filled.svg';
-import StarEmptyIcon from '../../../assets/icons/ratings-reviews/star-empty.svg';
-import MenuDotsIcon from '../../../assets/icons/ratings-reviews/icon-menu-dots.svg';
+import SummaryStarsIcon from '../../../assets/icons/ratings_reviews/summary_stars_4_5.svg';
+import PencilWriteIcon from '../../../assets/icons/ratings_reviews/icon_pencil_write.svg';
+import ReviewStarFilledIcon from '../../../assets/icons/ratings_reviews/review_star_filled.svg';
+import ReviewStarEmptyIcon from '../../../assets/icons/ratings_reviews/review_star_empty.svg';
+import StarFilledIcon from '../../../assets/icons/ratings_reviews/star_filled.svg';
+import StarEmptyIcon from '../../../assets/icons/ratings_reviews/star_empty.svg';
+import MenuDotsIcon from '../../../assets/icons/ratings_reviews/icon_menu_dots.svg';
 
 const SEGMENT_EMPTY = '#f1f1f1';
 
@@ -101,10 +101,10 @@ export const RATINGS_REVIEWS_LAYOUT = {
 } as const;
 
 export const RATINGS_REVIEWS_IMAGES = {
-  mascot: require('@/assets/images/store-details/mascot-fox.png'),
-  avatarCourtney: require('@/assets/images/store-details/avatar-courtney.png'),
-  avatarCameron: require('@/assets/images/store-details/avatar-cameron.png'),
-  avatarJane: require('@/assets/images/store-details/avatar-jane.png'),
+  mascot: require('@/assets/images/store_details/mascot_fox.png'),
+  avatarCourtney: require('@/assets/images/store_details/avatar_courtney.png'),
+  avatarCameron: require('@/assets/images/store_details/avatar_cameron.png'),
+  avatarJane: require('@/assets/images/store_details/avatar_jane.png'),
 } as const;
 
 export const RATINGS_REVIEWS_ICONS = {

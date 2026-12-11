@@ -1,6 +1,6 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import TimeClockIcon from '@/assets/icons/home scree/icon-time-clock.svg';
+import TimeClockIcon from '@/assets/icons/home_scree/icon_time_clock.svg';
 
 /** Figma nearby store cards — 800:2500, 848:2728, 710:1223. */
 export const HOME_STORE_CARD_LAYOUT = {

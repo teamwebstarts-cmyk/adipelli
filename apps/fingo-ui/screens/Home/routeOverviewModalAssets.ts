@@ -1,7 +1,7 @@
-import ClockIcon from '@/assets/icons/routeoveriew/Group 1171277702-1.svg';
-import DistanceIcon from '@/assets/icons/routeoveriew/Group 1171277702.svg';
-import VehicleIcon from '@/assets/icons/routeoveriew/Group-1.svg';
-import WalkingIcon from '@/assets/icons/routeoveriew/Group.svg';
+import ClockIcon from '@/assets/icons/routeoveriew/group_1171277702_1.svg';
+import DistanceIcon from '@/assets/icons/routeoveriew/group_1171277702.svg';
+import VehicleIcon from '@/assets/icons/routeoveriew/group_1.svg';
+import WalkingIcon from '@/assets/icons/routeoveriew/group.svg';
 
 /** Figma 766:3050 — Route Overview bottom sheet. */
 export const ROUTE_OVERVIEW_MODAL_LAYOUT = {

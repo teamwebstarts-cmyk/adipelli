@@ -1,8 +1,8 @@
 import type { FuelGradeKey } from '../storeDetailFuelHelpers';
 
-import FuelPricesIcon from '../../../assets/icons/store-details/icon-fuel-prices.svg';
-import FuelChevronIcon from '../../../assets/icons/store-details/icon-fuel-chevron.svg';
-import FuelUpdateIcon from '../../../assets/icons/store-details/icon-fuel-update.svg';
+import FuelPricesIcon from '../../../assets/icons/store_details/icon_fuel_prices.svg';
+import FuelChevronIcon from '../../../assets/icons/store_details/icon_fuel_chevron.svg';
+import FuelUpdateIcon from '../../../assets/icons/store_details/icon_fuel_update.svg';
 
 export const FUEL_PRICES_ICONS = {
   fuelPrices: FuelPricesIcon,

@@ -1,10 +1,10 @@
 import type { ComponentType } from 'react';
 
-import HomeIcon from '../../assets/icons/bottom-nav/Group-3.svg';
-import DealsIcon from '../../assets/icons/bottom-nav/Group-2.svg';
-import PlayIcon from '../../assets/icons/bottom-nav/play-controller.svg';
-import ProfileIcon from '../../assets/icons/bottom-nav/Group.svg';
-import MiddleScanIcon from '../../assets/icons/bottom-nav/middle-scan.svg';
+import HomeIcon from '../../assets/icons/bottom_nav/group_3.svg';
+import DealsIcon from '../../assets/icons/bottom_nav/group_2.svg';
+import PlayIcon from '../../assets/icons/bottom_nav/play_controller.svg';
+import ProfileIcon from '../../assets/icons/bottom_nav/group.svg';
+import MiddleScanIcon from '../../assets/icons/bottom_nav/middle_scan.svg';
 
 export type DealsRouteParams = {
   /** Open the For You tab instead of Store Deals. */

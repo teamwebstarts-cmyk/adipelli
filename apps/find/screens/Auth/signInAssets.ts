@@ -3,18 +3,18 @@
  * Folder: assets/icons/auth/sign-in + assets/images/auth/sign-in
  */
 
-import IconBackArrow from '../../assets/icons/auth/sign-in/icon-back-arrow.svg';
-import IconBackBg from '../../assets/icons/auth/sign-in/icon-back-bg.svg';
-import IconCoinText from '../../assets/icons/auth/sign-in/icon-coin-text.svg';
-import IconEmail from '../../assets/icons/auth/sign-in/icon-email.svg';
-import IconEye from '../../assets/icons/auth/sign-in/icon-eye.svg';
-import IconEyeOff from '../../assets/icons/auth/sign-in/icon-eye-off.svg';
-import IconGoogle from '../../assets/icons/auth/sign-in/icon-google.svg';
-import IconLock from '../../assets/icons/auth/sign-in/icon-lock.svg';
+import IconBackArrow from '../../assets/icons/auth/sign_in/icon_back_arrow.svg';
+import IconBackBg from '../../assets/icons/auth/sign_in/icon_back_bg.svg';
+import IconCoinText from '../../assets/icons/auth/sign_in/icon_coin_text.svg';
+import IconEmail from '../../assets/icons/auth/sign_in/icon_email.svg';
+import IconEye from '../../assets/icons/auth/sign_in/icon_eye.svg';
+import IconEyeOff from '../../assets/icons/auth/sign_in/icon_eye_off.svg';
+import IconGoogle from '../../assets/icons/auth/sign_in/icon_google.svg';
+import IconLock from '../../assets/icons/auth/sign_in/icon_lock.svg';
 export const SIGN_IN_ASSETS = {
-  headerBg: require('../../assets/images/auth/sign-in/header-bg.png'),
-  mascotFox: require('../../assets/images/auth/sign-in/mascot-fox.png'),
-  lineOrDivider: require('../../assets/images/auth/line-or-divider.png'),
+  headerBg: require('../../assets/images/auth/sign_in/header_bg.png'),
+  mascotFox: require('../../assets/images/auth/sign_in/mascot_fox.png'),
+  lineOrDivider: require('../../assets/images/auth/line_or_divider.png'),
   iconBackBg: IconBackBg,
   iconBackArrow: IconBackArrow,
   iconCoinText: IconCoinText,

@@ -35,9 +35,9 @@ import {
   type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
-import HeartIcon from '@/assets/icons/home scree/Group.svg';
-import HeartOutlineIcon from '@/assets/icons/home scree/Group-Outline.svg';
-import StoreBadgeIcon from '@/assets/icons/trending-product/store-icon.svg';
+import HeartIcon from '@/assets/icons/home_scree/group.svg';
+import HeartOutlineIcon from '@/assets/icons/home_scree/group_outline.svg';
+import StoreBadgeIcon from '@/assets/icons/trending_product/store_icon.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { u } from '@/utils/figmaScale';
 import { getProductPlaceholder } from '@/utils/fallbackImages';

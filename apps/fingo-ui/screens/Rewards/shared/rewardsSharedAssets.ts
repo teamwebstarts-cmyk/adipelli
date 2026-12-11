@@ -1,28 +1,28 @@
-import IconHelp from '../../../assets/icons/rewards/icon-help-question.svg';
-import IconChevron from '../../../assets/icons/rewards/icon-chevron-right.svg';
-import IconOffersBadge from '../../../assets/icons/rewards/icon-offers-perks.svg';
-import IconTaskBarcode from '../../../assets/icons/rewards/icon-task-barcode.svg';
-import IconTaskProgressRing from '../../../assets/icons/rewards/icon-task-progress-ring.svg';
-import IconActiveClock from '../../../assets/images/rewoard and offer icosn/Group-1.svg';
-import IconTierCheck from '../../../assets/icons/rewards/icon-tier-check.svg';
-import IconTierLockSilver from '../../../assets/images/rewoard and offer icosn/Group 1171278184.svg';
-import IconTierLockGold from '../../../assets/images/rewoard and offer icosn/Group 1171278185.svg';
-import IconQuickOverview from '../../../assets/images/rewoard and offer icosn/Planet.svg';
-import IconTiersDoc from '../../../assets/images/rewoard and offer icosn/Group 1171278110.svg';
-import IconCalendar from '../../../assets/images/rewoard and offer icosn/Group 1171278193.svg';
-import IconOffersTasks from '../../../assets/images/rewoard and offer icosn/Group 1171277804.svg';
-import IconEarnCoins from '../../../assets/images/rewoard and offer icosn/Group 1171277803.svg';
-import IconExclusiveOffers from '../../../assets/images/rewoard and offer icosn/Group 1171277803-1.svg';
-import IconUnlockTiers from '../../../assets/images/rewoard and offer icosn/Group 1171278110.svg';
-import IconScanStore from '../../../assets/images/rewoard and offer icosn/Group 1171278184.svg';
-import IconScanDate from '../../../assets/images/rewoard and offer icosn/Group 1171278185.svg';
-import IconScanTotal from '../../../assets/images/rewoard and offer icosn/Vector-2.svg';
-import IconCaptureCamera from '../../../assets/images/rewoard and offer icosn/Group 1171277809.svg';
-import IconFlash from '../../../assets/images/rewoard and offer icosn/Vector-1.svg';
-import IconClose from '../../../assets/images/rewoard and offer icosn/Vector-2.svg';
-import IconDivider from '../../../assets/images/rewoard and offer icosn/Vector 191.svg';
-import IconReceiptDivider from '../../../assets/images/rewoard and offer icosn/Vector 191.svg';
-import IconBullet from '../../../assets/images/rewoard and offer icosn/Ellipse 2378.svg';
+import IconHelp from '../../../assets/icons/rewards/icon_help_question.svg';
+import IconChevron from '../../../assets/icons/rewards/icon_chevron_right.svg';
+import IconOffersBadge from '../../../assets/icons/rewards/icon_offers_perks.svg';
+import IconTaskBarcode from '../../../assets/icons/rewards/icon_task_barcode.svg';
+import IconTaskProgressRing from '../../../assets/icons/rewards/icon_task_progress_ring.svg';
+import IconActiveClock from '../../../assets/images/rewoard_and_offer_icosn/group_1.svg';
+import IconTierCheck from '../../../assets/icons/rewards/icon_tier_check.svg';
+import IconTierLockSilver from '../../../assets/images/rewoard_and_offer_icosn/group_1171278184.svg';
+import IconTierLockGold from '../../../assets/images/rewoard_and_offer_icosn/group_1171278185.svg';
+import IconQuickOverview from '../../../assets/images/rewoard_and_offer_icosn/planet.svg';
+import IconTiersDoc from '../../../assets/images/rewoard_and_offer_icosn/group_1171278110.svg';
+import IconCalendar from '../../../assets/images/rewoard_and_offer_icosn/group_1171278193.svg';
+import IconOffersTasks from '../../../assets/images/rewoard_and_offer_icosn/group_1171277804.svg';
+import IconEarnCoins from '../../../assets/images/rewoard_and_offer_icosn/group_1171277803.svg';
+import IconExclusiveOffers from '../../../assets/images/rewoard_and_offer_icosn/group_1171277803_1.svg';
+import IconUnlockTiers from '../../../assets/images/rewoard_and_offer_icosn/group_1171278110.svg';
+import IconScanStore from '../../../assets/images/rewoard_and_offer_icosn/group_1171278184.svg';
+import IconScanDate from '../../../assets/images/rewoard_and_offer_icosn/group_1171278185.svg';
+import IconScanTotal from '../../../assets/images/rewoard_and_offer_icosn/vector_2.svg';
+import IconCaptureCamera from '../../../assets/images/rewoard_and_offer_icosn/group_1171277809.svg';
+import IconFlash from '../../../assets/images/rewoard_and_offer_icosn/vector_1.svg';
+import IconClose from '../../../assets/images/rewoard_and_offer_icosn/vector_2.svg';
+import IconDivider from '../../../assets/images/rewoard_and_offer_icosn/vector_191.svg';
+import IconReceiptDivider from '../../../assets/images/rewoard_and_offer_icosn/vector_191.svg';
+import IconBullet from '../../../assets/images/rewoard_and_offer_icosn/ellipse_2378.svg';
 
 /** Shared layout tokens for Rewards flow (428×926). */
 export const REWARDS_SHARED_LAYOUT = {
@@ -86,17 +86,17 @@ export const REWARDS_CARD_SHADOW = {
 } as const;
 
 export const REWARDS_IMAGES = {
-  coin: require('../../../assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2.png'),
-  coinSmall: require('../../../assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2-1.png'),
-  bronzeCoin: require('../../../assets/images/reword and offeres image/33 2.png'),
-  silverCoin: require('../../../assets/images/reword and offeres image/2 7.png'),
-  goldCoin: require('../../../assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2-1.png'),
+  coin: require('../../../assets/images/reword_and_offeres_image/chatgpt_image_jun_6_2026_08_07_01_pm_2.png'),
+  coinSmall: require('../../../assets/images/reword_and_offeres_image/chatgpt_image_jun_6_2026_08_07_01_pm_2_1.png'),
+  bronzeCoin: require('../../../assets/images/reword_and_offeres_image/33_2.png'),
+  silverCoin: require('../../../assets/images/reword_and_offeres_image/2_7.png'),
+  goldCoin: require('../../../assets/images/reword_and_offeres_image/chatgpt_image_jun_6_2026_08_07_01_pm_2_1.png'),
   /** Figma export — node 534:3188 (saved receipts icon). */
-  savedReceiptsIcon: require('../../../assets/images/rewards/saved-receipts-icon.png'),
-  rewardSpendStar: require('../../../assets/images/reword and offeres image/source/bg_removal [Background removed].png'),
-  receiptScanBg: require('../../../assets/images/scan/camera-preview.png'),
-  silverTierCoin: require('../../../assets/images/reword and offeres image/2 7.png'),
-  goldTierCoin: require('../../../assets/images/reword and offeres image/ChatGPT-Image-Jun-6,-2026,-08_07_01-PM 2-1.png'),
+  savedReceiptsIcon: require('../../../assets/images/rewards/saved_receipts_icon.png'),
+  rewardSpendStar: require('../../../assets/images/reword_and_offeres_image/source/bg_removal_background_removed.png'),
+  receiptScanBg: require('../../../assets/images/scan/camera_preview.png'),
+  silverTierCoin: require('../../../assets/images/reword_and_offeres_image/2_7.png'),
+  goldTierCoin: require('../../../assets/images/reword_and_offeres_image/chatgpt_image_jun_6_2026_08_07_01_pm_2_1.png'),
 } as const;
 
 export const REWARDS_ICONS = {

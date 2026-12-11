@@ -1,9 +1,9 @@
-import IconEmail from '../../assets/icons/auth/sign-in/icon-email.svg';
-import IconLock from '../../assets/icons/auth/sign-in/icon-lock.svg';
-import IconEye from '../../assets/icons/auth/sign-in/icon-eye.svg';
-import IconEyeOff from '../../assets/icons/auth/sign-in/icon-eye-off.svg';
-import IconChevron from '../../assets/icons/settingicons/Group.svg';
-import IconAccountSheet from '../../assets/icons/settingicons/icon-account-sheet.svg';
+import IconEmail from '../../assets/icons/auth/sign_in/icon_email.svg';
+import IconLock from '../../assets/icons/auth/sign_in/icon_lock.svg';
+import IconEye from '../../assets/icons/auth/sign_in/icon_eye.svg';
+import IconEyeOff from '../../assets/icons/auth/sign_in/icon_eye_off.svg';
+import IconChevron from '../../assets/icons/settingicons/group.svg';
+import IconAccountSheet from '../../assets/icons/settingicons/icon_account_sheet.svg';
 
 /** Figma 807:4197 / 807:4523 / 807:4860 — profile account bottom sheets. */
 export const PROFILE_ACCOUNT_SHEET_LAYOUT = {

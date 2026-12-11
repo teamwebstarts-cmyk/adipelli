@@ -9,7 +9,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
+import BackArrowIcon from '@/assets/icons/auth/sign_in/icon_back_arrow.svg';
 import { FIGMA_COLORS, FIGMA_SHADOWS } from '@/theme/figmaTheme';
 import { FIGMA_FONT, FIGMA_TYPOGRAPHY } from '@/theme/fonts';
 

@@ -1,9 +1,9 @@
-import BackArrowIcon from '@/assets/icons/store details/Vector-2.svg';
-import BackBgIcon from '@/assets/icons/auth/sign-in/icon-back-bg.svg';
-import RecenterIcon from '@/assets/icons/route-navigation/icon-recenter.svg';
-import ThenTurnIcon from '@/assets/icons/route-navigation/icon-then-turn.svg';
-import LiveLocationIcon from '@/assets/icons/route-navigation/icon-live-location.svg';
-import SearchRadiusIcon from '@/assets/icons/route-navigation/icon-search-radius.svg';
+import BackArrowIcon from '@/assets/icons/store_details/vector_2.svg';
+import BackBgIcon from '@/assets/icons/auth/sign_in/icon_back_bg.svg';
+import RecenterIcon from '@/assets/icons/route_navigation/icon_recenter.svg';
+import ThenTurnIcon from '@/assets/icons/route_navigation/icon_then_turn.svg';
+import LiveLocationIcon from '@/assets/icons/route_navigation/icon_live_location.svg';
+import SearchRadiusIcon from '@/assets/icons/route_navigation/icon_search_radius.svg';
 
 import {
   ROUTE_OVERVIEW_MODAL_COPY,

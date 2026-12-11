@@ -6,9 +6,9 @@ import { HomeStoreCard } from '../Dashboard/figma/homeFigmaUi';
 import { HOME_ICONS } from '../Dashboard/figma/homeScreenAssets';
 import type { HomeStoreCardData } from '../Dashboard/figma/homeStoreCardAssets';
 
-import StoredDealsTabIcon from '../../assets/icons/deals/stored-deals-icon.svg';
-import ForYouTabIcon from '../../assets/icons/deals/for-you-icon.svg';
-import BasketIcon from '../../assets/icons/deals/basket-icon.svg';
+import StoredDealsTabIcon from '../../assets/icons/deals/stored_deals_icon.svg';
+import ForYouTabIcon from '../../assets/icons/deals/for_you_icon.svg';
+import BasketIcon from '../../assets/icons/deals/basket_icon.svg';
 
 import {
   FAVOURITES_COPY,

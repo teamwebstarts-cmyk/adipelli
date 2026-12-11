@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import MascotBottomLineSvg from '@/assets/icons/common/mascot-bottom-line.svg';
+import MascotBottomLineSvg from '@/assets/icons/common/mascot_bottom_line.svg';
 import { FIGMA_FONT } from '@/theme/fonts';
 
 import {

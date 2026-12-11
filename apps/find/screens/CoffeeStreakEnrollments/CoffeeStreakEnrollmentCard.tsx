@@ -33,7 +33,7 @@ import {
 } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 
-import StoreBadgeIcon from '@/assets/icons/trending-product/store-icon.svg';
+import StoreBadgeIcon from '@/assets/icons/trending_product/store_icon.svg';
 import type { ICoffeeStreakEnrollment } from '@adipeli/shared-types/src/coffeeStreakEnrollment';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { ProductCardShadowShell } from '@/components/common/ProductCardShadowShell';

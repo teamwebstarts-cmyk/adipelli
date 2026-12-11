@@ -31,7 +31,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useEditableSearchFocus } from '@/components/search/useEditableSearchFocus';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';
 import { HomeCoinBadge } from '@/screens/Dashboard/figma/homeFigmaUi';
-import ScannerIcon from '@/assets/icons/common/search-scanner-icon.svg';
+import ScannerIcon from '@/assets/icons/common/search_scanner_icon.svg';
 import { FIGMA_FONT } from '../../../theme/fonts';
 import { PRODUCT_CARD_SHADOW } from '../../../components/product/productCardAssets';
 

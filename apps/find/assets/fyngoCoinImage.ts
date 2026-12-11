@@ -1,8 +1,8 @@
 /** Full-res Rewards & Offers gold coin — tier journey, modals, large displays. */
-export const FYNGO_GOLD_COIN_IMAGE = require('./images/reword and offeres image/gole coins.png');
+export const FYNGO_GOLD_COIN_IMAGE = require('./images/reword_and_offeres_image/gole_coins.png');
 
 /** Pre-downscaled @1x/@2x/@3x badge raster (same artwork, smooth at ~24px). */
-export const FYNGO_COIN_BADGE_IMAGE = require('./images/gold-coin-badge.png');
+export const FYNGO_COIN_BADGE_IMAGE = require('./images/gold_coin_badge.png');
 
 /** Badge / inline coin icon — alias for call sites that predate the split. */
 export const FYNGO_COIN_IMAGE = FYNGO_COIN_BADGE_IMAGE;

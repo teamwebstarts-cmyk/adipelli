@@ -1,16 +1,16 @@
-import IconWithdraw from '../../assets/icons/my-wallet/Group 1171277854.svg';
-import IconInviteEarn from '../../assets/icons/my-wallet/Group 1171277862.svg';
-import IconHelp from '../../assets/icons/my-wallet/Group 1171278110.svg';
-import IconBalanceWallet from '../../assets/icons/my-wallet/Group 1171277834-1.svg';
-import IconSaveEmail from '../../assets/icons/my-wallet/Group 1171277834-2.svg';
-import IconWithdrawalLimits from '../../assets/icons/my-wallet/Group 1171277834.svg';
-import IconEmptyTransactions from '../../assets/icons/my-wallet/Group 1171277570.svg';
-import IconChevronRight from '../../assets/icons/my-wallet/Group-2.svg';
-import IconTransactionGift from '../../assets/icons/my-wallet/Group-1.svg';
-import IconTransactionCashback from '../../assets/icons/my-wallet/Group.svg';
-import IconTransactionWithdrawal from '../../assets/icons/my-wallet/Group 1171278200.svg';
-import IconTransactionBgPeach from '../../assets/icons/my-wallet/Ellipse 2380-1.svg';
-import IconTransactionBgGreen from '../../assets/icons/my-wallet/Ellipse 2380.svg';
+import IconWithdraw from '../../assets/icons/my_wallet/group_1171277854.svg';
+import IconInviteEarn from '../../assets/icons/my_wallet/group_1171277862.svg';
+import IconHelp from '../../assets/icons/my_wallet/group_1171278110.svg';
+import IconBalanceWallet from '../../assets/icons/my_wallet/group_1171277834_1.svg';
+import IconSaveEmail from '../../assets/icons/my_wallet/group_1171277834_2.svg';
+import IconWithdrawalLimits from '../../assets/icons/my_wallet/group_1171277834.svg';
+import IconEmptyTransactions from '../../assets/icons/my_wallet/group_1171277570.svg';
+import IconChevronRight from '../../assets/icons/my_wallet/group_2.svg';
+import IconTransactionGift from '../../assets/icons/my_wallet/group_1.svg';
+import IconTransactionCashback from '../../assets/icons/my_wallet/group.svg';
+import IconTransactionWithdrawal from '../../assets/icons/my_wallet/group_1171278200.svg';
+import IconTransactionBgPeach from '../../assets/icons/my_wallet/ellipse_2380_1.svg';
+import IconTransactionBgGreen from '../../assets/icons/my_wallet/ellipse_2380.svg';
 
 import { FYNGO_COIN_IMAGE } from '@/assets/fyngoCoinImage';
 
@@ -62,7 +62,7 @@ export const WALLET_CARD_SHADOW = {
 } as const;
 
 export const WALLET_IMAGES = {
-  mascot: require('../../assets/images/my wallet/ChatGPT Image May 31, 2026, 07_28_12 PM 1.png'),
+  mascot: require('../../assets/images/my_wallet/chatgpt_image_may_31_2026_07_28_12_pm_1.png'),
   coin: FYNGO_COIN_IMAGE,
 } as const;
 

@@ -6,34 +6,34 @@ import {
 } from '@/components/product/shopProductCardAssets';
 import type { TrendingProductCardData } from '@/components/trending-product';
 
-import BackBgIcon from '../../../assets/icons/store-details/back-bg.svg';
-import BackArrowIcon from '../../../assets/icons/store-details/icon-back-arrow.svg';
-import CarouselDotsIcon from '../../../assets/icons/store-details/carousel-dots.svg';
-import HeroHeartIcon from '../../../assets/icons/store-details/hero-heart.svg';
-import HeartFilledIcon from '../../../assets/icons/home scree/Group.svg';
-import LocationPinIcon from '../../../assets/icons/store-details/location-pin.svg';
-import RatingStarIcon from '../../../assets/icons/store-details/star.svg';
-import DirectionsIcon from '../../../assets/icons/store-details/directions.svg';
-import ShareIcon from '../../../assets/icons/store-details/icon-share-orange.svg';
-import ViewGridIcon from '../../../assets/icons/store-details/view-grid.svg';
-import ViewListIcon from '../../../assets/icons/store-details/view-list.svg';
-import OpenDotIcon from '../../../assets/icons/store-details/open-dot.svg';
-import RewardsBeansIcon from '../../../assets/icons/store-details/rewards-beans.svg';
+import BackBgIcon from '../../../assets/icons/store_details/back_bg.svg';
+import BackArrowIcon from '../../../assets/icons/store_details/icon_back_arrow.svg';
+import CarouselDotsIcon from '../../../assets/icons/store_details/carousel_dots.svg';
+import HeroHeartIcon from '../../../assets/icons/store_details/hero_heart.svg';
+import HeartFilledIcon from '../../../assets/icons/home_scree/group.svg';
+import LocationPinIcon from '../../../assets/icons/store_details/location_pin.svg';
+import RatingStarIcon from '../../../assets/icons/store_details/star.svg';
+import DirectionsIcon from '../../../assets/icons/store_details/directions.svg';
+import ShareIcon from '../../../assets/icons/store_details/icon_share_orange.svg';
+import ViewGridIcon from '../../../assets/icons/store_details/view_grid.svg';
+import ViewListIcon from '../../../assets/icons/store_details/view_list.svg';
+import OpenDotIcon from '../../../assets/icons/store_details/open_dot.svg';
+import RewardsBeansIcon from '../../../assets/icons/store_details/rewards_beans.svg';
 
 import { HOME_CARD_SHADOW } from '@/screens/Dashboard/figma/homeFigmaUi';
 
 const STORE_IMAGES = {
-  hero: require('@/assets/images/store-details/hero.png'),
-  rewardsCoffee: require('@/assets/images/store-details/rewards-coffee.png'),
-  product1: require('@/assets/images/store-details/product1.png'),
-  product2: require('@/assets/images/store-details/product2.png'),
-  product3: require('@/assets/images/store-details/product3.png'),
-  product4: require('@/assets/images/store-details/product4.png'),
-  product5: require('@/assets/images/store-details/product5.png'),
-  product6: require('@/assets/images/store-details/product6.png'),
-  flashSale1: require('@/assets/images/store-details/flash-sale1.png'),
-  flashSale2: require('@/assets/images/store-details/flash-sale2.png'),
-  flashSale3: require('@/assets/images/store-details/flash-sale3.png'),
+  hero: require('@/assets/images/store_details/hero.png'),
+  rewardsCoffee: require('@/assets/images/store_details/rewards_coffee.png'),
+  product1: require('@/assets/images/store_details/product1.png'),
+  product2: require('@/assets/images/store_details/product2.png'),
+  product3: require('@/assets/images/store_details/product3.png'),
+  product4: require('@/assets/images/store_details/product4.png'),
+  product5: require('@/assets/images/store_details/product5.png'),
+  product6: require('@/assets/images/store_details/product6.png'),
+  flashSale1: require('@/assets/images/store_details/flash_sale1.png'),
+  flashSale2: require('@/assets/images/store_details/flash_sale2.png'),
+  flashSale3: require('@/assets/images/store_details/flash_sale3.png'),
 } as const;
 
 /** Figma 517:3901 — Shop Detail (428×926). */

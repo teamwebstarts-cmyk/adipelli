@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Platform, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,6 +13,7 @@ import { useFigmaScale } from '../../../hooks/useFigmaScale';
 import { FIGMA_LAYOUT } from '../../../theme/figmaTheme';
 import { FIGMA_TYPOGRAPHY } from '../../../theme/fonts';
 import { authService, session } from '../../../services';
+import { MOCK_ENABLED, MOCK_LOGIN_HINT } from '../../../mock/config';
 import { authenticateWithGoogle } from '../../../utils/googleAuth';
 
 import AuthLayout from '../AuthLayout';
@@ -321,6 +322,45 @@ const SignIn = () => {
           />
         }
       >
+        {/*
+          Demo-build hint. Only in mock mode, so the production sign-in screen
+          is completely unchanged. Tapping it fills the form so testing is one
+          tap instead of typing.
+        */}
+        {MOCK_ENABLED ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Fill demo credentials"
+            onPress={() => {
+              setEmail(MOCK_LOGIN_HINT.identifier);
+              setPassword(MOCK_LOGIN_HINT.password);
+            }}
+            style={{
+              alignSelf: 'flex-start',
+              backgroundColor: '#FFF1E8',
+              borderWidth: 1,
+              borderColor: '#FFD9C2',
+              borderRadius: u(10),
+              paddingHorizontal: u(12),
+              paddingVertical: u(8),
+              marginBottom: u(16),
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: FIGMA_TYPOGRAPHY.subtitle.fontFamily,
+                fontSize: u(12),
+                lineHeight: u(17),
+                color: '#B5450B',
+              }}
+            >
+              Demo: {MOCK_LOGIN_HINT.identifier} / {MOCK_LOGIN_HINT.password}
+              {'\n'}
+              Tap to fill — any email, phone or ID + any password also works.
+            </Text>
+          </Pressable>
+        ) : null}
+
         <Text
           style={[
             authStyles.label,

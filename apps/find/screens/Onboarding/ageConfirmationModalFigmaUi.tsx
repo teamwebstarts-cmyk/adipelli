@@ -8,7 +8,7 @@ import {
   View,
 } from 'react-native';
 
-import AgeConfirmCheckIcon from '@/assets/icons/onboarding/icon-age-confirm-check.svg';
+import AgeConfirmCheckIcon from '@/assets/icons/onboarding/icon_age_confirm_check.svg';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 

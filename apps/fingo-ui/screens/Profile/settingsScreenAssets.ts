@@ -1,17 +1,17 @@
-import IconTerms from '../../assets/icons/settingicons/Group 1171277803-4.svg';
-import IconPrivacy from '../../assets/icons/settingicons/Group 1171277803-3.svg';
-import IconRateUs from '../../assets/icons/settingicons/Group 1171277803-1.svg';
-import IconDeleteAccount from '../../assets/icons/settingicons/Group 1171277803-2.svg';
-import IconLogOut from '../../assets/icons/settingicons/Group 1171277803.svg';
-import IconFavorites from '../../assets/icons/settingicons/Group 1171277870.svg';
-import IconWallet from '../../assets/icons/settingicons/Group 1171277858.svg';
-import IconInviteEarn from '../../assets/icons/settingicons/Group 1171277935.svg';
-import ChevronProfile from '../../assets/icons/settingicons/Path 3391.svg';
-import ChevronRow from '../../assets/icons/settingicons/Group.svg';
-import IconVerified from '../../assets/icons/settingicons/Vector-1.svg';
+import IconTerms from '../../assets/icons/settingicons/group_1171277803_4.svg';
+import IconPrivacy from '../../assets/icons/settingicons/group_1171277803_3.svg';
+import IconRateUs from '../../assets/icons/settingicons/group_1171277803_1.svg';
+import IconDeleteAccount from '../../assets/icons/settingicons/group_1171277803_2.svg';
+import IconLogOut from '../../assets/icons/settingicons/group_1171277803.svg';
+import IconFavorites from '../../assets/icons/settingicons/group_1171277870.svg';
+import IconWallet from '../../assets/icons/settingicons/group_1171277858.svg';
+import IconInviteEarn from '../../assets/icons/settingicons/group_1171277935.svg';
+import ChevronProfile from '../../assets/icons/settingicons/path_3391.svg';
+import ChevronRow from '../../assets/icons/settingicons/group.svg';
+import IconVerified from '../../assets/icons/settingicons/vector_1.svg';
 
 export const SETTINGS_IMAGES = {
-  profileAvatar: require('../../assets/images/settings/profile-avatar.png'),
+  profileAvatar: require('../../assets/images/settings/profile_avatar.png'),
 } as const;
 
 export const SETTINGS_ICONS = {

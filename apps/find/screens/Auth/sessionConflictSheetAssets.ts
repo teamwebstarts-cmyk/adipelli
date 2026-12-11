@@ -1,4 +1,4 @@
-import IconDevices from '../../assets/icons/auth/sign-in/icon-lock.svg';
+import IconDevices from '../../assets/icons/auth/sign_in/icon_lock.svg';
 
 /** FYNGO session-conflict bottom sheet — matches LogoutSheet rhythm. */
 export const SESSION_CONFLICT_SHEET_LAYOUT = {

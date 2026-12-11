@@ -14,10 +14,10 @@ export const FIGMA_FONT = {
 export const FIGMA_FONT_FAMILY = FIGMA_FONT.regular;
 
 export const FIGMA_FONT_FILES: Record<string, number> = {
-  [FIGMA_FONT.regular]: require('../assets/fonts/GeneralSans-Regular.ttf'),
-  [FIGMA_FONT.medium]: require('../assets/fonts/GeneralSans-Medium.ttf'),
-  [FIGMA_FONT.semibold]: require('../assets/fonts/GeneralSans-Semibold.ttf'),
-  [FIGMA_FONT.dsDigital]: require('../assets/fonts/DS-Digital.ttf'),
+  [FIGMA_FONT.regular]: require('../assets/fonts/generalsans_regular.ttf'),
+  [FIGMA_FONT.medium]: require('../assets/fonts/generalsans_medium.ttf'),
+  [FIGMA_FONT.semibold]: require('../assets/fonts/generalsans_semibold.ttf'),
+  [FIGMA_FONT.dsDigital]: require('../assets/fonts/ds_digital.ttf'),
 };
 
 /** Legacy — prefer picking `FIGMA_FONT.*` per style instead of fontWeight. */

@@ -6,34 +6,34 @@ import {
 } from '@/components/product';
 import type { TrendingProductCardData } from '@/components/trending-product';
 
-import BackBgIcon from '@/assets/icons/auth/sign-in/icon-back-bg.svg';
-import CarouselDotsIcon from '@/assets/icons/store details/Group 1171277573.svg';
-import HeroHeartIcon from '@/assets/icons/store details/Group 1171276115.svg';
-import BackArrowIcon from '@/assets/icons/store details/Vector-2.svg';
-import LocationPinIcon from '@/assets/icons/store details/Subtraction 5.svg';
-import RatingStarIcon from '@/assets/icons/store details/Vector.svg';
-import DirectionsIcon from '@/assets/icons/store details/Group-2.svg';
-import ShareIcon from '@/assets/icons/store details/icon-share-orange.svg';
-import ViewGridIcon from '@/assets/icons/store details/Group-1.svg';
-import ViewListIcon from '@/assets/icons/store details/Group-3.svg';
-import OpenDotIcon from '@/assets/icons/store details/Ellipse 2367.svg';
-import RewardsBeansIcon from '@/assets/icons/store details/Group.svg';
+import BackBgIcon from '@/assets/icons/auth/sign_in/icon_back_bg.svg';
+import CarouselDotsIcon from '@/assets/icons/store_details/group_1171277573.svg';
+import HeroHeartIcon from '@/assets/icons/store_details/group_1171276115.svg';
+import BackArrowIcon from '@/assets/icons/store_details/vector_2.svg';
+import LocationPinIcon from '@/assets/icons/store_details/subtraction_5.svg';
+import RatingStarIcon from '@/assets/icons/store_details/vector.svg';
+import DirectionsIcon from '@/assets/icons/store_details/group_2.svg';
+import ShareIcon from '@/assets/icons/store_details/icon_share_orange.svg';
+import ViewGridIcon from '@/assets/icons/store_details/group_1.svg';
+import ViewListIcon from '@/assets/icons/store_details/group_3.svg';
+import OpenDotIcon from '@/assets/icons/store_details/ellipse_2367.svg';
+import RewardsBeansIcon from '@/assets/icons/store_details/group.svg';
 
 import { HOME_ASSETS } from './homeScreenAssets';
 import { HOME_CARD_SHADOW } from './homeFigmaUi';
 
 const STORE_IMAGES = {
-  hero: require('../../assets/images/store detials images/image.png'),
-  rewardsCoffee: require('../../assets/images/store detials images/ChatGPT Image Jun 3, 2026, 07_26_05 PM 1.png'),
-  product1: require('../../assets/images/store detials images/Rectangle 40063.png'),
-  product2: require('../../assets/images/store detials images/Rectangle 40063-1.png'),
-  product3: require('../../assets/images/store detials images/Rectangle 40064.png'),
-  product4: require('../../assets/images/store detials images/Rectangle 40064-1.png'),
-  product5: require('../../assets/images/store detials images/Rectangle 40063-2.png'),
-  product6: require('../../assets/images/store detials images/Rectangle 40063-3.png'),
-  flashSale1: require('../../assets/images/store detials images/Rectangle 40144.png'),
-  flashSale2: require('../../assets/images/store detials images/Rectangle 40145.png'),
-  flashSale3: require('../../assets/images/store detials images/Rectangle 40146.png'),
+  hero: require('../../assets/images/store_detials_images/image.png'),
+  rewardsCoffee: require('../../assets/images/store_detials_images/chatgpt_image_jun_3_2026_07_26_05_pm_1.png'),
+  product1: require('../../assets/images/store_detials_images/rectangle_40063.png'),
+  product2: require('../../assets/images/store_detials_images/rectangle_40063_1.png'),
+  product3: require('../../assets/images/store_detials_images/rectangle_40064.png'),
+  product4: require('../../assets/images/store_detials_images/rectangle_40064_1.png'),
+  product5: require('../../assets/images/store_detials_images/rectangle_40063_2.png'),
+  product6: require('../../assets/images/store_detials_images/rectangle_40063_3.png'),
+  flashSale1: require('../../assets/images/store_detials_images/rectangle_40144.png'),
+  flashSale2: require('../../assets/images/store_detials_images/rectangle_40145.png'),
+  flashSale3: require('../../assets/images/store_detials_images/rectangle_40146.png'),
 } as const;
 
 /** Figma 517:3901 — Shop Detail (428×926). */

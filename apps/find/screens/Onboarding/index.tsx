@@ -20,10 +20,10 @@ import { useFigmaScale } from '../../hooks/useFigmaScale';
 import { FIGMA_FONT } from '../../theme/fonts';
 
 const SLIDE_IMAGES = [
-  require('../../assets/images/flash and onbording images/onboarding 01 .png'),
-  require('../../assets/images/flash and onbording images/onboarding 02 .png'),
-  require('../../assets/images/flash and onbording images/onboarding 03.png'),
-  require('../../assets/images/flash and onbording images/onboarding 04 .png'),
+  require('../../assets/images/flash_and_onbording_images/onboarding_01.png'),
+  require('../../assets/images/flash_and_onbording_images/onboarding_02.png'),
+  require('../../assets/images/flash_and_onbording_images/onboarding_03.png'),
+  require('../../assets/images/flash_and_onbording_images/onboarding_04.png'),
 ];
 
 type Slide = {

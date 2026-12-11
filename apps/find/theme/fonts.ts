@@ -14,9 +14,9 @@ export const FIGMA_FONT = {
 export const FIGMA_FONT_FAMILY = FIGMA_FONT.regular;
 
 export const FIGMA_FONT_FILES: Record<string, number> = {
-  [FIGMA_FONT.regular]: require('../assets/fonts/GeneralSans-Regular.ttf'),
-  [FIGMA_FONT.medium]: require('../assets/fonts/GeneralSans-Medium.ttf'),
-  [FIGMA_FONT.semibold]: require('../assets/fonts/GeneralSans-Semibold.ttf'),
+  [FIGMA_FONT.regular]: require('../assets/fonts/generalsans_regular.ttf'),
+  [FIGMA_FONT.medium]: require('../assets/fonts/generalsans_medium.ttf'),
+  [FIGMA_FONT.semibold]: require('../assets/fonts/generalsans_semibold.ttf'),
   // DS-Digital.ttf is not loaded here — the file on disk is an HTML page (bad
   // download), which makes expo-font never resolve and blocks the splash screen.
   // Add back once a valid .ttf is in assets/fonts/.

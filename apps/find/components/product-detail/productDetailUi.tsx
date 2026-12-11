@@ -13,8 +13,8 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import BackArrowIcon from '@/assets/icons/auth/sign-in/icon-back-arrow.svg';
-import DealInfoBannerStar from '@/assets/icons/coffee-streak/icon-hero-star.svg';
+import BackArrowIcon from '@/assets/icons/auth/sign_in/icon_back_arrow.svg';
+import DealInfoBannerStar from '@/assets/icons/coffee_streak/icon_hero_star.svg';
 import { FIGMA_COLORS } from '@/theme/figmaTheme';
 import { FIGMA_FONT } from '@/theme/fonts';
 import { FyngoCoinImage } from '@/components/common/FyngoCoinImage';

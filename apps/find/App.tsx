@@ -26,6 +26,7 @@ import { fetchWithCache, queryKeys, queryTTL } from "./hooks/query";
 import { pushNotificationService } from "./services/pushNotification";
 import { setNetworkErrorHandler, setNetworkSuccessHandler } from "./services/apiConfig";
 import { resolveSafeInitialRoute } from "./navigation/resolveInitialRoute";
+import { MOCK_ENABLED } from "./mock/config";
 // Detail Screens moved to Stack for proper history/back behavior
 import StoreDetailScreen from "./screens/StoreDetail";
 import RouteNavigationScreen from "./screens/StoreDetail/RouteNavigation";
@@ -402,6 +403,28 @@ export default function App() {
 
     const checkAuthAndOnboarding = async () => {
       try {
+        // ------------------------------------------------------------------
+        // Mock / demo mode
+        // ------------------------------------------------------------------
+        // There is no backend to validate a session against, so we trust
+        // whatever is in AsyncStorage: a returning tester lands straight in
+        // the app, a first-time tester starts at sign-in. No network call, no
+        // 12-second timeout, no possibility of being bounced to onboarding.
+        if (MOCK_ENABLED) {
+          const localUser = await session.getUser();
+          const localToken = await session.getToken();
+          const hasStoredSession = !!(localToken && localUser?._id);
+
+          if (!isMounted) return;
+          setIsLoggedIn(hasStoredSession);
+          setInitialRoute(hasStoredSession ? "AppTabs" : "sign-in");
+
+          if (hasStoredSession) {
+            void bootstrapDashboardCache();
+          }
+          return;
+        }
+
         const hasSeen = await AsyncStorage.getItem("hasSeenOnboarding");
 
         try {

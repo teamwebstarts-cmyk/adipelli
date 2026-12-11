@@ -5,6 +5,28 @@ import {
   ensureLocationEnabledAndPermissions,
   hasForegroundLocationPermission,
 } from '../utils/ensureLocationPermission';
+import { MOCK_ENABLED, MOCK_HOME_COORDS } from '../mock/config';
+
+/**
+ * Demo location used in mock mode.
+ *
+ * Geo-gated screens (Deals hub, Home feed, store maps) refuse to fetch
+ * anything without coordinates — `StoreDealsTab` sets an empty list and
+ * returns early. On a fresh demo install there is no GPS permission and no
+ * saved address, so those screens would look broken.
+ *
+ * Seeding a plausible city centre keeps every screen populated while still
+ * letting the tester change location from the picker like a real user.
+ */
+const MOCK_DEFAULT_ADDRESS: Address = {
+  id: 'mock-default-location',
+  type: 'Other',
+  label: 'Current Location',
+  address: '14 Victoria Rd, Nottingham NG1 2EW, UK',
+  lat: MOCK_HOME_COORDS.lat,
+  lng: MOCK_HOME_COORDS.lng,
+  isGps: false,
+};
 
 async function reverseGeocodeToAddress(
   latitude: number,
@@ -144,6 +166,13 @@ export async function hydrateUserLocation(
   // Already granted at post-auth — silently use GPS when no saved pick exists.
   if (await hasForegroundLocationPermission()) {
     return hydrateFromGps();
+  }
+
+  // Mock mode: no GPS permission and no saved address on a fresh demo install,
+  // which would leave every geo-gated screen empty. Seed a demo location so
+  // Home, Deals and the store maps all render real content.
+  if (MOCK_ENABLED) {
+    return adoptLocation(MOCK_DEFAULT_ADDRESS);
   }
 
   return null;

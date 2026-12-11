@@ -31,7 +31,7 @@ import {
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import TopToMiddleBg from '@/assets/images/auth/sign-in/background gradients  withi is usie some of the sceene for top to middle.svg';
+import TopToMiddleBg from '@/assets/images/auth/sign_in/background_gradients_withi_is_usie_some_of_the_sceene_for_top_to_middle.svg';
 import { CoffeeStreakEnrollmentsSkeleton } from '@/components/skeleton';
 import { DelayedSkeleton } from '@/components/skeleton';
 import { FyngoEmptyState } from '@/components/common/FyngoEmptyState';

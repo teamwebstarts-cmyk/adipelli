@@ -8,7 +8,7 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "splash": {
-      "image": "./assets/images/flash and onbording images/Splash.png",
+      "image": "./assets/images/flash_and_onbording_images/splash.png",
       "resizeMode": "cover",
       "backgroundColor": "#FFF5EB"
     },
@@ -35,7 +35,7 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/find-notif-white.png",
+          "icon": "./assets/find_notif_white.png",
           "color": "#166534",
           "defaultChannel": "default",
           "mode": "production"
@@ -65,7 +65,7 @@
       "versionCode": 15,
       "package": "com.anonymous.find",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/adaptive_icon.png",
         "backgroundColor": "#FE5200"
       },
       "permissions": [

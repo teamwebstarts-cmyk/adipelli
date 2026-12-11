@@ -1,0 +1,37 @@
+# EAS upload exclusions for the demo APK build.
+#
+# Keeps the archive small so upload and the build-server fingerprint step stay
+# fast. Everything excluded here is either generated or design reference
+# material that the Metro bundler never reads.
+
+# Local build output
+android/
+ios/
+.expo/
+dist/
+web-build/
+
+# Dependencies
+node_modules/
+
+# Version control / tooling
+.git/
+.github/
+.vscode/
+
+# Documentation and design source (not bundled)
+AGENTS.md
+*.md
+
+# Design reference files that are not imported anywhere
+assets/images/Stocks_and_Shares_Presentation (1).pdf
+
+# Archives and stray binaries
+*.zip
+*.pdf
+*.psd
+*.ai
+
+# Logs and temp files
+*.log
+.DS_Store

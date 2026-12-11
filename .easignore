@@ -1,0 +1,42 @@
+# EAS upload exclusions (repository root).
+#
+# EAS archives the whole monorepo, not just the app being built. Without this
+# file the archive was 428 MB, most of it generated output from local builds
+# and design source the bundler never reads. A large archive also makes the
+# build-server "compute project fingerprint" step hang.
+
+# Generated native projects from local `expo prebuild` runs
+apps/*/android/
+apps/*/ios/
+
+# Build output
+apps/*/dist/
+apps/*/web-build/
+apps/*/.expo/
+
+# Dependencies
+node_modules/
+apps/*/node_modules/
+
+# Version control / tooling
+.git/
+.github/
+.vscode/
+.cursor/
+
+# Documentation
+docs/
+*.md
+
+# Raw design exports not imported by any screen
+apps/find/assets/images/app_icons_find/
+apps/fingo-ui/assets/images/Stocks_and_Shares_Presentation (1).pdf
+
+# Archives and stray binaries
+*.zip
+*.psd
+*.ai
+
+# Local logs
+*.log
+.DS_Store

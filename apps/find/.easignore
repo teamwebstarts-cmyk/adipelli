@@ -1,0 +1,44 @@
+# EAS upload exclusions for the demo APK build.
+#
+# The archive was 353 MB, almost all of it design source material that the
+# bundler never reads. Smaller archives upload faster and — more importantly —
+# keep the build-server fingerprint step from grinding on hundreds of MB of
+# unused images.
+
+# Local build output
+android/
+ios/
+.expo/
+dist/
+web-build/
+
+# Dependencies
+node_modules/
+
+# Version control / tooling
+.git/
+.github/
+.vscode/
+
+# Documentation and design source (not bundled)
+docs/
+*.md
+!/README.md
+
+# Raw design exports that are superseded by the normalized asset folders.
+# These multi-MB originals are reference material only.
+#
+# CAREFUL: `assets/images/placeholders/` must NOT be excluded — it backs
+# `utils/fallbackImages.ts`, which every product/store card falls back to
+# when a remote image fails (i.e. offline).
+assets/images/flash_and_onbording_images/iamge_with_the_desing_on_it/
+
+# Archives and stray binaries
+*.zip
+*.pdf
+*.psd
+*.ai
+
+# Logs and temp files
+*.log
+.DS_Store

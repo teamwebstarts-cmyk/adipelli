@@ -158,7 +158,7 @@ const NAV_LINKING_SCREEN_NAMES = [
   "search-screen", "top-deals-list", "top-deals-detail", "upc-scanner", "scan-success",
   "scan-error", "scan-receipt", "smart-basket", "smart-basket-cart", "smart-basket-nearby",
   "rewards", "rewards-how-it-works", "rewards-locked-tier", "rewards-receipt-scan",
-  "digital-receipts", "receipt-details", "profile", "alerts", "HelpCenter",
+  "digital-receipts", "receipt-details", "profile-settings", "alerts", "HelpCenter",
   "ContactSupport", "TermsAndConditions", "PrivacyPolicy", "referral", "ReferralHistory",
   "wallet", "Withdraw", "WithdrawHistory",
 ] as const;
@@ -661,7 +661,7 @@ export default function App() {
                   {/* Receipts / profile / settings */}
                   <Stack.Screen name="digital-receipts" component={DigitalReceiptsScreen} options={STACK_PUSH_LIST} />
                   <Stack.Screen name="receipt-details" component={ReceiptDetailsScreen} options={STACK_PUSH_LIST} />
-                  <Stack.Screen name="profile" component={ProfileScreen} options={STACK_PUSH_LIST} />
+                  <Stack.Screen name="profile-settings" component={ProfileScreen} options={STACK_PUSH_LIST} />
                   <Stack.Screen name="alerts" component={NotificationScreen} options={STACK_PUSH_HERO} />
                   <Stack.Screen name="HelpCenter" component={HelpCenterScreen} options={STACK_PUSH_LIST} />
                   <Stack.Screen name="ContactSupport" component={ContactSupportScreen} options={STACK_PUSH_LIST} />
@@ -701,4 +701,3 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
-

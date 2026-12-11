@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Adipelli - Branch Showcase</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-hover: #1c2430;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #f97316;
+    --accent-soft: #2d1b0e;
+    --green: #3fb950;
+    --blue: #58a6ff;
+    --purple: #bc8cff;
+    --pink: #ff7b72;
+    --yellow: #d29922;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: 24px;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+
+  header { margin-bottom: 22px; }
+  h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+
+  .current-card {
+    margin-top: 16px;
+    background: linear-gradient(135deg, #1c2430 0%, #161b22 100%);
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .current-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .current-name { font-size: 17px; font-weight: 700; color: var(--accent); font-family: ui-monospace, monospace; }
+  .current-meta { font-size: 12.5px; color: var(--muted); }
+
+  .toolbar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 20px 0 16px;
+    align-items: center;
+  }
+  input[type="search"] {
+    flex: 1;
+    min-width: 220px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 9px 13px;
+    font-size: 14px;
+    outline: none;
+  }
+  input[type="search"]:focus { border-color: var(--accent); }
+
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 20px;
+    padding: 5px 13px;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+  }
+  .pill:hover { border-color: #4b5563; color: var(--text); }
+  .pill.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .pill .count { opacity: 0.65; margin-left: 5px; font-size: 11.5px; }
+
+  .stats { color: var(--muted); font-size: 12.5px; margin-bottom: 12px; }
+
+  .list { display: flex; flex-direction: column; gap: 7px; }
+
+  .branch {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--border);
+    border-radius: 8px;
+    padding: 11px 15px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    cursor: pointer;
+    transition: all 0.12s;
+  }
+  .branch:hover { background: var(--panel-hover); border-left-color: var(--accent); transform: translateX(2px); }
+  .branch.is-current { border-left-color: var(--accent); background: var(--accent-soft); }
+
+  .branch-main { flex: 1; min-width: 0; }
+  .branch-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .bname {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text);
+    word-break: break-all;
+  }
+  .branch.is-current .bname { color: var(--accent); }
+  .tag {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tag.release { background: #2d1b0e; color: var(--accent); }
+  .tag.main    { background: #0f2d1a; color: var(--green); }
+  .tag.feature { background: #1a1f3d; color: var(--blue); }
+  .tag.ui      { background: #2b1d3d; color: var(--purple); }
+  .tag.fix     { background: #3d1a1a; color: var(--pink); }
+  .tag.other   { background: #21262d; color: var(--muted); }
+
+  .bsub { font-size: 12.5px; color: var(--muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+
+  .branch-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .bdate { font-size: 11.5px; color: var(--muted); font-family: ui-monospace, monospace; white-space: nowrap; }
+  .bauthor { font-size: 11.5px; color: var(--muted); white-space: nowrap; max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
+
+  .copy-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 9px;
+    font-size: 11.5px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.12s;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .copy-btn.copied { border-color: var(--green); color: var(--green); }
+
+  .empty { text-align: center; padding: 50px 0; color: var(--muted); }
+
+  footer { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; }
+  footer code { background: var(--panel); padding: 2px 6px; border-radius: 4px; font-family: ui-monospace, monospace; color: var(--blue); }
+
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--green); color: #04150a; font-weight: 700; font-size: 13px;
+    padding: 10px 20px; border-radius: 8px; opacity: 0; transition: all 0.25s; pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  @media (max-width: 720px) {
+    body { padding: 14px; }
+    .branch { flex-direction: column; align-items: flex-start; gap: 8px; }
+    .branch-right { width: 100%; justify-content: space-between; }
+    .bauthor { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Adipelli <span>Branch Showcase</span></h1>
+    <p class="sub" id="subtitle">Loading branches...</p>
+    <div class="current-card" id="currentCard"></div>
+  </header>
+
+  <div class="toolbar">
+    <input type="search" id="search" placeholder="Search branch name, author, or commit message..." autocomplete="off" />
+  </div>
+  <div class="toolbar" style="margin-top:0">
+    <div class="pills" id="pills"></div>
+  </div>
+
+  <div class="stats" id="stats"></div>
+  <div class="list" id="list"></div>
+
+  <footer>
+    <strong>Switch kaise karein:</strong><br />
+    VS Code me neeche-left corner me branch name par click karein &rarr; list se choose karein.<br />
+    Ya terminal me: <code>git checkout &lt;branch-name&gt;</code> &nbsp;&middot;&nbsp; Branch switch ke baad <code>pnpm install</code> chala lein.<br />
+    <span style="opacity:.7">Naye branches laane ke liye: <code>git fetch --all --prune</code> &nbsp;&middot;&nbsp; Kisi bhi row par click karke command copy karein.</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast">Copied!</div>
+
+<script>
+const BRANCHES = [{"name": "release/5July2026", "date": "2026-07-31", "author": "LABHAM DADOO", "subject": "appstore rejection issue"}, {"name": "22/06--find-app-bug-solve", "date": "2026-07-05", "author": "LABHAM DADOO", "subject": "app.json"}, {"name": "serverdeploy", "date": "2026-06-21", "author": "LABHAM DADOO", "subject": "buildtype:apk"}, {"name": "findapp-mockups-testing", "date": "2026-06-19", "author": "Nir-Bhay", "subject": "feat: initialize backend service, implement admin seeding script, and create authentication UI components"}, {"name": "fingo-ui-integration", "date": "2026-06-18", "author": "LABHAM DADOO", "subject": "images"}, {"name": "fyngo-authUI", "date": "2026-06-13", "author": "LABHAM DADOO", "subject": "development build"}, {"name": "uiScreenIntegration", "date": "2026-06-10", "author": "LABHAM DADOO", "subject": "version code"}, {"name": "fingo-ui-auth-screeens", "date": "2026-06-09", "author": "Nir-Bhay", "subject": "feat(fingo-ui): update bottom navigation assets and layout for improved user experience"}, {"name": "architectureChnages", "date": "2026-06-04", "author": "LABHAM DADOO", "subject": "Merge branch 'uiScreenIntegration' of https://bitbucket.org/webstarts/adipelli into architectureChnages"}, {"name": "2/6-ui-changes", "date": "2026-06-03", "author": "Nir-Bhay", "subject": "refactor(cart-sync): update Google authentication integration and improve navigation handling"}, {"name": "31/05-ui-changes", "date": "2026-06-01", "author": "Nir-Bhay", "subject": "feat: implement Google Sign-in authentication flow with theme support in mobile-auth app"}, {"name": "29/05-ui-changes", "date": "2026-05-30", "author": "Nir-Bhay", "subject": "fix(cart-sync): enhance image picking functionality and improve deal photo handling"}, {"name": "24/05-ui-changes", "date": "2026-05-24", "author": "Nir-Bhay", "subject": "ui: update product name card typography and use SVG fallback for missing thumbnails"}, {"name": "23/05-ui-update", "date": "2026-05-23", "author": "Nir-Bhay", "subject": "feat: add SplashScreen and TourGuide components for improved user onboarding experience"}, {"name": "22/05-ui-update", "date": "2026-05-22", "author": "Nir-Bhay", "subject": "feat: add Purchase History, Inventory, Coffee Streak, and Store Setup screens with supporting assets and components"}, {"name": "21/05-ui-changes", "date": "2026-05-21", "author": "Nir-Bhay", "subject": "chore(cart-sync): refactor header components across cart and inventory screens"}, {"name": "5/20-ui-update", "date": "2026-05-20", "author": "Nir-Bhay", "subject": "chore(cart-sync): update AppTabs navigation wiring for UI screens"}, {"name": "19/5--ui-update", "date": "2026-05-20", "author": "Nir-Bhay", "subject": "feat(cart-sync): update splash screen and logo assets, enhance modal layouts"}, {"name": "17/05-ui-changes", "date": "2026-05-18", "author": "Nir-Bhay", "subject": "chore(cart-sync): apply wip-other stash UI refinements"}, {"name": "16/5-ui-update", "date": "2026-05-16", "author": "Nir-Bhay", "subject": "fix(cart-sync): update PurchaseHistory stat card dimensions and styling"}, {"name": "ui-screeen-update", "date": "2026-05-15", "author": "Nir-Bhay", "subject": "feat: implement authentication flows and store setup UI with supporting assets"}, {"name": "main", "date": "2026-05-08", "author": "Nir-Bhay", "subject": "chore: downgrade Expo and related dependencies to version 54.x across multiple apps"}, {"name": "25/04-testing-cartsyc_app_change", "date": "2026-05-02", "author": "Nir-Bhay", "subject": "feat: update dependencies and enhance onboarding flow"}, {"name": "newChangesLabham/25-04-2026", "date": "2026-05-01", "author": "LABHAM DADOO", "subject": "Merge remote-tracking branch 'origin/25/04-testing-cartsyc_app_change' into newChangesLabham/25-04-2026"}, {"name": "21/04-fixing-dealhub", "date": "2026-04-24", "author": "Nir-Bhay", "subject": "fix(find): remove referral wallet CTA from bottom"}, {"name": "linkstoreChanges/21-04-2026", "date": "2026-04-21", "author": "LABHAM DADOO", "subject": "Merge branch 'changesLabham/Adplv2' of https://bitbucket.org/webstarts/adipelli into linkstoreChanges/21-04-2026"}, {"name": "changesLabham/Adplv2", "date": "2026-04-21", "author": "Anurag Mourya", "subject": "find app deals page ui enhancements"}, {"name": "test/receipt-ai-openrouter-fallback", "date": "2026-04-13", "author": "Nir-Bhay", "subject": "feat(find): enhance StoreDealsTab with carousel layout and improved UI"}, {"name": "release/05-04-2026", "date": "2026-04-06", "author": "LABHAM DADOO", "subject": "duplication recipts"}, {"name": "AI-confomation", "date": "2026-04-06", "author": "Nir-Bhay", "subject": "feat: add 'My Wallet' section to Profile screen and implement OpenRouter fallback for receipt analysis"}, {"name": "coffee-streak-enhancement", "date": "2026-04-06", "author": "Anurag Mourya", "subject": "Merge branch 'release/05-04-2026' of bitbucket.org:webstarts/adipelli into release/05-04-2026"}, {"name": "adpl/2026-04-06", "date": "2026-04-06", "author": "Anurag Mourya", "subject": "link stroe ui related changes completed"}, {"name": "Referral-invition", "date": "2026-04-05", "author": "Nir-Bhay", "subject": "feat: add age restriction handling and disclaimer modals across various screens"}, {"name": "feature/productConfig", "date": "2026-04-05", "author": "LABHAM DADOO", "subject": "find application cashback functionality"}, {"name": "reword-nirbhay", "date": "2026-04-02", "author": "Nir-Bhay", "subject": "feat: Enhance Coffee Streak feature with new screens and receipt processing improvements"}, {"name": "release/20-3-2026", "date": "2026-03-25", "author": "Anurag Mourya", "subject": "find app related changes done"}, {"name": "17marchLabham/changes", "date": "2026-03-20", "author": "Anurag Mourya", "subject": "config updated"}, {"name": "16march26", "date": "2026-03-17", "author": "Anurag Mourya", "subject": "find app changes done"}, {"name": "performance/changes", "date": "2026-03-12", "author": "Anurag Mourya", "subject": "find app changes done"}, {"name": "release-11March26", "date": "2026-03-11", "author": "Anurag Mourya", "subject": "mono repo build related changes"}, {"name": "release-20-12-26", "date": "2026-02-25", "author": "LABHAM DADOO", "subject": "find application client changes"}, {"name": "store/ritik", "date": "2026-02-25", "author": "Ritik Upadhyay", "subject": "km to miles changed"}, {"name": "ritik/bugs", "date": "2026-02-19", "author": "Ritik Upadhyay", "subject": "Admin pannel bugs fixed"}, {"name": "feature/New-changes", "date": "2026-02-11", "author": "tanisha-sahu", "subject": "New Changes"}, {"name": "feature/admin-banner", "date": "2026-02-08", "author": "tanisha-sahu", "subject": "estimated count"}, {"name": "find/popular", "date": "2026-02-07", "author": "Ritik Upadhyay", "subject": "New changes in popular product"}, {"name": "find/age", "date": "2026-02-05", "author": "Ritik Upadhyay", "subject": "find changes"}, {"name": "find/screens", "date": "2026-02-01", "author": "Ritik Upadhyay", "subject": "Rating and riviews updated"}, {"name": "couponCode", "date": "2026-02-01", "author": "LABHAM DADOO", "subject": "Merge branch 'release-20-12-26' of https://bitbucket.org/webstarts/adipelli into couponCode"}, {"name": "release/01-01-2026", "date": "2026-01-28", "author": "tanisha-sahu", "subject": "Local server"}, {"name": "cart/OAuth", "date": "2026-01-11", "author": "Ritik Upadhyay", "subject": "google auth in cart sync"}, {"name": "feature/warehouse", "date": "2026-01-07", "author": "tanisha-sahu", "subject": "Warehouse changes"}, {"name": "feature/admin", "date": "2025-12-29", "author": "Ritik Upadhyay", "subject": "release branch merged"}, {"name": "ownerApiIntegration", "date": "2025-12-29", "author": "LABHAM DADOO", "subject": "text field"}, {"name": "feature/ADP-25", "date": "2025-12-24", "author": "LABHAM DADOO", "subject": "Web admin"}, {"name": "feature/ADP-24", "date": "2025-12-14", "author": "LABHAM DADOO", "subject": "Sign-In and Sign-Up for customer application"}, {"name": "feature/ADP-16", "date": "2025-12-14", "author": "Ritik Upadhyay", "subject": "Conflicts resolved"}, {"name": "features/ADP-18", "date": "2025-12-14", "author": "tanisha-sahu", "subject": "conflicts resolved"}, {"name": "release/15-12-2025", "date": "2025-12-12", "author": "LABHAM DADOO", "subject": "Owner App Fixes on store Location , Document photo upload"}, {"name": "feature/ADP-22", "date": "2025-12-06", "author": "Ritik Upadhyay", "subject": "state fixed"}, {"name": "features/ADP-15", "date": "2025-12-06", "author": "tanisha-sahu", "subject": "type fixed"}, {"name": "apiIntegration", "date": "2025-12-06", "author": "LABHAM DADOO", "subject": "Merge branch 'main' of https://bitbucket.org/webstarts/adipelli into apiIntegration"}, {"name": "feature/ADP-23", "date": "2025-12-05", "author": "Aarti Jethaniya", "subject": "authentication changes"}, {"name": "ADP-14", "date": "2025-12-01", "author": "NANDANI MOURYA", "subject": "Services integration reference"}, {"name": "ownerScreens", "date": "2025-11-25", "author": "LABHAM DADOO", "subject": "Owner screen index.tsx fix"}, {"name": "server-streamline", "date": "2025-11-23", "author": "Aarti Jethaniya", "subject": "fixing the import issue"}, {"name": "feature/ADP-1", "date": "2025-11-22", "author": "LABHAM DADOO", "subject": "Fixing minor issues related Schema(Media model)"}, {"name": "feature/ADP-10", "date": "2025-11-22", "author": "LABHAM DADOO", "subject": "Customer Screen"}];
+const CURRENT = "release/5July2026";
+
+function categoryOf(name) {
+  const n = name.toLowerCase();
+  if (n.startsWith("release")) return "release";
+  if (n === "main" || n === "master") return "main";
+  if (n.startsWith("feature")) return "feature";
+  if (/ui|screen|fingo|fyngo/.test(n)) return "ui";
+  if (/fix|bug|resolve/.test(n)) return "fix";
+  return "other";
+}
+
+const CATEGORY_LABELS = {
+  all: "All",
+  release: "Releases",
+  main: "Main",
+  feature: "Features",
+  ui: "UI / Screens",
+  fix: "Fixes",
+  other: "Other",
+};
+
+let activeCategory = "all";
+let searchTerm = "";
+
+const listEl = document.getElementById("list");
+const statsEl = document.getElementById("stats");
+const pillsEl = document.getElementById("pills");
+const searchEl = document.getElementById("search");
+const toastEl = document.getElementById("toast");
+
+function showToast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.add("show");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => toastEl.classList.remove("show"), 1600);
+}
+
+function copyToClipboard(text, buttonEl) {
+  navigator.clipboard.writeText(text).then(() => {
+    if (buttonEl) {
+      const original = buttonEl.textContent;
+      buttonEl.textContent = "Copied!";
+      buttonEl.classList.add("copied");
+      setTimeout(() => {
+        buttonEl.textContent = original;
+        buttonEl.classList.remove("copied");
+      }, 1400);
+    }
+    showToast("Copied: " + text);
+  }).catch(() => showToast("Copy failed - manually copy karein"));
+}
+
+function buildPills() {
+  const counts = { all: BRANCHES.length };
+  for (const branch of BRANCHES) {
+    const key = categoryOf(branch.name);
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  const order = ["all", "release", "main", "feature", "ui", "fix", "other"];
+  pillsEl.innerHTML = "";
+  for (const key of order) {
+    if (!counts[key]) continue;
+    const pill = document.createElement("button");
+    pill.className = "pill" + (key === activeCategory ? " active" : "");
+    pill.innerHTML = CATEGORY_LABELS[key] + '<span class="count">' + counts[key] + "</span>";
+    pill.addEventListener("click", () => {
+      activeCategory = key;
+      buildPills();
+      render();
+    });
+    pillsEl.appendChild(pill);
+  }
+}
+
+function render() {
+  const filtered = BRANCHES.filter((branch) => {
+    if (activeCategory !== "all" && categoryOf(branch.name) !== activeCategory) return false;
+    if (!searchTerm) return true;
+    const haystack = (branch.name + " " + branch.author + " " + branch.subject).toLowerCase();
+    return haystack.includes(searchTerm);
+  });
+
+  statsEl.textContent = filtered.length + " of " + BRANCHES.length + " branches shown";
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="empty">Koi branch nahi mili. Search ya filter badal kar dekhein.</div>';
+    return;
+  }
+
+  listEl.innerHTML = "";
+  for (const branch of filtered) {
+    const category = categoryOf(branch.name);
+    const isCurrent = branch.name === CURRENT;
+
+    const row = document.createElement("div");
+    row.className = "branch" + (isCurrent ? " is-current" : "");
+
+    const main = document.createElement("div");
+    main.className = "branch-main";
+
+    const top = document.createElement("div");
+    top.className = "branch-top";
+
+    const nameEl = document.createElement("span");
+    nameEl.className = "bname";
+    nameEl.textContent = branch.name;
+
+    const tagEl = document.createElement("span");
+    tagEl.className = "tag " + category;
+    tagEl.textContent = isCurrent ? "CURRENT" : CATEGORY_LABELS[category];
+
+    top.appendChild(nameEl);
+    top.appendChild(tagEl);
+
+    const subEl = document.createElement("div");
+    subEl.className = "bsub";
+    subEl.textContent = branch.subject || "(no commit message)";
+    subEl.title = branch.subject || "";
+
+    main.appendChild(top);
+    main.appendChild(subEl);
+
+    const right = document.createElement("div");
+    right.className = "branch-right";
+
+    const authorEl = document.createElement("span");
+    authorEl.className = "bauthor";
+    authorEl.textContent = branch.author;
+    authorEl.title = branch.author;
+
+    const dateEl = document.createElement("span");
+    dateEl.className = "bdate";
+    dateEl.textContent = branch.date;
+
+    const copyButton = document.createElement("button");
+    copyButton.className = "copy-btn";
+    copyButton.textContent = "git checkout";
+    copyButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      copyToClipboard("git checkout " + branch.name, copyButton);
+    });
+
+    right.appendChild(authorEl);
+    right.appendChild(dateEl);
+    right.appendChild(copyButton);
+
+    row.appendChild(main);
+    row.appendChild(right);
+
+    row.addEventListener("click", () => {
+      copyToClipboard("git checkout " + branch.name, null);
+    });
+
+    listEl.appendChild(row);
+  }
+}
+
+function renderCurrentCard() {
+  const current = BRANCHES.find((branch) => branch.name === CURRENT);
+  const card = document.getElementById("currentCard");
+  if (!current) {
+    card.innerHTML = '<span class="current-meta">Current branch: <strong>' + CURRENT + "</strong></span>";
+    return;
+  }
+  card.innerHTML =
+    '<span class="current-label">Currently on</span>' +
+    '<span class="current-name">' + current.name + "</span>" +
+    '<span class="current-meta">' + current.date + " &middot; " + current.author + " &middot; " + (current.subject || "") + "</span>";
+}
+
+searchEl.addEventListener("input", () => {
+  searchTerm = searchEl.value.trim().toLowerCase();
+  render();
+});
+
+document.getElementById("subtitle").textContent =
+  BRANCHES.length + " local branches from Bitbucket (webstarts/adipelli) - verified release: release/5July2026";
+
+buildPills();
+renderCurrentCard();
+render();
+</script>
+</body>
+</html>

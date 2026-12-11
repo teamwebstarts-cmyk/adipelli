@@ -71,7 +71,7 @@ const CampaignApprovals: React.FC = () => {
             const creator = (row as any).creatorId;
             return (creator?.name || creator || 'Unknown');
         }},
-        { header: 'Budget', accessorKey: 'budget', cell: (row) => `$${row.budget?.toLocaleString()}` },
+        { header: 'Budget', accessorKey: 'budget', cell: (row) => `$${(row.budget ?? 0).toLocaleString()}` },
         { header: 'Start Date', cell: (row) => formatDate(row.startAt) },
         {
             header: 'Actions',

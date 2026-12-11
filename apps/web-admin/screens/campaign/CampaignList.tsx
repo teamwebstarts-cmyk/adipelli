@@ -70,7 +70,7 @@ const CampaignList: React.FC = () => {
             const creator = (row as any).creatorId;
             return (creator?.name || creator || 'Unknown');
         }},
-        { header: 'Budget', accessorKey: 'budget', cell: (row) => `$${row.budget?.toLocaleString()}` },
+        { header: 'Budget', accessorKey: 'budget', cell: (row) => `$${(row.budget ?? 0).toLocaleString()}` },
         {
             header: 'Status',
             cell: (row) => {

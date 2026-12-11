@@ -1,6 +1,9 @@
 import { Camera } from 'expo-camera';
 
-import { pushNotificationService } from '../services';
+// Import the concrete module, not the "../services" barrel. The barrel re-exports
+// location.ts, which imports sessionManager, which imports this file — a cycle that
+// leaves `session` undefined while location.ts constructs its service.
+import { pushNotificationService } from '../services/pushNotification';
 import { ensureLocationEnabledAndPermissions } from './ensureLocationPermission';
 
 /** ponytail: one bundled permission pass per app session — triggered from Home, not Sign In */

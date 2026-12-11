@@ -54,6 +54,7 @@
     "lodash.memoize": "^4.1.2",
     "lucide-react-native": "^0.555.0",
     "react": "19.1.0",
+    "react-dom": "19.1.0",
     "react-native": "0.81.5",
     "react-native-element-dropdown": "^2.12.4",
     "react-native-keyboard-aware-scroll-view": "^0.9.5",

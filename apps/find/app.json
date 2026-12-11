@@ -48,7 +48,8 @@
           "iosAppId": "ca-app-pub-2475311890585694~9372585103"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font"
     ],
     "ios": {
       "supportsTablet": true,

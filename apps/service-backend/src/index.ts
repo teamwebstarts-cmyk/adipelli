@@ -71,7 +71,23 @@ app.use(cors({
   origin: getAllowedOrigins(),
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+  // The mobile apps send X-Client-App so the server can pick the right default
+  // role and reject cross-app logins; X-Client-Url and Device-Id are used by the
+  // session handlers. Without these in the allowlist the browser preflight for
+  // an Expo web build fails, so login never reaches the API.
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'X-Requested-With',
+    'X-Client-App',
+    'X-Client-Url',
+    'Device-Id',
+    'X-Device-Name',
+    'X-Device-Platform',
+    'X-Device-Model',
+    'X-Device-OS',
+    'X-Suppress-Global-Error',
+  ],
 }));
 
 app.use(express.json({ limit: "10mb" }));
